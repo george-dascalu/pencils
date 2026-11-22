@@ -51,7 +51,7 @@ onDevices(["desktop", "ipad"], () => {
     await tap(page.locator("#task-form [name=status]"));
     await tap(page.locator("#shared-select-menu").getByRole("option", { name: "In progress", exact: true }));
     await expect(page.locator("#task-form [name=status]")).toHaveValue("in-progress");
-    await tap(page.locator("#task-form [data-date-range] [data-date-picker]:visible"));
+    await tap(page.locator('#task-form [data-date-range] [name="start"]'));
     const picker = page.locator("#shared-date-picker");
     await expect(picker).toBeVisible();
     await tap(picker.locator('[data-date-value="2026-11-03"]'));

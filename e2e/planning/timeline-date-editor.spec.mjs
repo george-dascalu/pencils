@@ -89,7 +89,7 @@ test("Set dates opens a compact nonmodal popup that autosaves, uses the shared c
   await start(page).fill("2026-10-19");
   await due(page).fill("2026-10-23");
   // One calendar chooses both: the first day is the start, the second the due date.
-  await panel(page).getByRole("button", { name: "Choose start and due dates", exact: true }).click();
+  await panel(page).locator('[name="start"]').click();
   await page.locator('#shared-date-picker table [data-date-value="2026-10-20"]').click();
   await page.locator('#shared-date-picker table [data-date-value="2026-10-26"]').click();
   await expect(start(page)).toHaveValue("2026-10-20");
@@ -185,7 +185,7 @@ for (const width of [1500, 390]) {
         await trigger(page, seed.work).tap();
         await panel(page).waitFor();
         await within(page, panel(page));
-        await panel(page).getByRole("button", { name: "Choose start and due dates", exact: true }).tap();
+        await panel(page).locator('[name="start"]').tap();
         await page.locator("#shared-date-picker").waitFor();
         await within(page, page.locator("#shared-date-picker"));
         await page.keyboard.press("Escape");

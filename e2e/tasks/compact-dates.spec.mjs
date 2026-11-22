@@ -83,11 +83,9 @@ onDevices(["desktop", "ipad", "phone"], () => {
     sameLine(r.start, r.from, "start time beside its date");
     sameLine(r.due, r.to, "end time beside its date");
     expect(r.from.x).toBeGreaterThanOrEqual(r.start.right - 1);
-    // F0.23-50: stacked, the times line up, and the range's one calendar button sits after both.
+    // F0.23-50: stacked, the times line up; F0.23-57: a click on a date opens the calendar, with no button.
     expect(Math.abs(r.from.x - r.to.x), "start and end times line up").toBeLessThanOrEqual(1);
-    const pick = await popover.getByRole("button", { name: "Choose start and due dates", exact: true }).boundingBox();
-    expect(pick.x, "the calendar button follows the times").toBeGreaterThanOrEqual(Math.max(r.from.right, r.to.right) - 1);
-    expect(pick.x + pick.width, "inside the box").toBeLessThanOrEqual(r.group.right + 1);
+    await expect(popover.getByRole("button", { name: "Choose start and due dates", exact: true })).toBeHidden();
     expect(r.visibleText.filter((t) => /^(Start|Due) date$|Start time|End time/.test(t)), "no visible field labels").toEqual([]);
     expect(r.allDay.y + r.allDay.h, "All day leads, above the dates").toBeLessThanOrEqual(r.group.y + 1);
     expect(await popover.evaluate((el) => el.scrollWidth - el.clientWidth), "no sideways overflow").toBeLessThanOrEqual(1);

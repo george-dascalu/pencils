@@ -16,11 +16,11 @@ onDevices(['desktop', 'phone', 'ipad'], (device) => {
     await page.goto(`${app.base}/#project/${project.id}/list`);
     await page.locator(`[data-action="task-open"][data-id="${card.id}"]:visible`).first().click();
     const form = page.locator('#task-form');
-    await expect(form.locator('[data-date-picker]:visible'), 'one calendar button for the pair').toHaveCount(1);
+    await expect(form.locator('[data-date-picker]:visible'), 'no calendar button: a click on a date opens it (F0.23-57)').toHaveCount(0);
     await page.evaluate(() => { window.__changes = []; for (const n of ['start', 'due']) document.querySelector(`#task-form [name=${n}]`).addEventListener('change', () => window.__changes.push(n)); });
     const requests = [];
     page.on('request', r => { if (r.method() !== 'GET' && r.url().includes('/tasks/')) requests.push(r.postData()); });
-    await form.getByRole('button', { name: 'Choose start and due dates', exact: true }).click();
+    await form.locator('[name=start]').click();
     const picker = page.locator('#shared-date-picker');
     await expect(picker).toBeVisible();
     await expect(picker.locator('[data-date-phase="start"]')).toHaveAttribute('aria-pressed', 'true');
@@ -67,7 +67,7 @@ test('a start after the due date clears the due date; a due before start restart
   await page.goto(`${app.base}/#project/${project.id}/list`);
   await page.locator(`[data-action="task-open"][data-id="${card.id}"]:visible`).first().click();
   const form = page.locator('#task-form'), get = saved(project, card);
-  await form.getByRole('button', { name: 'Choose start and due dates', exact: true }).click();
+  await form.locator('[name=start]').click();
   await day(page, '2026-11-10').click();
   await page.locator('[data-date-phase="due"]').click();
   await day(page, '2026-11-02').click(); // before the new start: begins again
@@ -81,8 +81,8 @@ test('keys choose the dates; each date clears on its own', async ({ page }) => {
   const { project, card } = await seed({ start: '2026-11-03', due: '2026-11-06' });
   await page.goto(`${app.base}/#project/${project.id}/list`);
   await page.locator(`[data-action="task-open"][data-id="${card.id}"]:visible`).first().click();
-  const form = page.locator('#task-form'), button = form.getByRole('button', { name: 'Choose start and due dates', exact: true }), get = saved(project, card);
-  await button.focus(); await page.keyboard.press('Enter');
+  const form = page.locator('#task-form'), get = saved(project, card);
+  await form.locator('[name=start]').focus(); await page.keyboard.press('Alt+ArrowDown');
   await expect(day(page, '2026-11-03')).toBeFocused();
   await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter');
   await expect(page.locator('[data-date-phase="due"]')).toHaveAttribute('aria-pressed', 'true');
@@ -100,8 +100,8 @@ test('the row date editor shares the calendar and keeps its validation and sourc
   await page.goto(`${app.base}/#project/${project.id}/list`);
   await page.locator('.row-due').first().click();
   const panel = page.locator('#task-dates-popover');
-  await expect(panel.locator('[data-date-picker]:visible')).toHaveCount(1);
-  await panel.getByRole('button', { name: 'Choose start and due dates', exact: true }).click();
+  await expect(panel.locator('[data-date-picker]:visible')).toHaveCount(0);
+  await panel.locator('[name=start]').click();
   await day(page, '2026-11-09').click();
   await expect(page.locator('[data-date-phase="due"] strong')).toHaveText('No date');
   await day(page, '2026-11-11').click();
@@ -126,15 +126,15 @@ async function openCard(page, dates) {
 test('with Start turned off the due date keeps its own calendar; with Due off, Start does', async ({ page }) => {
   const { form, get } = await openCard(page, { start: '2026-11-03', due: '2026-11-06' });
   await page.evaluate(() => document.documentElement.setAttribute('data-fields-off', 'start'));
-  await expect(form.locator('[data-date-picker]:visible')).toHaveCount(1);
-  await form.getByRole('button', { name: 'Choose Due date', exact: true }).click();
+  await expect(form.locator('[data-date-picker]:visible')).toHaveCount(0);
+  await form.locator('[name=due]').click();
   await expect(page.locator('[data-date-phase]'), 'single-field calendar').toHaveCount(0);
   await day(page, '2026-11-12').click();
   await expect.poll(async () => (await get()).due).toBe('2026-11-12');
   expect((await get()).start).toBe('2026-11-03');
   await page.evaluate(() => document.documentElement.setAttribute('data-fields-off', 'due'));
-  await expect(form.locator('[data-date-picker]:visible')).toHaveCount(1);
-  await form.locator('[data-date-picker]:visible').click();
+  await expect(form.locator('[data-date-picker]:visible')).toHaveCount(0);
+  await form.locator('[name=start]').click();
   await expect(page.locator('[data-date-phase]')).toHaveCount(0);
   await day(page, '2026-11-04').click();
   await expect.poll(async () => (await get()).start).toBe('2026-11-04');
@@ -164,7 +164,7 @@ test('clicking either input switches to its date and only closes when it is alre
 
 test('Escape discards the staged picks; clicking outside keeps them', async ({ page }) => {
   const { form, get } = await openCard(page, { start: '2026-11-03', due: '2026-11-06' });
-  const button = form.getByRole('button', { name: 'Choose start and due dates', exact: true });
+  const button = form.locator('[name=start]');
   await page.evaluate(() => { window.__changes = 0; document.querySelector('#task-form').addEventListener('change', () => window.__changes++); });
   await button.click();
   await day(page, '2026-11-04').click();
@@ -182,7 +182,7 @@ test('Escape discards the staged picks; clicking outside keeps them', async ({ p
 
 test('picks are dropped, not written to stale fields, when the editor is re-rendered under an open calendar', async ({ page }) => {
   const { form, get } = await openCard(page, { start: '2026-11-03', due: '2026-11-06' });
-  await form.getByRole('button', { name: 'Choose start and due dates', exact: true }).click();
+  await form.locator('[name=start]').click();
   await day(page, '2026-11-04').click();
   await page.evaluate(() => { window.__changes = 0; document.addEventListener('change', () => window.__changes++, true); document.querySelector('.task-date-range').remove(); });
   await expect(page.locator('#shared-date-picker')).toHaveCount(0);
@@ -193,13 +193,13 @@ test('picks are dropped, not written to stale fields, when the editor is re-rend
 test('days outside each field\'s min and max, and starts after a locked due date, are disabled', async ({ page }) => {
   const { form } = await openCard(page, { start: '2026-11-03', due: '2026-11-10' });
   await form.locator('[name=due]').evaluate(el => { el.max = '2026-11-20'; });
-  await form.getByRole('button', { name: 'Choose start and due dates', exact: true }).click();
+  await form.locator('[name=start]').click();
   await page.locator('[data-date-phase=due]').click();
   await expect(day(page, '2026-11-20')).toBeEnabled();
   await expect(day(page, '2026-11-21')).toBeDisabled();
   await page.keyboard.press('Escape');
   await form.locator('[name=due]').evaluate(el => { el.disabled = true; });
-  await form.getByRole('button', { name: 'Choose start and due dates', exact: true }).click();
+  await form.locator('[name=start]').click();
   await expect(page.locator('[data-date-phase=due]')).toBeDisabled();
   await expect(day(page, '2026-11-10')).toBeEnabled();
   await expect(day(page, '2026-11-11')).toBeDisabled();
@@ -208,7 +208,7 @@ test('days outside each field\'s min and max, and starts after a locked due date
 test('the calendar opens, and switches phase, with focus on an enabled day when the current value is outside the limits', async ({ page }) => {
   const { form } = await openCard(page, { start: '2026-11-03', due: '2026-11-25' });
   await form.locator('[name=due]').evaluate(el => { el.max = '2026-11-20'; });
-  await form.getByRole('button', { name: 'Choose start and due dates', exact: true }).click();
+  await form.locator('[name=start]').focus(); await page.keyboard.press('Alt+ArrowDown');
   await page.locator('[data-date-phase=due]').click();
   await expect(day(page, '2026-11-25')).toBeDisabled();
   await expect(day(page, '2026-11-20')).toBeEnabled();
@@ -217,7 +217,7 @@ test('the calendar opens, and switches phase, with focus on an enabled day when 
   await page.keyboard.press('Escape');
   await form.locator('[name=due]').evaluate(el => { el.disabled = true; });
   await form.locator('[name=start]').evaluate(el => { el.value = '2026-11-28'; });
-  await form.getByRole('button', { name: 'Choose start and due dates', exact: true }).click();
+  await form.locator('[name=start]').focus(); await page.keyboard.press('Alt+ArrowDown');
   await expect(day(page, '2026-11-28')).toBeDisabled();
   await expect(day(page, '2026-11-25')).toBeFocused();
 });
