@@ -8,7 +8,7 @@ async function seed() {
   return { project, card };
 }
 onDevices(['desktop', 'ipad', 'phone'], () => {
-  test('All day is an icon beside the dates, toggles times and saves without changing dates @gate', async ({ page, device }) => {
+  test('All day is an icon at the end of the dates box, toggles times and saves without changing dates @gate', async ({ page, device }) => {
     const { project, card } = await seed();
     await page.goto(`${app.base}/#project/${project.id}/list`);
     await page.locator(`[data-action="task-open"][data-id="${card.id}"]:visible`).first().click();
@@ -23,7 +23,9 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
       await page.setViewportSize({ width, height: 844 });
       await expect.poll(async () => (await form.boundingBox()).width).toBeLessThanOrEqual(width);
       const dates = await form.locator('.task-date-range').boundingBox(), button = await toggle.boundingBox();
-      expect(button.x).toBeGreaterThanOrEqual(dates.x + dates.width);
+      // Inside the box, at its end (F0.23-57).
+      expect(button.x + button.width).toBeLessThanOrEqual(dates.x + dates.width + 1);
+      expect(dates.x + dates.width - (button.x + button.width)).toBeLessThanOrEqual(6);
       expect(button.x + button.width).toBeLessThanOrEqual(width);
       expect(button.y + button.height / 2).toBeCloseTo(dates.y + dates.height / 2, 0);
       expect(button.width).toBe(button.height);

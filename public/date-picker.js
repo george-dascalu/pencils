@@ -42,12 +42,15 @@ export function installDatePickers({ icon, esc }) {
   // Escape and a re-render discard staged picks (commit = false); a click outside keeps them.
   function close(focus = false, commit = true) {
     if (!popup) return;
-    const button = trigger, done = pair;
+    const button = trigger, field = input, done = pair;
     pair = null;
     popup.remove();
     popup = null;
     button?.setAttribute("aria-expanded", "false");
-    if (focus && button?.isConnected) button.focus({ preventScroll: true });
+    // A range hides its button (F0.23-57): focus goes back to the date, but not on touch, where a
+    // focused date opens the platform's picker.
+    const back = button?.getClientRects().length ? button : matchMedia("(pointer: coarse)").matches ? null : field;
+    if (focus && back?.isConnected) back.focus({ preventScroll: true });
     if (done && commit) commitPair(done);
   }
   // Both values land before the one event, so a form saves the range once.
@@ -189,8 +192,7 @@ export function installDatePickers({ icon, esc }) {
       date.before(wrap);
       wrap.append(date);
       if (focused) date.focus({ preventScroll: true });
-      // A start/due pair shares one calendar button, on its start field; the due field's own
-      // button shows only when Start is turned off (date-picker.css).
+      // A start/due pair hides its buttons: a click on either date opens the calendar (date-picker.css).
       const b = document.createElement("button");
       b.type = "button";
       b.dataset.datePicker = "";

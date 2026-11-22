@@ -107,7 +107,7 @@ test("sliders use the shared range styling with a live value", async ({ page }) 
 onDevices(["desktop", "phone"], () => test("the calendar's day numbers are a step smaller", async ({ page, device }) => {
   await open(page, "list", ".task-row");
   await page.locator('.task-row [data-action="task-open"]:visible').first().click();
-  await page.locator("#task-form .date-picker-trigger:visible").first().click();
+  await page.locator('#task-form [name="start"]').click();
   const day = page.locator("#shared-date-picker table [data-date-value]").first();
   await day.waitFor();
   await expect(day).toHaveCSS("font-size", "12px");
@@ -124,7 +124,7 @@ test("popovers share padding and radius tokens", async ({ page }) => {
   await page.keyboard.press("Escape");
   await page.locator('.task-row [data-action="task-open"]:visible').first().click();
   await page.locator("#task-form").waitFor();
-  await page.locator("#task-form .date-picker-trigger").first().click();
+  await page.locator('#task-form [name="start"]').click();
   const picker = await page.locator(".date-picker-popover").evaluate((el) => [getComputedStyle(el).paddingTop, getComputedStyle(el).borderTopLeftRadius]);
   expect(select, "select menus use the menu padding").toEqual(["4px", picker[1]]);
   expect(picker, "the date picker keeps the popover padding and shares the radius").toEqual(["8px", select[1]]);

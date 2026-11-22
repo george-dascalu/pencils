@@ -51,7 +51,7 @@ onDevices(["phone", "ipad", "desktop"], device => {
     await expect(page.locator('.task-dialog')).toHaveClass(/with-task-comments/);
     await chooseCardPane(page, 'details');
     await form.getByLabel('Status', { exact: true }).selectOption('review');
-    await form.getByRole('button', { name: 'Choose start and due dates', exact: true }).click();
+    await form.locator('[name=start]').click();
     const calendar = page.locator('.date-picker-popover');
     await expect(calendar).toBeVisible();
     await calendar.locator('[data-date-phase="due"]').click();

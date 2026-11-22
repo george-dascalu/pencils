@@ -2,6 +2,12 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## 0.23.57 — 2026-11-22
+
+### Fixed
+- Feature F0.23-56: A narrowed card panel keeps its header's buttons beside Close instead of moving them to the left.
+- Feature F0.23-57: The dates box ends with the Timed/All day toggle, beside both rows when they stack, and has no calendar button of its own: a click on either date opens the calendar for the range, as Alt+Down does from the keyboard, and Escape gives focus back to the date.
+
 ## 0.23.55 — 2026-11-22
 
 ### Added

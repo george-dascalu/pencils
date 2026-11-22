@@ -104,7 +104,7 @@ test("board card fields use the shared menu, which board zoom does not scale", a
 test("a month chosen inside the date picker keeps the picker open", async ({ page }) => {
   await openList(page);
   await openTask(page, app.task.id);
-  await page.locator("#task-form [data-date-picker]").first().click();
+  await page.locator('#task-form [name="start"]').click();
   await pick(page, page.locator("#date-picker-month"), "December");
   await expect(page.locator("#shared-date-picker"), "Month selection keeps the date picker open").toHaveCount(1);
   await page.keyboard.press("Escape");

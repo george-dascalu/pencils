@@ -165,14 +165,7 @@
 .date-range-phases button strong { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .date-range-phases button[aria-pressed="true"] { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); }
 .date-picker-popover td.in-range:not([aria-selected="true"]) { background: color-mix(in srgb, var(--green) 16%, var(--surface)); }
-/* A start/due pair shares one calendar button (the due field's own shows only when Start is turned
-   off). It sits at the end of the range's box, after the times, so the start and due rows line up
-   (F0.23-50). */
-[data-date-range] { position: relative; }
-[data-date-range] .date-field { position: static; }
+/* A start/due pair has no calendar button: a click on either date opens the calendar for the range,
+   as Alt+Down does from the keyboard, and the box ends with the Timed/All day toggle instead (F0.23-57). */
 [data-date-range] .date-field > input { padding-right: 5px !important; }
-[data-date-range] .date-picker-trigger { top: 50%; bottom: auto; right: 1px; height: var(--control-height); translate: 0 -50%; }
-[data-date-range] .date-field:has(> [name="due"]) > .date-picker-trigger { display: none; }
-:root[data-fields-off~="start"] [data-date-range] .date-field:has(> [name="due"]:not(:disabled)) > .date-picker-trigger { display: grid; }
-:root:not([data-fields-off~="start"]) [data-date-range]:has(.date-field > [name="start"]:not(:disabled, [readonly])),
-:root[data-fields-off~="start"] [data-date-range]:has(.date-field > [name="due"]:not(:disabled, [readonly])) { padding-right: calc(var(--control-height) + 2px); }
+[data-date-range] .date-picker-trigger { display: none !important; }
