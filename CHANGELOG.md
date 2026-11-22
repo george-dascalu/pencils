@@ -2,6 +2,14 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## 0.23.59 — 2026-11-22
+
+### Changed
+- Feature F0.23-59: Calendar's Week board is now called Planner, in the Layout menu and wherever it is named.
+
+### Fixed
+- Feature F0.23-58: In the card editor, a dates box on one line fills its row, ending with the fields above and below it; stacked, it still keeps to its dates.
+
 ## 0.23.57 — 2026-11-22
 
 ### Fixed
