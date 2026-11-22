@@ -48,6 +48,26 @@ test('a click starts the new card at the quarter under the pointer', async({ pag
   await expect(page.locator('#task-form [name="start_time"]')).toHaveValue('09:45');
   await expect(page.locator('#task-form [name="due_time"]')).toHaveValue('10:45');
 });
+// F0.23-50: switching a card between Timed and All day redraws it elsewhere (the hours or the all-day
+// row), but its date editor stays where it opened.
+test('the date editor stays put when Timed switches to All day', async({ page })=>{
+  const card=await app.store.createTask(app.project.id,{title:'Afternoon call',start:'2026-11-04',due:'2026-11-04',start_time:'15:00',due_time:'16:00'});
+  await open(page);
+  const timed=page.locator(`.calendar-timed-card[data-calendar-card="${card.id}"]`);
+  await timed.scrollIntoViewIfNeeded();
+  const t=await timed.boundingBox();
+  await page.mouse.click(t.x+20,t.y+10,{button:'right'});
+  await page.getByRole('dialog',{name:'Card actions'}).getByRole('button',{name:/^Dates/}).click();
+  const editor=page.locator('#task-dates-popover');
+  await expect(editor).toBeVisible();
+  const before=await editor.boundingBox();
+  await editor.locator('[data-task-allday]').click();
+  await expect(page.locator(`.calendar-all-day [data-calendar-card="${card.id}"]`)).toBeVisible();
+  await expect(timed).toHaveCount(0);
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  const after=await editor.boundingBox();
+  expect([Math.round(after.x),Math.round(after.y)]).toEqual([Math.round(before.x),Math.round(before.y)]);
+});
 test('keyboard creates an hour and Escape cancels a drag without opening a card', async({ page })=>{
   await open(page);
   const slot=page.locator('.calendar-hours-day').first().locator('[data-hour="11"]');

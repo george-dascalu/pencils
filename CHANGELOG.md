@@ -2,6 +2,14 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## 0.23.53 — 2026-11-22
+
+### Fixed
+- Feature F0.23-50: The dates box lines up: stacked, the start and end times sit in one column, both dates are as wide as their four-digit years, and the calendar button for the range sits at the end of the box, after the times, instead of between the start date and its time. Switching a card between Timed and All day no longer moves the date editor, though Calendar's Week redraws the card in the hours or the all-day row.
+- Feature F0.23-51: Calendar's Unscheduled list and its count leave out done cards, as the Week board's Unscheduled already did.
+- Feature F0.23-53: A Week board cell lists its cards in time order: the cards without a time that day first, in the order they were put in, then the timed ones from the earliest start.
+- Feature F0.23-52: Card IDs shows and hides the IDs on Month's and Week's cards too, all-day and timed, which never showed them.
+
 ## 0.23.49 — 2026-11-22
 
 ### Fixed

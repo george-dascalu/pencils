@@ -13,6 +13,7 @@ const app = useApp(async store => {
   const board = (await store.snapshot(project.id)).boards[0];
   await store.updateBoard(project.id, board.id, { revision: board.revision, nodes: [{ id: 'plan', type: 'task', task: plan.id, x: 20, y: 40, w: 220, h: 160 }, { id: 'gone', type: 'task', task: gone.id, x: 300, y: 40, w: 220, h: 160 }] });
   await store.deleteTask(project.id, gone.id, gone.revision);
+  await store.createTask(project.id, { title: 'Call', start: day, due: day, start_time: '09:00', due_time: '10:00' });
   return { project };
 });
 const button = (page) => page.getByRole('button', { name: 'Card IDs', exact: true, includeHidden: true });
@@ -89,18 +90,22 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
   });
 });
 
-test('hidden card IDs leave the cards in Kanban, the Week board, Agenda, Timeline and boards', { tag: '@gate' }, async ({ page }) => {
+test('hidden card IDs leave the cards in Kanban, Month, Week, the Week board, Agenda, Timeline and boards', { tag: '@gate' }, async ({ page }) => {
   const views = [
     [() => go(page, 'kanban'), '.kanban-card .task-id'],
+    // F0.23-52: Month and Week's cards, all-day and timed, carry the ID too.
+    [() => calendar(page, 'month'), '.calendar-task .card-key'],
+    [() => calendar(page, 'week'), '.calendar-all-day .calendar-task .card-key'],
+    [() => calendar(page, 'week'), '.calendar-timed-card .card-key', 'CI-3'],
     [() => calendar(page, 'board'), '.week-board-title .card-key'],
     [() => calendar(page, 'agenda'), '.agenda-task .card-key'],
     [() => go(page, 'timeline'), '.timeline-task-label .timeline-key-full'],
     [() => go(page, 'board'), '#canvas .canvas-task-key'],
   ];
   // Shown by default, Kanban included.
-  for (const [open, key] of views) {
+  for (const [open, key, id = 'CI-1'] of views) {
     await open();
-    await expect(page.locator(key).first()).toHaveText('CI-1');
+    await expect(page.locator(key).first()).toHaveText(id);
     expect(await shown(page.locator(key)), key).toBe(true);
   }
   await go(page, 'list');
