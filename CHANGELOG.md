@@ -2,6 +2,14 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## 0.23.55 — 2026-11-22
+
+### Added
+- Feature F0.23-55: In Calendar's Month, a card dragged up or down within its day goes where it is dropped, and one dragged to another day goes to the place it is dropped there, as in a Week board cell; a line shows the place while dragging, and the view then shows the order cards were put in.
+
+### Changed
+- Feature F0.23-54: Days replaces Show weekends in Calendar: Week and Week board show 1 day, 3 days (from today, or the day chosen), 5 days (Monday to Friday) or 7 days, and the arrows move by as many days, or a week for 5 and 7; Month and Agenda offer 5 or 7 days. The choice is kept, and a hidden weekend carries over as 5 days.
+
 ## 0.23.53 — 2026-11-22
 
 ### Fixed

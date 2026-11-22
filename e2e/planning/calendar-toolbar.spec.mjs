@@ -2,7 +2,7 @@ import { test, expect, useApp, onDevices } from '../fixtures.mjs';
 import { reveal } from '../helpers/menu-controls.mjs';
 const app=useApp(async store=>({project:await store.createProject({title:'Calendar toolbar'})}));
 
-onDevices(['desktop','ipad','ipad-portrait','phone'],()=>test('calendar centres its date range and its themed icon toggles weekends',{tag:'@gate'},async({page,device})=>{
+onDevices(['desktop','ipad','ipad-portrait','phone'],()=>test('calendar centres its date range and its Days menu hides the weekend',{tag:'@gate'},async({page,device})=>{
   await page.goto(`${app.base}/#project/${app.project.id}/calendar`);
   await (await reveal(page.locator('#calendar-mode'))).selectOption('week');
   if(await page.locator('.mobile-view-options[open]').count()) await page.getByRole('button',{name:'Close view options',exact:true}).click();
@@ -15,16 +15,17 @@ onDevices(['desktop','ipad','ipad-portrait','phone'],()=>test('calendar centres 
     expect(left.x+left.width<=right.x).toBe(true);
     if(Math.abs(left.y-p.y)<10) expect(left.x+left.width<=p.x && p.x+p.width<=right.x).toBe(true);
   }
-  const toggle=page.getByRole('button',{name:'Show weekends',exact:true,includeHidden:true});
-  await expect(toggle).toHaveAttribute('aria-pressed','true');
-  await (await reveal(toggle)).click();
-  await expect(toggle).toHaveAttribute('aria-pressed','false');
-  await expect(toggle).toHaveText('');
-  await expect(toggle).toHaveCSS('height',device==='desktop'?'32px':'44px');
+  // F0.23-54: Days, in place of Show weekends.
+  const days=page.locator('#calendar-days'), button=page.locator('#calendar-days-button');
+  await expect(button).toHaveAttribute('aria-label','Days: 7 days');
+  await (await reveal(days)).selectOption('5');
+  await expect(button).toHaveAttribute('aria-label','Days: 5 days (Mon–Fri)');
+  await expect(button).toHaveText('');
+  await expect(button).toHaveCSS('height',device==='desktop'?'32px':'44px');
   await expect(page.locator('.calendar-hours-day')).toHaveCount(5);
   await page.reload();
-  await expect(toggle).toHaveAttribute('aria-pressed','false');
-  await (await reveal(toggle)).click();
+  await expect(button).toHaveAttribute('aria-label','Days: 5 days (Mon–Fri)');
+  await (await reveal(days)).selectOption('7');
   await expect(page.locator('.calendar-hours-day')).toHaveCount(7);
   for(const mode of ['month','agenda']) {
     await (await reveal(page.locator('#calendar-mode'))).selectOption(mode);
@@ -71,7 +72,7 @@ onDevices(['desktop', 'ipad', 'phone'], () => test('calendar icon menus show nam
   }
   const display = page.getByRole('group', { name: 'Calendar display', exact: true });
   await expect(display.locator('[data-card-ids]')).toHaveCount(1);
-  await expect(display.locator('[data-calendar-weekends]')).toHaveCount(1);
+  await expect(display.locator('#calendar-days-button')).toHaveCount(1);
   await expect(page.locator('[data-card-ids]')).toHaveCount(1);
   await display.locator('[data-card-ids]').click();
   await expect(page.locator('[data-card-ids]')).toHaveAttribute('aria-pressed', 'false');

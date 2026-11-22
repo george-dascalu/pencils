@@ -37,6 +37,8 @@
   padding-bottom: 8px;
 }
 .calendar-day { grid-row: 1 / -1 !important; }
+/* Where a Month card dragged among a day's cards will go (F0.23-55). */
+.calendar-drop-line { position: absolute; z-index: 4; height: 2px; border-radius: 1px; background: var(--green); pointer-events: none; }
 .calendar-day {
   min-height: 0;
   padding: 0;
@@ -188,8 +190,7 @@
 .calendar-icon-select { position: relative; }
 .calendar-icon-select > select.sr-only { width: 1px !important; min-width: 0 !important; height: 1px !important; min-height: 0 !important; padding: 0 !important; }
 .calendar-display-options > label { display: contents; }
-.calendar-display-options [data-calendar-weekends], .calendar-icon-select > button { border: 1px solid var(--line); background: var(--surface); }
-.calendar-display-options [data-calendar-weekends][aria-pressed="true"] { background: var(--surface-soft); border-color: var(--green); color: var(--green); }
+.calendar-icon-select > button { border: 1px solid var(--line); background: var(--surface); }
 @media (min-width: 601px) { .calendar-display-options .control-label { display: none; } }
 @media (max-width: 600px) {
   .calendar-display-options { display: contents; }

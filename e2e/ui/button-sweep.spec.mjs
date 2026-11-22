@@ -101,9 +101,11 @@ test("Escape closes the row date editor, the timeline range, the Text style menu
   await expect(frames).toBeFocused();
 });
 
-test("focus stays on a control after Hide weekends, closing New project and Restrict status changes", async ({ page }) => {
+test("focus stays on a control after Days, closing New project and Restrict status changes", async ({ page }) => {
   await page.goto(url("calendar"));
-  await clickControl(page.locator("[data-weekends-toggle]").first());
+  // Days (F0.23-54, in place of Show weekends) redraws the calendar.
+  await clickControl(page.locator("#calendar-days-button"));
+  await page.getByRole("listbox", { name: "Days", exact: true }).getByRole("option", { name: "5 days (Mon–Fri)", exact: true }).click();
   await expect.poll(() => focused(page), "after the calendar redraws").not.toBe("body");
 
   await page.goto(url("list"));

@@ -39,7 +39,10 @@ export function calendarView(ctx) {
   const zoom = calendarZoom(ctx);
   let mode = storage.get("calendar-mode", mainWidth() <= 780 ? "agenda" : "month");
   let quick = storage.get("agenda-range", { day: "today", week: "this-week", month: "this-month" }[storage.get("agenda-period", "week")] || "this-week"), picked = null, anchor = localDate();
-  let weekends = storage.get("calendar-weekends", true) !== false, undated = [], shownTasks = [];
+  // Days (F0.23-54, in place of Show weekends): Week and Week board show 1 or 3 days from the anchor, or
+  // its week's 5 (Monday to Friday) or 7; Month and Agenda drop the weekend for 5.
+  let dayCount = [1, 3, 5, 7].includes(storage.get("calendar-days")) ? storage.get("calendar-days") : storage.get("calendar-weekends", true) !== false ? 7 : 5;
+  let weekends = dayCount !== 5, undated = [], shownTasks = [];
   // The Week board's Unscheduled board (F0.22-54) holds every card with no dates that isn't done.
   // Cards without a place there flow in turn by when they were made, so the view's sort doesn't move them.
   const backlogCards = () => state.tasks.filter(t => !calendarRange(t) && !t.archived && !state.config.done.includes(t.status)).sort((a, b) => String(a.created ?? "").localeCompare(String(b.created ?? "")) || a.id.localeCompare(b.id));
@@ -67,6 +70,10 @@ export function calendarView(ctx) {
   let boardRows = storage.get("week-board-rows", "assignee");
   const ROW_FIELDS = [["assignee", "Assignee", "person"], ["status", "Status", "status"], ["priority", "Priority", "flag"], ["type", "Card type", "task"], ["tags", "Tag", "tag"], ["daypart", "Time of day", "clock"], ["none", "No grouping", "list"]];
   const LAYOUTS = [["month", "Month", "calendar"], ["week", "Week", "clock"], ["board", "Week board", "table"], ["agenda", "Agenda", "list"]];
+  const DAYS = [["1", "1 day", "days-1"], ["3", "3 days", "days-3"], ["5", "5 days (Mon–Fri)", "days-5"], ["7", "7 days", "days-7"]];
+  const weekly = () => mode === "week" || mode === "board";
+  const shownDays = () => weekly() && dayCount < 5 ? [...Array(dayCount)].map((_, i) => shiftDate(anchor, i))
+    : [...Array(7)].map((_, i) => shiftDate(dateKey(weekStart(anchor)), i)).filter(day => weekends || !isWeekend(day));
   // Keep the native values and shared menu behaviour; the button shows the chosen option's icon.
   const iconSelect = (id, label, value, options) => {
     const selected = options.find(([key]) => key === value), name = `${label}: ${selected[1]}`;
@@ -143,7 +150,7 @@ export function calendarView(ctx) {
   }, true);
   // Days as columns and a row per value of the chosen field; a card shows on its first day here.
   function weekBoard(tasks, from, to) {
-    const field = rowField(), days = [...Array(7)].map((_, i) => shiftDate(from, i)).filter(day => weekends || !isWeekend(day));
+    const field = rowField(), days = shownDays();
     const byDay = new Map(agendaGroups(tasks, from, to, weekends)), placed = [...byDay.values()].flat();
     // A card without a priority has priority None; statuses no longer in the workflow keep a row.
     const value = t => field === "none" ? "" : field === "priority" ? t.priority || "none" : field === "daypart" ? daypart(t) : t[field] || "";
@@ -203,7 +210,7 @@ export function calendarView(ctx) {
     // The Agenda shows its own range; Week and Month follow the anchor date.
     const range = agendaRange({ quick, ...picked }, localDate());
     let { from, to } = mode === "agenda" ? range : { from: anchor, to: anchor };
-    if (mode === "week" || mode === "board") { from = dateKey(weekStart(anchor)); to = shiftDate(from, 6); }
+    if (weekly()) { const days = shownDays(); from = days[0]; to = days.at(-1); }
     const wholeMonth = from.slice(8) === "01" && shiftDate(to, 1).slice(8) === "01" && from.slice(0, 7) === to.slice(0, 7);
     const heading = mode === "month" || (mode === "agenda" && wholeMonth)
       ? new Date(`${mode === "month" ? anchor : from}T12:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })
@@ -221,14 +228,14 @@ export function calendarView(ctx) {
     const keep = mode === "month" && !recenter && monthPosition();
     if (mode === "month" && (recenter || !span)) span = monthSpan(anchor);
     recenter = false;
-    const weeks = calendarWeeks(mode === "week" ? tasks.filter(t => !timedCard(t)) : tasks, anchor, weekends, mode === "week" ? { week: true } : mode === "month" ? span : undefined);
+    const weeks = calendarWeeks(mode === "week" ? tasks.filter(t => !timedCard(t)) : tasks, anchor, weekends, mode === "week" ? { days: shownDays() } : mode === "month" ? span : undefined);
     // The opening scroll is no fling, so weeks it needs load at once.
     if (mode === "month") queueMicrotask(() => { if (!(keep && scrollToWeek(keep))) scrollToWeek({ week: pinned || monthStartWeek() }); const sc = monthScroll(); if (sc) monthExtend(sc); });
-    const month = `<div class="calendar-scroll" role="region" aria-label="Calendar ${mode === "week" ? "week" : "month"}" tabindex="0"><div class="calendar ${mode === "week" ? "calendar-hourly" : ""}" data-layout="${mode}" data-weekends="${weekends}" style="--calendar-columns:${weekends ? 7 : 5}">${mode === "week" ? "" : `<div class="calendar-weekdays">${["Mon", "Tue", "Wed", "Thu", "Fri", ...(weekends ? ["Sat", "Sun"] : [])].map(day => `<strong>${day}</strong>`).join("")}</div>`}${mode === "week" ? '<div class="calendar-all-day-scroll">' : ""}${weeks.map(weekHTML).join("")}${mode === "week" ? "</div>" : ""}${mode === "week" ? calendarHoursHTML(tasks, weeks[0].days, { ...ctx, titleHTML }) : ""}</div></div>`;
+    const month = `<div class="calendar-scroll" role="region" aria-label="Calendar ${mode === "week" ? "week" : "month"}" tabindex="0"><div class="calendar ${mode === "week" ? "calendar-hourly" : ""}" data-layout="${mode}" data-weekends="${weekends}" style="--calendar-columns:${mode === "week" ? shownDays().length : weekends ? 7 : 5}">${mode === "week" ? "" : `<div class="calendar-weekdays">${["Mon", "Tue", "Wed", "Thu", "Fri", ...(weekends ? ["Sat", "Sun"] : [])].map(day => `<strong>${day}</strong>`).join("")}</div>`}${mode === "week" ? '<div class="calendar-all-day-scroll">' : ""}${weeks.map(weekHTML).join("")}${mode === "week" ? "</div>" : ""}${mode === "week" ? calendarHoursHTML(tasks, weeks[0].days, { ...ctx, titleHTML }) : ""}</div></div>`;
     zoom.restore(); now.restore(); eventControls.reset();
     const extra = mode === "week" ? zoom.controls() : mode === "agenda" ? rangePicker(range, heading) : mode === "board" ? iconSelect("week-board-rows", "Group by", rowField(), ROW_FIELDS.filter(([key]) => rowOn(key))) : "";
     const unscheduledButton = mode === "board" ? "" : `<button type="button" class="button small" data-calendar-unscheduled data-after-filters aria-label="Unscheduled cards (${undated.length})" title="Unscheduled cards (${undated.length})" aria-haspopup="dialog" aria-expanded="false">${icon("clock")}<span>${undated.length}</span></button>`;
-    return { controls: `${unscheduledButton}<div class="planning-head"><div class="planning-period"><button class="icon-button" data-feature="month-prev" aria-label="Previous period" title="Previous period">${icon("arrow")}</button>${periodHeading(heading)}<button class="icon-button" data-feature="month-next" aria-label="Next period" title="Next period">${icon("arrow")}</button></div><div class="planning-options" data-phone-options>${extra}${extra ? '<span class="planning-separator" aria-hidden="true"></span>' : ""}<div class="calendar-display-options" role="group" aria-label="Calendar display">${cardIdsButton(storage, icon)}<label class="calendar-weekends-control"><span class="control-label">Show weekends</span><button type="button" id="calendar-weekends" class="icon-button" data-calendar-weekends data-weekends-toggle aria-label="Show weekends" aria-pressed="${weekends}" title="${weekends ? "Hide weekends" : "Show weekends"}">${icon("calendar-weekends")}</button></label></div>${iconSelect("calendar-mode", "Layout", mode, LAYOUTS)}</div></div>`, html: `${empty}${mode === "agenda" ? agenda : mode === "board" ? weekBoard(tasks, from, to) : month}<span class="sr-only" data-calendar-announcement role="status" aria-live="polite"></span>` };
+    return { controls: `${unscheduledButton}<div class="planning-head"><div class="planning-period"><button class="icon-button" data-feature="month-prev" aria-label="Previous period" title="Previous period">${icon("arrow")}</button>${periodHeading(heading)}<button class="icon-button" data-feature="month-next" aria-label="Next period" title="Next period">${icon("arrow")}</button></div><div class="planning-options" data-phone-options>${extra}${extra ? '<span class="planning-separator" aria-hidden="true"></span>' : ""}<div class="calendar-display-options" role="group" aria-label="Calendar display">${cardIdsButton(storage, icon)}${weekly() ? iconSelect("calendar-days", "Days", String(dayCount), DAYS) : iconSelect("calendar-days", "Days", weekends ? "7" : "5", DAYS.slice(2))}</div>${iconSelect("calendar-mode", "Layout", mode, LAYOUTS)}</div></div>`, html: `${empty}${mode === "agenda" ? agenda : mode === "board" ? weekBoard(tasks, from, to) : month}<span class="sr-only" data-calendar-announcement role="status" aria-live="polite"></span>` };
   }
   function editDates(id, trigger) {
     const project = state.project.id;
@@ -317,10 +324,27 @@ export function calendarView(ctx) {
   // The Week board cell a drop lands in and its place there, read with the landing place where it is
   // shown: hit-testing again once it's taken out would find the cell below and chase it there.
   function boardSlot(d, x, y) {
+    if (mode === "month") return monthSlot(d, x, y);
     if (mode !== "board") return;
     const cell = d.next && !d.next.backlog && document.elementFromPoint(x, y)?.closest(".week-board-cell");
     if (cell) { d.cell = cell; d.slot = cellSlot(cell, y, d.task.id); }
     else if (!d.next || d.next.backlog) d.cell = d.slot = null;
+  }
+  // A Month day takes a dropped card at its place among the day's cards, in the order they show, as a
+  // Week board cell does (F0.23-55).
+  function monthSlot(d, x, y) {
+    // Resizing changes dates alone.
+    const day = d.next && !d.handle ? dayAt(x, y) : null, week = day ? document.elementFromPoint(x, y)?.closest(".calendar-week") : null;
+    const cell = week?.querySelector(`.calendar-day[data-calendar-date="${day}"]`);
+    if (!cell) { d.cell = d.slot = null; return; }
+    const c = cell.getBoundingClientRect(), mid = c.left + c.width / 2;
+    const cards = [...week.querySelectorAll(".calendar-task[data-calendar-card]")].map(el => [el, el.getBoundingClientRect()])
+      .filter(([el, r]) => el.dataset.calendarCard !== d.task.id && r.left <= mid && r.right >= mid).sort((a, b) => a[1].top - b[1].top);
+    const before = cards.find(([, r]) => y < r.top + r.height / 2)?.[0].dataset.calendarCard ?? null;
+    // A day with no other card, or the card's own place, leaves the order (and the view's sort) as it is.
+    const top = week.contains(d.card) && JSON.stringify(calendarRange({ ...d.task, ...d.next })) === JSON.stringify(calendarRange(d.task)) ? d.card.getBoundingClientRect().top : null;
+    const own = top === null ? undefined : cards.find(([, r]) => r.top > top)?.[0].dataset.calendarCard ?? null;
+    d.cell = cell; d.slot = cards.length && before !== own ? { ids: cards.map(([el]) => el.dataset.calendarCard), before } : null;
   }
   function cellOrder(d) {
     const { ids, before } = d.slot, at = before ? ids.indexOf(before) : ids.length;
@@ -355,7 +379,18 @@ export function calendarView(ctx) {
       }
     } else if (mode === 'month' || mode === 'week') {
       const weeks = [...document.querySelectorAll('.calendar-week')];
-      calendarWeeks(mode === 'week' ? items.filter(t => !timedCard(t)) : items, anchor, weekends, mode === 'week' ? { week: true } : span).forEach((week, i) => {
+      // A line marks a Month card's place among the day's cards (F0.23-55); the bar shows only a new date.
+      if (mode === 'month' && d.slot?.ids.length) {
+        const week = d.cell.closest('.calendar-week'), w = week.getBoundingClientRect(), c = d.cell.getBoundingClientRect();
+        const at = id => week.querySelector(`.calendar-task[data-calendar-card="${CSS.escape(id)}"]`).getBoundingClientRect();
+        const top = d.slot.before ? at(d.slot.before).top - 2 : at(d.slot.ids.at(-1)).bottom + 2;
+        const line = Object.assign(document.createElement('div'), { className: 'calendar-drop-line calendar-placement' });
+        line.setAttribute('aria-hidden', 'true');
+        Object.assign(line.style, { left: `${c.left - w.left + 4}px`, width: `${c.width - 8}px`, top: `${top - w.top - 1}px` });
+        week.append(line); d.placements.push(line);
+      }
+      if (mode === 'month' && JSON.stringify(calendarRange(next)) === JSON.stringify(calendarRange(d.task))) return;
+      calendarWeeks(mode === 'week' ? items.filter(t => !timedCard(t)) : items, anchor, weekends, mode === 'week' ? { days: shownDays() } : span).forEach((week, i) => {
         const s = week.segments.find(s => s.task.id === next.id); if (!s) return;
         const el = weeks[i], lanes = el.style.getPropertyValue('--calendar-lanes');
         d.weekLanes.push([el, lanes]); el.style.setProperty('--calendar-lanes', Math.max(Number(lanes), s.lane + 1));
@@ -627,9 +662,6 @@ export function calendarView(ctx) {
   document.addEventListener("dragstart", e => { if (e.target.closest("[data-calendar-card]")) e.preventDefault(); });
   document.addEventListener("click", e => {
     if (performance.now() < suppressUntil && e.target.closest("[data-calendar-card]")?.dataset.calendarCard === suppressId && !e.target.closest("[data-calendar-dates]")) { e.preventDefault(); e.stopImmediatePropagation(); return; }
-    if (e.target.closest('[data-calendar-weekends]')) {
-      weekends = !weekends; storage.set('calendar-weekends', weekends); renderView(true); return;
-    }
     const selectButton = e.target.closest("[data-calendar-select]");
     if (selectButton) {
       ctx.openSelectMenu(document.getElementById(selectButton.dataset.calendarSelect), selectButton);
@@ -735,6 +767,7 @@ export function calendarView(ctx) {
   document.addEventListener("change", e => {
     if (e.target.id === "calendar-mode") { mode = e.target.value; recenter = true; pinned = null; storage.set("calendar-mode", mode); renderView(true); }
     if (e.target.id === "week-board-rows") { boardRows = e.target.value; storage.set("week-board-rows", boardRows); renderView(true); }
+    if (e.target.id === "calendar-days") { dayCount = Number(e.target.value); weekends = dayCount !== 5; storage.set("calendar-days", dayCount); recenter = true; renderView(true); }
   });
   // The heading follows the month most in view, and more weeks load before either end is reached.
   function monthScrolled(sc) {
@@ -802,7 +835,7 @@ export function calendarView(ctx) {
     if (action === "month-prev" || action === "month-next") {
       const direction = action === "month-prev" ? -1 : 1;
       if (mode === "agenda") picked = shiftAgendaRange(agendaRange({ quick, ...picked }, localDate()), direction);
-      else if (mode === "week" || mode === "board") setAnchor(shiftDate(anchor, direction * 7));
+      else if (weekly()) setAnchor(shiftDate(anchor, direction * (dayCount < 5 ? dayCount : 7)));
       else { const date = new Date(`${anchor.slice(0, 7)}-01T12:00:00Z`); date.setUTCMonth(date.getUTCMonth() + direction); setAnchor(dateKey(date.getTime())); }
       renderView(true); return true;
     }
