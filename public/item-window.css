@@ -1,0 +1,9 @@
+/* A card, document or board in a window of its own in the desktop app (F0.23-60, public/item-window.js):
+   the item and its own controls, without the app's navigation (the sidebar's button, the view tabs,
+   Search and New), and a document shows only its own tab. */
+html[data-item-window] .topbar :is(.mobile-menu, #board-project-tools),
+html[data-item-window] .document-tab:not(:has(> [aria-current="page"])),
+html[data-item-window] .document-tab > .icon-button,
+html[data-item-window="card"] .task-panel-resizer { display: none !important; }
+/* The card fills its window, over the page it opened on. */
+html[data-item-window="card"] dialog.board-task-editor.project-task-editor { inset: 0 !important; width: auto !important; height: auto !important; border: 0; border-radius: 0; box-shadow: none; }

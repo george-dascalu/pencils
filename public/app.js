@@ -76,6 +76,7 @@ import { setHTML } from "./morph.js";
 import { createMarkdown } from "./markdown.js";
 import { installFeatures } from "./features.js";
 import { settingsSaveState } from "./project-settings.js";
+import { itemWindow } from "./item-window.js";
 const $ = (selector, root = document) => root.querySelector(selector);
 // The sidebar opens over the content, so the swipe in from the left edge opens it.
 installEdgeSwipeGuard({
@@ -200,6 +201,7 @@ const paths = {
   menu: "M4 6h16M4 12h16M4 18h16",
   help: "M9 8a3 3 0 1 1 5 2c-1 1-2 1-2 4m0 3h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0",
   external: "M14 3h7v7m0-7L10 14M10 3H3v18h18v-7",
+  "new-window": "M3 4h18v16H3zM3 8h18M12 11v6M9 14h6",
   down: "M12 4v16m-6-6 6 6 6-6",
   up: "M12 20V4m-6 6 6-6 6 6",
   sticky: "M3 3h18v12l-6 6H3V3Zm12 18v-6h6",
@@ -913,7 +915,7 @@ function renderAppNow() {
     closeDialog(false, { confirmDirty: false });
   const p = state.project;
   settleFields();
-  document.title = `${state.helpArticle ? help.helpArticle(state.helpArticle).title + " · Help" : state.directoryPage ? label(state.directoryPage) + " · " + state.organisation?.title : p ? `${viewLabel(state.view)} · ${p.title}` : state.organisation?.title || "Workspace"} · Pencils`;
+  document.title = `${itemWindowTitle() || (state.helpArticle ? help.helpArticle(state.helpArticle).title + " · Help" : state.directoryPage ? label(state.directoryPage) + " · " + state.organisation?.title : p ? `${viewLabel(state.view)} · ${p.title}` : state.organisation?.title || "Workspace")} · Pencils`;
   const shell = `<div class="shell">
     <button class="sidebar-overlay ${state.menu ? "visible" : ""}" data-action="menu" aria-label="Close sidebar"></button>
     <aside id="workspace-sidebar" class="sidebar ${state.menu ? "open" : ""}">
@@ -1477,6 +1479,7 @@ function closeDialog(force = false, { confirmDirty = true, keepDraft = false, re
   )
     return;
   if (force) features.clearDraft();
+  const closedCard = form?.dataset.id;
   cardTrail.clear();
   // Navigation guards see an accepted close immediately; only disposal waits for the fade.
   state.dialog = null;
@@ -1492,9 +1495,27 @@ function closeDialog(force = false, { confirmDirty = true, keepDraft = false, re
     restoreDialogFocus = null;
     requestAnimationFrame(() => {
       if (!$("#dialogs").children.length) restore?.();
+      if (itemWindow()?.kind === "card" && !$("#dialogs").children.length) void settleCardWindow(closedCard);
     });
   });
   return true;
+}
+// A window holding one card, document or board (F0.23-60) is named after it.
+function itemWindowTitle() {
+  const solo = itemWindow();
+  if (!solo || !state.project) return "";
+  if (solo.kind === "card") { const t = task(solo.card); return t ? `${t.key ? `${t.key} ` : ""}${t.title}` : ""; }
+  if (solo.kind === "document") return state.documents?.find((d) => d.id === state.selectedDocument)?.title || "";
+  return state.view === "board" ? board()?.title || state.boards.find((b) => b.id === state.selectedBoard)?.title || "" : "";
+}
+// A card's own window (F0.23-60) closes with its card once the card's changes are saved; a save
+// still waiting or refused, or any other dialog closing, brings the card back instead.
+async function settleCardWindow(closed) {
+  const { card } = itemWindow();
+  if (closed === card || !task(card)) for (let i = 0; i < 50 && sync.entries.size; i++) await new Promise((done) => setTimeout(done, 100));
+  if ($("#dialogs").children.length) return;
+  if (!task(card) || (closed === card && !sync.entries.size)) window.close();
+  else taskDialog(card);
 }
 const dialogHead = (title) =>
   `<div class="dialog-head"><h2>${esc(title)}</h2><button type="button" class="icon-button" data-action="dialog-close" aria-label="Close dialog">${icon("close")}</button></div>`;
@@ -3146,6 +3167,8 @@ setInterval(async () => {
   }
 }, 30000);
 async function boot() {
+  const solo = itemWindow();
+  if (solo) document.documentElement.dataset.itemWindow = solo.kind;
   try {
     bootProgress(0.3, "Signing in…");
     if (!(await features.session())) return;
@@ -3176,6 +3199,17 @@ async function boot() {
       renderApp();
     }
     navigation.start();
+    // A card's own window opens on Overview with the card over it (F0.23-60).
+    if (solo?.card) {
+      if (state.project && task(solo.card)) taskDialog(solo.card);
+      else {
+        // Without its card the window is the whole app again.
+        delete document.documentElement.dataset.itemWindow;
+        history.replaceState(history.state, "", location.href.replace(location.search, ""));
+        renderApp();
+        toast("This card is no longer available.", true);
+      }
+    }
   } catch (error) {
     renderApp();
     navigation.start();

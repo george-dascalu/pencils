@@ -22,6 +22,7 @@ import { boardComments } from "./board-comments.js";
 import { sketchPad } from "./sketch-pad.js";
 import { taskColorAttributes, fieldBoxStyle } from "./task-colors.js";
 import { anchoredPanel } from "./anchored-panel.js";
+import { canOpenWindows, openItemWindow } from "./item-window.js";
 import { folderTree } from "./folder-tree.js";
 import { richToolbar } from "./canvas-rich-text.js";
 import { installToolbarScroll, floatMenuPanel } from "./rich-toolbar-scroll.js";
@@ -173,14 +174,15 @@ export function projectDocuments(ctx) {
   function rowMenu(button, id) {
     if (!all().some(d => d.id === id)) return;
     const item = (action, glyph, label, extra = "") => `<button type="button" class="document-panel-item ${extra}" data-document-row-action="${action}" data-document-id="${esc(id)}">${icon(glyph)}${label}</button>`;
-    showPanel(button, "Document actions", `<section class="document-tool-group">${item("rename", "pencil", "Rename")}${item("move", "folder", "Move to folder")}</section><section class="document-tool-group">${item("delete", "trash", "Delete", "danger")}</section>`, 240, { menu: true });
+    showPanel(button, "Document actions", `<section class="document-tool-group">${canOpenWindows() ? item("new-window", "new-window", "Open in new window") : ""}${item("rename", "pencil", "Rename")}${item("move", "folder", "Move to folder")}</section><section class="document-tool-group">${item("delete", "trash", "Delete", "danger")}</section>`, 240, { menu: true });
   }
   document.addEventListener("click", event => {
     const button = event.target.closest("[data-document-row-action]");
     const doc = button && all().find(d => d.id === button.dataset.documentId);
     if (!doc) return;
     const action = button.dataset.documentRowAction;
-    if (action === "rename") renamePanel(button, doc);
+    if (action === "new-window") { closePanel(); openItemWindow("document", state.project.id, doc.id); }
+    else if (action === "rename") renamePanel(button, doc);
     else if (action === "move") movePanel(button, doc);
     else showPanel(button, "Delete document", `<p>Move this document to Trash? It stays there for 30 days.</p><button type="button" class="button danger" data-document-action="delete" data-document-id="${esc(doc.id)}">Move to Trash</button>`);
   });
@@ -1022,7 +1024,9 @@ export function projectDocuments(ctx) {
     divider.addEventListener('keydown',event=>{const previous=+divider.getAttribute('aria-valuenow'),delta=['ArrowLeft','ArrowUp'].includes(event.key)?-5:['ArrowRight','ArrowDown'].includes(event.key)?5:0;if(delta){event.preventDefault();change(previous+delta);}if(event.key==='Home'){event.preventDefault();change(50);}},{signal:life.signal});
     divider.addEventListener('pointerdown',event=>{if(event.button)return;event.preventDefault();divider.setPointerCapture(event.pointerId);const box=workspace.getBoundingClientRect(),columns=split.direction==='columns';const move=e=>change((columns?(e.clientX-box.left)/box.width:(e.clientY-box.top)/box.height)*100),drag=new AbortController();life.signal.addEventListener('abort',()=>drag.abort(),{once:true});divider.addEventListener('pointermove',move,{signal:drag.signal});for(const type of ['pointerup','pointercancel','lostpointercapture'])divider.addEventListener(type,()=>drag.abort(),{once:true,signal:drag.signal});},{signal:life.signal});
   }
-  function splitToolsHTML(){return narrow()?'':`<section class="document-tool-group"><button type="button" class="document-panel-item" data-document-action="split-columns">${icon('split-columns')}Split side by side</button><button type="button" class="document-panel-item" data-document-action="split-rows">${icon('split-rows')}Split top and bottom</button></section>`;}
+  // A spreadsheet's Document tools: splitting the page, and its own window in the desktop app (F0.23-60).
+  function splitToolsHTML(){const items=(narrow()?'':`<button type="button" class="document-panel-item" data-document-action="split-columns">${icon('split-columns')}Split side by side</button><button type="button" class="document-panel-item" data-document-action="split-rows">${icon('split-rows')}Split top and bottom</button>`)+windowItemHTML();return items?`<section class="document-tool-group">${items}</section>`:'';}
+  const windowItemHTML=()=>canOpenWindows()?`<button type="button" class="document-panel-item" data-document-action="new-window">${icon('new-window')}Open in new window</button>`:'';
   function setPaneMode(next) {
     const split = splitState(), section = document.querySelector(".document-pane");
     if (!split || !section || !paneEditor) return;
@@ -1303,6 +1307,7 @@ export function projectDocuments(ctx) {
       // Phones open these from Document tools (F0.21-87): Properties then opens beside its ⋯.
       else if (action === "properties") propertiesPanel(button.matches(".document-panel-item") ? form.querySelector('[data-document-action="tools"]') : button);
       else if (action === "focus") setFocus(!inFocus());
+      else if (action === "new-window") { closePanel(); openItemWindow("document", state.project.id, state.selectedDocument); }
       else if (action === "width") setDocumentWidth(documentWidth === "full" ? "page" : "full");
       else if (action === "move") movePanel(button);
       else if (action === "versions") await versionsPanel(form.querySelector('[data-document-action="tools"]'));
@@ -1331,7 +1336,7 @@ export function projectDocuments(ctx) {
         const item = (name, glyph, label, extra = "") => `<button type="button" class="document-panel-item" data-document-action="${name}" ${extra}>${icon(glyph)}${label}</button>`;
         showPanel(button, "Document tools", [
           viewsGroup(),
-          group("Layout", `${narrow() ? item("focus", "fullscreen", "Focus mode") : item("split-columns", "split-columns", "Split side by side", `aria-pressed="${splitState()?.direction === "columns"}"`) + item("split-rows", "split-rows", "Split top and bottom", `aria-pressed="${splitState()?.direction === "rows"}"`)}${item("width", "width-full", documentWidth === "full" ? "Use page width" : "Use full width", `aria-pressed="${documentWidth === "full"}"`)}${item("outline", "tree", "Document outline")}`),
+          group("Layout", `${narrow() ? item("focus", "fullscreen", "Focus mode") : item("split-columns", "split-columns", "Split side by side", `aria-pressed="${splitState()?.direction === "columns"}"`) + item("split-rows", "split-rows", "Split top and bottom", `aria-pressed="${splitState()?.direction === "rows"}"`)}${item("width", "width-full", documentWidth === "full" ? "Use page width" : "Use full width", `aria-pressed="${documentWidth === "full"}"`)}${item("outline", "tree", "Document outline")}${windowItemHTML()}`),
           group("Edit", `<button type="button" class="document-panel-item" data-document-format="undo">${icon("undo")}Undo</button><button type="button" class="document-panel-item" data-document-format="redo">${icon("redo")}Redo</button>${item("find", "search", "Find in document")}`),
           group("Document", (narrow() ? item("properties", "settings", "Properties") : "") + item("rename", "pencil", "Rename") + item("move", "folder", "Move to folder")),
           group("History and links", item("versions", "clock", "Page versions") + item("links", "link", "Backlinks and mentions") + item("comments", "comment", "Comments")),
