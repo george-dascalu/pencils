@@ -2,6 +2,11 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## 0.23.60 — 2026-11-22
+
+### Added
+- Feature F0.23-60: In the desktop app, Open in new window opens a card (from its right-click menu), a document or spreadsheet (Document tools, or its ⋯ in the document list) or a board (Board tools) in a window of its own that shows only that item, without the sidebar, view tabs, Search or New. A card fills its window, and closing the card closes the window.
+
 ## 0.23.59 — 2026-11-22
 
 ### Changed

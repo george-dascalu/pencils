@@ -51,3 +51,10 @@ export function writePreferences(dir, data) {
   fs.writeFileSync(temporary, `${JSON.stringify(data, null, 2)}\n`, { mode: 0o600 });
   fs.renameSync(temporary, file);
 }
+
+// A card, document or board opened in a window of its own (F0.23-60, public/item-window.js).
+export function itemWindowAllowed(value, server) {
+  if (!navigationAllowed(value, server)) return false;
+  const query = new URL(value).searchParams, kind = query.get('window');
+  return kind === 'document' || kind === 'board' || (kind === 'card' && !!query.get('card'));
+}

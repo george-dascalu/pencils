@@ -41,6 +41,7 @@ export const TIERS = [
     "test/comment-model.test.js", // replies stay with parents (data safety)
     "test/deploy.test.js", // release keeps recorded vault (data safety)
     "test/desktop-config.test.js", // trusted desktop origins, persistent preferences and window recovery
+    "test/item-window.test.js", // addresses of a card, document or board's own window
     "test/desktop-zoom.test.js", // bounded, persistent app zoom
     "test/desktop-install.test.js", // safe native launcher and atomic desktop upgrades
     "e2e/desktop/app.spec.mjs", // native app launch, server connection, persisted workspace and isolation
@@ -126,6 +127,7 @@ export const TIERS = [
     "e2e/lists/field-order.spec.mjs", // read task fields in consistent order
     "e2e/lists/ipad-top-bar-tools.spec.mjs", // use search/filters/sort on iPad
     "e2e/lists/card-menu.spec.mjs", // change card fields, copy, duplicate, archive, delete from the right-click menu
+    "e2e/navigation/item-window.spec.mjs", // open a card, document or board in its own desktop window
     "e2e/lists/kanban-cards.spec.mjs", // view Kanban cards and add a card
     "e2e/lists/live-redraw.spec.mjs", // see others' changes without losing your place
     "e2e/lists/table-parent-options.spec.mjs", // choose a parent in Table

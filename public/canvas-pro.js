@@ -64,6 +64,7 @@ import { fieldOn, viewOn } from "./card-fields.js";
 import { canvasRichText, richToolbar } from "./canvas-rich-text.js";
 import { boardContextMenu } from "./board-context-menu.js";
 import { typeIcon } from "./task-types.js";
+import { canOpenWindows, openItemWindow } from "./item-window.js";
 import { encodeCanvas, markdownSlice, palette } from "./canvas-format.js";
 import {
   sides,
@@ -993,7 +994,7 @@ export function canvasPro(ctx, basic) {
     updateUndo();
     $("#canvas-extras")?.insertAdjacentHTML(
       "afterbegin",
-      `${btn("present", `${icon("fullscreen")}Present`, 'data-menu-home="session"')}<button type="button" class="button small" data-session="open" data-menu-home="session">${icon("person")}Board session</button>${btn("activity", `${icon("activity")}Activity`, 'data-menu-home="history"')}`,
+      `${btn("present", `${icon("fullscreen")}Present`, 'data-menu-home="session"')}<button type="button" class="button small" data-session="open" data-menu-home="session">${icon("person")}Board session</button>${canOpenWindows() ? btn("new-window", `${icon("new-window")}Open in new window`, 'data-menu-home="session"') : ""}${btn("activity", `${icon("activity")}Activity`, 'data-menu-home="history"')}`,
     );
     // Who is here sits in the board bar, which a content-only render keeps (project-layout.js places it).
     if (!$("#canvas-presence")) $(".board-toolbar")?.insertAdjacentHTML("beforeend", '<div id="canvas-presence" class="canvas-presence"></div>');
@@ -2267,6 +2268,8 @@ export function canvasPro(ctx, basic) {
       if (i < 0) return;
       [ids[i], ids[j]] = [ids[j], ids[i]];
       changeBoard((b) => (b.presentation = ids));
+    } else if (action === "new-window") {
+      openItemWindow("board", state.project.id, state.selectedBoard);
     } else if (action === "present") {
       presenting = 0;
       renderView(true);

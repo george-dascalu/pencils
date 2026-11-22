@@ -178,6 +178,38 @@ test('unsafe links and untrusted navigation cannot replace the app or create pri
   await expect.poll(() => native.evaluate(() => globalThis.openedLinks)).toEqual(['https://example.com/notes']);
 });
 
+// Owner request F0.23-60: a card, document or board opens in a window of its own, which keeps the
+// workspace's guards, its zoom keys and its isolation (public/item-window.js builds the address).
+test('an item opens in a window of its own that keeps the workspace guards', async () => {
+  await launch(); const page = await workspace();
+  // The build tells the web app it opens item windows, so the menus offer them (public/item-window.js).
+  expect(await page.evaluate(() => navigator.userAgent)).toMatch(/ PencilsItemWindows\/1$/);
+  await native.evaluate(({ shell }) => { globalThis.openedLinks = []; shell.openExternal = async url => { globalThis.openedLinks.push(url); }; });
+  const card = await app.store.createTask(app.project.id, { title: 'Window card' });
+  const address = `${app.base}/?window=card&card=${card.id}#project/${app.project.id}/overview`;
+  await page.evaluate(address => window.open(address, '_blank', 'noopener'), address);
+  await expect.poll(() => native.windows().some(win => win.url() === address)).toBe(true);
+  const item = native.windows().find(win => win.url() === address);
+  await expect(item.locator('#task-form [name=title]')).toHaveValue('Window card');
+  await expect(item.locator('html')).toHaveAttribute('data-item-window', 'card');
+  const windows = () => native.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map(win => ({ url: win.webContents.getURL(), visible: win.isVisible() })));
+  expect(await windows()).toEqual(expect.arrayContaining([{ url: address, visible: true }, expect.objectContaining({ url: page.url() })]));
+  expect(page.url(), 'the workspace stays where it was').not.toContain('window=');
+  // The same renderer isolation and zoom keys as the workspace (a board keeps the keys for its canvas).
+  expect(await item.evaluate(() => [typeof require, typeof process, typeof window.pencilsDesktop])).toEqual(['undefined', 'undefined', 'undefined']);
+  const itemZoom = () => native.evaluate(({ BrowserWindow }, address) => BrowserWindow.getAllWindows().find(win => win.webContents.getURL() === address).webContents.getZoomFactor(), address);
+  await item.evaluate(() => document.activeElement?.blur());
+  await item.keyboard.press('Control+0');
+  await item.keyboard.press('Control+=');
+  await expect.poll(itemZoom).toBeGreaterThan(1);
+  // Its links and windows follow the workspace's rules.
+  await item.evaluate(() => { window.open('file:///etc/passwd'); window.open('javascript:alert(1)'); window.open('https://example.com/card-link'); });
+  await expect.poll(() => native.evaluate(() => globalThis.openedLinks)).toEqual(['https://example.com/card-link']);
+  await item.evaluate(() => { const link = document.createElement('a'); link.href = 'data:text/html,<h1>Untrusted</h1>'; document.body.append(link); link.click(); link.remove(); });
+  expect(item.url()).toBe(address);
+  expect((await windows()).length).toBe(2);
+});
+
 test('workspace exports download through Electron without navigating away', async () => {
   await launch(); const page = await workspace(), before = page.url(), destination = path.join(profile, 'export.md');
   await native.evaluate(({ session }, destination) => {

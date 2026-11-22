@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { normalizeServerURL, navigationAllowed, externalURL, restoreBounds, readPreferences, writePreferences } from '../desktop/config.js';
+import { normalizeServerURL, navigationAllowed, itemWindowAllowed, externalURL, restoreBounds, readPreferences, writePreferences } from '../desktop/config.js';
 
 test('desktop connections accept server origins, including LAN HTTP, without credentials or hidden paths', () => {
   assert.equal(normalizeServerURL(' localhost:3000 '), 'http://localhost:3000');
@@ -53,4 +53,14 @@ test('desktop preferences survive restart and malformed files fall back without 
     await fs.writeFile(path.join(dir, 'desktop.json'), 'null');
     assert.deepEqual(await readPreferences(dir), {});
   } finally { await fs.rm(dir, { recursive: true, force: true }); }
+});
+
+// Owner request F0.23-60: the workspace opens a card, document or board in a window of its own, and
+// only for its own server's item addresses (public/item-window.js builds them).
+test("only the workspace server's card, document and board addresses open a window of their own", () => {
+  const origin = 'http://192.168.1.20:3000';
+  for (const url of [`${origin}/?window=card&card=t-1#project/p-1/overview`, `${origin}/?window=document#project/p-1/documents/d-1`, `${origin}/?window=board#project/p-1/board/b-1`])
+    assert.equal(itemWindowAllowed(url, origin), true, url);
+  for (const url of [`${origin}/#project/p-1/overview`, `${origin}/?window=settings#project/p-1/settings`, `${origin}/?window=card`, 'https://other.test/?window=board#project/p-1/board/b-1', `http://user:pass@192.168.1.20:3000/?window=board`, 'about:blank', 'not a URL'])
+    assert.equal(itemWindowAllowed(url, origin), false, url);
 });

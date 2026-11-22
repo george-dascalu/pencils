@@ -9,6 +9,7 @@ import { canTransition, statusLabel } from "./workflow-model.js";
 import { priorityOptions, priorityLabel } from "./task-priority.js";
 import { taskColorDot, taskColorAttributes } from "./task-colors.js";
 import { typeIcon } from "./task-types.js";
+import { canOpenWindows, openItemWindow } from "./item-window.js";
 import { projectPeople, shortName } from "./teams.js";
 import { projectTags, tagColor } from "./project-tags.js";
 import { sourceReadOnly } from "./source-model.js";
@@ -55,7 +56,8 @@ export function cardMenu(ctx) {
   }
   // Open card and the field rows; boards add their own actions after them.
   function fieldsHTML(cards) {
-    const head = cards.length === 1 ? item('data-card-action="open"', `${icon("external")}<span class="card-menu-name">Open card</span>`) : `<p class="card-menu-count">${cards.length} cards</p>`;
+    const head = cards.length === 1 ? item('data-card-action="open"', `${icon("external")}<span class="card-menu-name">Open card</span>`)
+      + (canOpenWindows() ? item('data-card-action="new-window"', `${icon("new-window")}<span class="card-menu-name">Open in new window</span>`) : "") : `<p class="card-menu-count">${cards.length} cards</p>`;
     const rows = FIELDS.filter(([field]) => shown(field, cards)).map(([field, name]) => fieldRow(field, name, cards)).join("");
     return `<section class="document-tool-group">${head}</section>${rows ? `<section class="document-tool-group card-menu-fields">${rows}</section>` : ""}`;
   }
@@ -232,6 +234,7 @@ export function cardMenu(ctx) {
     const one = cards.length === 1, t = cards[0], count = `${cards.length} cards`;
     try {
       if (action === "open") return taskDialog(t.id);
+      if (action === "new-window") return openItemWindow("card", state.project.id, t.id);
       // Beside the card, or the card drawn again in its place.
       if (action === "dates") return dates.open(t.id, () => (opener?.isConnected ? opener : cardElement(t.id)));
       if (action === "copy-id") {
