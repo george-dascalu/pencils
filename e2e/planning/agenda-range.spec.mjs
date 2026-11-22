@@ -88,7 +88,7 @@ onDevices(['desktop', 'ipad'], () => {
         expect(line.width).toBe('1px');
         expect(line.color).not.toBe('rgba(0, 0, 0, 0)');
       }
-      spots[mode] = await Promise.all(['[data-card-ids]', '[data-calendar-weekends]', '#calendar-mode-button'].map(async s => Math.round((await page.locator(s).boundingBox()).x)));
+      spots[mode] = await Promise.all(['[data-card-ids]', '#calendar-days-button', '#calendar-mode-button'].map(async s => Math.round((await page.locator(s).boundingBox()).x)));
     }
     expect(spots.week, 'Week keeps the shared controls where Month has them').toEqual(spots.month);
     expect(spots.board, 'Week board keeps the shared controls where Month has them').toEqual(spots.month);

@@ -89,13 +89,16 @@ export async function showSettingsSection(page, section) {
 }
 
 // Calendar uses an icon toggle; Timeline keeps its labelled checkbox.
+// Timeline's Show weekends checkbox, or Calendar's Days: 7 days with weekends, 5 without (F0.23-54).
 export async function setWeekends(page, on) {
-  const toggle = page.locator("[data-timeline-weekends], [data-calendar-weekends]").first();
+  const toggle = page.locator("[data-timeline-weekends], #calendar-days").first();
   await toggle.waitFor({ state: "attached" });
-  if ((await weekendsShown(page)) !== on) await clickControl(toggle);
+  if ((await weekendsShown(page)) === on) return;
+  if (await toggle.evaluate(el => el.matches("select"))) await (await reveal(toggle)).selectOption(on ? "7" : "5");
+  else await clickControl(toggle);
 }
 export async function weekendsShown(page) {
-  return page.locator("[data-timeline-weekends], [data-calendar-weekends]").first().evaluate(el=>el.matches('button') ? el.getAttribute('aria-pressed') === 'true' : el.checked);
+  return page.locator("[data-timeline-weekends], #calendar-days").first().evaluate(el => el.matches("select") ? el.value !== "5" : el.checked);
 }
 
 // Destructive actions confirm through the shared anchored popover.

@@ -1,5 +1,5 @@
 import { test, expect, useApp } from '../fixtures.mjs';
-import { reveal } from '../helpers/menu-controls.mjs';
+import { reveal, setWeekends } from '../helpers/menu-controls.mjs';
 
 const app = useApp(async store => ({ project: await store.createProject({ title: 'Calendar clock' }) }));
 test('Week keeps a live local-time line aligned through zoom, midnight and navigation @gate', async ({ page }) => {
@@ -22,9 +22,9 @@ test('Week keeps a live local-time line aligned through zoom, midnight and navig
   await page.clock.fastForward(60000);
   await expect(now.locator('..')).toHaveAttribute('data-calendar-date', '2026-11-07');
   await expect(now).toContainText('00:00');
-  await page.getByRole('button', { name: 'Show weekends', exact: true }).click();
+  await setWeekends(page, false);
   await expect(now).toHaveCount(0);
-  await page.getByRole('button', { name: 'Show weekends', exact: true }).click();
+  await setWeekends(page, true);
   await expect(now).toHaveCount(1);
   await page.getByRole('button', { name: 'Next period', exact: true }).click();
   await expect(now).toHaveCount(0);

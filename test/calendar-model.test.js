@@ -46,6 +46,15 @@ test("the week layout holds the anchor's week, with the part of a longer card in
   assert.deepEqual(weeks[0].segments.map((s) => [s.task.id, s.from, s.to]), [["span", 0, 2], ["in", 4, 4]]);
 });
 
+// F0.23-54: Week can show 1 or 3 days from the chosen one, given as the days to lay out.
+test("a week of given days lays out only those days, with the part of a longer card inside them", () => {
+  const tasks = [{ id: "span", start: "2026-10-23", due: "2026-10-28" }, { id: "in", due: "2026-10-30" }, { id: "out", due: "2026-10-31" }];
+  const weeks = calendarWeeks(tasks, "2026-10-28", true, { days: ["2026-10-28", "2026-10-29", "2026-10-30"] });
+  assert.equal(weeks.length, 1);
+  assert.deepEqual(weeks[0].days, ["2026-10-28", "2026-10-29", "2026-10-30"]);
+  assert.deepEqual(weeks[0].segments.map((s) => [s.task.id, s.from, s.to]), [["span", 0, 0], ["in", 2, 2]]);
+});
+
 test('resizing an overnight timed card by date keeps a positive time range', () => {
   const task={start:'2026-11-02',due:'2026-11-04',start_time:'23:00',due_time:'01:00'};
   assert.deepEqual(calendarDateChange(task,null,'2026-11-04','start'),{start:'2026-11-03'});

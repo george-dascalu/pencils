@@ -25,7 +25,7 @@ onDevices(['desktop', 'ipad', 'phone'], () => test('an empty Week has one compac
   await expect(page.locator('#task-form [name="due"]')).toHaveValue('2026-11-09');
   await expect(page.locator('#task-form [data-task-allday]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('[data-action="dialog-close"]').click();
-  await (await reveal(page.locator('[data-calendar-weekends]'))).click();
+  await (await reveal(page.locator('#calendar-days'))).selectOption('5');
   if (await page.locator('.mobile-view-options[open]').count()) await page.getByRole('button', { name: 'Close view options', exact: true }).click();
   await expect(head(page)).toHaveCount(5);
   expect((await allDay(page).boundingBox()).height).toBeLessThanOrEqual(control + 2);

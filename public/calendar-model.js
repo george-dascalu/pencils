@@ -34,10 +34,11 @@ export function isoWeek(day) {
 
 // The six weeks of the month holding `anchor`, with { week: true } the anchor's own week, or with
 // { from, count } `count` weeks from the week holding `from` (Month's continuous scroll).
-export function calendarWeeks(tasks, anchor, weekends = true, { week: one = false, from, count } = {}) {
+// `days` lays out those days alone, as one week (Week showing 1 or 3 days: F0.23-54).
+export function calendarWeeks(tasks, anchor, weekends = true, { week: one = false, from, count, days: given } = {}) {
   const first = dateKey(weekStart(from || (one ? anchor : `${anchor.slice(0, 7)}-01`)));
-  const weeks = Array.from({ length: count || (one ? 1 : 6) }, (_, week) => {
-    const days = Array.from({ length: weekends ? 7 : 5 }, (_, day) => shiftDate(first, week * 7 + day));
+  const runs = given ? [given] : Array.from({ length: count || (one ? 1 : 6) }, (_, week) => Array.from({ length: weekends ? 7 : 5 }, (_, day) => shiftDate(first, week * 7 + day)));
+  const weeks = runs.map(days => {
     const lanes = [], segments = [];
     for (const task of tasks) {
       const range = calendarRange(task);
