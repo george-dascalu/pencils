@@ -14,10 +14,14 @@ const app = useApp(async store => {
   // Ranked Bravo, Alpha, Charlie: sorted by title they show in another order.
   const sorted = await store.createProject({ title: 'Week sorted', key: 'WS', organisation: organisation.id, teams: ['team'] });
   for (const [title, order] of [['Alpha', 1024], ['Bravo', 0], ['Charlie', 2048]]) await store.createTask(sorted.id, { title, order, assignee: 'Ann', due: '2026-11-05' });
-  return { project, cards, other, sorted };
+  // F0.23-53: ranked so the manual order and the times disagree.
+  const timed = await store.createProject({ title: 'Week times', key: 'WT', organisation: organisation.id, teams: ['team'] });
+  const at = (start_time, due_time) => ({ start: '2026-11-05', due: '2026-11-05', start_time, due_time });
+  for (const [title, order, times] of [['Late', 0, at('15:00', '16:00')], ['Untimed', 1024, {}], ['Early', 2048, at('09:00', '10:00')], ['Loose', 3072, {}]]) await store.createTask(timed.id, { title, order, assignee: 'Ann', due: '2026-11-05', ...times });
+  return { project, cards, other, sorted, timed };
 });
 const cell = (page, day) => page.locator(`.week-board-cell[data-week-board-value="Ann"][data-calendar-date="${day}"]`);
-const titles = (page, day) => cell(page, day).locator('.week-board-card:not(.calendar-placement) .week-board-title').evaluateAll(els => els.map(el => el.textContent.replace(/^W[OS]-\d+ /, '')));
+const titles = (page, day) => cell(page, day).locator('.week-board-card:not(.calendar-placement) .week-board-title').evaluateAll(els => els.map(el => el.textContent.replace(/^W[OST]-\d+ /, '')));
 async function open(page, project = app.project) {
   await page.clock.setFixedTime(new Date('2026-11-04T12:00:00'));
   await page.goto(`${app.base}/#project/${project.id}/calendar`);
@@ -68,4 +72,11 @@ test('a drop in a cell sorted by another field shows the manual order, even when
   await page.mouse.up();
   await expect.poll(() => titles(page, '2026-11-05')).toEqual(['Bravo', 'Alpha', 'Charlie']);
   expect(await page.evaluate((id) => localStorage.getItem(`pencils:sort:${id}`), app.sorted.id)).toBe('"order"');
+});
+
+// F0.23-53: a cell lists its cards in time order: those without a time first, in the order they were
+// put in, then the timed ones from the earliest start.
+test('a Week board cell lists its cards in time order, untimed ones first', async ({ page }) => {
+  await open(page, app.timed);
+  await expect.poll(() => titles(page, '2026-11-05')).toEqual(['Untimed', 'Loose', 'Early', 'Late']);
 });

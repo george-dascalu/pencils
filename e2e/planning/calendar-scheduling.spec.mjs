@@ -175,6 +175,18 @@ test("unscheduled cards can be dropped on a day or given dates in place", async 
   await expect(card(page, undated.id)).toHaveCount(1);
 });
 
+// F0.23-51: Unscheduled lists only the cards still to plan, as the Week board's Unscheduled does.
+test("Unscheduled leaves out done cards", async ({ page }) => {
+  const project = await app.store.createProject({ title: "Calendar done" });
+  await app.store.createTask(project.id, { title: "Still to plan" });
+  await app.store.createTask(project.id, { title: "Finished without dates", status: "done" });
+  await openMonth(page, { project });
+  const button = page.locator("[data-calendar-unscheduled]");
+  await expect(button).toHaveAccessibleName("Unscheduled cards (1)");
+  await button.click();
+  await expect(page.locator(".calendar-unscheduled")).toContainText("Still to plan");
+  await expect(page.locator(".calendar-unscheduled")).not.toContainText("Finished without dates");
+});
 test("the agenda lists ongoing and start-only work with readable titles and moves by whole months", async ({ page }) => {
   const seed = app.agenda;
   await openMonth(page, seed);

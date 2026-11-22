@@ -35,9 +35,15 @@ export function taskDateEditor(ctx) {
     }
     trigger.setAttribute("aria-expanded", "true");
     trigger.setAttribute("aria-controls", active.panel.id);
+    // It follows its card as the page scrolls, but stays where it opened when an edit redraws the card
+    // somewhere else, as Timed and All day move a Week card between the hours and the all-day row (F0.23-50);
+    // from then on it follows the redrawn card as that moves.
+    const rect = trigger.getBoundingClientRect(), last = active.rect;
+    active.at = !active.at ? rect : trigger === active.el ? new DOMRect(active.at.x + rect.x - last.x, active.at.y + rect.y - last.y, active.at.width, active.at.height) : active.at;
+    active.el = trigger; active.rect = rect;
     // Its fields don't change size, so it opens below whenever they fit there, like the menus.
     const { scrollHeight, offsetHeight, clientHeight } = active.panel;
-    positionPopover(active.panel, trigger.getBoundingClientRect(), {
+    positionPopover(active.panel, active.at, {
       width: 320,
       maxHeight: Math.min(420, scrollHeight + offsetHeight - clientHeight || 420),
       gap: 6,
@@ -96,7 +102,7 @@ export function taskDateEditor(ctx) {
     });
     let lastValues = JSON.stringify(values());
     function limits() {
-      start.max = due.value;
+      start.max = due.value || "9999-12-31";
       due.min = start.value;
       error.hidden = true;
     }

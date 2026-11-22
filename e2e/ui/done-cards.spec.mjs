@@ -54,7 +54,7 @@ for (const scheme of ['light', 'dark']) test(`done cards are greyed out in Kanba
 test('done cards are greyed out in Calendar Month, Week, Week board and Agenda', { tag: '@gate' }, async ({ page }) => {
   const named = (selector) => name => page.locator(selector).filter({ hasText: new RegExp(`^(DC-\\d+ )?${name}$`) });
   await calendar(page, 'month');
-  await check(page, name => page.locator('.calendar-task').filter({ has: page.locator('.calendar-card-title', { hasText: new RegExp(`^${name}$`) }) }), '.calendar-card-title');
+  await check(page, name => page.locator('.calendar-task').filter({ has: page.locator('.calendar-card-title', { hasText: new RegExp(`^(DC-\\d+ )?${name}$`) }) }), '.calendar-card-title');
   await calendar(page, 'week');
   await check(page, name => page.locator('.calendar-timed-card').filter({ has: page.locator('strong', { hasText: `${name} call` }) }), '.calendar-card-title > strong');
   await calendar(page, 'board');
