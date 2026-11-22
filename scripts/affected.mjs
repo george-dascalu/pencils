@@ -28,11 +28,11 @@ const SHARED = [
 const HEAVY = [/^public\/(canvas|board-(delta|scene|session|limits|preview|detail-transition)|selection-|spatial-index|viewport-cache|drawing-(store|worker))/, /^server\//];
 // public/ file name prefixes per area; a file may belong to several.
 const AREAS = {
-  board: /^(alignment-guides|board-|list-panel|camera-motion|canvas|comment-model|connector-|dependency-style|drag-feedback|drawing-|edge-labels|frame-|grid-merge|ink-|miro-import|node-layout|note-style|object-|orthogonal-route|pen-|phone-board-tools|project-frame|query-|rule-diagram|scroll-gestures|select-symbols|selection-|spatial-index|text-alignment|viewport-cache)/,
+  board: /^(alignment-guides|board-|card-menu|list-panel|camera-motion|canvas|comment-model|connector-|dependency-style|drag-feedback|drawing-|edge-labels|frame-|grid-merge|ink-|miro-import|node-layout|note-style|object-|orthogonal-route|pen-|phone-board-tools|project-frame|query-|rule-diagram|scroll-gestures|select-symbols|selection-|spatial-index|text-alignment|viewport-cache)/,
   documents: /^(drag-feedback|history-pages|document-|project-documents|folder-|list-panel|markdown|rich-toolbar-scroll|rich-checklist|checklist|sketch-|ink-capture)/,
   tasks: /^(history-pages|task-(?!timeline)|card-fields|draft-|attachment-preview|recurrence-|dependency-model|hierarchy-model)/,
-  lists: /^(grid(?!-merge)|table-|kanban-|view-layout|project-filters|drag-feedback|task-row-editor|task-order-model|task-reorder|task-group-(order|collapse)|task-colors|card-key|slide-moves)/,
-  planning: /^(drag-feedback|slide-moves|calendar|capacity|planning|project-filters|range-menu|timeline-|task-timeline|schedule-|teams)/,
+  lists: /^(grid(?!-merge)|table-|kanban-|card-menu|view-layout|project-filters|drag-feedback|task-row-editor|task-order-model|task-reorder|task-group-(order|collapse)|task-colors|card-key|slide-moves)/,
+  planning: /^(drag-feedback|slide-moves|card-menu|calendar|capacity|planning|project-filters|range-menu|timeline-|task-timeline|schedule-|teams)/,
   settings: /^(hotkey|history-pages|project-create|project-settings|project-tags|project-records|debug-log|personal-settings|capture-settings|style-settings|project-sources|source-model|project-automations|workflow-|teams|recovery-ui|backup-limits|type-look-settings)/,
   navigation: /^(hotkey|boot-progress|help|topbar-title|bookmarks|bottom-bar|roadmap|search-items)/,
   home: /^home/,

@@ -44,6 +44,7 @@ import { recoveryUI } from "./recovery-ui.js";
 import { clearDebugLog } from "./debug-log.js";
 import { fieldOn, viewOn, cardsOn } from "./card-fields.js";
 import { allowsTextAutofocus } from "./open-focus.js";
+import { installCardMenu, cardCopy } from "./card-menu.js";
 
 export function installFeatures(ctx) {
   const {
@@ -89,6 +90,8 @@ export function installFeatures(ctx) {
     drawings = drawingFeature.controller;
   settings = projectSettings(ctx, { sources, automations, personal: () => personal, organisationEditor: (form) => dialogOpened("organisation", form) });
   const home = installHome({ ...ctx, commands });
+  // Boards lead their own right-click menu with its card rows (board-context-menu.js).
+  ctx.cardMenu = installCardMenu(ctx);
   const plan = planning(ctx),
     sheet = grid(ctx),
     recovery = recoveryUI(ctx),
@@ -984,24 +987,7 @@ export function installFeatures(ctx) {
       $("[data-feature=task-comments]")?.setAttribute("aria-expanded", "true");
     }
     if (action === "task-duplicate" && currentTask) {
-      const {
-        id,
-        key,
-        aliases,
-        revision,
-        canvas_source,
-        creation_request,
-        ...copyData
-      } = currentTask;
-      const copy = await api(route("tasks"), {
-        method: "POST",
-        body: {
-          ...copyData,
-          title: `${currentTask.title} (copy)`,
-          comments: [],
-          archived: false,
-        },
-      });
+      const copy = await api(route("tasks"), { method: "POST", body: cardCopy(currentTask) });
       closeDialog(true);
       await refresh();
       taskDialog(copy.id);

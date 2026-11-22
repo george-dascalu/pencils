@@ -345,10 +345,14 @@ export function grid(ctx) {
     if (dragging && state.toolDragging === "table-range") state.toolDragging = false;
     dragging = false;
   };
+  // A right press inside the range keeps it, for the card menu's selected rows (card-menu.js).
+  let keepRange = false;
   document.addEventListener("pointerdown", (event) => {
     stopDragging();
     const cell = event.target.closest("[data-cell]");
-    if (!cell) return;
+    const row = cell ? +cell.dataset.cell.split(",")[0] : -1;
+    keepRange = event.button === 2 && rangeRows().length > 1 && row >= Math.min(anchor[0], focus[0]) && row <= Math.max(anchor[0], focus[0]);
+    if (!cell || keepRange) return;
     const point = cell.dataset.cell.split(",").map(Number);
     if (!event.shiftKey || !anchor) anchor = point;
     focus = point;
@@ -369,10 +373,11 @@ export function grid(ctx) {
     getSelection()?.removeAllRanges();
     paint();
   });
-  for (const type of ["pointerup", "pointercancel"]) document.addEventListener(type, stopDragging);
+  for (const type of ["pointerup", "pointercancel"]) document.addEventListener(type, () => { stopDragging(); keepRange = false; });
   document.addEventListener("focusin", (event) => {
     const cell = event.target.closest("[data-cell]");
     if (!cell) return;
+    if (keepRange) return;
     focus = cell.dataset.cell.split(",").map(Number);
     // Tabbing in from outside the grid starts a new range; a press already set it.
     if (!anchor || (!pressed && !event.relatedTarget?.closest?.("[data-cell]"))) anchor = focus;

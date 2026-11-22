@@ -1,0 +1,62 @@
+// Owner request F0.23-48: on touch screens a long press opens the card menu as the finger lifts, as
+// in the document list, while a long press then a move still drags the card. Phones show a field's
+// choices in place of the menu, with a row back to it.
+import { test, expect, onDevices, useApp } from "../fixtures.mjs";
+
+const app = useApp(async (store) => {
+  const project = await store.createProject({ title: "Touch menu", key: "TM" });
+  const first = await store.createTask(project.id, { title: "First card", status: "todo" });
+  const second = await store.createTask(project.id, { title: "Second card", status: "todo" });
+  return { project, first, second };
+});
+const menu = (page) => page.getByRole("dialog", { name: "Card actions" });
+const saved = async (t) => (await app.store.snapshot(app.project.id)).tasks.find((x) => x.id === t.id);
+const centre = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+async function longPress(page, touch, target) {
+  const at = centre(await target.boundingBox());
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+  // Nothing in the page marks the hold until the finger lifts: wait past the long press.
+  await page.waitForTimeout(650);
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+}
+
+onDevices(["ipad"], () => test("a long press on a Kanban card opens its menu as the finger lifts, and moves nothing", async ({ page }) => {
+  await page.goto(`${app.base}/#project/${app.project.id}/kanban`);
+  const card = page.locator(`[data-drag-task="${app.first.id}"]`);
+  await card.waitFor();
+  const touch = await page.context().newCDPSession(page);
+  await longPress(page, touch, card.locator(".card-top"));
+  await expect(menu(page)).toBeVisible();
+  await expect(page.locator(".kanban-drag-image")).toHaveCount(0);
+  await expect(page.locator("#task-form"), "letting go doesn't open the card").toHaveCount(0);
+  // Rows keep the 44px touch target.
+  expect((await menu(page).getByRole("button", { name: /^Status\s/ }).boundingBox()).height).toBeGreaterThanOrEqual(44);
+  expect((await saved(app.first)).status).toBe("todo");
+}));
+
+onDevices(["phone"], () => test("on phones a field's choices replace the menu, with a row back to it", async ({ page }) => {
+  await page.goto(`${app.base}/#project/${app.project.id}/list`);
+  const row = page.locator(`.task-row[data-task-order-row="${app.second.id}"]`);
+  await row.waitFor();
+  const touch = await page.context().newCDPSession(page);
+  await longPress(page, touch, row.locator(".phone-task-title"));
+  await expect(menu(page)).toBeVisible();
+  const m = await menu(page).boundingBox(), viewport = page.viewportSize();
+  expect(m.x >= 0 && m.x + m.width <= viewport.width, "within the screen").toBe(true);
+  await menu(page).getByRole("button", { name: /^Status\s/ }).tap();
+  const back = menu(page).getByRole("button", { name: "Back to card actions" });
+  await expect(back).toBeVisible();
+  await expect(menu(page).getByRole("button", { name: /^Priority\s/ }), "the choices replace the menu").toHaveCount(0);
+  await back.tap();
+  await expect(menu(page).getByRole("button", { name: /^Priority\s/ })).toBeVisible();
+  // Only a tap on the filter field opens the keyboard.
+  await menu(page).getByRole("button", { name: /^Assignee\s/ }).tap();
+  await expect(menu(page).getByRole("searchbox", { name: "Filter people" })).toBeVisible();
+  await expect(menu(page).getByRole("searchbox", { name: "Filter people" })).not.toBeFocused();
+  await expect(menu(page).getByRole("button", { name: "Unassigned" })).toBeFocused();
+  await back.tap();
+  await menu(page).getByRole("button", { name: /^Status\s/ }).tap();
+  await menu(page).getByRole("group", { name: "Status" }).getByRole("button", { name: "In progress" }).tap();
+  await expect(menu(page)).toBeHidden();
+  await expect.poll(async () => (await saved(app.second)).status).toBe("in-progress");
+}));
