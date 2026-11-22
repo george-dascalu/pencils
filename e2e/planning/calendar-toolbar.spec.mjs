@@ -62,7 +62,7 @@ onDevices(['desktop', 'ipad', 'phone'], () => test('calendar icon menus show nam
   await expect(rows).toBeFocused();
   await expect(rows).toHaveText('');
   await (await reveal(layout)).click();
-  await expect(page.getByRole('listbox', { name: 'Layout', exact: true }).getByRole('option', { name: 'Week board', exact: true }).locator('.icon')).toHaveCount(2);
+  await expect(page.getByRole('listbox', { name: 'Layout', exact: true }).getByRole('option', { name: 'Planner', exact: true }).locator('.icon')).toHaveCount(2);
   await page.keyboard.press('Escape');
   await expect(layout).toBeFocused();
   for (const button of [layout, rows]) {

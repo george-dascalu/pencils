@@ -51,4 +51,18 @@ test.describe('a docked card panel', () => {
     await form.locator('[name="start"]').click();
     await expect(page.locator('#shared-date-picker [data-date-phase="start"]')).toHaveAttribute('aria-pressed', 'true');
   });
+
+  test('on one line under the fields, the dates box fills the row, lined up with the fields and tags', async ({ page }) => {
+    // F0.23-58: as wide as the fields above it and the tags below, not as wide as its dates.
+    await open(page);
+    const form = page.locator('#task-form'), range = form.locator('[data-date-range]');
+    await narrow(page, 520);
+    await expect(range).toHaveCSS('display', 'flex');
+    const r = await box(range), fields = await box(form.locator('.task-metadata-main > .task-fields')), tags = await box(form.locator('.task-tags'));
+    expect(r.y, 'under the fields').toBeGreaterThanOrEqual(fields.y + fields.height - 1);
+    for (const [name, b] of [['fields', fields], ['tags', tags]]) {
+      expect(Math.abs(r.x - b.x), `starts with the ${name}`).toBeLessThanOrEqual(1);
+      expect(Math.abs(r.x + r.width - (b.x + b.width)), `ends with the ${name}`).toBeLessThanOrEqual(1);
+    }
+  });
 });

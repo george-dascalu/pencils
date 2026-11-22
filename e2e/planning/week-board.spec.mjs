@@ -85,7 +85,9 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
     expect(await rows()).toEqual(['Ann', 'Bo', '']);
     await expect(cell(page, 'Ann', '2026-11-03').locator(`[data-calendar-card="${app.one.id}"]`)).toBeVisible();
     // Assistive technology reads a table: days as column headers, rows' names as row headers.
-    await expect(page.getByRole('table', { name: 'Week board' })).toBeVisible();
+    // F0.23-59: the layout is called Planner.
+    await expect(page.getByRole('table', { name: 'Planner', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Planner', exact: true })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Tue 3 Nov' })).toBeVisible();
     await expect(page.getByRole('rowheader', { name: /^Ann/ })).toBeVisible();
     await expect(page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: /^Ann/ }) }).getByRole('cell').nth(1)).toContainText('Ann on Tuesday');
