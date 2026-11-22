@@ -44,7 +44,9 @@ test("a right click on a card opens Copy, Paste, Duplicate and Delete beside the
   await page.keyboard.press("Escape");
   await expect(menu(page)).toBeHidden();
   const at = await rightClick(page, page.locator('[data-node="card"]'));
-  await expect(menu(page).getByRole("button")).toHaveText(["Copy", "Paste", "Duplicate", "Delete"]);
+  // A card leads with its own rows (F0.23-48), then the board's.
+  await expect(menu(page).locator(":scope > section > button")).toHaveText([/^Open card/, /^Type/, /^Assignee/, /^Status/, /^Priority/, /^Dates/, /^Tags/, "Copy", "Paste", "Duplicate", "Delete"]);
+  await expect(menu(page).getByRole("button", { name: /^(Copy ID|Archive)/ }), "the board keeps its own Copy, Duplicate and Delete").toHaveCount(0);
   // Beside the pointer, with the card selected; nothing to paste yet.
   const box = await menu(page).boundingBox();
   expect(Math.abs(box.x - at.x) <= 8 && box.y >= at.y && box.y - at.y <= 12, JSON.stringify({ box, at })).toBe(true);
@@ -81,6 +83,29 @@ test("Copy, then Paste on an empty part of the board, puts the copy where it was
   await expect.poll(async () => (await current()).nodes.some(n => n.id === "note")).toBe(false);
   await page.keyboard.press("Control+z");
   await expect.poll(async () => (await current()).nodes.some(n => n.id === "note")).toBe(true);
+});
+
+test("on a card, the menu changes its fields, for every card in the selection", { tag: "@gate" }, async ({ page }) => {
+  const second = await app.store.createTask(app.project.id, { title: "Second card", status: "todo" });
+  const board = await current();
+  await app.store.updateBoard(app.project.id, board.id, { revision: board.revision, nodes: [...board.nodes, { id: "card2", type: "task", task: second.id, x: 780, y: 120, w: 300, h: 220 }] });
+  const status = async (id) => (await app.store.snapshot(app.project.id)).tasks.find((t) => t.id === id).status;
+  await open(page);
+  await rightClick(page, page.locator('[data-node="card"]'));
+  await menu(page).getByRole("button", { name: /^Status/ }).click();
+  await menu(page).getByRole("group", { name: "Status" }).getByRole("button", { name: "In review" }).click();
+  await expect(menu(page)).toBeHidden();
+  await expect.poll(() => status(app.card.id)).toBe("review");
+  expect(await status(second.id)).toBe("todo");
+  // Both cards selected: a change reaches both; the note in the selection has no fields.
+  await page.locator('[data-node="card2"]').click({ modifiers: ["Shift"], position: { x: 6, y: 6 } });
+  await page.locator('[data-node="note"]').click({ modifiers: ["Shift"], position: { x: 40, y: 40 } });
+  await expect(page.locator(".board-node.selected")).toHaveCount(3);
+  await rightClick(page, page.locator('[data-node="card2"]'));
+  await expect(menu(page).getByRole("button", { name: /^Open card/ }), "one card opens at a time").toHaveCount(0);
+  await menu(page).getByRole("button", { name: /^Status/ }).click();
+  await menu(page).getByRole("group", { name: "Status" }).getByRole("button", { name: "Done" }).click();
+  await expect.poll(async () => [await status(app.card.id), await status(second.id)]).toEqual(["done", "done"]);
 });
 
 test("a locked object can be copied and duplicated but not deleted, and the menu key opens the menu for the selection", { tag: "@gate" }, async ({ page }) => {

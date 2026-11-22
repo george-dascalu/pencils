@@ -2063,6 +2063,9 @@ export function canvasPro(ctx, basic) {
   function openContextMenu(canvas, at, where) {
     if (!canvas.isConnected || state.view !== "board") return;
     const nodes = pick(), edges = basic.pickEdges();
+    // The selected cards lead the menu with their own rows (F0.23-48).
+    const cards = [...new Set(nodes.filter((n) => n.type === "task" && task(n.task)).map((n) => n.task))];
+    const anchor = $(`[data-node="${CSS.escape(state.selectedNode || "")}"]`) || $(".board-node.selected") || canvas;
     contextMenu.open(canvas, at, {
       copy: nodes.length > 0 || edges.length > 0,
       paste: !!clipboard,
@@ -2074,7 +2077,7 @@ export function canvasPro(ctx, basic) {
       if (action === "copy") copySelection();
       else if (action === "paste") insertTemplate("clipboard", clipboard, where);
       else basic.click(action === "delete" ? "selection-delete" : "duplicate");
-    });
+    }, cards, anchor);
   }
   const boardTarget = (target) => {
     const canvas = $("#canvas");

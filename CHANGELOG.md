@@ -2,6 +2,11 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## 0.23.48 — 2026-11-22
+
+### Added
+- Feature F0.23-48: A right click on a card opens the card's own menu beside the pointer in List, Tree, Table, Kanban, Calendar and Timeline: Open card; Type, Assignee, Status, Priority, Dates and Tags, each showing its value and opening its choices beside the menu; then Copy ID, Duplicate, Archive and Delete (after a confirmation, to Trash for 30 days). Status offers only the moves the workflow allows and Type only the types the placement rules allow, Assignee has a filter field, Tags tick on and off with the menu open, and Dates opens the card's date editor. Table's selected rows and a board's selected cards change together, and on boards these rows lead the board's own right-click menu. Touch screens open it with a long press as the finger lifts (a long press then a move still drags), phones show a field's choices in place of the menu with a row back, and the keyboard opens it with Shift+F10 or the menu key. Fields the project turned off have no row, and a text field being edited keeps the browser's menu.
+
 ## 0.23.47 — 2026-11-20
 
 ### Fixed

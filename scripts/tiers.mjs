@@ -125,6 +125,7 @@ export const TIERS = [
     "e2e/home/home.spec.mjs", // open Home, edit panel layout
     "e2e/lists/field-order.spec.mjs", // read task fields in consistent order
     "e2e/lists/ipad-top-bar-tools.spec.mjs", // use search/filters/sort on iPad
+    "e2e/lists/card-menu.spec.mjs", // change card fields, copy, duplicate, archive, delete from the right-click menu
     "e2e/lists/kanban-cards.spec.mjs", // view Kanban cards and add a card
     "e2e/lists/live-redraw.spec.mjs", // see others' changes without losing your place
     "e2e/lists/table-parent-options.spec.mjs", // choose a parent in Table
@@ -313,6 +314,8 @@ export const TIERS = [
     "e2e/navigation/splash.spec.mjs", // start the app and see splash
     "e2e/navigation/topbar-title.spec.mjs", // read top bar title per page
     "e2e/planning/agenda-inline-fields.spec.mjs", // edit fields in Agenda rows
+    "e2e/planning/card-menu-planning.spec.mjs", // right-click card menu in Calendar and Timeline, its Dates
+    "e2e/lists/card-menu-touch.spec.mjs", // long-press card menu on phone/iPad
     "e2e/planning/calendar-toolbar.spec.mjs", // use calendar toolbar
     "e2e/planning/calendar-week.spec.mjs", // use Week layout
     "e2e/planning/project-people-assignees.spec.mjs", // add people and teams, make them assignable (split by tier)
