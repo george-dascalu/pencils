@@ -257,7 +257,7 @@ export function calendarView(ctx) {
       const r = hours.getBoundingClientRect(), minutes = (y - r.top) / r.height * 1440;
       d.step = calendarTimeStep(r.height / 24);
       return d.timedDay ? calendarTimeMove(d.task, hours.dataset.calendarDate, minutes, d.offset, d.step)
-        : calendarTimeSelection(hours.dataset.calendarDate, minutes, minutes);
+        : calendarTimeSelection(hours.dataset.calendarDate, minutes, minutes, d.step);
     }
     const board = mode === "board" && !d.handle && hit?.closest(".week-board-backlog")?.querySelector(".week-board-backlog-canvas");
     // Onto the Unscheduled board, to the pixel where the card was let go, lined up with a card nearby
