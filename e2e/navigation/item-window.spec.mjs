@@ -139,6 +139,9 @@ test.describe("in the desktop app", () => {
     await expect(win.locator("#canvas")).toBeVisible();
     await navigationHidden(win);
     await expect(win.locator(".board-toolbar #board-menu-tools")).toBeVisible();
+    // F0.23-61: who is here, Board appearance and Board tools stay at the bar's right end.
+    const bar = await win.locator(".topbar").boundingBox(), tools = await win.locator(".board-toolbar #board-menu-tools").boundingBox();
+    expect(bar.x + bar.width - (tools.x + tools.width), "Board tools end the bar").toBeLessThanOrEqual(24);
     await expect(win).toHaveTitle(`${app.board.title} · Pencils`);
     await win.close();
   });

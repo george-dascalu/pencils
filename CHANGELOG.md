@@ -2,6 +2,11 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## 0.23.61 — 2026-11-22
+
+### Fixed
+- Feature F0.23-61: In a board's own desktop window, who is here, Board appearance and Board tools sit at the right end of the bar again instead of its middle.
+
 ## 0.23.60 — 2026-11-22
 
 ### Added
