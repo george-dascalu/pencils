@@ -3,7 +3,7 @@ import { historyPages } from "./history-pages.js";
 import { formatDateTime, formatMonth } from "./format-date.js";
 import { nextStatuses } from "./workflow-model.js";
 import { positionPopover } from "./popover-position.js";
-import { focusOnOpen, allowsTextAutofocus } from "./open-focus.js";
+import { focusOnOpen } from "./open-focus.js";
 import { taskColorAttributes, refreshTaskControlColors, taskFieldColor } from "./task-colors.js";
 export function taskPickerHTML(
   { name, title, value, choices, iconOnly },
@@ -218,7 +218,6 @@ export function taskModalControls(ctx, form, restoreVersion) {
     const button = form.querySelector("[data-feature=task-history]");
     button?.setAttribute("aria-expanded", "false");
     if (button?.getClientRects().length) button.focus({ preventScroll: true });
-    else if (allowsTextAutofocus()) form.querySelector('.task-section-picker')?.focus({ preventScroll: true });
   }
   async function history() {
     const target = task(form.dataset.id);

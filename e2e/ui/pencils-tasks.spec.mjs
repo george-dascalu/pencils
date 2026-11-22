@@ -28,12 +28,12 @@ const snapshot = () => app.store.snapshot(app.project.id);
 onDevices(["phone"], () => test("PEN-5 phone task page pane buttons keep their labels inside and do not overlap", async ({ page }) => {
   await open(page, "list", ".task-row");
   await openTask(page, app.tasks[0].id);
-  const picker=page.getByRole('combobox',{name:'Card section',exact:true});
-  await expect(picker).toBeVisible();
-  await expect(picker).toHaveValue('details');
-  const box=await picker.boundingBox(),closeBox=await rect(page.locator('.task-editor-head [data-action="dialog-close"]'));
-  expect(box.height).toBeGreaterThanOrEqual(44);
-  expect(closeBox.left).toBeGreaterThanOrEqual(box.x+box.width);
+  // The section buttons, as on wider screens (F0.23-62), each a 44px target before Close.
+  const buttons=page.locator('#task-form .task-pane-switcher > button');
+  await expect(buttons).toHaveCount(3);
+  await expect(page.locator('#task-form .task-pane-switcher [aria-pressed="true"]')).toHaveCount(0);
+  const closeBox=await rect(page.locator('.task-editor-head [data-action="dialog-close"]'));
+  for(const button of await buttons.all()){const box=await button.boundingBox();expect(box.height).toBeGreaterThanOrEqual(44);expect(closeBox.left).toBeGreaterThanOrEqual(box.x+box.width);}
   for(const pane of ['history','comments','details'])await chooseCardPane(page,pane);
 }));
 
@@ -242,13 +242,13 @@ test("PEN-7 a card links to documents and the document lists its cards", async (
 
 // ----- Owner feedback on the phone card page (27 Oct, after 0.19.3) -----
 // 29 Oct: the More menu became a group of icons before a red Close, and the type button a square.
-onDevices(["phone"], () => test("phone card page: compact section picker aligned with the type icon, no status caret, actions grouped before a red Close", async ({ page }) => {
+onDevices(["phone"], () => test("phone card page: section buttons aligned with the type icon, no status caret, actions grouped before a red Close", async ({ page }) => {
   await open(page, "list", ".task-row");
   await openTask(page, app.tasks[0].id);
   await expect(page.locator(".task-pane-switcher .pane-label:visible"), "pane buttons carry no text").toHaveCount(0);
   const geometry = await page.evaluate(() => {
     const centre = (el) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; };
-    const details = document.querySelector('.task-pane-switcher select');
+    const details = document.querySelector('.task-pane-switcher');
     const type = document.querySelector('[data-task-picker="type"] .task-picker-trigger');
     return {
 
@@ -268,7 +268,8 @@ onDevices(["phone"], () => test("phone card page: compact section picker aligned
       closeRight: document.querySelector('#task-form [data-action="dialog-close"]').getBoundingClientRect().right,
     };
   });
-  await expect(page.getByRole("combobox",{name:"Card section",exact:true})).toBeVisible();
+  await expect(page.getByRole("combobox",{name:"Card section",exact:true})).toHaveCount(0);
+  await expect(page.locator("#task-form .task-pane-switcher > button:visible")).toHaveCount(3);
   await expect(page.getByRole("button",{name:"Card details",exact:true})).toHaveCount(0);
   expect(geometry.widths.every((w) => w <= 48), `pane buttons are icon-sized: ${geometry.widths}`).toBe(true);
   expect(geometry.statusCarets, "status control shows no dropdown arrow").toBe(0);

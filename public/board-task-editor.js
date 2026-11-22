@@ -5,7 +5,7 @@ import { contextualPopoverSelector } from "./toolbar-scroll.js";
 let panelWidth = 936;
 export function boardTaskEditor(
   dialog,
-  { $, state, closeDialog, selectPane },
+  { $, state, closeDialog },
 ) {
   dialog.classList.add("board-task-editor");
   const onBoard = ["board", "drawing"].includes(state.view);
@@ -32,18 +32,9 @@ export function boardTaskEditor(
   panes.className = "task-pane-switcher";
   panes.setAttribute("role", "group");
   panes.setAttribute("aria-label", "Card panel");
+  // Board, Versions and Comments are one group of icon buttons at every width (F0.23-62); a pressed one
+  // pressed again returns to the details.
   if (existing) {
-    const choice = document.createElement('select');
-    choice.className = 'task-section-picker';
-    choice.setAttribute('aria-label', 'Card section');
-    choice.innerHTML = '<option value="details" data-icon="info">Details</option><option value="board" data-icon="board">Board</option><option value="history" data-icon="clock">Versions</option><option value="comments" data-icon="comment">Comments</option>';
-    choice.addEventListener('input', event => event.stopPropagation());
-    choice.addEventListener('change', event => {
-      event.stopPropagation(); // Navigation is not a card edit and must not trigger autosave.
-      if (choice.value === activePane()) return;
-      void selectPane(choice.value, choice).finally(position);
-    });
-    panes.append(choice);
     for (const pane of ["board", "history", "comments"]) {
       const button = actions.querySelector(`[data-feature="task-${pane}"]`);
       button.dataset.editorPane = pane;
@@ -112,8 +103,6 @@ export function boardTaskEditor(
     dialog.querySelector(".task-editor-content > .dialog-body").hidden = auxiliary;
     dialog.querySelector(".task-editor-foot").hidden = auxiliary;
     for (const button of panes.querySelectorAll("button")) button.setAttribute("aria-pressed", String(button.dataset.editorPane === pane));
-    const choice = panes.querySelector('select');
-    if (choice) choice.value = pane;
     if (paneTitle) paneTitle.textContent = split && pane === 'comments' ? 'Comments' : split && pane === 'history' ? 'Versions' : '';
   }
   function position() {

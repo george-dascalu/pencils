@@ -155,7 +155,7 @@ test("the editor's comments pane shares the card conversation and fits a phone i
   // The open editor is resized to a phone.
   await page.setViewportSize({ width: 390, height: 844 });
   await chooseCardPane(page, 'details');
-  await expect(page.getByRole("combobox", {name:"Card section",exact:true})).toHaveValue("details");
+  await expect(page.locator('#task-form .task-pane-switcher [aria-pressed="true"]')).toHaveCount(0);
   expect(await page.locator("#task-form").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await chooseCardPane(page, 'comments');
   await embedded.getByRole("textbox", { name: "Comment", exact: true }).fill("Mobile draft");

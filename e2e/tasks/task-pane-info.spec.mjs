@@ -32,32 +32,31 @@ async function geometry(page,pane,split){
     expect(p.x+p.width).toBeLessThanOrEqual(b.x+1);
     expect(Math.abs(p.y-b.y)).toBeLessThanOrEqual(1);
     expect(b.width).toBeGreaterThanOrEqual(620);
-    await expect(form.getByRole('combobox',{name:'Card section',exact:true})).toBeHidden();
-  }else{
-    await expect(body).toBeHidden();
-    await expect(form.getByRole('combobox',{name:'Card section',exact:true})).toHaveValue(pane);
-  }
+  }else await expect(body).toBeHidden();
+  // The same section buttons at every width (F0.23-62), the open section's pressed.
+  await expect(form.getByRole('combobox',{name:'Card section',exact:true})).toHaveCount(0);
+  await expect(form.locator(`.task-pane-switcher [data-feature="task-${pane}"]`)).toHaveAttribute('aria-pressed','true');
 }
 
 onDevices(['desktop','ipad','phone'],()=>{
-  test('the compact picker supports taps and keyboard dismissal without losing the card @gate',async({page,device})=>{
+  test('compact section buttons support taps and keyboard dismissal without losing the card @gate',async({page,device})=>{
     await page.setViewportSize({width:device==='phone'?390:820,height:900});
     await page.emulateMedia({reducedMotion:'no-preference'});
     await open(page,'list');
-    const picker=page.getByRole('combobox',{name:'Card section',exact:true});
-    for(const [pane,label] of [['history','Versions'],['comments','Comments']]){
-      if(device==='desktop')await picker.click();else await picker.tap();
-      const option=page.locator('#shared-select-menu').getByRole('option',{name:label,exact:true});
-      if(device==='desktop')await option.click();else await option.tap();
-      await expect(picker).toHaveValue(pane);
+    await layout(page,false);
+    for(const pane of ['history','comments']){
+      const button=form(page).locator(`.task-pane-switcher [data-feature="task-${pane}"]`);
+      if(device==='desktop')await button.click();else await button.tap();
+      await expect(button).toHaveAttribute('aria-pressed','true');
       await expect(page.locator(pane==='history'?'.task-history-head h3':'.task-comments-panel .board-comments-head strong')).toBeVisible();
       await page.keyboard.press('Escape');
-      await expect(picker).toHaveValue('details');
-      if(device==='desktop')await expect(picker).toBeFocused();
+      await expect(button).toHaveAttribute('aria-pressed','false');
+      await expect(form(page).locator('.task-editor-content > .dialog-body')).toBeVisible();
+      if(device==='desktop')await expect(button).toBeFocused();
       await expect(page.locator('#task-form')).toBeVisible();
     }
   });
-  for(const view of ['list','board'])test(`${view}: panes use the left side without covering details, or one compact section picker @gate`,async({page,device})=>{
+  for(const view of ['list','board'])test(`${view}: panes use the left side without covering details, or take their place, with the same section buttons @gate`,async({page,device})=>{
     await open(page,view);
     const widths=device==='desktop'?[1440,1180,1024,900,760]:device==='ipad'?[1024,820]:[390,320];
     for(const width of widths){
