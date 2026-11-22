@@ -1,6 +1,6 @@
 import { sourceReadOnly } from "./source-model.js";
 import { bottomBarTop } from "./popover-position.js";
-import { calendarTimeSelection, hourlySegments, minuteTime } from './calendar-time.js';
+import { calendarTimeSelection, calendarTimeStep, hourlySegments, minuteTime } from './calendar-time.js';
 import { shiftDate, isWeekend } from './timeline-dates.js';
 import { taskFieldColor, taskColorAttributes, fieldBoxStyle } from './task-colors.js';
 
@@ -21,7 +21,7 @@ export function calendarHourSelection(ctx, eventControls) {
     const d=selection;
     if(!d?.active) return;
     if(!d.day.isConnected) return finish(true);
-    d.value=calendarTimeSelection(d.day.dataset.calendarDate,d.from,d.to);
+    d.value=calendarTimeSelection(d.day.dataset.calendarDate,d.from,d.to,d.step);
     const start=Number(d.value.start_time.slice(0,2))*60+Number(d.value.start_time.slice(3));
     const end=d.value.due!==d.value.start?1440:Number(d.value.due_time.slice(0,2))*60+Number(d.value.due_time.slice(3));
     d.preview ||= d.day.appendChild(Object.assign(document.createElement('div'),{className:'calendar-time-selection'}));
@@ -42,7 +42,7 @@ export function calendarHourSelection(ctx, eventControls) {
     selection=null; clearTimeout(d.timer); cancelAnimationFrame(d.frame); d.preview?.remove();
     if(d.slot.hasPointerCapture(d.pointer))d.slot.releasePointerCapture(d.pointer);
     suppressUntil=performance.now()+500;
-    if(!cancel && d.day.isConnected) ctx.taskDialog(null,calendarTimeSelection(d.day.dataset.calendarDate,d.from,d.to));
+    if(!cancel && d.day.isConnected) ctx.taskDialog(null,calendarTimeSelection(d.day.dataset.calendarDate,d.from,d.to,d.step));
   }
   document.addEventListener('pointerdown',event=>{
     if(selection && event.pointerId!==selection.pointer)return finish(true);
@@ -50,7 +50,8 @@ export function calendarHourSelection(ctx, eventControls) {
     const slot=event.target.closest('[data-hour]');
     if(!slot || event.button!==0 || ctx.state.view!=='calendar')return;
     const day=slot.closest('.calendar-hours-day'), from=minutes(day,event.clientY);
-    const d=selection={slot,day,from,to:from,pointer:event.pointerId,x:event.clientX,y:event.clientY,active:event.pointerType!=='touch'};
+    // The same zoom-aware step as moves and resizes.
+    const d=selection={slot,day,from,to:from,step:calendarTimeStep(day.getBoundingClientRect().height/24),pointer:event.pointerId,x:event.clientX,y:event.clientY,active:event.pointerType!=='touch'};
     if(d.active){event.preventDefault();slot.setPointerCapture(event.pointerId);paint();autoScroll();}
     else d.timer=setTimeout(()=>{if(selection===d){d.active=true;slot.setPointerCapture(d.pointer);paint();autoScroll();}},350);
   },true);

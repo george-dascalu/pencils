@@ -4,11 +4,24 @@ import { calendarTimeMove, calendarTimeSelection, calendarTimeStep, calendarTime
 import { schema, validateExtras } from '../server/model.js';
 
 test('hour selections snap to quarters, work backwards, and end at next midnight', () => {
-  assert.deepEqual(calendarTimeSelection('2026-11-02', 541, 631), { start: '2026-11-02', due: '2026-11-02', start_time: '09:00', due_time: '10:30' });
+  assert.deepEqual(calendarTimeSelection('2026-11-02', 541, 629), { start: '2026-11-02', due: '2026-11-02', start_time: '09:00', due_time: '10:30' });
   assert.deepEqual(calendarTimeSelection('2026-11-02', 630, 540), calendarTimeSelection('2026-11-02', 540, 630));
   assert.deepEqual(calendarTimeSelection('2026-12-31', 1425, 1440), { start: '2026-12-31', due: '2027-01-01', start_time: '23:45', due_time: '00:00' });
   assert.equal(calendarTimeSelection('2026-11-02', 540, 540).due_time, '10:00');
   assert.deepEqual(calendarTimeSelection('2026-11-02', 1440, 1440), {start:'2026-11-02',due:'2026-11-03',start_time:'23:45',due_time:'00:00'});
+});
+// F0.23-49: a new card starts at the top of the quarter under the pointer, never below it, and a drag
+// covers every quarter it passes; zoomed out, the step grows as it does for moves and resizes.
+test('hour selections start at the quarter under the pointer and cover the quarters dragged over', () => {
+  const at = (from, to, step) => { const s = calendarTimeSelection('2026-11-02', from, to, step); return `${s.start_time}-${s.due_time}`; };
+  assert.equal(at(578, 578), '09:30-10:30');
+  assert.equal(at(593, 593), '09:45-10:45');
+  assert.equal(at(550, 620), '09:00-10:30');
+  assert.equal(at(620, 550), '09:00-10:30');
+  assert.equal(at(593, 593, 30), '09:30-10:30');
+  assert.equal(at(593, 593, 60), '09:00-10:00');
+  assert.equal(at(541, 631, 30), '09:00-11:00');
+  assert.deepEqual(calendarTimeSelection('2026-12-31', 1439, 1439, 60), { start: '2026-12-31', due: '2027-01-01', start_time: '23:00', due_time: '00:00' });
 });
 test('time resizing prefers quarters, uses larger steps when zoomed out and keeps the other endpoint', () => {
   assert.deepEqual([8, 16, 32, 64, 256].map(calendarTimeStep), [60, 30, 15, 15, 15]);

@@ -2,6 +2,11 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## 0.23.49 — 2026-11-22
+
+### Fixed
+- Feature F0.23-49: A click in Calendar's Week hours starts the new card at the top of the quarter hour under the pointer, so the card holds the pointer instead of starting below it: a click at 9:53 gives 09:45–10:45 rather than 10:00–11:00. A drag covers every quarter it passes, from the one it started in to the one it ends in, and a card dropped from Unscheduled starts in the quarter under the pointer. Zoomed out, these snap to the same half or whole hours as moving and resizing.
+
 ## 0.23.48 — 2026-11-22
 
 ### Added

@@ -27,11 +27,12 @@ export function calendarTimeMove(task, day, minutes, offset, step) {
     start_time: minuteTime((start % 1440 + 1440) % 1440), due_time: minuteTime((end % 1440 + 1440) % 1440) };
 }
 
-export function calendarTimeSelection(day, from, to) {
-  const snap = value => Math.max(0, Math.min(1440, Math.round(value / 15) * 15));
-  let start = Math.min(snap(from), snap(to)), end = Math.max(snap(from), snap(to));
-  start = Math.min(start, 1425);
-  if (start === end) end = Math.min(1440, start + 60);
+// A new card starts at the top of the step under the pointer, so it holds the pointer rather than
+// starting below it, and a drag covers every step it passes (F0.23-49). A click gives an hour.
+export function calendarTimeSelection(day, from, to, step = 15) {
+  const cell = value => Math.floor(Math.max(0, Math.min(1439, value)) / step);
+  const first = Math.min(cell(from), cell(to)), last = Math.max(cell(from), cell(to));
+  const start = first * step, end = Math.min(1440, first === last ? start + 60 : (last + 1) * step);
   return { start: day, due: end === 1440 ? shiftDate(day, 1) : day, start_time: minuteTime(start), due_time: minuteTime(end) };
 }
 

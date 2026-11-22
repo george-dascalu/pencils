@@ -21,7 +21,7 @@ onDevices(['desktop','ipad','phone'], () => test('drag an hour range, create a t
   await start.scrollIntoViewIfNeeded();
   const a = await start.boundingBox(), end = await day.locator('[data-hour="10"]').boundingBox();
   await page.mouse.move(a.x+a.width/2,a.y+1); await page.mouse.down();
-  await page.mouse.move(end.x+end.width/2,end.y+end.height/2,{steps:8});
+  await page.mouse.move(end.x+end.width/2,end.y+end.height/2-4,{steps:8});
   await expect(page.locator('.calendar-time-selection')).toContainText('09:00 – 10:30');
   await page.mouse.up();
   const form=page.locator('#task-form');
@@ -37,6 +37,17 @@ onDevices(['desktop','ipad','phone'], () => test('drag an hour range, create a t
   await expect(page.locator('.calendar-timed-card',{hasText:title})).toContainText('09:00 – 10:30');
   await expect(page.locator('.calendar-all-day')).toContainText('All-day deadline');
 }));
+// F0.23-49: a click starts the card at the top of the quarter under the pointer, so the card holds the
+// pointer instead of starting below it: 9:53 gives 09:45, not the nearest quarter, 10:00.
+test('a click starts the new card at the quarter under the pointer', async({ page })=>{
+  await open(page);
+  const slot=page.locator('.calendar-hours-day').first().locator('[data-hour="9"]');
+  await slot.scrollIntoViewIfNeeded();
+  const a=await slot.boundingBox();
+  await page.mouse.click(a.x+a.width/2,a.y+a.height*53/60);
+  await expect(page.locator('#task-form [name="start_time"]')).toHaveValue('09:45');
+  await expect(page.locator('#task-form [name="due_time"]')).toHaveValue('10:45');
+});
 test('keyboard creates an hour and Escape cancels a drag without opening a card', async({ page })=>{
   await open(page);
   const slot=page.locator('.calendar-hours-day').first().locator('[data-hour="11"]');
@@ -53,7 +64,8 @@ test('keyboard creates an hour and Escape cancels a drag without opening a card'
 onDevices(['ipad','phone'],()=>test('a tap chooses an hour without opening the keyboard',async({page})=>{
   await open(page);
   const slot=page.locator('.calendar-hours-day').first().locator('[data-hour="12"]');
-  await slot.scrollIntoViewIfNeeded(); await slot.tap();
+  // 12:41: the card starts at the quarter under the finger, 12:30, not the nearest quarter, 12:45 (F0.23-49).
+  await slot.scrollIntoViewIfNeeded(); await slot.tap({position:{x:20,y:44}});
   await expect(page.locator('#task-form [name="start_time"]')).toHaveValue('12:30');
   await expect(page.locator('#task-form [name="title"]')).not.toBeFocused();
 }));
@@ -73,7 +85,7 @@ onDevices(['ipad'],()=>test('a swipe scrolls hours; holding then dragging select
   r=await slot.boundingBox();
   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:r.x+r.width/2,y:r.y+1}]});
   await expect(page.locator('.calendar-time-selection')).toBeVisible();
-  await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:r.x+r.width/2,y:r.y+96}]});
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:r.x+r.width/2,y:r.y+92}]});
   await expect(page.locator('.calendar-time-selection')).toContainText('09:00 – 10:30');
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   await expect(page.locator('#task-form [name="due_time"]')).toHaveValue('10:30');
