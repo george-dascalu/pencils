@@ -2,6 +2,11 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## 0.23.62 — 2026-11-22
+
+### Fixed
+- Feature F0.23-62: The card editor looks the same at every width: it always shows the card's whole ID (no longer just its number when narrow), and Board, Versions and Comments stay one group of icon buttons instead of turning into a Card section dropdown; a pressed button pressed again returns to the details.
+
 ## 0.23.61 — 2026-11-22
 
 ### Fixed

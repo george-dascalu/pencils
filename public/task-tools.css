@@ -1115,13 +1115,9 @@ button.task-relationship-link:not(:disabled):active, .task-relationship-option:n
 }
 
 /* Shared task panel: all views use the board's field order and compact controls. */
-/* Wide editors keep two activity buttons; compact editors choose one section. */
+/* Board, Versions and Comments are one group of buttons at every width (F0.23-62). */
 .task-pane-switcher, .task-secondary-actions { display: flex; flex: none; align-items: center; border: 1px solid var(--line); border-radius: 6px; }
 .task-pane-switcher [aria-pressed="true"] { color: var(--green); background: var(--surface-soft); box-shadow: inset 0 0 0 1px var(--green); }
-.task-section-picker { width: 128px; min-width: 128px; max-width: 128px; flex: none; }
-[data-pane-layout="split"] .task-section-picker { display: none; }
-[data-pane-layout="compact"] .task-pane-switcher { border: 0; }
-[data-pane-layout="compact"] .task-pane-switcher > button { display: none; }
 .project-task-editor .task-panel-resizer {
   position: absolute;
   inset: 12px auto 12px -5px;
@@ -1332,7 +1328,6 @@ html.task-page-open,
 /* Header groups and Close keep the editor's 10px spacing, as the rows below do. */
 .task-editor-header-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .task-dialog.board-task-editor .task-editor-header-row .task-identity-row { display: flex; flex: 0 1 auto; align-items: center; gap: 8px; width: auto; }
-.task-dialog.board-task-editor .task-editor-header-row .task-key { max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
 .task-dialog.board-task-editor .task-editor-header-row .task-editor-actions { order: 0; flex: 1 1 auto; flex-basis: auto; min-width: 0; justify-content: flex-end; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: none; }
 .task-editor-header-row > button { flex-shrink: 0; }
 .task-editor-header-row:has(> [data-action="task-back"]) { gap: 4px; }
@@ -1381,7 +1376,10 @@ html.task-page-open,
   .task-dialog .task-description > .task-rich-tools, .task-dialog .task-description .rich-toolbar { flex-wrap: nowrap; }
 }
 @container task-editor (max-width: 440px) {
-  .task-dialog.board-task-editor .task-editor-header-row .task-key { max-width: 50px; font-size: var(--type-meta); }
+  .task-dialog.board-task-editor .task-editor-header-row .task-key { font-size: var(--type-meta); }
+  /* A phone's header holds Back, the section buttons, the card's own actions and Close, 2px apart (F0.23-62). */
+  .task-dialog.board-task-editor .task-editor-header-row:has(> [data-action="task-back"]),
+  .task-dialog.board-task-editor .task-editor-header-row:has(> [data-action="task-back"]) .task-editor-actions { gap: 2px; }
 }
 /* A card panel keeps its actions beside Close however narrow; the first one's auto margin gives way when
    they overflow, so the row scrolls from its start (F0.23-56). The phone card page and the narrowest
@@ -1617,7 +1615,8 @@ html.task-page-open,
   outline: var(--focus-ring); outline-offset: -1px; border-radius: var(--field-radius);
 }
 .task-dialog.board-task-editor .task-title-row > .task-identity-row { display: flex; flex: none; width: var(--control-height); gap: 0; }
-.task-dialog.board-task-editor .task-title-row > .task-key { flex: 0 1 auto; min-width: 0; max-width: min(96px, 20%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--type-meta); }
+/* The whole card ID at every width (F0.23-62): a key is at most 12 letters and its number. */
+.task-dialog.board-task-editor .task-title-row > .task-key { flex: none; max-width: none; overflow: visible; text-overflow: clip; white-space: nowrap; font-size: var(--type-meta); }
 .task-title-row > .bookmark-button { flex: none; }
 
 /* Board display choices retain the shared field box while closing the gaps of hidden fields. */

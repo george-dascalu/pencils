@@ -15,13 +15,11 @@ onDevices(["desktop", "ipad", "phone"], () => test("a card's board shows its par
   const card = await app.store.createTask(app.project.id, { title: `Boarded ${device}`, body: "First words", parent: app.parent.id });
   await page.goto(`${app.base}/#project/${app.project.id}/list`);
   await page.locator(`[data-action="task-open"][data-id="${card.id}"]:visible`).first().click();
-  // The board is one of the card's sections: a button on wide screens, an option in Card section otherwise.
+  // The board is one of the card's sections, a button at every width (F0.23-62).
   const dialog = page.locator(".task-dialog"), open = dialog.getByRole("button", { name: "Card board", exact: true });
-  const picker = dialog.getByRole("combobox", { name: "Card section", exact: true });
   await chooseCardPane(page, "board");
-  if (await open.isVisible()) await expect(open).toHaveAttribute("aria-pressed", "true");
-  else await expect(picker).toHaveValue("board");
-  if (device !== "desktop") expect((await ((await open.isVisible()) ? open : picker).boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await expect(open).toHaveAttribute("aria-pressed", "true");
+  if (device !== "desktop") expect((await open.boundingBox()).height).toBeGreaterThanOrEqual(44);
   // It is a page over the app, as a card is on a phone: the app behind is out of reach.
   await expect(dialog).toHaveAttribute("aria-modal", "true");
   expect(await page.evaluate(() => document.querySelector("#app").inert)).toBe(true);

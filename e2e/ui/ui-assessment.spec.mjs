@@ -382,11 +382,12 @@ test.describe("Group 6: keyboard, copy, identity (findings 27–31)", { tag: "@a
     expect(overlap, `chip ${JSON.stringify(chip)} overlaps last line ${JSON.stringify(last)}`).toBe(false);
   });
   // 0.19.4: the owner asked for icon-only pane buttons; names live in aria-label and title.
-  onDevices(["phone"], () => test("phone task editor uses one labelled section picker", async ({ page }) => {
+  // F0.23-62: phones show the same labelled section buttons as wider screens, not a picker.
+  onDevices(["phone"], () => test("phone task editor uses the labelled section buttons", async ({ page }) => {
     await openFirstTask(page);
-    const picker=page.getByRole('combobox',{name:'Card section',exact:true});
-    await expect(picker).toBeVisible();
-    await expect(picker.locator('option')).toHaveText(['Details','Versions','Comments']);
+    await expect(page.getByRole('combobox',{name:'Card section',exact:true})).toHaveCount(0);
+    for (const button of await page.locator('#task-form .task-pane-switcher > button').all()) await expect(button).toHaveAttribute('aria-label', /\S/);
+    await expect(page.locator('#task-form .task-pane-switcher > button:visible')).toHaveCount(3);
     await expect(page.getByRole('button',{name:'Card details',exact:true})).toHaveCount(0);
   }));
   test("escape inside the comments pane returns to details before closing the task", async ({ page }) => {

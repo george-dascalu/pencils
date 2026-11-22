@@ -43,7 +43,6 @@ import { taskRowEditor } from "./task-row-editor.js";
 import { recoveryUI } from "./recovery-ui.js";
 import { clearDebugLog } from "./debug-log.js";
 import { fieldOn, viewOn, cardsOn } from "./card-fields.js";
-import { allowsTextAutofocus } from "./open-focus.js";
 import { installCardMenu, cardCopy } from "./card-menu.js";
 
 export function installFeatures(ctx) {
@@ -451,7 +450,6 @@ export function installFeatures(ctx) {
           onClose: (focus) => {
             trigger.setAttribute("aria-expanded", "false");
             form.closest("dialog")?.classList.remove("with-task-comments");
-            if (focus && !trigger.getClientRects().length && allowsTextAutofocus()) form.querySelector('.task-section-picker')?.focus({ preventScroll: true });
           },
           trigger: '[data-feature="task-comments"]',
         },
@@ -979,7 +977,7 @@ export function installFeatures(ctx) {
     if (["task-details", "task-board"].includes(action) && currentTask) {
       taskComments?.close();
       taskModal?.hideHistory();
-      if (!el?.matches('select')) el?.focus({ preventScroll: true });
+      el?.focus({ preventScroll: true });
     }
     if (action === "task-comments" && currentTask) {
       taskModal?.hideHistory();
@@ -1230,9 +1228,6 @@ export function installFeatures(ctx) {
     dialogOpened,
     taskBusy: () => !!notesEditor?.busy,
     flushTask: () => notesEditor?.busy ? notesEditor.settled().then(() => autosave?.flush() || true) : autosave?.flush() || Promise.resolve(true),
-    selectTaskPane: (pane, trigger) => ['details', 'board', 'history', 'comments'].includes(pane)
-      ? click(`task-${pane}`, trigger).catch(error => toast(error.message, true))
-      : Promise.resolve(),
     taskHasChanges: () => autosave?.hasChanges() ?? state.dirty,
     commitRelationships: (id) => relationships?.commit(id) || Promise.resolve(),
     createDocument: async (title, options = {}) => {
