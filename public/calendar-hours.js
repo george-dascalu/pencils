@@ -4,17 +4,24 @@ import { calendarTimeSelection, calendarTimeStep, hourlySegments, minuteTime } f
 import { shiftDate, isWeekend } from './timeline-dates.js';
 import { taskFieldColor, taskColorAttributes, fieldBoxStyle } from './task-colors.js';
 
-export function calendarHoursHTML(tasks, days, { state, esc, assigneeHTML, priorityHTML, statusNames, titleHTML }) {
+export function calendarHoursHTML(tasks, days, { state, esc, assigneeHTML, priorityHTML, statusNames, titleHTML, draft }) {
   const segments = hourlySegments(tasks, days);
   const fields = task => `<span class="calendar-event-fields field-box" ${fieldBoxStyle(state, task.priority)}><span class="calendar-event-assignee" title="${esc(task.assignee || 'Unassigned')}">${assigneeHTML(task)}</span><span class="field-chip field-chip-status" ${taskColorAttributes(state,'status',task.status)} title="${esc(statusNames[task.status] || task.status)}">${esc(statusNames[task.status] || task.status)}</span>${priorityHTML(task)}</span>`;
   const grip = (s, end) => {
     const edge = end === 'start' ? s.task.start === s.day : s.task.due === s.day || (s.task.due_time === '00:00' && s.task.due === shiftDate(s.day, 1));
     return edge && !sourceReadOnly(s.task,"due") ? `<button type="button" class="calendar-time-resize" data-calendar-time-end="${end}" aria-label="Adjust ${end === 'start' ? 'start' : 'end'} time for ${esc(s.task.title)}" title="Drag across days to resize; Up/Down adjusts time, Left/Right changes day; click to edit dates"></button>` : '';
   };
-  return `<div class="calendar-hours-scroll"><div class="calendar-hours" style="--calendar-columns:${days.length}"><div class="calendar-hour-labels" aria-hidden="true">${Array.from({length:24},(_,hour)=>`<span>${minuteTime(hour*60)}</span>`).join('')}</div>${days.map(day=>`<div class="calendar-hours-day${isWeekend(day)?' weekend':''}" data-calendar-date="${day}">${Array.from({length:24},(_,hour)=>`<button type="button" class="calendar-hour-slot" data-hour="${hour}" aria-label="New card on ${day} at ${minuteTime(hour*60)}"></button>`).join('')}${segments.filter(s=>s.day===day).map(s=>`<div class="calendar-timed-card${state.config.done.includes(s.task.status)?' card-done':''}" data-calendar-card="${esc(s.task.id)}" data-id="${esc(s.task.id)}" style="top:${s.start/1440*100}%;height:${(s.end-s.start)/1440*100}%;left:${s.lane/s.columns*100}%;width:${100/s.columns}%;--task-field-color:${taskFieldColor(state,'status',s.task.status)}"><button type="button" data-action="task-open" data-id="${esc(s.task.id)}" class="calendar-card-title" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight" title="${esc(s.task.title)}, ${minuteTime(s.start)} – ${s.end===1440?'24:00':minuteTime(s.end)}" aria-label="Open ${esc(s.task.title)}, ${minuteTime(s.start)} – ${s.end===1440?'24:00':minuteTime(s.end)}"><strong>${titleHTML(s.task)}</strong>${fields(s.task)}<span class="calendar-event-time">${minuteTime(s.start)} – ${s.end===1440?'24:00':minuteTime(s.end)}</span></button>${grip(s,'start')}${grip(s,'due')}</div>`).join('')}</div>`).join('')}</div></div>`;
+  const event = s => {
+    const position = `top:${s.start/1440*100}%;height:${(s.end-s.start)/1440*100}%;left:${s.lane/s.columns*100}%;width:${100/s.columns}%`;
+    const hours = `${minuteTime(s.start)} – ${s.end === 1440 ? '24:00' : minuteTime(s.end)}`;
+    if (s.task === draft?.task) return draft.html(position, hours);
+    const id = esc(s.task.id), title = esc(s.task.title);
+    return `<div class="calendar-timed-card${state.config.done.includes(s.task.status)?' card-done':''}" data-calendar-card="${id}" data-id="${id}" style="${position};--task-field-color:${taskFieldColor(state,'status',s.task.status)}"><button type="button" data-action="task-open" data-id="${id}" class="calendar-card-title" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight" title="${title}, ${hours}" aria-label="Open ${title}, ${hours}"><strong>${titleHTML(s.task)}</strong>${fields(s.task)}<span class="calendar-event-time">${hours}</span></button>${grip(s,'start')}${grip(s,'due')}</div>`;
+  };
+  return `<div class="calendar-hours-scroll"><div class="calendar-hours" style="--calendar-columns:${days.length}"><div class="calendar-hour-labels" aria-hidden="true">${Array.from({length:24},(_,hour)=>`<span>${minuteTime(hour*60)}</span>`).join('')}</div>${days.map(day=>`<div class="calendar-hours-day${isWeekend(day)?' weekend':''}" data-calendar-date="${day}">${Array.from({length:24},(_,hour)=>`<button type="button" class="calendar-hour-slot" data-hour="${hour}" aria-label="New card on ${day} at ${minuteTime(hour*60)}"></button>`).join('')}${segments.filter(s=>s.day===day).map(event).join('')}</div>`).join('')}</div></div>`;
 }
 
-export function calendarHourSelection(ctx, eventControls) {
+export function calendarHourSelection(ctx, eventControls, startWeek) {
   let selection = null, suppressUntil = 0;
   const minutes = (day, y) => { const r = day.getBoundingClientRect(); return (y-r.top)/r.height*1440; };
   function paint() {
@@ -41,8 +48,11 @@ export function calendarHourSelection(ctx, eventControls) {
     const d=selection; if(!d)return;
     selection=null; clearTimeout(d.timer); cancelAnimationFrame(d.frame); d.preview?.remove();
     if(d.slot.hasPointerCapture(d.pointer))d.slot.releasePointerCapture(d.pointer);
+    // The touch ends on the old slot after pointerup has replaced it. Stop
+    // its synthetic click from hitting a new input or button under the finger.
+    if (!cancel && d.touch) d.slot.addEventListener('touchend', e => e.preventDefault(), { once: true, passive: false });
     suppressUntil=performance.now()+500;
-    if(!cancel && d.day.isConnected) ctx.taskDialog(null,calendarTimeSelection(d.day.dataset.calendarDate,d.from,d.to,d.step));
+    if(!cancel && d.day.isConnected) startWeek(calendarTimeSelection(d.day.dataset.calendarDate,d.from,d.to,d.step));
   }
   document.addEventListener('pointerdown',event=>{
     if(selection && event.pointerId!==selection.pointer)return finish(true);
@@ -51,7 +61,7 @@ export function calendarHourSelection(ctx, eventControls) {
     if(!slot || event.button!==0 || ctx.state.view!=='calendar')return;
     const day=slot.closest('.calendar-hours-day'), from=minutes(day,event.clientY);
     // The same zoom-aware step as moves and resizes.
-    const d=selection={slot,day,from,to:from,step:calendarTimeStep(day.getBoundingClientRect().height/24),pointer:event.pointerId,x:event.clientX,y:event.clientY,active:event.pointerType!=='touch'};
+    const d=selection={slot,day,from,to:from,step:calendarTimeStep(day.getBoundingClientRect().height/24),pointer:event.pointerId,x:event.clientX,y:event.clientY,touch:event.pointerType==='touch',active:event.pointerType!=='touch'};
     if(d.active){event.preventDefault();slot.setPointerCapture(event.pointerId);paint();autoScroll();}
     else d.timer=setTimeout(()=>{if(selection===d){d.active=true;slot.setPointerCapture(d.pointer);paint();autoScroll();}},350);
   },true);
@@ -65,14 +75,14 @@ export function calendarHourSelection(ctx, eventControls) {
   document.addEventListener('pointerup',event=>{if(selection?.pointer===event.pointerId)finish();},true);
   document.addEventListener('pointercancel',event=>{if(selection?.pointer===event.pointerId)finish(true);},true);
   document.addEventListener('lostpointercapture',event=>{if(selection?.pointer===event.pointerId && event.target===selection.slot)finish(true);},true);
-  document.addEventListener('contextmenu',event=>{if(event.target.closest('.calendar-hours-day'))event.preventDefault();});
+  document.addEventListener('contextmenu',event=>{if(event.target.closest('.calendar-hours-day') && !event.target.closest('input'))event.preventDefault();});
   document.addEventListener('keydown',event=>{if(selection&&event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();finish(true);}},true);
   window.addEventListener('blur',()=>finish(true));
   document.addEventListener('click',event=>{
     if (eventControls.hit(event)) return;
     const slot=event.target.closest('[data-hour]');if(!slot)return;
     event.preventDefault();event.stopImmediatePropagation();
-    if(performance.now()<suppressUntil)return;
-    ctx.taskDialog(null,calendarTimeSelection(slot.closest('[data-calendar-date]').dataset.calendarDate,Number(slot.dataset.hour)*60,Number(slot.dataset.hour)*60));
+    if(event.detail && performance.now()<suppressUntil)return;
+    startWeek(calendarTimeSelection(slot.closest('[data-calendar-date]').dataset.calendarDate,Number(slot.dataset.hour)*60,Number(slot.dataset.hour)*60));
   },true);
 }

@@ -12,7 +12,7 @@ async function open(page, project = app.project) {
   if(await page.locator('.mobile-view-options[open]').count()) await page.getByRole('button',{name:'Close view options',exact:true}).click();
   await page.locator('.calendar-hours').waitFor();
 }
-onDevices(['desktop','ipad','phone'], () => test('drag an hour range, create a timed card, and retain its time after reload', async({ page, device }) => {
+onDevices(['desktop','ipad','phone'], () => test('drag to draft an event in the selected range and save its time through reload @gate', async({ page, device }) => {
   const project=await app.store.createProject({title:`Hourly ${device}`});
   await app.store.createTask(project.id,{title:'All-day deadline',due:'2026-11-02'});
   await open(page, project);
@@ -24,14 +24,23 @@ onDevices(['desktop','ipad','phone'], () => test('drag an hour range, create a t
   await page.mouse.move(end.x+end.width/2,end.y+end.height/2-4,{steps:8});
   await expect(page.locator('.calendar-time-selection')).toContainText('09:00 – 10:30');
   await page.mouse.up();
-  const form=page.locator('#task-form');
-  await expect(form.getByLabel('Start time',{exact:true})).toHaveValue('09:00');
-  await expect(form.getByLabel('End time',{exact:true})).toHaveValue('10:30');
-  const allDay=await form.locator('[data-task-allday]').boundingBox();
-  expect(allDay.width, 'the All day icon stays square').toBe(allDay.height);
-  const title=`Time range ${device}`;
-  await form.getByLabel('Card title',{exact:true}).fill(title);
-  await form.getByRole('button',{name:'Create card',exact:true}).click();
+  const draft=day.locator('.calendar-week-draft'), form=draft.getByRole('form');
+  await expect(form).toContainText('09:00 – 10:30');
+  await expect(page.locator('#task-form')).toHaveCount(0);
+  await expect(draft).toHaveCSS('position','absolute');
+  await expect(draft).toHaveCSS('height','96px');
+  expect((await draft.boundingBox()).y).toBeCloseTo(a.y,0);
+  const title=`Time range ${device}`, input=form.getByLabel('Event name');
+  if(device==='desktop') await expect(input).toBeFocused();
+  const save=form.getByRole('button',{name:'Save event'});
+  await expect(save).toBeDisabled();
+  await input.fill('   ');
+  await expect(save).toBeDisabled();
+  await input.fill(title);
+  await input.blur();
+  expect((await app.store.snapshot(project.id)).tasks).toHaveLength(1);
+  await save.click();
+  await expect(draft).toHaveCount(0);
   await expect(page.locator('.calendar-timed-card', {hasText:title})).toBeVisible();
   await page.reload();
   await expect(page.locator('.calendar-timed-card',{hasText:title})).toContainText('09:00 – 10:30');
@@ -45,9 +54,88 @@ test('a click starts the new card at the quarter under the pointer', async({ pag
   await slot.scrollIntoViewIfNeeded();
   const a=await slot.boundingBox();
   await page.mouse.click(a.x+a.width/2,a.y+a.height*53/60);
-  await expect(page.locator('#task-form [name="start_time"]')).toHaveValue('09:45');
-  await expect(page.locator('#task-form [name="due_time"]')).toHaveValue('10:45');
+  await expect(page.locator('.calendar-week-draft')).toContainText('09:45 – 10:45');
 });
+onDevices(['desktop','phone'],()=>test('the last quarter of the week stays editable above the bottom bar and ends at midnight @gate', async({page,device})=>{
+  const project=await app.store.createProject({title:`Last slot ${device}`});
+  await open(page,project);
+  const scroll=page.locator('.calendar-hours-scroll'), week=page.locator('.calendar-scroll');
+  await expect.poll(()=>scroll.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+  await week.evaluate(el=>el.scrollLeft=el.scrollWidth);
+  await scroll.evaluate(el=>el.scrollTop=el.scrollHeight);
+  const slot=page.locator('.calendar-hours-day').last().locator('[data-hour="23"]');
+  await slot.scrollIntoViewIfNeeded();
+  const position=()=>page.evaluate(()=>[document.querySelector('.calendar-scroll').scrollLeft,document.querySelector('.calendar-hours-scroll').scrollTop]);
+  const before=await position();
+  const tap={position:{x:30,y:53}};
+  if (device==='phone') await slot.tap(tap); else await slot.click(tap);
+  const form=page.locator('.calendar-week-draft form');
+  await expect(form).toContainText('23:45 – 24:00');
+  await expect(form).toBeInViewport({ratio:0.99});
+  expect(await position()).toEqual(before);
+  if (device==='phone') {
+    const box=await form.boundingBox(), bar=await page.locator('.topbar .tabs').boundingBox();
+    expect(box.y+box.height).toBeLessThanOrEqual(bar.y+1);
+    await form.getByLabel('Event name').tap();
+  }
+  const input=form.getByLabel('Event name');
+  await expect(input).toBeFocused();
+  await input.fill('  Night shift  ');
+  if (device==='phone') await form.getByRole('button',{name:'Save event'}).tap();
+  else await input.press('Enter');
+  await expect(page.locator('.calendar-timed-card')).toContainText('Night shift');
+  expect(await position()).toEqual(before);
+  expect((await app.store.snapshot(project.id)).tasks).toMatchObject([
+    {title:'Night shift',start:'2026-11-08',due:'2026-11-09',start_time:'23:45',due_time:'00:00'},
+  ]);
+}));
+
+test('a failed save keeps the draft for one safe retry, with no writes before Save', async({page})=>{
+  const project=await app.store.createProject({title:'Retry a week event'});
+  await open(page,project);
+  const requests=[];
+  await page.route('**/tasks',async route=>{
+    if(route.request().method() !== 'POST') return route.continue();
+    requests.push(route.request().postDataJSON());
+    if(requests.length>1) return route.continue();
+    await route.fetch();
+    await route.fulfill({status:503,json:{error:'Please retry this event'}});
+  });
+  const slot=page.locator('.calendar-hours-day').first().locator('[data-hour="10"]');
+  await slot.press('Enter');
+  const input=page.getByLabel('Event name');
+  await input.fill('  ');
+  await input.press('Enter');
+  await input.fill('Team stand-up');
+  await input.blur();
+  expect(requests).toHaveLength(0);
+  await input.press('Enter');
+  await expect(page.getByText('Please retry this event')).toBeVisible();
+  await expect(input).toHaveValue('Team stand-up');
+  await input.press('Enter');
+  await expect(input).toHaveCount(0);
+  expect(requests).toHaveLength(2);
+  expect(requests[1].creation_request).toBe(requests[0].creation_request);
+  expect((await app.store.snapshot(project.id)).tasks).toHaveLength(1);
+});
+
+test('choosing another slot moves the unsaved name and leaving Week never creates a card',async({page})=>{
+  const project=await app.store.createProject({title:'Move a draft'});
+  await open(page, project);
+  const day=page.locator('.calendar-hours-day').first();
+  await day.locator('[data-hour="10"]').press('Enter');
+  const input=page.getByLabel('Event name');
+  await input.fill('New time');
+  await day.locator('[data-hour="12"]').press('Enter');
+  await expect(input).toHaveValue('New time');
+  await expect(page.locator('.calendar-week-draft')).toContainText('12:00 – 13:00');
+  await page.locator('#calendar-mode').selectOption('month');
+  await expect(input).toHaveCount(0);
+  await page.locator('.calendar-day [data-date="2026-11-02"]').click();
+  await expect(page.locator('#task-form [name="due"]')).toHaveValue('2026-11-02');
+  expect((await app.store.snapshot(project.id)).tasks).toHaveLength(0);
+});
+
 // F0.23-50: switching a card between Timed and All day redraws it elsewhere (the hours or the all-day
 // row), but its date editor stays where it opened.
 test('the date editor stays put when Timed switches to All day', async({ page })=>{
@@ -72,13 +160,19 @@ test('keyboard creates an hour and Escape cancels a drag without opening a card'
   await open(page);
   const slot=page.locator('.calendar-hours-day').first().locator('[data-hour="11"]');
   await slot.focus(); await page.keyboard.press('Enter');
-  await expect(page.locator('#task-form [name="start_time"]')).toHaveValue('11:00');
-  await page.locator('[data-action="dialog-close"]').click();
+  const draft=page.locator('.calendar-week-draft');
+  await expect(draft).toContainText('11:00 – 12:00');
+  await draft.getByLabel('Event name').fill('Discard this');
+  await page.keyboard.press('Escape');
+  await expect(draft).toHaveCount(0);
+  await expect(slot).toBeFocused();
+  expect((await app.store.snapshot(app.project.id)).tasks.some(t=>t.title==='Discard this')).toBe(false);
   const a=await slot.boundingBox();
   await page.mouse.move(a.x+a.width/2,a.y+1); await page.mouse.down(); await page.mouse.move(a.x+a.width/2,a.y+50);
   await page.keyboard.press('Escape'); await page.mouse.up();
   await expect(page.locator('#task-form')).toHaveCount(0);
   await expect(page.locator('.calendar-time-selection')).toHaveCount(0);
+  await expect(draft).toHaveCount(0);
 });
 
 onDevices(['ipad','phone'],()=>test('a tap chooses an hour without opening the keyboard',async({page})=>{
@@ -86,8 +180,12 @@ onDevices(['ipad','phone'],()=>test('a tap chooses an hour without opening the k
   const slot=page.locator('.calendar-hours-day').first().locator('[data-hour="12"]');
   // 12:41: the card starts at the quarter under the finger, 12:30, not the nearest quarter, 12:45 (F0.23-49).
   await slot.scrollIntoViewIfNeeded(); await slot.tap({position:{x:20,y:44}});
-  await expect(page.locator('#task-form [name="start_time"]')).toHaveValue('12:30');
-  await expect(page.locator('#task-form [name="title"]')).not.toBeFocused();
+  const draft=page.locator('.calendar-week-draft');
+  await expect(draft).toContainText('12:30 – 13:30');
+  await expect(draft.getByLabel('Event name')).not.toBeFocused();
+  await expect(draft.getByRole('button',{name:'Cancel event'})).toHaveCSS('height','44px');
+  await draft.getByRole('button',{name:'Cancel event'}).tap();
+  await expect(draft).toHaveCount(0);
 }));
 onDevices(['ipad'],()=>test('a swipe scrolls hours; holding then dragging selects a time range',async({page,browserName})=>{
   test.skip(browserName!=='chromium','Raw touches need Chromium DevTools');
@@ -101,6 +199,7 @@ onDevices(['ipad'],()=>test('a swipe scrolls hours; holding then dragging select
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   await expect.poll(()=>scroll.evaluate(el=>el.scrollTop)).toBeGreaterThan(before);
   await expect(page.locator('#task-form')).toHaveCount(0);
+  await expect(page.locator('.calendar-week-draft')).toHaveCount(0);
   await scroll.evaluate(el=>el.scrollTop=7*64); await slot.scrollIntoViewIfNeeded();
   r=await slot.boundingBox();
   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:r.x+r.width/2,y:r.y+1}]});
@@ -108,7 +207,7 @@ onDevices(['ipad'],()=>test('a swipe scrolls hours; holding then dragging select
   await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:r.x+r.width/2,y:r.y+92}]});
   await expect(page.locator('.calendar-time-selection')).toContainText('09:00 – 10:30');
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-  await expect(page.locator('#task-form [name="due_time"]')).toHaveValue('10:30');
+  await expect(page.locator('.calendar-week-draft')).toContainText('09:00 – 10:30');
 }));
 
 // The hours run under the floating bottom bar, so the edge that scrolls them while selecting is the bar's top.
@@ -137,6 +236,8 @@ test('times can be edited and cleared without losing the dates',async({page})=>{
   await open(page,project);
   await page.locator('.calendar-timed-card .calendar-card-title').click();
   const form=page.locator('#task-form');
+  const allDay=await form.locator('[data-task-allday]').boundingBox();
+  expect(allDay.width, 'the All day icon stays square').toBe(allDay.height);
   await form.getByLabel('End time',{exact:true}).fill('11:30');
   await form.getByLabel('End time',{exact:true}).blur();
   await expect.poll(async()=> (await app.store.snapshot(project.id)).tasks.find(t=>t.id===card.id).due_time).toBe('11:30');

@@ -1,41 +1,83 @@
 import { weekBoardCellDefaults } from './calendar-create-model.js';
 import { focusOnOpen } from './open-focus.js';
 import { randomUUID } from './uuid.js';
+import { initialStatus } from './workflow-model.js';
+import { taskFieldColor } from './task-colors.js';
+import { bottomBarTop } from './popover-position.js';
 
-// A title editor in the chosen cell. Keep its draft across live redraws and rejected saves;
-// active filters and the chosen cell supply defaults; the server fills the remaining fields.
+// The block always marks the chosen range. A narrow column or a short event can
+// borrow room for the controls, including at the last hour and the right edge.
+function fitWeekDraft() {
+  const block = document.querySelector('.calendar-week-draft');
+  if (!block) return;
+  const form = block.querySelector('form'), week = block.closest('.calendar-scroll');
+  const strip = block.closest('.calendar-all-day-scroll'), scroll = strip || block.closest('.calendar-hours-scroll');
+  const box = block.getBoundingClientRect(), area = scroll.getBoundingClientRect(), frame = week.getBoundingClientRect();
+  const left = Math.max(area.left, frame.left), right = Math.min(area.left + scroll.clientWidth, frame.right);
+  form.style.left = `${Math.max(left - box.left, Math.min(0, right - box.left - form.offsetWidth))}px`;
+  if (strip) {
+    // Keep the weekday buttons sticky above the new all-day lane.
+    const header = strip.querySelector('.calendar-day button').offsetHeight;
+    if (box.bottom > area.bottom) strip.scrollTop += box.bottom - area.bottom;
+    else if (box.top < area.top + header) strip.scrollTop += box.top - area.top - header;
+  } else {
+    const bottom = Math.min(area.bottom, bottomBarTop(), (window.visualViewport?.height ?? innerHeight) + (window.visualViewport?.offsetTop ?? 0));
+    const controls = 2 * form.elements.title.offsetHeight;
+    form.style.top = `${Math.max(area.top - box.top, Math.min(0, bottom - box.top - controls))}px`;
+  }
+}
+
+// Planner and Week share a local draft, explicit submit and an idempotent retry.
+// Only the layout sees Week's placeholder. It never enters the project's tasks.
 export function calendarCreate(ctx) {
   const { state, esc, icon, renderView } = ctx;
   let draft = null;
-  const current = d => state.view === 'calendar' && state.project?.id === d?.project;
-  const host = () => document.querySelector('[data-week-board-create]');
+  const current = d => d && state.view === 'calendar' && state.project?.id === d.project;
+  const host = () => document.querySelector('[data-calendar-create]');
+  const observer = new ResizeObserver(fitWeekDraft);
+  window.visualViewport?.addEventListener('resize', fitWeekDraft);
+  function open(details) {
+    if (draft?.busy) return;
+    // Selecting another slot changes the schedule of this draft until Save or Cancel.
+    const moving = details.week && draft?.week && current(draft);
+    draft = moving ? { ...draft, ...details } : { project: state.project.id, title: '', request: randomUUID(), ...details };
+    renderView(true);
+    focusOnOpen(host()?.elements.title, host()?.querySelector('[data-calendar-create-cancel]'));
+  }
+  function returnFocus(d, created) {
+    let selector;
+    if (!d.week) selector = `.week-board-cell[data-calendar-date="${CSS.escape(d.day)}"][data-week-board-value="${CSS.escape(d.value)}"] [data-week-board-add]`;
+    else if (created) selector = `[data-calendar-card="${CSS.escape(created.id)}"] .calendar-card-title`;
+    else if (d.defaults.start_time) selector = `.calendar-hours-day[data-calendar-date="${d.day}"] [data-hour="${parseInt(d.defaults.start_time, 10)}"]`;
+    else selector = `[data-feature="date-task"][data-date="${d.day}"]`;
+    document.querySelector(selector)?.focus({ preventScroll: true });
+  }
   function close() {
-    const cell = host()?.closest('.week-board-cell');
-    const day = cell?.dataset.calendarDate, row = cell?.dataset.weekBoardValue;
+    const d = draft;
+    if (!current(d) || d.busy) return;
     draft = null;
     renderView(true);
-    document.querySelector(`.week-board-cell[data-calendar-date="${CSS.escape(day || '')}"][data-week-board-value="${CSS.escape(row || '')}"] [data-week-board-add]`)?.focus({ preventScroll: true });
+    returnFocus(d);
   }
   document.addEventListener('input', e => {
-    if (draft && e.target.matches('[data-week-board-create] input')) draft.title = e.target.value;
+    if (!draft || !e.target.matches('[data-calendar-create] input')) return;
+    draft.title = e.target.value;
+    if (draft.week) e.target.form.querySelector('[type="submit"]').disabled = !draft.title.trim() || !!draft.busy;
   });
   document.addEventListener('click', e => {
     const button = e.target.closest('[data-week-board-add]');
     if (button && state.view === 'calendar') {
-      if (draft?.busy) return;
       const cell = button.closest('.week-board-cell'), field = cell.closest('.week-board').dataset.rows;
-      draft = { project: state.project.id, day: cell.dataset.calendarDate, field, value: cell.dataset.weekBoardValue, title: '', request: randomUUID() };
-      draft.defaults = weekBoardCellDefaults(state, draft.day, field, draft.value);
-      renderView(true);
-      focusOnOpen(host()?.querySelector('input'), host()?.querySelector('[data-week-board-create-cancel]'));
-    } else if (e.target.closest('[data-week-board-create-cancel]') && !draft?.busy) close();
+      const day = cell.dataset.calendarDate, value = cell.dataset.weekBoardValue;
+      open({ day, field, value, defaults: weekBoardCellDefaults(state, day, field, value) });
+    } else if (e.target.closest('[data-calendar-create-cancel]')) close();
   });
   document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || !e.target.closest('[data-week-board-create]') || draft?.busy) return;
+    if (e.key !== 'Escape' || e.isComposing || !e.target.closest('[data-calendar-create]') || draft?.busy) return;
     e.preventDefault(); e.stopImmediatePropagation(); close();
   }, true);
   document.addEventListener('submit', async e => {
-    const form = e.target.closest('[data-week-board-create]');
+    const form = e.target.closest('[data-calendar-create]');
     if (!form) return;
     e.preventDefault(); e.stopImmediatePropagation();
     const d = draft;
@@ -47,25 +89,62 @@ export function calendarCreate(ctx) {
     const route = ctx.route('tasks');
     renderView(true);
     try {
-      await ctx.api(route, { method: 'POST', body: fields });
+      const created = await ctx.api(route, { method: 'POST', body: fields });
       if (draft === d) draft = null;
       if (current(d)) {
         await ctx.refresh().catch(error => ctx.toast(error.message, true));
-        document.querySelector(`.week-board-cell[data-calendar-date="${CSS.escape(d.day)}"][data-week-board-value="${CSS.escape(d.value)}"] [data-week-board-add]`)?.focus({ preventScroll: true });
+        if (!draft && current(d)) returnFocus(d, created);
       }
     } catch (error) {
       d.busy = false; d.error = error.message;
       if (draft === d && current(d)) {
         renderView(true);
-        focusOnOpen(host()?.querySelector('input'), host()?.querySelector('[type="submit"]'));
+        if (d.week) ctx.toast(d.error, true);
+        focusOnOpen(host()?.elements.title, host()?.querySelector('[type="submit"]'));
       }
     }
   }, true);
+  function editor(hours = '') {
+    const { week, title, busy, error } = draft;
+    const name = week ? 'Event name' : 'Card title', save = week ? 'Save event' : 'Create card', cancel = week ? 'Cancel event' : 'Cancel new card';
+    return `<form data-calendar-create ${week ? 'class="calendar-event-create"' : 'class="week-board-create" data-week-board-create'} aria-label="${week ? 'New event on ' + draft.day : 'New card'}" aria-busy="${!!busy}">
+      <input id="${week ? 'calendar-event' : 'week-board-create'}-title" name="title" aria-label="${name}" placeholder="${name}…" value="${esc(title)}" maxlength="300" required ${busy ? 'readonly' : ''}>
+      <div class="week-board-create-actions">
+        <button type="submit" class="icon-button" aria-label="${save}" title="${save}" ${busy || (week && !title.trim()) ? 'disabled' : ''}>${icon('check')}</button>
+        <button type="button" class="icon-button" data-calendar-create-cancel aria-label="${cancel}" title="${cancel}" ${busy ? 'disabled' : ''}>${icon('close')}</button>
+      </div>
+      ${hours ? `<span class="calendar-event-time">${hours}</span>` : ''}
+      ${!week && error ? `<p class="field-hint" role="alert">${esc(error)}</p>` : ''}
+    </form>`;
+  }
   return {
+    startWeek(defaults) {
+      open({ week: true, day: defaults.start || defaults.due, defaults });
+    },
+    weekDraft(days) {
+      observer.disconnect();
+      if (!draft?.week) return;
+      if (!current(draft) || !days.includes(draft.day)) { draft = null; return; }
+      const color = taskFieldColor(state, 'status', initialStatus(state.config));
+      return {
+        day: draft.day,
+        task: { id: draft.request, ...draft.defaults },
+        html: (position, hours) => `<div class="calendar-week-draft" style="--task-field-color:${color};${position}">${editor(hours)}</div>`,
+      };
+    },
+    restoreWeek() {
+      queueMicrotask(() => {
+        const block = document.querySelector('.calendar-week-draft');
+        if (!block) return;
+        fitWeekDraft();
+        observer.observe(block);
+        observer.observe(block.closest('.calendar-scroll'));
+      });
+    },
     html(day, field, value, name) {
-      if (!current(draft) || draft.day !== day || draft.field !== field || draft.value !== value)
+      if (!current(draft) || draft.week || draft.day !== day || draft.field !== field || draft.value !== value)
         return `<button type="button" class="icon-button week-board-add" data-week-board-add aria-label="${esc(`Add card on ${day}${name ? `, ${name}` : ''}`)}" title="Add card">${icon('plus')}</button>`;
-      return `<form class="week-board-create" data-week-board-create aria-label="New card" aria-busy="${!!draft.busy}"><input id="week-board-create-title" name="title" aria-label="Card title" placeholder="Card title…" value="${esc(draft.title)}" maxlength="300" required ${draft.busy ? 'readonly' : ''}><div class="week-board-create-actions"><button type="submit" class="icon-button" aria-label="Create card" title="Create card" ${draft.busy ? 'disabled' : ''}>${icon('check')}</button><button type="button" class="icon-button" data-week-board-create-cancel aria-label="Cancel new card" title="Cancel new card" ${draft.busy ? 'disabled' : ''}>${icon('close')}</button></div>${draft.error ? `<p class="field-hint" role="alert">${esc(draft.error)}</p>` : ''}</form>`;
+      return editor();
     },
   };
 }
