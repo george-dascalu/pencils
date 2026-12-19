@@ -171,11 +171,11 @@
 .calendar-all-day-scroll { flex: none; max-height: 30%; overflow: auto; overscroll-behavior: none; scrollbar-gutter: stable; margin-right: calc(var(--calendar-scrollbar, 0px) - var(--calendar-all-day-scrollbar, 0px)); }
 .calendar-all-day { margin-left: var(--hour-gutter); min-height: 0; padding-bottom: 0; grid-template-rows: var(--control-height) repeat(var(--calendar-lanes), var(--control-height)); }
 /* repeat(0, ...) is invalid: an empty strip contains only its date/header row. */
-.calendar-all-day:not(:has(.calendar-task)) { grid-template-rows: var(--control-height); }
+.calendar-all-day:not(:has(.calendar-task, .calendar-week-draft)) { grid-template-rows: var(--control-height); }
 .calendar-all-day .calendar-day { margin-bottom: 0; }
 .calendar-all-day .calendar-day > button:first-child { position: sticky; top: 0; z-index: 2; width: 100%; height: var(--control-height); padding: 0 8px; border-radius: 0; border-bottom: 1px solid var(--line); background: var(--surface-soft); text-align: left; white-space: nowrap; }
 .calendar-all-day::before { content: "All day"; position: absolute; right: 100%; top: calc(var(--control-height) + 8px); width: var(--hour-gutter); text-align: center; color: var(--muted); font-size: var(--type-small); }
-.calendar-all-day:not(:has(.calendar-task))::before { display: none; }
+.calendar-all-day:not(:has(.calendar-task, .calendar-week-draft))::before { display: none; }
 .calendar-hours-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: none; }
 .calendar-hours { display: grid; grid-template-columns: var(--hour-gutter) repeat(var(--calendar-columns), minmax(0, 1fr)); }
 .calendar-hour-labels { display: grid; grid-template-rows: repeat(24, var(--hour-height)); position: sticky; left: 0; background: var(--surface); z-index: 2; overflow: hidden; }
@@ -245,7 +245,44 @@
 .calendar-event-assignee { flex: 1; min-width: 0; }
 .calendar-event-fields .task-assignee { width: 100%; height: var(--list-field-height); font-size: var(--type-small); }
 .calendar-event-fields > .field-chip-status { flex: 1; }
-.calendar-timed-card .calendar-event-time { flex-shrink: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+.calendar-week-draft {
+  --draft-fill: color-mix(in srgb, var(--task-field-color) 10%, var(--surface));
+  position: relative;
+  z-index: 5;
+  margin-inline: 2px;
+  background: var(--draft-fill);
+  box-shadow: inset 3px 0 var(--task-field-color), inset 0 0 0 1px var(--task-field-color);
+  border-radius: var(--field-radius);
+}
+.calendar-hours-day > .calendar-week-draft { position: absolute; margin: 0; }
+.calendar-all-day-scroll:has(.calendar-week-draft) { max-height: max(30%, 2 * var(--control-height)); }
+.calendar-all-day .calendar-week-draft { z-index: 1; }
+.calendar-all-day .calendar-day > button[data-drafting]:first-child { background: var(--green); color: var(--surface); }
+.calendar-event-create {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  box-sizing: border-box;
+  bottom: 0;
+  align-content: start;
+  min-height: min-content;
+  width: max(100%, calc(9em + 2 * var(--control-height)));
+  padding-left: 3px;
+  border-radius: inherit;
+  background: var(--draft-fill);
+  box-shadow: inset 3px 0 var(--task-field-color), 0 0 0 1px var(--task-field-color);
+  font-size: var(--type-small);
+}
+.calendar-event-create > input { width: 100%; min-width: 0; padding-inline: 6px; background: transparent; border: none; font-size: var(--type-body); font-weight: 600; }
+.calendar-event-create > .week-board-create-actions { gap: 0; }
+.calendar-event-create .icon-button { border: 0; background: transparent; color: var(--muted); }
+.calendar-event-create .icon-button[type="submit"]:enabled { background: var(--green); color: var(--surface); }
+.calendar-hours-day .calendar-event-create { width: max(100%, calc(7.25em + 2 * var(--control-height))); }
+.calendar-hours-day .calendar-event-create > input { grid-column: 1 / -1; }
+.calendar-event-create > .calendar-event-time { grid-area: 2 / 1; align-self: center; padding-left: 6px; white-space: nowrap; }
+.calendar-timed-card .calendar-event-time, .calendar-event-create .calendar-event-time { flex-shrink: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
 @container (min-width: 160px) and (min-height: 92px) {
   .calendar-timed-card .calendar-event-fields { display: inline-flex; }
 }

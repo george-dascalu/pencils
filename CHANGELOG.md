@@ -2,6 +2,11 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## 0.23.65 — 2026-12-19
+
+### Changed
+- **F0.23-65** In Week, click a time, drag a range or choose a day heading to draft an event on the calendar. Type a name and press **Enter** or the checkmark to save. Selecting another slot keeps the name. Press **Escape** or **×** to cancel.
+
 ## 0.23.64 — 2026-12-19
 
 ### Added

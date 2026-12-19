@@ -89,8 +89,7 @@ test("dragging a range after zooming still opens the correct start and end times
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 - 4, { steps: 8 });
   await expect(page.locator(".calendar-time-selection")).toHaveText("09:00 – 10:30");
   await page.mouse.up();
-  await expect(page.locator('#task-form [name="start_time"]')).toHaveValue("09:00");
-  await expect(page.locator('#task-form [name="due_time"]')).toHaveValue("10:30");
+  await expect(page.locator('.calendar-week-draft')).toContainText("09:00 – 10:30");
 });
 
 // F0.23-49: zoomed out, a click snaps to the same larger step as moves and resizes, so the start
@@ -103,6 +102,5 @@ test("zoomed out, a click starts the card on the larger step", async ({ page }) 
   expect(hour >= 16 && hour < 32, `half-hour steps at ${hour}px an hour`).toBe(true);
   const a = await page.locator(".calendar-hours-day").nth(1).locator('[data-hour="9"]').boundingBox();
   await page.mouse.click(a.x + a.width / 2, a.y + a.height * 0.8);
-  await expect(page.locator('#task-form [name="start_time"]')).toHaveValue("09:30");
-  await expect(page.locator('#task-form [name="due_time"]')).toHaveValue("10:30");
+  await expect(page.locator('.calendar-week-draft')).toContainText("09:30 – 10:30");
 });

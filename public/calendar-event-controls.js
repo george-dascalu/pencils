@@ -9,7 +9,7 @@ export function calendarEventControls(state) {
     active?.setAttribute('data-calendar-active', '');
   }
   function hit(event) {
-    if (state.view !== 'calendar') return null;
+    if (state.view !== 'calendar' || event.target.closest?.('.calendar-week-draft')) return null;
     const target = event.target.closest?.('[data-calendar-time-end]');
     const touch = event.pointerType === 'touch';
     const day = event.target.closest?.('.calendar-hours-day');
