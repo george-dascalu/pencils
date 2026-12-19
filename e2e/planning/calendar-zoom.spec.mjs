@@ -20,7 +20,7 @@ async function open(page) {
   await (await reveal(page.locator("#calendar-mode"))).selectOption("week");
   await closeOptions(page);
   await expect(page.locator(".calendar-hour-slot").first()).toHaveCSS("height", "64px");
-  // The hours scroll to 7:00 in the frame after they're drawn; measuring before that reads midnight.
+  // Wait for the opening position before measuring changes to the zoom.
   await expect.poll(() => scroll(page).evaluate(el => Math.round(el.scrollTop / (el.querySelector(".calendar-hours-day").getBoundingClientRect().height / 24)))).toBe(7);
 }
 

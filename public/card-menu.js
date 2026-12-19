@@ -2,7 +2,8 @@
 // key or Shift+F10 opens Open card, the card's fields in the project's order (Type, Assignee, Status,
 // Priority, Dates, Tags), each with its choices beside it (in place of the menu on phones), then Copy
 // ID, Duplicate, Archive and Delete. Table's selected rows and a board's selected cards change
-// together. Boards keep their own menu (board-context-menu.js), which leads with these rows.
+// together. A dated card also has Unschedule below Dates. Boards keep their own menu
+// (board-context-menu.js), which leads with these rows.
 import { anchoredPanel } from "./anchored-panel.js";
 import { fieldOn } from "./card-fields.js";
 import { canTransition, statusLabel } from "./workflow-model.js";
@@ -16,6 +17,7 @@ import { sourceReadOnly } from "./source-model.js";
 import { formatDay } from "./format-date.js";
 import { confirmAction } from "./confirm-popover.js";
 import { taskDateEditor } from "./task-date-editor.js";
+import { calendarRange, clearSchedule } from "./calendar-model.js";
 import { bottomBarTop } from "./popover-position.js";
 import { focusOnOpen } from "./open-focus.js";
 import { hierarchyError } from "./hierarchy-model.js";
@@ -52,7 +54,9 @@ export function cardMenu(ctx) {
     const glyph = field === "type" ? (same(cards, (c) => c.type) ? typeIcon(icon, config(), cards[0].type) : icon("task")) : icon(GLYPHS[field]);
     // Dates opens the card's date editor; the others open their choices.
     const attrs = field === "dates" ? 'data-card-action="dates" aria-haspopup="dialog"' : `data-card-field="${field}" aria-haspopup="true" aria-expanded="false"`;
-    return item(`${attrs}${locked ? " disabled" : ""}`, `${glyph}<span class="card-menu-name">${name}</span><span class="card-menu-value">${value(field, cards)}</span>${field === "dates" ? "" : icon("chevron-right")}`, " card-menu-field");
+    const row = item(`${attrs}${locked ? " disabled" : ""}`, `${glyph}<span class="card-menu-name">${name}</span><span class="card-menu-value">${value(field, cards)}</span>${field === "dates" ? "" : icon("chevron-right")}`, " card-menu-field");
+    if (field !== "dates" || !calendarRange(cards[0])) return row;
+    return row + item(`data-card-action="unschedule" title="Clear both dates and times"${locked ? " disabled" : ""}`, `${icon("clock")}<span class="card-menu-name">Unschedule</span>`);
   }
   // Open card and the field rows; boards add their own actions after them.
   function fieldsHTML(cards) {
@@ -237,6 +241,7 @@ export function cardMenu(ctx) {
       if (action === "new-window") return openItemWindow("card", state.project.id, t.id);
       // Beside the card, or the card drawn again in its place.
       if (action === "dates") return dates.open(t.id, () => (opener?.isConnected ? opener : cardElement(t.id)));
+      if (action === "unschedule" && one && calendarRange(t) && !sourceReadOnly(t, "due")) return change(cards, clearSchedule);
       if (action === "copy-id") {
         const text = cards.map((c) => c.key || c.id).join("\n");
         await copyText(text, opener);

@@ -2,6 +2,14 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## 0.23.64 — 2026-12-19
+
+### Added
+- **F0.23-64** Right-click a scheduled card and choose **Unschedule** below **Dates** to clear its start and due dates and both times. The card keeps its other details.
+
+### Fixed
+- **F0.23-63** Week keeps the same hours and days in view when you edit a card. The all-day list stays in place and the date editor stays beside the card when you change a time.
+
 ## 0.23.62 — 2026-11-22
 
 ### Fixed
