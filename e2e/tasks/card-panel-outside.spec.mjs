@@ -46,6 +46,7 @@ onDevices(["desktop", "ipad"], () => {
   });
 
   test("presses in the panel's menu and date picker keep it open; a press outside closes the open menu first", async ({ page, device }) => {
+    await page.clock.setFixedTime(new Date("2026-11-02T12:00:00"));
     await open(page);
     const tap = (locator) => (device === "desktop" ? locator.click() : locator.tap());
     await tap(page.locator("#task-form [name=status]"));

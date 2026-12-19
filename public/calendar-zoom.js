@@ -1,7 +1,6 @@
 export function calendarZoom({ state, storage, icon }) {
   const saved = storage.get("calendar-hour-height", 64);
   let scale = saved === "fit" ? saved : Number.isFinite(saved) ? Math.max(8, Math.min(256, saved)) : 64;
-  let frame = 0;
   const scroll = () => document.querySelector(".calendar-hours-scroll");
   const height = el => el.querySelector(".calendar-hours-day").getBoundingClientRect().height / 24;
   // The hours fit above the bottom bar's clearance, which pads the scroller's end.
@@ -53,15 +52,32 @@ export function calendarZoom({ state, storage, icon }) {
     const offset = Math.max(0, Math.min(el.clientHeight, e.clientY - el.getBoundingClientRect().top));
     change(el, height(el) * Math.exp(-Math.max(-600, Math.min(600, delta)) / 400), offset);
   }, { passive: false });
-  function restore() {
+  // A card save can replace the whole page before Calendar renders. Keep the top
+  // visible hour as we scroll, even across multiple redraws before the next frame.
+  let position = null;
+  function restore(period) {
     observer.disconnect();
-    const previous = scroll(), hour = previous ? previous.scrollTop / height(previous) : 7;
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => {
+    if (!period) { position = null; return; }
+    const project = state.project.id;
+    const previous = position?.project === project ? position : null;
+    const at = previous?.period === period
+      ? { ...previous }
+      : { project, period, hour: previous?.hour ?? 7, left: 0, allDay: 0 };
+    position = at;
+    // Restore after the new grid is inserted, before an open date editor measures
+    // its anchor in the next frame. Only the latest redraw should bind listeners.
+    queueMicrotask(() => {
+      if (position !== at) return;
       const el = scroll();
       if (!el || state.view !== "calendar") return;
+      const week = el.closest(".calendar-scroll"), strip = week.querySelector(".calendar-all-day-scroll");
       apply(el, scale);
-      el.scrollTop = hour * height(el);
+      el.scrollTop = at.hour * height(el);
+      week.scrollLeft = at.left;
+      strip.scrollTop = at.allDay;
+      el.addEventListener("scroll", () => { at.hour = el.scrollTop / height(el); });
+      week.addEventListener("scroll", () => { at.left = week.scrollLeft; });
+      strip.addEventListener("scroll", () => { at.allDay = strip.scrollTop; });
       observer.observe(el);
     });
   }

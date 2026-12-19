@@ -57,7 +57,8 @@ test("deleted cards, documents and boards wait in the project's Trash, restore, 
   const folder = path.join(root, ".trash"), arrived = Date.UTC(2026, 10, 1);
   const old = items.find((i) => i.kind === "board").key;
   await fs.rename(path.join(folder, old), path.join(folder, old.replace(/^\d+/, String(arrived - 60 * DAY))));
-  assert.equal((await api(`${p}/trash`)).items.find((i) => i.title === "Old board").expires, arrived + 30 * DAY);
+  const beforeExpiry = await store.projectTrash(project.id, arrived + 30 * DAY - 1);
+  assert.equal(beforeExpiry.find((i) => i.title === "Old board").expires, arrived + 30 * DAY);
   // Once its 30 days are over it is hidden, then deleted for good; younger ones stay.
   const later = arrived + 30 * DAY + 1;
   assert.deepEqual((await store.projectTrash(project.id, later)).map((i) => i.title), ["Old card"]);

@@ -12,6 +12,7 @@ const day = (page, value) => page.locator(`#shared-date-picker table [data-date-
 
 onDevices(['desktop', 'phone', 'ipad'], (device) => {
   test('one calendar sets start and due in the card editor, saving once @gate', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-11-02T12:00:00'));
     const { project, card } = await seed();
     await page.goto(`${app.base}/#project/${project.id}/list`);
     await page.locator(`[data-action="task-open"][data-id="${card.id}"]:visible`).first().click();

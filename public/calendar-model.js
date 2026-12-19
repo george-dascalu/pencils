@@ -6,6 +6,11 @@ export function calendarRange(task) {
   return { start: start < end ? start : end, end: end > start ? end : start };
 }
 
+// The card menu and a drop onto Unscheduled clear the whole range in one edit.
+export function clearSchedule() {
+  return { start: null, due: null, start_time: null, due_time: null };
+}
+
 // Move the grabbed day, preserving duration and any intentionally unset date.
 export function calendarDateChange(task, grabbed, target, handle = null) {
   const range = calendarRange(task);

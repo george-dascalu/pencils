@@ -6,7 +6,7 @@ import { calendarZoom } from "./calendar-zoom.js";
 import { timedCard, calendarTimeMove, calendarTimeSelection, calendarTimeResize, calendarTimeStep, hourlySegments, minuteTime, timeMinutes, DAYPARTS, daypart, daypartChange } from "./calendar-time.js";
 import { anchoredPanel } from "./anchored-panel.js";
 import { mainWidth } from "./layout-width.js";
-import { calendarRange, calendarDateChange, calendarWeeks, isoWeek, agendaGroups, AGENDA_RANGES, agendaRange, shiftAgendaRange } from "./calendar-model.js";
+import { calendarRange, clearSchedule, calendarDateChange, calendarWeeks, isoWeek, agendaGroups, AGENDA_RANGES, agendaRange, shiftAgendaRange } from "./calendar-model.js";
 import { naturalGroups, inGroup, groupPreference, orderGroups, groupReorderHandle, weekBoardGroups } from "./task-group-order.js";
 import { groupedTaskPatch, orderTasks } from "./task-order-model.js";
 import { projectPeople } from "./teams.js";
@@ -233,7 +233,7 @@ export function calendarView(ctx) {
     // The opening scroll is no fling, so weeks it needs load at once.
     if (mode === "month") queueMicrotask(() => { if (!(keep && scrollToWeek(keep))) scrollToWeek({ week: pinned || monthStartWeek() }); const sc = monthScroll(); if (sc) monthExtend(sc); });
     const month = `<div class="calendar-scroll" role="region" aria-label="Calendar ${mode === "week" ? "week" : "month"}" tabindex="0"><div class="calendar ${mode === "week" ? "calendar-hourly" : ""}" data-layout="${mode}" data-weekends="${weekends}" style="--calendar-columns:${mode === "week" ? shownDays().length : weekends ? 7 : 5}">${mode === "week" ? "" : `<div class="calendar-weekdays">${["Mon", "Tue", "Wed", "Thu", "Fri", ...(weekends ? ["Sat", "Sun"] : [])].map(day => `<strong>${day}</strong>`).join("")}</div>`}${mode === "week" ? '<div class="calendar-all-day-scroll">' : ""}${weeks.map(weekHTML).join("")}${mode === "week" ? "</div>" : ""}${mode === "week" ? calendarHoursHTML(tasks, weeks[0].days, { ...ctx, titleHTML }) : ""}</div></div>`;
-    zoom.restore(); now.restore(); eventControls.reset();
+    zoom.restore(mode === "week" ? `${from}|${to}` : null); now.restore(); eventControls.reset();
     const extra = mode === "week" ? zoom.controls() : mode === "agenda" ? rangePicker(range, heading) : mode === "board" ? iconSelect("week-board-rows", "Group by", rowField(), ROW_FIELDS.filter(([key]) => rowOn(key))) : "";
     const unscheduledButton = mode === "board" ? "" : `<button type="button" class="button small" data-calendar-unscheduled data-after-filters aria-label="Unscheduled cards (${undated.length})" title="Unscheduled cards (${undated.length})" aria-haspopup="dialog" aria-expanded="false">${icon("clock")}<span>${undated.length}</span></button>`;
     return { controls: `${unscheduledButton}<div class="planning-head"><div class="planning-period"><button class="icon-button" data-feature="month-prev" aria-label="Previous period" title="Previous period">${icon("arrow")}</button>${periodHeading(heading)}<button class="icon-button" data-feature="month-next" aria-label="Next period" title="Next period">${icon("arrow")}</button></div><div class="planning-options" data-phone-options>${extra}${extra ? '<span class="planning-separator" aria-hidden="true"></span>' : ""}<div class="calendar-display-options" role="group" aria-label="Calendar display">${cardIdsButton(storage, icon)}${weekly() ? iconSelect("calendar-days", "Days", String(dayCount), DAYS) : iconSelect("calendar-days", "Days", weekends ? "7" : "5", DAYS.slice(2))}</div>${iconSelect("calendar-mode", "Layout", mode, LAYOUTS)}</div></div>`, html: `${empty}${mode === "agenda" ? agenda : mode === "board" ? weekBoard(tasks, from, to) : month}<span class="sr-only" data-calendar-announcement role="status" aria-live="polite"></span>` };
@@ -282,7 +282,7 @@ export function calendarView(ctx) {
       // Alt holds the lining up off, as on boards.
       const fit = snapTranslation([raw], d.boardCards, 0, 0, { previous: d.locks, align: !d.alt });
       d.locks = fit.locks; d.guides = fit.guides;
-      return { ...(calendarRange(d.task) ? { start: null, due: null, start_time: null, due_time: null } : {}), backlog: { x: placeOnBoard(raw.x + fit.dx), y: placeOnBoard(raw.y + fit.dy) } };
+      return { ...(calendarRange(d.task) ? clearSchedule() : {}), backlog: { x: placeOnBoard(raw.x + fit.dx), y: placeOnBoard(raw.y + fit.dy) } };
     }
     const day = dayAt(x, y);
     if (!day) return null;
@@ -706,7 +706,7 @@ export function calendarView(ctx) {
         document.querySelector("[data-calendar-announcement]").textContent = `${t.title} is at the edge of Unscheduled.`;
         return;
       }
-      void save(t.id, { ...(range ? { start: null, due: null, start_time: null, due_time: null } : {}), backlog: place }, `[data-calendar-card="${CSS.escape(t.id)}"] .week-board-title`).then(ok => {
+      void save(t.id, { ...(range ? clearSchedule() : {}), backlog: place }, `[data-calendar-card="${CSS.escape(t.id)}"] .week-board-title`).then(ok => {
         const el = ok && document.querySelector("[data-calendar-announcement]");
         if (el) el.textContent = `${t.title} moved ${direction} on Unscheduled.`;
       });
