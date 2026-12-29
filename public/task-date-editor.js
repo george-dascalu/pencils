@@ -1,5 +1,5 @@
 import { sourceReadOnly } from "./source-model.js";
-import { taskDateRangeHTML, installTaskTimes } from "./task-time-fields.js";
+import { taskDateRangeHTML, installTaskTimes, readRepeat } from "./task-time-fields.js";
 import { positionPopover } from "./popover-position.js";
 import { focusOnOpen } from "./open-focus.js";
 import { closePopup, finishPopupExits } from "./popup-motion.js";
@@ -100,7 +100,7 @@ export function taskDateEditor(ctx) {
       start: start.value || null,
       ...(!sourceDue ? { due: due.value || null, start_time: allDay.getAttribute('aria-pressed') === 'true' ? null : form.elements.start_time.value || null, due_time: allDay.getAttribute('aria-pressed') === 'true' ? null : form.elements.due_time.value || null } : {}),
     });
-    let lastValues = JSON.stringify(values());
+    let lastValues = JSON.stringify(values()), lastRepeat = JSON.stringify(readRepeat(form));
     function limits() {
       start.max = due.value || "9999-12-31";
       due.min = start.value;
@@ -121,13 +121,15 @@ export function taskDateEditor(ctx) {
         return;
       }
       if (!form.checkValidity()) {
-        error.textContent = "Check the dates and times. The end must be after the start.";
+        error.textContent = form.elements.repeat_interval.validity.valid ? "Check the dates and times. The end must be after the start." : "Repeat every 1 to 365 days, weeks or months.";
         error.hidden = false;
         return;
       }
-      const changes = values(), signature = JSON.stringify(changes);
-      if (signature === lastValues) return;
-      lastValues = signature;
+      const changes = values(), signature = JSON.stringify(changes), repeat = readRepeat(form), rule = JSON.stringify(repeat);
+      if (signature === lastValues && rule === lastRepeat) return;
+      // An untouched rule stays out, so one set elsewhere meanwhile is kept.
+      if (rule !== lastRepeat) changes.recurrence = repeat;
+      lastValues = signature; lastRepeat = rule;
       const generation = ++current.generation;
       current.pending++;
       form.setAttribute("aria-busy", "true");
@@ -142,7 +144,7 @@ export function taskDateEditor(ctx) {
           );
       } catch (failure) {
         if (generation !== current.generation) return;
-        lastValues = null;
+        lastValues = lastRepeat = null;
         if (active === current) {
           error.textContent = failure.message;
           error.hidden = false;
@@ -188,9 +190,9 @@ export function taskDateEditor(ctx) {
     true,
   );
   // One picker at a time: a field menu opening closes the editor (an open menu closes when focus
-  // moves into the editor).
-  document.addEventListener("picker-open", () => {
-    if (active) close();
+  // moves into the editor); Repeat's own menu opens inside it.
+  document.addEventListener("picker-open", (event) => {
+    if (active && !active.panel.contains(event.detail)) close();
   });
   document.addEventListener(
     "keydown",

@@ -387,9 +387,11 @@ export const tasksMethods = {
           ...(Array.isArray(data.aliases) ? data.aliases : []),
         ]),
       ].slice(0, 20);
-    // Completing a recurring task creates exactly one successor for this task ID.
+    // Completing a recurring task creates exactly one successor for this task ID; one without dates has
+    // nothing to repeat from.
     if (
       data.recurrence &&
+      (data.start || data.due) &&
       config.done.includes(data.status) &&
       !config.done.includes(current.data.status) &&
       !data.recurrence_next
@@ -403,10 +405,10 @@ export const tasksMethods = {
             config.initial_status ||
             config.statuses.find((s) => !config.done.includes(s)) ||
             config.statuses[0],
-          due: nextDate(data.due, data.recurrence),
+          due: data.due ? nextDate(data.due, data.recurrence) : null,
           start: data.start ? nextDate(data.start, data.recurrence) : null,
           comments: [],
-          body: current.body,
+          body: "body" in input ? input.body : current.body,
           // The card's own request would return the card itself.
           creation_request: undefined,
           canvas_source: undefined,

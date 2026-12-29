@@ -7,7 +7,7 @@ import { cardIdsButton, installCardIds } from "./card-ids.js";
 import { calendarFilterDefaults } from "./calendar-create-model.js";
 import { closePopup, finishPopupExits } from "./popup-motion.js";
 import { projectCreateHTML } from "./project-create.js";
-import { taskDateRangeHTML } from "./task-time-fields.js";
+import { taskDateRangeHTML, repeatMarkHTML, repeatLabel } from "./task-time-fields.js";
 import { APP_VERSION, watchAppVersion } from "./app-version.js";
 import { DEFAULT_TASK_TYPES, typeIcon, typeIconName } from "./task-types.js";
 import { updateViewLayout } from "./view-layout.js";
@@ -1258,7 +1258,8 @@ function taskDateButton(t, className, summary = "") {
   const day = (value) => new Date(`${value}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
   const short = (dueOn ? dueHTML(t) : t.start && `<span class="due">${esc(day(t.start))}</span>`) || `<span class="due no-date">${icon("calendar")}</span>`;
   const detail = summary && dueOn && startOn ? `<span class="row-date-summary">${dueHTML(t, summary) || `<span class="due">${esc(summary)}</span>`}</span><span class="row-date-short">${short}</span>` : short;
-  return `<button type="button" class="${className}" data-row-dates="${esc(t.id)}" aria-label="${esc(shownDate ? `${dueOn ? "Due" : "Start"} ${day(shownDate)}` : "Set dates")} — edit dates for ${esc(t.title)}" ${summary && dueOn && startOn ? `aria-description="${esc(summary)}"` : ""} aria-haspopup="dialog" aria-expanded="false" title="${esc([startOn && `Start: ${t.start ? [t.start, t.start_time].filter(Boolean).join(" ") : "Not set"}`, dueOn && `Due: ${t.due ? [t.due, t.due_time].filter(Boolean).join(" ") : "Not set"}`].filter(Boolean).join(" · "))}">${detail}</button>`;
+  const repeats = repeatLabel(t);
+  return `<button type="button" class="${className}" data-row-dates="${esc(t.id)}" aria-label="${esc(shownDate ? `${dueOn ? "Due" : "Start"} ${day(shownDate)}` : "Set dates")}${repeats && `, ${esc(repeats[0].toLowerCase() + repeats.slice(1))}`} — edit dates for ${esc(t.title)}" ${summary && dueOn && startOn ? `aria-description="${esc(summary)}"` : ""} aria-haspopup="dialog" aria-expanded="false" title="${esc([startOn && `Start: ${t.start ? [t.start, t.start_time].filter(Boolean).join(" ") : "Not set"}`, dueOn && `Due: ${t.due ? [t.due, t.due_time].filter(Boolean).join(" ") : "Not set"}`, repeats].filter(Boolean).join(" · "))}">${detail}${repeatMarkHTML(t, esc, icon)}</button>`;
 }
 function inlineTaskFields(t, extraClass = "", dateSummary = "") {
   const priority = t.priority || "none", assignee = t.assignee || "Unassigned";
@@ -2649,6 +2650,8 @@ document.addEventListener("submit", async (event) => {
       delete data.pendingSubtasks;
       delete data.subtaskTitle;
       delete data.subtaskType;
+      delete data.repeat_unit;
+      delete data.repeat_interval;
       const originalTask = task(form.dataset.id);
       if (originalTask?.assignee_id && data.assignee === originalTask.assignee)
         data.assignee_id = originalTask.assignee_id;
