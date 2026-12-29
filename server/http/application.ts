@@ -19,6 +19,7 @@ import { AuditLog } from "../audit.js";
 import { RecordIndex } from "../record-index.js";
 import { Diagnostics } from "../diagnostics.js";
 import { Capture } from "../capture.js";
+import { CalendarFeeds } from "../calendar-feed.js";
 import { Bookmarks } from "../bookmarks.js";
 import { Hotkeys } from "../hotkeys.js";
 import { hotkeysRoutes } from "./routes/hotkeys.js";
@@ -47,6 +48,7 @@ import { boardsRoutes } from "./routes/boards.js";
 import { attachmentsRoutes } from "./routes/attachments.js";
 import { recordsRoutes } from "./routes/records.js";
 import { captureRoutes } from "./routes/capture.js";
+import { calendarFeedRoutes } from "./routes/calendar-feed.js";
 import { bookmarksRoutes } from "./routes/bookmarks.js";
 import { homeRoutes } from "./routes/home.js";
 import { Home } from "../home.js";
@@ -118,6 +120,7 @@ export function createServer(
     index: new RecordIndex(store),
     diagnostics: new Diagnostics(),
     capture: new Capture(store, auth),
+    calendarFeeds: new CalendarFeeds(store, auth),
     bookmarks,
     bar: new Bar(store, bookmarks),
     hotkeys: new Hotkeys(store, bookmarks),
@@ -180,7 +183,8 @@ export function createServer(
     const started = performance.now();
     reply.raw.once("finish", () => {
       if (!request.url.startsWith("/api/")) return;
-      const path = request.url.split("?")[0],
+      // A calendar link's address holds its secret: the figures and Settings → Debug name the route only.
+      const path = request.routeOptions.url === "/api/calendar/*" ? "/api/calendar/*" : request.url.split("?")[0],
         duration = performance.now() - started,
         status = reply.raw.statusCode;
       services.diagnostics.request(path, duration, status);
@@ -349,6 +353,8 @@ export function createServer(
   route(["/api/backups/upload"], workspaceRoutes, false, BACKUP_BYTES);
   route(["/api/capture"], captureRoutes, true, 64_000);
   route(["/api/capture-tokens", "/api/capture-tokens/:project"], captureRoutes);
+  route(["/api/calendar/*"], calendarFeedRoutes, true, 1_000);
+  route(["/api/projects/:project/calendar-feed"], calendarFeedRoutes);
   route(["/api/bookmarks"], bookmarksRoutes);
   route(["/api/home", "/api/home/embed"], homeRoutes);
   route(["/api/visits"], homeRoutes, false, 64e3);

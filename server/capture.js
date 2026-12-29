@@ -8,7 +8,23 @@ import { sourceAccess } from "./sources.js";
 // Settings → You, and the text becomes a card in the token's project. Tokens are kept only as
 // SHA-256 hashes, act as their owner with that person's access checked on every capture, and can
 // only add cards.
-const hash = (token) => createHash("sha256").update(String(token)).digest("hex");
+export const tokenHash = (token) => createHash("sha256").update(String(token)).digest("hex");
+export const newToken = () => randomBytes(32).toString("base64url");
+// The person who made a token, as they are now, or undefined once their account is gone.
+export async function tokenOwner(auth, username) {
+  const account = auth.enabled ? (await auth.accounts()).find((u) => u.username === username) : { username, admin: true, organisations: {} };
+  return account && auth.public(account);
+}
+// Thirty requests a minute from one address, for routes that take a token instead of a session.
+export function addressLimit(message) {
+  const attempts = new Map();
+  return (address) => {
+    const now = Date.now(), recent = (attempts.get(address) || []).filter((t) => t > now - 60_000);
+    if (recent.length >= 30) throw new Problem(429, message);
+    attempts.set(address, [...recent, now]);
+    if (attempts.size > 10000) attempts.delete(attempts.keys().next().value);
+  };
+}
 const TAG = /(?:^|\s)#([\p{L}\p{N}_/-]+)/gu;
 
 // The first line is the title (without its #tags), the rest the description; #tags and "inbox" tag it.
@@ -28,7 +44,7 @@ export class Capture {
     this.store = store;
     this.auth = auth;
     this.file = path.join(store.root, ".pencils", "capture-tokens.json");
-    this.attempts = new Map();
+    this.limit = addressLimit("Too many captures. Try again in a minute.");
   }
   async tokens() {
     await this.store.safe(this.file);
@@ -66,8 +82,8 @@ export class Capture {
     await this.project(user, project);
     const tokens = await this.tokens();
     if (tokens.filter((t) => t.username === user.username).length >= 10) throw new Problem(400, "Revoke a capture token before making another.");
-    const token = randomBytes(32).toString("base64url"), entry = { id: randomUUID(), username: user.username, project, created: new Date().toISOString() };
-    await this.save([...tokens, { ...entry, hash: hash(token) }]);
+    const token = newToken(), entry = { id: randomUUID(), username: user.username, project, created: new Date().toISOString() };
+    await this.save([...tokens, { ...entry, hash: tokenHash(token) }]);
     return { ...entry, token };
   }
   async revoke(user, id) {
@@ -77,19 +93,16 @@ export class Capture {
     return { ok: true };
   }
   async capture(authorization, input, address) {
-    const now = Date.now(), recent = (this.attempts.get(address) || []).filter((t) => t > now - 60_000);
-    if (recent.length >= 30) throw new Problem(429, "Too many captures. Try again in a minute.");
-    this.attempts.set(address, [...recent, now]);
-    if (this.attempts.size > 10000) this.attempts.delete(this.attempts.keys().next().value);
+    this.limit(address);
     const token = /^Bearer ([A-Za-z0-9_-]{20,100})$/.exec(authorization || "")?.[1];
     const text = input?.text;
     // Checked in the store's queue, so a token revoked or access removed just before still stops it.
     return this.store.mutate(async () => {
-      const entry = token && (await this.tokens()).find((t) => t.hash === hash(token));
-      const account = entry && (this.auth.enabled ? (await this.auth.accounts()).find((u) => u.username === entry.username) : { username: entry.username, admin: true, organisations: {} });
+      const entry = token && (await this.tokens()).find((t) => t.hash === tokenHash(token));
+      const account = entry && (await tokenOwner(this.auth, entry.username));
       if (!account) throw new Problem(401, "Unknown capture token. Make a new one in Settings → You.");
       if (typeof text !== "string" || !text.trim() || text.length > 50_000) throw new Problem(400, "Send the text to capture, up to 50,000 characters.");
-      await this.project(this.auth.public(account), entry.project);
+      await this.project(account, entry.project);
       this.store.auditUser = account.username;
       const card = await this.store.createTask(entry.project, captureCard(text));
       return { id: card.id, key: card.key, title: card.title, project: entry.project };

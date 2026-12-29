@@ -11,7 +11,7 @@ import { Auth } from "../server/auth.js";
 import { createServer } from "../server/index.js";
 
 // Routes anyone may call, and routes only administrators may call.
-const PUBLIC = new Set(["/api/health", "/api/session", "/api/miro-callback", "/api/source-callback/:provider", "/api/capture"]);
+const PUBLIC = new Set(["/api/health", "/api/session", "/api/miro-callback", "/api/source-callback/:provider", "/api/capture", "/api/calendar/*"]);
 const ADMIN = new Set(["/api/accounts", "/api/backups", "/api/backups/:backup", "/api/backups/:backup/:action", "/api/backups/upload", "/api/trash"]);
 // Signed-in routes that serve each person's own data or filter by access, so a member of no
 // organisation still gets an answer (checked for private content below).
