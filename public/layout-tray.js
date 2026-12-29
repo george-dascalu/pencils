@@ -8,6 +8,11 @@ export const tabBar = matchMedia(tabBarQuery);
 export function bottomBarCover(el, ignore) {
   return Math.max(0, el.getBoundingClientRect().bottom - bottomBarTop(ignore));
 }
+// The right edge of the board's tool bar, one or two columns wide; 0 on phones, which dock it.
+export const railEdge = (canvas) => {
+  const rail = canvas.querySelector(":scope > .board-tools");
+  return rail ? rail.offsetLeft + rail.offsetWidth : 0;
+};
 // The lowest point, in the board's own coordinates, clear of the bottom bar and the phone dock.
 export function boardFloor(canvas, ignore) {
   const dock = canvas.querySelector(".phone-board-dock");

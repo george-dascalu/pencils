@@ -347,8 +347,8 @@
 }
 .canvas-panel {
   position: absolute;
-  /* Beside the tool bar (18px + 58px), not over it. */
-  left: 84px;
+  /* Beside the tool bar (18px and its width, 58px or two columns), not over it. */
+  left: calc(26px + var(--board-rail, 58px));
   top: 95px;
   bottom: 120px;
   width: 300px;
@@ -620,7 +620,7 @@
 .board-selection {
   top: auto;
   right: auto;
-  left: 80px;
+  left: calc(22px + var(--board-rail, 58px));
   bottom: 65px;
   max-width: calc(100% - 100px);
 }
@@ -783,13 +783,26 @@ html.board-expanded-view .shell {
   cursor: pointer;
 }
 
+/* A low board has no height for one column of tools, so the tools and the foot use two. One column
+   needs a window of about 840px, or 1180px with touch targets (iPad portrait). Phones keep their dock. */
+@media (min-width: 601px) and (max-height: 840px), (min-width: 601px) and (max-height: 1179px) and (pointer: coarse) {
+  .canvas { --board-rail: calc(2 * var(--control-height) + 17px); }
+  .board-tools { width: var(--board-rail); }
+  .board-tools-scroll { scrollbar-width: none; }
+  .board-tool-group, .board-controls { display: grid; grid-template-columns: repeat(2, var(--control-height)); column-gap: 3px; justify-content: center; }
+  .board-controls > .board-tool-group { grid-column: 1 / -1; }
+}
+/* The wider bar reaches the centred bottom bar on a narrow touch board. */
+@media (min-width: 601px) and (max-width: 750px) and (pointer: coarse) {
+  .board-tools { max-height: calc(100% - 36px - var(--board-bottom-clear, 0px)); }
+}
 /* Search is a toolbar disclosure, keeping the canvas clear until needed. */
 .canvas-search-panel {
   top: 18px;
   bottom: auto;
-  left: 76px;
+  left: calc(18px + var(--board-rail, 58px));
   right: auto;
-  width: min(300px, calc(100% - 90px));
+  width: min(300px, calc(100% - 32px - var(--board-rail, 58px)));
   max-height: calc(100% - 36px);
   overflow: auto;
   overscroll-behavior: none;

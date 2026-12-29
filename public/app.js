@@ -54,7 +54,7 @@ import { smoothZoom } from "./camera-motion.js";
 import { paintBoardBackground } from "./board-background.js";
 import { installColorPickers } from "./color-picker.js";
 import { installBookmarks } from "./bookmarks.js";
-import { boardFloor } from "./layout-tray.js";
+import { boardFloor, railEdge } from "./layout-tray.js";
 import { recordFailure, installDebugLog } from "./debug-log.js";
 import { bootProgress } from "./boot-progress.js";
 import { installApp } from "./app-install.js";
@@ -1668,7 +1668,7 @@ function focusLinkedFrame(id) {
   const height = boardFloor(c);
   const z = Math.min(
     1.5,
-    (c.clientWidth - 140) / n.w,
+    (c.clientWidth - Math.max(140, 2 * railEdge(c) - 12)) / n.w,
     (height - 100) / n.h,
   );
   state.camera = {
@@ -1997,7 +1997,7 @@ function fitBoard() {
   // rail, which phones dock at the bottom.
   const height = boardFloor(canvas),
     phone = !!canvas.querySelector(".phone-board-dock"),
-    side = phone ? 16 : 80;
+    side = phone ? 16 : Math.max(80, railEdge(canvas) - 12);
   const z = Math.max(
     0.001,
     Math.min(

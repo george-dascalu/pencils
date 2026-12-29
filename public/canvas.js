@@ -1,5 +1,5 @@
 import { readableText } from "./node-layout.js";
-import { boardFloor } from "./layout-tray.js";
+import { boardFloor, railEdge } from "./layout-tray.js";
 import { inkPreview } from "./ink-preview.js";
 import { boardImages } from "./board-images.js";
 import { drawingInput, canvasPointerTool } from "./drawing-input.js";
@@ -1113,7 +1113,7 @@ export function canvasFeatures(ctx) {
       height = boardFloor(canvas),
       z = Math.min(
         1.5,
-        (canvas.clientWidth - 140) / n.w,
+        (canvas.clientWidth - Math.max(140, 2 * railEdge(canvas) - 12)) / n.w,
         (height - 100) / n.h,
       );
     state.camera = {
