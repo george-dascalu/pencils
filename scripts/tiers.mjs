@@ -114,6 +114,7 @@ export const TIERS = [
     "e2e/documents/document-list.spec.mjs", // reach the document list
     "e2e/documents/document-markdown.spec.mjs", // edit a document without file rewrite
     "e2e/documents/checkbox-shortcut.spec.mjs", // document checklist shortcut and Undo
+    "e2e/documents/two-writers.spec.mjs", // one document or card edited in two pages (data safety)
     "e2e/documents/document-slash-menu.spec.mjs", // insert elements with /
     "e2e/documents/document-tabs-topbar.spec.mjs", // switch between open documents
     "e2e/documents/document-tools.spec.mjs", // use Document tools menu and view modes

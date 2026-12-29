@@ -134,6 +134,41 @@ test("serialized simultaneous writes accept only the first revision", async (t) 
   assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
   assert.equal(results.find((r) => r.status === "rejected").reason.status, 409);
 });
+// The outside edit lands after the save read the file, as when Obsidian writes during a save.
+test("a save refuses a file edited outside after the save read it", async (t) => {
+  const { store, project } = await workspace(t);
+  const task = await store.createTask(project.id, { title: "Read" });
+  const file = store.file(project.id, "tasks", task.id), existing = await store.read(file);
+  const outside = (await fs.readFile(file, "utf8")).replace("Read", "Obsidian title");
+  await fs.writeFile(file, outside);
+  await assert.rejects(
+    store.write(file, { ...existing.data, title: "Stale app" }, existing.body, existing),
+    { status: 409, message: "This file changed in another window or in Obsidian. Refresh before saving again." },
+  );
+  assert.equal(await fs.readFile(file, "utf8"), outside);
+});
+test("a save refuses a file edited outside while the save is journaled", async (t) => {
+  const { store, project } = await workspace(t);
+  const task = await store.createTask(project.id, { title: "Read" });
+  const file = store.file(project.id, "tasks", task.id);
+  const outside = (await fs.readFile(file, "utf8")).replace("Read", "Obsidian title");
+  const stage = store.journal.stage.bind(store.journal);
+  store.journal.stage = async (...args) => { await stage(...args); await fs.writeFile(file, outside); };
+  await assert.rejects(
+    store.mutate(() => store.updateTask(project.id, task.id, { revision: task.revision, title: "Stale app" })),
+    { status: 409, message: "This file changed while the save was being prepared. Your edit is retained for review." },
+  );
+  assert.equal(await fs.readFile(file, "utf8"), outside);
+});
+test("a stale project save is refused and keeps the first writer's settings", async (t) => {
+  const { store, project } = await workspace(t);
+  await store.updateProject(project.id, { revision: project.revision, title: "First window" });
+  await assert.rejects(
+    store.updateProject(project.id, { revision: project.revision, title: "Second window" }),
+    { status: 409, message: /changed in another window or in Obsidian/ },
+  );
+  assert.equal((await store.snapshot(project.id)).project.title, "First window");
+});
 test("invalid fields are rejected without modifying the file", async (t) => {
   const { store, project } = await workspace(t),
     task = await store.createTask(project.id, { title: "Valid" });
