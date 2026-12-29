@@ -76,3 +76,14 @@ onDevices(["ipad", "phone"], () => {
     }
   });
 });
+
+// Notices sit above the bar in a project. The rule hangs on `#app`, not on `:root` (F0.23-76): a
+// `:has()` on the root made the browser check every `:has()` rule of the page on each change in a dialog.
+onDevices(["ipad", "phone"], () => test("notices sit above the bottom bar in a project", async ({ page }) => {
+  await page.goto(`${app.base}/#project/${app.project.id}/list`);
+  const tabs = page.locator(".topbar .tabs");
+  await expect(tabs).toBeVisible();
+  const noticeEdge = await page.evaluate(() => innerHeight - parseFloat(getComputedStyle(document.querySelector("#toasts")).bottom));
+  expect(noticeEdge).toBeLessThanOrEqual((await tabs.boundingBox()).y);
+  expect(noticeEdge).toBeLessThan((await page.evaluate(() => innerHeight)) - 25);
+}));

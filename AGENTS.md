@@ -25,7 +25,7 @@ The rules of each area are in a file of their own. Before you change a file of a
 
 | Area | Rule file | `public/` file names start with |
 |---|---|---|
-| The toolbar row, List, Tree, Table and Kanban | `docs/rules/lists.md` | `grid`, `table-`, `kanban-`, `task-order`, `task-reorder`, `task-group-`, `view-layout`, `project-filters`, `card-ids` |
+| The toolbar row, List, Tree, Table and Kanban | `docs/rules/lists.md` | `grid`, `table-`, `list-view`, `tree-view`, `kanban-`, `task-order`, `task-reorder`, `task-group-`, `view-layout`, `project-filters`, `card-ids` |
 | Calendar, Planner, Timeline and Capacity | `docs/rules/planning.md` | `calendar`, `timeline-`, `task-timeline`, `capacity`, `planning`, `range-menu`, `schedule-` |
 | Cards and card fields, in every view | `docs/rules/cards.md` | `task-`, `card-`, `board-task-editor`, `project-tags`, `type-look` |
 | Boards | `docs/rules/boards.md` | `canvas`, `board-`, `pen-`, `drawing-`, `phone-board-tools` |

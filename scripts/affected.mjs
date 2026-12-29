@@ -30,14 +30,15 @@ const SHARED = [
 const TEXT = /^public\/(roadmap|help-content)\.js$/;
 const TEXT_SPECS = ["help", "help-lazy", "help-lazy-production"].map((name) => `e2e/navigation/${name}.spec.mjs`);
 const HEAVY = [/^public\/(canvas|board-(delta|scene|session|limits|preview|detail-transition)|selection-|spatial-index|viewport-cache|drawing-(store|worker))/, /^server\//];
-// public/ file name prefixes per area; a file may belong to several.
+// public/ file name prefixes per area; a file may belong to several. task-fields.js reaches other
+// areas through the ctx of features.js, which the import graph cannot see.
 const AREAS = {
-  board: /^(alignment-guides|board-|card-menu|list-panel|camera-motion|canvas|comment-model|connector-|dependency-style|drag-feedback|drawing-|edge-labels|frame-|grid-merge|ink-|miro-import|node-layout|note-style|object-|orthogonal-route|pen-|phone-board-tools|project-frame|query-|rule-diagram|scroll-gestures|select-symbols|selection-|spatial-index|text-alignment|viewport-cache)/,
-  documents: /^(drag-feedback|history-pages|document-|project-documents|folder-|list-panel|markdown|rich-toolbar-scroll|rich-checklist|checklist|sketch-|ink-capture)/,
+  board: /^(alignment-guides|board-|card-menu|list-panel|camera-motion|canvas|comment-model|connector-|dependency-style|drag-feedback|drawing-|edge-labels|frame-|grid-merge|ink-|miro-import|node-layout|note-style|object-|orthogonal-route|pen-|phone-board-tools|project-frame|query-|rule-diagram|scroll-gestures|select-symbols|selection-|spatial-index|task-fields|text-alignment|viewport-cache)/,
+  documents: /^(drag-feedback|history-pages|document-|project-documents|folder-|list-panel|markdown|rich-toolbar-scroll|rich-checklist|checklist|sketch-|ink-capture|task-fields)/,
   tasks: /^(history-pages|task-(?!timeline)|card-fields|draft-|attachment-preview|recurrence-|dependency-model|hierarchy-model)/,
-  lists: /^(grid(?!-merge)|table-|kanban-|card-menu|view-layout|project-filters|drag-feedback|task-row-editor|task-order-model|task-reorder|task-group-(order|collapse)|task-colors|card-key|slide-moves)/,
-  planning: /^(drag-feedback|slide-moves|card-menu|calendar|capacity|planning|project-filters|range-menu|timeline-|task-timeline|schedule-|teams)/,
-  settings: /^(hotkey|history-pages|project-create|project-settings|project-tags|project-calendar-feed|project-records|debug-log|personal-settings|capture-settings|style-settings|project-sources|source-model|project-automations|workflow-|teams|recovery-ui|backup-limits|type-look-settings)/,
+  lists: /^(grid(?!-merge)|table-|kanban-|list-view|tree-view|task-fields|card-menu|view-layout|project-filters|drag-feedback|task-row-editor|task-order-model|task-reorder|task-group-(order|collapse)|task-colors|card-key|slide-moves)/,
+  planning: /^(drag-feedback|slide-moves|card-menu|calendar|capacity|planning|project-filters|range-menu|timeline-|task-timeline|task-fields|schedule-|teams)/,
+  settings: /^(list-view|task-fields|hotkey|history-pages|project-create|project-settings|project-tags|project-calendar-feed|project-records|debug-log|personal-settings|capture-settings|style-settings|project-sources|source-model|project-automations|workflow-|teams|recovery-ui|backup-limits|type-look-settings)/,
   navigation: /^(hotkey|boot-progress|help|topbar-title|bookmarks|bottom-bar|roadmap|search-items|item-window)/,
   home: /^home/,
   ui: /^(quiet-scrollbars|toolbar-scroll|assignee-name|card-key|card-ids|color-|select-menu|date-picker|date-range|confirm-popover|format-date|in-place-editing)/,

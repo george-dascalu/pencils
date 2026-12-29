@@ -5,27 +5,27 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Added
-- **F0.23-92** Calendar and Timeline have a **Today** button. In Calendar it sits before the period arrows in every layout. Month opens with this week in view. Timeline opens at today, shows a line at today down the chart and keeps its place when it draws again.
+- **F0.23-94** Calendar and Timeline have a **Today** button. In Calendar it sits before the period arrows in every layout. Month opens with this week in view. Timeline opens at today, shows a line at today down the chart and keeps its place when it draws again.
 
 ### Changed
-- **F0.23-91** On a low screen the board's tools use two columns, so every tool stays in view. On a touch screen 1024 wide, a card opened on a board then shows Comments or Versions in place of its details, not beside them.
-- **F0.23-89** A card's date in a row or tile has one short form: "23 Jan", or "Mar '28" for a date more than 2 months back or more than 9 months ahead. A Kanban card on desktop shows the whole date.
-- **F0.23-88** **Archive project** asks first. Then a message says that the project left the Projects list and where to find it.
-- **F0.23-86** Capacity opens in hours when the project's cards have estimates. A measure that you chose stays.
-- **F0.23-78** **New → Document** asks for the name first, as **+** in the document list does.
+- **F0.23-93** On a low screen the board's tools use two columns, so every tool stays in view. On a touch screen 1024 wide, a card opened on a board then shows Comments or Versions in place of its details, not beside them.
+- **F0.23-91** A card's date in a row or tile has one short form: "23 Jan", or "Mar '28" for a date more than 2 months back or more than 9 months ahead. A Kanban card on desktop shows the whole date.
+- **F0.23-90** **Archive project** asks first. Then a message says that the project left the Projects list and where to find it.
+- **F0.23-88** Capacity opens in hours when the project's cards have estimates. A measure that you chose stays.
+- **F0.23-80** **New → Document** asks for the name first, as **+** in the document list does.
 
 ### Fixed
-- **F0.23-90** On a board, Tab leaves the canvas after the last object, and Shift+Tab before the first. Before, the keyboard could not leave the canvas.
-- **F0.23-87** On a phone or iPad, the card menu shows all its rows above the bottom bar. The lift of the finger that opened it runs no row.
-- **F0.23-85** Agenda lists a card that still runs today under today, not only under the day it began.
-- **F0.23-84** **Settings → Tags** fits a phone screen, with each delete button in view.
-- **F0.23-83** In Table, Bulk edit names each status as the project does. An empty project says that it has no cards, and no longer tells you to clear filters.
-- **F0.23-82** A Home panel with no project of its own shows the project that Home shows.
-- **F0.23-81** Home lists cards by due date in date order, without done cards. A count on Home opens List with the filters that give the counted cards.
-- **F0.23-80** A `[[document]]` link in a card description opens the document.
-- **F0.23-79** Find in a document takes the cursor out of a table cell, so the word you type no longer changes the table.
-- **F0.23-77** On a phone or iPad, a swipe that starts on a card bar in Month or Timeline scrolls the view. Press and hold a bar to move it.
-- **F0.23-76** Enter on an empty Search field no longer runs the first command.
+- **F0.23-92** On a board, Tab leaves the canvas after the last object, and Shift+Tab before the first. Before, the keyboard could not leave the canvas.
+- **F0.23-89** On a phone or iPad, the card menu shows all its rows above the bottom bar. The lift of the finger that opened it runs no row.
+- **F0.23-87** Agenda lists a card that still runs today under today, not only under the day it began.
+- **F0.23-86** **Settings → Tags** fits a phone screen, with each delete button in view.
+- **F0.23-85** In Table, Bulk edit names each status as the project does. An empty project says that it has no cards, and no longer tells you to clear filters.
+- **F0.23-84** A Home panel with no project of its own shows the project that Home shows.
+- **F0.23-83** Home lists cards by due date in date order, without done cards. A count on Home opens List with the filters that give the counted cards.
+- **F0.23-82** A `[[document]]` link in a card description opens the document.
+- **F0.23-81** Find in a document takes the cursor out of a table cell, so the word you type no longer changes the table.
+- **F0.23-79** On a phone or iPad, a swipe that starts on a card bar in Month or Timeline scrolls the view. Press and hold a bar to move it.
+- **F0.23-78** Enter on an empty Search field no longer runs the first command.
 
 ### Added
 - **F0.23-75** Repeat a card every day, week or month from its dates, in the card editor and in the date editor. When you mark the card done, its next card appears with the same times and length, and a repeat mark shows beside the date.
@@ -37,8 +37,10 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 - **F0.23-70** For the people and agents who change Pencils: the rules of each area are now in `docs/rules/`, and `AGENTS.md` keeps the rules that hold everywhere.
 - **F0.23-68** Each release keeps its numbers (step times, tests, restart time) in one log line, and the server log shows each failed write and each request that takes more than one second.
 - **F0.23-67** A release that changes only the request list or the guides runs Help's own tests, not every test.
+- **F0.23-77** For the people and agents who change Pencils: List, Tree and Kanban draw from modules of their own (`public/list-view.js`, `tree-view.js`, `kanban-view.js`, with the field box in `task-fields.js`). A change to one of them runs the tests of the areas that use it, not every test.
 
 ### Fixed
+- **F0.23-76** Typing in a card's description on iPad and phone is fast again. Each keystroke made the browser work on the whole page, so a long description lagged. A collapsed List group and the notices above the bottom bar look and behave as before.
 - **F0.23-71** With many Pencils tabs open, each tab loads and saves again. A hidden tab no longer holds a connection to the server; it catches up when you show it.
 - **F0.23-69** A board's history versions leave out its undo log, so each version is much smaller.
 - **F0.23-66** A deleted card now shows in **Settings → Audit log**, as deleted documents and boards do.
