@@ -75,11 +75,11 @@ async function serve(t, mode = true) {
     const login = await client()("/api/session", "POST", { username, password: "test-password-long" });
     return client(login.headers.get("set-cookie").split(";")[0]);
   };
-  return { root, store, auth, client: client(), session };
+  return { root, store, auth, client: client(), session, base };
 }
 
 test("a project's link serves its dated cards without a session until it is replaced or cancelled", async (t) => {
-  const { root, store, auth, client, session } = await serve(t);
+  const { root, store, auth, client, session, base } = await serve(t);
   const organisation = await store.createOrganisation({ title: "Other" });
   for (const [username, admin, organisations] of [["alice", false, { "o-default": "editor" }], ["bob", false, { "o-default": "viewer" }], ["boss", true, {}]])
     await auth.save({ username, password: "test-password-long", admin, organisations });
@@ -146,7 +146,19 @@ test("a project's link serves its dated cards without a session until it is repl
   assert.equal((await client(last)).status, 404);
   assert.deepEqual(await (await bob(settings)).json(), { created: null });
 
-  // Settings → Debug and the request figures never show a link's token.
+  // Settings → Debug, the request figures and the server log never show a link's token, also for
+  // a method or a spelling of the address that no route takes.
+  const printed = [], log = console.log;
+  console.log = (...args) => printed.push(args.join(" "));
+  try {
+    for (const method of ["HEAD", "OPTIONS", "PROPFIND", "POST"]) await fetch(`${base}/api/calendar/${token}.ics`, { method });
+    for (const address of [`/api//calendar/${token}.ics`, `/api/Calendar/${token}.ics`, `/api/calendar/${token}.ics?x=1`]) await fetch(base + address);
+    await fetch(`${base}/api/%63alendar/${token}.ics`, { method: "HEAD" });
+  } finally {
+    console.log = log;
+  }
+  assert.ok(printed.some((line) => line.includes("/api/calendar/*")), "the log names the route");
+  assert.ok(!printed.join("\n").includes(token), "no token in the server log");
   const report = await (await (await session("boss"))("/api/diagnostics")).text();
   assert.match(report, /"\/api\/calendar\/\*"/);
   assert.ok(!report.includes(token));

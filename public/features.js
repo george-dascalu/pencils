@@ -3,7 +3,6 @@ import { installTaskTimes } from "./task-time-fields.js";
 import { finishPopupExits } from "./popup-motion.js";
 import { confirmAction } from "./confirm-popover.js";
 import { deferredController } from "./deferred-controller.js";
-import { sharedEvents } from "./shared-events.js";
 import { DEFAULT_TASK_TYPES } from "./task-types.js";
 import { kanbanGroup, kanbanGroups } from "./kanban-model.js";
 import { priorityLabel, priorityOptions } from "./task-priority.js";
@@ -561,17 +560,30 @@ export function installFeatures(ctx) {
     });
     connectEvents();
   }
+  let eventProject = null;
   function connectEvents(){
-    // One connection for every tab (shared-events.js) carries each project's changes: this page
-    // follows its own project's and the workspace's, and every project's while it shows none.
-    events ||= sharedEvents("/api/events", ({ version, project }) => {
-      if (project && state.project && project !== state.project.id) return;
+    const project=state.project?.id || "";
+    // A hidden tab or window holds no connection (F0.23-71): see the listener below.
+    if (document.hidden) { eventProject = project; return; }
+    if(events && eventProject===project)return;eventProject=project;events?.close();
+    events = new EventSource(`/api/events${project?`?project=${project}`:""}`);
+    events.onmessage = (e) => {
+      const version = JSON.parse(e.data).version;
       if (version !== lastVersion) {
         lastVersion = version;
         if (version !== state.snapshotVersion) scheduleRefresh();
       }
-    });
+    };
+    events.onerror = () => {};
   }
+  // Each open tab held a live-event connection, and a browser gives one host six connections on
+  // HTTP/1.1: with six tabs open, a seventh could not load and no tab could save. A hidden tab
+  // draws nothing, so it closes its connection; shown again, it connects, and the server's first
+  // message says if something changed meanwhile.
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { events?.close(); events = null; }
+    else if (eventProject !== null) connectEvents();
+  });
   // What a background redraw waits for, the event stream's and the 30-second check's alike
   // (F0.22-42): a redraw would drop an edit, a press, a drag or an open menu. Add new ones here.
   // A reload for a new release waits for the same things (`leaving`), except a hidden tab and a

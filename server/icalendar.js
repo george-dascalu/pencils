@@ -1,5 +1,5 @@
 // A project's cards as an iCalendar file (RFC 5545), for calendar apps to subscribe to.
-const text = (value) => String(value ?? "").replace(/\r\n?/g, "\n").replace(/[\x00-\x09\x0b-\x1f\x7f]/g, "").replace(/[\\;,]/g, "\\$&").replace(/\n/g, "\\n");
+const text = (value) => String(value ?? "").replace(/\r\n?/g, "\n").replace(/\t/g, " ").replace(/[\x00-\x09\x0b-\x1f\x7f]/g, "").replace(/[\\;,]/g, "\\$&").replace(/\n/g, "\\n");
 // As the app's Calendar reads a card (timedCard and calendarRange): timed only with both dates and both
 // times, and one date alone is that day.
 const timed = (task) => !!(task.start && task.due && task.start_time && task.due_time);

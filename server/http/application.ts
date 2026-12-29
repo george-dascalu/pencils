@@ -17,7 +17,7 @@ import { MiroImport } from "../miro-import.js";
 import { Automations } from "../automations.js";
 import { AuditLog } from "../audit.js";
 import { RecordIndex } from "../record-index.js";
-import { Diagnostics, requestLine } from "../diagnostics.js";
+import { Diagnostics, requestLine, requestPath } from "../diagnostics.js";
 import { Capture } from "../capture.js";
 import { CalendarFeeds } from "../calendar-feed.js";
 import { Bookmarks } from "../bookmarks.js";
@@ -183,8 +183,7 @@ export function createServer(
     const started = performance.now();
     reply.raw.once("finish", () => {
       if (!request.url.startsWith("/api/")) return;
-      // A calendar link's address holds its secret: the figures and Settings → Debug name the route only.
-      const path = request.routeOptions.url === "/api/calendar/*" ? "/api/calendar/*" : request.url.split("?")[0],
+      const path = requestPath(request.url, request.routeOptions.url),
         duration = performance.now() - started,
         status = reply.raw.statusCode;
       services.diagnostics.request(path, duration, status);
