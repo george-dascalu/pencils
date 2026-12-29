@@ -327,9 +327,9 @@ export function runs(plan, { webkit = false, root = projectRoot, tiers = TIERS }
 }
 // WebKit joins when touch code changed: IOS=1 always, IOS=0 never.
 export const webkitOn = (plan, env = process.env) => env.IOS === "1" || (env.IOS !== "0" && Boolean(plan.touch));
-// One run's Playwright arguments. A WebKit-only run may list specs with no phone or iPad test,
-// which Playwright otherwise reports as a failure.
-export const playwrightArgs = ({ projects, files }) => ["playwright", "test", "--max-failures=1", ...(projects.includes("chromium") ? [] : ["--pass-with-no-tests"]), ...projects.map((name) => `--project=${name}`), ...files];
+// One run's Playwright arguments. A run may list only specs with no test for its projects (no phone
+// or iPad test for WebKit, only audits for Chromium), which Playwright otherwise reports as a failure.
+export const playwrightArgs = ({ projects, files }) => ["playwright", "test", "--max-failures=1", "--pass-with-no-tests", ...projects.map((name) => `--project=${name}`), ...files];
 
 // Runs the chosen tests in Chromium, and when touch code changed the phone and iPad tests of the
 // changed and critical specs in WebKit too (the ios project); in phases that stop at the first
