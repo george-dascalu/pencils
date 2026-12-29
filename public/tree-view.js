@@ -40,14 +40,7 @@ export function taskTree({ state, icon, taskRow }) {
       .join("");
     const [glyph, name] = { normal: ["tree", "normal"], expanded: ["expand", "all expanded"], collapsed: ["shrink", "all collapsed"] }[state.treeMode];
     // No title above the tree (F0.22-24): the row holds only the Subtasks button, when there is one.
-    return `${flat ? "" : `<div class="section-title"><span class="line"></span><button type="button" class="icon-button" data-action="tree-cycle" aria-label="Subtasks: ${name}" title="Subtasks: ${name}">${icon(glyph)}</button></div>`}<div class="tree-wrapper">${html}</div>`;
-  }
-  function scroll(content) {
-    const previousTree = content.querySelector(".tree-wrapper");
-    return previousTree && {
-      left: previousTree.scrollLeft,
-      top: previousTree.scrollTop,
-    };
+    return `${flat ? "" : `<div class="section-title"><span class="line"></span><button type="button" class="icon-button" data-action="tree-cycle" aria-label="Subtasks: ${name}" title="Subtasks: ${name}">${icon(glyph)}</button></div>`}<div class="tree-wrapper" data-keep-scroll="tree">${html}</div>`;
   }
   function frame(content) {
     let tree = content.querySelector(".tree-wrapper");
@@ -55,6 +48,7 @@ export function taskTree({ state, icon, taskRow }) {
       // Empty and filtered trees use the same full-height viewport.
       tree = document.createElement("div");
       tree.className = "tree-wrapper";
+      tree.dataset.keepScroll = "tree"; // as the wrapper that treeView writes
       tree.append(...content.childNodes);
       content.append(tree);
     }
@@ -62,5 +56,5 @@ export function taskTree({ state, icon, taskRow }) {
     tree.setAttribute("aria-label", "Card hierarchy");
     tree.tabIndex = 0;
   }
-  return { html: treeView, scroll, frame };
+  return { html: treeView, frame };
 }

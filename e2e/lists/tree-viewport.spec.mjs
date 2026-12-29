@@ -181,3 +181,16 @@ test("an empty tree invites the first card, and New opens the card editor", gate
   await newCard(page);
   await page.locator("#task-form").waitFor();
 });
+
+// F0.23-98: a script makes the empty tree's viewport, so it has to carry the mark that a redraw reads.
+test("an empty tree keeps its place through a redraw", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 300 });
+  await page.goto(`${app.base}/#project/${app.emptyProject.id}/tree`);
+  await area(page).getByRole("heading", { name: "Create your first card" }).waitFor();
+  const top = await area(page).evaluate((el) => { el.scrollTop = 30; return el.scrollTop; });
+  expect(top, "the low window lets the empty tree scroll").toBeGreaterThan(0);
+  // The Card IDs button redraws the view's content.
+  await page.locator("[data-card-ids]").click();
+  await expect(page.locator("html")).toHaveAttribute("data-ids-hidden", "");
+  expect(await area(page).evaluate((el) => el.scrollTop)).toBe(top);
+});

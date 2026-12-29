@@ -2,6 +2,11 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Changed
+- **F0.23-98** For the people and agents who change Pencils: a redraw keeps a scroller in place through one helper (`public/keep-scroll.js`). Tree, Kanban with its columns, a board's tools and the workflow editor use it, and a test lists every other module that sets `scrollTop` or `scrollLeft` or calls `scrollTo`. Nothing changes on the screen.
+
 ## 0.23.97 — 2026-12-29
 
 ### Added
