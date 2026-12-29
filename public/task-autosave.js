@@ -1,4 +1,5 @@
 import { saveState } from "./save-state.js";
+import { editorBase } from "./sync.js";
 // Field edits join the durable save queue without rebuilding the active editor.
 export function taskAutosave(
   form,
@@ -20,12 +21,15 @@ export function taskAutosave(
     queued = false;
   let pending = Promise.resolve(true);
   const status = form.querySelector("[data-autosave-status]");
+  // What the form still shows where a merge took another writer's value.
+  const shown = editorBase(sync, url);
   function say(message, error = false) {
     if (disposed || !status) return;
     status.textContent = message;
     status.classList.toggle("is-error", error);
   }
   function syncChanged() {
+    shown.watch();
     if (!queued) return;
     const entry = sync.entries.get(url);
     if (entry) {
@@ -81,7 +85,7 @@ export function taskAutosave(
       write = changed
         ? save
           ? save(changes, current)
-          : sync.enqueue(url, structuredClone(task()), changes)
+          : sync.enqueue(url, structuredClone(shown.base(task(), changes)), changes)
         : sync.run(entry);
     } catch (error) {
       last = previous;

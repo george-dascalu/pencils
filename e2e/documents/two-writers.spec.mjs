@@ -72,9 +72,29 @@ test("a document renamed in one page keeps its new name while the other page typ
   expect((await savedDocument(doc.id)).title, "The first save combines both edits").toBe("Renamed in page A");
   await other.keyboard.type(" Two.");
   await expect.poll(async () => (await savedDocument(doc.id)).body).toBe("Shared text. One. Two.");
-  // Called here, so a failure in the steps above still fails the test.
-  test.fail(true, "The second save after a merge sends the old title again and undoes the rename");
   expect((await savedDocument(doc.id)).title).toBe("Renamed in page A");
+});
+
+test("a document's text from one page survives a rename and later typing in the other page", async ({ page, other }) => {
+  const doc = await openDocument([page, other]);
+  // The cursor in the text holds back the live update.
+  await text(other).press("ControlOrMeta+End");
+  await text(page).fill("Text from page A.");
+  await expect.poll(async () => (await savedDocument(doc.id)).body).toBe("Text from page A.");
+  // What the Rename panel does when it saves. The panel itself takes the cursor out of the text.
+  await other.evaluate(() => {
+    const field = document.querySelector("#document-form").elements.title;
+    field.value = "Renamed in page B";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect.poll(async () => (await savedDocument(doc.id)).title).toBe("Renamed in page B");
+  expect((await savedDocument(doc.id)).body, "The rename combines both edits").toBe("Text from page A.");
+  await expect(text(other)).toContainText("Shared text.");
+  // Page B still shows the old text. An edit of it is an edit of that old text: it goes to review.
+  await other.keyboard.type(" Then page B.");
+  await expect(other.locator("[data-document-save]")).toHaveText("This document changed elsewhere. Review your pending save.");
+  await expect(text(other)).toContainText("Shared text. Then page B.");
+  expect((await savedDocument(doc.id)).body).toBe("Text from page A.");
 });
 
 test("a card's title changed in both pages is refused in the second, which keeps its title", async ({ page, other }) => {
@@ -95,11 +115,14 @@ test("a card's description from one page survives the other page's later edits",
   await expect.poll(async () => (await savedCard(card.id)).title).toBe("Title from page B");
   expect((await savedCard(card.id)).body, "The first save combines both edits").toContain("Description from page A");
   await expect(status(other)).toHaveText("");
+  // A field that the other page did not change still saves at once.
+  await title(other).fill("Second title from page B");
+  await expect.poll(async () => (await savedCard(card.id)).title).toBe("Second title from page B");
+  await expect(status(other)).toHaveText("");
+  // Page B still shows the old description. An edit of it is an edit of that old text: it goes to review.
   await description(other).press("ControlOrMeta+End");
   await other.keyboard.type(" and page B");
-  // Page B's text reaches the file, or its save is refused for review.
-  await expect.poll(async () => (await savedCard(card.id)).body.includes("and page B") || (await status(other).textContent()).includes("Edits need review")).toBe(true);
-  // Called here, so a failure in the steps above still fails the test.
-  test.fail(true, "After a merge the editor keeps the old description, and typing in it overwrites the other page's");
+  await expect(status(other)).toHaveText("Edits need review — open Recovery & backups");
+  await expect(description(other)).toContainText("Shared description and page B");
   expect((await savedCard(card.id)).body).toContain("Description from page A");
 });

@@ -77,3 +77,8 @@ test('reentrant flush returns the current result and a completed queue notificat
  assert.equal(await h.autosave.flush(),true);assert.equal(await nested,true);assert.equal(h.saved.length,1);h.autosave.syncChanged();assert.equal(h.saved.length,1);
  h.write=()=>Promise.reject(Error('Temporary'));h.current={...h.current,body:'Retry'};assert.equal(await h.autosave.flush(),false);h.autosave.syncChanged();h.autosave.destroy();assert.equal(await h.autosave.flush(),true);
 });
+test("after a merge, an edit of a field that still shows the old value is saved as an edit of that value",async t=>{
+ const h=harness(t);h.entries.set('/card',{theirs:{body:'Before',revision:'r1'}});h.autosave.syncChanged();h.entries.delete('/card');h.autosave.syncChanged();h.revision='r3';
+ h.current={...h.current,title:'A new title'};assert.equal(await h.autosave.flush(),true);assert.deepEqual(h.writes.at(-1),['/card',{revision:'r3'},{title:'A new title'}]);
+ h.current={...h.current,body:'Before and more'};await h.autosave.flush();assert.deepEqual(h.writes.at(-1),['/card',{revision:'r1',body:'Before'},{body:'Before and more'}]);
+});

@@ -6,6 +6,7 @@ import { createDocumentSheet, sheetFormatting, sheetContent } from "./document-s
 import { documentEmbedPicker } from "./document-embed-picker.js";
 import { historyPages } from "./history-pages.js";
 import { syncTopbarTitle } from "./topbar-title.js";
+import { editorBase } from "./sync.js";
 import { panelCategories } from "./document-insert.js";
 import { markdownDocumentEditor } from "./document-editor.js";
 import { documentReadingSearch } from "./document-reading-search.js";
@@ -36,7 +37,7 @@ import { mountLayoutTray, removeLayoutTray, tabBar } from "./layout-tray.js";
 
 export function projectDocuments(ctx) {
   const { state, api, sync, storage, esc, icon, renderView, toast } = ctx;
-  let editor = null, form = null, current = null, project = null, renderer = null, paneEditor = null, paneRenderer = null;
+  let editor = null, form = null, current = null, project = null, renderer = null, paneEditor = null, paneRenderer = null, shown = null;
   let readingSearch = null, formatScroll = null, paneFormatScroll = null;
   let focusProject = null; // Temporary writing mode; never saved to the document or project.
   let mode = storage.get("document-mode", "live");
@@ -125,6 +126,7 @@ export function projectDocuments(ctx) {
   };
   function syncChanged() {
     if (!form?.isConnected || state.project?.id !== project) return;
+    shown?.watch();
     const entry = sync.entries.get(endpoint(project, current.id));
     const problem = entry?.error || entry?.conflict || sync.storageError;
     form.querySelector("[data-document-save-problem]").hidden = !problem;
@@ -320,20 +322,20 @@ export function projectDocuments(ctx) {
     });
   }
   function changed(event) {
-    if (!["title", "body"].includes(event.target.name)) return;
+    const key = event.target.name;
+    if (!["title", "body"].includes(key)) return;
     const base = all().find(d => d.id === current.id) || current;
-    const changes = {
-      title: form.elements.title.value.trim() || "Untitled document",
-      body: form.elements.body.value,
-    };
-    if (base.title === changes.title && base.body === changes.body) return;
+    // Only the field that changed: the other one can still hold what another writer has replaced.
+    const changes = { [key]: key === "title" ? form.elements.title.value.trim() || "Untitled document" : form.elements.body.value };
+    if (base[key] === changes[key]) return;
     current = { ...base, ...changes };
     if (state.project?.id === project)
       state.documents = all().map(d => d.id === current.id ? current : d);
-    if (base.title !== changes.title) { updateTabs(true); syncTopbarTitle(state); }
+    if (key === "title") { updateTabs(true); syncTopbarTitle(state); }
     // SaveQueue retains every edit in browser storage before sending it, merges
     // independent edits and preserves conflicts for the shared Recovery screen.
-    void sync.enqueue(endpoint(project, current.id), base, changes, {delay:250});
+    // The text is this editor's own copy (editorBase); a rename starts from the saved name.
+    void sync.enqueue(endpoint(project, current.id), key === "body" ? shown.base(base, changes) : base, changes, {delay:250});
     syncChanged();
     updateStats();
   }
@@ -1117,6 +1119,7 @@ export function projectDocuments(ctx) {
     current = doc;
     placeTabs();
     project = state.project.id;
+    shown = editorBase(sync, endpoint(project, doc.id));
     form = document.querySelector("#document-form");
     syncFocus();
     renderer = rendererFor(doc.id);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SaveQueue,merge } from '../public/sync.js';
+import { SaveQueue,merge,editorBase } from '../public/sync.js';
 import { boardDifference,applyBoardDelta } from '../public/board-delta.js';
 function setup(t){
   const previous={window:globalThis.window,localStorage:globalThis.localStorage,sessionStorage:globalThis.sessionStorage},events=new Map(),intervals=[];
@@ -118,4 +118,42 @@ test('an edit hydrates a recovered board before applying new changes, and packed
   await queue.enqueue(u,old,{title:'Recovered title'});assert.equal(queue.entries.size,0);assert.equal(server.title,'Recovered title');assert.equal(server.nodes[0].text,'Draft');
   const packed=JSON.parse(raw)[0];packed.conflict={conflicts:[{path:'nodes[a].text'}]};queue.entries.set(u,packed);server={...old,revision:'remote',nodes:[{...node,text:'Remote writer'}]};
   await queue.resolve(u,'local');assert.equal(queue.entries.size,0);assert.equal(server.nodes[0].text,'Draft');
+});
+// Another writer's change that a save merges in: what the page showed before it, for editors that keep their own copy.
+const refuseOld=(queue,remote,requests=[])=>{queue.api=async(_url,request)=>{if(!request)return structuredClone(remote.now);requests.push(request.body);if(request.body.revision!==remote.now.revision)throw Object.assign(Error('Conflict'),{status:409});remote.now={...request.body,revision:`r${requests.length}`};return structuredClone(remote.now);};return requests;};
+test("a merge that takes another writer's value keeps what this page showed, and never stores it",async t=>{
+  const {queue,saved,notifications}=setup(t),record={...base,fields:{a:1,b:1}},remote={now:{...record,title:'Renamed elsewhere',fields:{a:1,b:2},revision:'remote'}};let theirs;
+  const changed=queue.changed;queue.changed=()=>{changed();theirs=queue.entries.get(url)?.theirs||theirs;};refuseOld(queue,remote);
+  await queue.enqueue(url,record,{body:'My text',fields:{a:2,b:1}});
+  assert.deepEqual(saved.at(-1).record,{...record,body:'My text',title:'Renamed elsewhere',fields:{a:2,b:2},revision:'r2'});
+  assert.deepEqual(theirs,{title:'Document',fields:{a:2,b:1},revision:'base'});
+  assert.equal(JSON.stringify(notifications).includes('theirs'),false);assert.equal(queue.entries.size,0);
+});
+test("an editor's edit of a value that another writer replaced goes to review, and its other edits save",async t=>{
+  const {queue,saved}=setup(t),remote={now:{...base,body:'Their text',revision:'remote'}},requests=refuseOld(queue,remote),shown=editorBase(queue,url);
+  const changed=queue.changed;queue.changed=()=>{changed();shown.watch();};
+  assert.equal(shown.base(base,{title:'Mine'}),base);
+  await queue.enqueue(url,base,{title:'Mine'});
+  const fresh=saved.at(-1).record;assert.equal(fresh.body,'Their text');assert.equal(fresh.title,'Mine');
+  // A value that the other writer did not change, and this editor's own saved value: no detour.
+  assert.equal(shown.base(fresh,{title:'Mine again'}),fresh);
+  await queue.enqueue(url,shown.base(fresh,{title:'Mine again'}),{title:'Mine again'});assert.equal(queue.entries.size,0);
+  // The editor still shows 'Original': the edit is saved as an edit of that text, at the revision that had it.
+  const latest=saved.at(-1).record,edit={body:'Original and more'},from=shown.base(latest,edit);
+  assert.deepEqual(from,{...latest,body:'Original',revision:'base'});
+  await queue.enqueue(url,from,edit);
+  const entry=queue.entries.get(url);assert.deepEqual(entry.conflict.conflicts.map(conflict=>conflict.path),['body']);
+  assert.equal(remote.now.body,'Their text');assert.equal(requests.some(body=>body.revision===latest.revision&&body.body==='Original and more'),false);
+  // After the review the editor shows its own text again.
+  await queue.resolve(url,'local');assert.equal(remote.now.body,'Original and more');
+  const after=saved.at(-1).record;assert.equal(shown.base(after,{body:'Original and more words'}),after);
+});
+test('an editor keeps the first value it showed through later merges, and its own part of a merged object',t=>{
+  const entries=new Map(),shown=editorBase({entries},url),fresh={...base,body:'Third',fields:{a:2,b:3},revision:'r9'};
+  const merge=theirs=>{entries.set(url,{theirs});shown.watch();entries.delete(url);shown.watch();};
+  merge({body:'Original',revision:'base'});merge({body:'Second',revision:'r5'});
+  assert.deepEqual(shown.base(fresh,{body:'Original!'}),{...fresh,body:'Original',revision:'base'});
+  // The editor saved field a while the other writer saved field b: it still shows the old b.
+  shown.base(fresh,{fields:{a:2,b:1}});merge({fields:{a:2,b:1},revision:'r7'});
+  assert.deepEqual(shown.base(fresh,{fields:{a:2,b:9}}).fields,{a:2,b:1});
 });

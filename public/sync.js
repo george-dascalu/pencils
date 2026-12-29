@@ -87,7 +87,7 @@ export function merge(base, local, remote, path = "", conflicts = []) {
 
 function pack(entry) {
   if (entry.packedBoard || !entry.url.includes("/boards/")) {
-    const { running, promise, ...value } = entry; return value;
+    const { running, promise, theirs, ...value } = entry; return value;
   }
   const { url, generation, error, blocked } = entry;
   const changes = boardDifference(entry.base, entry.local);
@@ -104,6 +104,31 @@ function compact(record, url) {
     const { operations, native, ...value } = record; return clone(value);
   }
   return clone(record);
+}
+// An open editor keeps its own copy of a record's values. When a save merges in another writer's
+// value, the editor still shows the old one, and a later edit of it is an edit of that old value.
+// base() gives such an edit the value and the revision that the editor showed, so the server refuses
+// the save and the merge asks. watch() runs on each queue change.
+export function editorBase(sync, url) {
+  const shown = {}, sent = new Set();
+  let theirs = null;
+  return {
+    watch() {
+      const entry = sync.entries.get(url);
+      if (entry) { theirs = entry.theirs || theirs; return; }
+      // The save is in the file: the editor shows what it sent, and still not what the merge took.
+      for (const key of sent) delete shown[key];
+      sent.clear();
+      for (const key of Object.keys(theirs || {})) if (!(key in shown)) shown[key] = theirs[key];
+      theirs = null;
+    },
+    base(fresh, changes) {
+      const keys = Object.keys(changes);
+      for (const key of keys) sent.add(key);
+      const old = keys.filter((key) => key in shown);
+      return old.length ? { ...fresh, ...Object.fromEntries(old.map((key) => [key, shown[key]])), revision: shown.revision } : fresh;
+    },
+  };
 }
 export class SaveQueue {
   constructor({ api, changed, saved }) {
@@ -323,6 +348,12 @@ export class SaveQueue {
           if (result.conflicts.length)
             entry.conflict = { remote, conflicts: result.conflicts };
           else {
+            // What this page shows where the merge takes the other writer's value (editorBase).
+            if (!isBoard) {
+              entry.theirs ||= {};
+              for (const key of Object.keys({ ...entry.local, ...result.value }))
+                if (!(key in entry.theirs) && !equal(result.value[key], entry.local[key])) entry.theirs[key] = entry.local[key];
+            }
             entry.base = remote;
             delete entry.operationId;
             entry.local = result.value;
