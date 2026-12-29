@@ -5,27 +5,32 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Added
-- **F0.23-94** Calendar and Timeline have a **Today** button. In Calendar it sits before the period arrows in every layout. Month opens with this week in view. Timeline opens at today, shows a line at today down the chart and keeps its place when it draws again.
+- **F0.23-95** Calendar and Timeline have a **Today** button. In Calendar it sits before the period arrows in every layout. Month opens with this week in view. Timeline opens at today, shows a line at today down the chart and keeps its place when it draws again.
 
 ### Changed
-- **F0.23-93** On a low screen the board's tools use two columns, so every tool stays in view. On a touch screen 1024 wide, a card opened on a board then shows Comments or Versions in place of its details, not beside them.
-- **F0.23-91** A card's date in a row or tile has one short form: "23 Jan", or "Mar '28" for a date more than 2 months back or more than 9 months ahead. A Kanban card on desktop shows the whole date.
-- **F0.23-90** **Archive project** asks first. Then a message says that the project left the Projects list and where to find it.
-- **F0.23-88** Capacity opens in hours when the project's cards have estimates. A measure that you chose stays.
-- **F0.23-80** **New → Document** asks for the name first, as **+** in the document list does.
+- **F0.23-94** On a low screen the board's tools use two columns, so every tool stays in view. On a touch screen 1024 wide, a card opened on a board then shows Comments or Versions in place of its details, not beside them.
+- **F0.23-92** A card's date in a row or tile has one short form: "23 Jan", or "Mar '28" for a date more than 2 months back or more than 9 months ahead. A Kanban card on desktop shows the whole date.
+- **F0.23-91** **Archive project** asks first. Then a message says that the project left the Projects list and where to find it.
+- **F0.23-89** Capacity opens in hours when the project's cards have estimates. A measure that you chose stays.
+- **F0.23-81** **New → Document** asks for the name first, as **+** in the document list does.
 
 ### Fixed
-- **F0.23-92** On a board, Tab leaves the canvas after the last object, and Shift+Tab before the first. Before, the keyboard could not leave the canvas.
-- **F0.23-89** On a phone or iPad, the card menu shows all its rows above the bottom bar. The lift of the finger that opened it runs no row.
-- **F0.23-87** Agenda lists a card that still runs today under today, not only under the day it began.
-- **F0.23-86** **Settings → Tags** fits a phone screen, with each delete button in view.
-- **F0.23-85** In Table, Bulk edit names each status as the project does. An empty project says that it has no cards, and no longer tells you to clear filters.
-- **F0.23-84** A Home panel with no project of its own shows the project that Home shows.
-- **F0.23-83** Home lists cards by due date in date order, without done cards. A count on Home opens List with the filters that give the counted cards.
-- **F0.23-82** A `[[document]]` link in a card description opens the document.
-- **F0.23-81** Find in a document takes the cursor out of a table cell, so the word you type no longer changes the table.
-- **F0.23-79** On a phone or iPad, a swipe that starts on a card bar in Month or Timeline scrolls the view. Press and hold a bar to move it.
-- **F0.23-78** Enter on an empty Search field no longer runs the first command.
+- **F0.23-93** On a board, Tab leaves the canvas after the last object, and Shift+Tab before the first. Before, the keyboard could not leave the canvas.
+- **F0.23-90** On a phone or iPad, the card menu shows all its rows above the bottom bar. The lift of the finger that opened it runs no row.
+- **F0.23-88** Agenda lists a card that still runs today under today, not only under the day it began.
+- **F0.23-87** **Settings → Tags** fits a phone screen, with each delete button in view.
+- **F0.23-86** In Table, Bulk edit names each status as the project does. An empty project says that it has no cards, and no longer tells you to clear filters.
+- **F0.23-85** A Home panel with no project of its own shows the project that Home shows.
+- **F0.23-84** Home lists cards by due date in date order, without done cards. A count on Home opens List with the filters that give the counted cards.
+- **F0.23-83** A `[[document]]` link in a card description opens the document.
+- **F0.23-82** Find in a document takes the cursor out of a table cell, so the word you type no longer changes the table.
+- **F0.23-80** On a phone or iPad, a swipe that starts on a card bar in Month or Timeline scrolls the view. Press and hold a bar to move it.
+- **F0.23-79** Enter on an empty Search field no longer runs the first command.
+
+## 0.23.78 — 2026-12-29
+
+### Changed
+- **F0.23-78** Pencils keeps the automatic backups of the last 7 days, and one for each of the 4 weeks before. It removes the older automatic backups when it makes a new one. A backup that you make always stays (**Recovery & backups**).
 
 ## 0.23.77 — 2026-12-29
 

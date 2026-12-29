@@ -61,7 +61,7 @@ onDevices(['desktop','ipad','phone'],()=>{
     const widths=device==='desktop'?[1440,1180,1024,900,760]:device==='ipad'?[1180,1024,820]:[390,320];
     for(const width of widths){
       await page.setViewportSize({width,height:900});
-      // A touch board this low has two columns of tools (F0.23-93), which leave 887px at 1024: 13px short of details beside a pane.
+      // A touch board this low has two columns of tools (F0.23-94), which leave 887px at 1024: 13px short of details beside a pane.
       const split=width>=(view==='board'&&device==='ipad'?1041:1024);
       await layout(page,split);
       await expect(page.getByRole('button',{name:'Card details',exact:true})).toHaveCount(0);

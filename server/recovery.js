@@ -19,6 +19,33 @@ const summary = record => ({ revision: record.revision, updated: record.data.upd
 // before Trash arrived get their 30 days from then.
 export const TRASH_DAYS = 30;
 export const HISTORY_DAYS = 90;
+// Automatic backups: the newest of each of the last 7 days that have one stays, then the newest of
+// each of the 4 weeks (Monday to Sunday) before them. A backup that a person made, or that a
+// restore or an upload made, always stays.
+export const BACKUP_DAYS = 7;
+export const BACKUP_WEEKS = 4;
+const weekOf = (created) => {
+  const date = new Date(created);
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+  return date.toISOString().slice(0, 10);
+};
+export function backupsToPrune(backups, now = Date.now()) {
+  const days = new Set(), weeks = new Set(), prune = [], named = new Map();
+  for (const backup of backups) named.set(backup.id, (named.get(backup.id) ?? 0) + 1);
+  // Only an id that one record names can go: a copied or edited metadata file must not send away
+  // today's backup or a person's. A date in the future (a wrong clock) uses no day and no week.
+  const automatic = backups
+    .filter((backup) => named.get(backup.id) === 1 && /^automatic/.test(backup.reason) && /^[\w-]+$/.test(backup.id) && Date.parse(backup.created) <= now + DAY)
+    .sort((a, b) => b.created.localeCompare(a.created));
+  for (const backup of automatic) {
+    const day = new Date(backup.created).toISOString().slice(0, 10), week = weekOf(backup.created);
+    if (days.has(day) || weeks.has(week)) prune.push(backup.id);
+    else if (days.size < BACKUP_DAYS) days.add(day);
+    else if (weeks.size < BACKUP_WEEKS) weeks.add(week);
+    else prune.push(backup.id);
+  }
+  return prune;
+}
 const TRASH_KINDS = ["task", "document", "board"],
   HOUR = 3_600_000,
   DAY = 86_400_000,
@@ -413,6 +440,32 @@ export function installRecovery(Store) {
         return;
       }
       await this.createBackup("automatic before first edit of the day");
+      this.pruneDue = true;
+    },
+    // Old backups go after the write that made the day's backup has worked and is committed
+    // (`mutate` in `store.js`), never before it: that write can be the restore of one of them.
+    // The edit must not fail because an old archive stays.
+    async pruneAfterWrite() {
+      if (!this.pruneDue) return;
+      this.pruneDue = false;
+      await this.pruneBackups().catch((error) => console.error(`Backups: old backups stay: ${error.message}`));
+    },
+    async pruneBackups() {
+      const folder = path.join(this.root, ".backups");
+      await this.safe(folder);
+      for (const id of backupsToPrune(await this.backups())) {
+        try {
+          // An archive goes only if the metadata file of its own name still says that it is automatic.
+          const own = await fs.readFile(path.join(folder, `${id}.json`), "utf8").then(JSON.parse).catch(() => null);
+          if (own?.id !== id || !/^automatic/.test(own.reason)) continue;
+          // The metadata goes last: a removal that stops half-way is listed, and removed, the next day.
+          await fs.rm(path.join(folder, `${id}.zip`), { force: true });
+          await fs.rm(path.join(folder, `${id}.files`), { recursive: true, force: true });
+          await fs.rm(path.join(folder, `${id}.json`), { force: true });
+        } catch (error) {
+          console.error(`Backups: ${id} stays: ${error.message}`);
+        }
+      }
     },
     async backups() {
       const folder = path.join(this.root, ".backups");
@@ -453,6 +506,8 @@ export function installRecovery(Store) {
     async restoreBackup(id) {
       // Outside a transaction, or beside another write's, the restore runs in one of its own.
       if (!this.journal.active || this.journal.foreign(this.journal.active)) return this.mutate(() => this.restoreBackup(id));
+      // No backup goes after a write that is a restore: the person may need another one.
+      this.pruneDue = false;
       const directory = await this.backupDirectory(id);
       if (directory) await this.verifyBackup(id);
       const entries = directory ? null : await unpack(await this.backupBytes(id));
