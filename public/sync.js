@@ -303,11 +303,13 @@ export class SaveQueue {
         entry.error = "Another editor changed this.";
         entry.base = from;
         entry.running = false;
-        this.persist();
-        return;
+      } else {
+        this.took(entry, result.value);
+        entry.local = result.value;
       }
-      this.took(entry, result.value);
-      entry.local = result.value;
+      // The page hears of the review, or of its marks, before the save can end.
+      this.persist();
+      if (entry.conflict) return;
     }
     // Retain the exact in-flight operation until its acknowledgement arrives.
     // New edits stay in local while a lost acknowledgement is retried idempotently.
