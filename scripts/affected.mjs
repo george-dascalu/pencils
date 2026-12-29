@@ -8,6 +8,8 @@
 // F0.21-94: given each file's changed lines (`changes`), a shared file reaches only the areas and
 // specs that use the markup its changed rules or lines name, unless they touch the whole app; and
 // WebKit (the ios project) runs only when touch or phone code changes. Without them nothing narrows.
+// F0.23: public/roadmap.js runs only its own spec (OWN), and in a release WebKit runs only the
+// changed specs and the critical tier (runs).
 // Usage: node scripts/affected.mjs [--run]
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -39,6 +41,9 @@ const AREAS = {
   ui: /^(quiet-scrollbars|toolbar-scroll|assignee-name|card-key|card-ids|color-|select-menu|date-picker|date-range|confirm-popover|format-date|in-place-editing)/,
 };
 const shared = (file) => SHARED.some((rule) => rule.test(file));
+// Data that every release changes: its own spec checks it, in Chromium (its words about phones and
+// touch are data, not touch code).
+const OWN = { "public/roadmap.js": ["e2e/navigation/roadmap.spec.mjs"] };
 // Touch and phone code, by name or by the words around a changed line (10 lines either side).
 const TOUCH_FILE = /(phone|touch|ipad|mobile|tabbar|bottom-bar|layout-tray|gesture|webkit|pointer)/i;
 const TOUCH_TEXT = /coarse|touch|pointerType|max-width:\s*600px|min-width:\s*601px|tabBar|narrow\b|phone|ipad|webkit|safe-area|visualViewport|inputmode|onDevices|hover:\s*none/i;
@@ -202,6 +207,8 @@ export function affected(files, { root = projectRoot, changes = () => null } = {
   for (const file of files) {
     if (HEAVY.some((rule) => rule.test(file))) heavy = true;
     if (NONE.some((rule) => rule.test(file))) continue;
+    const own = (OWN[file] || []).filter((spec) => fs.existsSync(path.join(root, spec)));
+    if (own.length) { own.forEach((spec) => specs.add(spec)); reasons.push(`${file} → ${own.join(", ")} (its own spec)`); continue; }
     if (/^public\/(?:icon(?:-(?:maskable-)?\d+)?\.(?:png|svg)|apple-touch-icon\.png)$/.test(file) || file === 'scripts/build-icons.mjs') {
       for (const area of ['desktop', 'navigation', 'ui']) paths.add(`e2e/${area}`);
       touch = true;
@@ -302,18 +309,32 @@ export function gitChanges(root = projectRoot, tree = root) {
   };
 }
 
-export const describe = (plan) => `${plan.all ? "every test" : plan.paths.length ? plan.paths.join(" ") : "none needed"}${plan.heavy && (plan.all || plan.paths.length) ? " and @heavy" : ""}${plan.all || plan.paths.length ? (plan.touch ? ", WebKit too" : ", Chromium only") : ""}`;
+export const describe = (plan) => `${plan.all ? "every test" : plan.paths.length ? plan.paths.join(" ") : "none needed"}${plan.heavy && (plan.all || plan.paths.length) ? " and @heavy" : ""}${plan.all || plan.paths.length ? (plan.touch ? ", WebKit for the changed and critical specs" : ", Chromium only") : ""}`;
 
-// Runs the chosen tests in Chromium, and their phone and iPad tests in WebKit too (the ios project)
-// when touch code changed (IOS=1 always, IOS=0 never); in phases that stop at the first failure.
+// Runs the chosen tests in Chromium, and when touch code changed (IOS=1 always, IOS=0 never) the
+// phone and iPad tests of the changed and critical specs in WebKit too (the ios project); in phases
+// that stop at the first failure. A WebKit-only run may list specs with no phone or iPad test.
 // Resolves without running when none are needed.
+// A release's Playwright runs: each phase in Chromium. With WebKit, the phone and iPad tests of the
+// changed specs and of the critical tier run in it too (a spec without a tier counts as critical);
+// the batch check runs every one of them in WebKit.
+export function runs(plan, { webkit = false, root = projectRoot, tiers = TIERS } = {}) {
+  const out = [];
+  for (const files of phases(plan, { root, tiers })) {
+    const specs = files.flatMap((target) => (target.endsWith(".spec.mjs") ? [target] : specFiles(root, target)));
+    const ios = webkit ? specs.filter((spec) => plan.specs.includes(spec) || tiers.findIndex((list) => list.includes(spec)) <= 0) : [];
+    const whole = ios.length > 0 && ios.length === specs.length;
+    out.push({ projects: ["chromium", ...(whole ? ["ios"] : [])], files });
+    if (ios.length && !whole) out.push({ projects: ["ios"], files: ios });
+  }
+  return out;
+}
 export async function runAffected(plan, { log, cwd = projectRoot } = {}) {
   if (!plan.all && !plan.paths.length) return "";
   const webkit = process.env.IOS === "1" || (process.env.IOS !== "0" && plan.touch);
-  const projects = ["--project=chromium", ...(webkit ? ["--project=ios"] : [])];
   let output = "";
-  for (const files of phases(plan, { root: cwd }))
-    output += await command("npx", ["playwright", "test", "--max-failures=1", ...projects, ...files], { cwd, log, env: { ...process.env, HEAVY: plan.heavy ? "1" : "0" } });
+  for (const { projects, files } of runs(plan, { webkit, root: cwd }))
+    output += await command("npx", ["playwright", "test", "--max-failures=1", ...(projects.includes("chromium") ? [] : ["--pass-with-no-tests"]), ...projects.map((name) => `--project=${name}`), ...files], { cwd, log, env: { ...process.env, HEAVY: plan.heavy ? "1" : "0" } });
   return output;
 }
 

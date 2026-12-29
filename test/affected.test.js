@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { affected, phases, specFiles } from "../scripts/affected.mjs";
+import { affected, phases, runs, specFiles } from "../scripts/affected.mjs";
 import { projectRoot } from "../scripts/deploy.mjs";
 import { TIERS } from "../scripts/tiers.mjs";
 
@@ -148,4 +148,34 @@ test("release runs fail fast: changed specs and e2e/ui first, then the rest once
 test("a spec without a tier runs with the critical ones", () => {
   const plan = { all: false, paths: ["e2e/lists/zz-untiered.spec.mjs"], specs: [] };
   assert.deepEqual(phases(plan, { tiers: [[], [], []] }), [["e2e/lists/zz-untiered.spec.mjs"]]);
+});
+
+// F0.23: the roadmap list changes with every release, and its words name phones and touch.
+test("the roadmap list runs only its own spec, in Chromium", () => {
+  const entry = "{ id: 'F0.1-1', title: 'Phone and iPad touch targets' },\n";
+  const plan = affected(["public/roadmap.js"], { changes: edit(entry, [1]) });
+  assert.equal(plan.all, false);
+  assert.deepEqual(plan.paths, ["e2e/navigation/roadmap.spec.mjs"]);
+  assert.equal(plan.touch, false, "its words are data, not touch code");
+  assert.equal(affected(["public/roadmap.js"]).touch, false, "with no line information too");
+  assert.deepEqual(affected(["public/roadmap.js", "public/calendar.js"], { changes: edit("x\n", [1]) }).paths, ["e2e/navigation/roadmap.spec.mjs", "e2e/planning", "e2e/ui"]);
+});
+
+test("in a release WebKit runs the changed specs and the critical tier; the batch check runs the rest", () => {
+  const tiers = [["e2e/lists/a.spec.mjs"], ["e2e/lists/b.spec.mjs", "e2e/lists/changed.spec.mjs"], ["e2e/lists/c.spec.mjs"]];
+  const paths = ["e2e/lists/a.spec.mjs", "e2e/lists/b.spec.mjs", "e2e/lists/c.spec.mjs", "e2e/lists/changed.spec.mjs", "e2e/lists/untiered.spec.mjs"];
+  const plan = { all: false, paths, specs: ["e2e/lists/changed.spec.mjs"] };
+  assert.deepEqual(runs(plan, { webkit: true, tiers }), [
+    { projects: ["chromium", "ios"], files: ["e2e/lists/changed.spec.mjs"] },
+    { projects: ["chromium", "ios"], files: ["e2e/lists/a.spec.mjs", "e2e/lists/untiered.spec.mjs"] },
+    { projects: ["chromium"], files: ["e2e/lists/b.spec.mjs"] },
+    { projects: ["chromium"], files: ["e2e/lists/c.spec.mjs"] },
+  ]);
+  assert.deepEqual(runs(plan, { webkit: false, tiers }).map((run) => run.projects), [["chromium"], ["chromium"], ["chromium"], ["chromium"]]);
+  // A folder counts spec by spec: e2e/ui runs whole in Chromium, and its critical specs in WebKit.
+  const [chromium, ios] = runs(affected(["public/calendar.js"], { changes: edit("x\n", [1]) }), { webkit: true });
+  assert.deepEqual(chromium, { projects: ["chromium"], files: ["e2e/ui"] });
+  assert.deepEqual(ios.projects, ["ios"]);
+  const ui = specFiles(projectRoot, "e2e/ui");
+  assert.ok(ios.files.length && ios.files.length < ui.length && ios.files.every((spec) => TIERS[0].includes(spec) && ui.includes(spec)), ios.files.join(" "));
 });
