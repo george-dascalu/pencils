@@ -567,8 +567,7 @@ export const TIERS = [
     "e2e/ui/drag-ghost.spec.mjs", // drag items in views
     "e2e/ui/field-box-fit.spec.mjs", // view field boxes
     "e2e/ui/field-box-minimum.spec.mjs", // view long dates in field box
-    "e2e/ui/field-dividers.spec.mjs", // view field dividers
-    "e2e/ui/field-group-text.spec.mjs", // view field text sizes
+    "e2e/ui/field-dividers.spec.mjs", // view field dividers and text sizes
     "e2e/ui/menu-motion.spec.mjs", // open dropdowns
     "e2e/ui/one-home.spec.mjs", // find each action in one place
     "e2e/ui/popup-motion.spec.mjs", // open card editor and date popups

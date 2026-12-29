@@ -66,6 +66,8 @@ test("attachments are served so a browser never runs them: downloads, images, PD
   const image = await headers(await upload("photo.png", "png"));
   assert.equal(image.get("content-type"), "image/png");
   assert.equal(image.get("content-disposition"), null, "images show inline");
+  assert.match(image.get("cache-control"), /max-age=\d+/, "browsers keep attached images");
+  assert.doesNotMatch(image.get("cache-control"), /no-store/);
   const pdf = await upload("paper.pdf", "%PDF-1.4");
   assert.match((await headers(pdf)).get("content-disposition"), /^attachment;/, "a PDF downloads");
   const preview = await headers(`${pdf}?preview=1`);

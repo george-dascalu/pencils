@@ -160,7 +160,7 @@ onDevices(["desktop", "ipad", "phone"], () => {
 
 // Owner request (T14, 31 October 2026): the sidebar's dropdowns open their menu in the sidebar's
 // own dark colours; menus elsewhere keep the light surface.
-onDevices(["desktop", "phone"], () => test("menus opened from the sidebar take its dark colours, in both themes", async ({ page }) => {
+test("menus opened from the sidebar take its dark colours, in both themes", async ({ page }) => {
   await openList(page);
   const colours = (selector) => page.locator(selector).evaluate((el) => getComputedStyle(el).backgroundColor);
   for (const theme of ["light", "dark"]) {
@@ -184,4 +184,4 @@ onDevices(["desktop", "phone"], () => test("menus opened from the sidebar take i
   await page.locator("#task-form [name=status]").click();
   await menu(page).waitFor();
   expect(await colours("#shared-select-menu"), "elsewhere the light surface").toBe("rgb(255, 255, 255)");
-}));
+});

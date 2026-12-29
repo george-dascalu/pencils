@@ -39,3 +39,12 @@ for (const look of ["minimal", "paper", "catppuccin", "typewriter"])
     const light = Object.keys(block(`:root[data-look="${look}"]`)), dark = Object.keys(block(`:root[data-look="${look}"][data-theme="dark"]`));
     assert.deepEqual(light.filter((name) => !dark.includes(name)), []);
   });
+
+// Focus rings (27 October 2026 controls audit): shown for the keyboard only, all one width.
+test("focus rings use focus-visible with one width", () => {
+  for (const file of fs.readdirSync("public").filter((f) => f.endsWith(".css"))) {
+    const css = fs.readFileSync(`public/${file}`, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.doesNotMatch(css, /(^|[,{}])\s*button:focus\s*[,{]/, `${file}: no button:focus rule`);
+    assert.doesNotMatch(css, /focus-visible[^{}]*\{[^}]*outline:\s*2px solid/, `${file}: no 2px focus ring`);
+  }
+});

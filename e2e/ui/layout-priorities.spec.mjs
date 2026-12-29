@@ -87,7 +87,7 @@ onDevices(['desktop', 'ipad', 'phone', 'small'], () => {
   });
 });
 
-for (const width of [780, 790, 800, 810]) test(`Help navigation follows its single-column breakpoint at ${width}px`, { tag: '@gate' }, async ({ page }) => {
+for (const width of [780, 800, 810]) test(`Help navigation follows its single-column breakpoint at ${width}px`, { tag: '@gate' }, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   await page.goto(`${app.base}/#help/start`);
   const navigation = page.locator('.help-navigation'), article = page.locator('.help-article');

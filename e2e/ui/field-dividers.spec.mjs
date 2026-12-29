@@ -1,5 +1,6 @@
 // Owner request, 2 November 2026: field dividers are straight vertical strokes;
 // only the surrounding group keeps rounded corners, including zoomed board cards.
+// Field groups use one text size, and dividers must not replace a native status arrow with a filled square.
 import { test, expect, onDevices } from "../fixtures.mjs";
 import { useCustomApp } from "../helpers/custom-server.mjs";
 
@@ -39,10 +40,20 @@ async function straight(boxes, phone) {
   }
 }
 
-onDevices(["desktop", "ipad", "phone"], () => test("grouped fields use straight dividers and preserve the status arrow @gate", async ({ page, device }) => {
+const values = ".task-assignee, .field-chip-status, .canvas-task-status, .canvas-task-date, .due, .row-due";
+async function oneTextSize(boxes, view) {
+  const sizes = await boxes.evaluateAll((boxes, values) => boxes.map((box) => [...box.querySelectorAll(values)]
+    .filter((el) => el.getClientRects().length && getComputedStyle(el).visibility !== "hidden")
+    .map((el) => ({ field: el.className, size: getComputedStyle(el).fontSize }))).filter((fields) => fields.length > 1), values);
+  expect(sizes.length, view).toBeGreaterThan(0);
+  for (const fields of sizes) expect(new Set(fields.map((field) => field.size)).size, `${view}: ${JSON.stringify(fields)}`).toBe(1);
+}
+
+onDevices(["desktop", "ipad", "phone"], () => test("grouped fields share one text size, use straight dividers and preserve the status arrow @gate", async ({ page, device }) => {
   for (const view of [`board/${app.board.id}`, "list", "tree", "kanban"]) {
     await page.goto(`${app.base}/#project/${app.project.id}/${view}`);
     await expect(page.locator(".field-box:visible").first()).toBeVisible();
+    await oneTextSize(page.locator(".field-box:visible"), view);
     for (const theme of ["light", "dark"]) {
       await page.evaluate((theme) => window.PencilsAppearance.write({ look: "paper", theme }), theme);
       await straight(page.locator(".field-box:visible"), device === "phone");
@@ -51,12 +62,15 @@ onDevices(["desktop", "ipad", "phone"], () => test("grouped fields use straight 
       const status = page.locator(".canvas-task-status").first();
       const style = await status.evaluate((el) => ({ image: getComputedStyle(el).backgroundImage, sizes: getComputedStyle(el).backgroundSize.split(",").map((size) => size.trim()) }));
       expect(style.image).toContain("data:image/svg+xml");
-      if (device !== "phone") {
+      if (device === "phone") expect(style.image).not.toContain("linear-gradient");
+      else {
+        expect(style.image).toContain("linear-gradient");
         expect(style.sizes).toHaveLength(2);
         expect(style.sizes[0]).toMatch(/^1px /);
         expect(parseFloat(style.sizes[1])).toBeGreaterThan(1);
       }
       await status.click();
+      await expect(page.locator("#shared-select-menu")).toBeVisible();
       await page.locator("#shared-select-menu").getByRole("option", { name: "Done", exact: true }).click();
       await expect(status).toHaveValue("done");
     }
