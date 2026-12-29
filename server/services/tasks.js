@@ -447,6 +447,7 @@ export const tasksMethods = {
     if (items.some((t) => (t.dependencies || []).includes(id)))
       throw new Problem(400, "Remove references to this dependency first.");
     await this.journal.move(file, trash);
+    this.auditRecord(current, null, "deleted");
     this.changed(file);
     return { ok: true };
   },
