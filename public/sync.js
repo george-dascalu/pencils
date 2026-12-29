@@ -108,18 +108,17 @@ function compact(record, url) {
 // An open editor keeps its own copy of a record's values. When a merge takes another writer's value,
 // the editor still shows the old one, and a later edit of it is an edit of that old value. old()
 // gives enqueue (`shown`) the old values that an edit replaces; the queue then merges the edit from
-// them. A mark is used one time: after it, the queue knows. watch() runs on each queue change.
+// them. A mark is used one time: after it, the queue knows. watch() runs on each queue change: it
+// takes the queue's marks while the page still shows the record from before the merge (took).
 export function editorShown(sync, url) {
   const shown = {};
-  let theirs = null;
+  const watch = () => {
+    // The first value stays: a later merge starts from the saved record, not from this editor.
+    for (const [key, value] of Object.entries(sync.entries.get(url)?.theirs || {})) if (!(key in shown)) shown[key] = value;
+  };
+  watch();
   return {
-    watch() {
-      const entry = sync.entries.get(url);
-      if (entry) { theirs = entry.theirs || theirs; return; }
-      // The first value stays: a later merge starts from the saved record, not from this editor.
-      for (const key of Object.keys(theirs || {})) if (!(key in shown)) shown[key] = theirs[key];
-      theirs = null;
-    },
+    watch,
     old(changes) {
       const old = {};
       for (const key of Object.keys(changes)) if (key in shown) { old[key] = shown[key]; delete shown[key]; }
@@ -236,12 +235,17 @@ export class SaveQueue {
     }
     // An edit of a value that a merge replaced is an edit of the value that the page showed: an
     // editor's own mark (`shown`), or this entry's, while the page waits for the merged save.
-    if (!url.includes("/boards/")) for (const key of Object.keys(changes)) {
+    for (const key of Object.keys(changes)) {
       const marks = [shown, entry.theirs].find((values) => values && key in values);
       if (marks && !equal(changes[key], entry.local[key]) && !(key in (entry.old ||= {}))) entry.old[key] = marks[key];
       if (entry.theirs) delete entry.theirs[key];
     }
     Object.assign(entry.local, snapshot ? changes : clone(changes));
+    // A review that waits lists every value that both writers changed, also one edited meanwhile.
+    if (entry.conflict?.remote && !url.includes("/boards/")) {
+      entry.base = this.from(entry, entry.base);
+      entry.conflict.conflicts = merge(entry.base, entry.local, entry.conflict.remote).conflicts;
+    }
     // Known rejected operations (including drafts from earlier app versions)
     // can be replaced. Never replace an operation with an uncertain delivery.
     if (entry.blocked) delete entry.delivery;
@@ -296,8 +300,7 @@ export class SaveQueue {
     const isBoard = entry.url.includes("/boards/");
     if (entry.old) {
       // The server would accept this edit: its revision is the latest. Ask here instead.
-      const from = { ...entry.base, ...entry.old }, result = merge(from, entry.local, entry.base);
-      delete entry.old;
+      const from = this.from(entry, entry.base), result = merge(from, entry.local, entry.base);
       if (result.conflicts.length) {
         entry.conflict = { remote: entry.base, conflicts: result.conflicts };
         entry.error = "Another editor changed this.";
@@ -348,15 +351,17 @@ export class SaveQueue {
         this.entries.delete(entry.url);
         this.saved(entry.url, result);
       } else {
-        const remote = compact(result, entry.url),
-          merged = merge(sent, entry.local, remote);
+        const remote = compact(result, entry.url), from = this.from(entry, sent),
+          merged = merge(from, entry.local, remote);
         entry.local = merged.value;
         if (merged.conflicts.length) {
           entry.conflict = { remote, conflicts: merged.conflicts };
-          entry.base = { ...sent, revision: remote.revision };
+          entry.base = { ...from, revision: remote.revision };
         } else entry.base = remote;
         delete entry.operationId;
         this.saved(entry.url, entry.local);
+        // The page now shows this record: only an editor that was open before keeps the old values.
+        delete entry.theirs;
       }
       entry.error = null;
     } catch (error) {
@@ -364,11 +369,12 @@ export class SaveQueue {
       if (error.status === 409) {
         delete entry.delivery;
         try {
-          const remote = compact(await this.api(entry.url), entry.url),
-            result = merge(entry.base, entry.local, remote);
-          if (result.conflicts.length)
+          const remote = compact(await this.api(entry.url), entry.url), from = this.from(entry, entry.base),
+            result = merge(from, entry.local, remote);
+          if (result.conflicts.length) {
             entry.conflict = { remote, conflicts: result.conflicts };
-          else {
+            entry.base = from;
+          } else {
             this.took(entry, result.value);
             entry.base = remote;
             delete entry.operationId;
@@ -407,7 +413,13 @@ export class SaveQueue {
     if (entry.url.includes("/boards/")) return;
     entry.theirs ||= {};
     for (const key of Object.keys({ ...entry.local, ...value }))
-      if (!(key in entry.theirs) && !equal(value[key], entry.local[key])) entry.theirs[key] = entry.local[key];
+      if (!(key in entry.theirs) && !equal(value[key], entry.local[key])) entry.theirs[key] = entry.local[key] ?? null;
+  }
+  // The base of a merge: the record, with the values that the page showed where an edit replaced them (enqueue).
+  from(entry, base) {
+    const from = entry.old ? { ...base, ...entry.old } : base;
+    delete entry.old;
+    return from;
   }
   async resolve(url, choice) {
     const entry = this.entries.get(url);
@@ -432,7 +444,10 @@ export class SaveQueue {
   }
   discard(url) {
     const pending=this.deferred.get(url);if(pending){clearTimeout(pending.timer);this.deferred.delete(url);pending.resolve();}
+    const entry = this.entries.get(url);
     this.entries.delete(url);
+    // The page showed the draft: give it the record that the file had.
+    if (entry?.base && !url.includes("/boards/")) this.saved(url, entry.conflict?.remote || entry.base);
     this.persist();
   }
   retry() {

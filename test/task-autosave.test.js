@@ -91,7 +91,7 @@ test("a card form and the queue: another writer's values survive, and only an ed
  t.after(()=>{for(const [name,value] of Object.entries(old))value===undefined?delete globalThis[name]:globalThis[name]=value;});
  let card={id:'c',title:'A card',body:'Before',estimate:1,revision:'r1'},server={...card,body:'Their text',estimate:2,revision:'r2'},serial=2;const patches=[];
  // The harness gives the page's window, which the queue needs: the form gets the queue through this object.
- let queue;const sync={get entries(){return queue.entries;},get storageError(){return queue.storageError;},enqueue:(...args)=>queue.enqueue(...args),run:entry=>queue.run(entry)};
+ let queue;const sync={get entries(){return queue?.entries||new Map();},get storageError(){return queue.storageError;},enqueue:(...args)=>queue.enqueue(...args),run:entry=>queue.run(entry)};
  const form={title:'A card',body:'Before'},h=harness(t,{sync,url:'/tasks/c',task:()=>card,read:()=>({...form,estimate:card.estimate})});
  queue=new SaveQueue({changed:()=>h.autosave.syncChanged(),saved:(_url,record)=>{card=record;},api:async(_url,request)=>{if(!request)return structuredClone(server);patches.push(request.body);
   if(request.body.revision!==server.revision)throw Object.assign(Error('Conflict'),{status:409});server={...request.body,revision:`r${++serial}`};return structuredClone(server);}});
