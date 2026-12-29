@@ -1,4 +1,3 @@
-import { listGroupToggle } from "./task-group-collapse.js";
 import { installAssigneeNames } from "./assignee-name.js";
 import { esc } from "./escape.js";
 import { filterTasks, sortGroups, sortNames } from "./task-filter.js";
@@ -7,7 +6,7 @@ import { cardIdsButton, installCardIds } from "./card-ids.js";
 import { calendarFilterDefaults } from "./calendar-create-model.js";
 import { closePopup, finishPopupExits } from "./popup-motion.js";
 import { projectCreateHTML } from "./project-create.js";
-import { taskDateRangeHTML, repeatMarkHTML, repeatLabel } from "./task-time-fields.js";
+import { taskDateRangeHTML } from "./task-time-fields.js";
 import { APP_VERSION, watchAppVersion, applyUpdate, hasTypedText } from "./app-version.js";
 import { hasUnsentWork } from "./unsent-work.js";
 import { DEFAULT_TASK_TYPES, typeIcon, typeIconName } from "./task-types.js";
@@ -19,20 +18,19 @@ import { installOverflowTitles } from "./overflow-title.js";
 import { taskFocus } from "./task-focus.js";
 import { focusOnOpen, prepareDialogFocus } from "./open-focus.js";
 import { randomUUID } from "./uuid.js";
-import { formatDay } from "./format-date.js";
 import { confirmAction } from "./confirm-popover.js";
 import { priorityOptions as priorities, priorityLabels, priorityLabel, defaultPriority } from "./task-priority.js";
 import { browserNavigation } from "./navigation.js";
 import { installEdgeSwipeGuard, installPageZoomGuard, installAxisLockedScroll } from "./scroll-gestures.js";
 import { saveState, saveIssue } from "./save-state.js";
 import { appStatus } from "./app-status.js";
-import {sourceLabel, sourceReadOnly} from "./source-model.js";
+import {sourceLabel} from "./source-model.js";
 import { pageOf, treePage } from "./task-visibility.js";
 import { renderCanvasEdges } from "./canvas-lines.js";
 import { boardTaskState, unavailableTaskHTML } from "./board-task-state.js";
 import { draftTaskData, draftTaskFields } from "./draft-task.js";
 import { installSelectMenus } from "./select-menu.js";
-import { taskColorAttributes, taskColorDot, taskFieldColor, installTaskControlColors, fieldBoxStyle } from "./task-colors.js";
+import { taskColorAttributes, taskFieldColor, installTaskControlColors, fieldBoxStyle } from "./task-colors.js";
 import { boardObjectDialog } from "./board-object-panel.js";
 import { boardTaskEditor } from "./board-task-editor.js";
 import { cardTrail } from "./task-trail.js";
@@ -44,7 +42,7 @@ import {
   statusLabel,
   transitionError,
 } from "./workflow-model.js";
-import { assigneeOptions, assigneeHint, shortName, projectPeople } from "./teams.js";
+import { assigneeOptions, assigneeHint, projectPeople } from "./teams.js";
 import { taskTagsHTML, installTaskTags } from "./task-tags.js";
 import { taskPickerHTML } from "./task-modal.js";
 import { updateFrameMembership } from "./frame-model.js";
@@ -68,9 +66,11 @@ import { listPanel } from "./list-panel.js";
 import { fieldOn, viewOn, cardsOn, markFieldsOff } from "./card-fields.js";
 import { kanbanDrag } from "./kanban-drag.js";
 import { observeKanbanLayout } from "./kanban-layout.js";
-import { kanbanGroup, kanbanLanes, laneKey } from "./kanban-model.js";
-import { taskReorderHandle } from "./task-reorder.js";
-import { groupReorderHandle, groupHeadingLabel } from "./task-group-order.js";
+import { kanbanGroup } from "./kanban-model.js";
+import { kanbanBoard } from "./kanban-view.js";
+import { listRows } from "./list-view.js";
+import { taskFields } from "./task-fields.js";
+import { taskTree } from "./tree-view.js";
 import { compareTaskOrder } from "./task-order-model.js";
 import { SaveQueue } from "./sync.js";
 import { setHTML } from "./morph.js";
@@ -301,8 +301,6 @@ const morphViews = ["list", "tree", "kanban"];
 // path that sets state.helpArticle awaits it first.
 let help = null, helpLoading = null;
 const loadHelp = () => (helpLoading ||= import("./help.js").then((module) => (help = module), (error) => { helpLoading = null; throw error; }));
-// One listener for every card, so cards kept across redraws don't collect more.
-const safariTap = () => {};
 const morphPage = () => (state.project && !state.helpArticle && !state.directoryPage && morphViews.includes(state.view) ? `${state.project.id}/${state.view}` : "");
 const views = [
   "overview",
@@ -1156,15 +1154,8 @@ function renderViewNow(onlyContent) {
           : `<div class="toolbar"><div class="toolbar-left"><label class="search">${icon("search")}<input id="search" type="search" aria-label="Search cards" placeholder="Find a card…" value="${esc(state.search)}"></label><select id="filter-status" class="filter" aria-label="Filter by status"><option value="all">All statuses</option>${options(statuses, state.status, statusNames)}</select><select id="filter-type" class="filter" aria-label="Filter by card type"><option value="all">All types</option>${options(types, state.type)}</select>${["table", "calendar"].includes(state.view) ? "" : cardIdsButton(storage, icon)}${bookmarks.button("view", state.project.id, state.view)}</div><div class="toolbar-right"><select id="sort" class="filter" aria-label="Sort cards">${sortGroups.map(([group, values]) => [group, values.filter((value) => fieldOn(state.config, value))]).filter(([, values]) => values.length).map(([group, values]) => (group ? `<optgroup label="${group}">${options(values, state.sort, sortNames)}</optgroup>` : options(values, state.sort, sortNames))).join("")}</select></div><div class="view-controls"></div></div>`;
   }
   const content = $("#view-content");
-  const previousKanban = onlyContent && state.view === "kanban" ? content.querySelector(".kanban") : null;
-  const kanbanScroll = previousKanban && { group: previousKanban.dataset.group, x: previousKanban.scrollLeft, y: previousKanban.scrollTop, columns: [...previousKanban.querySelectorAll(".kanban-column")].map(c => c.scrollTop) };
-  const previousTree = onlyContent && state.view === "tree"
-    ? content.querySelector(".tree-wrapper")
-    : null;
-  const treeScroll = previousTree && {
-    left: previousTree.scrollLeft,
-    top: previousTree.scrollTop,
-  };
+  const kanbanScroll = onlyContent && state.view === "kanban" ? kanban.scroll(content) : null;
+  const treeScroll = onlyContent && state.view === "tree" ? tree.scroll(content) : null;
   content.className = ["board", "drawing"].includes(state.view) ? "board-content" : "content";
   const previousTools = content.querySelector(".board-tools");
   const toolScroll = previousTools && previousTools.dataset.board === board()?.id ? previousTools.querySelector(".board-tools-scroll").scrollTop : 0;
@@ -1191,9 +1182,9 @@ function renderViewNow(onlyContent) {
   const renderers = {
     overview: features.overview,
     list: (tasks) => features.groupedList(tasks, listView, taskRow),
-    tree: treeView,
+    tree: tree.html,
     table: features.table,
-    kanban: kanbanView,
+    kanban: kanban.html,
     calendar: features.calendar,
     timeline: features.timeline,
     capacity: features.capacity,
@@ -1207,36 +1198,14 @@ function renderViewNow(onlyContent) {
   setHTML(content, view.html ?? view, morphPage());
   const controls = $(".view-controls");
   if (controls) controls.innerHTML = view.controls || "";
-  // Safari needs a local listener on non-button cards to send taps to the
-  // shared click handler, including taps on their padding and metadata.
-  if (state.view === "kanban")
-    content.querySelectorAll(".kanban-card").forEach((card) => {
-      card.addEventListener("click", safariTap);
-    });
-  if (state.view === "tree") {
-    let tree = content.querySelector(".tree-wrapper");
-    if (!tree) {
-      // Empty and filtered trees use the same full-height viewport.
-      tree = document.createElement("div");
-      tree.className = "tree-wrapper";
-      tree.append(...content.childNodes);
-      content.append(tree);
-    }
-    tree.setAttribute("role", "region");
-    tree.setAttribute("aria-label", "Card hierarchy");
-    tree.tabIndex = 0;
-  }
+  if (state.view === "kanban") kanban.cardTaps(content);
+  if (state.view === "tree") tree.frame(content);
   features.timelineRender();
   features.adaptToolbar();
   if (["overview", "table", "timeline"].includes(state.view)) return;
   features.pagination(state.view === "tree" ? page.total : allTasks.length, page.pages);
   if (treeScroll) content.querySelector(".tree-wrapper").scrollTo(treeScroll);
-  const currentKanban = content.querySelector(".kanban");
-  observeKanbanLayout(currentKanban);
-  if (kanbanScroll && currentKanban?.dataset.group === kanbanScroll.group) {
-    currentKanban.scrollTo(kanbanScroll.x, kanbanScroll.y);
-    if (kanbanScroll.group === "none") [...currentKanban.children].forEach((c, i) => c.scrollTop = kanbanScroll.columns[i] || 0);
-  }
+  kanban.drawn(content, kanbanScroll);
 }
 function typeHTML(t) {
   return `<span class="task-type ${esc(t.type)}" title="${esc(label(t.type))}">${typeIcon(icon, state.config, t.type)}<span>${esc(label(t.type))}</span></span>${t.source?`<small class="source-badge" title="${esc(sourceLabel(t))}">${esc(t.source.provider)} · ${esc(t.source.key)}</small>`:""}`;
@@ -1250,106 +1219,10 @@ function tagsHTML(t) {
     )
     .join("")}</span>`;
 }
-// Each name fits its allotted field; the full name remains available to assistive technology.
-function assigneeHTML(t) {
-  const name = t.assignee || "";
-  return `<span class="task-assignee ${name ? "" : "unassigned"}" ${name ? `data-full-name="${esc(name)}" data-short-name="${esc(shortName(state, name))}" role="img" aria-label="${esc(name)}"` : ""} ${taskColorAttributes(state, "assignee", name)} title="${esc(name || "Unassigned")}">${name ? esc(name) : icon("person")}</span>`;
-}
-function priorityHTML(t) {
-  return `<span class="field-chip field-chip-priority priority ${esc(t.priority)}" role="img" aria-label="Priority: ${esc(priorityLabel(t.priority))}" ${taskColorAttributes(state, "priority", t.priority)} title="${esc(priorityLabel(t.priority))} priority">${icon(`priority-${t.priority || "none"}`)}</span>`;
-}
-function dueHTML(t, text = t.due ? formatDay(t.due) : "") {
-  const today = new Date(),
-    local = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-  return t.due
-    ? `<span class="due ${t.due < local && !state.config.done.includes(t.status) ? "overdue" : ""}">${esc(text)}</span>`
-    : "";
-}
-function taskDateButton(t, className, summary = "") {
-  const dueOn = fieldOn(state.config, "due"), startOn = fieldOn(state.config, "start"), shownDate = dueOn ? t.due : t.start;
-  const day = (value) => new Date(`${value}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
-  const short = (dueOn ? dueHTML(t) : t.start && `<span class="due">${esc(day(t.start))}</span>`) || `<span class="due no-date">${icon("calendar")}</span>`;
-  const detail = summary && dueOn && startOn ? `<span class="row-date-summary">${dueHTML(t, summary) || `<span class="due">${esc(summary)}</span>`}</span><span class="row-date-short">${short}</span>` : short;
-  const repeats = repeatLabel(t);
-  return `<button type="button" class="${className}" data-row-dates="${esc(t.id)}" aria-label="${esc(shownDate ? `${dueOn ? "Due" : "Start"} ${day(shownDate)}` : "Set dates")}${repeats && `, ${esc(repeats[0].toLowerCase() + repeats.slice(1))}`} — edit dates for ${esc(t.title)}" ${summary && dueOn && startOn ? `aria-description="${esc(summary)}"` : ""} aria-haspopup="dialog" aria-expanded="false" title="${esc([startOn && `Start: ${t.start ? [t.start, t.start_time].filter(Boolean).join(" ") : "Not set"}`, dueOn && `Due: ${t.due ? [t.due, t.due_time].filter(Boolean).join(" ") : "Not set"}`, repeats].filter(Boolean).join(" · "))}">${detail}${repeatMarkHTML(t, esc, icon)}</button>`;
-}
-function inlineTaskFields(t, extraClass = "", dateSummary = "") {
-  const priority = t.priority || "none", assignee = t.assignee || "Unassigned";
-  const control = (field, name) => `name="${field}" data-row-field="${field}" data-id="${esc(t.id)}" aria-label="${name} for ${esc(t.title)}" ${sourceReadOnly(t, field) ? 'disabled title="Managed by the connected source"' : ""}`;
-  return `<div class="row-fields field-box ${esc(extraClass)}" ${fieldBoxStyle(state, priority)}><label class="row-assignee row-choice ${extraClass === 'kanban-fields' ? 'kanban-assignee' : ''}" title="${esc(assignee)}">${assigneeHTML(t)}<select ${control("assignee", "Assignee")}>${assigneeOptions(state, t.assignee, esc)}</select></label>
-    <label class="row-status row-choice" ${taskColorAttributes(state, "status", t.status)} title="${esc(statusNames[t.status] || t.status)}"><span class="field-chip field-chip-status" aria-hidden="true">${esc(statusNames[t.status] || t.status)}</span><select ${control("status", "Status")}>${options(nextStatuses(state.config, t.status), t.status, statusNames)}</select></label>
-    <label class="row-priority row-choice" ${taskColorAttributes(state, "priority", priority)} title="${esc(priorityLabel(priority))} priority"><span class="field-chip field-chip-priority priority ${esc(priority)}" aria-hidden="true">${icon(`priority-${priority}`)}</span><select ${control("priority", "Priority")}>${options(priorities, priority, priorityLabels)}</select></label>${taskDateButton(t,"row-due",dateSummary)}</div>`;
-}
-// group: the List group this row sits in, as a card with several tags sits in each tag's.
-function taskRow(t, depth = null, hasChildren = false, flat = false, group = null) {
-  const done = state.config.done.includes(t.status);
-  const priority = t.priority || "none";
-  const assignee = t.assignee || "Unassigned";
-  const phoneField = (field, name, value, chip) => `<button type="button" class="phone-field" data-action="phone-field" data-field="${field}" data-id="${esc(t.id)}" aria-haspopup="listbox" aria-label="${name} for ${esc(t.title)}: ${esc(value)}" ${sourceReadOnly(t, field) ? "disabled" : ""}>${chip}</button>`;
-  return `<div data-task-order-row="${esc(t.id)}" data-task-order-group="${esc(group ?? (depth !== null || state.groupBy === "none" ? "" : t[state.groupBy || "status"] || ""))}" class="task-row ${depth !== null ? "tree-row" : ""}${flat ? " tree-flat" : ""} ${t.contextOnly ? "tree-context" : ""}" ${depth !== null ? `style="--depth:${Math.min(depth, 12)}"` : ""}>
-    ${depth !== null ? `<button class="tree-toggle ${state.collapsed.has(t.id) ? "collapsed" : ""}" data-action="collapse" data-id="${esc(t.id)}" aria-label="${state.collapsed.has(t.id) ? "Expand" : "Collapse"} subtasks" ${hasChildren ? `aria-expanded="${!state.collapsed.has(t.id)}" title="${state.tasks.filter(c => c.parent === t.id).length} subtasks"` : "disabled"}>${hasChildren ? icon("chevron") : ""}</button>` : ""}
-    ${taskReorderHandle(t, esc)}
-    <button type="button" class="task-type row-task-link ${esc(t.type)}" data-action="task-open" data-id="${esc(t.id)}" aria-label="Open ${esc(t.title)} (${esc(label(t.type))})" title="${esc(label(t.type))} · Open card details">${typeIcon(icon, state.config, t.type)}</button>
-    <button type="button" class="task-id row-task-link" data-action="task-open" data-id="${esc(t.id)}" aria-label="Open ${esc(t.key || t.id)}: ${esc(t.title)}" title="${esc(t.source ? sourceLabel(t) : t.key || t.id)}">${esc(t.key || t.id)}</button>
-    <div class="row-title"><input class="task-title ${done ? "done" : ""}" data-row-field="title" data-id="${esc(t.id)}" aria-label="Title for ${esc(t.title)}" title="${esc(t.title)}" value="${esc(t.title)}" maxlength="300" required ${t.source ? 'readonly aria-description="Managed by the connected source"' : 'aria-description="Enter to save. Escape to cancel."'}>${t.contextOnly ? '<span class="context-badge">Ancestor context</span>' : ""}</div>
-    ${inlineTaskFields(t)}
-    <div class="phone-task"><button type="button" class="phone-task-open" data-action="task-open" data-id="${esc(t.id)}" aria-label="Open ${esc(t.key || t.id)}: ${esc(t.title)}"><span class="phone-task-title ${done ? "done" : ""}">${esc(t.title)}</span></button><span class="phone-task-meta">${typeIcon(icon, state.config, t.type)}<span>${esc(t.key || t.id)}</span><span class="field-box phone-task-fields" ${fieldBoxStyle(state, priority)}>${phoneField("assignee", "Assignee", assignee, assigneeHTML(t))}${phoneField("status", "Status", statusNames[t.status] || t.status, `<span class="field-chip field-chip-status phone-task-status" ${taskColorAttributes(state, "status", t.status)}>${esc(statusNames[t.status] || t.status)}</span>`)}${phoneField("priority", "Priority", priorityLabel(priority), `<span class="field-chip field-chip-priority phone-task-priority" ${taskColorAttributes(state, "priority", priority)}>${icon(`priority-${priority}`)}</span>`)}${taskDateButton(t,"phone-field phone-due")}</span></span></div></div>`;
-}
-function listView(tasks, order = statuses) {
-  return order
-    .map(
-      (status) =>
-        `<section class="${tasks.some(t => t.status === status) ? 'list-group' : 'list-group-empty'}" ${tasks.some(t => t.status === status) ? '' : 'hidden'} data-task-drop-field="status" data-task-drop-value="${esc(status)}"><h2 class="section-title" ${groupHeadingLabel(statusNames[status], state.statusTotals?.[status] ?? tasks.filter((t) => t.status === status).length, esc)}>${groupReorderHandle(status, statusNames[status], esc)}${listGroupToggle({ state, storage, esc, icon }, "status", status, statusNames[status])}<span class="status-dot ${status}" ${taskColorAttributes(state, "status", status)}></span>${esc(statusNames[status])}<span class="count">${state.statusTotals?.[status] ?? tasks.filter((t) => t.status === status).length}</span><span class="line"></span></h2><div>${tasks
-          .filter((t) => t.status === status)
-          .map((t) => taskRow(t))
-          .join(
-            "",
-          )}</div></section>`,
-    )
-    .join("");
-}
-function treeView(tasks) {
-  const map = new Map(tasks.map((t) => [t.id, t])),
-    seen = new Set();
-  const childMap = new Map();
-  for (const t of tasks) {
-    if (!childMap.has(t.parent)) childMap.set(t.parent, []);
-    childMap.get(t.parent).push(t);
-  }
-  const children = (id) => childMap.get(id) || [];
-  // With no subtasks in the project there's nothing to expand, and the rows line up with List's.
-  const ids = new Set(state.tasks.map((t) => t.id)), flat = !state.tasks.some((t) => t.parent && ids.has(t.parent));
-  function walk(t, depth) {
-    if (seen.has(t.id)) return "";
-    seen.add(t.id);
-    const subs = children(t.id);
-    let out = taskRow(t, depth, !!subs.length, flat);
-    if (!state.collapsed.has(t.id))
-      out += subs.map((s) => walk(s, depth + 1)).join("");
-    else {
-      const mark = (id) => {
-        for (const sub of children(id))
-          if (!seen.has(sub.id)) {
-            seen.add(sub.id);
-            mark(sub.id);
-          }
-      };
-      mark(t.id);
-    }
-    return out;
-  }
-  let html = tasks
-    .filter((t) => !t.parent || !map.has(t.parent))
-    .map((t) => walk(t, 0))
-    .join("");
-  html += tasks
-    .filter((t) => !seen.has(t.id))
-    .map((t) => walk(t, 0))
-    .join("");
-  const [glyph, name] = { normal: ["tree", "normal"], expanded: ["expand", "all expanded"], collapsed: ["shrink", "all collapsed"] }[state.treeMode];
-  // No title above the tree (F0.22-24): the row holds only the Subtasks button, when there is one.
-  return `${flat ? "" : `<div class="section-title"><span class="line"></span><button type="button" class="icon-button" data-action="tree-cycle" aria-label="Subtasks: ${name}" title="Subtasks: ${name}">${icon(glyph)}</button></div>`}<div class="tree-wrapper">${html}</div>`;
-}
+const rowContext = { state, storage, esc, icon, label, options, statusNames };
+const { assigneeHTML, priorityHTML, dueHTML, taskDateButton, inlineTaskFields } = taskFields(rowContext);
+const { taskRow, listView } = listRows({ ...rowContext, assigneeHTML, taskDateButton, inlineTaskFields });
+const tree = taskTree({ state, icon, taskRow });
 function parentOptions(current, exclude) {
   return `<option value="">No parent</option>${state.tasks
     .filter((t) => t.id !== exclude)
@@ -1366,27 +1239,7 @@ function tableView(tasks) {
     `<input type="${type}" data-task-field="${key}" data-id="${esc(t.id)}" value="${esc(key === "tags" ? (t.tags || []).join(", ") : t[key] || "")}" aria-label="${label(key)} for ${esc(t.title)}" ${key === "title" ? 'maxlength="300" required' : ""}>`;
   return `<div class="table-scroll"><table class="task-table"><thead><tr><th>#</th>${["title", "type", "status", "priority", "parent", "assignee", "due", "tags"].map((field) => `<th><button data-action="sort-column" data-field="${field}">${field === "due" ? "Due date" : label(field)}${state.sort === field ? (state.sortDir === 1 ? " ↑" : " ↓") : ""}</button></th>`).join("")}</tr></thead><tbody>${tasks.map((t, index) => `<tr><td>${index + 1}</td><td class="title-cell"><button class="table-open" data-action="task-open" data-id="${esc(t.id)}" aria-label="Open ${esc(t.title)}">${icon("external")}</button>${input(t, "title")}</td><td>${select(t, "type", types)}</td><td>${select(t, "status", statuses, statusNames)}</td><td>${select(t, "priority", priorities, priorityLabels)}</td><td><select data-task-field="parent" data-id="${esc(t.id)}" aria-label="Parent for ${esc(t.title)}">${parentOptions(t.parent, t.id)}</select></td><td>${input(t, "assignee")}</td><td>${input(t, "due", "date")}</td><td>${input(t, "tags")}</td></tr>`).join("")}</tbody></table></div><button class="add-row" data-action="task-new">${icon("plus")}New row</button>`;
 }
-function kanbanCard(t) {
-  return `<article class="kanban-card${state.config.done.includes(t.status) ? " card-done" : ""}" draggable="true" data-drag-task="${esc(t.id)}"><div class="card-top"><span class="task-type ${esc(t.type)}" role="img" aria-label="${esc(label(t.type))}" title="${esc(label(t.type))}">${typeIcon(icon, state.config, t.type)}</span><span class="task-id" title="${esc(t.source ? sourceLabel(t) : t.key || t.id)}">${esc(t.key || t.id)}</span><button class="task-title" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" aria-description="Alt + Up or Down reorders this card within its column." data-action="task-open" data-id="${esc(t.id)}">${esc(t.title)}</button></div><div class="card-bottom">${inlineTaskFields(t,"kanban-fields")}</div></article>`;
-}
-function kanbanView(tasks) {
-  const field = kanbanGroup(state.kanbanGroupBy);
-  const header = (status, items, defaults = "") => `<div class="column-header"><span class="status-dot ${esc(status)}" ${taskColorAttributes(state, "status", status)}></span>${esc(statusNames[status])}<span class="count">${items.length}</span><button type="button" class="icon-button" data-action="task-new" data-status="${esc(status)}" ${defaults} aria-label="Add card to ${esc(statusNames[status])}" title="Add card">${icon("plus")}</button></div>`;
-  const column = (status, items, value = "") => {
-    const grouped = field !== "none";
-    const key = grouped ? JSON.stringify([field, value, status]) : status;
-    const limit = state.kanbanLimits?.[`${state.project.id}/${key}`] || 100;
-    const defaults = grouped ? `data-kanban-field="${field}" data-kanban-value="${esc(value)}"` : "";
-    return `<section class="kanban-column" data-drop-status="${esc(status)}" ${defaults} aria-label="${esc(statusNames[status])}">${grouped ? "" : header(status, items)}${items.slice(0, limit).map(t => kanbanCard(t)).join("")}${items.length > limit ? `<button class="button small" data-kanban-more="${esc(key)}">Show 100 more (${Math.min(limit, items.length)} shown)</button>` : ""}${grouped ? `<button class="add-row" data-action="task-new" data-status="${esc(status)}" ${defaults}>${icon("plus")}Add card</button>` : ""}</section>`;
-  };
-  if (field === "none") return `<div class="kanban" role="region" aria-label="Kanban board" tabindex="0" data-group="none">${statuses.map(status => column(status, tasks.filter(t => t.status === status))).join("")}</div>`;
-  const lanes = kanbanLanes(tasks, field, state.config);
-  return `<div class="kanban kanban-swimlanes" role="region" aria-label="Kanban board" tabindex="0" data-group="${field}" style="--kanban-columns:${statuses.length}"><div class="kanban-lanes-content"><div class="kanban-lanes-header">${statuses.map(status => header(status, tasks.filter(t => t.status === status))).join("")}</div>${lanes.map(([value, items], index) => {
-    const key = laneKey(field, value), collapsed = (state.kanbanCollapsed || []).includes(key);
-    const title = field === "assignee" ? value || "Unassigned" : field === "priority" ? priorityLabel(value) : field === "tags" ? value || "No tag" : label(value);
-    return `<section class="kanban-lane" data-lane-value="${esc(value)}"><h2 class="kanban-lane-heading"><button type="button" data-kanban-collapse="${esc(key)}" aria-expanded="${!collapsed}" aria-controls="kanban-lane-${index}">${icon("chevron")}${["assignee", "priority"].includes(field) ? taskColorDot(state, field, value) : ""}<span>${esc(title)}</span><span class="count">${items.length}</span></button></h2><div class="kanban-lane-row" id="kanban-lane-${index}" ${collapsed ? "hidden" : ""}>${statuses.map(status => column(status, items.filter(t => t.status === status), value)).join("")}</div></section>`;
-  }).join("")}</div></div>`;
-}
+const kanban = kanbanBoard({ ...rowContext, inlineTaskFields });
 
 let taskPanelController = null, restoreDialogFocus = null;
 // Small operations open at a width sized to their content instead of the full dialog.

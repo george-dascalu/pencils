@@ -33,6 +33,17 @@ test("component CSS maps like its code; shared styling runs everything", () => {
     assert.equal(affected([file]).all, true, file);
 });
 
+test("List, Tree and Kanban run the lists tests; the field box also runs each area that draws it", () => {
+  for (const file of ["public/list-view.js", "public/tree-view.js", "public/kanban-view.js"]) {
+    const plan = affected([file]);
+    assert.equal(plan.all, false, file);
+    assert.deepEqual(plan.paths, ["e2e/lists", "e2e/ui"], file);
+  }
+  const fields = affected(["public/task-fields.js"]);
+  assert.equal(fields.all, false);
+  assert.deepEqual(fields.paths, ["e2e/board", "e2e/documents", "e2e/lists", "e2e/planning", "e2e/tasks", "e2e/ui"]);
+});
+
 test("a file the map doesn't know runs everything", () => {
   const plan = affected(["public/brand-new-thing.js"]);
   assert.equal(plan.all, true);
