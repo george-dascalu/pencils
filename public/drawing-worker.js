@@ -119,6 +119,11 @@ async function keep(kind, address, response) {
       "X-Pencils-Copy": new Date().toISOString(),
     };
     const body = await response.text();
+    // Nobody is signed in: a copy of that answer would bring the sign-in page back after a slow sign-in.
+    if (key === "/api/session") {
+      const { required, user } = JSON.parse(body);
+      if (required && !user) return cache.delete(key);
+    }
     if (key === "/api/projects") await dropLostProjects(cache, body);
     return cache.put(key, new Response(body, { headers }));
   }

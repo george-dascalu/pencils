@@ -4,6 +4,11 @@ export function copyLabel(at, now = new Date()) {
   const date = new Date(at);
   return `Offline copy from ${date.toDateString() === now.toDateString() ? date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : formatDateTime(at)}`;
 }
+// The line under the top bar of such a page. `online`: the server answers again, so something on the
+// page holds the copy back (copyHeld in features.js).
+export function copyBanner(at, online) {
+  return `${copyLabel(at)}. ${online ? "The server answers again. Finish or close what is open here to load the current data." : "Reconnect to save changes."}`;
+}
 // Shared language for durable browser drafts and confirmed server writes.
 export function saveState(
   entries = [],
@@ -33,8 +38,14 @@ export function saveIssue(entries = [], { storageError = false, online = true, c
     action: "Open Recovery & backups, compare the conflicting values and choose which to keep.",
   };
   const failed = entries.find(e => e.error);
-  // On a copy whose server answers again, the reason of a failed save comes first.
-  if (!online || (copy && !failed)) return {
+  // On a copy whose server answers again, the reason of a failed save comes first. Without one,
+  // something on the page holds the copy back.
+  if (online && copy && !failed) return {
+    title: copyLabel(copy),
+    cause: "The server answers again, but this page still shows the copy.",
+    action: "Finish or close what is open here: a card, a menu, the field in use or a selected board tool. The page then loads the current data. If your session ended, it asks you to sign in first, and your edits stay in this browser.",
+  };
+  if (!online) return {
     title: copy ? copyLabel(copy) : "Server unavailable",
     cause: entries.length ? "The server could not be reached. Unsaved changes are kept in this browser." : "The server could not be reached.",
     action: "Check that Pencils is running and this device is connected to its network. Pending saves retry when the connection returns.",

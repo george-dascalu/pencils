@@ -549,21 +549,23 @@ export function installFeatures(ctx) {
     ending = setTimeout(() => { if (localStorage.getItem(SIGNED_OUT)) endSession().catch(endSessionLater); }, 10_000);
   }
   window.addEventListener("online", () => { if (localStorage.getItem(SIGNED_OUT)) endSession().catch(endSessionLater); });
-  window.addEventListener("storage", (event) => { if (event.key === SIGNED_OUT && event.newValue) signInPage().catch(() => {}); });
-  // The sign-in page in place of the app. A reload could fail without a connection, and would ask
-  // about the queue's edits, which wait in this browser's storage.
-  async function signInPage(answer = { required: true, user: null }) {
-    closeDialog(true);
-    clearProject();
-    await session(answer);
+  window.addEventListener("storage", (event) => { if (event.key === SIGNED_OUT && event.newValue && state.session?.user) signInPage(); });
+  // The sign-in page comes by a new start of the page: that alone removes what the page holds in
+  // memory. The queue's edits wait in this browser's storage, so the browser does not ask about them
+  // (beforeunload in app.js), and a stored draft stays. Until that start the page asks and draws
+  // nothing (`signedOut` in app.js), also when the person chooses to stay for unsaved text.
+  function signInPage(answer = { required: true, user: null }) {
+    state.session = answer;
+    connectEvents();
+    location.reload();
   }
-  async function session(answer) {
-    if (!answer && localStorage.getItem(SIGNED_OUT)) answer = await endSession().then(() => null, () => ({ required: true, user: null }));
-    state.session = answer || await api("/session");
+  async function session() {
+    // A sign-out that the server has not heard of ends first. Without the server, nobody is signed in here.
+    const out = localStorage.getItem(SIGNED_OUT) && await endSession().then(() => null, () => ({ required: true, user: null }));
+    state.session = out || await api("/session");
     if (state.session.required && !state.session.user) {
       if (localStorage.getItem(SIGNED_OUT)) endSessionLater();
-      // The queue's edits stay in this browser's storage; the start after the sign-in sends them.
-      sync.paused = true;
+      connectEvents();
       forgetOfflineCopies();
       offlineCopy.clear();
       $("#app").innerHTML =
@@ -592,6 +594,9 @@ export function installFeatures(ctx) {
   }
   let eventProject = null;
   function connectEvents(){
+    // Nobody is signed in: no live events. A connection may have opened with a cookie that the server
+    // still accepted, and its messages would make the page ask for data.
+    if (state.session?.required && !state.session.user) { events?.close(); events = eventProject = null; return; }
     const project=state.project?.id || "";
     // A hidden tab or window holds no connection (F0.23-71): see the listener below.
     if (document.hidden) { eventProject = project; return; }
@@ -691,7 +696,11 @@ export function installFeatures(ctx) {
         // A hidden tab asks nothing: it tries when it is shown again.
         if (!leaving && !refreshing && offlineCopy.active && !document.hidden) await replaceCopy();
       } catch { /* The server is still away: the next try follows. */ }
-      if (offlineCopy.active) leaveCopy();
+      if (offlineCopy.active) {
+        // Held back: the page says if the server answers (copyBanner in save-state.js).
+        ctx.updateSaveState();
+        leaveCopy();
+      }
     }, wait);
   }
   // The edits that hold a copy back: those that go by themselves when the server answers, and a board
@@ -710,9 +719,10 @@ export function installFeatures(ctx) {
         // The session ended (a restart of the server ends them all). The save queue keeps its edits in
         // this browser and sends them after the sign-in; text that nothing keeps yet waits for its field.
         if (state.dirty || refreshBlocked({ leaving: true, queue: false }) || hasTypedText()) return;
-        await signInPage(now);
-        return;
+        return signInPage(now);
       }
+      // The server's answer about this person is newer than the copy's.
+      state.session = now;
       if (copyHeld()) return;
       const lists = await Promise.all([ctx.bookmarks.load(live), bottomBar.load(live), searchItems.load(live), hotkeys.load(live), home.reload(live)]);
       if (!lists.every(Boolean) || !(await refresh(false, () => !copyHeld()))) return;
@@ -1171,13 +1181,14 @@ export function installFeatures(ctx) {
     if (action === "logout") {
       // First: without a connection the request below fails, and the copies must still go.
       await forgetOfflineCopies();
-      localStorage.setItem(SIGNED_OUT, "1");
+      // Full storage does not keep the person signed in: the request below still goes.
+      try { localStorage.setItem(SIGNED_OUT, "1"); } catch { /* the sign-out then needs the server */ }
       const ended = await endSession().then(() => true, () => false);
       // The next person in this tab doesn't see what failed for this one (Settings → Debug).
       clearDebugLog();
       events?.close();
       if (ended) location.reload();
-      else await signInPage();
+      else signInPage();
     }
   }
   document.addEventListener("click", (event) => {
@@ -1250,6 +1261,7 @@ export function installFeatures(ctx) {
       const data = new FormData(form);
       if (form.id === "login-form") {
         // A sign-out that the server has not heard of yet: the old session ends before the new one starts.
+        clearTimeout(ending);
         if (localStorage.getItem(SIGNED_OUT)) await endSession();
         await api("/session", {
           method: "POST",
@@ -1380,6 +1392,7 @@ export function installFeatures(ctx) {
     taskData,
     formBase: (form) => formBases.get(form),
     session,
+    signInPage,
     start,
     table: sheet.render,
     tablePreferences: sheet.preferences,

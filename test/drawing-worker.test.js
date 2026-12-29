@@ -79,6 +79,17 @@ test("of two answers for one address, the copy is the one that came last", async
   assert.equal(await worker.api.get("/api/projects/p-1").text(), '{"n":2}');
 });
 
+test("the answer that nobody is signed in has no copy, so a slow sign-in does not get it", async () => {
+  const answers = [json('{"required":true,"user":{"username":"ada"}}'), json('{"required":true,"user":null}'), json('{"required":false,"user":null}')];
+  const worker = startWorker({ fetch: async () => answers.shift() });
+  for (const copy of [true, false, true]) {
+    const asked = ask(worker, "/api/session");
+    await asked.answer;
+    await asked.kept();
+    assert.equal(worker.api.has("/api/session"), copy);
+  }
+});
+
 test("an app file that a new release removed still comes from its copy for the page of the old one", async () => {
   const worker = startWorker({ stored: { "/assets/app-OLD.js": new Response("old") }, fetch: async () => new Response("Not found", { status: 404 }) });
   assert.equal(await (await ask(worker, "/assets/app-OLD.js", { kind: "app" }).answer).text(), "old");

@@ -5,6 +5,7 @@ import os from "node:os";
 import { test, expect, onDevices } from "../fixtures.mjs";
 import { startCustomApp, useCustomApp } from "../helpers/custom-server.mjs";
 import { startGateway } from "../helpers/gateway.mjs";
+import { newCard } from "../helpers/new-card.mjs";
 import { Auth } from "../../server/auth.js";
 
 test.use({ serviceWorkers: "allow" });
@@ -252,7 +253,7 @@ test.describe("signed out", () => {
     await page.goto(`${server.base}/#project/${app.project.id}/settings/personal`);
     await page.locator('[data-feature="logout"]').click();
     await expect(page.locator("#login-form")).toBeVisible();
-    await expect.poll(async () => (await kept(page)).filter((name) => name !== "/api/session")).toEqual([]);
+    await expect.poll(() => kept(page)).toEqual([]);
     await server.stop();
     await page.reload();
     // The login page, or the app's error when its session answer went with the other copies.
@@ -502,7 +503,7 @@ test.describe("signed out without the server", () => {
     await expect(page.locator("#login-form")).toBeVisible();
     await expect(page.locator("#app")).not.toContainText(app.project.title);
     expect((await fetch(`${app.base}/api/projects`, { headers: { cookie } })).status).toBe(401);
-    expect((await kept(page)).filter((name) => name !== "/api/session")).toEqual([]);
+    await expect.poll(() => kept(page)).toEqual([]);
     // The same person signs in again, and stays signed in.
     await signIn(page);
     await expect(page.locator('[data-feature="logout"]')).toBeVisible();
@@ -522,6 +523,135 @@ test.describe("signed out without the server", () => {
     await back(page);
     await expect.poll(async () => (await fetch(`${app.base}/api/projects`, { headers: { cookie } })).status).toBe(401);
   });
+
+  test("after a sign-out without the server, the Back button does not bring the app back", async ({ page }) => {
+    await open(page, "#home");
+    await page.goto(`${server.base}/#project/${app.project.id}/settings/personal`);
+    await expect(page.locator('[data-feature="logout"]')).toBeVisible();
+    await server.stop();
+    await page.locator('[data-feature="logout"]').click();
+    await expect(page.locator("#login-form")).toBeVisible();
+    await page.goBack();
+    await page.waitForFunction(() => !location.hash.includes("settings"));
+    // The page had its turn to draw.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await expect(page.locator("#login-form")).toBeVisible();
+    await expect(page.locator("#app")).not.toContainText(app.project.title);
+  });
+
+  // The page of a sign-out without the server, with the page's time in the test's hands. The server
+  // is back afterwards, but does not hear of the sign-out: the browser's cookie is still good.
+  async function signedOutUnheard(page, card) {
+    await open(page);
+    await server.stop();
+    await page.clock.install();
+    await page.reload();
+    await expect(row(page)).toBeVisible();
+    if (card) {
+      const field = page.locator(`[data-task-order-row="${card.id}"] [data-row-field="title"]`);
+      await field.fill("Edited before the sign-out");
+      await field.press("Enter");
+      await pending(page, "Edited before the sign-out");
+    }
+    await page.goto(`${server.base}/#project/${app.project.id}/settings/personal`);
+    await page.locator('[data-feature="logout"]').click();
+    await expect(page.locator("#login-form")).toBeVisible();
+    server.rule = (method, path) => method === "DELETE" && path === "/api/session" ? "refuse" : null;
+    await server.restart();
+    server.asked.length = 0;
+    // The 30-second check, and the next try to end the session.
+    await page.clock.fastForward(31_000);
+    await expect.poll(() => server.asked).toContain("DELETE /api/session");
+    await page.evaluate(() => fetch("/api/health").then((answer) => answer.ok));
+  }
+
+  test("the sign-in page asks the server only about the session while its cookie is still good", async ({ page }) => {
+    await signedOutUnheard(page);
+    expect(server.asked.filter((asked) => asked.includes(" /api/") && !/ \/api\/(session|health)$/.test(asked))).toEqual([]);
+    await expect(page.locator("#login-form")).toBeVisible();
+    await expect(page.locator("#app")).not.toContainText(app.project.title);
+  });
+
+  test("an edit made before a sign-out without the server waits for the next sign-in", async ({ page }) => {
+    const card = await app.store.createTask(app.project.id, { title: "Before the sign-out" });
+    await signedOutUnheard(page, card);
+    expect(server.asked.filter((asked) => asked.startsWith("PATCH "))).toEqual([]);
+    expect(await titleOf(card.id)).toBe("Before the sign-out");
+    server.rule = null;
+    await signIn(page);
+    await expect.poll(() => titleOf(card.id)).toBe("Edited before the sign-out");
+  });
+});
+
+test("a sign-out in another tab starts this tab again and keeps the draft of the card it was writing", async ({ page, context }) => {
+  await open(page);
+  const other = await context.newPage();
+  await other.goto(`${server.base}/#project/${app.project.id}/settings/personal`);
+  await expect(other.locator('[data-feature="logout"]')).toBeVisible();
+  await newCard(page);
+  await page.locator("#task-form [name=title]").fill("Half typed");
+  // The field is left: a later close of the card brings no change that stores the draft again.
+  await page.keyboard.press("Tab");
+  const draft = () => page.evaluate(() => Object.keys(localStorage).some((key) => !key.startsWith("pencils:pending:") && localStorage.getItem(key).includes("Half typed")));
+  await expect.poll(draft).toBe(true);
+  // The browser asks before it leaves a page with unsaved text.
+  page.on("dialog", (dialog) => dialog.accept());
+  await other.locator('[data-feature="logout"]').click();
+  await expect(other.locator("#login-form")).toBeVisible();
+  await expect(page.locator("#login-form")).toBeVisible();
+  expect(await draft()).toBe(true);
+});
+
+test("a tab that stays open for its unsaved text after a sign-out elsewhere draws and asks nothing more", async ({ page, context }) => {
+  await open(page);
+  const other = await context.newPage();
+  await other.goto(`${server.base}/#project/${app.project.id}/settings/personal`);
+  await expect(other.locator('[data-feature="logout"]')).toBeVisible();
+  await newCard(page);
+  await page.locator("#task-form [name=title]").fill("Half typed");
+  // The person stays on the page when the browser asks, then closes the card and keeps its draft.
+  page.on("dialog", (dialog) => dialog.type() === "beforeunload" ? dialog.dismiss() : dialog.accept());
+  const question = page.waitForEvent("dialog");
+  await other.locator('[data-feature="logout"]').click();
+  await question;
+  await expect(page.locator("#task-form [name=title]")).toHaveValue("Half typed");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#task-form")).toHaveCount(0);
+  // The other tab is at its sign-in page and asks nothing more.
+  await expect(other.locator("#login-form")).toBeVisible();
+  await other.close();
+  server.asked.length = 0;
+  await page.locator('.tabs [data-view="documents"]').click();
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  // The page is as it was: the list, and no request but the session's.
+  await expect(row(page)).toBeVisible();
+  expect(server.asked.filter((asked) => asked.includes(" /api/") && !/ \/api\/(session|health)$/.test(asked))).toEqual([]);
+});
+
+test("while a field in use holds the copy back, the page says that the server answers again", async ({ page }) => {
+  await open(page);
+  await server.stop();
+  await page.reload();
+  await expect(line(page)).toContainText("Reconnect to save changes.");
+  await row(page).locator('[data-row-field="title"]').focus();
+  await server.restart();
+  await back(page);
+  await expect(line(page)).toContainText("The server answers again.", { timeout: 20_000 });
+  // The field loses focus: the current data comes.
+  await page.evaluate(() => document.activeElement.blur());
+  await expect(line(page)).toHaveCount(0, { timeout: 20_000 });
+  await expect(row(page)).toBeVisible();
+});
+
+test("a page whose session ended starts again at the sign-in page", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => { window.sameStart = true; });
+  auth.sessions.clear();
+  // A change elsewhere makes the page ask the server.
+  await app.store.createTask(app.project.id, { title: "Added elsewhere" });
+  await expect(page.locator("#login-form")).toBeVisible({ timeout: 20_000 });
+  // A new start: nothing of the last session is in the page's memory.
+  expect(await page.evaluate(() => window.sameStart)).toBeUndefined();
 });
 
 test("the login page deletes the copies of a session that ended", async ({ page, context }) => {
@@ -530,7 +660,7 @@ test("the login page deletes the copies of a session that ended", async ({ page,
   await page.reload();
   await expect(page.locator("#login-form")).toBeVisible();
   // /api/session answers 200 here, and nothing else is asked: no 401 deletes them.
-  await expect.poll(async () => (await kept(page)).filter((name) => name !== "/api/session")).toEqual([]);
+  await expect.poll(() => kept(page)).toEqual([]);
 });
 
 test.describe("desktop app", () => {

@@ -9,7 +9,9 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - A page that already shows the server's data stays as it is when the server is slow or away. It does not change to an older copy.
   - After a restart of the server, which ends every session, the page shows the sign-in page. An edit made on the copy goes to the server after you sign in.
   - When the server refuses such an edit (for example, the card was deleted), the page still changes to the server's data, and the save warning gives the reason.
-  - **Sign out** deletes the copies, also without a connection: the sign-in page shows in every tab, and the server ends the session when it answers again.
+  - When the server answers again but something holds the copy back (an open card, a menu, a field in use or a selected board tool), the line says so: finish or close it, and the page loads the server's data.
+  - **Sign out** deletes the copies, also without a connection: the sign-in page shows in every tab, and the server ends the session when it answers again. Until you sign in, the page asks the server for nothing else.
+  - The sign-in page now always comes with a new start of the page, on every address. This is also true when a session ends and when you sign out in another tab. A tab with unsaved text asks before it leaves, and the draft of a card stays in the browser.
   - The browser deletes a copy after 7 days, and when the server says that you are signed out or have no access.
   - This needs a secure address: HTTPS or `localhost`. On an `http://` address of the local network, nothing changes. The desktop app keeps its own reconnect window.
 

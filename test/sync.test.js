@@ -138,10 +138,17 @@ test('an edit that the server refused for another reason stays held at the next 
   queue.entries.clear();queue.load('me');await Promise.all([...queue.entries.values()].map(entry=>entry.promise));
   assert.equal(calls,2);assert.equal(queue.entries.get(url).blocked,true);
 });
-test('on the sign-in page the queue sends nothing; the next start sends it',async t=>{
-  const {queue,requests,intervals,events}=setup(t);const entry={url,base,local:{...base,body:'Waits'},generation:1};queue.entries.set(url,entry);
-  queue.paused=true;intervals[0].fn();events.get('online')();
-  assert.equal(requests.length,0);
-  queue.paused=false;intervals[0].fn();await entry.promise;
-  assert.equal(requests.length,1);assert.equal(queue.entries.size,0);
+test('a stored board edit whose board the server refuses is held, as a refused save is',async t=>{
+  const {queue,storage}=setup(t),u='/api/projects/p/boards/b',old={id:'b',revision:'base',nodes:[],edges:[]},local={...old,title:'Draft'};queue.namespace='me';
+  // The edit as a new start reads it from this browser's storage.
+  const packed=()=>{queue.entries.set(u,{url:u,base:old,local,generation:1});queue.persist();const entry=JSON.parse(storage.getItem(queue.key()))[0];queue.entries.set(u,entry);return entry;};
+  const refuse=status=>async()=>{const error=Error('Refused');error.status=status;throw error;};
+  // The board is gone: no retry, so the edit does not hold an offline copy back for ever.
+  let entry=packed();queue.api=refuse(404);await queue.run(entry);
+  assert.equal(entry.blocked,true);assert.equal(JSON.parse(storage.getItem(queue.key()))[0].blocked,true);
+  // The session ended: the start after the sign-in sends it.
+  entry=packed();queue.api=refuse(401);await queue.run(entry);assert.equal(entry.blocked,true);
+  queue.entries.clear();queue.api=async(_url,request)=>request?{...local,revision:'saved'}:old;
+  queue.load('me');await Promise.all([...queue.entries.values()].map(e=>e.promise));
+  assert.equal(queue.entries.size,0);
 });

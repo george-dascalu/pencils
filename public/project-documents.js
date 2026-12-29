@@ -638,7 +638,7 @@ export function projectDocuments(ctx) {
     if (form?.isConnected) renderTaskQueries(form);
   }
   // Cards that came from an offline copy load again when the page turns live.
-  offlineCopy.whenLive(() => { if (everywhere) loadEverywhere().catch(() => {}); });
+  offlineCopy.whenLive(() => { if (everywhere) { everywhere = null; loadEverywhere().catch(() => {}); } });
   // Cards from several projects may share an ID, so rows name their project too.
   const queryTask = (element) => queryTasks().find(t => t.id === (element.dataset.taskQueryDone || element.dataset.taskQueryOpen) && (t.project || "") === (element.dataset.taskQueryProject || t.project || ""));
   const queryConfig = (t) => (state.project?.personal && everywhere?.configs.get(t.project)) || state.config;

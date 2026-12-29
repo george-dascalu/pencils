@@ -263,12 +263,21 @@ export class SaveQueue {
     if (entry.conflict) entry.conflict.remote = remote;
     delete entry.packedBoard; delete entry.changes; delete entry.originals;
   }
+  // A refusal does not go away by itself: no retry. After an ended session, none until the person has
+  // signed in and the page has started again.
+  refused(entry, error) {
+    if (!error.status || error.status >= 500 || error.status === 429) return false;
+    entry.blocked = true;
+    if (error.status === 401) entry.signIn = true;
+    else delete entry.signIn;
+    return true;
+  }
   async perform(entry) {
     if (entry.packedBoard) {
       try {
         const remote = compact(await this.api(entry.url), entry.url);
         if (entry.packedBoard) this.hydrate(entry, remote);
-      } catch (error) { entry.error = error.message; entry.running = false; this.persist(); return; }
+      } catch (error) { entry.error = error.message; this.refused(entry, error); entry.running = false; this.persist(); return; }
     }
     const isBoard = entry.url.includes("/boards/");
     // Retain the exact in-flight operation until its acknowledgement arrives.
@@ -337,11 +346,7 @@ export class SaveQueue {
         } catch (readError) {
           entry.error = readError.message;
         }
-      } else if (error.status && error.status < 500 && error.status !== 429) {
-        entry.blocked = true;
-        // An ended session: no retry until the person has signed in and the page has started again.
-        if (error.status === 401) entry.signIn = true;
-        else delete entry.signIn;
+      } else if (this.refused(entry, error)) {
         // A rejected validation did not commit. Rebuild its operation from the
         // corrected draft; uncertain/lost acknowledgements must retain theirs.
         if ([400, 413, 422].includes(error.status)) {
@@ -389,8 +394,6 @@ export class SaveQueue {
     this.persist();
   }
   retry() {
-    // On the sign-in page nobody is signed in: the edits wait for the next start (session in features.js).
-    if (this.paused) return;
     for (const entry of this.entries.values())
       if (!entry.running && !entry.conflict && !entry.blocked) this.run(entry);
   }

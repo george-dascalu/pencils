@@ -22,7 +22,7 @@ import { confirmAction } from "./confirm-popover.js";
 import { priorityOptions as priorities, priorityLabels, priorityLabel, defaultPriority } from "./task-priority.js";
 import { browserNavigation } from "./navigation.js";
 import { installEdgeSwipeGuard, installPageZoomGuard, installAxisLockedScroll } from "./scroll-gestures.js";
-import { saveState, saveIssue, copyLabel } from "./save-state.js";
+import { saveState, saveIssue, copyBanner } from "./save-state.js";
 import { forgetOfflineCopies, keepOfflineCopy, offlineCopy } from "./offline-copy.js";
 import { appStatus } from "./app-status.js";
 import {sourceLabel} from "./source-model.js";
@@ -475,9 +475,14 @@ async function api(url, options = {}) {
     writing--;
   }
 }
+// The sign-in page is on the screen, or comes with the start that follows (signInPage in features.js).
+const signedOut = () => !!state.session?.required && !state.session.user;
 async function request(url, options) {
   let response, copy;
   const method = options.method || "GET";
+  // Then the page asks only about the session: after a sign-out without a connection, the server
+  // accepts this browser's cookie until it hears of the sign-out.
+  if (signedOut() && url !== "/session") throw Object.assign(new Error("Sign in to continue."), { status: 401 });
   if (method === "GET" && /^\/projects\/[\w-]+(?:\/delta\?since=\d+)?$/.test(url)) {
     const active = ["board", "drawing"].includes(state.view) && url.split("/")[2].split("?")[0] === state.project?.id ? state.selectedBoard : "";
     url += `${url.includes("?") ? "&" : "?"}boards=summary${active ? `&board=${encodeURIComponent(active)}` : ""}`;
@@ -731,7 +736,8 @@ function setLoading(value) {
 // Answers true once the server's data is on the page.
 async function refresh(render = true, shouldApply = () => true, { quiet = false } = {}) {
   await boardQueue;
-  if (!shouldApply()) return;
+  // The sign-in page has nothing to refresh: a refusal here would start the page again during a sign-in.
+  if (signedOut() || !shouldApply()) return;
   const projectId = state.project?.id, openBoard = state.selectedBoard;
   try {
   let snapshot=null,workspace=null;
@@ -762,8 +768,10 @@ async function refresh(render = true, shouldApply = () => true, { quiet = false 
   }catch(error){
     if([401,403].includes(error.status)){
       await forgetOfflineCopies();
+      // The session ended: the sign-in page, by a new start.
+      if(error.status===401)return features.signInPage();
       closeDialog(true);clearProject();state.projects=state.projects.filter(p=>p.id!==projectId);
-      if(error.status===401)await features.session();else await boot();
+      await boot();
       toast("Project access is no longer available. Sign in with an authorised account or ask the workspace administrator.",true);
     }
     throw error;
@@ -936,6 +944,8 @@ function renderApp() {
   keepFocus(renderAppNow);
 }
 function renderAppNow() {
+  // Nothing draws the app without a signed-in person: the sign-in page stays until a new start.
+  if (signedOut()) return;
   const dateOpener = document.activeElement?.closest("[data-task-dates]");
   const dateScope = dateOpener?.closest("[data-timeline]")?.dataset.timeline;
   features.documentsReset();
@@ -963,7 +973,7 @@ function renderAppNow() {
     </aside>
     <main class="main">
       <header class="topbar"><div class="breadcrumb"><button class="icon-button mobile-menu" data-action="menu" aria-label="Toggle sidebar" aria-controls="workspace-sidebar" aria-expanded="${state.menu}">${icon("menu")}</button>${(p ? state.view === "settings" : state.directoryPage === "settings") ? `<button type="button" class="icon-button settings-back" data-action="settings-close" aria-label="${p ? "Back to project" : "Back"}" title="${p ? "Back to project" : "Back"}">${icon("arrow-left")}</button>` : ""}<strong ${p ? 'role="heading" aria-level="1"' : ""}>${esc(p?.title || (state.helpArticle ? "Help" : state.directoryPage ? label(state.directoryPage) : "Home"))}</strong></div>${p || (!state.helpArticle && !state.directoryPage && homeProject()) ? projectNavigationHTML() : ""}<div class="top-actions">${p ? newMenuHTML("icon") : ""}<div class="save-state" id="save-state">${appStatusHTML()}</div></div></header>
-      ${!state.online || offlineCopy.active ? `<div class="connection-banner">${offlineCopy.active ? `${esc(copyLabel(offlineCopy.at(p?.id)))}. Reconnect to save changes.` : "Local server unavailable. Reconnect to its network to save changes."}</div>` : ""}
+      ${!state.online || offlineCopy.active ? `<div class="connection-banner" ${offlineCopy.active ? "data-copy-line" : ""}>${offlineCopy.active ? esc(copyBanner(offlineCopy.at(p?.id), state.online)) : "Local server unavailable. Reconnect to its network to save changes."}</div>` : ""}
       ${state.helpArticle ? help.helpPageHTML(state.helpArticle, { esc, icon }) : state.directoryPage === "settings" ? '<div id="view-toolbar"></div><section id="view-content" class="content"></section>' : p ? projectPage() : features.homeHTML()}
     </main></div>`;
   // Redrawing the same task view patches the page (F0.22-41); the view fills its own parts after.
@@ -1942,6 +1952,9 @@ function updateSaveState() {
   const text=saveState([...sync.entries.values()],{storageError:sync.storageError,online:state.online});
   if ($("#board-save")) $("#board-save").textContent = saveIssue([...sync.entries.values()], { storageError: sync.storageError, online: state.online }) ? "" : text;
   headerStatus.update();
+  // A copy that something holds back is not drawn again: its line says in place that the server answers.
+  const line = offlineCopy.active && $("[data-copy-line]");
+  if (line) line.textContent = copyBanner(offlineCopy.at(state.project?.id), state.online);
 }
 function changeBoard(fn, { render = true, adoptNewFrames = true } = {}) {
   if (!board()) return;
@@ -2982,8 +2995,8 @@ window.addEventListener("blur", () => {
   endDrag(true);
 });
 window.addEventListener("beforeunload", (event) => {
-  // On the sign-in page the queue's edits wait in this browser's storage for the next start.
-  const kept = state.session?.required && !state.session.user && !sync.storageError;
+  // On the way to the sign-in page the queue's edits wait in this browser's storage for the next start.
+  const kept = signedOut() && !sync.storageError;
   if (state.dirty || state.settingsDirty || (sync.entries.size && !kept)) {
     event.preventDefault();
     event.returnValue = "";

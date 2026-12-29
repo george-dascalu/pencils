@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { copyLabel, saveIssue, saveState } from '../public/save-state.js';
+import { copyBanner, copyLabel, saveIssue, saveState } from '../public/save-state.js';
 
 test('save warnings distinguish storage, conflict, offline, validation and retryable failures', () => {
   assert.equal(saveIssue([]), null);
@@ -41,4 +41,14 @@ test('on an offline copy whose server answers again, a refused edit names its re
   assert.equal(saveIssue([{ error: 'Card not found.', blocked: true }], { online: true, copy }).title, 'Changes could not be saved');
   assert.match(saveIssue([{ error: 'Cannot reach the local server.' }], { online: false, copy }).title, /^Offline copy from /);
   assert.match(saveIssue([], { online: true, copy }).title, /^Offline copy from /);
+});
+
+test('on an offline copy that something holds back, the page says that the server answers again and what to do', () => {
+  const copy = new Date().toISOString(), held = saveIssue([], { online: true, copy }), away = saveIssue([], { online: false, copy });
+  assert.match(held.cause, /answers again/);
+  assert.match(held.action, /^Finish or close what is open here/);
+  assert.match(held.action, /sign in/);
+  assert.match(away.cause, /could not be reached/);
+  assert.match(copyBanner(copy, true), /^Offline copy from .*\. The server answers again\. Finish or close what is open here/);
+  assert.match(copyBanner(copy, false), /^Offline copy from .*\. Reconnect to save changes\.$/);
 });
