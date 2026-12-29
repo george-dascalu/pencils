@@ -340,11 +340,26 @@ export function timelineInteractions(ctx, onOption) {
         end: e.target.dataset.dateEnd,
         moved: false,
       };
+      // A finger moves a bar only after a long press, as in Planner; a move before then scrolls the chart.
+      if (e.pointerType !== "mouse") {
+        drag.y = e.clientY;
+        drag.hold = setTimeout(() => {
+          if (drag?.el !== el) return;
+          drag.hold = null;
+          el.classList.add("timeline-armed"); navigator.vibrate?.(10);
+          state.toolDragging = true;
+          root.setPointerCapture(drag.pointer);
+          document.addEventListener("touchmove", holdScroll, { capture: true, passive: false });
+        }, 350);
+        return;
+      }
       state.toolDragging = true;
       root.setPointerCapture(e.pointerId);
     },
     true,
   );
+  // Only while a bar is lifted, so every other touch scroll stays passive.
+  const holdScroll = (e) => { if (e.cancelable) e.preventDefault(); };
   document.addEventListener(
     "pointermove",
     (e) => {
@@ -354,6 +369,10 @@ export function timelineInteractions(ctx, onOption) {
         return;
       }
       if (!drag || e.pointerId !== drag.pointer) return;
+      if (drag.hold) {
+        if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) { clearTimeout(drag.hold); drag = null; }
+        return;
+      }
       stop(e);
       const d = drag,
         delta = Math.round((e.clientX - d.x) / d.unit);
@@ -394,6 +413,9 @@ export function timelineInteractions(ctx, onOption) {
     e?.stopImmediatePropagation();
     const d = drag;
     drag = null;
+    clearTimeout(d.hold);
+    d.el.classList.remove("timeline-armed");
+    document.removeEventListener("touchmove", holdScroll, true);
     state.toolDragging = false;
     if (d.capture?.hasPointerCapture(d.pointer))
       d.capture.releasePointerCapture(d.pointer);
