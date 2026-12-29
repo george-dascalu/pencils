@@ -100,6 +100,20 @@ test("the audit log records who created, changed, deleted and restored each item
   assert.deepEqual((await api(`${p}/audit?before=${entries[2].at}`)).entries.map((e) => e.action).slice(-2), ["edited", "created"]);
 });
 
+// UX review, 29 December 2026: a card delete did not enter the log, so it could not say who deleted a card.
+test("a deleted card enters the audit log with the person who deleted it", async (t) => {
+  const { project, api } = await setup(t);
+  const p = `/projects/${project.id}`;
+  const card = await api(`${p}/tasks`, "POST", { title: "Wrong card" });
+  await api(`${p}/tasks/${card.id}`, "DELETE", { revision: card.revision });
+  const { entries } = await api(`${p}/audit`);
+  assert.deepEqual(entries.map((e) => [e.action, e.kind, e.title, e.user]), [
+    ["deleted", "card", "Wrong card", "Ada"],
+    ["created", "card", "Wrong card", "Ada"],
+  ]);
+  assert.equal(entries[0].key, card.key);
+});
+
 test("the audit log drops entries older than 365 days and starts a new entry ten minutes after an entry's first save", async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-audit-"));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
