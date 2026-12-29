@@ -10,7 +10,7 @@ onDevices(['desktop','narrow'],()=>test('desktop layouts are centred, icons belo
   const bar=await page.locator('.topbar .tabs').boundingBox(),r=await tray.boundingBox();
   expect(Math.abs(r.x+r.width/2-bar.x-bar.width/2)).toBeLessThan(1);
   const styles=await tray.locator('button').evaluateAll(buttons=>buttons.map(el=>({label:el.getAttribute('aria-label'),text:[...el.querySelectorAll('span')].every(span=>getComputedStyle(span).display==='none'),width:el.offsetWidth,height:el.offsetHeight})));
-  // A window 1200px wide or more names the layouts (F0.23-96); a narrower one keeps square icon buttons.
+  // A window 1200px wide or more names the layouts (F0.23-97); a narrower one keeps square icon buttons.
   const named=page.viewportSize().width>=1200;
   for(const s of styles){expect(s.label).toBeTruthy();expect(s.text).toBe(!named);if(named)expect(s.width).toBeGreaterThan(s.height);else expect(s.width).toBe(s.height);}
   expect(await tray.evaluate(el=>getComputedStyle(el).transitionDuration)).toContain('0.16s');

@@ -48,7 +48,7 @@ onDevices(["phone", "small", "ipad", "ipad-portrait"], () => test("five icon tab
   for (const t of await bar(page).locator(".tab:visible").all()) {
     expect((await t.boundingBox()).height).toBeGreaterThanOrEqual(44);
     await expect(t.locator(".icon"), "icons only").toBeVisible();
-    // The names of a wide desktop window (F0.23-96) are in the markup, hidden in the bottom bar.
+    // The names of a wide desktop window (F0.23-97) are in the markup, hidden in the bottom bar.
     expect((await t.innerText()).trim(), "no text labels").toBe("");
   }
   await expect(tab(page, "tasks")).toHaveAttribute("aria-current", "page");
