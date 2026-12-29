@@ -1056,6 +1056,7 @@ document.addEventListener("keydown", event => {
 function projectNavigationHTML() {
   const p = state.project, home = !p, config = p ? state.config : homeProject()?.schema;
   const total = state.tasks.filter((task) => !task.archived).length;
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
   const area = state.helpArticle ? "help" : taskViews.includes(state.view) ? "tasks" : planningViews.includes(state.view) ? "planning" : state.view;
   // A personal space holds documents only.
   const groups = [
@@ -1074,7 +1075,7 @@ function projectNavigationHTML() {
             return `<button class="tab ${active ? "active" : ""}" data-action="view" data-view="${view}" aria-label="${viewLabel(view)}" title="${viewLabel(view)}${view === "tasks" && !home ? ` · ${total} cards` : ""}" ${active ? 'aria-current="page"' : ""}>${icon(view === "tasks" ? "list" : view === "planning" ? "calendar" : view)}<span class="tab-name">${viewLabel(view)}</span></button>`;
           }).join("")}</div>`,
       )
-      .join("")}${features.bottomBar.html()}</div><span class="tabs-divider" aria-hidden="true"></span><button type="button" class="tab tab-search" data-feature="global-search" aria-label="Search" title="Search cards, documents and boards">${icon("search")}<span class="tab-name">Search</span><kbd class="tab-key">${/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K"}</kbd></button><button type="button" class="tab tab-install" data-feature="install-app" aria-label="Install Pencils as an app" title="Install Pencils as an app">${icon("download")}</button></nav>
+      .join("")}${features.bottomBar.html()}</div><span class="tabs-divider" aria-hidden="true"></span><button type="button" class="tab tab-search" data-feature="global-search" aria-label="Search" aria-keyshortcuts="${mac ? "Meta" : "Control"}+K" title="Search cards, documents and boards">${icon("search")}<span class="tab-name">Search</span><kbd class="tab-key">${mac ? "⌘K" : "Ctrl K"}</kbd></button><button type="button" class="tab tab-install" data-feature="install-app" aria-label="Install Pencils as an app" title="Install Pencils as an app">${icon("download")}</button></nav>
     ${home ? "" : `<label class="mobile-view-switcher">View <select id="project-view-switcher" aria-label="Project view">${["settings", "help"].includes(area) ? `<option value="${area}" selected disabled>${label(area)}</option>` : ""}${(state.project.personal ? ["documents"] : ["overview", "documents", "planning", "tasks", "board"]).filter(areaOn).map((view) => `<option value="${view}" ${view === area ? "selected" : ""}>${viewLabel(view)}</option>`).join("")}</select></label>`}
     ${home ? "" : newMenuHTML()}
   </div>`;
