@@ -278,7 +278,8 @@ export class SaveQueue {
     let pending=this.deferred.get(entry.url);
     if(pending)clearTimeout(pending.timer);
     else{pending={started:Date.now()};pending.promise=new Promise(resolve=>{pending.resolve=resolve;});this.deferred.set(entry.url,pending);}
-    pending.timer=setTimeout(()=>{this.deferred.delete(entry.url);Promise.resolve(this.run(entry)).then(pending.resolve,pending.resolve);},Math.max(0,Math.min(delay,1000-(Date.now()-pending.started))));
+    // The queue can hold a new object for this draft: load() reads the stored drafts again.
+    pending.timer=setTimeout(()=>{this.deferred.delete(entry.url);const held=this.entries.get(entry.url);Promise.resolve(held&&this.run(held)).then(pending.resolve,pending.resolve);},Math.max(0,Math.min(delay,1000-(Date.now()-pending.started))));
     return pending.promise;
   }
   run(entry) {
@@ -324,7 +325,12 @@ export class SaveQueue {
       // The record of a table document can come with no workbook: then the file says what it holds.
       if (Object.keys(entry.old).some((key) => latest[key] === undefined)) {
         try { latest = compact(await this.api(entry.url), entry.url); }
-        catch (error) { entry.error = error.message; entry.running = false; this.persist(); return; }
+        catch (error) {
+          entry.error = error.message; entry.running = false;
+          // A refused read waits for the user, as a refused save does.
+          entry.blocked = !!error.status && error.status < 500 && error.status !== 429;
+          this.persist(); return;
+        }
         if (gone()) return;
       }
       const from = this.from(entry, entry.base), result = merge(from, entry.local, latest);

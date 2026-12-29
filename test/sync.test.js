@@ -463,12 +463,29 @@ test("a grid's edit of a record with no workbook, while a rename waits, is joine
   assert.deepEqual([cellValues(remote.now.table),remote.now.title,queue.entries.size],[['0.0=Theirs','1.1=Mine'],'Renamed',0]);
 });
 test("a grid's edit while a rename waits keeps what the grid showed when the read of the file fails",async t=>{
-  const {queue}=setup(t),remote={now:{...tableRecord,table:sheet([0,0,'Theirs']),revision:'theirs'}};keepsWorkbook(queue,remote);
+  const {queue,storage}=setup(t),remote={now:{...tableRecord,table:sheet([0,0,'Theirs']),revision:'theirs'}};keepsWorkbook(queue,remote);
   const {record,online}=await renameWaits(queue,remote);
   await queue.enqueue(url,...tableEdit(record,sheet([1,1,'Mine']),sheet()));
-  assert.equal(queue.entries.get(url).error,'Offline');
+  // The stored draft has the error too: the page hears of it.
+  assert.deepEqual([queue.entries.get(url).error,JSON.parse(storage.getItem(queue.key()))[0].error,queue.entries.get(url).blocked],['Offline','Offline',false]);
   queue.api=online;await queue.run(queue.entries.get(url));
   assert.deepEqual([cellValues(remote.now.table),remote.now.title,queue.entries.size],[['0.0=Theirs','1.1=Mine'],'Renamed',0]);
+});
+test("a grid's edit while a rename waits stops when the server refuses the read of the file",async t=>{
+  // As for a refused save: the queue does not ask again every four seconds.
+  const {queue}=setup(t),remote={now:{...tableRecord,table:sheet([0,0,'Theirs']),revision:'theirs'}};keepsWorkbook(queue,remote);
+  const {record}=await renameWaits(queue,remote);let reads=0,status=500;
+  queue.api=async(_url,request)=>{if(!request)reads++;throw Object.assign(Error('Refused'),{status});};
+  // A server fault is not a refusal: the queue tries again.
+  await queue.enqueue(url,...tableEdit(record,sheet([1,1,'Mine']),sheet()));assert.equal(queue.entries.get(url).blocked,false);
+  status=404;queue.retry();await queue.entries.get(url).promise;queue.retry();await queue.entries.get(url).promise;
+  assert.deepEqual([reads,queue.entries.get(url).blocked,queue.entries.get(url).error],[2,true,'Refused']);
+});
+test("a delayed save is sent at its time after the queue reads its drafts again",async t=>{
+  // A new sign-in reads the stored drafts again, and the queue then holds new objects.
+  const {queue,requests}=setup(t),pending=queue.enqueue(url,base,{body:'Draft'},{delay:5});
+  queue.load(queue.namespace);await pending;
+  assert.deepEqual([requests.map(({request})=>request.body.body),queue.entries.size],[['Draft'],0]);
 });
 test("a grid's edit of a cell that another writer changed too, while a rename waits, goes to review for that cell",async t=>{
   const {queue}=setup(t),remote={now:{...tableRecord,table:sheet([0,0,'Theirs']),revision:'theirs'}},requests=keepsWorkbook(queue,remote);
