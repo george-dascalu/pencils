@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.23.77 — 2026-12-29
 
 ### Added
 - **F0.23-75** Repeat a card every day, week or month from its dates, in the card editor and in the date editor. When you mark the card done, its next card appears with the same times and length, and a repeat mark shows beside the date.
