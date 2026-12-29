@@ -18,6 +18,9 @@ onDevices(["phone", "small"], () => test("Search opens a compact sheet with the 
   await page.goto(`${app.base}/#project/${app.project.id}/list`);
   await page.locator(".task-row").first().waitFor();
   await openSearch(page);
+  await expect(page.getByRole("dialog", { name: "Search and commands", exact: true }), "named for screen readers").toBeVisible();
+  // Owner report, 30 October 2026: scrolling the popup also scrolled the page behind it.
+  await expect(sheet(page)).toHaveCSS("overscroll-behavior-y", "none");
   const input = page.locator("#global-search-input");
   await expect(input, `${device}: the field takes focus, so the keyboard opens`).toBeFocused();
   const { width, height } = page.viewportSize();
@@ -62,13 +65,6 @@ onDevices(["desktop"], () => test("wider screens keep the search dialog, untitle
   expect(field.y, "the field leads the dialog").toBeLessThan(body.y + 60);
   await page.mouse.click(5, 5);
   await expect(sheet(page), "a click outside closes it").toHaveCount(0);
-}));
-
-onDevices(["phone"], () => test("the sheet keeps its name for screen readers", async ({ page }) => {
-  await page.goto(`${app.base}/#project/${app.project.id}/list`);
-  await page.locator(".task-row").first().waitFor();
-  await openSearch(page);
-  await expect(page.getByRole("dialog", { name: "Search and commands", exact: true })).toBeVisible();
 }));
 
 onDevices(["desktop"], () => test("dragging from the field to outside keeps Search open, ArrowUp from the field reaches the last result, and a refused open doesn't fail", async ({ page }) => {

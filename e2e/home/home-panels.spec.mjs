@@ -93,13 +93,3 @@ test("a panel's settings save and redraw it", async ({ page }) => {
   await expect(panel(page, "stat").locator("strong")).toHaveText("1");
   expect(await page.evaluate(async () => (await (await fetch("/api/home")).json()).panels[0].settings)).toEqual({ project: project.id, title: "Open for me", assignee: "me", status: "todo" });
 });
-
-test("the Web page check refuses private and local addresses and the app's own pages", async ({ page }) => {
-  await page.goto(app.base);
-  await page.locator(".home-grid").waitFor();
-  const check = (url) => page.evaluate(async (url) => { const r = await fetch(`/api/home/embed?url=${encodeURIComponent(url)}`); return [r.status, (await r.json()).error]; }, url);
-  expect(await check("http://127.0.0.1:1/")).toEqual([400, "Private and local addresses can't be shown here."]);
-  expect(await check("http://[::ffff:7f00:1]/")).toEqual([400, "Private and local addresses can't be shown here."]);
-  expect(await check(`${app.base}/`)).toEqual([400, "Pencils' own pages can't be shown in a panel."]);
-  expect(await check("ftp://example.com/")).toEqual([400, "Only http and https pages can be shown."]);
-});

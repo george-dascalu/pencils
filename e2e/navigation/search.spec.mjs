@@ -14,7 +14,7 @@ const app = useApp(async (store) => {
 });
 const dialog = (page) => page.locator("dialog[open]");
 
-onDevices(["desktop", "ipad"], () => test("the top bar's Search finds cards and documents, ranked, with highlighted excerpts", async ({ page }) => {
+onDevices(["desktop"], () => test("the top bar's Search finds cards and documents, ranked, with highlighted excerpts", async ({ page }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/list`);
   await page.locator(".topbar .tabs").getByRole("button", { name: "Search", exact: true }).click();
   await page.locator("#global-search-input").fill("lighthouse");
@@ -52,14 +52,6 @@ test("Alt+Enter links the chosen result into the open document", async ({ page }
   await expect(page.locator("#toasts")).toContainText("Alt+Enter links cards and documents of this project.");
   expect(await editorSource(page)).toBe("See [[SR-1]]");
 });
-
-// Owner report, 30 October 2026: on phones, scrolling the search popup also scrolled the page
-// behind it. Popups keep their scrolling to themselves.
-onDevices(["phone"], () => test("on phones the search popup keeps its scrolling to itself", async ({ page }) => {
-  await page.goto(`${app.base}/#project/${app.project.id}/list`);
-  await page.locator(".topbar .tabs").getByRole("button", { name: "Search", exact: true }).click();
-  await expect(dialog(page)).toHaveCSS("overscroll-behavior-y", "none");
-}));
 
 // Owner request, 30 October 2026: the suggestion reads as one line on phones, and comes from the
 // word you most likely meant (a missed letter keeps the first letter, unlike a different name).

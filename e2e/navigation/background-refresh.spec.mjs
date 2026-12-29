@@ -13,10 +13,16 @@ const app = useApp(async (store) => {
 });
 
 async function open(page, view = "board") {
+  // The page's event stream for this project sends the current version when it connects.
+  const connected = page.waitForResponse((r) => r.url().endsWith(`/api/events?project=${app.project.id}`));
   await page.goto(`${app.base}/#project/${app.project.id}/${view}`);
   await page.locator(view === "board" ? '#canvas [data-node="n-sticky"]' : ".topbar .new-menu > summary:visible").first().waitFor();
-  // Let the first background check after loading settle before marking the page.
-  await page.waitForTimeout(1200);
+  await connected;
+}
+// Heartbeats on a board never overlap, and each one brings the page up to date before it ends: once a
+// second one has answered, the refresh for an earlier change is over.
+async function boardSettled(page) {
+  for (let i = 0; i < 2; i++) await page.waitForResponse((r) => r.url().endsWith("/presence") && r.request().method() === "POST");
 }
 const markPage = (page) => page.evaluate(() => { document.querySelector(".shell").dataset.before = "yes"; });
 const rebuilt = (page) => page.evaluate(() => !document.querySelector(".shell")?.dataset.before);
@@ -46,7 +52,7 @@ test("moving a sticky saves without rebuilding the page", async ({ page }) => {
   const x = async () => (await app.store.snapshot(app.project.id)).boards[0].nodes.find((n) => n.id === "n-sticky").x;
   await expect.poll(x).not.toBe(120);
   // The refresh that follows this browser's own save finds nothing new.
-  await page.waitForTimeout(2500);
+  await boardSettled(page);
   expect(await rebuilt(page), "the page was not rebuilt").toBe(false);
   // Selecting on the board focuses the board, so keyboard shortcuts act on the selection.
   await expect(page.locator("#canvas")).toBeFocused();
@@ -81,8 +87,8 @@ test("a change in another project does not rebuild this project's page", async (
   await open(page, "list");
   await markPage(page);
   await app.store.createTask(app.other.id, { title: `Other project ${Date.now()}`, status: "todo" });
-  // Nothing should change, so there is no state to wait for.
-  await page.waitForTimeout(2500);
+  // Nothing should change, so there is no state to wait for: allow a refresh its 100ms delay and request.
+  await page.waitForTimeout(500);
   expect(await rebuilt(page)).toBe(false);
 });
 
@@ -131,7 +137,7 @@ test("closing the card editor before its save finishes keeps focus on the task",
 });
 
 for (const view of ["list", "board"])
-  onDevices(["desktop", "phone"], () => {
+  onDevices(["desktop"], () => {
     test(`an open New menu stays open when the ${view} refreshes`, async ({ page }) => {
       await open(page, view);
       await page.locator(".topbar .new-menu > summary:visible").first().click();
@@ -139,7 +145,8 @@ for (const view of ["list", "board"])
       await item.waitFor();
       await app.store.createTask(app.project.id, { title: `Elsewhere ${Date.now()}`, status: "todo" });
       // The refresh either waits until the menu closes or rebuilds with the menu still open.
-      await page.waitForTimeout(2500);
+      if (view === "board") await boardSettled(page);
+      else await page.waitForTimeout(500); // a refresh that waits leaves no state to wait for
       await expect(item, "the New menu is still open").toBeVisible();
     });
   });

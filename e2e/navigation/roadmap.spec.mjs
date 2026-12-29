@@ -5,7 +5,7 @@
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { openSidebar } from "../helpers/menu-controls.mjs";
 import { axeViolations } from "../helpers/documents.mjs";
-import { roadmap, shortWhen, took } from "../../public/roadmap.js";
+import { roadmap } from "../../public/roadmap.js";
 
 const app = useApp(async (store) => ({ project: await store.createProject({ title: "Roadmap", key: "RM" }) }));
 
@@ -23,32 +23,11 @@ onDevices(["desktop", "ipad", "phone"], () => test("the sidebar's Roadmap tile o
   await expect(page).toHaveURL(/#help\/roadmap$/);
   const sections = page.locator(".help-section h2");
   await expect(sections).toHaveText(["In progress", "Requested", "Done"]);
-  // Every item appears once, under its status, with its id, dates and release.
+  // Every item has a row; test/roadmap.test.js checks each row's cells, section and order.
   await expect(page.locator('.help-section tr[data-roadmap]')).toHaveCount(roadmap.length);
-  const records = await page.locator('.help-section tr[data-roadmap]').evaluateAll(rows => rows.map(row => ({
-    id: row.dataset.roadmap,
-    section: row.closest('.help-section').querySelector('h2').textContent,
-    cells: [...row.querySelectorAll('td')].map(cell => cell.textContent.trim()),
-    model: row.querySelector('.roadmap-model')?.textContent,
-    effort: row.querySelector('.roadmap-effort')?.textContent,
-  })));
-  expect(new Set(records.map(row => row.id)).size, 'no duplicate roadmap IDs').toBe(roadmap.length);
-  const byId = new Map(records.map(row => [row.id, row]));
-  for (const item of roadmap) {
-    const row = byId.get(item.id);
-    expect(row, `${device}: ${item.id}`).toBeTruthy();
-    expect(row.section, item.id).toBe({ "in progress": "In progress", requested: "Requested", done: "Done" }[item.status]);
-    expect(row.cells[0], item.id).toBe(item.id);
-    expect(row.cells[1], item.id).toBe(item.title);
-    // Times in short form (T29): "31 Oct 20:05", a bare date as "31 Oct"; Took from started to done.
-    for (const [index, value] of [item.requested, item.started, item.done].entries()) expect(row.cells[index + 2], `${item.id} date ${index}`).toBe(shortWhen(value) || '—');
-    expect(row.cells[7], `${item.id} version`).toBe(item.version || '');
-    expect(row.cells[5], `${item.id} took`).toBe(took(item.started, item.done) || '—');
-    expect(row.model, `${item.id} model`).toBe(item.model);
-    expect(row.effort, `${item.id} effort`).toBe(item.model ? item.effort || 'Not recorded' : undefined);
-  }
   await expect(page.locator('.help-section:has(h2:text-is("Done")) thead th')).toHaveText(["ID", "Request", "Requested", "Started", "Done", "Took", "Model / effort", "Release"]);
   const newest = page.locator('[data-roadmap="F0.21-67"]');
+  await expect(newest.locator('td').nth(1)).toHaveText(roadmap.find((i) => i.id === "F0.21-67").title);
   await expect(newest.locator('td').first()).toHaveCSS('white-space', 'nowrap');
   expect(await newest.locator('td').first().evaluate(el => ({ width: el.getBoundingClientRect().width, fits: el.scrollWidth <= el.clientWidth }))).toEqual({ width: expect.any(Number), fits: true });
   expect(await newest.locator('td').first().evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(112);
@@ -61,9 +40,6 @@ onDevices(["desktop", "ipad", "phone"], () => test("the sidebar's Roadmap tile o
   await expect(older.locator('time')).toHaveCount(3);
   await expect(older.locator('td').nth(6)).toContainText('gpt-6-astra');
   await expect(page.locator('[data-roadmap="T2"] td').nth(6)).toHaveText('—');
-  expect(roadmap.some((i) => took(i.started, i.done)), "at least one item shows how long it took").toBe(true);
-  const done = page.locator('.help-section:has(h2:text-is("Done")) tbody tr');
-  expect(await done.evaluateAll((rows) => rows.map((r) => r.dataset.roadmap)), "done items newest first").toEqual(roadmap.filter((i) => i.status === "done").sort((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true }) || b.id.localeCompare(a.id, undefined, { numeric: true })).map((i) => i.id));
   // The tables stay inside the page; on narrow screens each scrolls within its own region.
   expect(await page.locator(".help-article").evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `${device}: no sideways overflow`).toBe(true);
   expect(await page.locator(".help-table").evaluateAll((els) => els.every((el) => getComputedStyle(el).overflowX !== "visible")), `${device}: tables scroll within their region`).toBe(true);

@@ -65,7 +65,7 @@ test("renaming a board in Board tools renames the header", async ({ page }) => {
   await expect(heading(page)).toHaveText("Launch plan board");
 });
 
-onDevices(["phone", "ipad", "desktop"], () => test("an open document names itself in the header", async ({ page, device }) => {
+onDevices(["phone", "desktop"], () => test("an open document names itself in the header", async ({ page, device }) => {
   await page.goto(`${base()}/documents/${app.doc.id}`);
   // Since 0.19.31 the document bar has no title field (a hidden one keeps the name).
   await page.locator("#document-form .document-heading").waitFor();

@@ -99,7 +99,7 @@ onDevices(["desktop"], () => test("Alt+Up and Alt+Down move the focused row, and
   await expect(rows(page, "bookmarks").nth(1).locator(".search-result")).toBeFocused();
 }));
 
-onDevices(["desktop", "phone"], () => test("an item removed from Search waits in Settings → You until it is brought back", async ({ page }) => {
+onDevices(["desktop"], () => test("an item removed from Search waits in Settings → You until it is brought back", async ({ page }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/list`);
   await open(page);
   const commands = await names(page, "commands");

@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { roadmap, shortWhen, took, recordedTime, fullWhen } from "../public/roadmap.js";
+import { helpArticle } from "../public/help-content.js";
 
 test("short times and durations", () => {
   assert.equal(shortWhen("2026-10-31T20:05"), "31 Oct 20:05");
@@ -88,4 +89,22 @@ test("every roadmap entry has a valid id, status and dates, and done entries nam
     for (const key of ["requested", "started", "done"]) if (item[key]) assert.match(item[key], when, `${item.id} ${key}`);
     if (item.status === "done") assert.ok(item.version && item.done, `${item.id} release`);
   }
+});
+
+test("the Roadmap page lists every entry once under its status, with its dates, time taken, model and release", () => {
+  const text = (html) => html.replace(/<[^>]*>/g, "").replace(/&(lt|gt|quot|#39|#039|amp);/g, (_, name) => ({ lt: "<", gt: ">", quot: '"', amp: "&" })[name] ?? "'");
+  const field = (cells, name) => { const found = cells.match(new RegExp(`class="${name}"[^>]*>([^<]*)`)); return found ? text(found[1]) : undefined; };
+  const rows = helpArticle("roadmap").sections.flatMap(({ title, html }) => [...html.matchAll(/<tr data-roadmap="([^"]*)">(.*?)<\/tr>/g)].map(([, id, cells]) => ({ id, section: title, model: field(cells, "roadmap-model"), effort: field(cells, "roadmap-effort"), cells: [...cells.matchAll(/<td[^>]*>(.*?)<\/td>/g)].map(([, cell]) => text(cell)) })));
+  assert.equal(rows.length, roadmap.length);
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  assert.equal(byId.size, roadmap.length, "no duplicate IDs");
+  for (const item of roadmap) {
+    const { section, cells, model, effort } = byId.get(item.id);
+    assert.equal(section, { "in progress": "In progress", requested: "Requested", done: "Done" }[item.status], item.id);
+    assert.deepEqual([...cells.slice(0, 6), cells[7]], [item.id, item.title, ...[item.requested, item.started, item.done].map((value) => shortWhen(value) || "—"), took(item.started, item.done) || "—", item.version || ""], item.id);
+    assert.deepEqual([model, effort], item.model ? [item.model, item.effort || "Not recorded"] : [undefined, undefined], item.id);
+  }
+  assert.ok(roadmap.some((item) => took(item.started, item.done)), "at least one entry shows how long it took");
+  const newest = roadmap.filter((item) => item.status === "done").sort((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true }) || b.id.localeCompare(a.id, undefined, { numeric: true }));
+  assert.deepEqual(rows.filter((row) => row.section === "Done").map((row) => row.id), newest.map((item) => item.id), "done entries newest first");
 });

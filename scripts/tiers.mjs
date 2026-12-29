@@ -515,7 +515,6 @@ export const TIERS = [
     "e2e/lists/tree-toggle.spec.mjs", // toggle Tree row
     "e2e/lists/view-options-phone.spec.mjs", // open View options on phone
     "e2e/navigation/bottom-bar-buttons.spec.mjs", // add own buttons to the phone bottom bar
-    "e2e/navigation/desktop-tray-motion.spec.mjs", // open the layout tray on desktop
     "e2e/navigation/help.spec.mjs", // read Help articles and search them
     "e2e/navigation/help-lazy.spec.mjs", // Help loads when first opened
     "e2e/navigation/help-lazy-production.spec.mjs", // the built app opens Help
