@@ -24,13 +24,14 @@ test("a board's draft card keeps its rule, and a bad one is refused", () => {
   assert.equal(validDraftTask({ draft: { ...draft, recurrence: { unit: "year", interval: 1 } } }), false);
 });
 
-async function finish(t, input, change = {}) {
+async function finish(t, input, change = {}, before = null) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-recurrence-"));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const store = new Store(root);
   await store.init();
   const project = await store.createProject({ title: "Planner" });
-  const card = await store.createTask(project.id, { title: "Gym", recurrence: { unit: "week", interval: 1 }, ...input });
+  let card = await store.createTask(project.id, { title: "Gym", recurrence: { unit: "week", interval: 1 }, ...input });
+  if (before) card = await before(store, project, card);
   const done = await store.updateTask(project.id, card.id, { revision: card.revision, status: "done", ...change });
   const { tasks } = await store.snapshot(project.id);
   return { card, tasks, next: tasks.find((item) => item.id === done.recurrence_next) };
@@ -45,6 +46,22 @@ test("a card with only a start date gets no due date on its next card", async (t
   const { next } = await finish(t, { start: "2026-11-04" });
   assert.equal(next.start, "2026-11-11");
   assert.equal(next.due, null);
+});
+test("a monthly card at a month's end keeps its length, so it can still become done", async (t) => {
+  const { next } = await finish(t, { start: "2027-01-30", due: "2027-01-31", start_time: "22:00", due_time: "01:00", recurrence: { unit: "month", interval: 1 } });
+  assert.deepEqual([next.start, next.due], ["2027-02-28", "2027-03-01"]);
+  const range = (await finish(t, { start: "2027-01-29", due: "2027-01-31", recurrence: { unit: "month", interval: 1 } })).next;
+  assert.deepEqual([range.start, range.due], ["2027-02-28", "2027-03-02"]);
+});
+test("a board that is gone does not keep a repeating card from done: the next card goes without it", async (t) => {
+  const { next } = await finish(t, { due: "2026-11-04" }, {}, async (store, project, card) => {
+    const board = await store.createBoard(project.id, { title: "Plan" });
+    const linked = await store.updateTask(project.id, card.id, { revision: card.revision, boards: [board.id] });
+    await store.removeRecord(project.id, "boards", board.id, board.revision);
+    return linked;
+  });
+  assert.equal(next.due, "2026-11-11");
+  assert.deepEqual(next.boards || [], []);
 });
 test("a card without dates makes no next card", async (t) => {
   assert.equal((await finish(t, {})).tasks.length, 1);

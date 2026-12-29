@@ -1,3 +1,5 @@
+import { keepsWork } from "./unsent-work.js";
+
 export const boardImageAccept =
   ".png,.jpg,.jpeg,.gif,.webp,image/png,image/jpeg,image/gif,image/webp";
 
@@ -32,6 +34,7 @@ async function readImage(file) {
 export function boardImages(ctx, { point, uid, select, finishEditing }) {
   const { state, board, $, api, route, toast, changeBoard } = ctx;
   let uploading = false;
+  keepsWork(() => uploading);
   const active = () =>
     ["board", "drawing"].includes(state.view) &&
     !state.dialog &&

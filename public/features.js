@@ -3,6 +3,7 @@ import { installTaskTimes, readRepeat } from "./task-time-fields.js";
 import { finishPopupExits } from "./popup-motion.js";
 import { confirmAction } from "./confirm-popover.js";
 import { deferredController } from "./deferred-controller.js";
+import { hasUnsentWork } from "./unsent-work.js";
 import { DEFAULT_TASK_TYPES } from "./task-types.js";
 import { kanbanGroup, kanbanGroups } from "./kanban-model.js";
 import { priorityLabel, priorityOptions } from "./task-priority.js";
@@ -19,7 +20,7 @@ import { installHotkeys } from "./hotkeys.js";
 import { installBottomBar } from "./bottom-bar.js";
 import { installSearchItems } from "./search-items.js";
 import { taskAutosave } from "./task-autosave.js";
-import { boardComments, hasCommentDrafts } from "./board-comments.js";
+import { boardComments } from "./board-comments.js";
 import { workflowEditor } from "./workflow-editor.js";
 import { projectCreateSteps } from "./project-create.js";
 import { organisationTeams, projectPeopleControls, projectPeople } from "./teams.js";
@@ -611,7 +612,7 @@ export function installFeatures(ctx) {
         "input,textarea,select,[contenteditable=true]",
       ))) ||
       // Open popovers (a sketch pad) and inline editors hold work of their own.
-      (leaving && (hasCommentDrafts() || document.querySelector(":popover-open,[data-calendar-create]"))) ||
+      (leaving && (hasUnsentWork() || document.querySelector(":popover-open,[data-calendar-create]"))) ||
       document.querySelector(
         "#shared-select-menu,#attachment-preview,button:active,summary:active,.board-node:active,[data-edge]:active",
       ) ||

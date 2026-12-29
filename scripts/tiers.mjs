@@ -37,6 +37,7 @@ export const TIERS = [
     "test/calendar-time.test.js", // hour selection and resize snapping
     "test/calendar-backlog.test.js", // places in the Week board's Unscheduled row
     "test/canvas.test.js", // board persistence, drafts, validation
+    "test/unsent-work.test.js", // a self-reload waits for work kept in memory (data safety)
     "test/calendar-feed.test.js", // a project's secret calendar link and what it serves (access, security)
     "test/capture.test.js", // iOS shortcut capture to card via token (data safety)
     "test/checklist.test.js", // preserve Markdown when toggling task markers

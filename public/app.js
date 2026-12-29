@@ -9,6 +9,7 @@ import { closePopup, finishPopupExits } from "./popup-motion.js";
 import { projectCreateHTML } from "./project-create.js";
 import { taskDateRangeHTML, repeatMarkHTML, repeatLabel } from "./task-time-fields.js";
 import { APP_VERSION, watchAppVersion, applyUpdate, hasTypedText } from "./app-version.js";
+import { hasUnsentWork } from "./unsent-work.js";
 import { DEFAULT_TASK_TYPES, typeIcon, typeIconName } from "./task-types.js";
 import { updateViewLayout } from "./view-layout.js";
 import { installEditableControlGuard } from "./editable-controls.js";
@@ -3233,11 +3234,12 @@ boot();
 
 // What a reload for a new release would lose. A card's own window reopens its card from the address.
 function unsent() {
-  const cardWindow = itemWindow()?.kind === "card" && !features.taskHasChanges();
+  const cardWindow = itemWindow()?.kind === "card" && !features.taskHasChanges() && !features.taskBusy();
   return !!(writing || state.dirty || features.refreshBlocked({ leaving: true, cardWindow }) || hasTypedText());
 }
 watchAppVersion(version => {
   state.serverAppVersion = version;
   updateSaveState();
-  applyUpdate(version, unsent, icon("close"));
+  // The browser's own leave prompt guards unsaved edits and queued saves; this asks for the rest.
+  applyUpdate(version, unsent, icon("close"), (button) => !(hasUnsentWork() || hasTypedText()) || confirmAction({ anchor: button, title: "Reload now?", message: "Text and drawings that are not saved or sent are lost.", confirmLabel: "Reload", cancelLabel: "Not now" }));
 });

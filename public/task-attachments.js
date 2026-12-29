@@ -1,7 +1,11 @@
+import { keepsWork } from "./unsent-work.js";
 import { taskAttachmentContent, removeTaskAttachment } from "./task-attachment-model.js";
 import { attachmentPreview } from "./attachment-preview.js";
 import { confirmAction } from "./confirm-popover.js";
 
+// Files still to upload, in every form: a reload for a new release waits for them.
+let uploads = 0;
+keepsWork(() => uploads > 0);
 const IMAGE_TYPES = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" };
 const ALLOWED = /\.(png|jpe?g|gif|webp|pdf|txt|md|csv|zip)$/i;
 // An image dragged from a web page may have no extension; its type gives one (F0.22-30).
@@ -174,6 +178,7 @@ export function taskAttachments(
       errors.push(`${file.name}: ${error.message}`);
     } finally {
       pending--;
+      uploads--;
       report();
     }
   }
@@ -222,6 +227,7 @@ export function taskAttachments(
     list.dispatchEvent(new Event("task-section-reveal", { bubbles: true }));
     if (!pending) errors.length = 0;
     pending += files.length;
+    uploads += files.length;
     report();
     for (const file of files) queue = queue.then(() => upload(file));
   }

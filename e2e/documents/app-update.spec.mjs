@@ -14,12 +14,16 @@ const app = useApp(async (store) => {
 
 // Loads `address`, then lets the server report NEXT. Returns the number of loads so far.
 async function open(page, address = `#project/${app.project.id}`) {
-  const server = { version: null, checks: 0, loads: 0 };
+  const server = { version: null, checks: 0, answers: 0, loads: 0 };
   page.on("load", () => server.loads++);
   await page.route("**/api/health", async (route) => {
     server.checks++;
     if (server.version === "down") return route.fulfill({ status: 503, json: {} });
-    if (server.version) return route.fulfill({ json: { ok: true, version: server.version } });
+    if (server.version) {
+      await route.fulfill({ json: { ok: true, version: server.version } });
+      server.answers++;
+      return;
+    }
     return route.continue();
   });
   await page.goto(`${app.base}/${address}`);
@@ -33,6 +37,14 @@ const setHidden = (page, hidden) => page.evaluate((value) => {
   Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (value ? "hidden" : "visible") });
   document.dispatchEvent(new Event("visibilitychange"));
 }, hidden);
+// Hides the tab and waits until the page has the server's answer: a reload, if one comes, has
+// started by then. Counting the request alone would pass before the page knew the version.
+async function hideAndCheck(page, server) {
+  const answers = server.answers;
+  await setHidden(page, true);
+  await expect.poll(() => server.answers).toBeGreaterThan(answers);
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 100))).catch(() => {});
+}
 // The new version is seen while the tab is visible: the line shows and nothing reloads.
 async function release(page, server) {
   server.version = NEXT;
@@ -74,11 +86,59 @@ test("typed text in an open dialog keeps the tab, and so does a server out of re
   await newCard(page);
   await page.locator("#task-form [name=title]").fill("Half typed");
   server.version = NEXT;
-  checks = server.checks;
-  await setHidden(page, true);
-  await expect.poll(() => server.checks).toBeGreaterThan(checks);
+  await hideAndCheck(page, server);
   await expect(page.locator("#task-form [name=title]")).toHaveValue("Half typed");
   expect(server.loads).toBe(1);
+});
+
+test("a sketch closed with strokes keeps the tab, and Reload asks first", async ({ page }) => {
+  const doc = await app.store.createDocument(app.project.id, { title: "Draft sketch", body: "" });
+  const server = await open(page, `#project/${app.project.id}/documents/${doc.id}`);
+  await page.locator(".cm-content").click();
+  await page.keyboard.type("/sketch");
+  await page.locator(".cm-tooltip-autocomplete li", { hasText: "Sketch" }).click();
+  const pad = page.getByRole("dialog", { name: "Sketch" });
+  const box = await page.locator(".sketch-canvas").boundingBox();
+  await page.mouse.move(box.x + 40, box.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 120, box.y + 90, { steps: 6 });
+  await page.mouse.up();
+  await expect(pad.locator(".sketch-content [data-stroke]")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(pad).toBeHidden();
+  server.version = NEXT;
+  await hideAndCheck(page, server);
+  expect(server.loads, "the strokes live only in memory").toBe(1);
+  await setHidden(page, false);
+  // The Reload button would drop them too: it asks.
+  await notice(page).getByRole("button", { name: "Reload" }).click();
+  const ask = page.locator(".confirm-popover");
+  await expect(ask).toContainText("Reload now?");
+  await ask.getByRole("button", { name: "Not now" }).click();
+  await expect(ask).toBeHidden();
+  expect(server.loads).toBe(1);
+  await notice(page).getByRole("button", { name: "Reload" }).click();
+  await ask.getByRole("button", { name: "Reload", exact: true }).click();
+  await expect.poll(() => server.loads).toBe(2);
+});
+
+test("a comment typed in a card's own window keeps it after its pane closes", async ({ page }) => {
+  const url = new URL(itemWindowURL("card", app.project.id, app.task.id, { origin: "", pathname: "/" }), "http://x");
+  const server = await open(page, `${url.search}${url.hash}`);
+  await expect(page.locator("#task-form")).toBeVisible();
+  const comments = page.getByRole("button", { name: "Card comments", exact: true });
+  await comments.click();
+  const box = page.locator(".task-comments-panel").getByRole("textbox", { name: "Comment", exact: true });
+  await box.fill("Not sent yet");
+  await comments.click();
+  await expect(page.locator(".task-comments-panel")).toBeHidden();
+  const loads = server.loads;
+  server.version = NEXT;
+  await hideAndCheck(page, server);
+  expect(server.loads, "the draft lives only in memory").toBe(loads);
+  await setHidden(page, false);
+  await comments.click();
+  await expect(box).toHaveText("Not sent yet");
 });
 
 test("a card's own window reloads too when nothing is unsent", async ({ page }) => {
@@ -107,9 +167,8 @@ test.describe("with a save that cannot be sent", () => {
     await page.reload();
     await expect(page.locator(".app-save-warning")).toBeVisible();
     await release(page, server);
-    const loads = server.loads, checks = server.checks;
-    await setHidden(page, true);
-    await expect.poll(() => server.checks).toBeGreaterThan(checks);
+    const loads = server.loads;
+    await hideAndCheck(page, server);
     await expect(notice(page)).toBeVisible();
     expect(server.loads).toBe(loads);
     await setHidden(page, false);

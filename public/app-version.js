@@ -47,8 +47,9 @@ let dismissed = '';
  * @param {string} server the version the server just reported
  * @param {() => boolean} unsent
  * @param {string} close the close button's icon
+ * @param {(button: Element) => boolean | Promise<boolean>} ask whether the Reload button may reload now
  */
-export function applyUpdate(server, unsent, close) {
+export function applyUpdate(server, unsent, close, ask = () => true) {
   const key = 'pencils:reloaded-for';
   if (shouldReload({ loaded: APP_VERSION, server, hidden: document.hidden, unsent: server !== APP_VERSION && unsent(), reloaded: sessionStorage.getItem(key) })) {
     sessionStorage.setItem(key, server);
@@ -62,7 +63,7 @@ export function applyUpdate(server, unsent, close) {
   line.id = 'app-update';
   line.className = 'toast';
   line.innerHTML = `<span class="toast-text">A new version of Pencils is ready.</span><button type="button" class="button small">Reload</button><button type="button" class="toast-close" data-toast-close aria-label="Dismiss notification">${close}</button>`;
-  line.querySelector('.button')?.addEventListener('click', () => location.reload());
+  line.querySelector('.button')?.addEventListener('click', async (event) => { if (await ask(/** @type {Element} */ (event.currentTarget))) location.reload(); });
   line.querySelector('.toast-close')?.addEventListener('click', () => { dismissed = server; line.remove(); });
   document.querySelector('#toasts')?.prepend(line);
 }
