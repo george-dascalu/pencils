@@ -68,7 +68,7 @@ export function grid(ctx) {
       <summary>Bulk edit<svg class="icon menu-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg></summary>
       <div class="board-menu-panel table-menu-panel" id="grid-bulk" role="group" aria-label="Bulk edit">
         <label class="field"><span>Apply to</span><select id="bulk-scope"><option value="selected" disabled>Selected rows</option><option value="page" selected>This page (${new Set(rowIds).size})</option><option value="matching">All matching (${matchingRows.length})</option></select></label>
-        <label class="field"><span>Status</span><select id="bulk-status"><option value="">Choose status…</option>${options(state.config.statuses, "")}</select></label>
+        <label class="field"><span>Status</span><select id="bulk-status"><option value="">Choose status…</option>${options(state.config.statuses, "", ctx.statusNames)}</select></label>
         <div class="menu-footer"><button type="button" class="button small" data-feature="bulk-archive">${ctx.icon("archive")}Archive cards</button></div>
       </div></details>`;
   }
@@ -157,7 +157,8 @@ export function grid(ctx) {
     state.headerMenu = "table-columns";
     renderView(true);
     $("#column-list").scrollTop = top;
-    $(".table-scroll").scrollLeft = scroll;
+    const table = $(".table-scroll");
+    if (table) table.scrollLeft = scroll;
     const row = $(`[data-column-setting="${CSS.escape(key)}"]`);
     const target = action && row.querySelector(`[data-feature="${action}"]:not(:disabled)`);
     (target || row.querySelector("input")).focus({ preventScroll: true });
@@ -269,7 +270,13 @@ export function grid(ctx) {
       rowIds.push(t.id);
       body += `<tr data-table-task="${esc(t.id)}" data-task-order-row="${esc(t.id)}" data-task-order-group="${esc(JSON.stringify(path))}"><td class="task-row-controls"><div class="task-row-actions">${taskReorderHandle(t, esc)}<button class="table-open" data-action="task-open" data-id="${t.id}" aria-label="Open ${esc(t.title)}" title="Open card details">${ctx.icon("external")}</button></div></td>${columns.map((c, k) => `<td role="gridcell" tabindex="${r === 0 && k === 0 ? 0 : -1}" data-cell="${r},${k}" data-column-key="${esc(c.key)}" style="--pin-offset:${c.pinOffset}px">${preferences.outline && c.key === "title" && t.parent ? `<small class="table-parent-context" style="padding-left:${Math.min(12,result.depths.get(t.id)||0)*12}px">↳ ${esc(parents.get(t.parent)?.key || t.parent)}${!result.depths.get(t.id)?" · parent outside this group or filter":""}</small>`:""}${c.key === "title" ? `<div class="table-title-line">${cell(t, c.key)}<button type="button" class="phone-table-key" tabindex="-1" data-action="task-open" data-id="${esc(t.id)}" aria-label="Open ${esc(t.key || t.id)}: ${esc(t.title)}" title="Open card">${esc(t.key || "")}</button></div>` : cell(t, c.key)}</td>`).join("")}</tr>`;
     }
-    return { controls: `${tools.html()}<div class="grid-tools">${columnsMenu()}<span id="grid-selection-count" class="sr-only" role="status"></span>${bulkMenu()}</div>`, html: `<div class="table-scroll"><table class="task-table spreadsheet" style="width:${tableWidth()}" role="grid" aria-label="Cards spreadsheet"><colgroup><col style="width:var(--table-selection-width)">${columns.map((c) => `<col data-table-col="${esc(c.key)}" style="width:${phone.matches && c.key === "title" ? "var(--table-phone-title-width)" : `${c.width || 160}px`}">`).join("")}</colgroup><thead><tr><th><span class="sr-only">Row actions</span></th>${columns
+    // With no cards and no filter there is nothing to blame: say so as List does.
+    const filtered = !!(state.search?.trim() || state.status !== "all" || state.type !== "all" || preferences.query
+      || preferences.filters.some(activeTableFilter) || Object.values(state.extraFilters || {}).some((v) => v?.length || v === true || Object.values(v || {}).some(Boolean)));
+    const empty = !state.tasks.length && !filtered;
+    const controls = `${tools.html()}<div class="grid-tools">${columnsMenu()}<span id="grid-selection-count" class="sr-only" role="status"></span>${bulkMenu()}</div>`;
+    if (empty) return { controls, html: `<div class="empty">${ctx.icon("leaf")}<h2>Create your first card</h2><p>Choose New → Card to add your first card.</p></div>` };
+    return { controls, html: `<div class="table-scroll"><table class="task-table spreadsheet" style="width:${tableWidth()}" role="grid" aria-label="Cards spreadsheet"><colgroup><col style="width:var(--table-selection-width)">${columns.map((c) => `<col data-table-col="${esc(c.key)}" style="width:${phone.matches && c.key === "title" ? "var(--table-phone-title-width)" : `${c.width || 160}px`}">`).join("")}</colgroup><thead><tr><th><span class="sr-only">Row actions</span></th>${columns
       .map((c) => {
         const sort = preferences.sorts.findIndex((s) => s.field === c.key),
           active = preferences.filters.some(

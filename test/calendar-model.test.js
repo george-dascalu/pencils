@@ -30,6 +30,22 @@ test("month segments pack without overlaps and expose only two resize ends", () 
       if (a !== b && a.lane === b.lane) assert.ok(a.to < b.from || b.to < a.from);
   }
 });
+// UX review, 29 December 2026: Agenda listed a card that began on Monday and ends today under Monday.
+test("agenda lists a card that began earlier and still runs today under today", () => {
+  const tasks = [{ id: "runs", start: "2026-12-28", due: "2026-12-29" }, { id: "past", due: "2026-12-28" }, { id: "today", due: "2026-12-29" }, { id: "later", start: "2026-12-31", due: "2027-01-02" }, { id: "long", start: "2026-12-01", due: "2027-01-20" }];
+  const days = (today) => agendaGroups(tasks, "2026-12-28", "2027-01-03", true, today).map(([day, tasks]) => [day, tasks.map(t => t.id)]);
+  assert.deepEqual(days("2026-12-29"), [["2026-12-28", ["past"]], ["2026-12-29", ["runs", "today", "long"]], ["2026-12-31", ["later"]]]);
+  // Without today (Planner), and when today is outside the days shown, a card stays on its first day shown.
+  assert.deepEqual(days(), [["2026-12-28", ["runs", "past", "long"]], ["2026-12-29", ["today"]], ["2026-12-31", ["later"]]]);
+  assert.deepEqual(days("2027-01-10"), days());
+});
+test("with weekends hidden, Agenda keeps a card that runs today when today is a weekend day", () => {
+  // 2 January 2027 is a Saturday: the card stays on its first shown day, as it does without today.
+  const tasks = [{ id: "runs", start: "2026-12-28", due: "2027-01-03" }];
+  const days = (today) => agendaGroups(tasks, "2026-12-28", "2027-01-03", false, today).map(([day, list]) => [day, list.map(t => t.id)]);
+  assert.deepEqual(days("2027-01-02"), [["2026-12-28", ["runs"]]]);
+  assert.deepEqual(days("2026-12-30"), [["2026-12-30", ["runs"]]]);
+});
 test("agenda includes ongoing and start-only cards without duplicating them", () => {
   const tasks = [{ id: "ongoing", start: "2026-09-20", due: "2026-11-01" }, { id: "start", start: "2026-10-20" }, { id: "weekend", due: "2026-10-24" }, { id: "unscheduled" }];
   assert.deepEqual(agendaGroups(tasks, "2026-10-19", "2026-10-25", false).flatMap(([, tasks]) => tasks.map(t => t.id)), ["ongoing", "start"]);

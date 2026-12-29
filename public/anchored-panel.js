@@ -47,7 +47,7 @@ export function anchoredPanel({ state, esc, icon }) {
     panel.setAttribute("aria-label", title);
     panel.innerHTML = menu ? html : `<header><h2>${esc(title)}</h2><button type="button" class="icon-button" data-document-panel-close aria-label="Close ${esc(title)}">${icon("close")}</button></header>${html}`;
     document.body.append(panel); panel.showPopover(); state.dialog = "document-panel";
-    const position = () => panel && positionPopover(panel, at || button.getBoundingClientRect(), { width, maxHeight: Math.min(560, innerHeight - 24) });
+    const position = () => panel && positionPopover(panel, at || button.getBoundingClientRect(), { width, maxHeight: Math.min(at ? 640 : 560, innerHeight - 24), over: !!at });
     position();
     const lifecycle = new AbortController();
     // On the next frame: placing the panel can resize it, such as when the bottom bar, hidden while

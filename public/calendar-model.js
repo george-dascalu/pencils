@@ -67,12 +67,15 @@ export function calendarWeeks(tasks, anchor, weekends = true, { week: one = fals
   return weeks;
 }
 
-export function agendaGroups(tasks, from, to, weekends = true) {
+// `today` (Agenda only): a card that began earlier and still runs today is listed under today, when
+// today is a day shown.
+export function agendaGroups(tasks, from, to, weekends = true, today = "") {
   const groups = new Map();
   for (const task of tasks) {
     const range = calendarRange(task);
     if (!range || range.start > to || range.end < from) continue;
     let day = range.start < from ? from : range.start;
+    if (day < today && today <= range.end && today <= to && (weekends || !isWeekend(today))) day = today;
     while (!weekends && isWeekend(day)) day = shiftDate(day, 1);
     if (day > to || day > range.end) continue;
     if (!groups.has(day)) groups.set(day, []);

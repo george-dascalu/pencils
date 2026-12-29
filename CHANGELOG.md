@@ -5,10 +5,36 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Added
-- **F0.23-98** Monokai Pro is a new theme, in light and dark (**Settings → You → Appearance → Theme**). Dark has warm dark greys and a yellow accent. Light has warm pale greys and a brown accent, because the palette's amber is too pale for text. Text, links and buttons keep at least 4.5:1 contrast.
+- **F0.23-99** Monokai Pro is a new theme, in light and dark (**Settings → You → Appearance → Theme**). Dark has warm dark greys and a yellow accent. Light has warm pale greys and a brown accent, because the palette's amber is too pale for text. Text, links and buttons keep at least 4.5:1 contrast.
 
 ### Fixed
-- **F0.23-98** The **New** button keeps the colours of its theme while its menu is open. Before, it took the green of the Pencils theme in Minimal, Paper, Catppuccin and Typewriter.
+- **F0.23-99** The **New** button keeps the colours of its theme while its menu is open. Before, it took the green of the Pencils theme in Minimal, Paper, Catppuccin and Typewriter.
+
+## 0.23.97 — 2026-12-29
+
+### Added
+- **F0.23-96** Calendar and Timeline have a **Today** button. In Calendar it sits before the period arrows in every layout. Month opens with this week in view. Timeline opens at today, shows a line at today down the chart and keeps its place when it draws again.
+
+### Changed
+- **F0.23-97** On a desktop window 1200px wide or more, the view tabs show their names, Search shows its shortcut, and the tray of the open tab names its layouts. A chevron on the open Tasks or Planning tab shows that it holds layouts. Narrower windows, phones and iPad keep icons. While documents are open in tabs, the names show from 1700px.
+- **F0.23-95** On a low screen the board's tools use two columns, so every tool stays in view. On a touch screen 1024 wide, a card opened on a board then shows Comments or Versions in place of its details, not beside them.
+- **F0.23-93** A card's date in a row or tile has one short form: "23 Jan", or "Mar '28" for a date more than 2 months back or more than 9 months ahead. A Kanban card on desktop shows the whole date.
+- **F0.23-92** **Archive project** asks first. Then a message says that the project left the Projects list and where to find it.
+- **F0.23-90** Capacity opens in hours when the project's cards have estimates. A measure that you chose stays.
+- **F0.23-82** **New → Document** asks for the name first, as **+** in the document list does.
+
+### Fixed
+- **F0.23-94** On a board, Tab leaves the canvas after the last object, and Shift+Tab before the first. Before, the keyboard could not leave the canvas.
+- **F0.23-91** On a phone or iPad, the card menu shows all its rows above the bottom bar. The lift of the finger that opened it runs no row.
+- **F0.23-89** Agenda lists a card that still runs today under today, not only under the day it began.
+- **F0.23-88** **Settings → Tags** fits a phone screen, with each delete button in view.
+- **F0.23-87** In Table, Bulk edit names each status as the project does. An empty project says that it has no cards, and no longer tells you to clear filters.
+- **F0.23-86** A Home panel with no project of its own shows the project that Home shows.
+- **F0.23-85** Home lists cards by due date in date order, without done cards. A count on Home opens List with the filters that give the counted cards.
+- **F0.23-84** A `[[document]]` link in a card description opens the document.
+- **F0.23-83** Find in a document takes the cursor out of a table cell, so the word you type no longer changes the table.
+- **F0.23-81** On a phone or iPad, a swipe that starts on a card bar in Month or Timeline scrolls the view. Press and hold a bar to move it.
+- **F0.23-80** Enter on an empty Search field no longer runs the first command.
 
 ## 0.23.79 — 2026-12-29
 

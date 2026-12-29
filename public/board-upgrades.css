@@ -188,6 +188,17 @@
   border-right: 4px solid transparent;
   border-top: 7px solid var(--green);
 }
+/* Today down the rows: under the bars (2) and the card list (3). */
+.timeline-today-line {
+  position: absolute;
+  top: 60px;
+  bottom: 0;
+  z-index: 1;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--green);
+  pointer-events: none;
+}
 .timeline-options {
   display: flex;
   align-items: center;
@@ -407,13 +418,17 @@
   top: 8px;
   height: 28px;
   cursor: grab;
-  touch-action: none;
+  /* No touch-action: a finger's swipe scrolls the chart, and a long press lifts the bar (task-timeline.js). */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
   padding: 4px 12px;
   /* The title clips itself (.timeline-bar-text), so the link dots can sit past the ends. */
   overflow: visible;
   white-space: nowrap;
   font-size: 11px;
 }
+.timeline-bar.timeline-armed { outline: 2px solid var(--green); outline-offset: 1px; box-shadow: var(--shadow-popover); }
 .timeline-bar [data-date-end] {
   position: absolute;
   top: 0;

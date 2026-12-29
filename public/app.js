@@ -53,7 +53,7 @@ import { smoothZoom } from "./camera-motion.js";
 import { paintBoardBackground } from "./board-background.js";
 import { installColorPickers } from "./color-picker.js";
 import { installBookmarks } from "./bookmarks.js";
-import { boardFloor } from "./layout-tray.js";
+import { boardFloor, railEdge } from "./layout-tray.js";
 import { recordFailure, installDebugLog } from "./debug-log.js";
 import { bootProgress } from "./boot-progress.js";
 import { installApp } from "./app-install.js";
@@ -987,6 +987,7 @@ function focusKey(el) {
   if (node) return node.id === "canvas" ? "#canvas" : `#canvas [data-node="${CSS.escape(node.dataset.node)}"]`;
   if (el?.id) return `#${CSS.escape(el.id)}`;
   if (el?.matches("[data-weekends-toggle]")) return "[data-weekends-toggle]";
+  if (el?.matches("[data-timeline-today]")) return "[data-timeline-today]";
   const keys = ["action", "id", "feature", "pro"].filter((key) => el?.dataset[key]);
   return keys.length ? keys.map((key) => `[data-${key}="${CSS.escape(el.dataset[key])}"]`).join("") : null;
 }
@@ -1055,6 +1056,7 @@ document.addEventListener("keydown", event => {
 function projectNavigationHTML() {
   const p = state.project, home = !p, config = p ? state.config : homeProject()?.schema;
   const total = state.tasks.filter((task) => !task.archived).length;
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
   const area = state.helpArticle ? "help" : taskViews.includes(state.view) ? "tasks" : planningViews.includes(state.view) ? "planning" : state.view;
   // A personal space holds documents only.
   const groups = [
@@ -1070,10 +1072,10 @@ function projectNavigationHTML() {
         ([name, group]) =>
           `<div class="view-tab-group" role="group" aria-label="${name}">${group.map((view) => {
             const active = !home && (view === "tasks" ? taskViews.includes(state.view) : view === "planning" ? planningViews.includes(state.view) : state.view === view);
-            return `<button class="tab ${active ? "active" : ""}" data-action="view" data-view="${view}" aria-label="${viewLabel(view)}" title="${viewLabel(view)}${view === "tasks" && !home ? ` · ${total} cards` : ""}" ${active ? 'aria-current="page"' : ""}>${icon(view === "tasks" ? "list" : view === "planning" ? "calendar" : view)}</button>`;
+            return `<button class="tab ${active ? "active" : ""}" data-action="view" data-view="${view}" aria-label="${viewLabel(view)}" title="${viewLabel(view)}${view === "tasks" && !home ? ` · ${total} cards` : ""}" ${active ? 'aria-current="page"' : ""}>${icon(view === "tasks" ? "list" : view === "planning" ? "calendar" : view)}<span class="tab-name">${viewLabel(view)}</span></button>`;
           }).join("")}</div>`,
       )
-      .join("")}${features.bottomBar.html()}</div><span class="tabs-divider" aria-hidden="true"></span><button type="button" class="tab tab-search" data-feature="global-search" aria-label="Search" title="Search cards, documents and boards">${icon("search")}</button><button type="button" class="tab tab-install" data-feature="install-app" aria-label="Install Pencils as an app" title="Install Pencils as an app">${icon("download")}</button></nav>
+      .join("")}${features.bottomBar.html()}</div><span class="tabs-divider" aria-hidden="true"></span><button type="button" class="tab tab-search" data-feature="global-search" aria-label="Search" aria-keyshortcuts="${mac ? "Meta" : "Control"}+K" title="Search cards, documents and boards">${icon("search")}<span class="tab-name">Search</span><kbd class="tab-key">${mac ? "⌘K" : "Ctrl K"}</kbd></button><button type="button" class="tab tab-install" data-feature="install-app" aria-label="Install Pencils as an app" title="Install Pencils as an app">${icon("download")}</button></nav>
     ${home ? "" : `<label class="mobile-view-switcher">View <select id="project-view-switcher" aria-label="Project view">${["settings", "help"].includes(area) ? `<option value="${area}" selected disabled>${label(area)}</option>` : ""}${(state.project.personal ? ["documents"] : ["overview", "documents", "planning", "tasks", "board"]).filter(areaOn).map((view) => `<option value="${view}" ${view === area ? "selected" : ""}>${viewLabel(view)}</option>`).join("")}</select></label>`}
     ${home ? "" : newMenuHTML()}
   </div>`;
@@ -1534,7 +1536,7 @@ function focusLinkedFrame(id) {
   const height = boardFloor(c);
   const z = Math.min(
     1.5,
-    (c.clientWidth - 140) / n.w,
+    (c.clientWidth - Math.max(140, 2 * railEdge(c) - 12)) / n.w,
     (height - 100) / n.h,
   );
   state.camera = {
@@ -1863,7 +1865,7 @@ function fitBoard() {
   // rail, which phones dock at the bottom.
   const height = boardFloor(canvas),
     phone = !!canvas.querySelector(".phone-board-dock"),
-    side = phone ? 16 : 80;
+    side = phone ? 16 : Math.max(80, railEdge(canvas) - 12);
   const z = Math.max(
     0.001,
     Math.min(
@@ -2158,13 +2160,9 @@ document.addEventListener("click", async (event) => {
         closeDialog();
         break;
       case "document-new":
-      case "document-table": {
-        const record = await features.createDocument(action === "document-table" ? "Untitled table" : undefined, { type: action === "document-table" ? "table" : "markdown" });
-        if (record) {
-          await features.openDocument(record.id);
-        }
+      case "document-table":
+        await features.createDocument(action === "document-table" ? "Untitled table" : undefined, { type: action === "document-table" ? "table" : "markdown" });
         break;
-      }
       // The account's personal space (made on first use), and Today's note or a new document in it.
       // One at a time, so a double click doesn't make two notes for the day.
       case "personal-open":
@@ -2174,10 +2172,7 @@ document.addEventListener("click", async (event) => {
           const { project } = await api("/personal", { method: "POST", body: {} });
           if (state.project?.id !== project.id && !(await openProject(project.id))) return;
           if (action === "today") await features.today();
-          if (action === "personal-document") {
-            const record = await features.createDocument();
-            if (record) await features.openDocument(record.id);
-          }
+          if (action === "personal-document") await features.createDocument();
         })().finally(() => { personalOpening = null; });
         await personalOpening;
         break;

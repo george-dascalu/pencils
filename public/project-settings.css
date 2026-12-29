@@ -420,6 +420,7 @@
   .hotkey-binding { justify-self: start; }
 }
 /* Settings → Tags (F0.21-73): one row per tag, its colour, name, cards and delete, divided like other settings. */
+.project-tags-settings { min-width: 0; } /* a fieldset is as wide as its content without this */
 .project-tag-list { margin: 0; padding: 0; list-style: none; }
 .project-tag { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); }
 .project-tag-name { flex: 1; min-width: 0; }

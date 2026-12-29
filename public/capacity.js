@@ -96,8 +96,10 @@ export function capacityView(ctx) {
   const round = (n) => Math.round(n * 10) / 10;
   const count = (n) => `${n} card${n === 1 ? "" : "s"}`;
   function render(tasks) {
-    // Without estimates (T23, T38) Capacity counts tasks; the stored choice waits for them.
-    unit = fieldOn(state.config, "estimate") ? ctx.storage.get("capacity-unit", "tasks") : "tasks";
+    // Without estimates (T23, T38) Capacity counts tasks; the stored choice waits for them. With no
+    // choice yet, a project whose cards have estimates opens in hours: a card count has no limit to be over.
+    unit = !fieldOn(state.config, "estimate") ? "tasks"
+      : ctx.storage.get("capacity-unit", "") || (state.tasks.some((t) => Number.isFinite(t.estimate)) ? "hours" : "tasks");
     // Teams only narrow the project's people: any team with one of them in it.
     const members = projectPeople(state), teams = (state.organisation?.teams || []).filter((t) =>
       t.members?.some((id) => members.some((p) => p.id === id)),

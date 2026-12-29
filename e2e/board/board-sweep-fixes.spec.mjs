@@ -62,6 +62,8 @@ test("Insert › Live note lists the project's documents by title", async ({ pag
 });
 
 onDevices(["desktop", "ipad"], () => test("the tool rail and selection rows show a shadow where more tools lie", async ({ page }) => {
+  // Keeps the left note clear of the tool bar, which has two columns on a low iPad.
+  await presetCamera(page, app.board.id, { x: 140, y: 40, z: 0.85 });
   await open(page);
   await page.locator('[data-node="left"]').click();
   for (const selector of [".board-tools-scroll", "#selection-tools .selection-row"])

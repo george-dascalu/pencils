@@ -122,7 +122,7 @@ test("month cards move, resize, cancel with Escape and nudge with the keyboard",
   await expect(handle).toBeFocused();
 });
 
-test("touch drags move a due-only card and add a start date", async ({ page, browserName }) => {
+test("touch drags after a long press move a due-only card and add a start date", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "Touch input is sent through the Chrome DevTools Protocol");
   const seed = app.touch, { dueOnly } = seed;
   await openMonth(page, seed);
@@ -131,6 +131,8 @@ test("touch drags move a due-only card and add a start date", async ({ page, bro
     await locator.scrollIntoViewIfNeeded();
     const r = await locator.boundingBox(), end = await point(page, day), x = r.x + r.width / 2, y = r.y + r.height / 2;
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    // A finger lifts a bar with a long press; its grips take a finger once it is lifted.
+    await expect(card(page, dueOnly.id).first()).toHaveAttribute("data-calendar-lifted", "");
     for (let i = 1; i <= 12; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + ((end.x - x) * i) / 12, y: y + ((end.y - y) * i) / 12 }] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   }

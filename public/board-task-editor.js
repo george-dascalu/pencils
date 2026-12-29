@@ -1,3 +1,4 @@
+import { railEdge } from "./layout-tray.js";
 import { containPanelScroll } from "./scroll-gestures.js";
 import { contextualPopoverSelector } from "./toolbar-scroll.js";
 // One task panel for every project view; the board anchors it beside its tools.
@@ -111,9 +112,10 @@ export function boardTaskEditor(
     const surface = onBoard ? $("#canvas") : $("#view-content") || $(".help-page");
     const r = surface?.getBoundingClientRect();
     const besideTools = onBoard && r?.width > 600;
+    const inset = besideTools ? railEdge(surface) || 76 : 12;
     const available = docked
       ? Math.min(innerWidth - 24, innerWidth - Math.max(0, $(".main")?.getBoundingClientRect().left || 0) - 24)
-      : Math.min(innerWidth - 24, (r?.width || innerWidth) - (besideTools ? 90 : 24));
+      : Math.min(innerWidth - 24, (r?.width || innerWidth) - (besideTools ? inset + 14 : 24));
     const split = existing && !phone() && available >= 904;
     if (dialog.dataset.paneLayout !== (split ? 'split' : 'compact')) dialog.dataset.paneLayout = split ? 'split' : 'compact';
     updatePanes(split);
@@ -157,7 +159,7 @@ export function boardTaskEditor(
     );
     const left = Math.max(
       12,
-      Math.min(r.left + (besideTools ? 76 : 12), innerWidth - width - 12),
+      Math.min(r.left + inset, innerWidth - width - 12),
     );
     const viewport = window.visualViewport;
     const visibleTop = viewport?.offsetTop || 0;
