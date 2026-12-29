@@ -86,3 +86,19 @@ test("a tag's swatch shows its automatic colour, White keeps it plain, and a cho
   await expect(page.locator(".task-tags .tag-chip", { hasText: "research" })).not.toHaveAttribute("style");
   await expect(page.locator(".task-tags .tag-chip", { hasText: "design" })).toHaveCSS("background-color", "rgb(174, 215, 220)");
 });
+
+onDevices(["phone", "small"], () => test("Settings → Tags fits the screen, with each delete button inside it", async ({ page, device }) => {
+  const project = await app.store.createProject({ title: `Tag width ${device}` });
+  await app.store.createTask(project.id, { title: "A", tags: ["ux", "api", "a-very-long-tag-name-that-needs-more-than-the-width-of-one-phone-screen"] });
+  await page.goto(`${app.base}/#project/${project.id}/settings/tags`);
+  await expect(page.locator(".project-tag")).toHaveCount(3);
+  const overflow = await page.locator(".project-tags-settings").evaluate((el) => {
+    let scroller = el.parentElement;
+    while (scroller !== document.documentElement && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+    return scroller.scrollWidth - scroller.clientWidth;
+  });
+  expect(overflow, `${device}: no sideways scroll`).toBeLessThanOrEqual(0);
+  const width = page.viewportSize().width;
+  const edges = await page.locator("[data-tag-delete]").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().right));
+  expect(Math.max(...edges), `${device}: delete buttons on screen`).toBeLessThanOrEqual(width);
+}));

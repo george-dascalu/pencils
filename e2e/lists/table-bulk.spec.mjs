@@ -101,3 +101,12 @@ test("Shift+arrows and paste follow a dragged range, and Shift+Tab only moves ba
   await page.locator("#paste-apply").click();
   await expect.poll(async () => (await app.store.snapshot(app.project.id)).tasks.map((t) => [t.title, t.estimate ?? null]).sort()).toEqual([["Four", null], ["One", 1], ["Three", 3], ["Two", 2]]);
 });
+
+test("Bulk edit names each status as the project does", async ({ page }) => {
+  let project = await app.store.createProject({ title: "Bulk names", key: "BN" });
+  project = await app.store.updateProject(project.id, { revision: project.revision, schema: { ...project.schema, status_labels: { review: "Checking" } } });
+  await app.store.createTask(project.id, { title: "One" });
+  await page.goto(`${app.base}/#project/${project.id}/table`);
+  await page.locator('[data-board-menu="table-bulk"] > summary').click();
+  await expect(page.locator("#bulk-status option")).toHaveText(["Choose status…", "Backlog", "To do", "In progress", "Checking", "Done"]);
+});

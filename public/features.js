@@ -932,7 +932,8 @@ export function installFeatures(ctx) {
       if (!documents.insertText(link)) toast("Open a document to insert a link.", true);
     } else if (event.key === "Enter" && event.target.id === "global-search-input") {
       event.preventDefault();
-      results[0].click();
+      // An empty field has no first result to open: Enter there once ran the first command.
+      if (event.target.value.trim()) results[0].click();
     } else if (event.key !== "Enter") {
       event.preventDefault();
       // From the field, ArrowDown goes to the first result and ArrowUp to the last.
@@ -1010,7 +1011,10 @@ export function installFeatures(ctx) {
       if (state.dialog) return;
       if (state.project?.id !== el.dataset.project)
         await openProject(el.dataset.project);
-      taskDialog(el.dataset.id);
+      if (el.dataset.kind === "document") {
+        await documentFeature.load();
+        await documents.openDocument(el.dataset.id);
+      } else taskDialog(el.dataset.id);
     }
     if (action === "quick-capture")
       showDialog(`<dialog class="dialog">${dialogHead("Quick capture")}<form id="quick-capture" class="dialog-body"><label class="field">Title<input name="title" aria-label="Card title" placeholder="Card title…" required maxlength="300" autofocus></label><button class="button primary" type="submit">Add card</button></form></dialog>`, "quick-capture");
@@ -1136,10 +1140,16 @@ export function installFeatures(ctx) {
       closeDialog(true);
       renderApp();
     }
-    if (action === "project-archive") {
-      await saveProject({ archived: !state.project.archived });
+    // Archive asks first: the project leaves the Projects list. Bringing one back needs no question.
+    if (
+      action === "project-archive" &&
+      (state.project.archived || (await confirmAction({ anchor: el, title: "Archive this project?", message: `${state.project.title} leaves the Projects list. Its cards, documents and boards stay. To open it again, turn on Archived projects in Settings → You.`, confirmLabel: "Archive project" })))
+    ) {
+      const { title, archived } = state.project;
+      await saveProject({ archived: !archived });
       closeDialog(true);
       await refresh();
+      toast(archived ? `${title} is back in the Projects list.` : `${title} is archived.`);
     }
     if (
       action === "project-delete" &&

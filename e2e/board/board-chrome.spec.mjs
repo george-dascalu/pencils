@@ -30,6 +30,8 @@ async function openBoard(page) {
 onDevices(["desktop", "ipad"], () => test("lower board controls stay centred in both densities", { tag: "@gate" }, async ({ page, device }) => {
   await openBoard(page);
   const controls = page.locator(".board-tools > .board-controls");
+  // The low iPad board has two columns (board-tool-columns.spec.mjs), each half a button and gap off centre.
+  const offset = device === "ipad" ? (44 + 3) / 2 : 0;
   for (const density of ["comfortable", "compact"]) {
     await page.evaluate(density => { document.documentElement.dataset.density = density; }, density);
     const bar = await box(page, ".board-tools");
@@ -37,7 +39,7 @@ onDevices(["desktop", "ipad"], () => test("lower board controls stay centred in 
     const bounds = await buttons.evaluateAll(els => els.map(el => ({ name: el.getAttribute("aria-label") || el.id, ...el.getBoundingClientRect().toJSON() })));
     expect(bounds.length).toBeGreaterThanOrEqual(4);
     for (const r of bounds) {
-      expect(Math.abs(r.x + r.width / 2 - bar.x - bar.width / 2), `${device}, ${density}: ${r.name} centred`).toBeLessThan(0.5);
+      expect(Math.abs(Math.abs(r.x + r.width / 2 - bar.x - bar.width / 2) - offset), `${device}, ${density}: ${r.name} centred`).toBeLessThan(0.5);
       expect(r.height, `${device}, ${density}: shared control size`).toBe(device === "ipad" ? 44 : density === "compact" ? 28 : 32);
     }
     await expect(controls).toHaveCSS("align-items", "center");
@@ -51,7 +53,7 @@ onDevices(["desktop", "ipad"], () => test("lower board controls stay centred in 
 // sit at the foot of the tool bar on the left, fixed while the rest of the tools scroll. The capacity
 // gauge shows only past 80% (0.20.81; board-capacity-gauge.spec.mjs), so this small board has none.
 onDevices(["desktop", "ipad"], () => test("undo, redo and the view controls stay at the foot of the tools while the tools scroll", async ({ page, device }) => {
-  await page.setViewportSize({ width: page.viewportSize().width, height: 640 });
+  await page.setViewportSize({ width: page.viewportSize().width, height: 480 });
   await openBoard(page);
   const tools = page.locator(".board-tools"), scroller = tools.locator(".board-tools-scroll"), controls = tools.locator(".board-controls");
   await expect(page.locator(".board-controls"), `${device}: one set of view controls, in the tool bar`).toHaveCount(1);
@@ -68,7 +70,7 @@ onDevices(["desktop", "ipad"], () => test("undo, redo and the view controls stay
   await expect.poll(() => scroller.evaluate((el) => el.scrollTop), `${device}: scrolled`).toBeGreaterThan(0);
   expect(await box(page, ".board-controls"), `${device}: the controls do not scroll`).toEqual(before);
   const items = await controls.locator(":scope > *").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()).filter((r) => r.width));
-  for (let i = 1; i < items.length; i++) expect(items[i].top, `${device}: stacked ${JSON.stringify(items)}`).toBeGreaterThanOrEqual(items[i - 1].bottom - 0.5);
+  for (let i = 1; i < items.length; i++) for (const other of items.slice(0, i)) expect(items[i].top >= other.bottom - 0.5 || items[i].left >= other.right - 0.5, `${device}: no overlap ${JSON.stringify(items)}`).toBe(true);
   // Fit board lives in the zoom level's menu (0.20.73), not beside it.
   await expect(page.locator('[data-action="zoom-in"], [data-action="zoom-out"], [data-action="board-fit"]:not([data-board-menu="zoom"] *), [data-board-display="fullscreen"]')).toHaveCount(0);
 }));

@@ -19,7 +19,7 @@ export function bottomBarTop(ignore) {
 export function positionPopover(
   panel,
   anchor,
-  { width = 220, maxHeight = 320, bounds, gap = 4 } = {},
+  { width = 220, maxHeight = 320, bounds, gap = 4, over = false } = {},
 ) {
   const viewport = window.visualViewport;
   let left = viewport?.offsetLeft || 0,
@@ -39,7 +39,9 @@ export function positionPopover(
   const below = Math.max(0, bottom - anchor.bottom - 8 - gap),
     above = Math.max(0, anchor.top - top - 8 - gap);
   const down = below >= Math.min(maxHeight, above);
-  panel.style.maxHeight = `${Math.min(maxHeight, Math.max(1, down ? below : above), availableHeight)}px`;
+  // `over`, for a menu at the pointer: it may cover that point, so it slides to show whole rather
+  // than keep to the room on one side of it.
+  panel.style.maxHeight = `${Math.min(maxHeight, over ? availableHeight : Math.max(1, down ? below : above), availableHeight)}px`;
   panel.style.left = `${Math.max(left + 8, Math.min(anchor.left, right - panel.offsetWidth - 8))}px`;
   panel.style.top = `${Math.max(top + 8, Math.min(down ? anchor.bottom + gap : anchor.top - panel.offsetHeight - gap, bottom - panel.offsetHeight - 8))}px`;
 }

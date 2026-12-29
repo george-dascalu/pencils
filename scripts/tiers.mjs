@@ -66,6 +66,7 @@ export const TIERS = [
     "test/task-create.test.js", // a new card's parent chain and repeated create requests
     "test/installation-recovery.test.js", // stopped installation recovers accounts and data (data safety)
     "test/journal.test.js", // related writes roll back together, crash recovery
+    "test/markdown-links.test.js", // [[links]] to cards and documents
     "test/kanban-model.test.js", // Kanban lanes and drop changes only destination
     "test/local-auth.test.js", // local admin only for local socket peers
     "test/model.test.js", // server validation of settings, task fields
@@ -120,9 +121,11 @@ export const TIERS = [
     "e2e/documents/document-markdown.spec.mjs", // edit a document without file rewrite
     "e2e/documents/checkbox-shortcut.spec.mjs", // document checklist shortcut and Undo
     "e2e/documents/document-slash-menu.spec.mjs", // insert elements with /
+    "e2e/documents/document-table-find.spec.mjs", // find from a table cell without a table change
     "e2e/documents/document-tabs-topbar.spec.mjs", // switch between open documents
     "e2e/documents/document-tools.spec.mjs", // use Document tools menu and view modes
     "e2e/documents/list-panel.spec.mjs", // open the document and board list panel
+    "e2e/documents/new-document-name.spec.mjs", // name a new document and type in it
     "e2e/documents/personal-space.spec.mjs", // use Today note in personal space
     "e2e/documents/project-documents.spec.mjs", // open, edit, save, delete documents
     "e2e/documents/rich-toolbar.spec.mjs", // format text in descriptions, comments, documents
@@ -168,6 +171,10 @@ export const TIERS = [
     "e2e/planning/calendar-days.spec.mjs", // choose how many days Week and Week board show
     "e2e/planning/calendar-month-order.spec.mjs", // reorder cards within a Month day
     "e2e/planning/calendar-move.spec.mjs", // move a timed card on the calendar
+    "e2e/planning/calendar-month-touch.spec.mjs", // a finger's swipe on a Month bar never changes saved dates
+    "e2e/planning/timeline-touch.spec.mjs", // a finger's swipe on a Timeline bar never changes saved dates
+    "e2e/planning/today-button.spec.mjs", // Today in Calendar and Timeline, and both open at today
+    "e2e/planning/capacity-measure.spec.mjs", // Capacity opens on the measure that can show who is over
     "e2e/planning/calendar-resize-dense.spec.mjs", // narrow touch targets select the intended endpoint
     "e2e/planning/calendar-resize-targets.spec.mjs", // touching events retain their own resize endpoints
     "e2e/planning/card-repeat.spec.mjs", // repeat a card from its dates, and get the next one when it is done
@@ -185,6 +192,7 @@ export const TIERS = [
     "e2e/settings/review-visibility.spec.mjs", // see every task in large projects and live changes
     "e2e/settings/settings-autosave.spec.mjs", // change settings and leave the page
     "e2e/settings/trash-audit.spec.mjs", // restore a deleted item, read audit log
+    "e2e/settings/project-archive.spec.mjs", // Archive project asks first and says what it did
     "e2e/settings/workspace-journey.spec.mjs", // new card, Table, Kanban, Tree, canvas end to end
     "e2e/tasks/create-another.spec.mjs", // create cards, failed create, Create another
     "e2e/tasks/task-all-day.spec.mjs", // toggle All day on a card
@@ -206,6 +214,8 @@ export const TIERS = [
   ],
   // Tier 2: important
   [
+    "e2e/board/board-keyboard-exit.spec.mjs", // Tab leaves the board canvas
+    "e2e/board/board-tool-columns.spec.mjs", // every board tool shows on a low screen
     "test/affected.test.js", // release picks the right browser tests
     "test/alignment-guides.test.js", // board snap guides while dragging
     "test/assignee-name.test.js", // assignee display name fallback
@@ -247,6 +257,7 @@ export const TIERS = [
     "test/task-relationships.test.js", // relationships both directions
     "test/slide-moves.test.js", // cards and lanes slide to their new places in a Kanban drag
     "test/timeline-dates.test.js", // Timeline ranges and weekdays
+    "test/format-date.test.js", // the short date of rows and tiles
     "test/uuid.test.js", // UUID generation fallback
     "test/viewport-cache.test.js", // zoom detail caching
     "e2e/board/advanced-board-tools.spec.mjs", // bulk notes, crop image, lasso
@@ -296,6 +307,7 @@ export const TIERS = [
     "e2e/documents/table-editing.spec.mjs", // edit spreadsheet cells, formulas, sort
     "e2e/documents/table-structure.spec.mjs", // rename/hide/drag rows and columns
     "e2e/home/home-panels.spec.mjs", // see Home panels
+    "e2e/home/home-cards.spec.mjs", // Home card lists and counts
     "e2e/home/home-overview.spec.mjs", // Home loads every project's cards once
     "e2e/home/home-toolbar.spec.mjs", // edit Home layout
     "e2e/lists/active-filters.spec.mjs", // see and remove active filters in List/Calendar
@@ -313,6 +325,7 @@ export const TIERS = [
     "e2e/lists/project-filter-controls.spec.mjs", // filter by assignee, tag, priority
     "e2e/lists/row-box-width.spec.mjs", // view row field box widths on iPad
     "e2e/lists/table-bulk.spec.mjs", // bulk edit selected Table rows
+    "e2e/lists/table-empty.spec.mjs", // read an empty Table
     "e2e/lists/table-cell-controls.spec.mjs", // edit Table cells
     "e2e/lists/table-tools-filters.spec.mjs", // group and filter Table
     "e2e/lists/table-tools.spec.mjs", // sort and hide Table columns
@@ -325,6 +338,7 @@ export const TIERS = [
     "e2e/navigation/install-app.spec.mjs", // install Pencils as an app from the tab bar
     "e2e/navigation/compact-navigation.spec.mjs", // use header navigation at all widths
     "e2e/navigation/desktop-tray.spec.mjs", // switch Tasks/Planning layouts on desktop
+    "e2e/navigation/tab-names.spec.mjs", // desktop view tabs, tray and Search show names
     "e2e/navigation/mobile-workspaces.spec.mjs", // use Table/Calendar/Timeline/Board on phone
     "e2e/navigation/sidebar-overlay.spec.mjs", // open sidebar over content
     "e2e/navigation/splash.spec.mjs", // start the app and see splash
@@ -332,6 +346,7 @@ export const TIERS = [
     "e2e/planning/agenda-inline-fields.spec.mjs", // edit fields in Agenda rows
     "e2e/planning/card-menu-planning.spec.mjs", // right-click card menu in Calendar and Timeline, its Dates
     "e2e/lists/card-menu-touch.spec.mjs", // long-press card menu on phone/iPad
+    "e2e/lists/short-date.spec.mjs", // a card date in a row or tile shows whole
     "e2e/planning/calendar-toolbar.spec.mjs", // use calendar toolbar
     "e2e/planning/calendar-week.spec.mjs", // use Week layout
     "e2e/planning/project-people-assignees.spec.mjs", // add people and teams, make them assignable (split by tier)
@@ -564,6 +579,7 @@ export const TIERS = [
     "e2e/settings/style-settings.spec.mjs", // change Style tokens
     "e2e/settings/themes.spec.mjs", // pick a theme
     "e2e/tasks/card-back.spec.mjs", // navigate to a related card and back
+    "e2e/tasks/card-document-link.spec.mjs", // open a document from a card description
     "e2e/tasks/card-board.spec.mjs", // open a card's board
     "e2e/tasks/description-resize.spec.mjs", // resize card description
     "e2e/tasks/task-boards.spec.mjs", // link a card to a board

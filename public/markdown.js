@@ -2,6 +2,7 @@ import { markdownSlice } from "./canvas-format.js";
 import { Marked } from "/vendor/marked.js";
 import DOMPurify from "/vendor/purify.js";
 import { checklistMarkdown } from './checklist.js';
+import { resolveDocument } from './document-model.js';
 
 export function createMarkdown({ state, esc }) {
   const parser = new Marked({
@@ -64,6 +65,10 @@ export function createMarkdown({ state, esc }) {
           }
           if (task)
             return `<button data-md-source="${esc(token.raw)}" type="button" class="text-link" data-action="note-open" data-id="${esc(task.id)}" data-project="${esc(task.project)}">${esc(label || task.title)}</button>`;
+          // A card wins over a document of the same name; an embed of a document is not a link.
+          const doc = !token.embed && state.project && resolveDocument(token.target, state.documents || []);
+          if (doc)
+            return `<button data-md-source="${esc(token.raw)}" type="button" class="text-link" data-action="note-open" data-kind="document" data-id="${esc(doc.id)}" data-project="${esc(state.project.id)}">${esc(label || doc.title)}</button>`;
           if (
             token.embed &&
             /^attachments\/a-[a-zA-Z0-9-]+\.(png|jpg|jpeg|webp|gif)$/.test(ref)

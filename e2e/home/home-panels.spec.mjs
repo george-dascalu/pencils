@@ -41,13 +41,13 @@ test("Card list, Stat, Breakdown, Note and Document read the project and render 
   await expect(panel(page, "note").locator("strong")).toHaveText("bold");
   await expect(panel(page, "document").locator(".home-note")).toContainText("Ship Home.");
   await expect(panel(page, "document").locator(".home-note")).not.toContainText("Intro text");
-  // A card opens in its project; the Stat opens the project's list.
+  // A card opens in its project; the Stat opens the list with the cards that it counts.
   await panel(page, "tasks").locator(".home-task").click();
   await expect(page.locator("#task-form .title-input")).toHaveValue("Due soon");
   await page.keyboard.press("Escape");
   await page.goto(app.base);
   await panel(page, "stat").locator(".home-stat").click();
-  await expect(page.locator(".task-row")).toHaveCount(3);
+  await expect(page.locator(".task-row")).toHaveCount(2);
 });
 
 test("Bookmarks, Recent, Most visited and Commands list what the person keeps, opens and can run", async ({ page }) => {

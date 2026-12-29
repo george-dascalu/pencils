@@ -130,14 +130,14 @@ onDevices(["ipad", "phone"], () => {
 test.describe("short iPad window", () => {
   // Phones dock the tools instead of the scrolling column, so check scrolling on a shorter iPad
   // window, with a mouse wheel.
-  test.use({ viewportSize: { width: 1024, height: 600 } });
+  test.use({ viewportSize: { width: 1024, height: 480 } });
 
   test("the tool column scrolls without moving the board and keeps its scroll when a tool is chosen", async ({ page }) => {
     // Widening from a phone-sized window removes the phone dock.
     await page.setViewportSize({ width: 390, height: 844 });
     await openBoard(page);
     await expect(page.locator(".phone-board-dock .board-tools")).toHaveCount(1);
-    await page.setViewportSize({ width: 1024, height: 600 });
+    await page.setViewportSize({ width: 1024, height: 480 });
     await page.locator(".phone-board-dock").waitFor({ state: "detached" });
     const tools = page.locator(".board-tools-scroll");
     const cameraBeforeScroll = await page.locator("#canvas-world").getAttribute("style");

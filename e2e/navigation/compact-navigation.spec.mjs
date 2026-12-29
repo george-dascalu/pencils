@@ -48,7 +48,8 @@ for (const [device, width] of sizes) {
           // Five views, then Search (at every width since 0.20.4); touch bars lead with Home (0.20.93).
           await expect(tabs).toHaveCount(touch ? 7 : 6);
           for (const tab of await tabs.all()) {
-            expect((await tab.textContent()).trim(), "Navigation is icon-only").toBe("");
+            // The names of a wide desktop window (F0.23-97) are in the markup, hidden here: beside the document tabs they wait for 1700px.
+            expect((await tab.innerText()).trim(), "Navigation is icon-only").toBe("");
             expect(await tab.getAttribute("aria-label")).toBeTruthy();
             expect(await tab.getAttribute("title")).toBeTruthy();
             await expect(tab.locator("svg")).toHaveCount(1);

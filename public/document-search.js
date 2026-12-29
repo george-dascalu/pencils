@@ -1,5 +1,6 @@
 import { SearchQuery, getSearchQuery, setSearchQuery, findNext, findPrevious, selectMatches,
   replaceNext, replaceAll, closeSearchPanel } from '/vendor/editor/deps.js';
+import { focusOnOpen } from './open-focus.js';
 
 // Compact, keyboard-accessible search for Live preview and Source. Reading uses
 // the same control sizes but searches rendered text without moving the editor.
@@ -78,7 +79,9 @@ export function documentSearchPanel(view, icon, onMatch = () => {}) {
     }
   });
   showQuery(); matches();
-  return { dom, top: true, destroy(){onMatch(null,null);}, update(update) {
+  // CodeMirror focuses the field only if the panel is open already; a table cell keeps focus without this.
+  // On touch the field waits for a tap, so a button does not open the keyboard: focus goes to Close.
+  return { dom, top: true, mount() { if (focusOnOpen(find, dom.querySelector('[name=close]'))) find.select(); }, destroy(){onMatch(null,null);}, update(update) {
     const next = getSearchQuery(update.state), changed = !query.eq(next);
     query = next; showQuery(); matches(changed || update.docChanged || update.transactions.some(tr => tr.effects.some(e => e.is(setSearchQuery))));
   } };
