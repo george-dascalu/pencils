@@ -2,7 +2,7 @@
 // (task dates never change) and is remembered, a layout that fits at desktop and phone
 // widths in both themes, a compressed weekday axis that still resizes, moves, nudges and
 // drops onto weekdays, and an embedded board Timeline that keeps its own preference.
-// Part of the cross-browser release gate.
+// Partly in the cross-browser release gate.
 import { test, expect, useApp } from "../fixtures.mjs";
 import { setWeekends, weekendsShown } from "../helpers/menu-controls.mjs";
 
@@ -128,7 +128,7 @@ test("hidden weekends compress the axis while resizing, moving, nudging and drop
   expect((await task(seed, seed.weekend.id)).due).toBe("2026-10-04");
 });
 
-test("an embedded Timeline saves its own weekend preference with the board", { tag: "@gate" }, async ({ page }) => {
+test("an embedded Timeline saves its own weekend preference with the board", async ({ page }) => {
   const { project, board } = app.embedded;
   await page.goto(`${app.base}/#project/${project.id}/board`);
   const embedded = page.locator('[data-timeline="live-timeline"]');

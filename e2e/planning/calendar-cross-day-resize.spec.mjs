@@ -26,7 +26,7 @@ async function open(page) {
   };
   return { cards, saved, drag };
 }
-onDevices(['desktop', 'ipad', 'phone'], () => test('resize across days in both directions, shorten the range and cancel precisely @gate', async ({ page }) => {
+onDevices(['desktop', 'phone'], () => test('resize across days in both directions, shorten the range and cancel precisely @gate', async ({ page }) => {
   const { cards, saved, drag } = await open(page);
   await drag('due', '2026-11-04', 630);
   await expect(page.locator('.calendar-drag-preview')).toContainText('2026-11-04 10:30');

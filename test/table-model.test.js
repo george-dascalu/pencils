@@ -6,6 +6,7 @@ import {
   validTablePreferences,
   tableFields,
 } from "../public/table-model.js";
+import { DEFAULT_SCHEMA } from "../server/model.js";
 test("default outline upgrades old preferences, keeps families in their own group and retains counts",()=>{
   const tasks=[{id:"c",title:"Child",parent:"p",status:"todo"},{id:"p",title:"Parent",status:"todo"},{id:"other",title:"Other child",parent:"p",status:"done"}];
   const prefs=tablePreferences({groups:["status"],sorts:[],filters:[],outline:false},{fields:[]});
@@ -281,3 +282,16 @@ test("Table's tag groups follow the project's tag list, then other tags, as List
   const result = tableResult(cards, prefs({ groups: ["tags"] }), { ...config, tags: [{ name: "design" }, { name: "build" }] });
   assert.deepEqual(result.tasks.map((t) => result.groupPath(t)[0]), ["design", "build", "alpha", "zebra", ""]);
 });
+
+// In-memory query, grouping, sort and hierarchy; each size's time is a diagnostic.
+for (const size of [1000, 10000, 50000]) {
+  test(`the query model returns every one of ${size} tasks once`, (t) => {
+    const tasks = Array.from({ length: size }, (_, i) => ({ id: `t-${i}`, key: `BENCH-${i}`, title: `Task ${i}`, status: i % 3 ? "todo" : "done", type: "task", assignee: `Person ${i % 20}`, estimate: i % 8, due: "2026-10-20", parent: i % 5 ? `t-${i - (i % 5)}` : null }));
+    const query = { match: "all", rules: [{ field: "due", op: "not-empty" }, { field: "title", op: "contains", value: "Task" }] };
+    const start = performance.now();
+    const result = tableResult(tasks, { groups: ["assignee", "status"], sorts: [{ field: "title", dir: 1 }], filters: [], outline: true, query }, DEFAULT_SCHEMA);
+    t.diagnostic(`${size} tasks in ${Math.round(performance.now() - start)} ms, ${result.counts.size} groups`);
+    assert.equal(result.tasks.length, size);
+    assert.equal(new Set(result.tasks.map((task) => task.id)).size, size);
+  });
+}

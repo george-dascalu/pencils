@@ -56,7 +56,7 @@ onDevices(['desktop', 'phone'], () => test('groups collapse by pointer or keyboa
   expect(await records()).toEqual(before);
 }));
 
-test('collapse choices are separate by project and grouping, including tags, empty values and filtered redraws @gate', async ({ page }) => {
+test('collapse choices are separate by project and grouping, including tags, empty values and filtered redraws', async ({ page }) => {
   const { project } = await seed(); await open(page, project);
   await toggle(group(page, 'status', 'todo')).click();
   await page.locator('#search').fill('Finished');

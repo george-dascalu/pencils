@@ -51,11 +51,8 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
   });
 });
 
-for (const [group, value, fields] of [
-  ['status', 'done', { status: 'done' }], ['priority', 'high', { priority: 'high' }],
-  ['tags', 'Home', { tags: ['Home'] }], ['type', 'task', { type: 'task' }],
-  ['assignee', 'Ann', { assignee: 'Ann' }], ['none', '', {}],
-]) test(`inline creation inherits the ${group} row`, async ({ page }) => {
+// test/calendar-create-model.test.js checks the other row fields.
+for (const [group, value, fields] of [['status', 'done', { status: 'done' }], ['none', '', {}]]) test(`inline creation inherits the ${group} row`, async ({ page }) => {
   await open(page, group);
   const target = cell(page, value), title = `Row ${group}`;
   await target.getByRole('button', { name: /Add card/ }).click();

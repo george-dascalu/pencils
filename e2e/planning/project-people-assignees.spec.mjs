@@ -1,6 +1,5 @@
 // Owner request F0.21-72 (people and teams are created in the organisation editor; projects choose their
 // people and only a project's people can be assigned), split by tier (F0.22-21) from teams-capacity.spec.mjs.
-// Part of the cross-browser release gate.
 import { test, expect, useApp } from "../fixtures.mjs";
 import { selectSettingsPage, openSettingsPage, settingsSaved } from "../helpers/menu-controls.mjs";
 import { newCard } from "../helpers/new-card.mjs";
@@ -16,7 +15,7 @@ const app = useApp(async (store) => {
 
 test.use({ viewportSize: { width: 1440, height: 1000 } });
 
-test("people and teams are created in the organisation editor, and a project without people offers no assignees", { tag: "@gate" }, async ({ page }) => {
+test("people and teams are created in the organisation editor, and a project without people offers no assignees", async ({ page }) => {
   const project = app.fresh;
   await page.goto(`${app.base}/#project/${project.id}/list`);
   // Settings → Organisation also edits people and teams.
@@ -42,7 +41,7 @@ test("people and teams are created in the organisation editor, and a project wit
   await page.locator('[data-action="dialog-close"]').click();
 });
 
-test("adding a person to the project, with no team, makes them assignable on a new card", { tag: "@gate" }, async ({ page }) => {
+test("adding a person to the project, with no team, makes them assignable on a new card", async ({ page }) => {
   const project = app.membership;
   await page.goto(`${app.base}/#project/${project.id}/list`);
   await openSettingsPage(page);

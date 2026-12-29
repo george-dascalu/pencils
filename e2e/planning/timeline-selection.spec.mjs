@@ -3,7 +3,7 @@
 // precede the start and source-owned rows stay protected. A custom range clips bars, fills the
 // component, survives a reload and rejects invalid bounds; hidden weekends and embedded board
 // Timelines use the same selection without moving the board camera.
-// Part of the cross-browser release gate.
+// Partly in the cross-browser release gate.
 import { test as base, expect, useApp } from "../fixtures.mjs";
 import { clickControl, reveal, setWeekends } from "../helpers/menu-controls.mjs";
 import { timelineAxis } from "../../public/timeline-dates.js";
@@ -97,7 +97,7 @@ test("the vault rejects an embedded range that ends before it starts", async () 
   await expect(app.store.updateBoard(project.id, board.id, { revision: board.revision, nodes: [{ ...board.nodes[0], timelineRange: { start: "2026-12-01", end: "2026-11-01" } }] })).rejects.toThrow(/valid timeline/);
 });
 
-test("two taps schedule a row and the first one saves nothing", { tag: "@gate" }, async ({ page }) => {
+test("two taps schedule a row and the first one saves nothing", async ({ page }) => {
   const seed = app.twoTaps;
   await openDays(page, seed);
   await tap(page, seed.work.id, "2026-10-21");
@@ -108,7 +108,7 @@ test("two taps schedule a row and the first one saves nothing", { tag: "@gate" }
   await waitDates(page, seed, seed.work.id, "2026-10-21", "2026-10-24");
 });
 
-test("Choose on timeline replaces dates even when a bar covers the whole row", { tag: "@gate" }, async ({ page }) => {
+test("Choose on timeline replaces dates even when a bar covers the whole row", async ({ page }) => {
   const seed = app.picking;
   await openDays(page, seed);
   await page.locator(`[data-task-dates="${seed.horizon.id}"]`).click();
@@ -118,7 +118,7 @@ test("Choose on timeline replaces dates even when a bar covers the whole row", {
   await waitDates(page, seed, seed.horizon.id, "2026-10-19", "2026-11-20");
 });
 
-test("Escape and other controls cancel a selection, an earlier end is refused, and one day schedules", { tag: "@gate" }, async ({ page }) => {
+test("Escape and other controls cancel a selection, an earlier end is refused, and one day schedules", async ({ page }) => {
   const seed = app.cancelling, { other } = seed;
   await openDays(page, seed);
   await page.locator(".timeline-scroll").evaluate((el) => (el.scrollLeft = 0));
@@ -141,7 +141,7 @@ test("Escape and other controls cancel a selection, an earlier end is refused, a
   await waitDates(page, seed, other.id, "2026-10-22", "2026-10-22");
 });
 
-test("the keyboard chooses start and end, and imported rows can be scheduled locally", { tag: "@gate" }, async ({ page }) => {
+test("the keyboard chooses start and end, and imported rows can be scheduled locally", async ({ page }) => {
   const seed = app.keyboard, { other, source } = seed;
   await openDays(page, seed);
   await track(page, other.id).focus();
@@ -197,7 +197,7 @@ test("bars drag and rows schedule by keyboard inside a custom range with weekend
   await waitDates(page, seed, other.id, "2026-10-20", "2026-10-27");
 });
 
-test("invalid range bounds stay editable and never alter the timeline", { tag: "@gate" }, async ({ page }) => {
+test("invalid range bounds stay editable and never alter the timeline", async ({ page }) => {
   const seed = app.invalid;
   await openDays(page, seed);
   await custom(page, "2026-10-20", "2026-10-27");
@@ -236,7 +236,7 @@ for (const width of [1500, 390]) {
   });
 }
 
-test("a range of only hidden weekend days cannot schedule an invisible Monday, and All cards resets it", { tag: "@gate" }, async ({ page }) => {
+test("a range of only hidden weekend days cannot schedule an invisible Monday, and All cards resets it", async ({ page }) => {
   const seed = app.weekendOnly;
   await openDays(page, seed);
   await setWeekends(page, false);

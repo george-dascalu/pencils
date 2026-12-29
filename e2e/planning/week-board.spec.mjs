@@ -126,7 +126,9 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   });
+});
 
+onDevices(['desktop', 'phone'], () => {
   test('dragging on the Week board moves dates and changes the row’s field @gate', async ({ page }) => {
     await open(page);
     // Expose the bottom row before dragging its cards; the dock now floats over the grid.

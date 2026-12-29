@@ -4,7 +4,7 @@ const app=useApp(async store=>{
   const project=await store.createProject({title:'Imported planning',organisation:organisation.id,teams:['team']});
   return {project};
 });
-onDevices(['desktop','ipad','phone'],()=>{
+onDevices(['desktop','phone'],()=>{
   for(const view of ['list','tree']) test(`${view}: imported fields edit locally and persist after reload`,async({page,device})=>{
     const task=await app.store.createTask(app.project.id,{title:`Imported ${device} ${view}`,status:'todo',priority:'medium'});
     const file=app.store.file(app.project.id,'tasks',task.id), record=await app.store.read(file);

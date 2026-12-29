@@ -56,6 +56,7 @@ test('the clicked cell supplies its dates and row while preserving other filters
   assert.deepEqual(weekBoardCellDefaults(s, '2026-11-05', 'daypart', 'afternoon'), { status: 'review', assignee: 'Ann', priority: 'high', tags: ['Home'], start: '2026-11-05', due: '2026-11-05', start_time: '13:00', due_time: '14:00' });
   assert.deepEqual(weekBoardCellDefaults(s, '2026-11-05', 'daypart', ''), { status: 'review', assignee: 'Ann', priority: 'high', tags: ['Home'], start: '2026-11-05', due: '2026-11-05' });
   assert.equal(weekBoardCellDefaults(s, '2026-11-05', 'status', 'todo').status, 'todo');
+  for (const [field, value] of [['type', 'bug'], ['priority', 'low'], ['assignee', 'Bob'], ['assignee', '']]) assert.equal(weekBoardCellDefaults(s, '2026-11-05', field, value)[field], value);
   assert.deepEqual(weekBoardCellDefaults(s, '2026-11-05', 'tags', 'Work').tags, ['Home', 'Work']);
   assert.deepEqual(weekBoardCellDefaults(s, '2026-11-05', 'tags', 'Home').tags, ['Home']);
   assert.deepEqual(weekBoardCellDefaults(s, '2026-11-05', 'tags', '').tags, []);

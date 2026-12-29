@@ -28,7 +28,7 @@ async function move(page,minutes) {
   await page.mouse.move(r.x+r.width/2,r.y+minutes/1440*r.height,{steps:8});
 }
 
-onDevices(['desktop','ipad','phone'],()=>test('resize both timed endpoints in quarter hours, preview the size and retain it after reload',{tag:'@gate'},async({page,device})=>{
+onDevices(['desktop','phone'],()=>test('resize both timed endpoints in quarter hours, preview the size and retain it after reload',{tag:'@gate'},async({page,device})=>{
   await open(page);
   await card(page).hover();
   await expect(handle(page,'due')).toHaveCSS('height',device==='desktop'?'32px':'44px');

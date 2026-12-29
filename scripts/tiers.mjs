@@ -505,7 +505,6 @@ export const TIERS = [
     "e2e/lists/sort-direction.spec.mjs", // reverse sort by choosing it again
     "e2e/lists/sort-options.spec.mjs", // open Sort menu
     "e2e/lists/table-axis-scroll.spec.mjs", // scroll Table on touch
-    "e2e/lists/table-benchmark.spec.mjs", // none (query model scale)
     "e2e/lists/table-bulk-layout.spec.mjs", // open Bulk edit
     "e2e/lists/table-column-drag.spec.mjs", // reorder Table columns
     "e2e/lists/table-description.spec.mjs", // view/edit Table description column

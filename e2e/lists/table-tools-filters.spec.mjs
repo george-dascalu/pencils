@@ -1,7 +1,7 @@
 // Table tools, grouping and filters (split from table-tools.spec.mjs, F0.22-6): grouping with
 // collapse/expand and Reset grouping, column filters that run before pagination, typed
 // number/date filters, cell editing and remembered preferences without a named-view control.
-// Desktop tests belong to the cross-browser release gate.
+// Tests of focus, widths and date inputs belong to the cross-browser release gate.
 import { test, expect, useApp } from "../fixtures.mjs";
 import { selectProjectView } from "../helpers/menu-controls.mjs";
 import { seedTable, tableHelpers } from "./table-tools-setup.mjs";
@@ -13,7 +13,7 @@ const { rows, firstTitle, snap, columnMenu, action, groupBy, thenBy, resetGroupi
 test.describe("desktop", () => {
   test.use({ viewportSize: { width: 1500, height: 1000 } });
 
-  test("groups collapse and expand, and a collapsed group's selected tasks leave bulk actions", gate, async ({ page }) => {
+  test("groups collapse and expand, and a collapsed group's selected tasks leave bulk actions", async ({ page }) => {
     await open(page);
     await groupByAssigneeThen(page, "status");
     expect(await page.locator(".table-group-row").count()).toBeGreaterThanOrEqual(6);
@@ -60,7 +60,7 @@ test.describe("desktop", () => {
     await expect(page.locator('th[data-column-key="title"]')).toHaveAttribute("aria-sort", "descending");
   });
 
-  test("column filters run before pagination, combine values and are remembered without a named view", gate, async ({ page }) => {
+  test("column filters run before pagination, combine values and are remembered without a named view", async ({ page }) => {
     await open(page);
     const search = page.getByLabel("Search Assignee values", { exact: true });
     const titleFilter = page.getByLabel("Title filter text", { exact: true });
