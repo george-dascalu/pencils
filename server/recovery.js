@@ -442,9 +442,9 @@ export function installRecovery(Store) {
       await this.createBackup("automatic before first edit of the day");
       this.pruneDue = true;
     },
-    // Old backups go after the write that made the day's backup has worked (`mutate` in
-    // `store.js`), never before it: that write can be the restore of one of them. The edit must
-    // not fail because an old archive stays.
+    // Old backups go after the write that made the day's backup has worked and is committed
+    // (`mutate` in `store.js`), never before it: that write can be the restore of one of them.
+    // The edit must not fail because an old archive stays.
     async pruneAfterWrite() {
       if (!this.pruneDue) return;
       this.pruneDue = false;
@@ -455,6 +455,9 @@ export function installRecovery(Store) {
       await this.safe(folder);
       for (const id of backupsToPrune(await this.backups())) {
         try {
+          // An archive goes only if the metadata file of its own name still says that it is automatic.
+          const own = await fs.readFile(path.join(folder, `${id}.json`), "utf8").then(JSON.parse).catch(() => null);
+          if (own?.id !== id || !/^automatic/.test(own.reason)) continue;
           // The metadata goes last: a removal that stops half-way is listed, and removed, the next day.
           await fs.rm(path.join(folder, `${id}.zip`), { force: true });
           await fs.rm(path.join(folder, `${id}.files`), { recursive: true, force: true });
@@ -503,7 +506,7 @@ export function installRecovery(Store) {
     async restoreBackup(id) {
       // Outside a transaction, or beside another write's, the restore runs in one of its own.
       if (!this.journal.active || this.journal.foreign(this.journal.active)) return this.mutate(() => this.restoreBackup(id));
-      // No backup goes on the day of a restore: the person may need another one.
+      // No backup goes after a write that is a restore: the person may need another one.
       this.pruneDue = false;
       const directory = await this.backupDirectory(id);
       if (directory) await this.verifyBackup(id);

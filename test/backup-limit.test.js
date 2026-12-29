@@ -48,12 +48,21 @@ test("a new automatic backup removes the files of the old ones, and nothing else
   await fs.writeFile(path.join(folder, "mine.zip"), "zip");
   await fs.writeFile(path.join(folder, "mine.json"), JSON.stringify({ id: "mine", created: new Date(Date.now() - 300 * 86_400_000).toISOString(), reason: "manual" }));
   await fs.writeFile(path.join(folder, "notes.txt"), "not a backup");
+  // A person's archive whose metadata is damaged, and a stray automatic record that names it.
+  await fs.writeFile(path.join(folder, "mine2.zip"), "zip");
+  await fs.writeFile(path.join(folder, "mine2.json"), "{ damaged");
+  await fs.writeFile(path.join(folder, "stray.json"), JSON.stringify({ id: "mine2", created: new Date(Date.now() - 44.2 * 86_400_000).toISOString(), reason: AUTO }));
+  // An archive whose own metadata file names another id, and a stray record that names the archive.
+  await fs.writeFile(path.join(folder, "x1.zip"), "zip");
+  await fs.writeFile(path.join(folder, "x1.json"), JSON.stringify({ id: "y1", created: new Date(Date.now() - 44.3 * 86_400_000).toISOString(), reason: AUTO }));
+  await fs.writeFile(path.join(folder, "z1.json"), JSON.stringify({ id: "x1", created: new Date(Date.now() - 44.4 * 86_400_000).toISOString(), reason: AUTO }));
 
   await store.mutate(() => store.createProject({ title: "First edit of the day" }));
 
-  const left = await fs.readdir(folder), automatic = (await store.backups()).filter((b) => b.reason === AUTO);
+  const left = await fs.readdir(folder), automatic = (await store.backups()).filter((b) => b.reason === AUTO && !["mine2", "x1", "y1"].includes(b.id));
   assert.equal(automatic.length, 11, "7 days and 4 weeks");
-  assert.equal(left.filter((name) => name.endsWith(".zip")).length, 12, "11 automatic archives and the person's own");
+  assert.equal(left.filter((name) => name.endsWith(".zip")).length, 14, "11 automatic archives, the person's two and the misnamed one");
+  assert.ok(left.includes("mine2.zip") && left.includes("x1.zip"), "an archive goes only if the metadata file of its own name says so");
   assert.ok(left.includes("mine.zip") && left.includes("mine.json") && left.includes("notes.txt"));
   assert.equal(left.includes("old-files.files") || left.includes("old-files.json"), false);
   assert.equal(left.includes("b45.zip") || left.includes("b45.json"), false);
@@ -133,4 +142,38 @@ test("one backup that cannot be removed does not keep the older ones", async (t)
   assert.ok(left.includes("b40.json"), "the one that failed is listed, for the next day");
   assert.equal(left.includes("b45.zip") || left.includes("b45.json") || left.includes("b41.zip"), false);
   assert.match(String(errors.mock.calls[0]?.arguments[0]), /Backups: b40 stays/);
+});
+
+test("a first write that fails removes nothing; the next write that works does", async (t) => {
+  const root = await fs.mkdtemp("/tmp/pencils-backup-limit-"), store = new Store(root), folder = path.join(root, ".backups");
+  await store.init();
+  t.after(async () => { store.close(); await fs.rm(root, { recursive: true, force: true }); });
+  await fs.mkdir(folder, { recursive: true });
+  for (let n = 1; n <= 45; n++) {
+    await fs.writeFile(path.join(folder, `b${n}.zip`), "zip");
+    await fs.writeFile(path.join(folder, `b${n}.json`), JSON.stringify({ ...made(n), created: new Date(Date.now() - n * 86_400_000).toISOString() }));
+  }
+  const prune = t.mock.method(store, "pruneBackups");
+  await assert.rejects(store.mutate(() => { throw new Error("refused"); }), /refused/);
+  assert.ok((await fs.readdir(folder)).includes("b45.zip"));
+  assert.equal(prune.mock.callCount(), 0);
+  await store.mutate(() => store.createProject({ title: "The next edit" }));
+  assert.equal((await fs.readdir(folder)).includes("b45.zip"), false);
+  // One removal for each day's backup, not one for each write.
+  await store.mutate(() => store.createProject({ title: "One more edit" }));
+  assert.equal(prune.mock.callCount(), 1);
+});
+
+test("the removal refuses a backups folder that is a link out of the vault", async (t) => {
+  const root = await fs.mkdtemp("/tmp/pencils-backup-limit-"), outside = await fs.mkdtemp("/tmp/pencils-backup-outside-"), store = new Store(root);
+  await store.init();
+  t.after(async () => { store.close(); await fs.rm(root, { recursive: true, force: true }); await fs.rm(outside, { recursive: true, force: true }); });
+  for (let n = 1; n <= 45; n++) {
+    await fs.writeFile(path.join(outside, `b${n}.zip`), "zip");
+    await fs.writeFile(path.join(outside, `b${n}.json`), JSON.stringify({ ...made(n), created: new Date(Date.now() - n * 86_400_000).toISOString() }));
+  }
+  await fs.rm(path.join(root, ".backups"), { recursive: true, force: true });
+  await fs.symlink(outside, path.join(root, ".backups"));
+  await assert.rejects(store.pruneBackups());
+  assert.equal((await fs.readdir(outside)).length, 90);
 });
