@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.24.2 — 2026-12-29
 
 ### Changed
 - **F0.24-2** For the people and agents who change Pencils: one function draws the root of a card tile (`public/card-tile.js`), with the done fade and the card's ID. Kanban's card and Calendar's four tiles use it. A test finds a tile that writes its root or the done class by hand, and lists the modules that build a field box. Nothing changes on the screen.
