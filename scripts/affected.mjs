@@ -8,8 +8,8 @@
 // F0.21-94: given each file's changed lines (`changes`), a shared file reaches only the areas and
 // specs that use the markup its changed rules or lines name, unless they touch the whole app; and
 // WebKit (the ios project) runs only when touch or phone code changes. Without them nothing narrows.
-// F0.23: public/roadmap.js runs only its own spec (OWN), and in a release WebKit runs only the
-// changed specs and the critical tier (runs).
+// public/roadmap.js runs only its own spec (OWN), and in a release WebKit runs only the changed
+// specs and the critical tier (runs).
 // Usage: node scripts/affected.mjs [--run]
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";

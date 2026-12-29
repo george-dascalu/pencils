@@ -150,7 +150,7 @@ test("a spec without a tier runs with the critical ones", () => {
   assert.deepEqual(phases(plan, { tiers: [[], [], []] }), [["e2e/lists/zz-untiered.spec.mjs"]]);
 });
 
-// F0.23: the roadmap list changes with every release, and its words name phones and touch.
+// The roadmap list changes with every release, and its words name phones and touch.
 test("the roadmap list runs only its own spec, in Chromium", () => {
   const entry = "{ id: 'F0.1-1', title: 'Phone and iPad touch targets' },\n";
   const plan = affected(["public/roadmap.js"], { changes: edit(entry, [1]) });
