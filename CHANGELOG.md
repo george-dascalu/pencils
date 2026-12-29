@@ -2,6 +2,11 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Fixed
+- **F0.23-100** Text that a person starts to type is no longer lost when the 30-second check for changes ends at that moment. The check tested a shorter list of reasons to wait after it loaded the project (no focused field, no save in flight). It now makes the same one call as the live updates, and a test finds a second list.
+
 ## 0.23.99 — 2026-12-29
 
 ### Changed
