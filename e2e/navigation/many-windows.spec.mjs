@@ -9,8 +9,8 @@ const app = useApp(async (store) => {
   return { project };
 });
 
-test("eight tabs of the app all load, and the last one gets a change made in the first", async ({ page, context }) => {
-  const url = `${app.base}/#project/${app.project.id}/list`;
+test("eight tabs of the app share one connection, and each gets the changes @gate", async ({ page, context }) => {
+  const url = `${app.base}/#project/${app.project.id}/list`, before = app.store.events.listenerCount("change");
   const pages = [page];
   await page.goto(url);
   for (let i = 0; i < 7; i++) {
@@ -20,11 +20,19 @@ test("eight tabs of the app all load, and the last one gets a change made in the
   }
   const row = (each, title) => each.locator(".task-row").filter({ hasText: title });
   for (const each of pages) await expect(row(each, "A card")).toHaveCount(1);
+  const connections = () => app.store.events.listenerCount("change") - before;
+  await expect.poll(connections).toBe(1);
   await app.store.mutate(() => app.store.createTask(app.project.id, { title: "Made meanwhile" }));
   await expect(row(pages.at(-1), "Made meanwhile")).toHaveCount(1);
   await expect(row(page, "Made meanwhile")).toHaveCount(1);
-  // The first tab held the connection: with it closed, the next tab in line takes over.
-  await page.close();
+  // A tab that is shown takes the connection from its holder, which the browser may have suspended.
+  await pages[3].evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await app.store.mutate(() => app.store.createTask(app.project.id, { title: "Made after a tab took over" }));
+  await expect(row(pages[3], "Made after a tab took over")).toHaveCount(1);
+  await expect(row(page, "Made after a tab took over")).toHaveCount(1);
+  await expect.poll(connections).toBe(1);
+  // With the holder closed, the next tab in line takes over.
+  await pages[3].close();
   await app.store.mutate(() => app.store.createTask(app.project.id, { title: "Made after the first tab closed" }));
   await expect(row(pages.at(-1), "Made after the first tab closed")).toHaveCount(1);
 });

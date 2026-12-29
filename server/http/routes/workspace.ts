@@ -89,11 +89,13 @@ export async function workspaceRoutes(ctx: RequestContext): Promise<unknown> {
       "X-Accel-Buffering": "no",
     });
     // Without a project the stream serves every tab of a browser (F0.23-71): it carries the
-    // changes of the projects this person can open, and the workspace's own.
+    // changes of the projects this person can open, and the workspace's own. The heartbeat keeps
+    // the person's access current.
+    let current = user;
     const opens = async (id: string) => {
       try {
         const p = (await store.read(store.file(id, "project"))).data;
-        return auth.allow(user, p.organisation) && !!sourceAccess(user, p);
+        return auth.allow(current, p.organisation) && !!sourceAccess(current, p);
       } catch {
         return false;
       }
@@ -116,6 +118,7 @@ export async function workspaceRoutes(ctx: RequestContext): Promise<unknown> {
         res.end();
         return;
       }
+      current = active;
       if (subscription) {
         try {
           const p = (await store.read(store.file(subscription, "project")))

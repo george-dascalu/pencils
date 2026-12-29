@@ -563,9 +563,9 @@ export function installFeatures(ctx) {
   }
   function connectEvents(){
     // One connection for every tab (shared-events.js) carries each project's changes: this page
-    // follows its own project's and the workspace's.
+    // follows its own project's and the workspace's, and every project's while it shows none.
     events ||= sharedEvents("/api/events", ({ version, project }) => {
-      if (project && project !== state.project?.id) return;
+      if (project && state.project && project !== state.project.id) return;
       if (version !== lastVersion) {
         lastVersion = version;
         if (version !== state.snapshotVersion) scheduleRefresh();

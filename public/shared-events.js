@@ -3,8 +3,8 @@
 // could not load, and no tab could save. The desktop app allows 20 item windows. The tab that
 // holds the "pencils-events" lock keeps the connection and passes each message to the others; the
 // next tab in line takes over when the holder closes. deliver gets { version, project }.
-// shortcut: a hidden holder that the browser suspends (iPhone, iPad) leaves the other tabs to the
-// 30-second check; take the lock with `steal` when a tab is shown if that delay matters.
+const NAME = "pencils-events";
+
 export function sharedEvents(url, deliver) {
   const listen = (onData) => {
     const source = new EventSource(url);
@@ -15,12 +15,38 @@ export function sharedEvents(url, deliver) {
     const own = listen(deliver);
     return { close: () => own.close() };
   }
-  const channel = new BroadcastChannel("pencils-events"), waiting = new AbortController();
-  let source = null, release = () => {};
+  const channel = new BroadcastChannel(NAME);
+  let source = null, release = null, waiting = false, closed = false;
   channel.onmessage = (event) => deliver(event.data);
-  navigator.locks.request("pencils-events", { signal: waiting.signal }, () => new Promise((resolve) => {
-    release = resolve;
-    source = listen((data) => { deliver(data); channel.postMessage(data); });
-  })).catch(() => {});
-  return { close() { waiting.abort(); source?.close(); release(); channel.close(); } };
+  const drop = () => {
+    source?.close();
+    source = null;
+    release?.();
+  };
+  const take = (steal) => {
+    if (closed || (waiting && !steal)) return;
+    if (!steal) waiting = true;
+    navigator.locks.request(NAME, steal ? { steal: true } : {}, () => {
+      if (!steal) waiting = false;
+      if (closed) return null;
+      return new Promise((resolve) => {
+        release = resolve;
+        source = listen((data) => { deliver(data); channel.postMessage(data); });
+      });
+      // Another tab took the connection: wait in line again.
+    }).catch(() => { drop(); take(false); });
+  };
+  // A tab that is shown takes the connection: the browser can suspend a hidden holder (iPhone,
+  // iPad), which then passes nothing on.
+  const shown = () => { if (!document.hidden && !source) take(true); };
+  document.addEventListener("visibilitychange", shown);
+  take(false);
+  return {
+    close() {
+      closed = true;
+      document.removeEventListener("visibilitychange", shown);
+      drop();
+      channel.close();
+    },
+  };
 }
