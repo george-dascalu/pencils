@@ -98,6 +98,78 @@ test("the second pane shows the links that Link mentions made in its document, a
   await expect(pane.locator("[data-pane-save-problem]")).toBeHidden();
 });
 
+// Holds each save of a document until the test lets it go, in the order of the requests.
+async function holdSaves(page, doc) {
+  const saves = { held: [], open: false, go: (index) => saves.held[index](), all: () => { saves.open = true; saves.held.forEach((go) => go()); } };
+  await page.route(`**/api/projects/${app.project.id}/documents/${doc.id}`, async (route) => {
+    if (route.request().method() === "PATCH" && !saves.open) await new Promise((go) => saves.held.push(go));
+    await route.continue();
+  });
+  return saves;
+}
+const answered = (page, doc) => page.waitForResponse((response) => response.request().method() === "PATCH" && response.url().endsWith(doc.id));
+const nothingWaits = (page) => expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("pencils:pending:") && !key.endsWith(":lease")).every((key) => localStorage[key] === "[]"))).toBe(true);
+
+test("text typed and taken back while a save of Properties was in flight does not stay in the file", async ({ page }) => {
+  const doc = await app.store.createDocument(app.project.id, { title: "Plan with a slow save", body: "Original" });
+  await page.goto(address(doc));
+  await expect(text(page)).toContainText("Original");
+  const saves = await holdSaves(page, doc);
+  await documentBarAction(page, "Properties");
+  const tags = page.locator(".document-panel .document-properties").getByRole("textbox", { name: "Tags", exact: true });
+  await tags.fill("plans");
+  await tags.press("Tab");
+  await expect.poll(() => saves.held.length, "the save of Properties is in flight").toBe(1);
+  await page.keyboard.press("Escape");
+  await text(page).click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type("!");
+  await expect.poll(() => saves.held.length, "the save of the text is in flight").toBe(2);
+  // The answer gives the page the file's record, with the text from before the "!".
+  const properties = answered(page, doc);
+  saves.go(0);
+  await properties;
+  await expect.poll(async () => (await saved(doc.id)).tags).toEqual(["plans"]);
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await page.keyboard.press("Backspace");
+  await expect(text(page)).not.toContainText("!");
+  saves.all();
+  await nothingWaits(page);
+  expect((await saved(doc.id)).body).toBe("Original");
+  await expect(page.locator("[data-document-save-problem]")).toBeHidden();
+});
+
+test("Link mentions keeps text typed in the second pane while its save was in flight", async ({ page }) => {
+  const make = (title, body) => app.store.createDocument(app.project.id, { title, body });
+  const notes = await make("Notes typed in", "We read the slow brief twice."), brief = await make("Slow brief", "Goals.");
+  for (const doc of [notes, brief]) {
+    await page.goto(address(doc));
+    await expect(text(page)).toContainText(doc.body);
+  }
+  await page.locator('#document-form [data-document-action="tools"]').click();
+  await page.getByRole("dialog", { name: "Document tools" }).getByRole("button", { name: "Split side by side", exact: true }).click();
+  const pane = page.getByRole("region", { name: "Second document" }), content = pane.locator(".cm-content");
+  await expect(content).toContainText("We read the slow brief twice.");
+  const saves = await holdSaves(page, notes);
+  await documentTool(page, "Backlinks and mentions");
+  await page.getByRole("button", { name: "Link mentions in Notes typed in", exact: true }).click();
+  await expect.poll(() => saves.held.length, "the save of the links is in flight").toBe(1);
+  await content.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type(" TYPED");
+  await expect.poll(() => saves.held.length, "the save of the typed text is in flight").toBe(2);
+  const links = answered(page, notes);
+  saves.go(0);
+  await links;
+  await expect.poll(async () => (await saved(notes.id)).body).toContain("[[");
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await expect(content, "the pane is not drawn again over the typed text").toContainText("TYPED");
+  saves.all();
+  // The typed text met the links: it stays on screen and goes to review.
+  await expect(pane.locator("[data-pane-save-problem]")).toContainText("This document changed elsewhere.");
+  await expect(content).toContainText("TYPED");
+});
+
 // Table documents: each page has its own spreadsheet engine, and a save sends the whole workbook.
 const table = (title) => app.store.mutate(() => app.store.createDocument(app.project.id, { title, document_type: "table", body: "" }));
 const ready = (host) => expect(host.locator(".document-sheet")).toHaveAttribute("data-ready", "true");

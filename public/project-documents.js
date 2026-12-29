@@ -333,7 +333,9 @@ export function projectDocuments(ctx) {
     const changes = { [key]: key === "title" ? form.elements.title.value.trim() || "Untitled document" : form.elements.body.value };
     const before = seen;
     if (key === "body") seen = changes.body;
-    if (base[key] === changes[key]) return;
+    // While a save waits, also an edit back to the record's value goes to the queue: the queue can hold
+    // other text than the record (a save of Move or Properties gave the page the file's record).
+    if (base[key] === changes[key] && !sync.entries.has(endpoint(project, current.id))) return;
     current = { ...base, ...changes };
     if (state.project?.id === project)
       state.documents = all().map(d => d.id === current.id ? current : d);
@@ -995,7 +997,7 @@ export function projectDocuments(ctx) {
       onChange(body) {
         const base = all().find(d => d.id === split.id), before = shown;
         shown = body;
-        if (!base || base.body === body || state.project?.id !== pid) return;
+        if (!base || state.project?.id !== pid || (base.body === body && !sync.entries.has(url))) return;
         state.documents = all().map(d => d.id === base.id ? { ...base, body } : d);
         void sync.enqueue(endpoint(pid, base.id), base, { body }, {delay:250, shown: { body: before }});
       },
@@ -1413,7 +1415,8 @@ export function projectDocuments(ctx) {
           if (state.project?.id === pid) {
             state.documents = all().map(d => d.id === id ? record : d);
             // The second pane shows the links at once: its old text would send the next key to review.
-            if (splitState()?.id === id) showPane();
+            // Not while a save of that pane waits: its text stays, and the queue joins or asks.
+            if (splitState()?.id === id && !sync.entries.has(url)) showPane();
           }
           closePanel(true);
           toast(`Linked the mentions in ${record.title}.`);

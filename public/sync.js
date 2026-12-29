@@ -307,11 +307,14 @@ export class SaveQueue {
     delete entry.packedBoard; delete entry.changes; delete entry.originals;
   }
   async perform(entry) {
+    // A draft that the user discards while a request is in flight: the queue can hold a newer entry for this URL.
+    const gone = () => this.entries.get(entry.url) !== entry;
     if (entry.packedBoard) {
       try {
         const remote = compact(await this.api(entry.url), entry.url);
+        if (gone()) return;
         if (entry.packedBoard) this.hydrate(entry, remote);
-      } catch (error) { entry.error = error.message; entry.running = false; this.persist(); return; }
+      } catch (error) { if (gone()) return; entry.error = error.message; entry.running = false; this.persist(); return; }
     }
     const isBoard = entry.url.includes("/boards/");
     if (entry.old) {
@@ -348,8 +351,6 @@ export class SaveQueue {
       sent: clone(entry.local),
       base: entry.base,
     };
-    // A draft that the user discards while its request is in flight: the queue can hold a newer entry for this URL.
-    const gone = () => this.entries.get(entry.url) !== entry;
     try {
       let result = await this.api(entry.url, {
         method: "PATCH",

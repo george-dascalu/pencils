@@ -12,10 +12,11 @@ export function blankTable(id, name = 'Untitled table') {
 // a merge, or a save of Move or Properties, gives the page the file's record and does not draw the grid again.
 export function tableEdit(record, table, seen) {
   // A refresh gives the page a record with no workbook. No revision is equal to this one, so the queue
-  // reads the file and joins the edit with the file's workbook.
+  // reads the file and joins the edit with the file's workbook. A save that waits (a rename) keeps its
+  // own base: `shown` then makes the queue join the edit when that save's answer comes, or ask.
   const base = record.table ? record : { ...record, table: seen, revision: 'no workbook' };
   // The usual edit has no merge: a merge of a large workbook takes a part of a second.
-  const same = base.table === seen || JSON.stringify(base.table) === JSON.stringify(seen);
+  const same = record.table && (record.table === seen || JSON.stringify(record.table) === JSON.stringify(seen));
   return [base, { table }, same ? {} : { shown: { table: seen } }];
 }
 export function checkTable(input, id) {

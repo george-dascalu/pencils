@@ -415,6 +415,8 @@ test("a discarded draft is not sent again when the server refuses its save in fl
 const sheet=(...cells)=>{const table=blankTable('d'),data=table.workbook.sheets['sheet-1'].cellData;for(const [row,column,v] of cells)(data[row]||={})[column]={v,t:1};return table;};
 const cellValues=table=>Object.entries(table.workbook.sheets['sheet-1'].cellData).flatMap(([row,cells])=>Object.entries(cells).map(([column,cell])=>`${row}.${column}=${cell.v}`));
 const tableRecord={id:'d',title:'Table',document_type:'table',revision:'base'};
+// The server keeps a workbook that a request does not name.
+const keepsWorkbook=(queue,remote,requests=[])=>{queue.api=async(_url,request)=>{if(!request)return structuredClone(remote.now);requests.push(request.body);if(request.body.revision!==remote.now.revision)throw Object.assign(Error('Conflict'),{status:409});remote.now={...remote.now,...request.body,revision:`r${requests.length}`};return structuredClone(remote.now);};return requests;};
 test("a grid's edit joins a cell that the page's record got from another writer",async t=>{
   // A save of Move or Properties gave the page the file's record, and the grid still shows the old workbook.
   const {queue}=setup(t),remote={now:{...tableRecord,table:sheet([0,0,'Theirs']),revision:'theirs'}},requests=refuseOld(queue,remote);
@@ -442,3 +444,29 @@ test("a grid's edit of the workbook that the page's record holds is sent as it i
   const record={...tableRecord,table:sheet([0,0,'Saved'])},edit=sheet([0,0,'Saved'],[1,1,'Mine']);
   for(const seen of [record.table,sheet([0,0,'Saved'])])assert.deepEqual(tableEdit(record,edit,seen),[record,{table:edit},{}]);
 });
+test("a packed board draft that is discarded while the queue reads its board is not sent",async t=>{
+  const {queue,storage}=setup(t),boardURL='/api/projects/p/boards/b';
+  const node={id:'a',type:'note',x:0,y:0,w:100,h:100,text:'Original'},old={id:'b',revision:'base',nodes:[node],edges:[]},local={...old,nodes:[{...node,text:'Edited'}]};
+  queue.entries.set(boardURL,{url:boardURL,base:old,local,generation:1});queue.persist();
+  const packed=JSON.parse(storage.getItem(queue.key()))[0];assert.equal(packed.packedBoard,true);queue.entries.set(boardURL,packed);
+  const requests=[];let release;const held=new Promise(resolve=>{release=resolve;});
+  queue.api=async(_url,request)=>{if(!request){await held;return structuredClone(old);}requests.push(request.body);return {...old,revision:'saved'};};
+  const sent=queue.run(packed);queue.discard(boardURL);release();await sent;
+  assert.deepEqual([requests.length,queue.entries.size],[0,0]);
+});
+test("a grid's edit of a record with no workbook, while a rename waits, goes to review",async t=>{
+  // The entry of the rename holds the newest revision and no workbook, so the queue cannot join the edit.
+  const {queue}=setup(t),remote={now:{...tableRecord,table:sheet([0,0,'Theirs']),revision:'theirs'}},requests=keepsWorkbook(queue,remote),{table:_,...record}=remote.now;
+  const online=queue.api;queue.api=async()=>{throw new Error('Offline');};
+  await queue.enqueue(url,record,{title:'Renamed'});
+  queue.api=online;await queue.enqueue(url,...tableEdit({...record,title:'Renamed'},sheet([1,1,'Mine']),sheet()));
+  assert.deepEqual([cellValues(remote.now.table),requests.length],[['0.0=Theirs'],0]);
+  assert.deepEqual(queue.entries.get(url)?.conflict?.conflicts.map(conflict=>conflict.path),['table']);
+});
+test("a grid's edit of a record with no workbook, while a rename is in flight, is joined with the file's workbook",async t=>{
+  const {queue}=setup(t),remote={now:{...tableRecord,table:sheet([0,0,'Theirs']),revision:'theirs'}},requests=keepsWorkbook(queue,remote),release=slowAnswer(queue,requests),{table:_,...record}=remote.now;
+  const first=queue.enqueue(url,record,{title:'Renamed'}),second=queue.enqueue(url,...tableEdit({...record,title:'Renamed'},sheet([1,1,'Mine']),sheet()));
+  release();await first;await second;
+  assert.deepEqual([cellValues(remote.now.table),remote.now.title,queue.entries.size],[['0.0=Theirs','1.1=Mine'],'Renamed',0]);
+});
+
