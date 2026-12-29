@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { affected, phases, runs, specFiles } from "../scripts/affected.mjs";
+import { affected, phases, playwrightArgs, runs, specFiles, webkitOn } from "../scripts/affected.mjs";
 import { projectRoot } from "../scripts/deploy.mjs";
 import { TIERS } from "../scripts/tiers.mjs";
 
@@ -178,4 +178,28 @@ test("in a release WebKit runs the changed specs and the critical tier; the batc
   assert.deepEqual(ios.projects, ["ios"]);
   const ui = specFiles(projectRoot, "e2e/ui");
   assert.ok(ios.files.length && ios.files.length < ui.length && ios.files.every((spec) => TIERS[0].includes(spec) && ui.includes(spec)), ios.files.join(" "));
+});
+
+test("IOS=1 turns WebKit on, IOS=0 turns it off, and without it touch code decides", () => {
+  assert.equal(webkitOn({ touch: true }, {}), true);
+  assert.equal(webkitOn({ touch: false }, {}), false);
+  assert.equal(webkitOn({ touch: false }, { IOS: "1" }), true);
+  assert.equal(webkitOn({ touch: true }, { IOS: "0" }), false);
+});
+
+test("a WebKit-only run passes when its specs hold no phone or iPad test", () => {
+  assert.deepEqual(playwrightArgs({ projects: ["ios"], files: ["e2e/lists/a.spec.mjs"] }), ["playwright", "test", "--max-failures=1", "--pass-with-no-tests", "--project=ios", "e2e/lists/a.spec.mjs"]);
+  assert.deepEqual(playwrightArgs({ projects: ["chromium", "ios"], files: ["e2e/ui"] }), ["playwright", "test", "--max-failures=1", "--project=chromium", "--project=ios", "e2e/ui"]);
+});
+
+test("a changed spec outside the critical tier still runs in WebKit, once in each engine", () => {
+  const spec = "e2e/lists/zz-changed.spec.mjs", tiers = [[], [spec], []];
+  assert.deepEqual(runs({ all: false, paths: [spec], specs: [spec] }, { webkit: true, tiers }), [{ projects: ["chromium", "ios"], files: [spec] }]);
+  // A changed e2e/ui spec runs with its folder in Chromium, and joins the folder's critical specs in WebKit.
+  const ui = [...TIERS[1], ...TIERS[2]].find((file) => file.startsWith("e2e/ui/"));
+  const [chromium, ios, ...more] = runs({ all: false, paths: [ui], specs: [ui] }, { webkit: true });
+  assert.deepEqual(chromium, { projects: ["chromium"], files: ["e2e/ui"] });
+  assert.deepEqual(ios.projects, ["ios"]);
+  assert.equal(ios.files.filter((file) => file === ui).length, 1, ios.files.join(" "));
+  assert.deepEqual(more, []);
 });

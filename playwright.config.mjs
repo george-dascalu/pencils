@@ -52,8 +52,9 @@ export default defineConfig({
       { name: "docker", use: chromium, testMatch: "**/offline.spec.mjs" },
       { name: "audit", use: chromium, grep: /@audit/ },
     ]),
-    // Phone and iPad tests run in WebKit too, the engine of iPhones and iPads; the release runs the
-    // affected ones (IOS=0 skips them on a host without WebKit).
+    // Phone and iPad tests run in WebKit too, the engine of iPhones and iPads; a release runs those of
+    // the changed specs and the critical tier (IOS=0 skips them on a host without WebKit), and the
+    // batch check runs them all.
     // Every phone and iPad test (onDevices tags them @touch), besides scale tests and audits.
     { name: "ios", use: { ...webkit, touchEngine: "webkit" }, grep: /@touch/, grepInvert: /@heavy|@audit/ },
     // The gate takes desktop presets only: touch presets would run in Chromium again (fixtures.mjs),

@@ -311,10 +311,6 @@ export function gitChanges(root = projectRoot, tree = root) {
 
 export const describe = (plan) => `${plan.all ? "every test" : plan.paths.length ? plan.paths.join(" ") : "none needed"}${plan.heavy && (plan.all || plan.paths.length) ? " and @heavy" : ""}${plan.all || plan.paths.length ? (plan.touch ? ", WebKit for the changed and critical specs" : ", Chromium only") : ""}`;
 
-// Runs the chosen tests in Chromium, and when touch code changed (IOS=1 always, IOS=0 never) the
-// phone and iPad tests of the changed and critical specs in WebKit too (the ios project); in phases
-// that stop at the first failure. A WebKit-only run may list specs with no phone or iPad test.
-// Resolves without running when none are needed.
 // A release's Playwright runs: each phase in Chromium. With WebKit, the phone and iPad tests of the
 // changed specs and of the critical tier run in it too (a spec without a tier counts as critical);
 // the batch check runs every one of them in WebKit.
@@ -329,12 +325,20 @@ export function runs(plan, { webkit = false, root = projectRoot, tiers = TIERS }
   }
   return out;
 }
+// WebKit joins when touch code changed: IOS=1 always, IOS=0 never.
+export const webkitOn = (plan, env = process.env) => env.IOS === "1" || (env.IOS !== "0" && Boolean(plan.touch));
+// One run's Playwright arguments. A WebKit-only run may list specs with no phone or iPad test,
+// which Playwright otherwise reports as a failure.
+export const playwrightArgs = ({ projects, files }) => ["playwright", "test", "--max-failures=1", ...(projects.includes("chromium") ? [] : ["--pass-with-no-tests"]), ...projects.map((name) => `--project=${name}`), ...files];
+
+// Runs the chosen tests in Chromium, and when touch code changed the phone and iPad tests of the
+// changed and critical specs in WebKit too (the ios project); in phases that stop at the first
+// failure. Resolves without running when none are needed.
 export async function runAffected(plan, { log, cwd = projectRoot } = {}) {
   if (!plan.all && !plan.paths.length) return "";
-  const webkit = process.env.IOS === "1" || (process.env.IOS !== "0" && plan.touch);
   let output = "";
-  for (const { projects, files } of runs(plan, { webkit, root: cwd }))
-    output += await command("npx", ["playwright", "test", "--max-failures=1", ...(projects.includes("chromium") ? [] : ["--pass-with-no-tests"]), ...projects.map((name) => `--project=${name}`), ...files], { cwd, log, env: { ...process.env, HEAVY: plan.heavy ? "1" : "0" } });
+  for (const run of runs(plan, { webkit: webkitOn(plan), root: cwd }))
+    output += await command("npx", playwrightArgs(run), { cwd, log, env: { ...process.env, HEAVY: plan.heavy ? "1" : "0" } });
   return output;
 }
 
