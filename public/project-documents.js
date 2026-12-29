@@ -196,8 +196,8 @@ export function projectDocuments(ctx) {
       catch (error) { toast(error.message, true); submit.disabled = false; }
     });
   }
-  // Names a document; new documents open with this panel.
-  function renamePanel(button, doc = current) {
+  // Names a document; new documents open with this panel, and naming one puts the caret in its text.
+  function renamePanel(button, doc = current, created = false) {
     const box = showPanel(button, "Rename document", `<form><label class="field">Document name<input name="title" required maxlength="300" value="${esc(doc.title)}" autocomplete="off"></label><div class="document-panel-actions"><button type="submit" class="button primary">Rename</button></div></form>`);
     if (!box) return;
     const field = box.querySelector("input");
@@ -211,7 +211,8 @@ export function projectDocuments(ctx) {
       }
       form.elements.title.value = title;
       form.elements.title.dispatchEvent(new Event("input", { bubbles: true }));
-      closePanel(true);
+      closePanel(!(created && editor?.jump));
+      if (created) editor?.jump?.(Infinity);
     });
   }
   // New → From template: pick a document from a "Templates" folder, answer its {{prompt:…}}
@@ -1244,10 +1245,11 @@ export function projectDocuments(ctx) {
     state.documents = [...all(), record];
     state.documentSearch = "";
     if (caret !== undefined) pendingCaret = { id: record.id, at: caret ?? body.length };
-    if (state.view === "documents" && document.querySelector(".documents-workspace")) {
-      open(record.id);
-      if (caret === undefined) renamePanel(form.querySelector('[data-document-action="tools"]'));
-    } else {
+    if (caret === undefined) {
+      openDocument(record.id);
+      if (state.view === "documents") renamePanel(form.querySelector('[data-document-action="tools"]'), current, true);
+    } else if (state.view === "documents" && document.querySelector(".documents-workspace")) open(record.id);
+    else {
       storage.set(listKey(), record.id);
       state.selectedDocument = record.id;
     }

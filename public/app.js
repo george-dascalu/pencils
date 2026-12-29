@@ -2292,13 +2292,9 @@ document.addEventListener("click", async (event) => {
         closeDialog();
         break;
       case "document-new":
-      case "document-table": {
-        const record = await features.createDocument(action === "document-table" ? "Untitled table" : undefined, { type: action === "document-table" ? "table" : "markdown" });
-        if (record) {
-          await features.openDocument(record.id);
-        }
+      case "document-table":
+        await features.createDocument(action === "document-table" ? "Untitled table" : undefined, { type: action === "document-table" ? "table" : "markdown" });
         break;
-      }
       // The account's personal space (made on first use), and Today's note or a new document in it.
       // One at a time, so a double click doesn't make two notes for the day.
       case "personal-open":
@@ -2308,10 +2304,7 @@ document.addEventListener("click", async (event) => {
           const { project } = await api("/personal", { method: "POST", body: {} });
           if (state.project?.id !== project.id && !(await openProject(project.id))) return;
           if (action === "today") await features.today();
-          if (action === "personal-document") {
-            const record = await features.createDocument();
-            if (record) await features.openDocument(record.id);
-          }
+          if (action === "personal-document") await features.createDocument();
         })().finally(() => { personalOpening = null; });
         await personalOpening;
         break;

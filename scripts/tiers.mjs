@@ -117,6 +117,7 @@ export const TIERS = [
     "e2e/documents/document-tabs-topbar.spec.mjs", // switch between open documents
     "e2e/documents/document-tools.spec.mjs", // use Document tools menu and view modes
     "e2e/documents/list-panel.spec.mjs", // open the document and board list panel
+    "e2e/documents/new-document-name.spec.mjs", // name a new document and type in it
     "e2e/documents/personal-space.spec.mjs", // use Today note in personal space
     "e2e/documents/project-documents.spec.mjs", // open, edit, save, delete documents
     "e2e/documents/rich-toolbar.spec.mjs", // format text in descriptions, comments, documents
