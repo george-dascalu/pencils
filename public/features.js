@@ -588,11 +588,13 @@ export function installFeatures(ctx) {
       if (!refused && !waits && !closed && !state.sessionOver) return;
       const now = await api("/session", { live: true });
       if (now.user?.username === state.session.user.username) {
-        // The same person is signed in (again, perhaps in another tab): the edits that waited for it
-        // go, and the live events come back (if a new connection did not come meanwhile).
+        // The same person is signed in (again, perhaps in another tab). First the page stops its
+        // wait, because a page that waits sends nothing (`request` in app.js). Then the edits that
+        // waited go, and the live events come back (if a new connection did not come meanwhile).
+        waitsForSignIn(false);
         if (waits) sync.signedIn();
         if (events?.readyState === 2) { events = null; connectEvents(); }
-        return waitsForSignIn(false);
+        return;
       }
       // Another person, or nobody: a new start, which sends none of this person's edits.
     }

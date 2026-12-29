@@ -486,12 +486,20 @@ async function api(url, options = {}) {
 }
 // The sign-in page is on the screen, or comes with the start that follows (signInPage in features.js).
 const signedOut = () => !!state.session?.required && !state.session.user;
+// The header's warning follows the connection at once, also after a request that draws nothing.
+function reachable(online) {
+  if (state.online === online) return;
+  state.online = online;
+  updateSaveState();
+}
 async function request(url, options) {
   let response, copy;
   const method = options.method || "GET";
   // Then the page asks only about the session: after a sign-out without a connection, the server
-  // accepts this browser's cookie until it hears of the sign-out.
-  if (signedOut() && url !== "/session") throw Object.assign(new Error("Sign in to continue."), { status: 401 });
+  // accepts this browser's cookie until it hears of the sign-out. The same holds while the page
+  // waits for the sign-in page (waitsForSignIn in features.js), for every part with a check of its
+  // own (a board asks who is here every 0.8 seconds).
+  if ((signedOut() || state.sessionOver) && url !== "/session") throw Object.assign(new Error("Sign in to continue."), { status: 401 });
   if (method === "GET" && /^\/projects\/[\w-]+(?:\/delta\?since=\d+)?$/.test(url)) {
     const active = ["board", "drawing"].includes(state.view) && url.split("/")[2].split("?")[0] === state.project?.id ? state.selectedBoard : "";
     url += `${url.includes("?") ? "&" : "?"}boards=summary${active ? `&board=${encodeURIComponent(active)}` : ""}`;
@@ -518,13 +526,13 @@ async function request(url, options) {
     });
     copy = response.headers.get("X-Pencils-Copy");
   } catch {
-    state.online = false;
+    reachable(false);
     recordFailure({ kind: "request", method, url: `/api${url.split("?")[0]}`, status: 0, message: "No answer from the server." });
     throw new Error(
       "Cannot reach the local server. Keep it running and stay connected to its network.",
     );
   }
-  state.online = !copy;
+  reachable(!copy);
   if (copy) {
     offlineCopy.add(url, copy);
     updateSaveState();
@@ -3015,10 +3023,7 @@ setInterval(async () => {
   // A page that holds its redraws back (the caret in a field) loads nothing below, so it asks here:
   // it must not stay on old data without a word. A hidden tab asks only after it said that its session
   // ended, and a copy asks in leaveCopy.
-  const online = state.online;
   await features.sessionEnded(features.refreshBlocked() && !document.hidden && !offlineCopy.active).catch(() => {});
-  // That question can find a server that was away: the header's warning then goes at once.
-  if (state.online !== online) updateSaveState();
   if (
     !state.session ||
     pollBusy ||

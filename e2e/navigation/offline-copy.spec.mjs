@@ -892,6 +892,19 @@ test("a tab that waited for the sign-in page stops its warning when the person i
   await expect(page.locator("#login-form")).toHaveCount(0);
 });
 
+test("an edit of a tab that waited for the sign-in page goes at the check that finds the person signed in again", async ({ page, context }) => {
+  const card = await app.store.createTask(app.project.id, { title: "Before the restart" });
+  await editRefused(page, card);
+  // Text in another field holds the way to the sign-in page.
+  await row(page).locator('[data-row-field="title"]').evaluate((el) => { el.value = "Typed, not saved"; });
+  await page.clock.fastForward(31_000);
+  await expect(page.locator(".toast.error", { hasText: "Your session ended" })).toBeVisible();
+  await signInElsewhere(context);
+  await page.clock.fastForward(31_000);
+  await expect.poll(() => titleOf(card.id)).toBe("Edited after the restart");
+  await expect(page.locator(".toast.error", { hasText: "Your session ended" })).toHaveCount(0);
+});
+
 test("a copy that waited for the sign-in page stops its warning when the person is signed in again", async ({ page, context }) => {
   const card = await app.store.createTask(app.project.id, { title: "On the copy" });
   await open(page);
@@ -935,11 +948,18 @@ onDevices(["phone"], () => {
   });
 });
 
+// Search loads two lists when it opens: the server must not stop under them.
+async function openSearch(page) {
+  const loaded = Promise.all(["/api/bookmarks", "/api/search-items"].map((path) => page.waitForResponse((response) => new URL(response.url()).pathname === path)));
+  await page.keyboard.press("Control+k");
+  await expect(page.locator("dialog.search-dialog")).toBeVisible();
+  await loaded;
+}
+
 onDevices(["desktop", "phone"], () => {
   test("with Search open, the message that the session ended is above it", gate, async ({ page }) => {
     await liveWithClock(page);
-    await page.keyboard.press("Control+k");
-    await expect(page.locator("dialog.search-dialog")).toBeVisible();
+    await openSearch(page);
     await restartServer();
     await page.clock.fastForward(31_000);
     const note = page.locator(".toast.error", { hasText: "Your session ended" });
@@ -961,8 +981,7 @@ onDevices(["desktop", "phone"], () => {
 
 test("a message above Search goes back to the page when the person is signed in again", async ({ page, context }) => {
   await liveWithClock(page);
-  await page.keyboard.press("Control+k");
-  await expect(page.locator("dialog.search-dialog")).toBeVisible();
+  await openSearch(page);
   await restartServer();
   await page.clock.fastForward(31_000);
   const note = page.locator(".toast.error", { hasText: "Your session ended" });
@@ -991,26 +1010,26 @@ test("a copy that waits after a sign-out elsewhere loads nothing when the server
   await server.stop();
   await page.clock.install();
   await page.reload();
+  // Text in a field without the caret: it holds the way to the sign-in page, but not the copy.
   const field = page.locator(`[data-task-order-row="${card.id}"] [data-row-field="title"]`);
-  await field.fill("Typed on the copy");
+  await field.evaluate((el) => { el.value = "Typed on the copy"; });
   await signOutUnheardElsewhere(context);
   const note = page.locator(".toast.error", { hasText: "Your session ended" });
   await expect(note).toBeVisible();
   await server.restart();
   server.asked.length = 0;
-  // The server still takes the cookie: the copy must not take that for a session.
+  // The server still takes the cookie: the copy must not take that for a session, nor load with it.
   await page.clock.fastForward(6_000);
   await page.evaluate(() => fetch("/api/health").then((answer) => answer.ok));
   await expect(note).toBeVisible();
+  expect(server.asked.filter((asked) => asked.startsWith("GET /api/projects"))).toEqual([]);
   // The tab that signed out is gone, so this tab tells the server.
   await page.clock.fastForward(6_000);
   await expect.poll(() => signedIn(cookie)).toBe(false);
-  // The text is given up: the sign-in page comes, and the page loaded nothing of the project.
-  await field.fill("Held on the copy");
-  await page.evaluate(() => document.activeElement.blur());
+  // The text is given up: the sign-in page comes.
+  await field.evaluate((el) => { el.value = el.defaultValue; });
   await page.clock.fastForward(6_000);
   await expect(page.locator("#login-form")).toBeVisible();
-  expect(server.asked.filter((asked) => asked.startsWith("GET /api/projects"))).toEqual([]);
 });
 
 test("a tab that waits after a sign-out elsewhere loads nothing more, and tells the server of the sign-out", async ({ page, context }) => {
@@ -1032,6 +1051,40 @@ test("a tab that waits after a sign-out elsewhere loads nothing more, and tells 
   expect(server.asked.filter((asked) => asked.startsWith("GET /api/projects"))).toEqual([]);
   await expect.poll(() => signedIn(cookie)).toBe(false);
   await expect(field).toHaveValue("Typed, not saved");
+});
+
+async function boardWithClock(page) {
+  const board = (await app.store.snapshot(app.project.id)).boards[0];
+  await open(page, `#project/${app.project.id}/board/${board.id}`);
+  await page.clock.install();
+  await page.reload();
+  await page.locator("#canvas").waitFor();
+}
+
+test("a board that waits after a sign-out elsewhere asks the server only to end the session", async ({ page, context }) => {
+  await boardWithClock(page);
+  // A selected tool holds the page.
+  await page.locator('.board-tools [data-tool="sticky"]').click();
+  await server.stop();
+  await signOutUnheardElsewhere(context);
+  await expect(page.locator(".toast.error", { hasText: "Your session ended" })).toBeVisible();
+  await server.restart();
+  server.asked.length = 0;
+  // The board asks who is here every 0.8 seconds, and the server still takes the cookie.
+  await page.clock.fastForward(12_000);
+  await expect.poll(() => requests("DELETE /api/session")).toBe(1);
+  await page.evaluate(() => fetch("/api/health").then((answer) => answer.ok));
+  expect(server.asked.filter((asked) => !["DELETE /api/session", "GET /api/health"].includes(asked))).toEqual([]);
+});
+
+test("on a board, the top bar says at once that the server is away and that it is back", async ({ page }) => {
+  await boardWithClock(page);
+  await server.stop();
+  await page.clock.fastForward(1_000);
+  await expect(page.locator("#save-warning-title")).toHaveText("Server unavailable");
+  await server.restart();
+  await page.clock.fastForward(1_000);
+  await expect(page.locator("#save-warning-toggle")).toBeHidden();
 });
 
 test("the line that the server is away goes after a check that found the caret in a field", async ({ page }) => {
