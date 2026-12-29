@@ -18,7 +18,7 @@ import { installOverflowTitles } from "./overflow-title.js";
 import { taskFocus } from "./task-focus.js";
 import { focusOnOpen, prepareDialogFocus } from "./open-focus.js";
 import { randomUUID } from "./uuid.js";
-import { formatDay } from "./format-date.js";
+import { formatShortDay } from "./format-date.js";
 import { confirmAction } from "./confirm-popover.js";
 import { priorityOptions as priorities, priorityLabels, priorityLabel, defaultPriority } from "./task-priority.js";
 import { browserNavigation } from "./navigation.js";
@@ -1246,7 +1246,7 @@ function assigneeHTML(t) {
 function priorityHTML(t) {
   return `<span class="field-chip field-chip-priority priority ${esc(t.priority)}" role="img" aria-label="Priority: ${esc(priorityLabel(t.priority))}" ${taskColorAttributes(state, "priority", t.priority)} title="${esc(priorityLabel(t.priority))} priority">${icon(`priority-${t.priority || "none"}`)}</span>`;
 }
-function dueHTML(t, text = t.due ? formatDay(t.due) : "") {
+function dueHTML(t, text = formatShortDay(t.due)) {
   const today = new Date(),
     local = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
   return t.due
@@ -1256,7 +1256,7 @@ function dueHTML(t, text = t.due ? formatDay(t.due) : "") {
 function taskDateButton(t, className, summary = "") {
   const dueOn = fieldOn(state.config, "due"), startOn = fieldOn(state.config, "start"), shownDate = dueOn ? t.due : t.start;
   const day = (value) => new Date(`${value}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
-  const short = (dueOn ? dueHTML(t) : t.start && `<span class="due">${esc(day(t.start))}</span>`) || `<span class="due no-date">${icon("calendar")}</span>`;
+  const short = (dueOn ? dueHTML(t) : t.start && `<span class="due">${esc(formatShortDay(t.start))}</span>`) || `<span class="due no-date">${icon("calendar")}</span>`;
   const detail = summary && dueOn && startOn ? `<span class="row-date-summary">${dueHTML(t, summary) || `<span class="due">${esc(summary)}</span>`}</span><span class="row-date-short">${short}</span>` : short;
   return `<button type="button" class="${className}" data-row-dates="${esc(t.id)}" aria-label="${esc(shownDate ? `${dueOn ? "Due" : "Start"} ${day(shownDate)}` : "Set dates")} — edit dates for ${esc(t.title)}" ${summary && dueOn && startOn ? `aria-description="${esc(summary)}"` : ""} aria-haspopup="dialog" aria-expanded="false" title="${esc([startOn && `Start: ${t.start ? [t.start, t.start_time].filter(Boolean).join(" ") : "Not set"}`, dueOn && `Due: ${t.due ? [t.due, t.due_time].filter(Boolean).join(" ") : "Not set"}`].filter(Boolean).join(" · "))}">${detail}</button>`;
 }

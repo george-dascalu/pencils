@@ -243,6 +243,7 @@ export const TIERS = [
     "test/task-relationships.test.js", // relationships both directions
     "test/slide-moves.test.js", // cards and lanes slide to their new places in a Kanban drag
     "test/timeline-dates.test.js", // Timeline ranges and weekdays
+    "test/format-date.test.js", // the short date of rows and tiles
     "test/uuid.test.js", // UUID generation fallback
     "test/viewport-cache.test.js", // zoom detail caching
     "e2e/board/advanced-board-tools.spec.mjs", // bulk notes, crop image, lasso
@@ -330,6 +331,7 @@ export const TIERS = [
     "e2e/planning/agenda-inline-fields.spec.mjs", // edit fields in Agenda rows
     "e2e/planning/card-menu-planning.spec.mjs", // right-click card menu in Calendar and Timeline, its Dates
     "e2e/lists/card-menu-touch.spec.mjs", // long-press card menu on phone/iPad
+    "e2e/lists/short-date.spec.mjs", // a card date in a row or tile shows whole
     "e2e/planning/calendar-toolbar.spec.mjs", // use calendar toolbar
     "e2e/planning/calendar-week.spec.mjs", // use Week layout
     "e2e/planning/project-people-assignees.spec.mjs", // add people and teams, make them assignable (split by tier)

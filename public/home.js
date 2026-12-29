@@ -3,7 +3,7 @@ import { anchoredPanel } from "./anchored-panel.js";
 import { markdownSlice } from "./canvas-format.js";
 import { statusLabel } from "./workflow-model.js";
 import { priorityLabel } from "./task-priority.js";
-import { formatDay } from "./format-date.js";
+import { formatShortDay } from "./format-date.js";
 import { fieldOn } from "./card-fields.js";
 import { localDate } from "./task-visibility.js";
 import { assigneeFilterValue } from "./project-filters.js";
@@ -179,7 +179,7 @@ export function installHome(ctx) {
     const snap = await snapshot(project.id), schema = config(snap);
     if (p.type === "tasks") {
       const list = matching(snap, s), shown = list.slice(0, s.limit || 20);
-      return `<p class="home-count">${list.length} ${list.length === 1 ? "card" : "cards"} · ${esc(project.title)}</p>${shown.length ? `<div class="home-list">${shown.map((t) => `<button type="button" class="home-item home-task" title="${esc(t.title)}" data-feature="search-open" data-kind="card" data-id="${esc(t.id)}" data-project="${esc(project.id)}"><span class="home-task-key">${esc(t.key || "")}</span><span class="home-task-title">${esc(t.title)}</span>${fieldOn(schema, "status") ? `<span class="home-task-status" title="${esc(statusLabel(schema, t.status))}">${esc(statusLabel(schema, t.status))}</span>` : ""}${fieldOn(schema, "due") && t.due ? `<span class="home-task-due">${esc(formatDay(t.due))}</span>` : ""}</button>`).join("")}</div>` : '<p class="field-hint">No cards match.</p>'}`;
+      return `<p class="home-count">${list.length} ${list.length === 1 ? "card" : "cards"} · ${esc(project.title)}</p>${shown.length ? `<div class="home-list">${shown.map((t) => `<button type="button" class="home-item home-task" title="${esc(t.title)}" data-feature="search-open" data-kind="card" data-id="${esc(t.id)}" data-project="${esc(project.id)}"><span class="home-task-key">${esc(t.key || "")}</span><span class="home-task-title">${esc(t.title)}</span>${fieldOn(schema, "status") ? `<span class="home-task-status" title="${esc(statusLabel(schema, t.status))}">${esc(statusLabel(schema, t.status))}</span>` : ""}${fieldOn(schema, "due") && t.due ? `<span class="home-task-due">${esc(formatShortDay(t.due))}</span>` : ""}</button>`).join("")}</div>` : '<p class="field-hint">No cards match.</p>'}`;
     }
     if (p.type === "stat") {
       const count = matching(snap, s).length, over = s.threshold != null && s.threshold > 0 && count >= s.threshold;
