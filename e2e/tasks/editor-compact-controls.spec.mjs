@@ -29,3 +29,17 @@ test('writing areas hide inactive scrollbars and keep working scrollbars for lon
  expect(await editor.evaluate(el=>{el.scrollTop=80;return el.scrollTop;})).toBeGreaterThan(0);
 });
 });
+// Each keystroke in the card editor restyled the whole page on iPad and phone, so a long description
+// was slow to type (the 0.23.75 release found it). The bottom bar's `:root:has()` rule makes the
+// browser check `:has()` rules on any change, and one of them targeted "any element" (F0.23-76).
+onDevices(['ipad'],()=>test('a keystroke in the description restyles a few elements, not the page',async({page,browser,browserName})=>{
+ test.skip(browserName!=='chromium','Chromium tracing counts the restyled elements');
+ const task=await seed();await page.goto(`${app.base}/#project/${app.project.id}/list`);await page.locator(`[data-action=task-open][data-id="${task.id}"]:visible`).first().click();
+ const editor=page.locator('#task-form .inline-rich');await editor.fill('One line');
+ await browser.startTracing(page,{categories:['-*','devtools.timeline','disabled-by-default-devtools.timeline']});
+ await editor.pressSequentially('abc');
+ const events=JSON.parse((await browser.stopTracing()).toString()).traceEvents;
+ const restyled=events.filter(e=>e.name==='UpdateLayoutTree'&&e.ph==='X').reduce((sum,e)=>sum+(e.args.elementCount||0),0);
+ // Before the fix: the page three times or more.
+ expect(restyled).toBeLessThan(await page.evaluate(()=>document.querySelectorAll('*').length));
+}));

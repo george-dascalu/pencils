@@ -2,7 +2,12 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.23.78 — 2026-12-29
+
+### Changed
+- **F0.23-78** Pencils keeps the automatic backups of the last 7 days, and one for each of the 4 weeks before. It removes the older automatic backups when it makes a new one. A backup that you make always stays (**Recovery & backups**).
+
+## 0.23.77 — 2026-12-29
 
 ### Added
 - **F0.23-75** Repeat a card every day, week or month from its dates, in the card editor and in the date editor. When you mark the card done, its next card appears with the same times and length, and a repeat mark shows beside the date.
@@ -14,8 +19,10 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 - **F0.23-70** For the people and agents who change Pencils: the rules of each area are now in `docs/rules/`, and `AGENTS.md` keeps the rules that hold everywhere.
 - **F0.23-68** Each release keeps its numbers (step times, tests, restart time) in one log line, and the server log shows each failed write and each request that takes more than one second.
 - **F0.23-67** A release that changes only the request list or the guides runs Help's own tests, not every test.
+- **F0.23-77** For the people and agents who change Pencils: List, Tree and Kanban draw from modules of their own (`public/list-view.js`, `tree-view.js`, `kanban-view.js`, with the field box in `task-fields.js`). A change to one of them runs the tests of the areas that use it, not every test.
 
 ### Fixed
+- **F0.23-76** Typing in a card's description on iPad and phone is fast again. Each keystroke made the browser work on the whole page, so a long description lagged. A collapsed List group and the notices above the bottom bar look and behave as before.
 - **F0.23-71** With many Pencils tabs open, each tab loads and saves again. A hidden tab no longer holds a connection to the server; it catches up when you show it.
 - **F0.23-69** A board's history versions leave out its undo log, so each version is much smaller.
 - **F0.23-66** A deleted card now shows in **Settings → Audit log**, as deleted documents and boards do.

@@ -118,7 +118,12 @@ onDevices(["ipad", "phone"], () => {
       await page.keyboard.press("Escape");
     }
     // Since 0.18.26 phones dock the tools at the bottom (by category since 0.20.82).
-    if (device === "phone") await expect(page.locator(".phone-board-dock .board-tools")).toHaveCount(1);
+    if (device !== "phone") return;
+    const tools = page.locator(".phone-board-dock .board-tools");
+    await expect(tools).toHaveCount(1);
+    // Notices sit above the docked tools (the rule hangs on `#app`, not `:root`, since F0.23-76).
+    const noticeEdge = await page.evaluate(() => innerHeight - parseFloat(getComputedStyle(document.querySelector("#toasts")).bottom));
+    expect(noticeEdge).toBeLessThanOrEqual((await tools.boundingBox()).y);
   });
 });
 

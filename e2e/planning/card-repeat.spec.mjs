@@ -147,3 +147,22 @@ test("the card menu's Dates reaches Repeat, and untimed, Agenda, Kanban and boar
   await openCard(page, it.card.id);
   await expect(page.locator("#task-form [data-task-repeat]")).toBeHidden();
 });
+
+// The Repeat row follows the dates and its own two controls. It redrew on each keystroke anywhere
+// in the editor, which made typing a long description slow (the 0.23.75 release found it on iPad).
+test("typing in the description leaves the Repeat row alone; a date still updates it", async ({ page }) => {
+  const it = await seed({ start: null, due: null, start_time: null, due_time: null });
+  await page.goto(`${app.base}/#project/${it.project.id}/list`);
+  await openCard(page, it.card.id);
+  const form = page.locator("#task-form"), unit = form.locator('[data-task-repeat] [name="repeat_unit"]');
+  await expect(unit).toBeDisabled();
+  await form.evaluate((el) => {
+    window.repeatChanges = 0;
+    new MutationObserver((records) => (window.repeatChanges += records.length)).observe(el.querySelector("[data-task-repeat]"), { subtree: true, childList: true, attributes: true, characterData: true });
+  });
+  await form.locator(".inline-rich").fill("A line\nAnother line");
+  await form.locator('[name="title"]').fill("Gym again");
+  expect(await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(window.repeatChanges))))).toBe(0);
+  await form.locator('[name="due"]').fill(DAY);
+  await expect(unit).toBeEnabled();
+});

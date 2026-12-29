@@ -187,7 +187,7 @@ export class Store {
       this.auditPending = new Map(); this.auditUser = user; this.auditAction = action;
       const version=this.version;
       let tx;
-      try {const result=await this.journal.run(async()=>{tx=this.journal.active;await this.autoBackup();return fn();});await this.journal.finish(true);
+      try {const result=await this.journal.run(async()=>{tx=this.journal.active;await this.autoBackup();return fn();});await this.journal.finish(true);await this.pruneAfterWrite();
         const changes=this.changeLog.filter(c=>c.version>version);
         if(changes.length){const projects=new Set(changes.map(c=>c.record?.kind!=="project"?c.record?.project:null));if(projects.has(null)||projects.has(undefined))this.events.emit("change",this.version,{});else for(const project of projects)this.events.emit("change",this.version,{project});}
         if (this.audit) for (const entry of this.auditPending.values()) {

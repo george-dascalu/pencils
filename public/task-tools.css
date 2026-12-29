@@ -79,7 +79,7 @@ body:is(.task-reordering, .task-group-reordering), body:is(.task-reordering, .ta
 .section-title > .list-group-toggle { flex: none; padding: 0; border: 0; background: transparent; color: var(--muted); }
 .section-title > .list-group-toggle:hover { color: var(--green); background: var(--surface-soft); }
 .list-group-toggle[aria-expanded="false"] > .icon { transform: rotate(-90deg); }
-#view-content section:has(> .section-title > .list-group-toggle[aria-expanded="false"]) > :not(.section-title) { display: none !important; }
+#view-content section[data-collapsed] > :not(.section-title) { display: none !important; }
 
 /* List and Tree share one compact row, with metadata before the title. */
 /* Bound the List's own scroller: an auto-height page grows with its rows and traps wheel input. */
