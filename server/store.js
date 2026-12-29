@@ -204,7 +204,7 @@ export class Store {
   auditRecord(before, after, action = this.auditAction) {
     if (!this.auditPending) return;
     const data = after?.data || before?.data;
-    const kind = { task: "card", document: "document", board: "board" }[data?.kind];
+    const kind = { task: "card", document: "document", board: "board", link: "link" }[data?.kind];
     if (!kind) return;
     const key = `${data.project}/${kind}/${data.id}`, previous = this.auditPending.get(key);
     const fields = changedFields(before, after && { ...after.data, body: after.body });

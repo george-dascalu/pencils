@@ -1363,6 +1363,26 @@ html.task-page-open,
 .task-date-range input[type="time"]::-webkit-calendar-picker-indicator { margin: 0 0 0 2px; padding: 0; width: 14px; height: 14px; }
 .task-date-range > span { color: var(--muted); }
 .task-date-range:focus-within { outline: var(--focus-ring); }
+.task-repeat { display: flex; align-items: center; gap: 4px; min-width: 0; margin-top: 5px; color: var(--muted); }
+.task-dates > .task-repeat { margin-top: 0; }
+.task-repeat > .icon { flex: none; width: var(--control-icon-size); height: var(--control-icon-size); margin-inline: 4px; }
+/* Its attribute outweighs .task-dialog .field, which makes every control as wide as its field. */
+.task-repeat[data-task-repeat] > select { width: auto; min-width: 0; flex: 0 1 auto; color: var(--ink); }
+.task-repeat[data-task-repeat] > input { width: 72px; flex: none; color: var(--ink); }
+/* The repeat mark sits beside the date, which keeps its room by giving up its padding. */
+.task-repeat-mark { display: inline-flex; flex: none; vertical-align: -2px; color: var(--muted); }
+.task-repeat-mark > .icon { width: 12px; height: 12px; }
+.calendar-card-title .task-repeat-mark { margin-inline-end: 4px; }
+[data-row-dates]:has(> .task-repeat-mark) { display: flex; align-items: center; justify-content: center; gap: 2px; }
+[data-row-dates]:has(> .task-repeat-mark) .due { min-width: 0; padding-inline: 0; }
+[data-row-dates]:has(> .task-repeat-mark) > .row-date-summary { min-width: 0; }
+/* Planner's hours stay whole with seven days on a 1440px screen. */
+.week-board-fields > .row-due:has(> .task-repeat-mark) { gap: 1px; padding-inline: 1px 2px; }
+.week-board-fields .task-repeat-mark > .icon { width: 10px; height: 10px; }
+@media (max-width: 600px) {
+  .phone-due:has(> .task-repeat-mark) { gap: 1px; padding-inline: 2px 3px; }
+  .phone-due > .task-repeat-mark > .icon { width: 10px; height: 10px; }
+}
 .task-dialog .task-description { margin: 0; padding-block: 16px; }
 .task-dialog .task-relationships { margin-top: 20px; }
 @container task-editor (min-width: 580px) {

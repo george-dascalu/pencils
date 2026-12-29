@@ -1,10 +1,11 @@
 import { sourceReadOnly } from "./source-model.js";
 import { bottomBarTop } from "./popover-position.js";
 import { calendarTimeSelection, calendarTimeStep, hourlySegments, minuteTime } from './calendar-time.js';
+import { repeatLabel, repeatMarkHTML } from './task-time-fields.js';
 import { shiftDate, isWeekend } from './timeline-dates.js';
 import { taskFieldColor, taskColorAttributes, fieldBoxStyle } from './task-colors.js';
 
-export function calendarHoursHTML(tasks, days, { state, esc, assigneeHTML, priorityHTML, statusNames, titleHTML, draft }) {
+export function calendarHoursHTML(tasks, days, { state, esc, icon, assigneeHTML, priorityHTML, statusNames, titleHTML, draft }) {
   const segments = hourlySegments(tasks, days);
   const fields = task => `<span class="calendar-event-fields field-box" ${fieldBoxStyle(state, task.priority)}><span class="calendar-event-assignee" title="${esc(task.assignee || 'Unassigned')}">${assigneeHTML(task)}</span><span class="field-chip field-chip-status" ${taskColorAttributes(state,'status',task.status)} title="${esc(statusNames[task.status] || task.status)}">${esc(statusNames[task.status] || task.status)}</span>${priorityHTML(task)}</span>`;
   const grip = (s, end) => {
@@ -15,8 +16,8 @@ export function calendarHoursHTML(tasks, days, { state, esc, assigneeHTML, prior
     const position = `top:${s.start/1440*100}%;height:${(s.end-s.start)/1440*100}%;left:${s.lane/s.columns*100}%;width:${100/s.columns}%`;
     const hours = `${minuteTime(s.start)} – ${s.end === 1440 ? '24:00' : minuteTime(s.end)}`;
     if (s.task === draft?.task) return draft.html(position, hours);
-    const id = esc(s.task.id), title = esc(s.task.title);
-    return `<div class="calendar-timed-card${state.config.done.includes(s.task.status)?' card-done':''}" data-calendar-card="${id}" data-id="${id}" style="${position};--task-field-color:${taskFieldColor(state,'status',s.task.status)}"><button type="button" data-action="task-open" data-id="${id}" class="calendar-card-title" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight" title="${title}, ${hours}" aria-label="Open ${title}, ${hours}"><strong>${titleHTML(s.task)}</strong>${fields(s.task)}<span class="calendar-event-time">${hours}</span></button>${grip(s,'start')}${grip(s,'due')}</div>`;
+    const id = esc(s.task.id), title = esc(s.task.title), repeats = repeatLabel(s.task) && `, ${esc(repeatLabel(s.task))}`;
+    return `<div class="calendar-timed-card${state.config.done.includes(s.task.status)?' card-done':''}" data-calendar-card="${id}" data-id="${id}" style="${position};--task-field-color:${taskFieldColor(state,'status',s.task.status)}"><button type="button" data-action="task-open" data-id="${id}" class="calendar-card-title" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight" title="${title}, ${hours}${repeats}" aria-label="Open ${title}, ${hours}${repeats}"><strong>${repeatMarkHTML(s.task, esc, icon)}${titleHTML(s.task)}</strong>${fields(s.task)}<span class="calendar-event-time">${hours}</span></button>${grip(s,'start')}${grip(s,'due')}</div>`;
   };
   return `<div class="calendar-hours-scroll"><div class="calendar-hours" style="--calendar-columns:${days.length}"><div class="calendar-hour-labels" aria-hidden="true">${Array.from({length:24},(_,hour)=>`<span>${minuteTime(hour*60)}</span>`).join('')}</div>${days.map(day=>`<div class="calendar-hours-day${isWeekend(day)?' weekend':''}" data-calendar-date="${day}">${Array.from({length:24},(_,hour)=>`<button type="button" class="calendar-hour-slot" data-hour="${hour}" aria-label="New card on ${day} at ${minuteTime(hour*60)}"></button>`).join('')}${segments.filter(s=>s.day===day).map(event).join('')}</div>`).join('')}</div></div>`;
 }

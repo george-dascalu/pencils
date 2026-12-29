@@ -7,6 +7,7 @@ import { tagsSettingsHTML, tagsSettings, tagRows } from "./project-tags-settings
 import { priorityOptions, priorityLabel } from "./task-priority.js";
 import { taskFieldColor, priorityColors } from "./task-colors.js";
 import { installTypeLooks, typeLookChanges } from "./type-look-settings.js";
+import { projectCalendarFeed } from "./project-calendar-feed.js";
 import { projectRecords } from "./project-records.js";
 import { debugEntries, clearDebugLog } from "./debug-log.js";
 import { formatDateTime } from "./format-date.js";
@@ -32,7 +33,7 @@ export const settingsPages = [
     "General",
     "settings",
     "Project",
-    "Name, card IDs, description and colour for this project.",
+    "Name, card IDs, description, colour and calendar feed of this project.",
   ],
   [
     "views",
@@ -234,6 +235,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
     toast,
   } = ctx;
   const records = projectRecords(ctx);
+  const calendarFeed = projectCalendarFeed(ctx);
   let sequence = 0,
     railScroll = 0,
     pageScroll = 0,
@@ -322,7 +324,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
   function general() {
     const p = state.project;
     return form(
-      `${field("title", "Project name", p.title, 'required maxlength="300"')}${field("key", "Project key", p.key, 'required pattern="[A-Za-z][A-Za-z0-9]{1,11}" maxlength="12"')}<p class="field-hint">Card IDs look like <strong data-key-example>${esc(p.key)}-1</strong>. Existing IDs remain available as aliases when the key changes.</p><label class="field">Description<textarea name="body" rows="4" placeholder="What is this project for?">${esc(p.body)}</textarea></label><div class="field-row"><div class="field">Project colour${colorPicker({ label: "Project colour", value: p.color })}</div></div>`,
+      `${field("title", "Project name", p.title, 'required maxlength="300"')}${field("key", "Project key", p.key, 'required pattern="[A-Za-z][A-Za-z0-9]{1,11}" maxlength="12"')}<p class="field-hint">Card IDs look like <strong data-key-example>${esc(p.key)}-1</strong>. Existing IDs remain available as aliases when the key changes.</p><label class="field">Description<textarea name="body" rows="4" placeholder="What is this project for?">${esc(p.body)}</textarea></label><div class="field-row"><div class="field">Project colour${colorPicker({ label: "Project colour", value: p.color })}</div></div>${calendarFeed.html()}`,
     );
   }
   function views() {
@@ -539,6 +541,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
               : section === "import"
                 ? importPage()
                 : advanced();
+      if (section === "general") void calendarFeed.mount(host);
       const f = host.querySelector("form");
       if (!f) return;
       const schema = structuredClone(state.config);

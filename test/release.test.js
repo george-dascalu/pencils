@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
-import { nextVersion, releaseFeatures, londonDate, datedChangelog, withAppVersion, unreleasedNames, mergedChangelog, mainCopy, releasedBefore, secretFiles } from "../scripts/release.mjs";
+import { nextVersion, releaseFeatures, londonDate, datedChangelog, withAppVersion, unreleasedNames, mergedChangelog, mainCopy, releasedBefore, secretFiles, testCounts, releaseLine } from "../scripts/release.mjs";
 
 test("the next release bumps the patch or takes an explicit newer version", () => {
   assert.equal(nextVersion("0.19.27", "patch"), "0.19.28");
@@ -114,4 +114,14 @@ test("a release waits until the last one's changelog section is dated", () => {
 
 test("new files that look like secrets stop a release before anything is copied", () => {
   assert.deepEqual(secretFiles(["e2e/lists/new.spec.mjs", ".env.production", "keys/id_rsa", "server.pem", "config/secrets.json", "creds/credentials.txt", "public/token-input.js"]), [".env.production", "keys/id_rsa", "server.pem", "config/secrets.json", "creds/credentials.txt"]);
+});
+
+test("each release leaves one line of numbers: its step times, test counts and restart", () => {
+  const output = "Running 12 tests using 5 workers\n  1 flaky\n  2 skipped\n  9 passed (1.2m)\nRunning 3 tests using 2 workers\n  3 passed (4.0s)\n";
+  assert.deepEqual(testCounts(output), { passed: 12, flaky: 1, skipped: 2, failed: 0 });
+  assert.deepEqual(testCounts(""), { passed: 0, flaky: 0, skipped: 0, failed: 0 });
+  const line = releaseLine({ version: "0.23.66", at: new Date("2026-12-29T14:00:00Z"), seconds: 612.4, steps: [["Checks", 41.26], ["Commit and push", 2]], selection: "2 areas", output, restart: 7.04, result: "live" });
+  assert.deepEqual(JSON.parse(line), { version: "0.23.66", at: "2026-12-29T14:00:00.000Z", result: "live", seconds: 612, steps: { Checks: 41.3, "Commit and push": 2 }, selection: "2 areas", tests: { passed: 12, flaky: 1, skipped: 2, failed: 0 }, restart_seconds: 7 });
+  assert.ok(line.endsWith("\n") && !line.slice(0, -1).includes("\n"), "one line");
+  assert.equal(JSON.parse(releaseLine({ version: "0.23.66", at: new Date(0), seconds: 3, steps: [], result: "failed at Checks" })).restart_seconds, null, "a release that never restarted the app");
 });

@@ -18,3 +18,8 @@ export function nextDate(value, rule) {
     );
   return date.toISOString().slice(0, 10);
 }
+/** @param {any} rule @returns {rule is import("./model-types.js").Recurrence} */
+export const validRepeat = (rule) =>
+  ["day", "week", "month"].includes(rule?.unit) && Number.isInteger(rule.interval) && rule.interval >= 1 && rule.interval <= 365;
+/** @param {import("./model-types.js").Recurrence} rule */
+export const repeatText = ({ unit, interval }) => (interval === 1 ? `every ${unit}` : `every ${interval} ${unit}s`);

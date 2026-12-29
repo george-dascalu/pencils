@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { Store } from "../server/store.js";
 import { createServer } from "../server/index.js";
+import { requestLine } from "../server/diagnostics.js";
 
 test("diagnostics list failed requests with their messages, and the server's errors, newest first", async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-diagnostics-"));
@@ -30,4 +31,13 @@ test("diagnostics list failed requests with their messages, and the server's err
   assert.equal(failure.message, message);
   assert.ok(report.log.some((line) => line.level === "warn" && line.message === "Disk nearly full"));
   assert.ok(report.failures.at(0).at >= report.failures.at(-1).at, "newest first");
+});
+
+// F0.23-68: the server log had 9 lines in 10 days, all from starts.
+test("the server log gets one line for a slow request and one for a failed write", () => {
+  assert.equal(requestLine("GET", "/api/projects/p-1", 200, 120), null);
+  assert.equal(requestLine("GET", "/api/projects/p-1", 404, 3), null, "a failed read is not a write");
+  assert.equal(requestLine("GET", "/api/projects/p-1", 200, 1234.5), "Slow request: GET /api/projects/p-1 200 in 1235 ms");
+  assert.equal(requestLine("PATCH", "/api/projects/p-1/tasks/t-1", 409, 4, "Changed elsewhere."), "Failed write: PATCH /api/projects/p-1/tasks/t-1 409 in 4 ms: Changed elsewhere.");
+  assert.equal(requestLine("POST", "/api/projects/p-1/tasks", 201, 2000), "Slow request: POST /api/projects/p-1/tasks 201 in 2000 ms");
 });

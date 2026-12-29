@@ -150,17 +150,6 @@ test("a spec without a tier runs with the critical ones", () => {
   assert.deepEqual(phases(plan, { tiers: [[], [], []] }), [["e2e/lists/zz-untiered.spec.mjs"]]);
 });
 
-// The roadmap list changes with every release, and its words name phones and touch.
-test("the roadmap list runs only its own spec, in Chromium", () => {
-  const entry = "{ id: 'F0.1-1', title: 'Phone and iPad touch targets' },\n";
-  const plan = affected(["public/roadmap.js"], { changes: edit(entry, [1]) });
-  assert.equal(plan.all, false);
-  assert.deepEqual(plan.paths, ["e2e/navigation/roadmap.spec.mjs"]);
-  assert.equal(plan.touch, false, "its words are data, not touch code");
-  assert.equal(affected(["public/roadmap.js"]).touch, false, "with no line information too");
-  assert.deepEqual(affected(["public/roadmap.js", "public/calendar.js"], { changes: edit("x\n", [1]) }).paths, ["e2e/navigation/roadmap.spec.mjs", "e2e/planning", "e2e/ui"]);
-});
-
 test("in a release WebKit runs the changed specs and the critical tier; the batch check runs the rest", () => {
   const tiers = [["e2e/lists/a.spec.mjs"], ["e2e/lists/b.spec.mjs", "e2e/lists/changed.spec.mjs"], ["e2e/lists/c.spec.mjs"]];
   const paths = ["e2e/lists/a.spec.mjs", "e2e/lists/b.spec.mjs", "e2e/lists/c.spec.mjs", "e2e/lists/changed.spec.mjs", "e2e/lists/untiered.spec.mjs"];
@@ -202,4 +191,13 @@ test("a changed spec outside the critical tier still runs in WebKit, once in eac
   assert.deepEqual(ios.projects, ["ios"]);
   assert.equal(ios.files.filter((file) => file === ui).length, 1, ios.files.join(" "));
   assert.deepEqual(more, []);
+});
+
+test("the request list and the guides are text that only Help shows: they run Help's specs, not navigation, the shared UI checks or WebKit", () => {
+  const help = ["e2e/navigation/help-lazy-production.spec.mjs", "e2e/navigation/help-lazy.spec.mjs", "e2e/navigation/help.spec.mjs"];
+  const plan = affected(["public/roadmap.js", "public/help-content.js"]);
+  assert.equal(plan.all, false);
+  assert.deepEqual(plan.paths, help);
+  assert.equal(plan.touch, false, "their text names phones and touch, and is not touch code");
+  assert.deepEqual(affected(["public/roadmap.js", "public/calendar.js"]).paths, [...help, "e2e/planning", "e2e/ui"]);
 });

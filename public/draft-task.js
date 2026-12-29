@@ -1,5 +1,6 @@
 // @ts-check
 import {validTaskNotes} from './task-note-model.js';
+import {validRepeat} from './recurrence-model.js';
 // Drafts live in the canvas document. They become project tasks only on conversion.
 export const draftTaskData = (node) => ({
   ...node.draft,
@@ -16,6 +17,7 @@ export function draftTaskFields(data) {
       "assignee",
       "start",
       "due",
+      "recurrence",
       "dependencies",
       "subtasks",
       "notes",
@@ -38,6 +40,7 @@ export function validDraftTask(node) {
         d[key] == null || (typeof d[key] === "string" && d[key].length <= 300),
     ) &&
     validTaskNotes(d.notes) &&
+    (d.recurrence == null || validRepeat(d.recurrence)) &&
     (d.dependencies == null ||
       (Array.isArray(d.dependencies) &&
         d.dependencies.length <= 200 &&

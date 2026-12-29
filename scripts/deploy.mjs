@@ -101,7 +101,7 @@ export async function pruneReleaseImages(run, { version, health }) {
 
 // context: a snapshot to build the image from (npm run release); compose still runs from root, so the
 // container keeps its project, vault and settings.
-export async function deploy(root, version, { log, signal, url, rollback = `pencils:rollback-request-${Date.now()}`, context, check } = {}) {
+export async function deploy(root, version, { log, signal, url, rollback = `pencils:rollback-request-${Date.now()}`, context, check, times = {} } = {}) {
   let env = childEnvironment();
   const run = (cmd, args, opts = {}) => command(cmd, args, { cwd: root, log, signal, env, ...opts });
   const container = (await run("docker", ["compose", "ps", "-q", "pencils"])).trim();
@@ -123,11 +123,13 @@ export async function deploy(root, version, { log, signal, url, rollback = `penc
   try {
     // compose reads root's compose.yaml now, after the build: let the caller confirm it is still the tested one.
     check?.();
+    const restarted = Date.now();
     await compose(["up", "-d", "--no-deps", "pencils"]);
     for (let i = 0; i < 45; i++) {
       try {
         const health = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(2000) }).then(r => r.json());
-        if (health.ok && health.version === version) return rollback;
+        // The app is away from the restart until this answer (F0.23-68).
+        if (health.ok && health.version === version) { times.restart = (Date.now() - restarted) / 1000; return rollback; }
       } catch {}
       await delay(1000);
     }

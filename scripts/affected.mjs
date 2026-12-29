@@ -8,8 +8,7 @@
 // F0.21-94: given each file's changed lines (`changes`), a shared file reaches only the areas and
 // specs that use the markup its changed rules or lines name, unless they touch the whole app; and
 // WebKit (the ios project) runs only when touch or phone code changes. Without them nothing narrows.
-// public/roadmap.js runs only its own spec (OWN), and in a release WebKit runs only the changed
-// specs and the critical tier (runs).
+// In a release WebKit runs only the changed specs and the critical tier (runs).
 // Usage: node scripts/affected.mjs [--run]
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -21,12 +20,16 @@ import { TIERS } from "./tiers.mjs";
 
 const NONE = [/\.md$/, /^test\//, /^reports\//, /^artifacts\//, /^\.claude\//, /^scripts\/(release|deploy|affected|mutants|tiers)\.mjs$/];
 const SHARED = [
-  /^public\/(app|features|navigation|project-layout|sync|save-state|open-focus|editable-controls|overflow-title|app-status|app-version|appearance|layout-width|popover-position|popup-motion|deferred-controller|uuid|layout-tray|morph)\.js$/,
+  /^public\/(app|features|navigation|project-layout|sync|save-state|open-focus|editable-controls|overflow-title|app-status|app-version|appearance|layout-width|popover-position|popup-motion|deferred-controller|uuid|layout-tray|morph|unsent-work)\.js$/,
   /^public\/(controls|styles|appearance|enhancements|project-layout|fonts|themes)\.css$/,
   /^public\/[^/]+\.html$/,
   /^server\//, /^e2e\/fixtures\.mjs$/, /^scripts\/browser-coverage\.mjs$/, /^e2e\/helpers\//, /^playwright\.config/, /^package(-lock)?\.json$/,
   /^scripts\/(build|postinstall)/, /^tsconfig/, /^(Dockerfile|compose|\.dockerignore)/,
 ];
+// Text that only Help shows, and that every release changes (the request list) or often does (the
+// guides): it runs Help's own specs, in Chromium (F0.23-67). test/roadmap.test.js checks the list.
+const TEXT = /^public\/(roadmap|help-content)\.js$/;
+const TEXT_SPECS = ["help", "help-lazy", "help-lazy-production"].map((name) => `e2e/navigation/${name}.spec.mjs`);
 const HEAVY = [/^public\/(canvas|board-(delta|scene|session|limits|preview|detail-transition)|selection-|spatial-index|viewport-cache|drawing-(store|worker))/, /^server\//];
 // public/ file name prefixes per area; a file may belong to several.
 const AREAS = {
@@ -35,15 +38,12 @@ const AREAS = {
   tasks: /^(history-pages|task-(?!timeline)|card-fields|draft-|attachment-preview|recurrence-|dependency-model|hierarchy-model)/,
   lists: /^(grid(?!-merge)|table-|kanban-|card-menu|view-layout|project-filters|drag-feedback|task-row-editor|task-order-model|task-reorder|task-group-(order|collapse)|task-colors|card-key|slide-moves)/,
   planning: /^(drag-feedback|slide-moves|card-menu|calendar|capacity|planning|project-filters|range-menu|timeline-|task-timeline|schedule-|teams)/,
-  settings: /^(hotkey|history-pages|project-create|project-settings|project-tags|project-records|debug-log|personal-settings|capture-settings|style-settings|project-sources|source-model|project-automations|workflow-|teams|recovery-ui|backup-limits|type-look-settings)/,
+  settings: /^(hotkey|history-pages|project-create|project-settings|project-tags|project-calendar-feed|project-records|debug-log|personal-settings|capture-settings|style-settings|project-sources|source-model|project-automations|workflow-|teams|recovery-ui|backup-limits|type-look-settings)/,
   navigation: /^(hotkey|boot-progress|help|topbar-title|bookmarks|bottom-bar|roadmap|search-items|item-window)/,
   home: /^home/,
   ui: /^(quiet-scrollbars|toolbar-scroll|assignee-name|card-key|card-ids|color-|select-menu|date-picker|date-range|confirm-popover|format-date|in-place-editing)/,
 };
 const shared = (file) => SHARED.some((rule) => rule.test(file));
-// Data that every release changes: its own spec checks it, in Chromium (its words about phones and
-// touch are data, not touch code).
-const OWN = { "public/roadmap.js": ["e2e/navigation/roadmap.spec.mjs"] };
 // Touch and phone code, by name or by the words around a changed line (10 lines either side).
 const TOUCH_FILE = /(phone|touch|ipad|mobile|tabbar|bottom-bar|layout-tray|gesture|webkit|pointer)/i;
 const TOUCH_TEXT = /coarse|touch|pointerType|max-width:\s*600px|min-width:\s*601px|tabBar|narrow\b|phone|ipad|webkit|safe-area|visualViewport|inputmode|onDevices|hover:\s*none/i;
@@ -207,12 +207,14 @@ export function affected(files, { root = projectRoot, changes = () => null } = {
   for (const file of files) {
     if (HEAVY.some((rule) => rule.test(file))) heavy = true;
     if (NONE.some((rule) => rule.test(file))) continue;
-    const own = (OWN[file] || []).filter((spec) => fs.existsSync(path.join(root, spec)));
-    if (own.length) { own.forEach((spec) => specs.add(spec)); reasons.push(`${file} → ${own.join(", ")} (its own spec)`); continue; }
     if (/^public\/(?:icon(?:-(?:maskable-)?\d+)?\.(?:png|svg)|apple-touch-icon\.png)$/.test(file) || file === 'scripts/build-icons.mjs') {
       for (const area of ['desktop', 'navigation', 'ui']) paths.add(`e2e/${area}`);
       touch = true;
       reasons.push(`${file} → desktop, web installation and shared UI icons`); continue;
+    }
+    if (TEXT.test(file)) {
+      for (const spec of TEXT_SPECS) if (fs.existsSync(path.join(root, spec))) specs.add(spec);
+      reasons.push(`${file} → Help's own specs (text)`); continue;
     }
     const change = changes(file);
     if (file.startsWith('desktop/') || /^scripts\/(desktop|build-desktop|install-desktop)\.mjs$/.test(file)) {

@@ -88,9 +88,23 @@ export async function workspaceRoutes(ctx: RequestContext): Promise<unknown> {
       "Cache-Control": "no-cache",
       "X-Accel-Buffering": "no",
     });
-    const changed = (version: number, change: { project?: string } = {}) => {
+    // Without a project (Home) the stream carries the changes of the projects this person can
+    // open, and the workspace's own (F0.23-71). The heartbeat keeps the person's access current.
+    let current = user;
+    const opens = async (id: string) => {
+      try {
+        const p = (await store.read(store.file(id, "project"))).data;
+        return auth.allow(current, p.organisation) && !!sourceAccess(current, p);
+      } catch {
+        return false;
+      }
+    };
+    const changed = async (version: number, change: { project?: string } = {}) => {
       if (subscription && change.project && change.project !== subscription)
         return;
+      if (!subscription && change.project && !(await opens(change.project)))
+        return;
+      if (res.writableEnded) return;
       res.write(
         `data: ${JSON.stringify({ version, project: change.project || null })}\n\n`,
       );
@@ -103,6 +117,7 @@ export async function workspaceRoutes(ctx: RequestContext): Promise<unknown> {
         res.end();
         return;
       }
+      current = active;
       if (subscription) {
         try {
           const p = (await store.read(store.file(subscription, "project")))

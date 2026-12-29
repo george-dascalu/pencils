@@ -1,3 +1,4 @@
+import { keepsWork } from "./unsent-work.js";
 import { inkCapture } from "./ink-capture.js";
 import { strokeMarkup } from "./pen-model.js";
 import { focusOnOpen } from "./open-focus.js";
@@ -8,6 +9,7 @@ import { randomUUID } from "./uuid.js";
 // pad (Escape, Close or a tap outside) keeps them for the next time it opens.
 export function sketchPad({ state, icon, colorPicker, toast }) {
   const drafts = new Map(), style = { color: "#263c34", strokeWidth: 3, pressure: true };
+  keepsWork(() => drafts.size > 0);
   let pad = null, capture = null, listeners = null, strokes = [], key = null, opener = null, opening = null, camera = { x: 0, y: 0, z: 1 };
   function paint() {
     pad.querySelector(".sketch-content").innerHTML = `<g transform="translate(${camera.x} ${camera.y}) scale(${camera.z})">${strokes.map((s) => `<g data-stroke transform="translate(${s.x} ${s.y})">${strokeMarkup(s)}</g>`).join("")}</g>`;

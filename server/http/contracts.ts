@@ -21,6 +21,7 @@ export interface Services {
   index: LegacyService;
   diagnostics: LegacyService;
   capture: LegacyService;
+  calendarFeeds: LegacyService;
   bookmarks: LegacyService;
   bar: LegacyService;
   hotkeys: LegacyService;
