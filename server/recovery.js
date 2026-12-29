@@ -96,6 +96,14 @@ export async function collect(
   }
   return result;
 }
+// A board file holds its undo log: its last 200 operations, up to 16 MB. A version is the board,
+// not its log, so its copy leaves the log out (F0.23-69): 19 copies of one log were 336 MB.
+function withoutUndoLog(record) {
+  if (!record.canvas || !record.data.operations?.length) return record.raw;
+  const source = JSON.parse(record.raw);
+  delete source.pencils.operations;
+  return JSON.stringify(source, null, 2) + "\n";
+}
 export function installRecovery(Store) {
   Object.assign(Store.prototype, {
     resolveFile(relative) {
@@ -119,7 +127,7 @@ export function installRecovery(Store) {
       await fs.mkdir(folder, { recursive: true });
       const target = path.join(folder, `${record.revision}.md`);
       try {
-        await fs.writeFile(target, record.raw, { flag: "wx" });
+        await fs.writeFile(target, withoutUndoLog(record), { flag: "wx" });
       } catch (error) {
         if (error.code !== "EEXIST") throw error;
         // Replaced again now: pruneHistory dates a version by its file's time.
@@ -182,7 +190,8 @@ export function installRecovery(Store) {
             const file = path.join(folder, name),
               record = await this.read(file);
             return {
-              revision: record.revision,
+              // The file's name: a board's copy has no undo log, so its own hash differs.
+              revision: name.slice(0, -3),
               updated: record.data.updated,
               title: record.data.title,
               body: record.body,

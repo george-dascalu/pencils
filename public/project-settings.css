@@ -146,7 +146,7 @@
   #settings-panel .dialog-body > .field-row {
     display: block;
   }
-  :is(#settings-panel .dialog-body > .field, #settings-panel .dialog-body > .field-row > .field, #settings-panel .appearance-group:not(.style-settings) .field):has(> :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]), select, .color-picker)) {
+  :is(#settings-panel .dialog-body > .field, #settings-panel .dialog-body > .field-row > .field, #settings-panel .appearance-group:not(.style-settings) .field):has(> :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]), select, .color-picker, .settings-buttons)) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
     align-items: center;
@@ -155,7 +155,7 @@
     padding-block: 8px;
     border-bottom: 1px solid var(--line);
   }
-  :is(#settings-panel .dialog-body > .field, #settings-panel .dialog-body > .field-row > .field, #settings-panel .appearance-group:not(.style-settings) .field) > :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]), select, .color-picker) {
+  :is(#settings-panel .dialog-body > .field, #settings-panel .dialog-body > .field-row > .field, #settings-panel .appearance-group:not(.style-settings) .field) > :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]), select, .color-picker, .settings-buttons) {
     grid-column: 2;
     grid-row: 1;
   }
@@ -191,6 +191,16 @@
 }
 #settings-panel .form-error:empty {
   display: none;
+}
+.settings-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (min-width: 781px) {
+  .settings-buttons {
+    justify-content: flex-end;
+  }
 }
 .settings-field-row {
   border-bottom: 1px solid var(--line);

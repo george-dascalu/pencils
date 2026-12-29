@@ -6,6 +6,7 @@ import { PRIORITIES } from "./values.js";
 import { CARD_FIELDS, VIEW_GROUPS, NEW_CARD_PARTS } from "../public/card-fields.js";
 import {validTaskBoards} from './task-board-links.js';
 import {validTaskNotes} from '../public/task-note-model.js';
+import {validRepeat} from '../public/recurrence-model.js';
 
 export const DEFAULT_SCHEMA = {
   statuses: ["backlog", "todo", "in-progress", "review", "done"],
@@ -271,13 +272,7 @@ export function validateExtras(data, config) {
     fail("Linked boards must be up to 200 unique board identifiers.");
   if (!validTaskNotes(data.notes))
     fail('Notes must be up to 200 unique notes, each with a note ID and Markdown text up to 200,000 characters (1,000,000 total).');
-  if (
-    data.recurrence != null &&
-    (!["day", "week", "month"].includes(data.recurrence.unit) ||
-      !Number.isInteger(data.recurrence.interval) ||
-      data.recurrence.interval < 1 ||
-      data.recurrence.interval > 365)
-  )
+  if (data.recurrence != null && !validRepeat(data.recurrence))
     fail("Recurrence needs a day, week or month interval between 1 and 365.");
   const fields = data.fields ?? {};
   if (

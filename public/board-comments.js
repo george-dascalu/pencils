@@ -1,3 +1,4 @@
+import { keepsWork } from "./unsent-work.js";
 import { canvasRichText, richToolbar } from "./canvas-rich-text.js";
 import { positionBoardObjectPanel } from "./board-object-panel.js";
 import { taskColorAttributes } from "./task-colors.js";
@@ -7,6 +8,10 @@ import {
   commentThreads,
   deleteComment,
 } from "./comment-model.js";
+// Drafts kept after their panel closes live only in memory, so a self-reload waits for them: a
+// board's, a document's and a card's, each while its composer lives.
+const keptDrafts = new Set();
+keepsWork(() => [...keptDrafts].some((drafts) => [...drafts.values()].some((draft) => draft.text.trim())));
 // A nonmodal thread anchored to its board object; drafts survive light dismiss.
 export function boardComments(ctx, author, uid, adapter = null) {
   const listeners = new AbortController();
@@ -64,6 +69,7 @@ export function boardComments(ctx, author, uid, adapter = null) {
     projectId = null,
     replyTo = null, composer = null;
   const drafts = new Map();
+  keptDrafts.add(drafts);
   const key = () => `${projectId}:${boardId}:${target}`;
   const object = () => board()?.nodes.find((n) => n.id === target);
   const linkedTask = () => !adapter && object()?.type === "task" ? task(object().task) : null;
@@ -391,6 +397,7 @@ export function boardComments(ctx, author, uid, adapter = null) {
     destroy() {
       close();
       listeners.abort();
+      keptDrafts.delete(drafts);
     },
   };
 }

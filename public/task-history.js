@@ -1,4 +1,5 @@
 import { formatDateTime, formatMonth } from "./format-date.js";
+import { repeatText, validRepeat } from './recurrence-model.js';
 import { priorityLabel } from './task-priority.js';
 import { statusLabel } from './workflow-model.js';
 
@@ -6,7 +7,7 @@ const fields = {
   title: 'Title', type: 'Card type', assignee: 'Assignee', priority: 'Priority', status: 'Status',
   start: 'Start date', due: 'Due date', start_time: 'Start time', due_time: 'End time', body: 'Description', parent: 'Parent card',
   dependencies: 'Blocked by', related_records: 'Related cards', documents: 'Documents', boards: 'Boards', tags: 'Tags',
-  estimate: 'Estimate', archived: 'Archived', recurrence: 'Recurrence',
+  estimate: 'Estimate', archived: 'Archived', recurrence: 'Repeat',
 };
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const record = value => value?.data ? { ...value.data, body: value.body } : value || {};
@@ -46,6 +47,7 @@ export function taskHistoryHTML(versions, current, { esc, icon, state, label, ta
     if (key === 'priority') return priorityLabel(value);
     if (key === 'status') return statusLabel(state.config, value);
     if (key === 'type') return label(value);
+    if (key === 'recurrence' && validRepeat(value)) return repeatText(value);
     if (key === 'parent') return task(value)?.title || value;
     if (['dependencies', 'related_records'].includes(key)) return value.map(id => task(id)?.title || id).join('\n');
     if (key === 'documents') return value.map(id => (state.documents || []).find(d => d.id === id)?.title || id).join('\n');

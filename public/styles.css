@@ -1413,6 +1413,9 @@ button svg {
   background: #884d3f;
 }
 .toast .toast-text { flex: 1; }
+#toasts .toast .button { flex-shrink: 0; background: transparent; border-color: currentColor; color: inherit; }
+#app-update { align-items: center; }
+#toasts:has(#app-update) { width: max-content; }
 .toast .toast-close {
   flex-shrink: 0;
   width: 24px;

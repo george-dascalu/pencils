@@ -2,6 +2,24 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Added
+- **F0.23-75** Repeat a card every day, week or month from its dates, in the card editor and in the date editor. When you mark the card done, its next card appears with the same times and length, and a repeat mark shows beside the date.
+- **F0.23-73** Calendar feed: **Settings → General** makes a secret link for a project. Subscribe to it in your phone's calendar app to see the project's cards with their dates and times. You can replace or cancel the link at any time.
+
+### Changed
+- **F0.23-74** Pencils loads a new version by itself when its tab is hidden and nothing is unsaved or unsent. In every other case it shows one line with a **Reload** button, which asks first if a draft would be lost.
+- **F0.23-72** A card that you move in List, Tree, Kanban, Month or Planner saves one card. Before, a move over many cards saved each of them.
+- **F0.23-70** For the people and agents who change Pencils: the rules of each area are now in `docs/rules/`, and `AGENTS.md` keeps the rules that hold everywhere.
+- **F0.23-68** Each release keeps its numbers (step times, tests, restart time) in one log line, and the server log shows each failed write and each request that takes more than one second.
+- **F0.23-67** A release that changes only the request list or the guides runs Help's own tests, not every test.
+
+### Fixed
+- **F0.23-71** With many Pencils tabs open, each tab loads and saves again. A hidden tab no longer holds a connection to the server; it catches up when you show it.
+- **F0.23-69** A board's history versions leave out its undo log, so each version is much smaller.
+- **F0.23-66** A deleted card now shows in **Settings → Audit log**, as deleted documents and boards do.
+
 ## 0.23.65 — 2026-12-19
 
 ### Changed

@@ -109,6 +109,18 @@ export function mainCopy(name, main, before, after, version) {
 export function releasedBefore(text, current) {
   if (!text.includes(`\n## ${current} `)) throw new Error(`CHANGELOG.md has no "## ${current}" section: date the last release's lines before releasing again.`);
 }
+// The numbers of one release, as one line of pencils-releases.jsonl beside the lock, outside git
+// (F0.23-68): no record showed how long a release took, which step was slow or how long the app
+// was away. output is Playwright's, with one summary for each phase.
+export function testCounts(output = "") {
+  const counts = { passed: 0, flaky: 0, skipped: 0, failed: 0 };
+  for (const [, count, kind] of output.matchAll(/^\s*(\d+) (passed|flaky|skipped|failed)\b/gm)) counts[kind] += Number(count);
+  return counts;
+}
+const tenth = (seconds) => Math.round(seconds * 10) / 10;
+export const releaseLine = ({ version, at = new Date(), seconds, steps, selection = "", output = "", restart = null, result }) =>
+  `${JSON.stringify({ version, at: at.toISOString(), result, seconds: Math.round(seconds), steps: Object.fromEntries(steps.map(([name, took]) => [name, tenth(took)])), selection, tests: testCounts(output), restart_seconds: restart === null ? null : tenth(restart) })}\n`;
+
 // New files that look like keys or secrets: a release would deploy, commit and push them.
 export const secretFiles = (files) => files.filter((file) => /^(\.env(\..+)?|id_(rsa|dsa|ecdsa|ed25519)|secrets?\b.*|credentials\b.*|.+\.(pem|key|p12|pfx))$/i.test(path.basename(file)));
 
@@ -188,7 +200,9 @@ async function main() {
   const running = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(5000) }).then((r) => r.json(), () => null);
   if (running?.version === version) throw new Error(`Pencils already runs ${version}: an earlier release went live without finishing. Finish the steps its log lists instead of releasing again.`);
   const logFile = path.join(os.tmpdir(), `pencils-release-${version}.log`);
-  const unlock = lock(git("rev-parse", "--absolute-git-dir"));
+  const gitDir = git("rev-parse", "--absolute-git-dir");
+  const unlock = lock(gitDir);
+  const numbers = { steps: [], selection: "", output: "", times: {}, result: "" };
   const log = fs.createWriteStream(logFile);
   const started = Date.now();
   let stage = "";
@@ -198,6 +212,7 @@ async function main() {
     process.stdout.write(`${name}… `);
     const result = await fn();
     const took = `${((Date.now() - t) / 1000).toFixed(1)}s`;
+    numbers.steps.push([name, (Date.now() - t) / 1000]);
     console.log(took);
     log.write(`\n[release] ${name}: ${took}\n`);
     return result;
@@ -220,7 +235,8 @@ async function main() {
     const changelog = datedChangelog(before["CHANGELOG.md"], version, londonDate());
     await step("Checks (syntax, types, unit tests) and assets", async () => { await run("npm", ["run", "check"]); await run("npm", ["test"]); await run("npm", ["run", "build"]); });
     log.write(`Browser test selection:\n${plan.reasons.join("\n")}\n`);
-    await step(`Browser tests (${describe(plan)})`, () => runAffected(plan, { log, cwd: snap }));
+    numbers.selection = describe(plan);
+    numbers.output = await step(`Browser tests (${numbers.selection})`, () => runAffected(plan, { log, cwd: snap }));
     await step(`Version ${current} → ${version}`, async () => {
       await run("npm", ["version", version, "--no-git-tag-version"]);
       fs.writeFileSync(file("public/app-version.js", snap), withAppVersion(before["public/app-version.js"], version));
@@ -229,7 +245,7 @@ async function main() {
     const unchanged = () => { if (hash() !== pins) throw new Error(`${pinned.join(" or ")} changed in the working tree during the release; release again once that work is done.`); };
     unchanged();
     const rollback = `pencils:rollback-before-${version}`;
-    await step("Build, deploy and wait for the new version", () => deploy(projectRoot, version, { log, url, rollback, context: snap, check: unchanged }));
+    await step("Build, deploy and wait for the new version", () => deploy(projectRoot, version, { log, url, rollback, context: snap, check: unchanged, times: numbers.times }));
     live = true;
     await step("Tag the release image", () => command("docker", ["tag", "pencils:local", `pencils:release-${version}`], { log }));
     const health = await fetch(`${url}/api/health`).then(r => r.json());
@@ -263,9 +279,11 @@ async function main() {
       if (!committed.reset) console.warn(`\nThe index could not be updated; run "git reset -q" before committing.`);
     }
     fs.rmSync(snap, { recursive: true, force: true });
+    numbers.result = "live";
     console.log(`Live: ${JSON.stringify(health)} in ${((Date.now() - started) / 1000).toFixed(0)}s. Rollback image: ${rollback}. Commit: ${committed.commit.slice(0, 7)}.`);
   } catch (error) {
     console.log("failed");
+    numbers.result = `${live ? "live, then failed" : "failed"} at ${stage}`;
     if (live) {
       console.error(`${version} is live, but "${stage}" failed: ${error.message}\nWorking tree files given the new version: ${written.join(", ") || "none"}. Finish the remaining steps by hand; don't release ${version} again.\nLog: ${logFile}${snap ? `\nSnapshot: ${snap}` : ""}`);
     } else {
@@ -281,6 +299,10 @@ async function main() {
       console.error(`${error.message}\nLog: ${logFile}${results ? `\nTest results: ${results}` : ""}\nThe working tree was not changed.`);
     }
     process.exitCode = 1;
-  } finally { log.end(); unlock(); }
+  } finally {
+    try { fs.appendFileSync(path.join(gitDir, "pencils-releases.jsonl"), releaseLine({ version, seconds: (Date.now() - started) / 1000, steps: numbers.steps, selection: numbers.selection, output: numbers.output, restart: numbers.times.restart ?? null, result: numbers.result })); }
+    catch (error) { console.warn(`The release's numbers were not kept: ${error.message}`); }
+    log.end(); unlock();
+  }
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

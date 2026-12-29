@@ -1,3 +1,4 @@
+import { keepsWork } from "./unsent-work.js";
 import { weekBoardCellDefaults } from './calendar-create-model.js';
 import { focusOnOpen } from './open-focus.js';
 import { randomUUID } from './uuid.js';
@@ -32,6 +33,7 @@ function fitWeekDraft() {
 export function calendarCreate(ctx) {
   const { state, esc, icon, renderView } = ctx;
   let draft = null;
+  keepsWork(() => !!(draft?.busy || draft?.title?.trim()));
   const current = d => d && state.view === 'calendar' && state.project?.id === d.project;
   const host = () => document.querySelector('[data-calendar-create]');
   const observer = new ResizeObserver(fitWeekDraft);

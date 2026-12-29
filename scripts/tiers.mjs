@@ -25,6 +25,7 @@ export const TIERS = [
   // Tier 1: critical
   [
     "test/access-boundaries.test.js", // another person's private records stay hidden
+    "test/app-update.test.js", // a tab never reloads over unsent work
     "test/access.test.js", // every write checked for edit access inside the lock
     "test/api.test.js", // HTTP project/task lifecycle, origin and input checks
     "test/audit-recovery.test.js", // interrupted restore and kernel lock recovery (data safety)
@@ -36,6 +37,8 @@ export const TIERS = [
     "test/calendar-time.test.js", // hour selection and resize snapping
     "test/calendar-backlog.test.js", // places in the Week board's Unscheduled row
     "test/canvas.test.js", // board persistence, drafts, validation
+    "test/unsent-work.test.js", // a self-reload waits for work kept in memory (data safety)
+    "test/calendar-feed.test.js", // a project's secret calendar link and what it serves (access, security)
     "test/capture.test.js", // iOS shortcut capture to card via token (data safety)
     "test/checklist.test.js", // preserve Markdown when toggling task markers
     "test/comment-model.test.js", // replies stay with parents (data safety)
@@ -80,6 +83,7 @@ export const TIERS = [
     "test/table-paste.test.js", // table paste cannot overwrite descriptions (data safety)
     "test/task-autosave.test.js", // card edits autosave and keep revision
     "test/task-group-drop.test.js", // drop on group changes field, respects workflow
+    "test/recurrence.test.js", // a repeating card's next card keeps its times, text and dates
     "test/task-notes.test.js", // card notes persist in Markdown (data safety)
     "test/task-filter.test.js", // search, filters and sorts of the card lists
     "test/task-order.test.js", // manual reorder keeps hidden slots
@@ -124,6 +128,7 @@ export const TIERS = [
     "e2e/documents/project-documents.spec.mjs", // open, edit, save, delete documents
     "e2e/documents/rich-toolbar.spec.mjs", // format text in descriptions, comments, documents
     "e2e/documents/save-warning.spec.mjs", // see and recover from a refused save
+    "e2e/documents/app-update.spec.mjs", // open tabs take a new release without losing unsent work
     "e2e/documents/table-documents.spec.mjs", // edit and calculate a spreadsheet
     "e2e/home/home-bar.spec.mjs", // use the project bar on Home
     "e2e/home/home.spec.mjs", // open Home, edit panel layout
@@ -131,6 +136,7 @@ export const TIERS = [
     "e2e/lists/ipad-top-bar-tools.spec.mjs", // use search/filters/sort on iPad
     "e2e/lists/card-menu.spec.mjs", // change card fields, copy, duplicate, archive, delete from the right-click menu
     "e2e/navigation/item-window.spec.mjs", // open a card, document or board in its own desktop window
+    "e2e/navigation/many-windows.spec.mjs", // a seventh tab or window still loads and saves
     "e2e/lists/kanban-cards.spec.mjs", // view Kanban cards and add a card
     "e2e/lists/live-redraw.spec.mjs", // see others' changes without losing your place
     "e2e/lists/table-parent-options.spec.mjs", // choose a parent in Table
@@ -169,6 +175,7 @@ export const TIERS = [
     "e2e/planning/capacity-measure.spec.mjs", // Capacity opens on the measure that can show who is over
     "e2e/planning/calendar-resize-dense.spec.mjs", // narrow touch targets select the intended endpoint
     "e2e/planning/calendar-resize-targets.spec.mjs", // touching events retain their own resize endpoints
+    "e2e/planning/card-repeat.spec.mjs", // repeat a card from its dates, and get the next one when it is done
     "e2e/planning/week-board-all-day.spec.mjs", // dated cards stay scheduled through all-day creation
     "e2e/planning/calendar-now.spec.mjs", // live local-time marker follows the visible week
     "e2e/planning/calendar-resize.spec.mjs", // resize timed card endpoints
@@ -177,6 +184,7 @@ export const TIERS = [
     "e2e/planning/calendar-workspace.spec.mjs", // use calendar viewport and drop unscheduled cards
     "e2e/platform/tls.spec.mjs", // serve over HTTPS (data safety)
     "e2e/platform/upgrade-browser.spec.mjs", // edit table rows, paste, recover drafts
+    "e2e/settings/calendar-feed.spec.mjs", // make, copy, replace and cancel a calendar link (access)
     "e2e/settings/local-sign-in.spec.mjs", // open the app as local admin without login
     "e2e/settings/project-settings.spec.mjs", // edit project settings with conflict protection
     "e2e/settings/review-visibility.spec.mjs", // see every task in large projects and live changes
@@ -448,6 +456,7 @@ export const TIERS = [
     "test/task-types.test.js", // Activity type migration
     "test/teams-capacity.test.js", // team members, short names
     "test/overscroll.test.js", // every scrolling rule stops at its edges (no rubber band)
+    "test/agent-rules.test.js", // AGENTS.md stays short and names every area rule file
     "test/themes.test.js", // theme colour tokens readable
     "test/tiers.test.js", // every test file has one tier
     "test/ui-audit-model.test.js", // contrast and static asset caching

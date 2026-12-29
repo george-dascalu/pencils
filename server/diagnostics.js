@@ -24,6 +24,25 @@ for (const level of ["error", "warn"]) {
   };
 }
 
+// A calendar link's address holds its secret (server/calendar-feed.js): the figures, Settings →
+// Debug and the server log name its route only, for any method or spelling of the address.
+export function requestPath(url, route = "") {
+  const path = url.split("?")[0];
+  let plain = path;
+  try {
+    plain = decodeURIComponent(path);
+  } catch {}
+  return route === "/api/calendar/*" || /^\/+api\/+calendar\//i.test(plain) ? "/api/calendar/*" : path;
+}
+
+// One line in the server's own log for a request that took over a second and for a write that
+// failed (F0.23-68): the lists below are in memory and go with each restart. The path has no query.
+export const requestLine = (method, path, status, duration, message) => {
+  const failed = method !== "GET" && status >= 400;
+  if (!failed && duration <= 1000) return null;
+  return `${failed ? "Failed write" : "Slow request"}: ${method} ${path} ${status} in ${Math.round(duration)} ms${failed && message ? `: ${message}` : ""}`;
+};
+
 export class Diagnostics {
   constructor() {
     this.started = Date.now();

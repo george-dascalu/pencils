@@ -7,8 +7,9 @@ import { cardIdsButton, installCardIds } from "./card-ids.js";
 import { calendarFilterDefaults } from "./calendar-create-model.js";
 import { closePopup, finishPopupExits } from "./popup-motion.js";
 import { projectCreateHTML } from "./project-create.js";
-import { taskDateRangeHTML } from "./task-time-fields.js";
-import { APP_VERSION, watchAppVersion } from "./app-version.js";
+import { taskDateRangeHTML, repeatMarkHTML, repeatLabel } from "./task-time-fields.js";
+import { APP_VERSION, watchAppVersion, applyUpdate, hasTypedText } from "./app-version.js";
+import { hasUnsentWork } from "./unsent-work.js";
 import { DEFAULT_TASK_TYPES, typeIcon, typeIconName } from "./task-types.js";
 import { updateViewLayout } from "./view-layout.js";
 import { installEditableControlGuard } from "./editable-controls.js";
@@ -456,7 +457,18 @@ document.addEventListener("keydown", (event) => {
   const last = $("#toasts .toast:last-child [data-toast-close]");
   if (last && !document.querySelector(`dialog[open], ${contextualPopoverSelector}, .select-menu[open]`)) last.click();
 });
+// Writes on their way (presence beats aside): a reload would cancel them.
+let writing = 0;
 async function api(url, options = {}) {
+  if ((options.method || "GET") === "GET" || url.endsWith("/presence")) return request(url, options);
+  writing++;
+  try {
+    return await request(url, options);
+  } finally {
+    writing--;
+  }
+}
+async function request(url, options) {
   let response;
   const method = options.method || "GET";
   if (method === "GET" && /^\/projects\/[\w-]+(?:\/delta\?since=\d+)?$/.test(url)) {
@@ -1258,7 +1270,8 @@ function taskDateButton(t, className, summary = "") {
   const day = (value) => new Date(`${value}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
   const short = (dueOn ? dueHTML(t) : t.start && `<span class="due">${esc(formatShortDay(t.start))}</span>`) || `<span class="due no-date">${icon("calendar")}</span>`;
   const detail = summary && dueOn && startOn ? `<span class="row-date-summary">${dueHTML(t, summary) || `<span class="due">${esc(summary)}</span>`}</span><span class="row-date-short">${short}</span>` : short;
-  return `<button type="button" class="${className}" data-row-dates="${esc(t.id)}" aria-label="${esc(shownDate ? `${dueOn ? "Due" : "Start"} ${day(shownDate)}` : "Set dates")} — edit dates for ${esc(t.title)}" ${summary && dueOn && startOn ? `aria-description="${esc(summary)}"` : ""} aria-haspopup="dialog" aria-expanded="false" title="${esc([startOn && `Start: ${t.start ? [t.start, t.start_time].filter(Boolean).join(" ") : "Not set"}`, dueOn && `Due: ${t.due ? [t.due, t.due_time].filter(Boolean).join(" ") : "Not set"}`].filter(Boolean).join(" · "))}">${detail}</button>`;
+  const repeats = repeatLabel(t);
+  return `<button type="button" class="${className}" data-row-dates="${esc(t.id)}" aria-label="${esc(shownDate ? `${dueOn ? "Due" : "Start"} ${day(shownDate)}` : "Set dates")}${repeats && `, ${esc(repeats[0].toLowerCase() + repeats.slice(1))}`} — edit dates for ${esc(t.title)}" ${summary && dueOn && startOn ? `aria-description="${esc(summary)}"` : ""} aria-haspopup="dialog" aria-expanded="false" title="${esc([startOn && `Start: ${t.start ? [t.start, t.start_time].filter(Boolean).join(" ") : "Not set"}`, dueOn && `Due: ${t.due ? [t.due, t.due_time].filter(Boolean).join(" ") : "Not set"}`, repeats].filter(Boolean).join(" · "))}">${detail}${repeatMarkHTML(t, esc, icon)}</button>`;
 }
 function inlineTaskFields(t, extraClass = "", dateSummary = "") {
   const priority = t.priority || "none", assignee = t.assignee || "Unassigned";
@@ -2642,6 +2655,8 @@ document.addEventListener("submit", async (event) => {
       delete data.pendingSubtasks;
       delete data.subtaskTitle;
       delete data.subtaskType;
+      delete data.repeat_unit;
+      delete data.repeat_interval;
       const originalTask = task(form.dataset.id);
       if (originalTask?.assignee_id && data.assignee === originalTask.assignee)
         data.assignee_id = originalTask.assignee_id;
@@ -3210,4 +3225,14 @@ async function boot() {
 features.start(boot);
 boot();
 
-watchAppVersion(version => { state.serverAppVersion = version; updateSaveState(); });
+// What a reload for a new release would lose. A card's own window reopens its card from the address.
+function unsent() {
+  const cardWindow = itemWindow()?.kind === "card" && !features.taskHasChanges() && !features.taskBusy();
+  return !!(writing || state.dirty || features.refreshBlocked({ leaving: true, cardWindow }) || hasTypedText());
+}
+watchAppVersion(version => {
+  state.serverAppVersion = version;
+  updateSaveState();
+  // The browser's own leave prompt guards unsaved edits and queued saves; this asks for the rest.
+  applyUpdate(version, unsent, icon("close"), (button) => !(hasUnsentWork() || hasTypedText()) || confirmAction({ anchor: button, title: "Reload now?", message: "Text and drawings that are not saved or sent are lost.", confirmLabel: "Reload", cancelLabel: "Not now" }));
+});

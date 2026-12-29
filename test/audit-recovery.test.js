@@ -310,3 +310,20 @@ test("deltas validate every record kind before returning either summaries or con
     await store.write(file, before.data, before.body, await store.read(file));
   }
 });
+
+// F0.23-69: one board's undo log made 336 MB of history, 19 copies of up to 16 MB each.
+test("a board's history versions leave out its undo log, keep their revision and still restore", async t => {
+  const { store, project } = await fixture(t);
+  let board = (await store.snapshot(project.id)).boards[0];
+  const node = id => ({ id, type: "sticky", text: id, x: 0, y: 0, w: 100, h: 100 });
+  board = await store.updateBoard(project.id, board.id, { revision: board.revision, nodes: [node("a")], edges: [] });
+  const one = board.revision;
+  board = await store.updateBoard(project.id, board.id, { revision: board.revision, nodes: [node("a"), node("b")], edges: [] });
+  assert.ok(board.operations.length >= 2, "the live board keeps its log");
+  const old = await store.historyVersion(board.file, one);
+  assert.equal(old.data.nodes.length, 1);
+  assert.equal(old.data.operations, undefined);
+  assert.equal((await store.history(board.file)).find(v => v.data.nodes.length === 1).revision, one, "a version keeps the revision it had as the live file");
+  const restored = await store.restoreVersion(board.file, one, board.revision);
+  assert.deepEqual(restored.nodes.map(n => n.id), ["a"]);
+});

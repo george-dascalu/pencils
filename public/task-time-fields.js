@@ -1,5 +1,6 @@
 import { localDate } from './task-visibility.js';
 import { minuteTime, timeMinutes } from './calendar-time.js';
+import { repeatText, validRepeat } from './recurrence-model.js';
 
 // One date range for the card editor and the List row's date popover (F0.23-11): each time beside its
 // date, start → due on one line where there is room, the fields as wide as their values and their names
@@ -12,13 +13,45 @@ export function taskDateRangeHTML(task, esc, icon, { showAllDayTimes = false, so
   const field = (type, name, label, extra = '') => `<input type="${type}" name="${name}" aria-label="${label}" title="${label}" value="${esc(task[name] || '')}" ${extra}>`;
   const time = (name, label) => sourceDue ? '' : field('time', name, label, timed || showAllDayTimes ? '' : 'hidden');
   const toggle = sourceDue ? '' : `<button type="button" class="icon-button task-allday-toggle" data-task-allday aria-label="All day" title="${timed ? 'Timed — switch to all day' : 'All day — switch to timed'}" aria-pressed="${!timed}"><span data-task-time-icon="all-day" aria-hidden="true">${icon('sun')}</span><span data-task-time-icon="timed" aria-hidden="true">${icon('clock')}</span></button>`;
-  return `<div class="task-date-range" data-date-range role="group" aria-label="Start and due dates" ${showAllDayTimes ? 'data-all-day-hours' : ''}><span class="task-date-time">${field('date', 'start', 'Start date', DATE)}${time('start_time', 'Start time')}</span><span aria-hidden="true">→</span><span class="task-date-time">${field('date', 'due', 'Due date', `${DATE}${sourceDue ? ' disabled aria-describedby="task-dates-source"' : ''}`)}${time('due_time', 'End time')}</span>${toggle}</div>`;
+  return `<div class="task-date-range" data-date-range role="group" aria-label="Start and due dates" ${showAllDayTimes ? 'data-all-day-hours' : ''}><span class="task-date-time">${field('date', 'start', 'Start date', DATE)}${time('start_time', 'Start time')}</span><span aria-hidden="true">→</span><span class="task-date-time">${field('date', 'due', 'Due date', `${DATE}${sourceDue ? ' disabled aria-describedby="task-dates-source"' : ''}`)}${time('due_time', 'End time')}</span>${toggle}</div>${repeatHTML(task, esc, icon)}`;
 }
+// Repeat, under the dates: the select names the whole rule ("Every 2 weeks") and the number beside it
+// sets how many. A rule needs a date to repeat from, so without one the row is off and keeps its rule.
+function repeatHTML(task, esc, icon) {
+  const { unit = '', interval = 1 } = validRepeat(task.recurrence) ? task.recurrence : {};
+  return `<div class="task-repeat" data-task-repeat>${icon('repeat')}<select name="repeat_unit" aria-label="Repeat">${['', 'day', 'week', 'month'].map(value => `<option value="${value}" ${value === unit ? 'selected' : ''}>${value ? esc(repeatText({ unit: value, interval })) : 'Does not repeat'}</option>`).join('')}</select><input type="number" name="repeat_interval" aria-label="Repeat interval" title="How many days, weeks or months apart" min="1" max="365" step="1" required value="${interval}"></div>`;
+}
+export function readRepeat(form) {
+  const { repeat_unit: unit, repeat_interval: every } = form.elements;
+  return unit.value ? { unit: unit.value, interval: Math.min(365, Math.max(1, Math.trunc(every.value) || 1)) } : null;
+}
+function installRepeat(form) {
+  const { start, due, repeat_unit: unit, repeat_interval: every } = form.elements;
+  const row = form.querySelector('[data-task-repeat]');
+  const sync = () => {
+    const dated = !!(start.value || due.value), reason = dated ? '' : 'Set a start or due date to repeat this card';
+    const interval = readRepeat(form)?.interval || 1;
+    for (const option of unit.options) if (option.value) { const text = repeatText({ unit: option.value, interval }); option.text = text[0].toUpperCase() + text.slice(1); }
+    unit.disabled = !dated;
+    every.hidden = every.disabled = !dated || !unit.value;
+    unit.setAttribute('aria-label', reason ? `Repeat. ${reason}` : 'Repeat');
+    row.title = unit.title = reason || 'Make the next card when this one is done';
+  };
+  form.addEventListener('input', sync, true);
+  form.addEventListener('change', sync, true);
+  sync();
+}
+// The rule beside a card's date, on every card and row that shows one.
+export function repeatMarkHTML(task, esc, icon) {
+  const label = repeatLabel(task);
+  return label && `<span class="task-repeat-mark" role="img" aria-label="${esc(label)}" title="${esc(label)}">${icon('repeat')}</span>`;
+}
+export const repeatLabel = task => (task.start || task.due) && validRepeat(task.recurrence) ? `Repeats ${repeatText(task.recurrence)}` : '';
 
 export function installTaskTimes(form) {
   const { start, due, start_time: from, due_time: to } = form.elements;
   const allDay = form.querySelector('[data-task-allday]');
-  if (!allDay) return;
+  if (!allDay) return installRepeat(form);
   const preview = !!form.querySelector('[data-all-day-hours]');
   let remembered = allDay.getAttribute('aria-pressed') !== 'true' ? { from: from.value, to: to.value } : {};
   const sync = () => {
@@ -58,4 +91,6 @@ export function installTaskTimes(form) {
   }, true);
   form.addEventListener('input', sync);
   sync();
+  // After the times: switching to timed can set the dates the rule needs.
+  installRepeat(form);
 }

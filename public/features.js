@@ -1,8 +1,9 @@
 import { listGroupToggle, installListGroupCollapse } from "./task-group-collapse.js";
-import { installTaskTimes } from "./task-time-fields.js";
+import { installTaskTimes, readRepeat } from "./task-time-fields.js";
 import { finishPopupExits } from "./popup-motion.js";
 import { confirmAction } from "./confirm-popover.js";
 import { deferredController } from "./deferred-controller.js";
+import { hasUnsentWork } from "./unsent-work.js";
 import { DEFAULT_TASK_TYPES } from "./task-types.js";
 import { kanbanGroup, kanbanGroups } from "./kanban-model.js";
 import { priorityLabel, priorityOptions } from "./task-priority.js";
@@ -295,7 +296,7 @@ export function installFeatures(ctx) {
       boards: data.getAll("boards"),
       notes: JSON.parse(data.get('notes') || '[]'),
       tags: data.has("tags") ? parseTags(data.get("tags")) : t.tags || [],
-      recurrence: t.recurrence ?? null,
+      recurrence: readRepeat(form),
       fields,
       comments: [
         ...(t.comments || []),
@@ -560,9 +561,12 @@ export function installFeatures(ctx) {
     });
     connectEvents();
   }
-  let eventProject;
+  let eventProject = null;
   function connectEvents(){
-    const project=state.project?.id || "";if(events && eventProject===project)return;eventProject=project;events?.close();
+    const project=state.project?.id || "";
+    // A hidden tab or window holds no connection (F0.23-71): see the listener below.
+    if (document.hidden) { eventProject = project; return; }
+    if(events && eventProject===project)return;eventProject=project;events?.close();
     events = new EventSource(`/api/events${project?`?project=${project}`:""}`);
     events.onmessage = (e) => {
       const version = JSON.parse(e.data).version;
@@ -573,15 +577,24 @@ export function installFeatures(ctx) {
     };
     events.onerror = () => {};
   }
+  // Each open tab held a live-event connection, and a browser gives one host six connections on
+  // HTTP/1.1: with six tabs open, a seventh could not load and no tab could save. A hidden tab
+  // draws nothing, so it closes its connection; shown again, it connects, and the server's first
+  // message says if something changed meanwhile.
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { events?.close(); events = null; }
+    else if (eventProject !== null) connectEvents();
+  });
   // What a background redraw waits for, the event stream's and the 30-second check's alike
   // (F0.22-42): a redraw would drop an edit, a press, a drag or an open menu. Add new ones here.
-  function refreshBlocked() {
+  // A reload for a new release waits for the same things (`leaving`), except a hidden tab and a
+  // focused field, which it wants and checks by their text; a clean card window reopens its card.
+  function refreshBlocked({ leaving = false, cardWindow = false } = {}) {
     return (
       state.loading ||
       state.settingsDirty ||
       state.settingsSaving ||
-      state.dialog ||
-      state.boardTaskEditor ||
+      (!cardWindow && (state.dialog || state.boardTaskEditor)) ||
       state.canvasEditing ||
       canvas.busy() ||
       state.headerMenu ||
@@ -594,11 +607,12 @@ export function installFeatures(ctx) {
       state.boardSaves ||
       state.boardConflict ||
       ctx.boardDragging() ||
-      document.hidden ||
       sync.entries.size ||
-      document.activeElement?.matches(
+      (!leaving && (document.hidden || document.activeElement?.matches(
         "input,textarea,select,[contenteditable=true]",
-      ) ||
+      ))) ||
+      // Open popovers (a sketch pad) and inline editors hold work of their own.
+      (leaving && (hasUnsentWork() || document.querySelector(":popover-open,[data-calendar-create]"))) ||
       document.querySelector(
         "#shared-select-menu,#attachment-preview,button:active,summary:active,.board-node:active,[data-edge]:active",
       ) ||
@@ -932,6 +946,7 @@ export function installFeatures(ctx) {
             form.dataset.revision = draft.base.revision;
         }
         taskEditor?.reload();
+        form.elements.repeat_unit?.dispatchEvent(new Event("input", { bubbles: true }));
         taskModal?.reload();
         relationships?.refresh();
         documentsEditor?.refresh();
