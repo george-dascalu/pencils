@@ -75,6 +75,26 @@ test("a document renamed in one page keeps its new name while the other page typ
   expect((await savedDocument(doc.id)).title).toBe("Renamed in page A");
 });
 
+test("the Rename panel starts from the name that the other page saved", async ({ page, other }) => {
+  const doc = await openDocument([page, other]);
+  await text(other).press("ControlOrMeta+End");
+  await renameDocument(page, "Renamed in page A");
+  await expect.poll(async () => (await savedDocument(doc.id)).title).toBe("Renamed in page A");
+  await other.keyboard.type(" One.");
+  await expect.poll(async () => (await savedDocument(doc.id)).body).toBe("Shared text. One.");
+  // Page B opens Rename and confirms the name that it shows.
+  await other.locator('.document-heading [data-document-action="tools"]').click();
+  await other.getByRole("dialog", { name: "Document tools", exact: true }).getByRole("button", { name: "Rename", exact: true }).click();
+  const panel = other.getByRole("dialog", { name: "Rename document", exact: true });
+  await expect(panel.getByLabel("Document name", { exact: true })).toHaveValue("Renamed in page A");
+  await panel.getByRole("button", { name: "Rename", exact: true }).click();
+  await panel.waitFor({ state: "hidden" });
+  await text(other).press("ControlOrMeta+End");
+  await other.keyboard.type(" Two.");
+  await expect.poll(async () => (await savedDocument(doc.id)).body).toBe("Shared text. One. Two.");
+  expect((await savedDocument(doc.id)).title).toBe("Renamed in page A");
+});
+
 test("a document's text from one page survives a rename and later typing in the other page", async ({ page, other }) => {
   const doc = await openDocument([page, other]);
   // The cursor in the text holds back the live update.

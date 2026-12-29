@@ -200,6 +200,8 @@ export function projectDocuments(ctx) {
   }
   // Names a document; new documents open with this panel.
   function renamePanel(button, doc = current) {
+    // The saved record: the editor's own copy can hold a name that another window has replaced.
+    doc = all().find(d => d.id === doc.id) || doc;
     const box = showPanel(button, "Rename document", `<form><label class="field">Document name<input name="title" required maxlength="300" value="${esc(doc.title)}" autocomplete="off"></label><div class="document-panel-actions"><button type="submit" class="button primary">Rename</button></div></form>`);
     if (!box) return;
     const field = box.querySelector("input");
@@ -207,6 +209,7 @@ export function projectDocuments(ctx) {
     box.querySelector("form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const title = field.value.trim() || "Untitled document";
+      if (title === doc.title) return closePanel(true);
       if (doc.id !== current?.id) {
         try { await renameDocument(doc.id, title); closePanel(true); } catch (error) { toast(error.message, true); }
         return;
