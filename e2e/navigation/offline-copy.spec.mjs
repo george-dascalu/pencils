@@ -1,0 +1,394 @@
+// Pencils opens without a connection (owner request): the worker keeps the app's files and the last
+// answers a start needs, the page says it shows a copy and from when, and the copies go when the
+// person signs out or the server refuses them. A copy never replaces something newer.
+import os from "node:os";
+import { test, expect, onDevices } from "../fixtures.mjs";
+import { startCustomApp, useCustomApp } from "../helpers/custom-server.mjs";
+import { startGateway } from "../helpers/gateway.mjs";
+import { Auth } from "../../server/auth.js";
+
+test.use({ serviceWorkers: "allow" });
+const gate = { tag: "@gate" };
+const login = { username: "ada", password: "temporary-test-password" };
+const app = useCustomApp({
+  seed: async (store) => {
+    const project = await store.createProject({ title: "Away" });
+    return { project, card: await store.createTask(project.id, { title: "Pack the bag" }) };
+  },
+  server: async (store) => {
+    const auth = new Auth(store, "required");
+    await auth.save({ ...login, admin: true, organisations: {} });
+    return { auth, productionAssets: true };
+  },
+});
+// The server's side of a stop: the page's requests fail as they do without a connection.
+let server;
+test.beforeEach(async () => { server = await startGateway(app.base); });
+test.afterEach(() => server.stop());
+
+const COPIES = "pencils-api-copies", FILES = "pencils-app-files";
+const kept = (page, name = COPIES) => page.evaluate(async (cache) => (await caches.has(cache)) ? (await (await caches.open(cache)).keys()).map((r) => new URL(r.url).pathname) : [], name);
+const line = (page) => page.locator(".connection-banner");
+const row = (page) => page.locator(`[data-task-order-row="${app.card.id}"]`);
+
+// Signs in, opens `address` and waits until the worker controls the page and holds what it needs.
+async function open(page, address = `#project/${app.project.id}/list`) {
+  await page.goto(`${server.base}/${address}`);
+  await page.locator("[name=username]").fill(login.username);
+  await page.locator("[name=password]").fill(login.password);
+  await page.locator("#login-form [type=submit]").click();
+  await expect(page.locator(".main")).toBeVisible();
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  await expect.poll(() => kept(page)).toEqual(expect.arrayContaining(["/api/session", "/api/projects", "/api/organisations", ...(address === "#home" ? ["/api/home"] : [`/api/projects/${app.project.id}`])]));
+  await expect.poll(async () => (await kept(page, FILES)).filter((name) => /^\/$|^\/assets\/(app|styles)-/.test(name)).length).toBe(3);
+}
+
+onDevices(["desktop", "phone"], () => {
+  test("a project opens without the server and says when its copy was made", gate, async ({ page }) => {
+    await open(page);
+    await server.stop();
+    await page.reload();
+    await expect(row(page)).toBeVisible();
+    await expect(line(page)).toHaveText(/^Offline copy from \d\d:\d\d\. /);
+    await expect(line(page)).toBeInViewport({ ratio: 1 });
+    await server.restart();
+    await page.reload();
+    await expect(row(page)).toBeVisible();
+    await expect(line(page)).toHaveCount(0);
+  });
+});
+
+test("a card edited on the offline copy waits, then saves, and the page is live again", gate, async ({ page }) => {
+  await open(page);
+  await server.stop();
+  await page.reload();
+  await expect(page.locator("#save-warning-title")).toHaveText(/^Offline copy from \d\d:\d\d$/);
+  const field = row(page).locator('[data-row-field="title"]');
+  await field.fill("Pack both bags");
+  await field.press("Enter");
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("pencils:pending:") && !key.endsWith(":lease") && localStorage.getItem(key).includes("Pack both bags")));
+  await expect(line(page)).toBeVisible();
+  // Changed elsewhere meanwhile: the page must not stay on its copy.
+  await app.store.createTask(app.project.id, { title: "Added elsewhere" });
+  await server.restart();
+  await expect.poll(async () => (await app.store.snapshot(app.project.id)).tasks.map((t) => t.title).sort()).toEqual(["Added elsewhere", "Pack both bags"]);
+  await page.evaluate(() => document.activeElement.blur());
+  await expect(page.locator(".task-row")).toHaveCount(2);
+  await expect(line(page)).toHaveCount(0);
+  await expect(page.locator(".app-save-warning")).toBeHidden();
+});
+
+test("a lost connection leaves an open page as it is, not as its older copy", async ({ page }) => {
+  await open(page);
+  // From here on the 30-second check runs when the test says so.
+  await page.clock.install();
+  await page.reload();
+  await expect(row(page)).toBeVisible();
+  await app.store.updateTask(app.project.id, app.card.id, { ...(await app.store.snapshot(app.project.id)).tasks.find((t) => t.id === app.card.id), title: "Newer than the copy" });
+  await page.clock.runFor(2000);
+  const shown = () => row(page).evaluate((row) => row.textContent + [...row.querySelectorAll("input,textarea")].map((el) => el.value).join());
+  await expect.poll(shown).toContain("Newer than the copy");
+  await server.stop();
+  const asked = page.waitForEvent("requestfailed", (request) => request.url().includes("/api/")).catch(() => {});
+  await page.clock.runFor(31_000);
+  await asked;
+  // Nothing may change, so there is nothing to wait for but the check's own answers.
+  await page.waitForTimeout(500);
+  expect(await shown()).toContain("Newer than the copy");
+});
+
+test("Home opened from its copy cannot save over the newer panels, and takes them when the server is back", async ({ page }) => {
+  await open(page, "#home");
+  await server.stop();
+  await page.reload();
+  await expect(page.locator('.home-panel[data-type="projects"]')).toBeVisible();
+  await expect(page.locator('.home-panel[data-type="note"]')).toHaveCount(0);
+  // Another device adds a panel.
+  const cookie = (await page.context().cookies()).map((c) => `${c.name}=${c.value}`).join("; ");
+  const reply = await fetch(`${app.base}/api/home`, { method: "PATCH", headers: { cookie, "Content-Type": "application/json" }, body: JSON.stringify({ panels: [{ id: "n", type: "note", x: 0, y: 0, w: 6, h: 4, settings: { text: "From the other device" } }] }) });
+  expect(reply.status).toBe(200);
+  await page.locator("#home-edit").click();
+  await page.locator('[data-board-menu="home-add"] > summary').click();
+  await server.restart();
+  // Home saves all its panels at once: from the copy, that would remove the new one.
+  await page.locator('[data-home-add="stat"]').click();
+  await expect(page.locator(".toast.error")).toContainText("Reconnect to save changes");
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.locator('.home-panel[data-type="note"]')).toContainText("From the other device");
+  await expect(page.locator(".home-panel")).toHaveCount(1);
+});
+
+test.describe("signed out", () => {
+  // With no copy left, a start without the server fails, and Firefox and WebKit report each request.
+  test.use({ allowErrors: [/^console: \[JavaScript Error: "Failed to load .*ServiceWorker|^TypeError: Load failed$|^\/127\.0\.0\.1:\d+\/api\/\S*\.$/] });
+  test("signing out deletes the copies", gate, async ({ page }) => {
+    await open(page);
+    await page.goto(`${server.base}/#project/${app.project.id}/settings/personal`);
+    await page.locator('[data-feature="logout"]').click();
+    await expect(page.locator("#login-form")).toBeVisible();
+    await expect.poll(async () => (await kept(page)).filter((name) => name !== "/api/session")).toEqual([]);
+    await server.stop();
+    await page.reload();
+    // The login page, or the app's error when its session answer went with the other copies.
+    await expect(page.locator("#login-form, .toast.error").first()).toBeVisible();
+    await expect(page.locator("#app")).not.toContainText(app.project.title);
+  });
+});
+
+test("an answer that the person is signed out deletes the copies", gate, async ({ page, context }) => {
+  await open(page);
+  await context.clearCookies();
+  // A bare request, so only the worker can delete them.
+  expect(await page.evaluate(() => fetch("/api/projects").then((r) => r.status))).toBe(401);
+  await expect.poll(() => kept(page)).toEqual([]);
+});
+
+test("a refused project loses its copy, and a new release drops the old one's files", async ({ page }) => {
+  await open(page);
+  await page.evaluate(async ([copies, files]) => {
+    await (await caches.open(copies)).put("/api/projects/p-gone", new Response("{}"));
+    const cache = await caches.open(files);
+    await cache.put("/assets/old.js", new Response(""));
+    await cache.put("/", new Response("", { headers: { etag: "old" } }));
+  }, [COPIES, FILES]);
+  expect(await page.evaluate(() => fetch("/api/projects/p-gone").then((r) => r.ok))).toBe(false);
+  await expect.poll(() => kept(page)).not.toContain("/api/projects/p-gone");
+  expect(await kept(page)).toContain("/api/projects");
+  await page.reload();
+  await expect(row(page)).toBeVisible();
+  await expect.poll(() => kept(page, FILES)).toEqual(expect.arrayContaining(["/"]));
+  expect(await kept(page, FILES)).not.toContain("/assets/old.js");
+});
+
+// Browsers have no service workers on plain HTTP outside localhost.
+const lan = process.env.LAN_TEST_HOST || Object.values(os.networkInterfaces()).flat().find((a) => a.family === "IPv4" && !a.internal && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address))?.address;
+test("over plain HTTP on the local network the app starts as before, with no error", async ({ page }) => {
+  test.skip(!lan, "Set LAN_TEST_HOST to a local private IPv4 address for this test.");
+  const plain = await startCustomApp("offline-copy-lan", { host: lan, server: () => ({ productionAssets: true }) });
+  try {
+    await page.goto(plain.base);
+    await expect(page.locator(".home-panel").first()).toBeVisible();
+    expect(await page.evaluate(() => [isSecureContext, "caches" in window])).toEqual([false, false]);
+  } finally {
+    await page.goto("about:blank");
+    await plain.close();
+  }
+});
+
+const ADA = async (page) => (await page.context().cookies()).map((c) => `${c.name}=${c.value}`).join("; ");
+// What another device does, past the gateway.
+const elsewhere = async (page, method, path, body) => {
+  const reply = await fetch(`${app.base}/api${path}`, { method, headers: { cookie: await ADA(page), "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
+  expect(reply.ok, `${method} ${path}`).toBe(true);
+  return reply.json();
+};
+const requests = (path) => server.asked.filter((entry) => entry.split("?")[0] === path).length;
+const back = (page) => page.evaluate(() => window.dispatchEvent(new Event("online")));
+const note = (text) => ({ panels: [{ id: "n", type: "note", x: 0, y: 0, w: 6, h: 4, settings: { text } }] });
+// Rewrites when a stored answer was kept, to make it older.
+const age = (page, path, hours) => page.evaluate(async ([name, path, hours]) => {
+  const cache = await caches.open(name), at = new Date(Date.now() - hours * 3_600_000);
+  for (const request of await cache.keys()) if (!path || new URL(request.url).pathname === path) {
+    const copy = await cache.match(request);
+    await cache.put(request, new Response(await copy.text(), { headers: { "Content-Type": "application/json", "X-Pencils-Copy": at.toISOString() } }));
+  }
+  return at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}, [COPIES, path, hours]);
+
+test.describe("the server answers some requests with errors", () => {
+  test.use({ allowErrors: [/^50[03] (GET|PATCH) \/api\//] });
+
+  test("Home stays a read-only copy while its panels fail to load", async ({ page }) => {
+    await open(page, "#home");
+    await elsewhere(page, "PATCH", "/home", { panels: [{ id: "projects", type: "projects", x: 0, y: 0, w: 12, h: 4, settings: {} }] });
+    await page.reload();
+    await expect(page.locator(".home-panel")).toHaveCount(1);
+    await expect.poll(() => kept(page)).toContain("/api/home");
+    await server.stop();
+    await page.reload();
+    await expect(page.locator(".home-panel")).toHaveCount(1);
+    await elsewhere(page, "PATCH", "/home", note("Newer panel"));
+    server.rule = (method, path) => method === "GET" && path === "/api/home" ? 503 : null;
+    await server.restart();
+    const before = requests("GET /api/home");
+    await back(page);
+    await expect.poll(() => requests("GET /api/home")).toBeGreaterThan(before);
+    await expect.poll(() => requests("GET /api/hotkeys")).toBeGreaterThan(0);
+    await page.locator("#home-edit").click();
+    await page.locator('[data-board-menu="home-add"] > summary').click();
+    await page.locator('[data-home-add="stat"]').click();
+    await expect(page.locator(".toast.error").last()).toContainText("Reconnect to save changes");
+    await expect(line(page)).toContainText("Offline copy from");
+    expect(requests("PATCH /api/home")).toBe(0);
+    server.rule = null;
+    await back(page);
+    await expect(page.locator('.home-panel[data-type="note"]')).toContainText("Newer panel");
+    await expect(line(page)).toHaveCount(0);
+  });
+
+  test("a failed Search order, or any other error, does not end the copy", async ({ page }) => {
+    await open(page);
+    await server.stop();
+    await page.reload();
+    await expect(line(page)).toBeVisible();
+    server.rule = (method, path) => path === "/api/search-items" ? 500 : null;
+    await server.restart();
+    const before = requests("GET /api/search-items");
+    await back(page);
+    // Two tries: the first one's result is on the page when the second starts.
+    await expect.poll(() => requests("GET /api/search-items"), { timeout: 15_000 }).toBeGreaterThan(before + 1);
+    await expect(line(page)).toBeVisible();
+    await expect(page.locator("#save-warning-title")).toHaveText(/^Offline copy from/);
+    server.rule = null;
+    await back(page);
+    await expect(line(page)).toHaveCount(0);
+  });
+});
+
+for (const [name, rule, wait] of [["does not answer", "hang", 14_000], ["is stopped behind a proxy", 502, 5000]])
+  test.describe(name, () => {
+    test.use({ allowErrors: [/^502 /] });
+    test(`the copy opens when the server ${name}`, gate, async ({ page }) => {
+      await open(page);
+      server.rule = () => rule;
+      await page.reload();
+      await expect(row(page)).toBeVisible({ timeout: wait });
+      await expect(line(page)).toContainText("Offline copy from");
+      server.rule = null;
+      await back(page);
+      await expect(line(page)).toHaveCount(0, { timeout: 25_000 });
+    });
+  });
+
+test("a project setting cannot be saved from the copy, also when the server is back", async ({ page }) => {
+  const template = (name) => ({ name, task: { title: name } });
+  const project = async () => (await app.store.snapshot(app.project.id)).project;
+  const set = async (names) => elsewhere(page, "PATCH", `/projects/${app.project.id}`, { revision: (await project()).revision, templates: names.map(template) });
+  await open(page);
+  await set(["One"]);
+  await page.reload();
+  await expect(row(page)).toBeVisible();
+  await expect.poll(() => page.evaluate(async ([name, path]) => (await (await caches.open(name)).match(path, { ignoreSearch: true }))?.text(), [COPIES, `/api/projects/${app.project.id}`])).toContain('"One"');
+  await server.stop();
+  await page.reload();
+  await expect(line(page)).toBeVisible();
+  await page.keyboard.press("Control+k");
+  await page.locator("#global-search-input").fill("Card templates");
+  await page.locator(".search-dialog").getByRole("button", { name: "Card templates", exact: true }).click();
+  await expect(page.locator('[data-feature="template-delete"]')).toHaveCount(1);
+  await set(["One", "Two"]);
+  await server.restart();
+  await back(page);
+  // The open dialog holds the live data back, so the page is still the copy.
+  await page.locator('[data-feature="template-delete"]').click();
+  await expect(page.locator(".toast.error").last()).toContainText("Reconnect to save changes");
+  expect((await project()).templates.map((t) => t.name)).toEqual(["One", "Two"]);
+  await page.locator('dialog [data-action="dialog-close"]').last().click();
+  await expect(line(page)).toHaveCount(0, { timeout: 12_000 });
+});
+
+test("a refresh of an open page does not take the copy's older cards", async ({ page }) => {
+  const mine = `/api/projects/${app.project.id}`;
+  const card = await app.store.createTask(app.project.id, { title: "As in the copy" });
+  await open(page);
+  const field = page.locator(`[data-task-order-row="${card.id}"] [data-row-field="title"]`);
+  await expect(field).toHaveValue("As in the copy");
+  await app.store.updateTask(app.project.id, card.id, { ...card, title: "Newer than the copy" });
+  await expect(field).toHaveValue("Newer than the copy");
+  // The server says "read everything again", then goes away for that.
+  server.rule = (method, path) => path.startsWith(`${mine}/delta`) ? { full: true, version: 1 } : /^\/api\/(projects|organisations)/.test(path) ? "refuse" : null;
+  const before = server.asked.length;
+  await app.store.createTask(app.project.id, { title: "Wakes the page" });
+  await expect.poll(() => server.asked.slice(before).filter((entry) => /GET \/api\/(projects|organisations)(\?|$)/.test(entry)).length).toBeGreaterThan(1);
+  // Nothing may change, so there is nothing to wait for.
+  await page.waitForTimeout(500);
+  await expect(field).toHaveValue("Newer than the copy");
+  await expect(line(page)).toHaveCount(0);
+});
+
+test("a project deleted while its copy was open closes when the server is back", async ({ page }) => {
+  const gone = await app.store.createProject({ title: "Short lived" });
+  await open(page);
+  await page.goto(`${server.base}/#project/${gone.id}/list`);
+  await expect.poll(() => kept(page)).toContain(`/api/projects/${gone.id}`);
+  await server.stop();
+  await page.reload();
+  await expect(line(page)).toBeVisible();
+  await elsewhere(page, "DELETE", `/projects/${gone.id}`, { revision: (await app.store.snapshot(gone.id)).project.revision });
+  await server.restart();
+  await back(page);
+  await expect(page.locator(".home-panel").first()).toBeVisible();
+  await expect(line(page)).toHaveCount(0, { timeout: 15_000 });
+});
+
+test("copies of projects the person no longer has go with the next list", async ({ page }) => {
+  await open(page);
+  await page.evaluate(async (name) => {
+    const cache = await caches.open(name);
+    for (const path of ["/api/projects/p-gone", "/api/overview"]) await cache.put(path, new Response("{}", { headers: { "X-Pencils-Copy": new Date().toISOString() } }));
+  }, COPIES);
+  await page.evaluate(() => fetch("/api/projects").then((r) => r.text()));
+  await expect.poll(() => kept(page)).not.toContain("/api/projects/p-gone");
+  const left = await kept(page);
+  expect(left).not.toContain("/api/overview");
+  expect(left).toContain(`/api/projects/${app.project.id}`);
+});
+
+test("copies older than seven days are not shown", async ({ page }) => {
+  await open(page);
+  await age(page, "", 24 * 7 + 1);
+  await server.stop();
+  await page.reload();
+  await expect(page.locator(".toast.error").first()).toBeVisible();
+  await expect(page.locator("#app")).not.toContainText(app.project.title);
+  await expect.poll(() => kept(page)).toEqual([]);
+});
+
+test("each project and each list has one copy, and the page names the time of what it shows", async ({ page }) => {
+  await open(page);
+  const mine = `/api/projects/${app.project.id}`;
+  await page.evaluate(async (mine) => {
+    for (const path of [`${mine}?boards=summary&board=b-1`, `${mine}?boards=summary&board=b-2`, "/api/visits?days=1&kinds=card", "/api/visits?days=2&kinds=card"]) await (await fetch(path)).text();
+  }, mine);
+  await expect.poll(async () => (await kept(page)).filter((path) => path === "/api/visits").length).toBe(1);
+  expect((await kept(page)).filter((path) => path === mine)).toHaveLength(1);
+  const time = await age(page, mine, 3);
+  await server.stop();
+  await page.reload();
+  await expect(line(page)).toContainText(time);
+});
+
+test("signing out without the server deletes the copies", async ({ page }) => {
+  await open(page);
+  await page.goto(`${server.base}/#project/${app.project.id}/settings/personal`);
+  await expect(page.locator('[data-feature="logout"]')).toBeVisible();
+  await server.stop();
+  await page.locator('[data-feature="logout"]').click();
+  await expect(page.locator(".toast.error").last()).toBeVisible();
+  // The login page never opened: this is the sign-out button's own deletion.
+  await expect(page.locator("#login-form")).toHaveCount(0);
+  expect(await kept(page)).toEqual([]);
+});
+
+test("the login page deletes the copies of a session that ended", async ({ page, context }) => {
+  await open(page);
+  await context.clearCookies();
+  await page.reload();
+  await expect(page.locator("#login-form")).toBeVisible();
+  // /api/session answers 200 here, and nothing else is asked: no 401 deletes them.
+  await expect.poll(async () => (await kept(page)).filter((name) => name !== "/api/session")).toEqual([]);
+});
+
+test.describe("desktop app", () => {
+  test.use({ userAgent: "Mozilla/5.0 Chrome/140.0 Electron/38.0 PencilsItemWindows/1" });
+  test("the shell keeps its own reconnect window: no worker", async ({ page }) => {
+    await page.goto(server.base);
+    await page.locator("[name=username]").fill(login.username);
+    await page.locator("[name=password]").fill(login.password);
+    await page.locator("#login-form [type=submit]").click();
+    await expect(page.locator(".home-panel").first()).toBeVisible();
+    // Nothing may happen, so there is nothing to wait for.
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => navigator.serviceWorker.getRegistrations().then((list) => list.length))).toBe(0);
+  });
+});

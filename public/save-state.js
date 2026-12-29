@@ -1,3 +1,9 @@
+import { formatDateTime } from "./format-date.js";
+// A page drawn from the copies of drawing-worker.js: the time alone for a copy of today.
+export function copyLabel(at, now = new Date()) {
+  const date = new Date(at);
+  return `Offline copy from ${date.toDateString() === now.toDateString() ? date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : formatDateTime(at)}`;
+}
 // Shared language for durable browser drafts and confirmed server writes.
 export function saveState(
   entries = [],
@@ -15,7 +21,7 @@ export function saveState(
 }
 
 // Actionable details for the compact header warning. Keep editor save labels intact.
-export function saveIssue(entries = [], { storageError = false, online = true } = {}) {
+export function saveIssue(entries = [], { storageError = false, online = true, copy = null } = {}) {
   if (storageError) return {
     title: "Browser draft could not be stored",
     cause: "Browser storage is full or unavailable. The latest changes may only be in this tab.",
@@ -27,8 +33,8 @@ export function saveIssue(entries = [], { storageError = false, online = true } 
     action: "Open Recovery & backups, compare the conflicting values and choose which to keep.",
   };
   const failed = entries.find(e => e.error);
-  if (!online) return {
-    title: "Server unavailable",
+  if (!online || copy) return {
+    title: copy ? copyLabel(copy) : "Server unavailable",
     cause: entries.length ? "The server could not be reached. Unsaved changes are kept in this browser." : "The server could not be reached.",
     action: "Check that Pencils is running and this device is connected to its network. Pending saves retry when the connection returns.",
   };

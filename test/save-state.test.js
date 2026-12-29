@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { saveIssue, saveState } from '../public/save-state.js';
+import { copyLabel, saveIssue, saveState } from '../public/save-state.js';
 
 test('save warnings distinguish storage, conflict, offline, validation and retryable failures', () => {
   assert.equal(saveIssue([]), null);
@@ -26,4 +26,12 @@ test('idle saves stay quiet while pending work and failures remain visible', () 
   assert.equal(saveState([]), '');
   assert.equal(saveState([{ running: true }]), 'Saving…');
   assert.match(saveState([{ error: 'Disk full' }]), /Disk full/);
+});
+
+test('a page shown from its offline copy says when the copy was made', () => {
+  const now = new Date(2026, 9, 14, 18, 0);
+  assert.match(copyLabel(new Date(2026, 9, 14, 14, 5).toISOString(), now), /^Offline copy from (14:05|02:05 PM)$/);
+  assert.match(copyLabel(new Date(2026, 9, 13, 14, 5).toISOString(), now), /^Offline copy from .*13.*(14:05|02:05 PM)$/);
+  assert.match(saveIssue([], { online: false, copy: new Date().toISOString() }).title, /^Offline copy from /);
+  assert.equal(saveIssue([], { online: false }).title, 'Server unavailable');
 });

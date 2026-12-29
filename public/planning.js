@@ -88,6 +88,7 @@ export function planning(ctx) {
     capacity: capacity.render,
     overview,
     dashboard,
+    forgetOverview: () => { overviewFor = null; },
     click,
   };
 }

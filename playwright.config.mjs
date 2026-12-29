@@ -41,7 +41,8 @@ export default defineConfig({
   reporter: [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]],
   // A trace of every test cost a fifth of each run and hid timing races (F0.22-5): only a retry
   // records one, so a failure still comes with its trace.
-  use: { trace: "on-first-retry", screenshot: "only-on-failure" },
+  // page.route does not see a service worker's requests, so only the offline specs allow the worker.
+  use: { trace: "on-first-retry", screenshot: "only-on-failure", serviceWorkers: "block" },
   projects: [
     // The @heavy scale tests (100,000-object boards, 100 members) run with HEAVY=1, which
     // scripts/affected.mjs sets when board data or storage changes; the batch check runs them on their
