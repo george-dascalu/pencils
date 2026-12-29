@@ -348,6 +348,8 @@ export class SaveQueue {
       sent: clone(entry.local),
       base: entry.base,
     };
+    // A draft that the user discards while its request is in flight: the queue can hold a newer entry for this URL.
+    const gone = () => this.entries.get(entry.url) !== entry;
     try {
       let result = await this.api(entry.url, {
         method: "PATCH",
@@ -362,6 +364,8 @@ export class SaveQueue {
         result = { ...applyBoardDelta(base, result.changes, { guard: false }),
           revision: result.revision, updated: result.updated, file: result.file, folder: result.folder, operations: result.operations };
       }
+      // The file has the discarded draft: the page gets the file's record, and a newer entry stays as it is.
+      if (gone()) { if (!this.entries.has(entry.url)) this.saved(entry.url, result); return; }
       delete entry.delivery;
       if (generation === entry.generation) {
         this.entries.delete(entry.url);
@@ -385,12 +389,14 @@ export class SaveQueue {
       }
       entry.error = null;
     } catch (error) {
+      if (gone()) return;
       entry.error = error.message;
       if (error.status === 409) {
         delete entry.delivery;
         try {
-          const remote = compact(await this.api(entry.url), entry.url), from = this.from(entry, entry.base),
-            result = merge(from, entry.local, remote);
+          const remote = compact(await this.api(entry.url), entry.url);
+          if (gone()) return;
+          const from = this.from(entry, entry.base), result = merge(from, entry.local, remote);
           if (result.conflicts.length) {
             entry.conflict = { remote, conflicts: result.conflicts };
             entry.base = from;
@@ -421,7 +427,7 @@ export class SaveQueue {
       this.persist();
     }
     if (
-      this.entries.has(entry.url) &&
+      !gone() &&
       !entry.error &&
       !entry.conflict &&
       !entry.blocked

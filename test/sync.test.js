@@ -383,3 +383,30 @@ test("a review that the page's own edit answers goes on with no review, and the 
   const sent=requests.length;await edit({body:'Original more'});
   assert.deepEqual(queue.entries.get(url)?.conflict?.conflicts,[{path:'body',base:'Original',local:'Original more',remote:'Their text'}]);assert.equal(requests.length,sent);
 });
+// The server takes each request when it comes. The answer to save number `n` waits for `release`.
+const slowAnswer=(queue,requests,n=1)=>{const online=queue.api;let release;const held=new Promise(resolve=>{release=resolve;});
+  queue.api=async(path,request)=>{const answer=online(path,request).then(value=>({value}),error=>({error}));if(request&&requests.length===n)await held;const {value,error}=await answer;if(error)throw error;return value;};return release;};
+test("a draft discarded while its save is in flight does not take a newer edit with it",async t=>{
+  const {queue}=setup(t),remote={now:{...base}},requests=refuseOld(queue,remote),release=slowAnswer(queue,requests);
+  const first=queue.enqueue(url,base,{body:'Draft'});queue.discard(url);
+  // The file already has the draft. A new edit of the old text meets it: a review.
+  await queue.enqueue(url,base,{body:'New edit'});
+  const question=[{path:'body',base:'Original',local:'New edit',remote:'Draft'}];assert.deepEqual(queue.entries.get(url)?.conflict?.conflicts,question);
+  release();await first;
+  assert.deepEqual(queue.entries.get(url)?.conflict?.conflicts,question);
+  await queue.resolve(url,'local');assert.equal(queue.entries.size,0);assert.equal(remote.now.body,'New edit');
+});
+test("a draft discarded while its save is in flight gives the page the file's record, not the discarded text",async t=>{
+  const {queue,saved}=setup(t),remote={now:{...base}},requests=refuseOld(queue,remote),release=slowAnswer(queue,requests);
+  const first=queue.enqueue(url,base,{body:'Draft 1'}),second=queue.enqueue(url,base,{body:'Draft 2'});
+  queue.discard(url);release();await first;await second;
+  assert.equal(queue.entries.size,0);assert.equal(saved.at(-1).record.body,'Draft 1');assert.deepEqual([remote.now.body,requests.length],['Draft 1',1]);
+});
+test("a discarded draft is not sent again when the server refuses its save in flight",async t=>{
+  const {queue}=setup(t),remote={now:{...base,title:'Their name',revision:'remote'}},requests=refuseOld(queue,remote),release=slowAnswer(queue,requests);
+  const first=queue.enqueue(url,base,{body:'Draft'});queue.discard(url);
+  // A newer edit waits for a review, so the queue holds an entry for this document again.
+  await queue.enqueue(url,base,{title:'Mine'});assert.ok(queue.entries.get(url)?.conflict);
+  release();await first;
+  assert.deepEqual([remote.now.body,requests.length],['Original',2]);assert.deepEqual(queue.entries.get(url)?.conflict?.conflicts.map(conflict=>conflict.path),['title']);
+});
