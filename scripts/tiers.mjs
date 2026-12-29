@@ -203,6 +203,7 @@ export const TIERS = [
   ],
   // Tier 2: important
   [
+    "e2e/board/board-keyboard-exit.spec.mjs", // Tab leaves the board canvas
     "test/affected.test.js", // release picks the right browser tests
     "test/alignment-guides.test.js", // board snap guides while dragging
     "test/assignee-name.test.js", // assignee display name fallback
