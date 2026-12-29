@@ -4,6 +4,7 @@ import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { itemWindowURL } from "../../public/item-window.js";
 import { newCard } from "../helpers/new-card.mjs";
 import { axeViolations, setTheme } from "../helpers/documents.mjs";
+import { blankTable } from "../../public/document-sheet-model.js";
 
 const NEXT = "99.0.0";
 const app = useApp(async (store) => {
@@ -72,6 +73,19 @@ test("a tab already hidden when the version is first seen reloads", async ({ pag
   await setHidden(page, true);
   server.version = NEXT;
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(() => server.loads).toBe(2);
+});
+
+test("a hidden tab with an open table and nothing unsent reloads too", async ({ page }) => {
+  const table = await app.store.createDocument(app.project.id, { title: "Costs", document_type: "table" });
+  const data = blankTable(table.id, "Costs");
+  data.workbook.sheets["sheet-1"].cellData = { 0: { 0: { v: "Item" } } };
+  await app.store.updateDocument(app.project.id, table.id, { revision: table.revision, table: data });
+  const server = await open(page, `#project/${app.project.id}/documents/${table.id}`);
+  // The formula bar shows the selected cell: text that nobody typed.
+  await expect(page.locator(".sheet-formula")).toHaveValue("Item");
+  await release(page, server);
+  await setHidden(page, true);
   await expect.poll(() => server.loads).toBe(2);
 });
 

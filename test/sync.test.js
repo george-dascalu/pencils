@@ -152,3 +152,13 @@ test('a stored board edit whose board the server refuses is held, as a refused s
   queue.load('me');await Promise.all([...queue.entries.values()].map(e=>e.promise));
   assert.equal(queue.entries.size,0);
 });
+test('an edit that waited for a sign-in goes when the person is signed in again without a new start',async t=>{
+  const {queue}=setup(t),u='/api/projects/p/tasks/t',old={id:'t',revision:'base',title:'Old'};queue.namespace='me';
+  queue.api=async()=>{const error=Error('Please sign in to continue.');error.status=401;throw error;};
+  await queue.enqueue(u,old,{title:'New'}).catch(()=>{});
+  const entry=queue.entries.get(u);assert.equal(entry.blocked,true);assert.equal(entry.signIn,true);
+  // Another tab signed in: the cookie is good again.
+  queue.api=async()=>({...old,title:'New',revision:'saved'});
+  queue.signedIn();await entry.promise;
+  assert.equal(queue.entries.size,0);
+});

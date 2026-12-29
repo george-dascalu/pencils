@@ -550,7 +550,8 @@ export function installFeatures(ctx) {
     ending = setTimeout(() => { if (localStorage.getItem(SIGNED_OUT)) endSession().catch(endSessionLater); }, 10_000);
   }
   window.addEventListener("online", () => { if (localStorage.getItem(SIGNED_OUT)) endSession().catch(endSessionLater); });
-  window.addEventListener("storage", (event) => { if (event.key === SIGNED_OUT && event.newValue) sessionEnded().catch(() => {}); });
+  // The mark can be gone again when this tab hears of it, so the tab asks the server.
+  window.addEventListener("storage", (event) => { if (event.key === SIGNED_OUT && event.newValue) sessionEnded(true).catch(() => {}); });
   // What the way to the sign-in page waits for. The save queue keeps its edits in this browser, but
   // text that nothing keeps yet stays in its field.
   const signInHeld = () => state.dirty || refreshBlocked({ leaving: true, queue: false }) || hasTypedText();
@@ -559,11 +560,18 @@ export function installFeatures(ctx) {
   // sign-in). If so, the sign-in page comes when that loses nothing. The 30-second check in app.js
   // asks again.
   async function sessionEnded(refused = false) {
-    if (!state.session?.user) return;
+    // The start got no answer about the session: when the server answers, the page starts again.
+    if (!state.session) {
+      await api("/session", { live: true });
+      return location.reload();
+    }
+    if (!state.session.user) return;
     if (!localStorage.getItem(SIGNED_OUT)) {
       if (!refused && ![...sync.entries.values()].some((entry) => entry.signIn)) return;
       const now = await api("/session", { live: true });
-      if (now.user || !now.required) return;
+      // The same person signed in again in another tab: the edits that waited for it go.
+      if (now.user?.username === state.session.user.username) return sync.signedIn();
+      // Another person, or nobody: a new start, which sends none of this person's edits.
     }
     if (!signInHeld()) signInPage();
   }
@@ -736,10 +744,9 @@ export function installFeatures(ctx) {
         // A new start waits for text that nothing keeps yet. The save queue keeps its edits in this
         // browser and sends them after the sign-in.
         if (signInHeld()) return;
-        // Another person signed in here: start again.
-        if (now.user || !now.required) return location.reload();
-        // The session ended (a restart of the server ends them all).
-        return signInPage(now);
+        // The session ended (a restart of the server ends them all), or another person signed in
+        // here: the new start shows the sign-in page or that person's page.
+        return signInPage();
       }
       // The server's answer about this person is newer than the copy's.
       state.session = now;
@@ -1290,7 +1297,7 @@ export function installFeatures(ctx) {
       if (form.id === "login-form") {
         // A sign-out that the server has not heard of yet: the old session ends before the new one starts.
         clearTimeout(ending);
-        if (localStorage.getItem(SIGNED_OUT)) await endSession();
+        if (localStorage.getItem(SIGNED_OUT)) await endSession().catch((error) => { endSessionLater(); throw error; });
         await api("/session", {
           method: "POST",
           body: Object.fromEntries(data),

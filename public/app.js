@@ -3004,6 +3004,7 @@ setInterval(async () => {
   // First, a session that ended without this page: a sign-out in another tab, a restart of the server.
   await features.sessionEnded().catch(() => {});
   if (
+    !state.session ||
     pollBusy ||
     offlineCopy.active || // leaveCopy in features.js asks the server
     // One list of what a background redraw waits for (F0.22-42), shared with the event stream's.

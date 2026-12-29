@@ -7,6 +7,7 @@ import { startCustomApp, useCustomApp } from "../helpers/custom-server.mjs";
 import { startGateway } from "../helpers/gateway.mjs";
 import { newCard } from "../helpers/new-card.mjs";
 import { Auth } from "../../server/auth.js";
+import { blankTable } from "../../public/document-sheet-model.js";
 
 test.use({ serviceWorkers: "allow" });
 const gate = { tag: "@gate" };
@@ -276,10 +277,32 @@ test.describe("signed out", () => {
     // The copy of the session is gone (it is older than 7 days, for example); the other copies are not.
     await page.evaluate(async (name) => (await caches.open(name)).delete("/api/session"), COPIES);
     await server.stop();
+    await page.clock.install();
     await page.reload();
     await expect(line(page)).toHaveText("Local server unavailable. Reconnect to its network to save changes.");
     await expect(page.locator(".home-panel")).toHaveCount(0);
     await expect(page.locator("#app")).not.toContainText("Only for Ada");
+    // The server answers again: the page starts again by itself, with the server's data.
+    await page.evaluate(() => { window.sameStart = true; });
+    await server.restart();
+    await page.clock.fastForward(31_000);
+    await expect(page.locator('.home-panel[data-type="note"]')).toContainText("Only for Ada");
+    await expect(line(page)).toHaveCount(0);
+    expect(await page.evaluate(() => window.sameStart)).toBeUndefined();
+  });
+
+  test("a signed-out browser that starts without the server gets the sign-in page when the server answers", async ({ page }) => {
+    await open(page);
+    await page.goto(`${server.base}/#project/${app.project.id}/settings/personal`);
+    await page.locator('[data-feature="logout"]').click();
+    await expect(page.locator("#login-form")).toBeVisible();
+    await server.stop();
+    await page.clock.install();
+    await page.reload();
+    await expect(line(page)).toHaveText("Local server unavailable. Reconnect to its network to save changes.");
+    await server.restart();
+    await page.clock.fastForward(31_000);
+    await expect(page.locator("#login-form")).toBeVisible();
   });
 });
 
@@ -668,6 +691,53 @@ test("after a restart of the server, a live page goes to the sign-in page by its
 
 test("an edit that the restarted server refuses brings the sign-in page, and goes after the sign-in", async ({ page }) => {
   const card = await app.store.createTask(app.project.id, { title: "Before the restart" });
+  await editRefused(page, card);
+  await page.clock.fastForward(31_000);
+  await expect(page.locator("#login-form")).toBeVisible();
+  expect(await titleOf(card.id)).toBe("Before the restart");
+  await signIn(page);
+  await expect.poll(() => titleOf(card.id)).toBe("Edited after the restart");
+});
+
+test("after a restart of the server, a page with an edited document goes to the sign-in page", async ({ page }) => {
+  const doc = await app.store.createDocument(app.project.id, { title: "Notes", body: "First line." });
+  await open(page, `#project/${app.project.id}/documents/${doc.id}`);
+  await page.clock.install();
+  await page.reload();
+  await page.locator(".cm-content").click();
+  await page.keyboard.type("More. ");
+  await expect.poll(async () => (await app.store.snapshot(app.project.id)).documents.find((d) => d.id === doc.id).body).toContain("More.");
+  await page.evaluate(() => document.activeElement.blur());
+  await restartServer();
+  await page.clock.fastForward(31_000);
+  await expect(page.locator("#login-form")).toBeVisible();
+});
+
+test("after a restart of the server, a page with an open table goes to the sign-in page", gate, async ({ page }) => {
+  let table = await app.store.createDocument(app.project.id, { title: "Costs", document_type: "table" });
+  const data = blankTable(table.id, "Costs");
+  data.workbook.sheets["sheet-1"].cellData = { 0: { 0: { v: "Item" } } };
+  table = await app.store.updateDocument(app.project.id, table.id, { revision: table.revision, table: data });
+  await open(page, `#project/${app.project.id}/documents/${table.id}`);
+  await page.clock.install();
+  await page.reload();
+  // The formula bar shows the selected cell: text that nobody typed.
+  await expect(page.locator(".sheet-formula")).toHaveValue("Item");
+  await restartServer();
+  await page.clock.fastForward(31_000);
+  await expect(page.locator("#login-form")).toBeVisible();
+});
+
+test("a sign-out elsewhere that this tab hears of late still brings the sign-in page", async ({ page }) => {
+  await open(page);
+  // The other tab's sign-out is complete: the session ended and the mark is gone again.
+  auth.sessions.clear();
+  await page.evaluate(() => window.dispatchEvent(new StorageEvent("storage", { key: "pencils:signed-out", newValue: "1" })));
+  await expect(page.locator("#login-form")).toBeVisible();
+});
+
+// A page whose edit the restarted server refused: the edit waits for a sign-in.
+async function editRefused(page, card) {
   await liveWithClock(page);
   await restartServer();
   const field = page.locator(`[data-task-order-row="${card.id}"] [data-row-field="title"]`);
@@ -675,11 +745,40 @@ test("an edit that the restarted server refuses brings the sign-in page, and goe
   await field.press("Enter");
   await pending(page, "Edited after the restart");
   await expect(page.locator("#save-warning-title")).toHaveText("Changes could not be saved");
+}
+// Somebody signs in in another tab of this browser.
+async function signInElsewhere(context, person = login) {
+  const other = await context.newPage();
+  await other.goto(server.base);
+  await other.locator("[name=username]").fill(person.username);
+  await other.locator("[name=password]").fill(person.password);
+  await other.locator("#login-form [type=submit]").click();
+  await expect(other.locator(".main")).toBeVisible();
+  await other.close();
+}
+
+test("an edit that waited for a sign-in goes when the person signs in again in another tab", async ({ page, context }) => {
+  const card = await app.store.createTask(app.project.id, { title: "Before the other tab" });
+  await editRefused(page, card);
+  await signInElsewhere(context);
   await page.clock.fastForward(31_000);
-  await expect(page.locator("#login-form")).toBeVisible();
-  expect(await titleOf(card.id)).toBe("Before the restart");
-  await signIn(page);
   await expect.poll(() => titleOf(card.id)).toBe("Edited after the restart");
+  // The warning is in the page but hidden when nothing waits.
+  await expect(page.locator("#save-warning-toggle")).toBeHidden();
+  await expect(page.locator("#login-form")).toHaveCount(0);
+});
+
+test("when another person signs in elsewhere, a tab with an edit that waits starts again and sends nothing", async ({ page, context }) => {
+  const bob = { username: "bob", password: "another-test-password" };
+  await auth.save({ ...bob, admin: false, organisations: {} });
+  const card = await app.store.createTask(app.project.id, { title: "Ada's card" });
+  await editRefused(page, card);
+  await signInElsewhere(context, bob);
+  await page.clock.fastForward(31_000);
+  // The new start is Bob's page: nothing of Ada's project, and her edit stays in the browser.
+  await expect(page.locator(`[data-task-order-row="${card.id}"]`)).toHaveCount(0);
+  await expect(page.locator("#app")).not.toContainText("Edited after the restart");
+  expect(await titleOf(card.id)).toBe("Ada's card");
 });
 
 // Another tab of the same person signs out, with the server there.

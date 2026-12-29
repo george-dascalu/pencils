@@ -57,3 +57,11 @@ test('on an offline copy whose server answers again, the page says so, and what 
   assert.match(copyBanner(copy, true, false), /^Offline copy from .*\. The server answers again\. The page loads the current data\.$/);
   assert.match(copyBanner(copy, false, true), /^Offline copy from .*\. Reconnect to save changes\.$/);
 });
+test('a save that waits for a sign-in says that the session ended, and how the sign-in page comes', () => {
+  const issue = saveIssue([{ error: 'Please sign in to continue.', blocked: true, signIn: true }], { online: true });
+  assert.equal(issue.title, 'Changes could not be saved');
+  assert.match(issue.cause, /session ended/);
+  assert.match(issue.action, /sign-in page/);
+  assert.match(issue.action, /reload/i);
+  assert.doesNotMatch(issue.action, /Correct the issue/);
+});

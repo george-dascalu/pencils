@@ -175,12 +175,17 @@ export class SaveQueue {
         entry.error = null;
         delete entry.delivery;
       }
-      // The session had ended (401), so the edit itself was not refused: after the sign-in it goes.
-      if (entry.signIn) {
-        entry.blocked = false;
-        entry.error = null;
-        delete entry.signIn;
-      }
+    }
+    this.signedIn();
+  }
+  // The session had ended (401), so the edit itself was not refused: after the sign-in it goes. At a
+  // start, and when the person signed in again in another tab.
+  signedIn() {
+    for (const entry of this.entries.values()) {
+      if (!entry.signIn) continue;
+      entry.blocked = false;
+      entry.error = null;
+      delete entry.signIn;
     }
     this.changed();
     this.retry();

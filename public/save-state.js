@@ -63,6 +63,11 @@ export function saveIssue(entries = [], { storageError = false, online = true, c
       action: `Export the draft from Recovery & backups if you need a copy, then remove extra frames so this board has ${frames[1]} or fewer. Saving retries after the edit.`,
     };
   }
+  if (failed.signIn) return {
+    title: "Changes could not be saved",
+    cause: "Your session ended. Changes are kept in this browser.",
+    action: "Finish or close what is open here: the sign-in page then comes, and the changes go to the server after you sign in. You can also reload the page.",
+  };
   return {
     title: "Changes could not be saved",
     cause: `${failed.error} Changes are kept in this browser.`,
