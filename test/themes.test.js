@@ -17,7 +17,10 @@ const luminance = (hex) => {
 };
 const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
 
-for (const look of ["minimal", "paper", "catppuccin", "typewriter"])
+// Monokai Pro joined them on 29 December 2026 (owner request).
+const LOOKS = ["minimal", "paper", "catppuccin", "typewriter", "monokai"];
+
+for (const look of LOOKS)
   for (const mode of ["light", "dark"])
     test(`${look} ${mode} sets every colour token and keeps text readable`, () => {
       const tokens = block(mode === "light" ? `:root[data-look="${look}"]` : `:root[data-look="${look}"][data-theme="dark"]`);
@@ -30,11 +33,12 @@ for (const look of ["minimal", "paper", "catppuccin", "typewriter"])
       if (tokens["--markdown-mark"])
         for (const background of ["--paper", "--surface", "--surface-soft"])
           assert.ok(contrast(tokens["--markdown-mark"], tokens[background]) >= 4.5, `--markdown-mark on ${background}`);
-      const label = contrast(mode === "light" ? "#ffffff" : "#f2f8ed", tokens["--button-primary"]);
+      // A theme with a light primary button names the colour of its label (--button-primary-text).
+      const label = contrast(tokens["--button-primary-text"] || (mode === "light" ? "#ffffff" : "#f2f8ed"), tokens["--button-primary"]);
       assert.ok(label >= 4.5, `primary button text: ${label.toFixed(2)}:1`);
     });
 
-for (const look of ["minimal", "paper", "catppuccin", "typewriter"])
+for (const look of LOOKS)
   test(`${look}'s dark block sets everything its light block does, so nothing leaks from light into dark`, () => {
     const light = Object.keys(block(`:root[data-look="${look}"]`)), dark = Object.keys(block(`:root[data-look="${look}"][data-theme="dark"]`));
     assert.deepEqual(light.filter((name) => !dark.includes(name)), []);
