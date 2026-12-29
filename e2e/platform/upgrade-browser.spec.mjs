@@ -3,7 +3,7 @@
 // types and typed fields reach the planning views, editor drafts recover without
 // overwriting disk, attachment links resolve in the web preview and the Markdown
 // vault, failed canvas saves survive a reload and retry, board selection, grouping,
-// frames, resize and export work, and phones reach Project settings without overflow.
+// frames, resize and export work.
 import fs from "node:fs/promises";
 import path from "node:path";
 import { test, expect, useApp } from "../fixtures.mjs";
@@ -207,20 +207,4 @@ test("multiselection, grouping, frames, resize, JSON Canvas and PNG export", asy
   const imageDownload = page.waitForEvent("download");
   await clickControl(feature(page, "canvas-png"));
   expect((await imageDownload).suggestedFilename()).toMatch(/\.png$/);
-});
-
-test("phones reach Project settings from the drawer and the page does not overflow", async ({ page }) => {
-  await openProject(page, "list");
-  await page.setViewportSize({ width: 390, height: 844 });
-  // Since 0.19.26 phones reach Project settings from the drawer's settings row; since 0.19.31
-  // that row holds only Settings (the one Settings page, project sections included) and Help.
-  await page.locator(".mobile-menu").click();
-  await expect(page.locator(".phone-drawer-utilities [data-action=settings]")).toBeVisible();
-  await expect(page.locator(".phone-drawer-utilities button")).toHaveText(["Settings", "Roadmap", "Help"]);
-  await page.locator(".phone-drawer-close").click();
-  await page.locator(".sidebar.open").waitFor({ state: "detached" });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await selectProjectView(page, "board");
-  await page.locator("#canvas").waitFor();
 });

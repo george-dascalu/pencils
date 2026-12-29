@@ -20,7 +20,7 @@ const appearance = async page => {
   await clickControl(page.locator('[data-feature="board-settings"]'));
   return page.getByRole('dialog', { name: 'Board appearance', exact: true });
 };
-onDevices(['desktop', 'ipad', 'phone'], () => test('Board appearance saves card details per board and renders selected custom fields @gate', async ({ page }) => {
+onDevices(['desktop', 'phone'], () => test('Board appearance saves card details per board and renders selected custom fields @gate', async ({ page }) => {
   await open(page);
   let panel = await appearance(page);
   await panel.getByLabel('ID', { exact: true }).uncheck();

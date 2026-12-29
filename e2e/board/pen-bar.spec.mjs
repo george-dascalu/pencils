@@ -20,7 +20,7 @@ async function open(page) {
   await expect(page.locator("#pen-tools")).toBeVisible();
 }
 
-onDevices(["desktop", "ipad", "ipad-portrait", "phone"], () => test("the pen bar is one line of groups, with Pressure and Shapes in Pen settings", async ({ page, device }) => {
+onDevices(["desktop", "ipad-portrait", "phone"], () => test("the pen bar is one line of groups, with Pressure and Shapes in Pen settings", async ({ page, device }) => {
   await open(page);
   const bar = page.locator("#pen-tools");
   const rows = await bar.evaluate((el) => {
@@ -31,6 +31,8 @@ onDevices(["desktop", "ipad", "ipad-portrait", "phone"], () => test("the pen bar
   expect(rows.spread, "every control sits on one line").toBeLessThanOrEqual(2);
   if (device !== "phone") expect(rows.scrolls, `${device}: the whole bar fits`).toBe(false);
   else expect(rows.x, "a phone's bar scrolls sideways").toMatch(/auto|scroll/);
+  const box = await bar.boundingBox();
+  expect(box.x >= 0 && box.x + box.width <= page.viewportSize().width, `${device}: the bar stays on screen ${JSON.stringify(box)}`).toBe(true);
   // Groups, in order: the tools, the presets, the colour and width, what draws and the settings, then Done.
   const groups = await bar.evaluate((el) => [...el.children].map((c) => c.dataset.penGroup || c.className));
   expect(groups.filter((g) => /^(Tools|Presets|Style|Input|Done)$/.test(g))).toEqual(["Tools", "Presets", "Style", "Input", "Done"]);

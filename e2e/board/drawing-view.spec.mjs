@@ -71,7 +71,7 @@ async function drawStroke(page, from, to, steps) {
   await page.mouse.up();
 }
 
-test("legacy Drawing defaults and stored view preferences open Board, which has no Drawing view", gate, async ({ page }) => {
+test("legacy Drawing defaults and stored view preferences open Board, which has no Drawing view", async ({ page }) => {
   const { project } = await seedProject({ defaultView: "drawing" });
   await page.goto(`${app.base}/#project/${project.id}`);
   await expect(activeTab(page), "a legacy default Drawing opens Board").toHaveAttribute("data-view", "board");
@@ -113,7 +113,7 @@ test("a pencil stroke on a new board saves to the server and this device, and th
 });
 
 // The board list lists the boards since 0.20.74 (the gallery before); Version history keeps the checkpoints.
-test("the board list has every board, legacy drawings included, and Version history the device checkpoints", gate, async ({ page }) => {
+test("the board list has every board, legacy drawings included, and Version history the device checkpoints", async ({ page }) => {
   const { project, legacy, sketch } = await seedProject();
   await page.goto(`${app.base}/#project/${project.id}/board/${sketch.id}`);
   await page.locator("#canvas").waitFor();

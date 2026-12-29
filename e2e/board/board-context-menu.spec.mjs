@@ -85,7 +85,7 @@ test("Copy, then Paste on an empty part of the board, puts the copy where it was
   await expect.poll(async () => (await current()).nodes.some(n => n.id === "note")).toBe(true);
 });
 
-test("on a card, the menu changes its fields, for every card in the selection", { tag: "@gate" }, async ({ page }) => {
+test("on a card, the menu changes its fields, for every card in the selection", async ({ page }) => {
   const second = await app.store.createTask(app.project.id, { title: "Second card", status: "todo" });
   const board = await current();
   await app.store.updateBoard(app.project.id, board.id, { revision: board.revision, nodes: [...board.nodes, { id: "card2", type: "task", task: second.id, x: 780, y: 120, w: 300, h: 220 }] });

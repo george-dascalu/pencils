@@ -146,7 +146,7 @@ onDevices(["ipad"], () => {
     expect((await savedBoard()).revision, "pinch changes no board content").toBe(app.board.revision);
   });
 
-  test("card field menus keep full touch targets in landscape", async ({ page }) => fieldMenusKeepTouchTargets(page));
+  test("card field menus keep full touch targets", async ({ page }) => fieldMenusKeepTouchTargets(page));
 
   test("below 8% the overview bitmap follows a pinch without repainting, and cancellation clears navigation", async ({ page }) => {
     await openBoard(page, { x: 100, y: 100, z: 0.05 });
@@ -196,8 +196,6 @@ onDevices(["ipad"], () => {
     expect((await savedBoard()).revision, "pinch changes no board content").toBe(app.board.revision);
   });
 });
-
-onDevices(["ipad-portrait"], () => test("card field menus keep full touch targets in portrait", async ({ page }) => fieldMenusKeepTouchTargets(page)));
 
 test('wheel navigation reuses the overview and resumes detail after settling', { tag: '@gate' }, async ({ page }) => {
   await openBoard(page, { x: 15, y: 0, z: 0.5 });

@@ -52,6 +52,13 @@ test("New board offers a blank board and both imports, and a blank board goes in
   await page.locator("#board-form [name=title]").fill("Sketches");
   await page.locator("#board-form").getByRole("button", { name: "Create canvas" }).click();
   await expect.poll(async () => (await app.store.snapshot(s.project.id)).boards.find((b) => b.title === "Sketches")?.folder).toBe("ideas");
+  // Import from Miro opens its panel over the board, and the list closes for it.
+  await expect(page.locator("#list-panel")).toBeHidden();
+  await openList(page);
+  await section(page).locator('[data-board-menu="board-new"] > summary').click();
+  await section(page).getByRole("button", { name: "Import from Miro" }).click();
+  await expect(page.locator("#miro-import-panel")).toBeVisible();
+  await expect(page.locator("#list-panel")).toBeHidden();
 });
 
 test("Board tools → Move to folder and dragging a board onto a folder file it, outside the undo log", async ({ page }) => {

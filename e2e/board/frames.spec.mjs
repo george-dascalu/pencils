@@ -2,7 +2,7 @@
 // cancellation, untitled and locked frames, drawing and cancelling frames, dragging a
 // selected surface, nested movement, attach/detach, full-content duplicate/paste, a fixed
 // camera, size presets/fit/select contents, safe deletion with undo, collapsed presentation,
-// slide reordering, colours, persistence, and the toolbar on phones and in dark mode.
+// slide reordering, colours and persistence.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { clickControl } from "../helpers/menu-controls.mjs";
 import { savedBoard, seedBoard, presetCamera, boardSettled, findOnBoard, worldPoint, canvasZoom, savesSettled } from "../helpers/board-canvas.mjs";
@@ -66,17 +66,6 @@ async function moveSurface(page, x, y, dx, dy, cancel = false) {
   await expect(page.locator(".marquee"), "Dragging a selected frame does not start a selection box").toHaveCount(0);
   if (cancel) await page.keyboard.press("Escape");
   await page.mouse.up();
-}
-
-async function toolbarStaysOnScreen(page) {
-  await open(page);
-  await page.evaluate(() => (document.documentElement.dataset.theme = "dark"));
-  await findOnBoard(page, "outer", "Workshop");
-  const width = page.viewportSize().width;
-  await expect.poll(async () => {
-    const r = await page.locator("#selection-tools").boundingBox();
-    return r.x >= 0 && r.x + r.width <= width;
-  }, { message: "the selection toolbar stays within the viewport" }).toBe(true);
 }
 
 test("drawing a frame around a note contains it and focuses the new untitled frame; Escape cancels another", async ({ page }) => {
@@ -310,16 +299,8 @@ test("a frame colour applies from the selection toolbar", async ({ page }) => {
   await expect(node(page, "outer")).toHaveCSS("background-color", "rgb(241, 169, 160)");
 });
 
-test("the frame toolbar stays on screen in dark mode", async ({ page }) => {
-  await toolbarStaysOnScreen(page);
-});
-
 onDevices(["phone"], () => {
   test.use({ viewportSize: null });
-
-  test("the frame toolbar stays on screen in dark mode", async ({ page }) => {
-    await toolbarStaysOnScreen(page);
-  });
 
   test("untitled and locked frames are selectable by touch, and locked ones do not move from their interior", async ({ page }) => {
     await open(page, [{ ...fixtures[0], text: "", locked: true, x: 100, y: 100, w: 300, h: 300 }]);

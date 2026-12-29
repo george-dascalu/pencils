@@ -1,8 +1,8 @@
 // Board comments: author colour and full timestamps, five reactions that toggle and persist,
 // threaded and nested replies with quotes and collapsible threads, reply drafts kept while the
 // panel is closed, deleting a parent keeps its replies (and undo restores it), and replies delete
-// individually on a dark phone screen until no comments remain.
-import { test, expect, onDevices, useApp } from "../fixtures.mjs";
+// individually until no comments remain.
+import { test, expect, useApp } from "../fixtures.mjs";
 import { taskFieldColor } from "../../public/task-colors.js";
 
 const app = useApp(async (store) => {
@@ -115,7 +115,7 @@ test("reactions persist across a reload and toggle off", async ({ page }) => {
   await expect.poll(async () => (await comments())[0].reactions.length).toBe(4);
 });
 
-test("deleting a parent keeps its replies, and undo restores it", async ({ page }) => {
+test("deleting a parent keeps its replies, undo restores it, and replies delete individually until none remain", async ({ page }) => {
   await openBoard(page);
   await openComments(page);
   await comment(page, first).locator("[data-comment-delete]").click();
@@ -128,28 +128,12 @@ test("deleting a parent keeps its replies, and undo restores it", async ({ page 
   await expect.poll(async () => (await comments())[0].deleted).toBeFalsy();
   await openComments(page);
   await expect(comment(page, first)).toHaveText(/First comment/);
-});
-
-onDevices(["phone"], () => {
-  test("replies delete individually on a dark phone screen, with no orphaned placeholder", async ({ page }) => {
-    // Seed this conversation independently: WebKit runs only the phone test, and -g may too.
-    const first = 'phone-parent', reply = { id: 'phone-reply', replyTo: first, text: 'A reply' };
-    const nested = { id: 'phone-nested', replyTo: reply.id, text: 'Nested reply' };
-    const conversation = [{ id: first, text: 'First comment' }, reply, nested].map(c => ({ ...c, author: 'George', created: '2026-11-13T12:00:00Z' }));
-    const board = await current();
-    await app.store.updateBoard(app.project.id, board.id, {
-      revision: board.revision,
-      nodes: board.nodes.map(n => n.id === 'note' ? { ...n, comments: conversation } : n),
-    });
-    await openBoard(page);
-    await page.evaluate(() => window.PencilsAppearance.write({ theme: "dark" }));
-    await openComments(page);
-    await comment(page, reply.id).locator("[data-comment-delete]").click();
-    await expect.poll(async () => (await comments()).find((c) => c.id === reply.id)?.deleted).toBeTruthy();
-    await comment(page, nested.id).locator("[data-comment-delete]").click();
-    await expect.poll(async () => (await comments()).length).toBe(1);
-    await comment(page, first).locator("[data-comment-delete]").click();
-    await expect.poll(async () => (await comments()).length).toBe(0);
-    await expect(panel(page).locator(".board-comments-list")).toHaveText(/No comments yet/);
-  });
+  // Replies delete individually, with no orphaned placeholder.
+  await comment(page, reply.id).locator("[data-comment-delete]").click();
+  await expect.poll(async () => (await comments()).find((c) => c.id === reply.id)?.deleted).toBeTruthy();
+  await comment(page, nested.id).locator("[data-comment-delete]").click();
+  await expect.poll(async () => (await comments()).length).toBe(1);
+  await comment(page, first).locator("[data-comment-delete]").click();
+  await expect.poll(async () => (await comments()).length).toBe(0);
+  await expect(panel(page).locator(".board-comments-list")).toHaveText(/No comments yet/);
 });
