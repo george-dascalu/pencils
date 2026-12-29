@@ -31,7 +31,8 @@ onDevices(["desktop", "ipad", "phone"], () => {
 // A Kanban card on iPad has no room: four 44px targets fill its box, so the date still gives way
 // there (the UX review's Density option B, which leaves the status out, is the owner's to choose).
 onDevices(["desktop"], () => {
-  test("a Kanban card shows a short date that its box does not cut", async ({ page }) => {
+  // @gate: the rule is inside `@media not (pointer: coarse)`, which engines took up at different times.
+  test("a Kanban card shows a short date that its box does not cut", { tag: "@gate" }, async ({ page }) => {
     await open(page, "kanban");
     await expect(shown(page, app.near.id)).toHaveText("23 Jan");
     await expect(shown(page, app.far.id)).toHaveText("Mar '28");

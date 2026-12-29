@@ -8,7 +8,7 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 - **F0.23-92** Calendar and Timeline have a **Today** button. In Calendar it sits before the period arrows in every layout. Month opens with this week in view. Timeline opens at today, shows a line at today down the chart and keeps its place when it draws again.
 
 ### Changed
-- **F0.23-91** On a low screen the board's tools use two columns, so every tool stays in view.
+- **F0.23-91** On a low screen the board's tools use two columns, so every tool stays in view. On a touch screen 1024 wide, a card opened on a board then shows Comments or Versions in place of its details, not beside them.
 - **F0.23-89** A card's date in a row or tile has one short form: "23 Jan", or "Mar '28" for a date more than 2 months back or more than 9 months ahead. A Kanban card on desktop shows the whole date.
 - **F0.23-88** **Archive project** asks first. Then a message says that the project left the Projects list and where to find it.
 - **F0.23-86** Capacity opens in hours when the project's cards have estimates. A measure that you chose stays.
