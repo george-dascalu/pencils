@@ -1012,10 +1012,16 @@ export function installFeatures(ctx) {
       closeDialog(true);
       renderApp();
     }
-    if (action === "project-archive") {
-      await saveProject({ archived: !state.project.archived });
+    // Archive asks first: the project leaves the Projects list. Bringing one back needs no question.
+    if (
+      action === "project-archive" &&
+      (state.project.archived || (await confirmAction({ anchor: el, title: "Archive this project?", message: `${state.project.title} leaves the Projects list. Its cards, documents and boards stay. To open it again, turn on Archived projects in Settings → You.`, confirmLabel: "Archive project" })))
+    ) {
+      const { title, archived } = state.project;
+      await saveProject({ archived: !archived });
       closeDialog(true);
       await refresh();
+      toast(archived ? `${title} is back in the Projects list.` : `${title} is archived.`);
     }
     if (
       action === "project-delete" &&

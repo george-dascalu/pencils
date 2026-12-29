@@ -181,6 +181,7 @@ export const TIERS = [
     "e2e/settings/review-visibility.spec.mjs", // see every task in large projects and live changes
     "e2e/settings/settings-autosave.spec.mjs", // change settings and leave the page
     "e2e/settings/trash-audit.spec.mjs", // restore a deleted item, read audit log
+    "e2e/settings/project-archive.spec.mjs", // Archive project asks first and says what it did
     "e2e/settings/workspace-journey.spec.mjs", // new card, Table, Kanban, Tree, canvas end to end
     "e2e/tasks/create-another.spec.mjs", // create cards, failed create, Create another
     "e2e/tasks/task-all-day.spec.mjs", // toggle All day on a card
