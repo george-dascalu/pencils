@@ -28,6 +28,7 @@ import { richToolbar } from "./canvas-rich-text.js";
 import { installToolbarScroll, floatMenuPanel } from "./rich-toolbar-scroll.js";
 import { randomUUID } from "./uuid.js";
 import { allowsTextAutofocus, focusOnOpen } from "./open-focus.js";
+import { offlineCopy } from "./offline-copy.js";
 import { contextualPopoverSelector } from './toolbar-scroll.js';
 import { TABLE_TEMPLATE_MARKER, tableLayoutTemplates } from './document-table-format.js';
 import { makeDocumentTable } from './document-table-model.js';
@@ -636,6 +637,8 @@ export function projectDocuments(ctx) {
     everywhere = { tasks: data.tasks, configs: new Map(data.projects.map(p => [p.id, p.schema])) };
     if (form?.isConnected) renderTaskQueries(form);
   }
+  // Cards that came from an offline copy load again when the page turns live.
+  offlineCopy.whenLive(() => { if (everywhere) loadEverywhere().catch(() => {}); });
   // Cards from several projects may share an ID, so rows name their project too.
   const queryTask = (element) => queryTasks().find(t => t.id === (element.dataset.taskQueryDone || element.dataset.taskQueryOpen) && (t.project || "") === (element.dataset.taskQueryProject || t.project || ""));
   const queryConfig = (t) => (state.project?.personal && everywhere?.configs.get(t.project)) || state.config;

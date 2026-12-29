@@ -389,6 +389,8 @@ export class SaveQueue {
     this.persist();
   }
   retry() {
+    // On the sign-in page nobody is signed in: the edits wait for the next start (session in features.js).
+    if (this.paused) return;
     for (const entry of this.entries.values())
       if (!entry.running && !entry.conflict && !entry.blocked) this.run(entry);
   }

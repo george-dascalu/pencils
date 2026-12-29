@@ -138,3 +138,10 @@ test('an edit that the server refused for another reason stays held at the next 
   queue.entries.clear();queue.load('me');await Promise.all([...queue.entries.values()].map(entry=>entry.promise));
   assert.equal(calls,2);assert.equal(queue.entries.get(url).blocked,true);
 });
+test('on the sign-in page the queue sends nothing; the next start sends it',async t=>{
+  const {queue,requests,intervals,events}=setup(t);const entry={url,base,local:{...base,body:'Waits'},generation:1};queue.entries.set(url,entry);
+  queue.paused=true;intervals[0].fn();events.get('online')();
+  assert.equal(requests.length,0);
+  queue.paused=false;intervals[0].fn();await entry.promise;
+  assert.equal(requests.length,1);assert.equal(queue.entries.size,0);
+});

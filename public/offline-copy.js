@@ -13,6 +13,8 @@ let answers = 0;
 // Whether the server has answered this page. From then on the page takes no copy: one slow answer
 // must not make a page with live data a read-only copy. Only a start without the server shows copies.
 let live = false;
+// What modules do when the server's data replaces the copies (whenLive).
+const leavers = [];
 export const offlineCopy = {
   get active() { return shown.size > 0; },
   // Whether the worker may answer the next request with a copy.
@@ -22,6 +24,11 @@ export const offlineCopy = {
   get answers() { return answers; },
   add(url, at) { shown.set(url.split("?")[0], at); answers++; },
   clear() { shown.clear(); },
+  // A module that keeps an answer of its own drops it, or loads it again, when the page turns live.
+  // test/offline-copy.test.js names the answers.
+  whenLive(run) { leavers.push(run); },
+  // The server's data has replaced every copy on the page (replaceCopy in features.js).
+  leave() { shown.clear(); for (const run of leavers) run(); },
   // When the open project's copy was made, or without one the oldest: never newer than the content.
   at: (project) => shown.get(`/projects/${project}`) || [...shown.values()].sort()[0] || null,
 };

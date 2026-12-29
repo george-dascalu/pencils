@@ -227,6 +227,7 @@ export const TIERS = [
     "test/document-table-format.test.js", // table Markdown serialisation
     "test/document-table-model.test.js", // table row/column edits
     "test/drawing-worker.test.js", // which requests the offline worker answers, and the drawing page's modules
+    "test/offline-copy.test.js", // when a page takes an offline copy, and which modules give theirs up
     "test/folder-order.test.js", // folder and item ordering
     "test/frame-model.test.js", // frame selection and nesting
     "test/hierarchy.test.js", // card types and subtask validation

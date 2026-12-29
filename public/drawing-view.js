@@ -7,6 +7,7 @@ import {
 import { strokeMarkup } from "./pen-model.js";
 import { decodeCanvas, encodeCanvas } from "./canvas-format.js";
 import { boardExplorer } from "./board-explorer.js";
+import { offlineCopy } from "./offline-copy.js";
 export function drawingView(ctx) {
   const {
     state,
@@ -137,7 +138,8 @@ export function drawingView(ctx) {
             canonical(result.value) === canonical(persisted(b));
           if (acknowledged) pending = false;
         }
-        if (!pending && !queued) {
+        // A board from an offline copy is older than a save this device made since: no new baseline.
+        if (!pending && !queued && !offlineCopy.active) {
           // The atomic check also protects a checkpoint written by the offline
           // pad in another tab between the read and this baseline write.
           pending = !(await drawingCheckpoint(user, project, b, false, {

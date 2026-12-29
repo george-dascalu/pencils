@@ -2,6 +2,17 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Added
+- **F0.23-80** Pencils opens without the server. When you open or reload Pencils and the server does not answer, the page shows the last data that this browser got: a line at the top says **Offline copy from** and the time. The copy is read-only. Edits to a card, a document or a board stay in the browser and go to the server when it answers again; then the page shows the server's data and the line goes away.
+  - A page that already shows the server's data stays as it is when the server is slow or away. It does not change to an older copy.
+  - After a restart of the server, which ends every session, the page shows the sign-in page. An edit made on the copy goes to the server after you sign in.
+  - When the server refuses such an edit (for example, the card was deleted), the page still changes to the server's data, and the save warning gives the reason.
+  - **Sign out** deletes the copies, also without a connection: the sign-in page shows in every tab, and the server ends the session when it answers again.
+  - The browser deletes a copy after 7 days, and when the server says that you are signed out or have no access.
+  - This needs a secure address: HTTPS or `localhost`. On an `http://` address of the local network, nothing changes. The desktop app keeps its own reconnect window.
+
 ## 0.23.79 — 2026-12-29
 
 ### Fixed

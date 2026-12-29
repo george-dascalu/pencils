@@ -157,6 +157,49 @@ test("a request that the server never answers ends in the worker after the page'
   await expect.poll(() => server.dropped, { timeout: 20_000 }).toContain("GET /api/overview");
 });
 
+test("a board opened from the copy leaves this device's newer checkpoint as it is", async ({ page }) => {
+  const board = await app.store.createBoard(app.project.id, { title: "Sketch" });
+  const address = `#project/${app.project.id}/board/${board.id}`, mine = `/api/projects/${app.project.id}`;
+  const checkpoint = () => page.evaluate(async ([project, board]) => (await (await import("/drawing-store.js")).localDrawing("ada", project, board))?.board.nodes.map((node) => node.id), [app.project.id, board.id]);
+  await open(page, address);
+  await expect(page.locator("#canvas")).toBeVisible();
+  await expect.poll(checkpoint).toEqual([]);
+  await expect.poll(() => page.evaluate(async ([name, path]) => (await (await caches.open(name)).match(path, { ignoreSearch: true }))?.text(), [COPIES, mine])).toContain('"nodes"');
+  // A save since the copy was made: the checkpoint is newer than the copy.
+  await page.evaluate(async ([project, board]) => {
+    const { drawingCheckpoint, localDrawing } = await import("/drawing-store.js"), saved = await localDrawing("ada", project, board);
+    await drawingCheckpoint("ada", saved.project, { ...saved.board, nodes: [{ id: "later", type: "sticky", x: 0, y: 0, w: 200, h: 200, text: "Saved after the copy" }] }, false);
+  }, [app.project.id, board.id]);
+  await server.stop();
+  await page.reload();
+  await expect(line(page)).toBeVisible();
+  // The board is ready: its tools name the checkpoint.
+  await expect(page.locator("[data-drawing-save]")).toHaveCount(1);
+  expect(await checkpoint()).toEqual(["later"]);
+});
+
+test("Capacity goes back from the copy's organisation cards to the project's own when the server is back", async ({ page }) => {
+  const scope = page.locator("#capacity-scope"), filters = page.locator('[data-board-menu="filters"] > summary');
+  await open(page, `#project/${app.project.id}/capacity`);
+  await filters.click();
+  await scope.selectOption("organisation");
+  await expect.poll(() => kept(page)).toContain("/api/overview");
+  await server.stop();
+  await page.reload();
+  await expect(line(page)).toBeVisible();
+  await filters.click();
+  await scope.selectOption("organisation");
+  await expect(scope).toBeEnabled();
+  await expect(scope).toHaveValue("organisation");
+  // An open menu and a focused field hold a redraw back.
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => document.activeElement.blur());
+  await server.restart();
+  await back(page);
+  await expect(line(page)).toHaveCount(0, { timeout: 15_000 });
+  await expect(scope).toHaveValue("project");
+});
+
 test("a lost connection leaves an open page as it is, not as its older copy", async ({ page }) => {
   await open(page);
   // From here on the 30-second check runs when the test says so.

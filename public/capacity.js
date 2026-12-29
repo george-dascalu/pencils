@@ -1,6 +1,7 @@
 import { taskColorAttributes, taskColorDot } from "./task-colors.js";
 import { projectPeople } from "./teams.js";
 import { fieldOn } from "./card-fields.js";
+import { offlineCopy } from "./offline-copy.js";
 const DAY = 86400000;
 const stamp = (value) =>
   /^\d{4}-\d{2}-\d{2}$/.test(value || "")
@@ -93,6 +94,11 @@ export function capacityView(ctx) {
     scope = "project",
     organisationTasks = null,
     loadedAt = null;
+  // The organisation's cards may be from an offline copy: back to the project's own, which are live.
+  offlineCopy.whenLive(() => {
+    organisationTasks = null;
+    scope = "project";
+  });
   const round = (n) => Math.round(n * 10) / 10;
   const count = (n) => `${n} card${n === 1 ? "" : "s"}`;
   function render(tasks) {

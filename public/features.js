@@ -562,6 +562,8 @@ export function installFeatures(ctx) {
     state.session = answer || await api("/session");
     if (state.session.required && !state.session.user) {
       if (localStorage.getItem(SIGNED_OUT)) endSessionLater();
+      // The queue's edits stay in this browser's storage; the start after the sign-in sends them.
+      sync.paused = true;
       forgetOfflineCopies();
       offlineCopy.clear();
       $("#app").innerHTML =
@@ -716,7 +718,7 @@ export function installFeatures(ctx) {
       if (!lists.every(Boolean) || !(await refresh(false, () => !copyHeld()))) return;
       // A copy that came meanwhile is on the page too.
       if (answers !== offlineCopy.answers) return;
-      offlineCopy.clear();
+      offlineCopy.leave();
       plan.forgetOverview();
       renderApp();
       ctx.updateSaveState();
