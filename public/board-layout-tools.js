@@ -43,6 +43,13 @@ export function boardLayoutTools(ctx, basic) {
     else for (const [property, value] of Object.entries({ left: box.x, top: box.y, width: box.w, height: box.h }))
       if (outline.style[property] !== `${value}px`) outline.style[property] = `${value}px`;
   }
+  // No preventDefault: from the canvas's first or last focusable part, the browser's own Tab leaves
+  // the objects (WCAG 2.1.2).
+  function leaveCanvas(backwards) {
+    const parts = backwards ? [] : [...$("#canvas-world").querySelectorAll("[tabindex],a[href],button,input,select,textarea")].reverse();
+    const focus = (el) => (el.focus({ preventScroll: true }), document.activeElement === el);
+    if (!parts.some(focus)) focus($("#canvas"));
+  }
   // The Layers tab of the outline panel (canvas-pro.js), under the tool bar's Frames.
   function layersHTML() {
     const b = board();
@@ -293,16 +300,17 @@ export function boardLayoutTools(ctx, basic) {
         e.key === "Tab" &&
         (e.target.closest(".board-node") || e.target.id === "canvas")
       ) {
+        const at = e.target.closest(".board-node")?.dataset.node ?? current?.id,
+          i = visible.findIndex((n) => n.id === at),
+          step = e.shiftKey ? -1 : 1,
+          next = visible[i < 0 ? (e.shiftKey ? -1 : 0) : i + step];
+        if (!next) {
+          leaveCanvas(e.shiftKey);
+          return;
+        }
         e.preventDefault();
         e.stopImmediatePropagation();
-        const i = visible.findIndex((n) => n.id === current?.id);
-        choose(
-          [
-            visible[
-              (i + (e.shiftKey ? -1 : 1) + visible.length) % visible.length
-            ],
-          ].filter(Boolean),
-        );
+        choose([next]);
       }
       if (e.altKey && !e.shiftKey && e.key === "ArrowUp" && current?.frame) {
         e.preventDefault();

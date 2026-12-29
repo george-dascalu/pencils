@@ -1,6 +1,6 @@
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 const app = useApp(async store => ({ project: await store.createProject({ title: "Desktop layouts" }) }));
-onDevices(["desktop", "narrow"], () => test("the active top tab opens layouts below the bar in one centred row of icons, with interruptible motion @gate", async ({ page }) => {
+onDevices(["desktop", "narrow"], () => test("the active top tab opens layouts below the bar in one centred row, icons below 1200px and named from it, with interruptible motion @gate", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(`${app.base}/#project/${app.project.id}/list`);
   const tab = page.locator('.tabs [data-view="tasks"]'), planning = page.locator('.tabs [data-view="planning"]'), tray = page.locator(".layout-tray");
@@ -17,12 +17,14 @@ onDevices(["desktop", "narrow"], () => test("the active top tab opens layouts be
   expect(panel.x).toBeGreaterThanOrEqual(0);
   expect(panel.x + panel.width).toBeLessThanOrEqual(page.viewportSize().width);
   const buttons = await tray.getByRole('button').evaluateAll(els => els.map(el => ({ left: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right, label: el.getAttribute('aria-label'), iconOnly: [...el.querySelectorAll('span')].every(span => getComputedStyle(span).display === 'none'), width: el.offsetWidth, height: el.offsetHeight })));
+  // A window 1200px wide or more names the layouts (F0.23-97); a narrower one keeps square icon buttons.
+  const named = page.viewportSize().width >= 1200;
   for (const button of buttons) {
     expect(button.left).toBeGreaterThanOrEqual(panel.x);
     expect(button.right).toBeLessThanOrEqual(panel.x + panel.width);
     expect(button.label).toBeTruthy();
-    expect(button.iconOnly).toBe(true);
-    expect(button.width).toBe(button.height);
+    expect(button.iconOnly).toBe(!named);
+    if (named) expect(button.width).toBeGreaterThan(button.height); else expect(button.width).toBe(button.height);
   }
   expect(await page.locator(".tabs").evaluate(el => getComputedStyle(el).overflowY)).toBe("visible");
   // Pressing the tab again while the tray closes opens it again.

@@ -1,7 +1,7 @@
 #pen-tools {
   position: absolute;
   top: 16px;
-  left: 76px;
+  left: calc(18px + var(--board-rail, 58px));
   z-index: 35;
   display: flex;
   align-items: center;
@@ -12,7 +12,7 @@
   overscroll-behavior-x: none;
   scrollbar-width: none;
   gap: var(--control-bar-gap);
-  max-width: calc(100% - 92px);
+  max-width: calc(100% - 34px - var(--board-rail, 58px));
   padding: var(--control-bar-padding);
   border: 1px solid var(--line);
   border-radius: 12px;

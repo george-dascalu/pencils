@@ -377,9 +377,11 @@ export function canvasRichText(
   // Do not insert unsanitized dragged HTML or navigate away from an editor.
   rich.addEventListener("drop", (e) => e.preventDefault());
   rich.addEventListener("click", (e) => {
-    if (e.target.closest("a,button,[data-md-source]")) {
+    const link = e.target.closest("a,button,[data-md-source]");
+    if (link) {
       e.preventDefault();
-      e.stopPropagation();
+      // A document link opens: its click goes on to the handler in features.js.
+      if (link.dataset.kind !== "document") e.stopPropagation();
     }
   });
   controls.addEventListener("mousedown", (e) => {

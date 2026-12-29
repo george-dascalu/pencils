@@ -53,6 +53,28 @@ test("Alt+Enter links the chosen result into the open document", async ({ page }
   expect(await editorSource(page)).toBe("See [[SR-1]]");
 });
 
+// UX review, 29 December 2026: Enter on an empty field ran the first command ("Today's note"),
+// which made a document and moved the person to Personal.
+test("Enter on an empty Search field runs nothing, and Enter with text opens the first result", async ({ page }) => {
+  await page.goto(`${app.base}/#project/${app.project.id}/list`);
+  await expect(page.getByRole("button", { name: "Open SR-1: Lighthouse review" })).toBeVisible();
+  const address = page.url();
+  await page.locator(".topbar .tabs").getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.locator("#global-search-input")).toBeFocused();
+  await expect(dialog(page).locator("#command-results .search-result").first()).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(dialog(page), "the dialog stays open").toHaveCount(1);
+  expect(page.url(), "and the page stays where it was").toBe(address);
+  // A command is still one arrow key away.
+  await page.keyboard.press("ArrowDown");
+  await expect(dialog(page).locator(".search-result").first()).toBeFocused();
+  await page.locator("#global-search-input").fill("lighthouse review");
+  await expect(dialog(page).locator("#global-search-results .search-result")).toHaveCount(1);
+  await page.locator("#global-search-input").press("Enter");
+  await expect(page.locator("#global-search-input")).toHaveCount(0);
+  await expect(page.locator("dialog[open] [name=title]")).toHaveValue("Lighthouse review");
+});
+
 // Owner request, 30 October 2026: the suggestion reads as one line on phones, and comes from the
 // word you most likely meant (a missed letter keeps the first letter, unlike a different name).
 onDevices(["desktop", "phone"], () => test("a misspelt search suggests the likely word on one line", async ({ page, device }) => {

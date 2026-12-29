@@ -372,6 +372,7 @@ export function installCardMenu(ctx) {
   let hold = null, touched = 0, swallow = 0;
   document.addEventListener("pointerdown", (event) => {
     hold = null;
+    swallow = 0; // a new press is a new tap: only the lift that ended the long press is swallowed
     if (event.pointerType !== "touch") return;
     touched = Date.now();
     const card = cardAt(event.target);
@@ -390,9 +391,10 @@ export function installCardMenu(ctx) {
     swallow = Date.now();
     setTimeout(() => show(held.card, { x: held.x, y: held.y }, focusable(held.card, held.target)));
   }, true);
-  // The tap that ends a long press neither opens the card nor its field.
+  // The tap that ends a long press neither opens the card nor its field, nor runs the menu row that
+  // opened under the finger: the menu may cover the point it was opened at.
   window.addEventListener("click", (event) => {
-    if (Date.now() - swallow > 700 || event.target.closest(".card-menu")) return;
+    if (Date.now() - swallow > 700) return;
     swallow = 0;
     event.preventDefault();
     event.stopImmediatePropagation();

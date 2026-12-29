@@ -100,7 +100,8 @@ function pinch(boardId) {
 }
 
 async function fieldMenusKeepTouchTargets(page) {
-  await openBoard(page, { x: 60, y: 40, z: 0.5 });
+  // The first card stays clear of the tool bar, which has two columns on a low iPad.
+  await openBoard(page, { x: 140, y: 40, z: 0.5 });
   await page.locator('[data-node="card-0"] .canvas-task-status').click();
   const options = page.locator('#shared-select-menu [role="option"]');
   await options.first().waitFor();
