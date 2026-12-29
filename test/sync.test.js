@@ -231,6 +231,8 @@ test("when the page shows a merged record, only an editor that was open before k
   const record={...base,comments:[]},their={id:'a',text:'Their comment'},{queue,saved}=setup(t),remote={now:{...record,body:'Their text',comments:[their],revision:'remote'}},requests=refuseOld(queue,remote),hold=holding(queue,requests);
   const open=editor(queue,saved),retry=hold(2),last=hold(3);
   const first=open.edit({title:'Mine'},record);await retry.started;
+  // An editor that opens now is drawn from the old record: it takes the marks at its start.
+  const early=editorShown(queue,url);
   // A second edit joins the save in flight. When that save lands, the page gets the merged record while the queue still works.
   const second=open.edit({title:'Mine again'},record);retry.release();await last.started;
   const page=saved.at(-1).record;assert.deepEqual(page.comments,[their]);assert.equal(page.body,'Their text');assert.ok(queue.entries.has(url));
@@ -239,6 +241,7 @@ test("when the page shows a merged record, only an editor that was open before k
   assert.equal(queue.entries.size,0);assert.deepEqual(remote.now.comments,[]);assert.equal(remote.now.body,'Their text');
   // An editor drawn from the merged record has no marks. The one that was open before still shows the old text.
   assert.deepEqual(late.old({body:'Their text and more'}),{});assert.deepEqual(open.shown.old({body:'Original and more'}),{body:'Original'});
+  assert.deepEqual(early.old({body:'Original and more'}),{body:'Original'});
 });
 test("an editor's own mark wins over the queue's, and an edit that used a mark leaves none behind",async t=>{
   const {queue,saved}=setup(t),remote={now:{...base,body:'Their text',revision:'remote'}};refuseOld(queue,remote);const {edit}=editor(queue,saved),online=queue.api;
@@ -267,10 +270,23 @@ test("a discarded draft gives the page the record that the file had",async t=>{
   await edit({title:'Mine'},base);const latest=saved.at(-1).record;
   await edit({body:'Original and more'});assert.ok(queue.entries.get(url).conflict);
   let count=saved.length;queue.discard(url);assert.equal(saved.length,count+1);assert.deepEqual(saved.at(-1).record,latest);assert.equal(queue.entries.size,0);
+  assert.deepEqual(JSON.parse(localStorage.getItem(queue.key())),[]);
   // A draft that the server refused goes back to the record from before the edit.
   queue.api=async()=>{throw Object.assign(Error('Too long'),{status:422});};
   await queue.enqueue(url,latest,{title:'x'.repeat(400)});assert.ok(queue.entries.get(url).blocked);
   count=saved.length;queue.discard(url);assert.equal(saved.length,count+1);assert.deepEqual(saved.at(-1).record,latest);
   // Nothing to give when there is no draft.
   queue.discard(url);assert.equal(saved.length,count+1);
+});
+test("an edit of an old value made while another review waits joins that review, from the value the page showed",async t=>{
+  const {queue,saved}=setup(t),remote={now:{...base,body:'Their text',revision:'remote'}};refuseOld(queue,remote);const {edit}=editor(queue,saved);
+  await edit({title:'Mine'},base);
+  // The other writer changes the name too: the next name from this page waits for a review.
+  remote.now={...remote.now,title:'Their name',revision:'again'};await edit({title:'Mine again'});
+  assert.deepEqual(queue.entries.get(url).conflict.conflicts.map(conflict=>conflict.path),['title']);
+  // The page still shows the old text, and edits it before the review.
+  await edit({body:'Original and more'});
+  assert.deepEqual(queue.entries.get(url).conflict.conflicts,[{path:'body',base:'Original',local:'Original and more',remote:'Their text'},{path:'title',base:'Mine',local:'Mine again',remote:'Their name'}]);
+  // One choice answers both, and nothing asks again.
+  await queue.resolve(url,'remote');assert.equal(queue.entries.size,0);assert.deepEqual([remote.now.title,remote.now.body],['Their name','Their text']);
 });
