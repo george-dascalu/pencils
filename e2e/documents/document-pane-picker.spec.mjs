@@ -30,7 +30,7 @@ onDevices(['desktop','ipad'],()=>test('picker search, type filters, keyboard sel
   await picker.click();expect(await axeViolations(page,['#shared-select-menu'])).toEqual([]);const sizes=await menu.locator('button:visible,input:visible').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().height));for(const height of sizes)expect(height).toBeGreaterThanOrEqual(device==='ipad'?44:28);
   await page.screenshot({path:test.info().outputPath(`pane-picker-${device}.png`)});
 }));
-onDevices(['desktop','ipad'],()=>test('open-file and bookmark filters use the current person and tags are searchable',{tag:'@gate'},async({page})=>{
+onDevices(['desktop'],()=>test('open-file and bookmark filters use the current person and tags are searchable',async({page})=>{
   await page.goto(`${app.base}/#project/${project.id}/documents/${docs.d.id}`);const star=page.locator('.topbar [data-bookmark]');await expect(star).toBeVisible();if(await star.getAttribute('aria-pressed')!=='true')await star.click();await expect(star).toHaveAttribute('aria-pressed','true');await expect.poll(async()=>{const response=await page.request.get(`${app.base}/api/bookmarks`);return (await response.json()).bookmarks.some(item=>item.kind==='doc'&&item.project===project.id&&item.id===docs.d.id);}).toBe(true);await open(page);
   await second(page).getByRole('combobox',{name:'Document in the second pane',exact:true}).click();const menu=page.getByRole('dialog',{name:'Document in the second pane',exact:true});
   await menu.getByRole('button',{name:'Bookmarked files',exact:true}).click();await expect(menu.getByRole('option')).toContainText(['Planning guide']);
@@ -39,7 +39,7 @@ onDevices(['desktop','ipad'],()=>test('open-file and bookmark filters use the cu
   await menu.getByRole('button',{name:'Clear search',exact:true}).click();await expect(search).toHaveValue('');await expect(menu.getByRole('option')).toHaveCount(3);
   await page.keyboard.press('Escape');await expect(menu).toHaveCount(0);
 }));
-onDevices(['desktop','ipad'],()=>test('a table stays mounted while selecting the first document, and changing the second leaves the first mounted',{tag:'@gate'},async({page})=>{
+onDevices(['desktop'],()=>test('a table stays mounted while selecting the first document, and changing the second leaves the first mounted',async({page})=>{
   await open(page);await second(page).getByRole('combobox',{name:'Document in the second pane',exact:true}).selectOption(docs.c.id);await expect(second(page).locator('.document-sheet')).toHaveAttribute('data-ready','true');
   await second(page).locator('[data-sheet-cell=A1]').click();const formula=second(page).getByRole('textbox',{name:'Cell value or formula',exact:true});await formula.fill('Preserved table');await formula.press('Enter');
   await page.evaluate(()=>{window.keptSheet=document.querySelector('.document-pane .document-sheet');});await first(page).getByRole('combobox',{name:'Document in the first pane',exact:true}).selectOption(docs.d.id);

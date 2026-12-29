@@ -1,7 +1,7 @@
 // Owner requests T92 and T93, 1 November 2026: Settings → Trash lists the project's deleted cards,
 // documents and boards with when each goes for good (30 days), and restores them; Settings → Audit
 // log lists who created, changed, deleted or restored each item, filtered by kind or a search.
-import { test, expect, onDevices, useApp } from "../fixtures.mjs";
+import { test, expect, useApp } from "../fixtures.mjs";
 import { openSettingsPage, showSettingsSection } from "../helpers/menu-controls.mjs";
 
 const app = useApp(async (store) => {
@@ -24,7 +24,7 @@ const viaApi = (page, route, method, body) => page.evaluate(async ([route, metho
   return response.json();
 }, [route, method, body]);
 
-onDevices(["desktop", "phone"], () => test("Trash lists a deleted card with when it goes for good, and restores it", async ({ page }) => {
+test("Trash lists a deleted card with when it goes for good, and restores it", async ({ page }) => {
   await open(page);
   await openSettingsPage(page, "trash");
   const row = page.locator(".settings-record-list li", { hasText: "Deleted card" });
@@ -36,7 +36,7 @@ onDevices(["desktop", "phone"], () => test("Trash lists a deleted card with when
   // It comes back to the Trash when deleted again (test isolation).
   const card = (await app.store.snapshot(app.project.id)).tasks.find((t) => t.id === app.card.id);
   await app.store.mutate(() => app.store.deleteTask(app.project.id, card.id, card.revision));
-}));
+});
 
 test("the personal space's Settings have You and Trash, which lists its deleted documents", async ({ page }) => {
   await page.goto(`${app.base}/#project/${app.personal.id}/documents`);

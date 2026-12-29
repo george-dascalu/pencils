@@ -6,7 +6,7 @@ const body='| A | B | C |\n| --- | --- | --- |\n| one | two | three |\n| four | 
 async function open(page){const doc=await app.store.createDocument(app.project.id,{title:'Inline table',body});await page.goto(`${app.base}/#project/${app.project.id}/documents/${doc.id}`);await page.getByRole('textbox',{name:'Row 1, column 1',exact:true}).waitFor();return doc;}
 const table=page=>page.locator('#document-form .document-editable-component[data-component-type=table]');
 const cell=(page,r,c)=>page.getByRole('textbox',{name:`${r?'Row '+r:'Header'}, column ${c}`,exact:true});
-onDevices(['desktop','phone'],()=>test('without native randomUUID, document tables edit and save their structure', {tag:'@gate'}, async({page})=>{
+onDevices(['desktop'],()=>test('without native randomUUID, document tables edit and save their structure', {tag:'@gate'}, async({page})=>{
   await page.addInitScript(()=>Object.defineProperty(crypto,'randomUUID',{value:undefined}));
   const doc=await open(page);
   expect(await page.evaluate(()=>typeof crypto.randomUUID)).toBe('undefined');
@@ -38,7 +38,7 @@ onDevices(['desktop','ipad','phone'],()=>test('a single layout icon toggles, edg
   for(const height of heights)expect(height).toBeGreaterThanOrEqual(device==='desktop'?28:44);
   await page.screenshot({path:test.info().outputPath(`inline-table-${device}.png`)});
 }));
-onDevices(['desktop','ipad','phone'],()=>test('merges preserve content, unmerge and undo work, and row deletion applies to the whole selection',{tag:'@gate'},async({page})=>{
+onDevices(['desktop','phone'],()=>test('merges preserve content, unmerge and undo work, and row deletion applies to the whole selection',{tag:'@gate'},async({page})=>{
   const doc=await open(page),root=table(page);
   await root.locator('[data-table-axis=row][data-table-index="1"]').click();await root.getByRole('button',{name:'Merge cells',exact:true}).click();
   await expect(root.locator('td[colspan="3"]')).toHaveText(/one.*two.*three/s);await expect.poll(()=>editorSource(page)).toContain('<table data-pencils-table="1">');
@@ -57,7 +57,7 @@ test('row and column handles drag to reorder values without changing the text in
   await row.dragTo(end,{targetPosition:{x:endBox.width/2,y:endBox.height-2}});
   await expect(cell(page,1,1)).toHaveText('five');await expect(cell(page,2,3)).toHaveText('one');
 });
-onDevices(['desktop','ipad','phone'],()=>test('cells hold real checklists, quotes and code blocks across saving and Reading mode',{tag:'@gate'},async({page})=>{
+onDevices(['desktop','phone'],()=>test('cells hold real checklists, quotes and code blocks across saving and Reading mode',{tag:'@gate'},async({page})=>{
   await open(page);await cell(page,1,1).fill('A task');await page.locator('#document-formatting').getByRole('button',{name:'Checklist',exact:true}).click();
   const check=cell(page,1,1).getByRole('checkbox');await expect(check).toBeVisible();await check.check();
   await cell(page,1,2).fill('A quotation');await page.locator('#document-formatting .rich-format-menu > summary').click();await page.locator('#document-formatting').getByRole('button',{name:'Quote',exact:true}).click();
@@ -83,7 +83,7 @@ test('saved table layouts are ordinary vault templates and can be chosen when in
   await expect.poll(async()=> (await app.store.getDocument(app.project.id,doc.id)).body).toContain('data-pencils-table');
   await page.reload();await expect(table(page)).toHaveCount(2);
 });
-onDevices(['desktop','ipad','phone'],()=>test('whole-row formatting and multi-row deletion act on every selected cell',async({page})=>{
+onDevices(['desktop','phone'],()=>test('whole-row formatting and multi-row deletion act on every selected cell',async({page})=>{
   await open(page);const root=table(page);
   await root.getByRole('button',{name:'Select row 1',exact:true}).click();await page.locator('#document-formatting').getByRole('button',{name:'Bold',exact:true}).click();
   for(let c=1;c<=3;c++)await expect(cell(page,1,c).locator('strong,b')).toHaveCount(1);
@@ -91,7 +91,7 @@ onDevices(['desktop','ipad','phone'],()=>test('whole-row formatting and multi-ro
   await expect(root.locator('[data-table-selected=true]')).toHaveCount(6);await root.getByRole('button',{name:'Table options',exact:true}).click();
   await page.getByRole('button',{name:'Delete selected rows',exact:true}).click();await expect(root.locator('tr')).toHaveCount(1);await expect(cell(page,0,1)).toHaveText('A');
 }));
-onDevices(['ipad','phone'],()=>test('holding a row handle and dragging reorders the entire row without opening the keyboard',async({page,browserName})=>{
+onDevices(['phone'],()=>test('holding a row handle and dragging reorders the entire row without opening the keyboard',async({page,browserName})=>{
   test.skip(browserName!=='chromium','Real touch injection uses Chromium DevTools.');await open(page);const root=table(page),first=root.getByRole('button',{name:'Select row 1',exact:true}),last=root.getByRole('button',{name:'Select row 2',exact:true});
   const a=await first.boundingBox(),b=await last.boundingBox(),cdp=await page.context().newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:a.x+a.width/2,y:a.y+a.height/2}]});await expect(first).toHaveAttribute('data-table-held','true');

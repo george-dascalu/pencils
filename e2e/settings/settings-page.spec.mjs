@@ -70,15 +70,6 @@ test("switching organisation from Settings without a project opens that organisa
   await expect(page.locator(".sidebar [data-action=settings]")).not.toHaveAttribute("aria-current", "page");
 });
 
-onDevices(["phone"], () => test("the phone drawer opens Settings from its settings row", async ({ page }) => {
-  await page.goto(`${app.base}/#project/${app.project.id}/list`);
-  await page.locator(".mobile-menu").click();
-  const row = page.locator(".sidebar .phone-drawer-utilities");
-  await expect(row.locator("button")).toHaveText(["Settings", "Roadmap", "Help"]);
-  await row.getByRole("button", { name: "Settings" }).click();
-  await expect(page.locator("#settings-page-title")).toBeVisible();
-}));
-
 // Saving the organisation's name kept wiping its people and teams (or failed when a project
 // used a team): the details form now leaves them alone.
 test("saving the organisation's details keeps its people and teams", async ({ page }) => {

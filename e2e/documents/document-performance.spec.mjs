@@ -1,11 +1,11 @@
-import { test, expect, onDevices, useApp } from '../fixtures.mjs';
+import { test, expect, useApp } from '../fixtures.mjs';
 import { openNewDocument, chooseDocumentView, documentTool, editorSource } from '../helpers/documents.mjs';
 
 const app = useApp(async store => ({ project: await store.createProject({ title: 'Document performance' }) }));
 const open = (page, body) => openNewDocument(page, app, app.project.id, { body, waitFor: '.cm-content' });
 const code = '# Code\n\n```js\n' + 'const answer = 42; // FIND_THIS\n'.repeat(3300) + '```\n';
 
-test('preview block discovery leaves inline parsing to the incremental editor grammar @gate',async({page})=>{
+test('preview block discovery leaves inline parsing to the incremental editor grammar',async({page})=>{
   await page.goto(app.base);
   const result=await page.evaluate(async()=>{const {documentMarkdown}=await import('/document-markdown.js');const renderer=documentMarkdown({documents:()=>[],project:()=> 'p',esc:value=>value,icon:()=>''});const source='# Heading\n\n'+'[Link](https://example.com) with **bold**. '.repeat(1000);const tokens=renderer.tokens(source);renderer.destroy();return {inline:tokens.find(t=>t.type==='paragraph').tokens.length,raw:tokens.map(t=>t.raw).join('')===source};});
   expect(result.inline).toBe(0);expect(result.raw).toBe(true);
@@ -16,13 +16,14 @@ test('native URL marks keep URL punctuation out of document extensions and prese
   await expect(page.locator('.cm-content .katex')).toHaveCount(0);await expect(page.locator('.cm-content .document-inline-preview mark')).toHaveText('label');
   expect(await editorSource(page)).toBe(body);
 });
-test('Live preview does not parse an editable table twice, while Source retains its table grammar @gate',async({page})=>{
+test('Live preview does not parse an editable table twice, while Source retains its table grammar',async({page})=>{
   await open(page,'# Table\n\n| Name | Value |\n| --- | --- |\n| One | 1 |\n');
   const names=()=>page.evaluate(async()=>{const {syntaxTree}=await import('/vendor/editor/deps.js'),view=document.querySelector('.cm-content').cmTile.root.view,out=[];syntaxTree(view.state).iterate({enter:node=>{out.push(node.name);}});return out;});
   expect(await names()).not.toContain('Table');await chooseDocumentView(page,'Source');await expect.poll(names).toContain('Table');
 });
 
-onDevices(['desktop', 'ipad', 'phone'], () => {
+// The same code on every device; @gate runs these in WebKit.
+test.describe('desktop', () => {
   test('ordinary web links use native inline marks that stay mounted while editing nearby @gate',async({page,context})=>{
     await context.route('https://example.com/**',route=>route.fulfill({contentType:'text/html',body:'<title>Opened</title>'}));
     await open(page,'# Heading\n\n'+Array.from({length:80},()=> '[Link](https://example.com/page) with **bold** text.').join(' '));

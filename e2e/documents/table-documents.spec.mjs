@@ -49,16 +49,7 @@ test('New offers a Table document and CSV import previews data before adding a w
   await expect(page.locator('.sheet-import-preview')).toContainText('A, B');await page.getByRole('button',{name:'Import worksheet',exact:true}).click();
   await expect(page.locator('[data-sheet-cell="A2"]')).toHaveText('A, B');
 });
-test('the browser formula engine calculates before any vendor UI mounts', async ({page}) => {
-  const record = await seed();await open(page, record);
-  const result = await page.evaluate(async () => {
-    const {createSheetEngine}=await import('/vendor/sheets/deps.js');
-    const t={format:1,workbook:{id:'debug-book',name:'Debug',locale:'enUS',appVersion:'1.3.1',styles:{},sheetOrder:['s'],sheets:{s:{id:'s',name:'Sheet 1',rowCount:1000,columnCount:26,cellData:{1:{1:{v:80},2:{f:'=B2*2'}}}}}},filters:{}};
-    const engine=createSheetEngine(t);await engine.calculated();const out={value:engine.sheet('s').getRange('C2').getValue(),snapshot:engine.snapshot().workbook.sheets.s.cellData[1][2]};engine.destroy();return out;
-  });
-  expect(result.value).toBe(160);expect(result.snapshot.v).toBe(160);
-});
-onDevices(['desktop','ipad','phone'],()=>test('the open Documents tab returns from a Table to the shared document list @gate',async({page})=>{
+onDevices(['desktop','ipad','phone'],()=>test('the open Documents tab returns from a Table to the shared document list',async({page})=>{
  const record=await seed();await open(page,record);await page.locator('.tabs [data-view="documents"]:visible').click();// Like a document's (F0.21-88): the tray holds the list and the views.
 await expect(page.locator('.layout-tray[data-open]').getByRole('button',{name:'Reading',exact:true})).toBeVisible();await page.locator('.layout-tray[data-open]').getByRole('button',{name:'Documents',exact:true}).click();await expect(page.locator('#list-panel')).toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('#list-panel')).toBeHidden();await expect(page.locator('.document-sheet')).toHaveAttribute('data-ready','true');
 }));

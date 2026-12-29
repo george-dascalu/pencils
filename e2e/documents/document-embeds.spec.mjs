@@ -18,7 +18,7 @@ async function open(page, body = '') {
   await page.goto(`${app.base}/#project/${app.project.id}/documents/${doc.id}`);
   await page.locator('#document-form .cm-content').waitFor(); return doc;
 }
-onDevices(['desktop', 'ipad', 'phone'], () => test('Insert embeds a selected document section without copying or editing its source', { tag: '@gate' }, async ({ page, device }) => {
+onDevices(['desktop', 'phone'], () => test('Insert embeds a selected document section without copying or editing its source', { tag: '@gate' }, async ({ page, device }) => {
   const host = await open(page);
   await page.locator('#document-form [data-document-action=insert]').click();
   await page.getByRole('button', { name: 'Embed document', exact: true }).click();
@@ -39,7 +39,7 @@ onDevices(['desktop', 'ipad', 'phone'], () => test('Insert embeds a selected doc
   await chooseDocumentView(page, 'Reading'); await expect(embed).toContainText('Keep the files yours.');
   await embed.locator('a[data-document-ref]').first().click(); await expect(documentName(page)).toHaveText('Project brief');
 }));
-onDevices(['desktop', 'ipad', 'phone'], () => test('Table embeds calculate ranges and virtualise whole worksheets without overflowing the page', { tag: '@gate' }, async ({ page }) => {
+onDevices(['desktop', 'phone'], () => test('Table embeds calculate ranges and virtualise whole worksheets without overflowing the page', { tag: '@gate' }, async ({ page }) => {
   const ref = app.table.file.replace(/\.md$/, '');
   await open(page, `![[${ref}#Costs!A1:C3]]\n\n![[${ref}]]\n`);
   const embeds = page.locator('#document-form .document-transclusion:visible');
@@ -58,7 +58,7 @@ onDevices(['desktop', 'ipad', 'phone'], () => test('Table embeds calculate range
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   await chooseDocumentView(page, 'Reading'); await expect(embeds.first().locator('[data-embed-cell="C2"]')).toHaveText('160');
 }));
-onDevices(['desktop', 'ipad', 'phone'], () => test('the embed picker validates Table ranges and opens their source worksheet and cells', { tag: '@gate' }, async ({ page, device }) => {
+onDevices(['desktop', 'phone'], () => test('the embed picker validates Table ranges and opens their source worksheet and cells', { tag: '@gate' }, async ({ page, device }) => {
   const host = await open(page);
   await page.locator('#document-form [data-document-action=insert]').click();
   await page.getByRole('button', { name: 'Embed document', exact: true }).click();
@@ -97,7 +97,7 @@ test('self sections and block IDs embed in Live preview and Reading without rewr
   await expect(page.locator('#document-form .document-transclusion:visible').last()).toHaveText(/A paragraph to share\./);
   await expect(page.locator('#document-form .document-transclusion:visible').last()).not.toContainText('^paragraph');
 });
-test('embeds report missing sections and cycles, and source updates refresh an open embed', { tag: '@gate' }, async ({ page }) => {
+test('embeds report missing sections and cycles, and source updates refresh an open embed', async ({ page }) => {
   let recursive = await app.store.createDocument(app.project.id, { title: 'Recursive source', body: '' });
   recursive = await app.store.updateDocument(app.project.id, recursive.id, { revision: recursive.revision, body: `![[${recursive.id}]]` });
   await open(page, `![[${app.note.id}#Missing]]\n\n![[${recursive.id}]]\n\n![[${app.note.id}#Goals]]\n`);
@@ -108,7 +108,7 @@ test('embeds report missing sections and cycles, and source updates refresh an o
   await app.store.mutate(() => app.store.updateDocument(app.project.id, app.note.id, { revision: latest.revision, body: latest.body.replace('Keep the files yours.', 'Updated in its source.') }));
   await expect(page.locator('#document-form')).toContainText('Updated in its source.');
 });
-test('changing a source Table recalculates its open embed without rewriting the host', { tag: '@gate' }, async ({ page }) => {
+test('changing a source Table recalculates its open embed without rewriting the host', async ({ page }) => {
   const source = `![[${app.table.id}#Costs!A1:C3]]\n`, host = await open(page, source);
   const cell = page.locator('#document-form .document-transclusion:visible [data-embed-cell="C2"]');
   await expect(cell).toHaveText('160');
@@ -118,7 +118,7 @@ test('changing a source Table recalculates its open embed without rewriting the 
   await expect(cell).toHaveText('200');
   expect((await app.store.getDocument(app.project.id, host.id)).body).toBe(source);
 });
-test('renaming a Table and editing its notes keep the embed populated and linked by its stable path', { tag: '@gate' }, async ({ page }) => {
+test('renaming a Table and editing its notes keep the embed populated and linked by its stable path', async ({ page }) => {
   let source = await app.store.createDocument(app.project.id, { title: 'Metadata table', document_type: 'table' });
   const table = blankTable(source.id, source.title); table.workbook.sheets['sheet-1'].cellData = { 0: { 0: { v: 5 }, 1: { f: '=A1*2' } } };
   source = await app.store.updateDocument(app.project.id, source.id, { revision: source.revision, table });

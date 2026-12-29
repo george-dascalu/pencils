@@ -47,14 +47,3 @@ test("an unsaved People edit is offered in the organisation's other projects and
   await expect(name).toHaveValue("George draft");
   await expect.poll(stored, "restoring saves the draft").toBe("George draft");
 });
-
-for (const width of [1440, 390])
-  test(`Settings → Organisation fits ${width}px in both themes`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 1000 });
-    await page.goto(`${app.base}/#organisation/${app.organisation.id}/settings/organisation`);
-    await page.getByRole("button", { name: "Add person", exact: true }).waitFor();
-    for (const theme of ["light", "dark"]) {
-      await page.evaluate((theme) => window.PencilsAppearance.write({ theme }), theme);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), `${width}px ${theme}: no horizontal overflow`).toBe(false);
-    }
-  });

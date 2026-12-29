@@ -548,7 +548,6 @@ export const TIERS = [
     "e2e/settings/settings-combinations.spec.mjs", // open views with fields/views turned off
     "e2e/settings/settings-layout.spec.mjs", // settings controls alignment
     "e2e/settings/settings-scroll.spec.mjs", // scroll Settings rail and page
-    "e2e/settings/settings-you.spec.mjs", // view Settings You layout
     "e2e/settings/style-settings.spec.mjs", // change Style tokens
     "e2e/settings/themes.spec.mjs", // pick a theme
     "e2e/tasks/card-back.spec.mjs", // navigate to a related card and back

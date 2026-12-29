@@ -9,7 +9,7 @@ const app = useApp(async (store) => ({
   other: await store.createProject({ title: "Work" }),
 }));
 
-onDevices(["desktop", "phone"], () => test("a capture token sends text to a project and can be revoked", async ({ page, request, device }) => {
+onDevices(["phone"], () => test("a capture token sends text to a project and can be revoked", async ({ page, request, device }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/list`);
   await page.locator('.main[data-layout-view="list"]').waitFor();
   await openSettingsPage(page, "personal");

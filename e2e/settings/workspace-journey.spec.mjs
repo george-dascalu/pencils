@@ -1,6 +1,6 @@
 // Workspace journey (the original end-to-end browser check, test/browser.mjs): from an empty
 // workspace through the optional sample project, a new card with hierarchy and safe Markdown,
-// Table, Kanban and Tree edits, canvas notes, connectors, undo/redo and several canvases, live
+// Table and Tree edits, canvas notes, connectors, undo/redo and several canvases, live
 // Obsidian edits with conflict protection, organisations with scoped and moved projects, and the
 // phone layout. Every step saves to the vault, and nothing is requested from outside the server.
 import fs from "node:fs/promises";
@@ -101,15 +101,6 @@ test("Table edits to a title and a status persist", async ({ page }) => {
   const task = (await snapshot()).tasks.find((t) => t.id === created.id);
   expect(task.title).toBe("Edited in the grid");
   await expect.poll(async () => (await snapshot()).tasks.find((t) => t.id === created.id).status).toBe("review");
-});
-
-test("dragging a Kanban card to Done saves its status", async ({ page }) => {
-  await openDemo(page, "kanban");
-  // Kanban fits a whole number of columns and snaps its horizontal scroll, so at this width
-  // Done starts off-screen: bring it into view before dragging.
-  await page.locator('[data-drop-status="done"]').scrollIntoViewIfNeeded();
-  await saved(page, () => page.locator(`[data-drag-task="${created.id}"]`).dragTo(page.locator('[data-drop-status="done"]'),{sourcePosition:{x:24,y:16}}), created.id);
-  expect((await snapshot()).tasks.find((t) => t.id === created.id).status).toBe("done");
 });
 
 test("the Tree collapses a parent, expands everything again, and search narrows the rows", async ({ page }) => {

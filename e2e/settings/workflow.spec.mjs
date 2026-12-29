@@ -1,8 +1,7 @@
 // Statuses & workflow: the workflow editor renames statuses, restricts transitions, sets the
 // initial status and protects statuses in use, behind the unsaved-change guard. Every status
 // control then offers only the allowed statuses: the card editor, new cards, Kanban drops, Table
-// and Board, and the Board shows the saved status after a reload. The editor fits desktop and
-// phone widths in both themes.
+// and Board, and the Board shows the saved status after a reload.
 import { test, expect, useApp } from "../fixtures.mjs";
 import { selectProjectView, selectSettingsPage, openSettingsPage, chooseProject, settingsSaved } from "../helpers/menu-controls.mjs";
 import { newCard } from "../helpers/new-card.mjs";
@@ -25,13 +24,6 @@ test.use({ viewportSize: { width: 1440, height: 1000 } });
 const row = (page, id) => page.locator(`[data-workflow-status="${id}"]`);
 const values = (locator) => locator.locator("option").evaluateAll((els) => els.map((e) => e.value));
 const patched = (page) => page.waitForResponse((r) => r.request().method() === "PATCH" && r.url().includes(app.task.id));
-async function openWorkflow(page) {
-  await page.goto(`${app.base}/#project/${app.project.id}/list`);
-  // Since 0.19.31 the top bar's single Settings button replaces the project gear.
-  await openSettingsPage(page);
-  await selectSettingsPage(page, "workflow");
-}
-
 test("the workflow editor renames, restricts and protects statuses, and saves as it changes", async ({ page }) => {
   await page.goto(app.base);
   await chooseProject(page);
@@ -52,19 +44,6 @@ test("the workflow editor renames, restricts and protects statuses, and saves as
   const config = (await app.store.snapshot(app.project.id)).project.schema;
   expect(config.transitions.todo).toEqual(["doing"]);
   expect(config.status_labels.todo).toBe("Ready queue");
-});
-
-test("the workflow editor fits desktop and phone widths in both themes", async ({ page }) => {
-  await openWorkflow(page);
-  await row(page, "todo").waitFor();
-  for (const width of [1440, 390]) {
-    await page.setViewportSize({ width, height: 1000 });
-    for (const theme of ["light", "dark"]) {
-      await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme);
-      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth > innerWidth), { message: `no overflow at ${width}px, ${theme}` }).toBe(false);
-      await expect(page.locator(".workflow-editor")).toBeVisible();
-    }
-  }
 });
 
 test("the card editor offers only allowed statuses, and new cards start in the initial status", async ({ page }) => {

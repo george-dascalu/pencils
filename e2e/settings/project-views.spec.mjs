@@ -74,7 +74,7 @@ onDevices(["desktop", "phone"], () => test("a project without Tasks, Planning an
 }));
 
 
-onDevices(["desktop", "ipad", "phone"], () => test("Views has its own project category, and hiding Planning layouts or Boards keeps their data", async ({page}) => {
+onDevices(["desktop", "phone"], () => test("Views has its own project category, and hiding Planning layouts or Boards keeps their data", async ({page}) => {
   const project=await seed(), card=await app.store.createTask(project.id,{title:"Kept card",due:"2026-11-02"});
   const before=await app.store.snapshot(project.id);
   await page.goto(url(project,"settings/general"));

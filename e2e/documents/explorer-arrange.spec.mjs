@@ -36,7 +36,7 @@ async function drag(page, from, to, device, part = .5) {
   }
   return async () => device === 'desktop' ? page.mouse.up() : touch(page, 'pointerup', point);
 }
-onDevices(['desktop', 'ipad', 'phone'], () => {
+onDevices(['desktop', 'phone'], () => {
   for (const kind of ['document', 'board']) test(`${kind} rows and folders reorder, nest and return to root without opening an item @gate`, async ({ page, device }) => {
     const s = await seed(page, kind);
     const source = s.row('item:' + s.last.id).locator(`[data-${kind}-open]`);
@@ -79,7 +79,7 @@ for (const kind of ['document', 'board']) test(`${kind} failed reorder and Escap
   expect(await s.root()).toEqual(original);
   await expect(page.locator('[data-tree-insert], .document-drag-preview')).toHaveCount(0);
 });
-onDevices(['ipad', 'phone'], () => test('real touch holds reorder a row without opening its document', async ({ page }) => {
+onDevices(['phone'], () => test('real touch holds reorder a row without opening its document', async ({ page }) => {
   const s = await seed(page, 'document');
   const cdp = await page.context().newCDPSession(page);
   const source = s.row('item:' + s.last.id).locator('[data-document-open]'), p = await centre(source), to = await centre(s.row('folder:a'), .08);

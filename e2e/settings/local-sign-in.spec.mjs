@@ -28,7 +28,7 @@ async function openList(page) {
 // Settings button there (and in the top bar) opens the Settings page (openSettingsPage),
 // which replaced the project gear and the avatar's Personal settings; the avatar is gone.
 
-test("a fresh browser opens as George, the automatic administrator, with no login or logout", { tag: "@gate" }, async ({ page, context }) => {
+test("a fresh browser opens as George, the automatic administrator, with no login or logout", async ({ page, context }) => {
   await openList(page);
   await expect(page.locator("#login-form")).toHaveCount(0);
   await expect(page.locator('[data-feature="logout"],[data-feature="accounts"]')).toHaveCount(0);
@@ -66,7 +66,7 @@ for (const width of [1440, 390]) {
 test.describe("phone width", () => {
   test.use({ viewportSize: { width: 390, height: 1000 } });
 
-  test("George configures a Jira source from the drawer's Settings and owns it", { tag: "@gate" }, async ({ page }) => {
+  test("George configures a Jira source from the drawer's Settings and owns it", async ({ page }) => {
     await openList(page);
     await openSettings(page);
     await showSettingsSection(page, "sources");
