@@ -6,7 +6,7 @@ import { createDocumentSheet, sheetFormatting, sheetContent } from "./document-s
 import { documentEmbedPicker } from "./document-embed-picker.js";
 import { historyPages } from "./history-pages.js";
 import { syncTopbarTitle } from "./topbar-title.js";
-import { editorShown } from "./sync.js";
+import { tableEdit } from "./document-sheet-model.js";
 import { panelCategories } from "./document-insert.js";
 import { markdownDocumentEditor } from "./document-editor.js";
 import { documentReadingSearch } from "./document-reading-search.js";
@@ -37,7 +37,7 @@ import { mountLayoutTray, removeLayoutTray, tabBar } from "./layout-tray.js";
 
 export function projectDocuments(ctx) {
   const { state, api, sync, storage, esc, icon, renderView, toast } = ctx;
-  let editor = null, form = null, current = null, project = null, renderer = null, paneEditor = null, paneRenderer = null, shown = null, paneShown = null;
+  let editor = null, form = null, current = null, project = null, renderer = null, paneEditor = null, paneRenderer = null, seen = null;
   let readingSearch = null, formatScroll = null, paneFormatScroll = null;
   let focusProject = null; // Temporary writing mode; never saved to the document or project.
   let mode = storage.get("document-mode", "live");
@@ -126,7 +126,6 @@ export function projectDocuments(ctx) {
   };
   function syncChanged() {
     if (!form?.isConnected || state.project?.id !== project) return;
-    shown?.watch(); paneShown?.watch();
     const entry = sync.entries.get(endpoint(project, current.id));
     const problem = entry?.error || entry?.conflict || sync.storageError;
     form.querySelector("[data-document-save-problem]").hidden = !problem;
@@ -332,6 +331,8 @@ export function projectDocuments(ctx) {
     const base = all().find(d => d.id === current.id) || current;
     // Only the field that changed: the other one can still hold what another writer has replaced.
     const changes = { [key]: key === "title" ? form.elements.title.value.trim() || "Untitled document" : form.elements.body.value };
+    const before = seen;
+    if (key === "body") seen = changes.body;
     if (base[key] === changes[key]) return;
     current = { ...base, ...changes };
     if (state.project?.id === project)
@@ -339,8 +340,10 @@ export function projectDocuments(ctx) {
     if (key === "title") { updateTabs(true); syncTopbarTitle(state); }
     // SaveQueue retains every edit in browser storage before sending it, merges
     // independent edits and preserves conflicts for the shared Recovery screen.
-    // The text is this editor's own copy (editorShown); a rename starts from the saved name.
-    void sync.enqueue(endpoint(project, current.id), base, changes, {delay:250, shown: key === "body" ? shown.old(changes) : null});
+    // The text that the editor showed before the edit goes with it (`seen`). The page's record can hold
+    // another writer's text: a merge, or a save of Move or Properties, does not draw the editor again.
+    // The queue then joins the two, or asks. A rename starts from the saved name.
+    void sync.enqueue(endpoint(project, current.id), base, changes, {delay:250, shown: key === "body" ? { body: before } : null});
     syncChanged();
     updateStats();
   }
@@ -977,22 +980,24 @@ export function projectDocuments(ctx) {
     const section = workspace.querySelector(".document-pane"), pid = project;
     section.querySelector('[data-document-pane-select]').after(section.querySelector('.document-pane-formatting'));
     section.querySelector('[data-pane-tools]')?.addEventListener('click',event=>{const button=event.currentTarget;showPanel(button,'Second document tools',MODES.map(([key,label,glyph])=>`<button type="button" class="document-panel-item" data-document-pane-mode="${key}" aria-pressed="${splitState()?.mode===key}">${icon(glyph)}${label}</button>`).join(''),220,{menu:true});});
-    // The pane's editor keeps its own copy of the text too (editorShown).
-    const url=endpoint(pid,doc.id), marks=paneShown=editorShown(sync,url);
+    // What the pane's editor showed before an edit, as for the first pane (`seen`): its text, or its workbook.
+    const url=endpoint(pid,doc.id);let shown=doc.body||"";
     paneRenderer = rendererFor(doc.id);
     paneEditor = isTable ? createDocumentSheet({
       form:section,record:doc,icon,esc,colorPicker:ctx.colorPicker,panels,storage,toast,
-      async load(){const latest=doc.table?doc:await api(url),pending=sync.entries.get(url)?.local;return pending?.table||latest.table;},
-      onChange(table){const base=all().find(d=>d.id===doc.id);if(!base||state.project?.id!==pid)return;state.documents=all().map(d=>d.id===doc.id?{...base,table}:d);void sync.enqueue(url,base,{table});}
+      // The page's record gets the workbook that the pane shows, as in the first pane: a merge then goes cell by cell.
+      async load(){const latest=doc.table?doc:await api(url),pending=sync.entries.get(url)?.local,table=pending?.table||latest.table;if(state.project?.id===pid)state.documents=all().map(d=>d.id===doc.id?{...latest,...pending,table}:d);return shown=table;},
+      onChange(table){const base=all().find(d=>d.id===doc.id);if(!base||state.project?.id!==pid)return;state.documents=all().map(d=>d.id===doc.id?{...base,table}:d);void sync.enqueue(url,...tableEdit(base,table,shown));shown=table;}
     }) : markdownDocumentEditor({
       tableLayouts: { save: saveTableLayout }, icon, panel: showPanel, toast, colorPicker: ctx.colorPicker, parent: section.querySelector(".document-codemirror"), text: all().find(d => d.id === split.id).body || "",
       mode: split.mode || "live", renderer: paneRenderer, documents: all, hidden: ["attach", "card", "comment", "sketch"],
       cards: () => (state.tasks || []).filter(t => !t.archived), taskQueries: renderTaskQueries,
       onChange(body) {
-        const base = all().find(d => d.id === split.id);
+        const base = all().find(d => d.id === split.id), before = shown;
+        shown = body;
         if (!base || base.body === body || state.project?.id !== pid) return;
         state.documents = all().map(d => d.id === base.id ? { ...base, body } : d);
-        void sync.enqueue(endpoint(pid, base.id), base, { body }, {delay:250, shown: marks.old({ body })});
+        void sync.enqueue(endpoint(pid, base.id), base, { body }, {delay:250, shown: { body: before }});
       },
       onError: message => toast(message, true), onLink: followLink,
       onInsert: command => { if (command === "embed") embedPanel(section.querySelector("[data-pane-tools]"), paneEditor); if (command === "table") insertTablePanel(section.querySelector("[data-pane-tools]"), paneEditor); },
@@ -1125,11 +1130,12 @@ export function projectDocuments(ctx) {
     current = doc;
     placeTabs();
     project = state.project.id;
-    shown = editorShown(sync, endpoint(project, doc.id));
+    seen = doc.body || "";
     form = document.querySelector("#document-form");
     syncFocus();
     renderer = rendererFor(doc.id);
     const tableURL = endpoint(project, doc.id), tableProject = project;
+    let workbook = null; // The workbook that the grid showed before an edit.
     editor = doc.document_type === "table" ? createDocumentSheet({
       form, record: doc, icon, esc, colorPicker: ctx.colorPicker, panels, storage, toast, toolsExtras:splitToolsHTML, toolsViews: viewsGroup,
       async load() {
@@ -1140,13 +1146,14 @@ export function projectDocuments(ctx) {
           current = { ...latest, ...pending, table };
           state.documents = all().map(record => record.id === doc.id ? current : record);
         }
-        return table;
+        return workbook = table;
       },
       onChange(table) {
         const base = all().find(record => record.id === doc.id) || current;
         current = { ...base, table };
         state.documents = all().map(record => record.id === doc.id ? current : record);
-        void sync.enqueue(tableURL, base, { table });
+        void sync.enqueue(tableURL, ...tableEdit(base, table, workbook));
+        workbook = table;
         syncChanged();
       },
     }) : markdownDocumentEditor({
@@ -1403,7 +1410,11 @@ export function projectDocuments(ctx) {
           const url = endpoint(pid, id), latest = await api(url);
           const body = linkMentions(latest.body || "", plainMentions(latest.body || "", self.title), documentReference(self));
           const record = await api(url, { method: "PATCH", body: { revision: latest.revision, body } });
-          if (state.project?.id === pid) state.documents = all().map(d => d.id === id ? record : d);
+          if (state.project?.id === pid) {
+            state.documents = all().map(d => d.id === id ? record : d);
+            // The second pane shows the links at once: its old text would send the next key to review.
+            if (splitState()?.id === id) showPane();
+          }
           closePanel(true);
           toast(`Linked the mentions in ${record.title}.`);
         }

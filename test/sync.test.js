@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SaveQueue,merge,editorShown } from '../public/sync.js';
 import { boardDifference,applyBoardDelta } from '../public/board-delta.js';
+import { blankTable,tableEdit } from '../public/document-sheet-model.js';
 function setup(t){
   const previous={window:globalThis.window,localStorage:globalThis.localStorage,sessionStorage:globalThis.sessionStorage},events=new Map(),intervals=[];
   const storage=()=>Object.defineProperties({}, {getItem:{value(k){return this[k]??null;}},setItem:{configurable:true,value(k,v){this[k]=String(v);}},removeItem:{value(k){delete this[k];}}});
@@ -409,4 +410,35 @@ test("a discarded draft is not sent again when the server refuses its save in fl
   await queue.enqueue(url,base,{title:'Mine'});assert.ok(queue.entries.get(url)?.conflict);
   release();await first;
   assert.deepEqual([remote.now.body,requests.length],['Original',2]);assert.deepEqual(queue.entries.get(url)?.conflict?.conflicts.map(conflict=>conflict.path),['title']);
+});
+// A table document. `cells` are [row, column, value]; the grid's copy is the workbook that the grid shows.
+const sheet=(...cells)=>{const table=blankTable('d'),data=table.workbook.sheets['sheet-1'].cellData;for(const [row,column,v] of cells)(data[row]||={})[column]={v,t:1};return table;};
+const cellValues=table=>Object.entries(table.workbook.sheets['sheet-1'].cellData).flatMap(([row,cells])=>Object.entries(cells).map(([column,cell])=>`${row}.${column}=${cell.v}`));
+const tableRecord={id:'d',title:'Table',document_type:'table',revision:'base'};
+test("a grid's edit joins a cell that the page's record got from another writer",async t=>{
+  // A save of Move or Properties gave the page the file's record, and the grid still shows the old workbook.
+  const {queue}=setup(t),remote={now:{...tableRecord,table:sheet([0,0,'Theirs']),revision:'theirs'}},requests=refuseOld(queue,remote);
+  await queue.enqueue(url,...tableEdit(structuredClone(remote.now),sheet([1,1,'Mine']),sheet()));
+  assert.deepEqual([cellValues(remote.now.table),requests.length,queue.entries.size],[['0.0=Theirs','1.1=Mine'],1,0]);
+});
+test("a grid's edit of a record with no workbook is joined with the file's workbook",async t=>{
+  // A refresh gives the page a record with no workbook, also when another writer changed the workbook.
+  const {queue}=setup(t),remote={now:{...tableRecord,table:sheet([0,0,'Theirs']),revision:'theirs'}},requests=refuseOld(queue,remote),{table:_,...record}=remote.now;
+  await queue.enqueue(url,...tableEdit(record,sheet([1,1,'Mine']),sheet()));
+  assert.deepEqual([cellValues(remote.now.table),queue.entries.size],[['0.0=Theirs','1.1=Mine'],0]);
+  // The same, when the file's workbook is the grid's one.
+  remote.now={...tableRecord,table:sheet(),revision:'same'};
+  await queue.enqueue(url,...tableEdit({...tableRecord,revision:'same'},sheet([1,1,'Mine']),sheet()));
+  assert.deepEqual([cellValues(remote.now.table),queue.entries.size],[['1.1=Mine'],0]);
+});
+test("a grid's edit of a cell that another writer changed too goes to review",async t=>{
+  const {queue}=setup(t),remote={now:{...tableRecord,table:sheet([0,0,'Theirs']),revision:'theirs'}},requests=refuseOld(queue,remote);
+  await queue.enqueue(url,...tableEdit(structuredClone(remote.now),sheet([0,0,'Mine']),sheet([0,0,'Old'])));
+  assert.deepEqual(queue.entries.get(url)?.conflict?.conflicts.map(({path,base,local,remote})=>[path,base,local,remote]),[['table.workbook.sheets.sheet-1.cellData.0.0.v','Old','Mine','Theirs']]);
+  assert.deepEqual([cellValues(remote.now.table),requests.length],[['0.0=Theirs'],0]);
+});
+test("a grid's edit of the workbook that the page's record holds is sent as it is",()=>{
+  // No merge then: a merge of a large workbook takes a part of a second.
+  const record={...tableRecord,table:sheet([0,0,'Saved'])},edit=sheet([0,0,'Saved'],[1,1,'Mine']);
+  for(const seen of [record.table,sheet([0,0,'Saved'])])assert.deepEqual(tableEdit(record,edit,seen),[record,{table:edit},{}]);
 });
