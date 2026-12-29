@@ -4,10 +4,22 @@ import { compareTaskOrder, reorderTasks, orderTasks } from "../public/task-order
 import { treePage } from "../public/task-visibility.js";
 
 const apply = (tasks, changes) => tasks.map(t => ({ ...t, ...changes.find(c => c.id === t.id) })).sort(compareTaskOrder);
-test("manual reorder keeps hidden/archived slots and handles tied or missing ranks", () => {
+test("a move writes the moved card alone, between its new neighbours (F0.23-72)", () => {
   const tasks = ["a", "hidden", "b", "archived", "c"].map((id, i) => ({ id, order: i * 1024 }));
   const changes = reorderTasks(tasks, ["a", "b", "c"], "c", "a");
-  assert.deepEqual(apply(tasks, changes).map(t => t.id), ["c", "hidden", "a", "archived", "b"]);
+  assert.deepEqual(changes.map(c => c.id), ["c"]);
+  assert.deepEqual(apply(tasks, changes).map(t => t.id), ["c", "a", "hidden", "b", "archived"]);
+  const down = reorderTasks(tasks, ["a", "b", "c"], "a", "b", true);
+  assert.deepEqual(down.map(c => c.id), ["a"]);
+  assert.deepEqual(apply(tasks, down).map(t => t.id), ["hidden", "b", "a", "archived", "c"]);
+  // In a long list, a move over many cards still writes one.
+  const many = Array.from({ length: 500 }, (_, i) => ({ id: `t${String(i).padStart(3, "0")}`, order: i * 1024 }));
+  const far = reorderTasks(many, many.map(t => t.id), "t499", "t003");
+  assert.deepEqual(far.map(c => c.id), ["t499"]);
+  assert.deepEqual(apply(many, far).slice(2, 5).map(t => t.id), ["t002", "t499", "t003"]);
+});
+test("manual reorder handles tied or missing ranks", () => {
+  const tasks = ["a", "hidden", "b", "archived", "c"].map((id, i) => ({ id, order: i * 1024 }));
   const tied = ["a", "b", "c", "d"].map(id => ({ id }));
   assert.deepEqual(apply(tied, reorderTasks(tied, ["b", "c"], "c", "b")).map(t => t.id), ["a", "c", "b", "d"]);
   assert.deepEqual(reorderTasks(tasks, ["a", "b", "c"], "a", "b"), []);
@@ -40,11 +52,12 @@ test('no-op and missing drag endpoints never change ranks',()=>{
 test('normal moves leave hidden ranks untouched; tiny or imprecise intervals rebalance safely',()=>{
   const tasks=['a','b','c','d'].map((id,i)=>({id,order:i*1024}));
   const changes=reorderTasks(tasks,['a','b'],'b','a');
-  assert.deepEqual(changes.map(t=>t.id).sort(),['a','b']);
-  for (const orders of [[-Number.MAX_VALUE,-1,0,Number.MAX_VALUE],[0,1e-6,2e-6,3e-6]]) {
+  assert.equal(changes.length,1);
+  assert.ok(changes.every(t=>['a','b'].includes(t.id)));
+  for (const [orders,writes] of [[[-Number.MAX_VALUE,-1,0,Number.MAX_VALUE],1],[[0,1e-6,2e-6,3e-6],4]]) {
     const values=['a','b','c','z'].map((id,i)=>({id,order:orders[i]}));
     const changes=reorderTasks(values,['b','c'],'c','b');
-    assert.equal(changes.length,4);
+    assert.equal(changes.length,writes);
     const moved=apply(values,changes);
     assert.deepEqual(moved.map(t=>t.id),['a','c','b','z']);
     assert.ok(moved.every((t,i)=>Number.isFinite(t.order)&&(!i||t.order>moved[i-1].order)));
@@ -54,11 +67,16 @@ test('normal moves leave hidden ranks untouched; tiny or imprecise intervals reb
   const moved=apply(values,reorderTasks(values,['b','c','d'],'d','b'));
   assert.ok(moved.every((t,i)=>!i||t.order>moved[i-1].order));
 });
-test("orderTasks puts the named tasks in the given order in their own slots, the rest staying put (F0.22-45)", () => {
+test("orderTasks puts the named tasks in the given order and writes as few of them as it can (F0.22-45, F0.23-72)", () => {
   const tasks = ["a", "b", "c", "d"].map((id, i) => ({ id, order: i * 1024 }));
   const apply = (list, changes) => list.map(t => ({ ...t, ...(changes.find(c => c.id === t.id) || {}) })).sort(compareTaskOrder);
-  assert.deepEqual(apply(tasks, orderTasks(tasks, ["d", "a"])).map(t => t.id), ["d", "b", "c", "a"]);
+  assert.deepEqual(apply(tasks, orderTasks(tasks, ["d", "a"])).map(t => t.id), ["d", "a", "b", "c"]);
+  assert.equal(orderTasks(tasks, ["d", "a"]).length, 1);
   assert.deepEqual(apply(tasks, orderTasks(tasks, ["c", "a", "b"])).map(t => t.id), ["c", "a", "b", "d"]);
+  assert.equal(orderTasks(tasks, ["c", "a", "b"]).length, 1);
+  // A displayed order far from the ranks: the longest run already in order stays.
+  assert.deepEqual(apply(tasks, orderTasks(tasks, ["d", "c", "a", "b"])).map(t => t.id), ["d", "c", "a", "b"]);
+  assert.equal(orderTasks(tasks, ["d", "c", "a", "b"]).length, 2);
   assert.deepEqual(orderTasks(tasks, ["a", "c"]), [], "already in that order");
   assert.deepEqual(orderTasks(tasks, ["a", "missing"]), []);
 });
