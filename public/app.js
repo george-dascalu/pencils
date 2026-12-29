@@ -8,7 +8,7 @@ import { calendarFilterDefaults } from "./calendar-create-model.js";
 import { closePopup, finishPopupExits } from "./popup-motion.js";
 import { projectCreateHTML } from "./project-create.js";
 import { taskDateRangeHTML } from "./task-time-fields.js";
-import { APP_VERSION, watchAppVersion } from "./app-version.js";
+import { APP_VERSION, watchAppVersion, applyUpdate, hasTypedText } from "./app-version.js";
 import { DEFAULT_TASK_TYPES, typeIcon, typeIconName } from "./task-types.js";
 import { updateViewLayout } from "./view-layout.js";
 import { installEditableControlGuard } from "./editable-controls.js";
@@ -456,7 +456,18 @@ document.addEventListener("keydown", (event) => {
   const last = $("#toasts .toast:last-child [data-toast-close]");
   if (last && !document.querySelector(`dialog[open], ${contextualPopoverSelector}, .select-menu[open]`)) last.click();
 });
+// Writes on their way (presence beats aside): a reload would cancel them.
+let writing = 0;
 async function api(url, options = {}) {
+  if ((options.method || "GET") === "GET" || url.endsWith("/presence")) return request(url, options);
+  writing++;
+  try {
+    return await request(url, options);
+  } finally {
+    writing--;
+  }
+}
+async function request(url, options) {
   let response;
   const method = options.method || "GET";
   if (method === "GET" && /^\/projects\/[\w-]+(?:\/delta\?since=\d+)?$/.test(url)) {
@@ -3217,4 +3228,13 @@ async function boot() {
 features.start(boot);
 boot();
 
-watchAppVersion(version => { state.serverAppVersion = version; updateSaveState(); });
+// What a reload for a new release would lose. A card's own window reopens its card from the address.
+function unsent() {
+  const cardWindow = itemWindow()?.kind === "card" && !features.taskHasChanges();
+  return !!(writing || state.dirty || features.refreshBlocked({ leaving: true, cardWindow }) || hasTypedText());
+}
+watchAppVersion(version => {
+  state.serverAppVersion = version;
+  updateSaveState();
+  applyUpdate(version, unsent, icon("close"));
+});

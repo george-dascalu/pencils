@@ -25,6 +25,7 @@ export const TIERS = [
   // Tier 1: critical
   [
     "test/access-boundaries.test.js", // another person's private records stay hidden
+    "test/app-update.test.js", // a tab never reloads over unsent work
     "test/access.test.js", // every write checked for edit access inside the lock
     "test/api.test.js", // HTTP project/task lifecycle, origin and input checks
     "test/audit-recovery.test.js", // interrupted restore and kernel lock recovery (data safety)
@@ -122,6 +123,7 @@ export const TIERS = [
     "e2e/documents/project-documents.spec.mjs", // open, edit, save, delete documents
     "e2e/documents/rich-toolbar.spec.mjs", // format text in descriptions, comments, documents
     "e2e/documents/save-warning.spec.mjs", // see and recover from a refused save
+    "e2e/documents/app-update.spec.mjs", // open tabs take a new release without losing unsent work
     "e2e/documents/table-documents.spec.mjs", // edit and calculate a spreadsheet
     "e2e/home/home-bar.spec.mjs", // use the project bar on Home
     "e2e/home/home.spec.mjs", // open Home, edit panel layout

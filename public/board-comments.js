@@ -7,6 +7,9 @@ import {
   commentThreads,
   deleteComment,
 } from "./comment-model.js";
+// Drafts kept after their panel closes live only in memory, so a self-reload waits for them.
+const keptDrafts = new Set();
+export const hasCommentDrafts = () => [...keptDrafts].some((drafts) => [...drafts.values()].some((draft) => draft.text.trim()));
 // A nonmodal thread anchored to its board object; drafts survive light dismiss.
 export function boardComments(ctx, author, uid, adapter = null) {
   const listeners = new AbortController();
@@ -64,6 +67,7 @@ export function boardComments(ctx, author, uid, adapter = null) {
     projectId = null,
     replyTo = null, composer = null;
   const drafts = new Map();
+  if (!embedded) keptDrafts.add(drafts);
   const key = () => `${projectId}:${boardId}:${target}`;
   const object = () => board()?.nodes.find((n) => n.id === target);
   const linkedTask = () => !adapter && object()?.type === "task" ? task(object().task) : null;

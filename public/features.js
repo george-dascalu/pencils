@@ -20,7 +20,7 @@ import { installHotkeys } from "./hotkeys.js";
 import { installBottomBar } from "./bottom-bar.js";
 import { installSearchItems } from "./search-items.js";
 import { taskAutosave } from "./task-autosave.js";
-import { boardComments } from "./board-comments.js";
+import { boardComments, hasCommentDrafts } from "./board-comments.js";
 import { workflowEditor } from "./workflow-editor.js";
 import { projectCreateSteps } from "./project-create.js";
 import { organisationTeams, projectPeopleControls, projectPeople } from "./teams.js";
@@ -574,13 +574,14 @@ export function installFeatures(ctx) {
   }
   // What a background redraw waits for, the event stream's and the 30-second check's alike
   // (F0.22-42): a redraw would drop an edit, a press, a drag or an open menu. Add new ones here.
-  function refreshBlocked() {
+  // A reload for a new release waits for the same things (`leaving`), except a hidden tab and a
+  // focused field, which it wants and checks by their text; a clean card window reopens its card.
+  function refreshBlocked({ leaving = false, cardWindow = false } = {}) {
     return (
       state.loading ||
       state.settingsDirty ||
       state.settingsSaving ||
-      state.dialog ||
-      state.boardTaskEditor ||
+      (!cardWindow && (state.dialog || state.boardTaskEditor)) ||
       state.canvasEditing ||
       canvas.busy() ||
       state.headerMenu ||
@@ -593,11 +594,12 @@ export function installFeatures(ctx) {
       state.boardSaves ||
       state.boardConflict ||
       ctx.boardDragging() ||
-      document.hidden ||
       sync.entries.size ||
-      document.activeElement?.matches(
+      (!leaving && (document.hidden || document.activeElement?.matches(
         "input,textarea,select,[contenteditable=true]",
-      ) ||
+      ))) ||
+      // Open popovers (a sketch pad) and inline editors hold work of their own.
+      (leaving && (hasCommentDrafts() || document.querySelector(":popover-open,[data-calendar-create]"))) ||
       document.querySelector(
         "#shared-select-menu,#attachment-preview,button:active,summary:active,.board-node:active,[data-edge]:active",
       ) ||
