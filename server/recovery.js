@@ -19,6 +19,30 @@ const summary = record => ({ revision: record.revision, updated: record.data.upd
 // before Trash arrived get their 30 days from then.
 export const TRASH_DAYS = 30;
 export const HISTORY_DAYS = 90;
+// Automatic backups: the newest of each of the last 7 days that have one stays, then the newest of
+// each of the 4 weeks (Monday to Sunday) before them. A backup that a person made, or that a
+// restore or an upload made, always stays.
+export const BACKUP_DAYS = 7;
+export const BACKUP_WEEKS = 4;
+const weekOf = (created) => {
+  const date = new Date(created);
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+  return date.toISOString().slice(0, 10);
+};
+export function backupsToPrune(backups) {
+  const days = new Set(), weeks = new Set(), prune = [];
+  const automatic = backups
+    .filter((backup) => /^automatic/.test(backup.reason) && /^[\w-]+$/.test(backup.id) && !Number.isNaN(Date.parse(backup.created)))
+    .sort((a, b) => b.created.localeCompare(a.created));
+  for (const backup of automatic) {
+    const day = new Date(backup.created).toISOString().slice(0, 10), week = weekOf(backup.created);
+    if (days.has(day) || weeks.has(week)) prune.push(backup.id);
+    else if (days.size < BACKUP_DAYS) days.add(day);
+    else if (weeks.size < BACKUP_WEEKS) weeks.add(week);
+    else prune.push(backup.id);
+  }
+  return prune;
+}
 const TRASH_KINDS = ["task", "document", "board"],
   HOUR = 3_600_000,
   DAY = 86_400_000,
@@ -413,6 +437,18 @@ export function installRecovery(Store) {
         return;
       }
       await this.createBackup("automatic before first edit of the day");
+      // The edit that started the backup must not fail because an old archive stays.
+      await this.pruneBackups().catch((error) => console.error(`Backups: old backups stay: ${error.message}`));
+    },
+    async pruneBackups() {
+      const folder = path.join(this.root, ".backups");
+      await this.safe(folder);
+      for (const id of backupsToPrune(await this.backups())) {
+        // The metadata goes last: a removal that stops half-way is listed, and removed, the next day.
+        await fs.rm(path.join(folder, `${id}.zip`), { force: true });
+        await fs.rm(path.join(folder, `${id}.files`), { recursive: true, force: true });
+        await fs.rm(path.join(folder, `${id}.json`), { force: true });
+      }
     },
     async backups() {
       const folder = path.join(this.root, ".backups");
