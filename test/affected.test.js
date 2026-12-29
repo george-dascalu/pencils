@@ -149,3 +149,12 @@ test("a spec without a tier runs with the critical ones", () => {
   const plan = { all: false, paths: ["e2e/lists/zz-untiered.spec.mjs"], specs: [] };
   assert.deepEqual(phases(plan, { tiers: [[], [], []] }), [["e2e/lists/zz-untiered.spec.mjs"]]);
 });
+
+test("the request list and the guides are text that only Help shows: they run Help's specs, not navigation, the shared UI checks or WebKit", () => {
+  const help = ["e2e/navigation/help-lazy-production.spec.mjs", "e2e/navigation/help-lazy.spec.mjs", "e2e/navigation/help.spec.mjs"];
+  const plan = affected(["public/roadmap.js", "public/help-content.js"]);
+  assert.equal(plan.all, false);
+  assert.deepEqual(plan.paths, help);
+  assert.equal(plan.touch, false, "their text names phones and touch, and is not touch code");
+  assert.deepEqual(affected(["public/roadmap.js", "public/calendar.js"]).paths, [...help, "e2e/planning", "e2e/ui"]);
+});

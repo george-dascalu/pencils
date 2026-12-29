@@ -25,6 +25,10 @@ const SHARED = [
   /^server\//, /^e2e\/fixtures\.mjs$/, /^scripts\/browser-coverage\.mjs$/, /^e2e\/helpers\//, /^playwright\.config/, /^package(-lock)?\.json$/,
   /^scripts\/(build|postinstall)/, /^tsconfig/, /^(Dockerfile|compose|\.dockerignore)/,
 ];
+// Text that only Help shows, and that every release changes (the request list) or often does (the
+// guides): it runs Help's own specs, in Chromium (F0.23-67). test/roadmap.test.js checks the list.
+const TEXT = /^public\/(roadmap|help-content)\.js$/;
+const TEXT_SPECS = ["help", "help-lazy", "help-lazy-production"].map((name) => `e2e/navigation/${name}.spec.mjs`);
 const HEAVY = [/^public\/(canvas|board-(delta|scene|session|limits|preview|detail-transition)|selection-|spatial-index|viewport-cache|drawing-(store|worker))/, /^server\//];
 // public/ file name prefixes per area; a file may belong to several.
 const AREAS = {
@@ -206,6 +210,10 @@ export function affected(files, { root = projectRoot, changes = () => null } = {
       for (const area of ['desktop', 'navigation', 'ui']) paths.add(`e2e/${area}`);
       touch = true;
       reasons.push(`${file} → desktop, web installation and shared UI icons`); continue;
+    }
+    if (TEXT.test(file)) {
+      for (const spec of TEXT_SPECS) if (fs.existsSync(path.join(root, spec))) specs.add(spec);
+      reasons.push(`${file} → Help's own specs (text)`); continue;
     }
     const change = changes(file);
     if (file.startsWith('desktop/') || /^scripts\/(desktop|build-desktop|install-desktop)\.mjs$/.test(file)) {
