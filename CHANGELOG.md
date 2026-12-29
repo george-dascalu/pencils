@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.23.78 — 2026-12-29
 
 ### Changed
 - **F0.23-78** Pencils keeps the automatic backups of the last 7 days, and one for each of the 4 weeks before. It removes the older automatic backups when it makes a new one. A backup that you make always stays (**Recovery & backups**).
