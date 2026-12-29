@@ -31,6 +31,9 @@ const COPIES = "pencils-api-copies", FILES = "pencils-app-files";
 const kept = (page, name = COPIES) => page.evaluate(async (cache) => (await caches.has(cache)) ? (await (await caches.open(cache)).keys()).map((r) => new URL(r.url).pathname) : [], name);
 const line = (page) => page.locator(".connection-banner");
 const row = (page) => page.locator(`[data-task-order-row="${app.card.id}"]`);
+const ADA = async (page) => (await page.context().cookies()).map((c) => `${c.name}=${c.value}`).join("; ");
+// The browser says that the network is back, so the page tries at once.
+const back = (page) => page.evaluate(() => window.dispatchEvent(new Event("online")));
 
 // Signs in, opens `address` and waits until the worker controls the page and holds what it needs.
 async function signIn(page) {
@@ -123,6 +126,35 @@ test("an edit that the server refuses does not keep the page a copy, and the pag
   await expect(line(page)).toHaveCount(0, { timeout: 20_000 });
   await expect(page.locator(`[data-task-order-row="${card.id}"]`)).toHaveCount(0);
   await expect(page.locator("#save-warning-title")).toHaveText("Changes could not be saved");
+});
+
+test("one slow answer does not make a page with live data a read-only copy", async ({ page }) => {
+  const other = await app.store.createProject({ title: "Slow to open" });
+  const card = await app.store.createTask(other.id, { title: "Shown from the server" });
+  await open(page);
+  // The other project gets a copy, and the page goes back.
+  await page.evaluate((id) => { location.hash = `#project/${id}/list`; }, other.id);
+  await expect(page.locator(`[data-task-order-row="${card.id}"]`)).toBeVisible();
+  await expect.poll(() => kept(page)).toContain(`/api/projects/${other.id}`);
+  await page.evaluate((id) => { location.hash = `#project/${id}/list`; }, app.project.id);
+  await expect(row(page)).toBeVisible();
+  server.rule = (method, path) => path.startsWith(`/api/projects/${other.id}`) ? "slow" : null;
+  await page.evaluate((id) => { location.hash = `#project/${id}/list`; }, other.id);
+  await expect(page.locator(`[data-task-order-row="${card.id}"]`)).toBeVisible({ timeout: 10_000 });
+  // At once: a page that took the copy would be live again some seconds later.
+  expect(await line(page).count()).toBe(0);
+  expect(await page.evaluate(() => fetch("/api/health").then((r) => r.ok))).toBe(true);
+});
+
+// 15 seconds is the page's own limit, and the worker's.
+test("a request that the server never answers ends in the worker after the page's time limit", gate, async ({ page }) => {
+  await open(page);
+  // An address that the worker answers, with no copy that could end the wait.
+  expect(await kept(page)).not.toContain("/api/overview");
+  server.rule = (method, path) => path === "/api/overview" ? "hang" : null;
+  // The page gives up at once: its abort does not reach the worker.
+  expect(await page.evaluate(() => fetch("/api/overview", { signal: AbortSignal.timeout(300) }).then(() => "answered", () => "gave up"))).toBe("gave up");
+  await expect.poll(() => server.dropped, { timeout: 20_000 }).toContain("GET /api/overview");
 });
 
 test("a lost connection leaves an open page as it is, not as its older copy", async ({ page }) => {
@@ -222,7 +254,6 @@ test("over plain HTTP on the local network the app starts as before, with no err
   }
 });
 
-const ADA = async (page) => (await page.context().cookies()).map((c) => `${c.name}=${c.value}`).join("; ");
 // What another device does, past the gateway.
 const elsewhere = async (page, method, path, body) => {
   const reply = await fetch(`${app.base}/api${path}`, { method, headers: { cookie: await ADA(page), "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
@@ -230,7 +261,6 @@ const elsewhere = async (page, method, path, body) => {
   return reply.json();
 };
 const requests = (path) => server.asked.filter((entry) => entry.split("?")[0] === path).length;
-const back = (page) => page.evaluate(() => window.dispatchEvent(new Event("online")));
 const note = (text) => ({ panels: [{ id: "n", type: "note", x: 0, y: 0, w: 6, h: 4, settings: { text } }] });
 // Rewrites when a stored answer was kept, to make it older.
 const age = (page, path, hours) => page.evaluate(async ([name, path, hours]) => {
@@ -405,16 +435,45 @@ test("each project and each list has one copy, and the page names the time of wh
   await expect(line(page)).toContainText(time);
 });
 
-test("signing out without the server deletes the copies", async ({ page }) => {
-  await open(page);
-  await page.goto(`${server.base}/#project/${app.project.id}/settings/personal`);
-  await expect(page.locator('[data-feature="logout"]')).toBeVisible();
-  await server.stop();
-  await page.locator('[data-feature="logout"]').click();
-  await expect(page.locator(".toast.error").last()).toBeVisible();
-  // The login page never opened: this is the sign-out button's own deletion.
-  await expect(page.locator("#login-form")).toHaveCount(0);
-  expect(await kept(page)).toEqual([]);
+test.describe("signed out without the server", () => {
+  // Firefox and WebKit report each request that fails.
+  test.use({ allowErrors: [/^console: \[JavaScript Error: "Failed to load .*ServiceWorker|^TypeError: Load failed$|^\/127\.0\.0\.1:\d+\/api\/\S*\.$/] });
+  test("signing out without the server lasts: the sign-in page, no copies, and the session ends when the server is back", gate, async ({ page }) => {
+    await open(page);
+    await page.goto(`${server.base}/#project/${app.project.id}/settings/personal`);
+    await expect(page.locator('[data-feature="logout"]')).toBeVisible();
+    const cookie = await ADA(page);
+    await server.stop();
+    await page.locator('[data-feature="logout"]').click();
+    await expect(page.locator("#login-form")).toBeVisible();
+    await expect(page.locator("#app")).not.toContainText(app.project.title);
+    expect(await kept(page)).toEqual([]);
+    await server.restart();
+    // The cookie is still in the browser: a new start must not use it.
+    await page.reload();
+    await expect(page.locator("#login-form")).toBeVisible();
+    await expect(page.locator("#app")).not.toContainText(app.project.title);
+    expect((await fetch(`${app.base}/api/projects`, { headers: { cookie } })).status).toBe(401);
+    expect((await kept(page)).filter((name) => name !== "/api/session")).toEqual([]);
+    // The same person signs in again, and stays signed in.
+    await signIn(page);
+    await expect(page.locator('[data-feature="logout"]')).toBeVisible();
+    await page.reload();
+    await expect(page.locator('[data-feature="logout"]')).toBeVisible();
+  });
+
+  test("the sign-in page that stays open ends the session when the server is back", async ({ page }) => {
+    await open(page);
+    await page.goto(`${server.base}/#project/${app.project.id}/settings/personal`);
+    await expect(page.locator('[data-feature="logout"]')).toBeVisible();
+    const cookie = await ADA(page);
+    await server.stop();
+    await page.locator('[data-feature="logout"]').click();
+    await expect(page.locator("#login-form")).toBeVisible();
+    await server.restart();
+    await back(page);
+    await expect.poll(async () => (await fetch(`${app.base}/api/projects`, { headers: { cookie } })).status).toBe(401);
+  });
 });
 
 test("the login page deletes the copies of a session that ended", async ({ page, context }) => {

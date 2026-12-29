@@ -10,8 +10,14 @@ const desktop = () => /\b(Electron|PencilsItemWindows)\//.test(navigator.userAge
 // is read-only except for the save queue (api() in app.js); leaveCopy in features.js ends it.
 const shown = new Map();
 let answers = 0;
+// Whether the server has answered this page. From then on the page takes no copy: one slow answer
+// must not make a page with live data a read-only copy. Only a start without the server shows copies.
+let live = false;
 export const offlineCopy = {
   get active() { return shown.size > 0; },
+  // Whether the worker may answer the next request with a copy.
+  get accepts() { return !live || shown.size > 0; },
+  answered() { live = true; },
   // Changes with every copy, so leaveCopy sees one that came while it asked the server.
   get answers() { return answers; },
   add(url, at) { shown.set(url.split("?")[0], at); answers++; },

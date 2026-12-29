@@ -20,7 +20,7 @@ test("the offline drawing worker caches every module the offline page imports", 
 });
 
 // The worker is a classic script, so it runs here in a context of its own, with a small Cache Storage.
-function startWorker({ userAgent = "Firefox", stored = {}, fetch = async () => { throw new TypeError("Failed to fetch"); } } = {}) {
+function startWorker({ userAgent = "Firefox", stored = {}, fetch = async () => { throw new TypeError("Failed to fetch"); }, setTimeout = globalThis.setTimeout } = {}) {
   const origin = "https://pencils.test", api = new Map(Object.entries(stored));
   const at = (request) => new URL(request.url || request, origin).pathname;
   const cache = {
@@ -31,14 +31,62 @@ function startWorker({ userAgent = "Firefox", stored = {}, fetch = async () => {
     addAll: async () => {},
   };
   const caches = { open: async () => cache, match: async (request) => cache.match(request), keys: async () => [], delete: async () => api.clear() };
-  const context = vm.createContext({ URL, Response, Date, Promise, setTimeout, clearTimeout, fetch, caches, navigator: { userAgent }, self: { addEventListener() {}, location: { origin } } });
+  const context = vm.createContext({ URL, Response, Date, Promise, setTimeout, clearTimeout, AbortController, fetch, caches, navigator: { userAgent }, self: { addEventListener() {}, location: { origin } } });
   vm.runInContext(fs.readFileSync(path.resolve("public/drawing-worker.js"), "utf8"), context);
   return { context, api, origin };
 }
 const copyFrom = (days) => new Response("{}", { headers: { "X-Pencils-Copy": new Date(Date.now() - days * 864e5).toISOString() } });
 
-test("a starting worker deletes the copies older than seven days", async () => {
-  const { api } = startWorker({ stored: { "/api/projects/p-old": copyFrom(7.1), "/api/projects/p-new": copyFrom(6.9) } });
+// One request as the worker's fetch event gives it, and what the worker did with it.
+function ask(worker, path, { accept = false, signal = new AbortController().signal, kind = "api" } = {}) {
+  const kept = [];
+  const request = { url: worker.origin + path, mode: "cors", signal, headers: new Headers(accept ? { "X-Pencils-Accept-Copy": "1" } : {}) };
+  const answer = worker.context.networkFirst({ request, waitUntil: (work) => kept.push(work) }, kind);
+  return { answer, kept: () => Promise.all(kept) };
+}
+const json = (body, wait = 0) => ({ ok: true, status: 200, headers: new Headers({ "Content-Type": "application/json" }), clone() { return this; }, text: () => new Promise((resolve) => setTimeout(() => resolve(body), wait)) });
+
+test("a copy answers only a request that asks for one, so a page with live data never gets one", async () => {
+  const worker = startWorker({ stored: { "/api/projects/p-1": copyFrom(1) } });
+  await assert.rejects(ask(worker, "/api/projects/p-1").answer, /Failed to fetch/);
+  const copy = await ask(worker, "/api/projects/p-1", { accept: true }).answer;
+  assert.ok(copy.headers.get("X-Pencils-Copy"));
+});
+
+test("a request without a copy ends on the network when the page's time limit has passed", async () => {
+  const timers = [];
+  let network;
+  const worker = startWorker({ setTimeout: (run, wait) => timers.push({ run, wait }), fetch: (request, { signal }) => new Promise(() => { network = signal; }) });
+  const { answer } = ask(worker, "/api/projects");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(timers.map((timer) => timer.wait), [15000]);
+  assert.equal(network.aborted, false);
+  timers[0].run();
+  await assert.rejects(answer, /silent/);
+  assert.equal(network.aborted, true);
+  // An app file without a copy waits as long as the browser does.
+  ask(worker, "/assets/app-NEW.js", { kind: "app" });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(timers.length, 1);
+});
+
+test("of two answers for one address, the copy is the one that came last", async () => {
+  const answers = [json('{"n":1}', 30), json('{"n":2}')];
+  const worker = startWorker({ fetch: async () => answers.shift() });
+  const first = ask(worker, "/api/projects/p-1"), second = ask(worker, "/api/projects/p-1");
+  await Promise.all([first.answer, second.answer]);
+  await Promise.all([first.kept(), second.kept()]);
+  assert.equal(await worker.api.get("/api/projects/p-1").text(), '{"n":2}');
+});
+
+test("an app file that a new release removed still comes from its copy for the page of the old one", async () => {
+  const worker = startWorker({ stored: { "/assets/app-OLD.js": new Response("old") }, fetch: async () => new Response("Not found", { status: 404 }) });
+  assert.equal(await (await ask(worker, "/assets/app-OLD.js", { kind: "app" }).answer).text(), "old");
+  assert.equal((await ask(worker, "/assets/app-NEW.js", { kind: "app" }).answer).status, 404);
+});
+
+test("a starting worker deletes the copies older than seven days, and those dated after now", async () => {
+  const { api } = startWorker({ stored: { "/api/projects/p-old": copyFrom(7.1), "/api/projects/p-new": copyFrom(6.9), "/api/projects/p-clock": copyFrom(-1) } });
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.deepEqual([...api.keys()], ["/api/projects/p-new"]);
 });

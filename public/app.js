@@ -487,8 +487,9 @@ async function request(url, options) {
       ...options,
       headers: {
         "Content-Type": "application/json",
-        // The worker answers this with the server's answer or none, never with a copy.
-        ...(options.live ? { "X-Pencils-Live": "1" } : {}),
+        // The worker may answer this with a copy: at the start and on a page that shows copies, but
+        // not for a check whether the server is back (`live`).
+        ...(!options.live && offlineCopy.accepts ? { "X-Pencils-Accept-Copy": "1" } : {}),
         "X-Pencils-Name": encodeURIComponent(
           localStorage.getItem("pencils:participant") ||
             state.session?.user?.username ||
@@ -513,7 +514,7 @@ async function request(url, options) {
     offlineCopy.add(url, copy);
     updateSaveState();
     features.leaveCopy();
-  }
+  } else offlineCopy.answered();
   const data = await response.json();
   if (!response.ok) {
     recordFailure({ kind: "request", method, url: `/api${url.split("?")[0]}`, status: response.status, message: data.error });

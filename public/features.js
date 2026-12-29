@@ -536,9 +536,32 @@ export function installFeatures(ctx) {
     if (activeDraft) storage.set(activeDraft, null);
     activeDraft = null;
   }
+  // A sign-out lasts without a connection too: the mark stays until the server has ended the session,
+  // and until then every start, and every other tab of this browser, shows the sign-in page.
+  const SIGNED_OUT = "pencils:signed-out";
+  async function endSession() {
+    await api("/session", { method: "DELETE", body: {} });
+    localStorage.removeItem(SIGNED_OUT);
+  }
+  let ending = null;
+  function endSessionLater() {
+    clearTimeout(ending);
+    ending = setTimeout(() => { if (localStorage.getItem(SIGNED_OUT)) endSession().catch(endSessionLater); }, 10_000);
+  }
+  window.addEventListener("online", () => { if (localStorage.getItem(SIGNED_OUT)) endSession().catch(endSessionLater); });
+  window.addEventListener("storage", (event) => { if (event.key === SIGNED_OUT && event.newValue) signInPage().catch(() => {}); });
+  // The sign-in page in place of the app. A reload could fail without a connection, and would ask
+  // about the queue's edits, which wait in this browser's storage.
+  async function signInPage(answer = { required: true, user: null }) {
+    closeDialog(true);
+    clearProject();
+    await session(answer);
+  }
   async function session(answer) {
+    if (!answer && localStorage.getItem(SIGNED_OUT)) answer = await endSession().then(() => null, () => ({ required: true, user: null }));
     state.session = answer || await api("/session");
     if (state.session.required && !state.session.user) {
+      if (localStorage.getItem(SIGNED_OUT)) endSessionLater();
       forgetOfflineCopies();
       offlineCopy.clear();
       $("#app").innerHTML =
@@ -685,9 +708,7 @@ export function installFeatures(ctx) {
         // The session ended (a restart of the server ends them all). The save queue keeps its edits in
         // this browser and sends them after the sign-in; text that nothing keeps yet waits for its field.
         if (state.dirty || refreshBlocked({ leaving: true, queue: false }) || hasTypedText()) return;
-        closeDialog(true);
-        clearProject();
-        await session(now);
+        await signInPage(now);
         return;
       }
       if (copyHeld()) return;
@@ -1148,11 +1169,13 @@ export function installFeatures(ctx) {
     if (action === "logout") {
       // First: without a connection the request below fails, and the copies must still go.
       await forgetOfflineCopies();
-      await api("/session", { method: "DELETE", body: {} });
+      localStorage.setItem(SIGNED_OUT, "1");
+      const ended = await endSession().then(() => true, () => false);
       // The next person in this tab doesn't see what failed for this one (Settings → Debug).
       clearDebugLog();
       events?.close();
-      location.reload();
+      if (ended) location.reload();
+      else await signInPage();
     }
   }
   document.addEventListener("click", (event) => {
@@ -1224,6 +1247,8 @@ export function installFeatures(ctx) {
     try {
       const data = new FormData(form);
       if (form.id === "login-form") {
+        // A sign-out that the server has not heard of yet: the old session ends before the new one starts.
+        if (localStorage.getItem(SIGNED_OUT)) await endSession();
         await api("/session", {
           method: "POST",
           body: Object.fromEntries(data),

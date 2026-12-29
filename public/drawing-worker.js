@@ -26,6 +26,10 @@ const MAX_AGE = 7 * 24 * 60 * 60 * 1000;
 // Once it was silent, the next requests wait less, until it answers again.
 const PATIENCE = 3000,
   IMPATIENCE = 500;
+// How long the page waits for these answers (`request` in app.js). The page's abort does not reach
+// the worker (seen in Chromium 149, Firefox 151 and WebKit 26.5), so the worker ends a request
+// without a copy itself; a silent server would otherwise hold a connection for each of them.
+const PAGE_LIMIT = 15000;
 let silent = false;
 // The desktop app opens its own reconnect window when the server is away, so it gets no copies.
 const desktop = /\b(Electron|PencilsItemWindows)\//.test(navigator.userAgent);
@@ -72,7 +76,12 @@ function treatment(method, address) {
 // that the page shows of it.
 const copyKey = (address) => new URL(address).pathname;
 const madeAt = (copy) => Date.parse(copy.headers.get("X-Pencils-Copy"));
-const tooOld = (copy) => !(Date.now() - madeAt(copy) < MAX_AGE);
+// A copy dated after now was made with another clock, so its age is not known: it goes too. Five
+// minutes of room for a clock that was put right.
+function tooOld(copy) {
+  const age = Date.now() - madeAt(copy);
+  return !(age < MAX_AGE && age > -300_000);
+}
 async function dropOldCopies() {
   const cache = await caches.open(API);
   for (const request of await cache.keys()) {
@@ -122,6 +131,17 @@ async function keep(kind, address, response) {
   }
   await (await caches.open(APP)).put(key, response);
 }
+// The copy of an address is its last answer: one at a time for each, in the order they came. (A
+// short answer that came after a long one was read first, and the long, older one then replaced it.)
+const keeping = new Map();
+function keepInOrder(kind, address, response) {
+  const key = copyKey(address);
+  // Full or refused storage must not break the page.
+  const kept = (keeping.get(key) || Promise.resolve()).then(() => keep(kind, address, response)).catch(() => {});
+  keeping.set(key, kept);
+  kept.then(() => keeping.get(key) === kept && keeping.delete(key));
+  return kept;
+}
 async function findCopy(kind, address) {
   const cacheName = kind === "api" ? API : APP;
   const copy = await caches.match(copyKey(address), { cacheName });
@@ -130,31 +150,34 @@ async function findCopy(kind, address) {
 }
 async function networkFirst(event, kind) {
   const { request } = event;
-  // A check whether the server is back (`live` in app.js) wants the server's answer or none.
-  const copy = request.headers.has("X-Pencils-Live")
-    ? null
-    : await findCopy(kind, request.url).catch(() => {});
+  // An answer of the server has a copy only for a page that asks for one: at its start, before the
+  // server has answered it, and while it shows copies (`request` in app.js). Every other request gets
+  // the server's answer or none, so a page with live data never shows something older.
+  const copy =
+    kind === "api" && !request.headers.has("X-Pencils-Accept-Copy")
+      ? null
+      : await findCopy(kind, request.url).catch(() => {});
   const stop = new AbortController();
   const asked = fetch(request, { signal: stop.signal }).then((response) => {
     silent = false;
-    // A proxy in front of a stopped server.
-    if (copy && [502, 503, 504].includes(response.status))
+    // A proxy in front of a stopped server. Or a file that a new release removed: the page of the
+    // old release, still open, needs its copy.
+    if (copy && ([502, 503, 504].includes(response.status) || (kind === "app" && response.status === 404)))
       throw new Error("The server is away.");
     return response;
   });
+  // An app file without a copy waits as long as the browser does.
+  const limit = copy ? (silent ? IMPATIENCE : PATIENCE) : kind === "api" ? PAGE_LIMIT : 0;
   let response, timer;
   try {
-    response = await (copy
+    response = await (limit
       ? Promise.race([
           asked,
           new Promise((_, reject) => {
-            timer = setTimeout(
-              () => {
-                silent = true;
-                reject(new Error("The server is silent."));
-              },
-              silent ? IMPATIENCE : PATIENCE,
-            );
+            timer = setTimeout(() => {
+              if (copy) silent = true;
+              reject(new Error("The server is silent."));
+            }, limit);
           }),
         ])
       : asked);
@@ -168,8 +191,7 @@ async function networkFirst(event, kind) {
   } finally {
     clearTimeout(timer);
   }
-  // Full or refused storage must not break the page.
-  const kept = keep(kind, request.url, response.clone()).catch(() => {});
+  const kept = keepInOrder(kind, request.url, response.clone());
   event.waitUntil(kept);
   // The page asks for its files next: the old release's must be gone by then.
   if (request.mode === "navigate") await kept;
@@ -183,7 +205,7 @@ self.addEventListener("message", (event) =>
         const kind = treatment("GET", address);
         if (kind === "app" || kind === "api")
           await fetch(address)
-            .then((response) => keep(kind, address, response))
+            .then((response) => keepInOrder(kind, address, response))
             .catch(() => {});
       }
     })(),
