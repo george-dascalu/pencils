@@ -88,9 +88,8 @@ export async function workspaceRoutes(ctx: RequestContext): Promise<unknown> {
       "Cache-Control": "no-cache",
       "X-Accel-Buffering": "no",
     });
-    // Without a project the stream serves every tab of a browser (F0.23-71): it carries the
-    // changes of the projects this person can open, and the workspace's own. The heartbeat keeps
-    // the person's access current.
+    // Without a project (Home) the stream carries the changes of the projects this person can
+    // open, and the workspace's own (F0.23-71). The heartbeat keeps the person's access current.
     let current = user;
     const opens = async (id: string) => {
       try {

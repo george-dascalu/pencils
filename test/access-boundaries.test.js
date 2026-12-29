@@ -102,8 +102,8 @@ test("private records never appear in another user's snapshots, search, attachme
     body: new Uint8Array([1, 2, 3]),
   });
   assert.equal(upload.status, 403);
-  // One live-event connection serves every tab of a browser, so it has no project of its own
-  // (F0.23-71): it carries the changes of the projects this person can open, and no others.
+  // The live-event stream without a project (Home) carries the changes of the projects this
+  // person can open, and no others (F0.23-71).
   const stream = await get("/api/events");
   assert.equal(stream.status, 200);
   const reader = stream.body.getReader();
