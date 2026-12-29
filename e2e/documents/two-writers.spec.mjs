@@ -117,8 +117,8 @@ test("a document's text from one page survives a rename and later typing in the 
   expect((await savedDocument(doc.id)).body).toBe("Text from page A.");
 });
 
-// Page B shows old text, edits it, and gets the review message. Page A's text is in the file.
-async function staleEdit(page, other) {
+// Page A's text is in the file. Page B renames the document: its save merges, and it still shows the old text.
+async function oldText(page, other) {
   const doc = await openDocument([page, other]);
   await text(other).press("ControlOrMeta+End");
   await text(page).fill("Text from page A.");
@@ -129,6 +129,11 @@ async function staleEdit(page, other) {
     field.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await expect.poll(async () => (await savedDocument(doc.id)).title).toBe("Renamed in page B");
+  return doc;
+}
+// Page B shows old text, edits it, and gets the review message. Page A's text is in the file.
+async function staleEdit(page, other) {
+  const doc = await oldText(page, other);
   await other.keyboard.type(" Then page B.");
   await expect(other.locator("[data-document-save]")).toHaveText("This document changed elsewhere. Review your pending save.");
   await other.locator("[data-document-recovery]").click();
@@ -164,6 +169,46 @@ test("after 'Discard draft' the document shows the other page's text, and typing
   await other.locator("[data-feature=draft-discard]").click();
   await other.getByRole("button", { name: "Discard draft", exact: true }).last().click();
   await continues(other, doc, "Text from page A.", " More from B.");
+});
+
+test("text that page B types to match the other page's text is no edit of the old text: the next edit saves", async ({ page, other }) => {
+  const doc = await oldText(page, other);
+  await text(other).fill("Text from page A.");
+  await text(other).press("ControlOrMeta+End");
+  await other.keyboard.type(" More from B.");
+  await expect.poll(async () => (await savedDocument(doc.id)).body).toBe("Text from page A. More from B.");
+  await expect(other.locator("[data-document-save-problem]")).toBeHidden();
+});
+
+test("after 'Use server edits' for the document in the second pane, the pane shows the other page's text", async ({ page, other }) => {
+  const make = (title, body) => app.store.createDocument(app.project.id, { title, body });
+  const paned = await make("In the second pane", "Pane text."), first = await make("In the first pane", "First text.");
+  // Page A opens its document first: the pages share one browser storage, and a document that opens ends a split that shows it.
+  await page.goto(`${app.base}/#project/${app.project.id}/documents/${paned.id}`);
+  await expect(text(page)).toContainText("Pane text.");
+  for (const doc of [paned, first]) {
+    await other.goto(`${app.base}/#project/${app.project.id}/documents/${doc.id}`);
+    await expect(text(other)).toContainText(doc.body);
+  }
+  await other.locator('#document-form [data-document-action="tools"]').click();
+  await other.getByRole("dialog", { name: "Document tools" }).getByRole("button", { name: "Split side by side", exact: true }).click();
+  const pane = other.getByRole("region", { name: "Second document" }), content = pane.locator(".cm-content");
+  await content.click();
+  await other.keyboard.press("ControlOrMeta+End");
+  await text(page).fill("Text from page A.");
+  await expect.poll(async () => (await savedDocument(paned.id)).body).toBe("Text from page A.");
+  await other.keyboard.type(" Then page B.");
+  await pane.getByRole("button", { name: "Review pending save", exact: true }).click();
+  await other.locator("[data-feature=resolve-remote]").click();
+  await expect(other.getByText("No pending saves in this browser.")).toBeVisible();
+  await other.locator("[data-action=dialog-close]").first().click();
+  // The pane shows the file's text: one more key must not send the draft that the review dropped.
+  await expect(content).toContainText("Text from page A.");
+  await expect(content).not.toContainText("Then page B.");
+  await content.click();
+  await other.keyboard.press("ControlOrMeta+End");
+  await other.keyboard.type(" More from B.");
+  await expect.poll(async () => (await savedDocument(paned.id)).body).toBe("Text from page A. More from B.");
 });
 
 test("a card's title changed in both pages is refused in the second, which keeps its title", async ({ page, other }) => {

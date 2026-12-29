@@ -80,6 +80,7 @@ export const TIERS = [
     "test/search-query.test.js", // search query parsing and typo distance
     "test/search.test.js", // search ranks cards, documents, boards
     "test/store.test.js", // projects, tasks, canvases persist as Markdown
+    "test/sync-random.test.js", // two writers in random order lose no edit without a review
     "test/sync.test.js", // drafts recovery, validation failures retry, field order
     "test/table-paste.test.js", // table paste cannot overwrite descriptions (data safety)
     "test/task-autosave.test.js", // card edits autosave and keep revision

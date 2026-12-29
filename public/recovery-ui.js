@@ -15,8 +15,8 @@ export function recoveryUI(ctx) {
     refresh,
   } = ctx;
   let record = null;
-  // An open document shows its own copy of the text. After a choice about its save, draw it again from the record.
-  const redraw = (url) => { if (state.view === "documents" && url.endsWith(`/documents/${state.selectedDocument}`)) ctx.renderApp(); };
+  // An open document shows its own copy of the text, in either pane. After a choice about a document's save, draw them again from the records.
+  const redraw = (url) => { if (state.view === "documents" && /\/documents\/[^/]+$/.test(url)) ctx.renderApp(); };
   const download = (name, content, type = "application/json") => {
     const url = URL.createObjectURL(new Blob([content], { type })),
       link = document.createElement("a");

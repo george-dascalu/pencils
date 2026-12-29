@@ -224,8 +224,11 @@ test("a review found while an edit of an old value waits asks one time, from the
   const first=queue.enqueue(url,base,{title:'Mine'});await retry.started;
   // The merged record is on its way. The page edits the old text, and the other writer saves the text again.
   const second=queue.enqueue(url,base,{body:'Original and more'});remote.now={...remote.now,body:'Their second text',revision:'again'};retry.release();await first;await second;
-  assert.deepEqual(queue.entries.get(url).conflict.conflicts,[{path:'body',base:'Original',local:'Original and more',remote:'Their second text'}]);
-  await queue.resolve(url,'local');assert.equal(queue.entries.size,0);assert.deepEqual([remote.now.title,remote.now.body],['Mine','Original and more']);
+  const question=[{path:'body',base:'Original',local:'Original and more',remote:'Their second text'}];
+  assert.deepEqual(queue.entries.get(url).conflict.conflicts,question);
+  // The review keeps where the edit started: a later edit of the name lists the same question.
+  await queue.enqueue(url,base,{title:'Mine again'});assert.deepEqual(queue.entries.get(url).conflict.conflicts,question);
+  await queue.resolve(url,'local');assert.equal(queue.entries.size,0);assert.deepEqual([remote.now.title,remote.now.body],['Mine again','Original and more']);
 });
 test("when the page shows a merged record, only an editor that was open before keeps its marks",async t=>{
   const record={...base,comments:[]},their={id:'a',text:'Their comment'},{queue,saved}=setup(t),remote={now:{...record,body:'Their text',comments:[their],revision:'remote'}},requests=refuseOld(queue,remote),hold=holding(queue,requests);
@@ -260,7 +263,7 @@ test('a mark for a value that the page did not have is stored with the edit, and
   const first=queue.enqueue(url,base,{title:'Mine'});await retry.started;
   // The page shows no date and sets one while the merged save is in flight: a reload must not lose where the edit started.
   const second=queue.enqueue(url,base,{due:'2027-02-02'});
-  assert.deepEqual(JSON.parse(storage.getItem(queue.key()))[0].old,{due:null});
+  assert.deepEqual(JSON.parse(storage.getItem(queue.key()))[0].old,{due:[{held:'2027-01-01',shown:null}]});
   retry.release();await first;await second;
   assert.deepEqual(queue.entries.get(url).conflict.conflicts,[{path:'due',base:null,local:'2027-02-02',remote:'2027-01-01'}]);
   const board={url:'/api/projects/p/boards/b',local:{title:'Board'}};queue.took(board,{title:'Theirs'});assert.equal(board.theirs,undefined);
@@ -289,4 +292,77 @@ test("an edit of an old value made while another review waits joins that review,
   assert.deepEqual(queue.entries.get(url).conflict.conflicts,[{path:'body',base:'Original',local:'Original and more',remote:'Their text'},{path:'title',base:'Mine',local:'Mine again',remote:'Their name'}]);
   // One choice answers both, and nothing asks again.
   await queue.resolve(url,'remote');assert.equal(queue.entries.size,0);assert.deepEqual([remote.now.title,remote.now.body],['Their name','Their text']);
+});
+// The merged record is on its way (the second request waits), and the page still shows `record`.
+const flying=(t,record,theirs)=>{const {queue,saved}=setup(t),remote={now:{...record,...theirs,revision:'remote'}},requests=refuseOld(queue,remote),retry=holding(queue,requests)(2),{edit}=editor(queue,saved);
+  const first=edit({title:'Mine'},record);return {queue,saved,remote,requests,retry,edit,first};};
+test("'Use server edits' after an edit made while a merged save was in flight takes the other writer's text",async t=>{
+  const {queue,remote,retry,edit,first}=flying(t,{...base,fields:{a:1,b:1}},{body:'Their text',fields:{a:1,b:2}});await retry.started;
+  const second=edit({body:'Original and more'},base);retry.release();await first;await second;
+  assert.deepEqual(queue.entries.get(url)?.conflict?.conflicts,[{path:'body',base:'Original',local:'Original and more',remote:'Their text'}]);
+  await queue.resolve(url,'remote');assert.equal(queue.entries.size,0);assert.deepEqual([remote.now.title,remote.now.body],['Mine','Their text']);
+});
+test("an edit undone while a merged save is in flight leaves the page with its old text, and a later edit of it goes to review",async t=>{
+  const {queue,saved,remote,requests,retry,edit,first}=flying(t,base,{body:'Their text'});await retry.started;
+  // The user types in the old text and takes it back: the file keeps the other writer's text.
+  const typed=edit({body:'Original!'},base),undone=edit({body:'Original'},base);retry.release();await first;await typed;await undone;
+  assert.equal(queue.entries.size,0);assert.equal(remote.now.body,'Their text');
+  // The editor still shows 'Original'.
+  const sent=requests.length;await edit({body:'Original more'});
+  assert.deepEqual(queue.entries.get(url)?.conflict?.conflicts,[{path:'body',base:'Original',local:'Original more',remote:'Their text'}]);
+  assert.equal(requests.length,sent);assert.equal(saved.at(-1).record.body,'Their text');
+});
+test("an edit of one part made while a merged save is in flight keeps the other writer's part, and an edit of that part goes to review",async t=>{
+  const record={...base,fields:{a:1,b:1}},{queue,remote,requests,retry,edit,first}=flying(t,record,{fields:{a:1,b:2}});await retry.started;
+  const second=edit({fields:{a:2,b:1}},record);retry.release();await first;await second;
+  assert.equal(queue.entries.size,0);assert.deepEqual(remote.now.fields,{a:2,b:2});
+  // The editor still shows b as 1.
+  const sent=requests.length;await edit({fields:{a:2,b:9}});
+  assert.deepEqual(queue.entries.get(url)?.conflict?.conflicts,[{path:'fields.b',base:1,local:9,remote:2}]);assert.equal(requests.length,sent);
+});
+test("a review lists only the parts that the page edited, also when the other writer changes another part again",async t=>{
+  const record={...base,fields:{a:'a0',b:'b0'}},{queue,remote,retry,edit,first}=flying(t,record,{fields:{a:'a1',b:'b1'}});await retry.started;
+  remote.now={...remote.now,fields:{a:'a1',b:'b2'},revision:'again'};
+  const second=edit({fields:{a:'a9',b:'b0'}},record);retry.release();await first;await second;
+  assert.deepEqual(queue.entries.get(url)?.conflict?.conflicts,[{path:'fields.a',base:'a0',local:'a9',remote:'a1'}]);
+  await queue.resolve(url,'local');assert.deepEqual(remote.now.fields,{a:'a9',b:'b2'});
+});
+test("each part of a value that the page edits from an old value joins the review",async t=>{
+  const record={...base,fields:{a:'a0',b:'b0'}},{queue,retry,edit,first}=flying(t,record,{fields:{a:'a1',b:'b1'}});await retry.started;
+  const second=edit({fields:{a:'a9',b:'b0'}},record),third=edit({fields:{a:'a9',b:'b9'}},record);retry.release();await first;await second;await third;
+  assert.deepEqual(queue.entries.get(url)?.conflict?.conflicts,[{path:'fields.a',base:'a0',local:'a9',remote:'a1'},{path:'fields.b',base:'b0',local:'b9',remote:'b1'}]);
+});
+// The first edit merges with the other writer's change, and the merged save fails (offline): it waits. The page shows `record` with its edit.
+const waiting=async(t,record,theirs,changes)=>{const {queue,saved}=setup(t),remote={now:{...record,...theirs,revision:'remote'}},requests=refuseOld(queue,remote),online=queue.api,{edit}=editor(queue,saved);let offline=false;
+  queue.api=async(path,request)=>{if(offline&&request)throw Error('Offline');const result=online(path,request);if(!request)offline=true;return result;};
+  await edit(changes,record);assert.equal(queue.entries.get(url).error,'Offline');queue.api=online;return {queue,remote,requests,edit};};
+test("the page's own unsaved part of a list holds when its next edit starts from a list that a merge replaced",async t=>{
+  const comment=id=>({id,text:id}),record={...base,comments:[]},{queue,remote,edit}=await waiting(t,record,{comments:[comment('theirs')]},{comments:[comment('mine1')]});
+  // The page shows only its own comment, and adds one more.
+  await edit({comments:[comment('mine1'),comment('mine2')]},record);
+  assert.equal(queue.entries.size,0);assert.deepEqual(remote.now.comments.map(item=>item.id).sort(),['mine1','mine2','theirs']);
+});
+test("the page's own unsaved part holds when its edit of another part goes to review",async t=>{
+  const record={...base,fields:{a:'a0',b:'b0'}},{queue,remote,edit}=await waiting(t,record,{fields:{a:'a0',b:'b1'}},{fields:{a:'a9',b:'b0'}});
+  await edit({fields:{a:'a9',b:'b9'}},record);
+  assert.deepEqual(queue.entries.get(url)?.conflict?.conflicts,[{path:'fields.b',base:'b0',local:'b9',remote:'b1'}]);
+  await queue.resolve(url,'remote');assert.equal(queue.entries.size,0);assert.deepEqual(remote.now.fields,{a:'a9',b:'b1'});
+});
+test("a value that the server changes in its answer is not another writer's: a later edit of it saves with no review",async t=>{
+  const {queue,saved,requests}=setup(t),{edit}=editor(queue,saved);let release;const held=new Promise(resolve=>{release=resolve;});
+  queue.api=async(_url,request)=>{requests.push(request);if(requests.length===1)await held;return {...request.body,title:request.body.title.trim(),revision:`r${requests.length}`};};
+  // The server takes the space off the name while a newer edit waits.
+  const first=edit({title:'Mine '},base),second=edit({body:'More'},base);release();await first;await second;
+  assert.equal(queue.entries.size,0);assert.equal(saved.at(-1).record.title,'Mine');
+  await edit({title:'Mine 2'});assert.equal(queue.entries.size,0);assert.equal(saved.at(-1).record.title,'Mine 2');
+});
+test("a review that the page's own edit answers goes on with no review, and the page keeps its mark",async t=>{
+  const {queue,saved}=setup(t),remote={now:{...base,body:'Their text',revision:'remote'}},requests=refuseOld(queue,remote),{edit}=editor(queue,saved);
+  await edit({body:'My text'},base);assert.equal(queue.entries.get(url).conflict.conflicts.length,1);
+  // The user puts the old text back: there is no question left, and the file keeps the other writer's text.
+  await edit({body:'Original'},base);
+  assert.equal(queue.entries.size,0);assert.equal(remote.now.body,'Their text');
+  // The editor still shows 'Original'.
+  const sent=requests.length;await edit({body:'Original more'});
+  assert.deepEqual(queue.entries.get(url)?.conflict?.conflicts,[{path:'body',base:'Original',local:'Original more',remote:'Their text'}]);assert.equal(requests.length,sent);
 });

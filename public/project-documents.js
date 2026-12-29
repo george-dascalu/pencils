@@ -330,6 +330,8 @@ export function projectDocuments(ctx) {
     const base = all().find(d => d.id === current.id) || current;
     // Only the field that changed: the other one can still hold what another writer has replaced.
     const changes = { [key]: key === "title" ? form.elements.title.value.trim() || "Untitled document" : form.elements.body.value };
+    // The page now shows this text: its mark goes, also when the text is the saved one again.
+    const old = key === "body" ? shown.old(changes) : null;
     if (base[key] === changes[key]) return;
     current = { ...base, ...changes };
     if (state.project?.id === project)
@@ -338,7 +340,7 @@ export function projectDocuments(ctx) {
     // SaveQueue retains every edit in browser storage before sending it, merges
     // independent edits and preserves conflicts for the shared Recovery screen.
     // The text is this editor's own copy (editorShown); a rename starts from the saved name.
-    void sync.enqueue(endpoint(project, current.id), base, changes, {delay:250, shown: key === "body" ? shown.old(changes) : null});
+    void sync.enqueue(endpoint(project, current.id), base, changes, {delay:250, shown: old});
     syncChanged();
     updateStats();
   }

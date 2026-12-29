@@ -236,15 +236,31 @@ export class SaveQueue {
     // An edit of a value that a merge replaced is an edit of the value that the page showed: an
     // editor's own mark (`shown`), or this entry's, while the page waits for the merged save.
     for (const key of Object.keys(changes)) {
-      const marks = [shown, entry.theirs].find((values) => values && key in values);
-      if (marks && !equal(changes[key], entry.local[key]) && !(key in (entry.old ||= {}))) entry.old[key] = marks[key];
+      const marks = [shown, entry.theirs].find((values) => values && key in values), old = marks?.[key];
       if (entry.theirs) delete entry.theirs[key];
+      if (!marks || equal(changes[key], entry.local[key])) continue;
+      // The edit moves onto the value that the queue holds: a part that only one of them changed stays.
+      const moved = merge(old, changes[key], entry.local[key]);
+      // Where they meet, the next merge with the file asks (from). It starts from the value that the queue
+      // held, with the page's value in the parts that met.
+      if (moved.conflicts.length) ((entry.old ||= {})[key] ||= []).push({ held: entry.local[key] ?? null, shown: merge(changes[key], old, entry.local[key]).value ?? null });
+      // The page shows the edit, and the record gets the joined value.
+      if (!equal(moved.value, changes[key])) (entry.theirs ||= {})[key] = changes[key] ?? null;
+      changes = { ...changes, [key]: moved.value };
     }
     Object.assign(entry.local, snapshot ? changes : clone(changes));
     // A review that waits lists every value that both writers changed, also one edited meanwhile.
     if (entry.conflict?.remote && !url.includes("/boards/")) {
       entry.base = this.from(entry, entry.base);
-      entry.conflict.conflicts = merge(entry.base, entry.local, entry.conflict.remote).conflicts;
+      const again = merge(entry.base, entry.local, entry.conflict.remote);
+      if (again.conflicts.length) entry.conflict.conflicts = again.conflicts;
+      else {
+        // The edit took the question away: the save goes on as a merge with no review.
+        this.took(entry, again.value);
+        entry.local = again.value;
+        entry.base = entry.conflict.remote;
+        entry.conflict = null;
+      }
     }
     // Known rejected operations (including drafts from earlier app versions)
     // can be replaced. Never replace an operation with an uncertain delivery.
@@ -351,8 +367,12 @@ export class SaveQueue {
         this.entries.delete(entry.url);
         this.saved(entry.url, result);
       } else {
-        const remote = compact(result, entry.url), from = this.from(entry, sent),
+        const remote = compact(result, entry.url), edited = Object.keys(entry.old || {}), from = this.from(entry, sent),
           merged = merge(from, entry.local, remote);
+        // Only for the values that the page edited from an old one: the answer's other values are this page's own save.
+        this.took(entry, { ...entry.local, ...Object.fromEntries(edited.map((key) => [key, merged.value[key]])) });
+        // Open editors copy these marks now: the queue drops its own when the page has the record.
+        this.changed();
         entry.local = merged.value;
         if (merged.conflicts.length) {
           entry.conflict = { remote, conflicts: merged.conflicts };
@@ -415,9 +435,13 @@ export class SaveQueue {
     for (const key of Object.keys({ ...entry.local, ...value }))
       if (!(key in entry.theirs) && !equal(value[key], entry.local[key])) entry.theirs[key] = entry.local[key] ?? null;
   }
-  // The base of a merge: the record, with the values that the page showed where an edit replaced them (enqueue).
+  // The base of a merge with the file. Where an edit met another writer's value (enqueue), it is the
+  // value that the page showed; the rest of that key stays the record's, so the page's own parts hold.
   from(entry, base) {
-    const from = entry.old ? { ...base, ...entry.old } : base;
+    if (!entry.old) return base;
+    const from = { ...base };
+    for (const [key, edits] of Object.entries(entry.old))
+      from[key] = edits.reduce((value, { held, shown }) => merge(held, value, shown).value, base[key] ?? null);
     delete entry.old;
     return from;
   }
