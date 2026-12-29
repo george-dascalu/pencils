@@ -29,10 +29,13 @@ const weekOf = (created) => {
   date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
   return date.toISOString().slice(0, 10);
 };
-export function backupsToPrune(backups) {
-  const days = new Set(), weeks = new Set(), prune = [];
+export function backupsToPrune(backups, now = Date.now()) {
+  const days = new Set(), weeks = new Set(), prune = [], named = new Map();
+  for (const backup of backups) named.set(backup.id, (named.get(backup.id) ?? 0) + 1);
+  // Only an id that one record names can go: a copied or edited metadata file must not send away
+  // today's backup or a person's. A date in the future (a wrong clock) uses no day and no week.
   const automatic = backups
-    .filter((backup) => /^automatic/.test(backup.reason) && /^[\w-]+$/.test(backup.id) && !Number.isNaN(Date.parse(backup.created)))
+    .filter((backup) => named.get(backup.id) === 1 && /^automatic/.test(backup.reason) && /^[\w-]+$/.test(backup.id) && Date.parse(backup.created) <= now + DAY)
     .sort((a, b) => b.created.localeCompare(a.created));
   for (const backup of automatic) {
     const day = new Date(backup.created).toISOString().slice(0, 10), week = weekOf(backup.created);
@@ -437,17 +440,28 @@ export function installRecovery(Store) {
         return;
       }
       await this.createBackup("automatic before first edit of the day");
-      // The edit that started the backup must not fail because an old archive stays.
+      this.pruneDue = true;
+    },
+    // Old backups go after the write that made the day's backup has worked (`mutate` in
+    // `store.js`), never before it: that write can be the restore of one of them. The edit must
+    // not fail because an old archive stays.
+    async pruneAfterWrite() {
+      if (!this.pruneDue) return;
+      this.pruneDue = false;
       await this.pruneBackups().catch((error) => console.error(`Backups: old backups stay: ${error.message}`));
     },
     async pruneBackups() {
       const folder = path.join(this.root, ".backups");
       await this.safe(folder);
       for (const id of backupsToPrune(await this.backups())) {
-        // The metadata goes last: a removal that stops half-way is listed, and removed, the next day.
-        await fs.rm(path.join(folder, `${id}.zip`), { force: true });
-        await fs.rm(path.join(folder, `${id}.files`), { recursive: true, force: true });
-        await fs.rm(path.join(folder, `${id}.json`), { force: true });
+        try {
+          // The metadata goes last: a removal that stops half-way is listed, and removed, the next day.
+          await fs.rm(path.join(folder, `${id}.zip`), { force: true });
+          await fs.rm(path.join(folder, `${id}.files`), { recursive: true, force: true });
+          await fs.rm(path.join(folder, `${id}.json`), { force: true });
+        } catch (error) {
+          console.error(`Backups: ${id} stays: ${error.message}`);
+        }
       }
     },
     async backups() {
@@ -489,6 +503,8 @@ export function installRecovery(Store) {
     async restoreBackup(id) {
       // Outside a transaction, or beside another write's, the restore runs in one of its own.
       if (!this.journal.active || this.journal.foreign(this.journal.active)) return this.mutate(() => this.restoreBackup(id));
+      // No backup goes on the day of a restore: the person may need another one.
+      this.pruneDue = false;
       const directory = await this.backupDirectory(id);
       if (directory) await this.verifyBackup(id);
       const entries = directory ? null : await unpack(await this.backupBytes(id));

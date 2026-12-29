@@ -69,3 +69,68 @@ test("a failed removal does not stop the edit that started the backup", async (t
   assert.ok(project.id);
   assert.match(String(errors.mock.calls[0]?.arguments[0]), /Backups: .*disk/);
 });
+
+// From the independent review of the first version.
+test("a copied or edited metadata file never sends a kept backup away", () => {
+  const forty = Array.from({ length: 40 }, (_, n) => made(n));
+  // Today's backup, listed twice (a sync tool's copy of its metadata).
+  assert.deepEqual(backupsToPrune([made(0), made(0), made(1)]), []);
+  // An old automatic record that names a person's backup, and one that names today's backup.
+  assert.equal(backupsToPrune([...forty, { ...made(60), id: "b200-own" }, made(200, "manual")]).includes("b200-own"), false);
+  assert.equal(backupsToPrune([...forty, { ...made(60), id: "b0" }]).includes("b0"), false);
+});
+
+test("backups dated in the future use no day or week, and weeks without a backup use none", () => {
+  const now = Date.UTC(2026, 11, 29, 12);
+  const future = Array.from({ length: 60 }, (_, n) => ({ ...made(-n - 2), id: `f${n}` }));
+  assert.deepEqual(backupsToPrune([...future, made(0)], now), []);
+  const kept = (list) => list.filter((b) => !backupsToPrune(list, now).includes(b.id)).length;
+  assert.equal(kept([...future, ...Array.from({ length: 60 }, (_, n) => made(n))]), 60 + 11);
+  // 7 days, then backups in 5 different weeks, two of them with a second backup.
+  const gaps = [0, 1, 2, 3, 4, 5, 6, 10, 11, 30, 31, 60, 90, 120].map((n) => made(n));
+  assert.deepEqual(backupsToPrune(gaps, now), ["b11", "b31", "b120"]);
+});
+
+test("a restore that is the first write of the day keeps the backup it restores, and all the others", async (t) => {
+  const root = await fs.mkdtemp("/tmp/pencils-backup-limit-"), store = new Store(root), folder = path.join(root, ".backups");
+  await store.init();
+  t.after(async () => { store.close(); await fs.rm(root, { recursive: true, force: true }); });
+  const project = await store.createProject({ title: "Before the damage" });
+  await store.createTask(project.id, { title: "Keep this card" });
+  const old = await store.createBackup(AUTO), file = path.join(folder, `${old.id}.json`);
+  await fs.writeFile(file, JSON.stringify({ ...JSON.parse(await fs.readFile(file, "utf8")), created: new Date(Date.now() - 50 * 86_400_000).toISOString() }));
+  for (let n = 1; n <= 45; n++) {
+    await fs.writeFile(path.join(folder, `b${n}.zip`), "zip");
+    await fs.writeFile(path.join(folder, `b${n}.json`), JSON.stringify({ ...made(n), created: new Date(Date.now() - n * 86_400_000).toISOString() }));
+  }
+  // The store believes that no backup exists today: the restore is the first write of the day.
+  for (const b of await store.backups()) if (b.created.startsWith(new Date().toISOString().slice(0, 10))) await fs.rm(path.join(folder, `${b.id}.json`));
+  store.lastBackupDay = null;
+  store.pruneDue = false;
+
+  await store.restoreBackup(old.id);
+
+  const left = await fs.readdir(folder);
+  assert.ok(left.includes(`${old.id}.zip`) && left.includes(`${old.id}.json`), "the restored backup stays");
+  assert.ok(left.includes("b45.zip") && left.includes("b30.zip"), "no backup goes on the day of a restore");
+  assert.equal((await store.snapshot(project.id)).tasks[0].title, "Keep this card");
+});
+
+test("one backup that cannot be removed does not keep the older ones", async (t) => {
+  const root = await fs.mkdtemp("/tmp/pencils-backup-limit-"), store = new Store(root), folder = path.join(root, ".backups");
+  await store.init();
+  t.after(async () => { store.close(); await fs.rm(root, { recursive: true, force: true }); });
+  await fs.mkdir(folder, { recursive: true });
+  for (let n = 1; n <= 45; n++) {
+    // A folder in the place of an archive: its removal fails.
+    if (n === 40) { await fs.mkdir(path.join(folder, "b40.zip")); await fs.writeFile(path.join(folder, "b40.zip", "x"), "x"); }
+    else await fs.writeFile(path.join(folder, `b${n}.zip`), "zip");
+    await fs.writeFile(path.join(folder, `b${n}.json`), JSON.stringify({ ...made(n), created: new Date(Date.now() - n * 86_400_000).toISOString() }));
+  }
+  const errors = t.mock.method(console, "error", () => {});
+  await store.mutate(() => store.createProject({ title: "First edit of the day" }));
+  const left = await fs.readdir(folder);
+  assert.ok(left.includes("b40.json"), "the one that failed is listed, for the next day");
+  assert.equal(left.includes("b45.zip") || left.includes("b45.json") || left.includes("b41.zip"), false);
+  assert.match(String(errors.mock.calls[0]?.arguments[0]), /Backups: b40 stays/);
+});
