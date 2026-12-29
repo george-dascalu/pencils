@@ -805,7 +805,8 @@ export function installFeatures(ctx) {
       if (!documents.insertText(link)) toast("Open a document to insert a link.", true);
     } else if (event.key === "Enter" && event.target.id === "global-search-input") {
       event.preventDefault();
-      results[0].click();
+      // An empty field has no first result to open: Enter there once ran the first command.
+      if (event.target.value.trim()) results[0].click();
     } else if (event.key !== "Enter") {
       event.preventDefault();
       // From the field, ArrowDown goes to the first result and ArrowUp to the last.
