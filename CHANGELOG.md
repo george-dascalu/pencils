@@ -27,6 +27,8 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 - **F0.23-79** On a phone or iPad, a swipe that starts on a card bar in Month or Timeline scrolls the view. Press and hold a bar to move it.
 - **F0.23-78** Enter on an empty Search field no longer runs the first command.
 
+## 0.23.77 — 2026-12-29
+
 ### Added
 - **F0.23-75** Repeat a card every day, week or month from its dates, in the card editor and in the date editor. When you mark the card done, its next card appears with the same times and length, and a repeat mark shows beside the date.
 - **F0.23-73** Calendar feed: **Settings → General** makes a secret link for a project. Subscribe to it in your phone's calendar app to see the project's cards with their dates and times. You can replace or cancel the link at any time.
