@@ -56,6 +56,27 @@ test('a click starts the new card at the quarter under the pointer', async({ pag
   await page.mouse.click(a.x+a.width/2,a.y+a.height*53/60);
   await expect(page.locator('.calendar-week-draft')).toContainText('09:45 – 10:45');
 });
+// F0.23-79: the selection's time label is taller than a quarter. It made the hours 4px taller while
+// the pointer was down, and the press near the bottom edge scrolled the calendar into that room.
+test('a press on the last quarter leaves the calendar where it is @gate', async({ page })=>{
+  await open(page);
+  const scroll=page.locator('.calendar-hours-scroll');
+  await expect.poll(()=>scroll.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+  await scroll.evaluate(el=>el.scrollTop=el.scrollHeight);
+  const size=()=>scroll.evaluate(el=>[el.scrollTop,el.scrollHeight]);
+  const before=await size(), box=await page.locator('.calendar-hours-day').last().locator('[data-hour="23"]').boundingBox();
+  await page.mouse.move(box.x+30,box.y+53);
+  await page.mouse.down();
+  const selection=page.locator('.calendar-time-selection');
+  await expect(selection).toHaveText('23:45 – 24:00');
+  // Two frames: the press scrolls the hours on each frame while it is near the edge.
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+  expect(await size()).toEqual(before);
+  expect(await selection.evaluate(el=>el.getBoundingClientRect().height)).toBe(16);
+  await page.mouse.up();
+  await expect(page.locator('.calendar-week-draft form')).toContainText('23:45 – 24:00');
+  expect(await size()).toEqual(before);
+});
 onDevices(['desktop','phone'],()=>test('the last quarter of the week stays editable above the bottom bar and ends at midnight @gate', async({page,device})=>{
   const project=await app.store.createProject({title:`Last slot ${device}`});
   await open(page,project);
