@@ -1397,6 +1397,9 @@ button svg {
   gap: 8px;
   max-width: calc(100vw - 32px);
 }
+/* Above a blocking dialog or an open panel, in the browser's top layer (a message that stays: `toast` in app.js):
+   the same place and look, without what the browser gives a popover. */
+#toasts[popover] { top: auto; right: auto; width: auto; height: auto; margin: 0; border: 0; padding: 0; background: none; color: inherit; overflow: visible; }
 .toast {
   display: flex;
   align-items: flex-start;

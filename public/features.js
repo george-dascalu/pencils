@@ -44,6 +44,7 @@ import { taskRowEditor } from "./task-row-editor.js";
 import { recoveryUI } from "./recovery-ui.js";
 import { clearDebugLog } from "./debug-log.js";
 import { hasTypedText } from "./app-version.js";
+import { contextualPopoverSelector } from "./toolbar-scroll.js";
 import { forgetOfflineCopies, offlineCopy } from "./offline-copy.js";
 import { fieldOn, viewOn, cardsOn } from "./card-fields.js";
 import { installCardMenu, cardCopy } from "./card-menu.js";
@@ -544,10 +545,10 @@ export function installFeatures(ctx) {
   function endSession() {
     return (endingNow ||= api("/session", { method: "DELETE", body: {} }).then(() => localStorage.removeItem(SIGNED_OUT)).finally(() => { endingNow = null; }));
   }
+  // One timer: a call while it runs does not start it again (a copy calls every 5 seconds).
   let ending = null;
   function endSessionLater() {
-    clearTimeout(ending);
-    ending = setTimeout(() => { if (localStorage.getItem(SIGNED_OUT)) endSession().catch(endSessionLater); }, 10_000);
+    ending ||= setTimeout(() => { ending = null; if (localStorage.getItem(SIGNED_OUT)) endSession().catch(endSessionLater); }, 10_000);
   }
   window.addEventListener("online", () => { if (localStorage.getItem(SIGNED_OUT)) endSession().catch(endSessionLater); });
   // The mark can be gone again when this tab hears of it, so the tab asks the server.
@@ -595,6 +596,9 @@ export function installFeatures(ctx) {
       }
       // Another person, or nobody: a new start, which sends none of this person's edits.
     }
+    // The server has not heard of the sign-out, and still takes the cookie. The tab that signed out
+    // can be gone, so this tab tells the server too, if the mark is still there in 10 seconds.
+    else endSessionLater();
     if (signInHeld()) waitsForSignIn(true);
     else signInPage();
   }
@@ -689,11 +693,13 @@ export function installFeatures(ctx) {
       state.toolDragging ||
       state.cameraAnimating ||
       ctx.boardDragging() ||
-      (!leaving && (document.hidden || document.activeElement?.matches(
+      // A page that waits for the sign-in page loads nothing more (a sign-out that the server has
+      // not heard of leaves the cookie good).
+      (!leaving && (state.sessionOver || document.hidden || document.activeElement?.matches(
         "input,textarea,select,[contenteditable=true]",
       ))) ||
       // Open popovers (a sketch pad) and inline editors hold work of their own.
-      (leaving && (hasUnsentWork() || document.querySelector(":popover-open,[data-calendar-create]"))) ||
+      (leaving && (hasUnsentWork() || document.querySelector(`${contextualPopoverSelector},[data-calendar-create]`))) ||
       document.querySelector(
         "#shared-select-menu,#attachment-preview,button:active,summary:active,.board-node:active,[data-edge]:active",
       ) ||
@@ -761,6 +767,8 @@ export function installFeatures(ctx) {
     leaving = true;
     const live = { live: true }, answers = offlineCopy.answers;
     try {
+      // A sign-out that the server has not heard of: its answer would still name this person.
+      if (localStorage.getItem(SIGNED_OUT)) return await sessionEnded();
       // The session first: without one, no edit goes and nothing else answers.
       const now = await api("/session", live);
       if (now.user?.username !== state.session?.user?.username) {
@@ -1321,6 +1329,7 @@ export function installFeatures(ctx) {
       if (form.id === "login-form") {
         // A sign-out that the server has not heard of yet: the old session ends before the new one starts.
         clearTimeout(ending);
+        ending = null;
         if (localStorage.getItem(SIGNED_OUT)) await endSession().catch((error) => { endSessionLater(); throw error; });
         await api("/session", {
           method: "POST",

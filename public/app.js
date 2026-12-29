@@ -441,13 +441,22 @@ function toast(message, error = false, stay = false) {
   close.setAttribute("data-toast-close", "");
   close.setAttribute("aria-label", "Dismiss notification");
   close.innerHTML = icon("close");
+  const box = $("#toasts");
   const remove = () => {
     clearTimeout(timer);
     el.remove();
+    if (stay) box.removeAttribute("popover");
   };
   close.addEventListener("click", remove);
   el.append(text, close);
-  $("#toasts").append(el);
+  box.append(el);
+  // A blocking dialog blurs and covers the page under it, and an open panel can cover it too. A
+  // message that stays goes above what is open, into the browser's top layer (`#toasts[popover]` in
+  // styles.css; not a panel of its own: `contextualPopoverSelector` in toolbar-scroll.js).
+  if (stay) {
+    box.setAttribute("popover", "manual");
+    box.showPopover();
+  }
   const timer = stay ? 0 : setTimeout(remove, error ? 9000 : 3500);
   return remove;
 }
@@ -3004,8 +3013,12 @@ window.addEventListener("beforeunload", (event) => {
 setInterval(async () => {
   // First, a session that ended without this page: a sign-out in another tab, a restart of the server.
   // A page that holds its redraws back (the caret in a field) loads nothing below, so it asks here:
-  // it must not stay on old data without a word. A hidden tab asks nothing, and a copy asks in leaveCopy.
+  // it must not stay on old data without a word. A hidden tab asks only after it said that its session
+  // ended, and a copy asks in leaveCopy.
+  const online = state.online;
   await features.sessionEnded(features.refreshBlocked() && !document.hidden && !offlineCopy.active).catch(() => {});
+  // That question can find a server that was away: the header's warning then goes at once.
+  if (state.online !== online) updateSaveState();
   if (
     !state.session ||
     pollBusy ||

@@ -1,7 +1,8 @@
 // Shared directional hints for scrolling control rows. Portals leave the row's
 // flex/grid layout, native scrolling and menu positioning unchanged.
 const areas='[role="toolbar"], [role="tablist"], .toolbar, .tabs, .tabs-scroll, .document-tabs, .document-embed-tabs, .sheet-tabs, .sheet-format-tools, .selection-row, .phone-board-row, .task-editor-actions, .active-filters';
-export const contextualPopoverSelector=':popover-open:not(.toolbar-scroll-indicators)';
+// Not the messages: a message that stays goes into the top layer above a blocking dialog (`toast` in app.js).
+export const contextualPopoverSelector=':popover-open:not(.toolbar-scroll-indicators, #toasts)';
 export function installToolbarScrollIndicators(icon) {
   const tracked=new Map(),observed=new Set(),life=new AbortController();let frame=0,serial=0,pointerTarget=null;
   const request=()=>{if(!frame)frame=requestAnimationFrame(paint);};
