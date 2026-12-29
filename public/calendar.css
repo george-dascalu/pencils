@@ -238,7 +238,8 @@
   .calendar-timed-card strong { flex-shrink: 0; line-height: 1; }
   .calendar-timed-card span:not(.task-repeat-mark) { display: none; }
 }
-.calendar-time-selection { position: absolute; z-index: 3; inset-inline: 2px; min-height: 16px; padding: 2px 4px; pointer-events: none; border: 1px solid var(--green); border-radius: var(--field-radius); background: color-mix(in srgb, var(--green) 20%, var(--surface)); color: var(--ink); font-size: var(--type-small); }
+/* The label is taller than a quarter: hidden overflow keeps it from making the hours taller. */
+.calendar-time-selection { position: absolute; z-index: 3; inset-inline: 2px; min-height: 16px; padding: 2px 4px; overflow: hidden; pointer-events: none; border: 1px solid var(--green); border-radius: var(--field-radius); background: color-mix(in srgb, var(--green) 20%, var(--surface)); color: var(--ink); font-size: var(--type-small); }
 
 .calendar-timed-card[data-calendar-active], .calendar-timed-card.calendar-time-resizing { z-index: 4; opacity: 1; }
 .calendar-timed-card > .calendar-time-resize { position: absolute; z-index: 2; width: var(--control-height); height: var(--control-height) !important; min-height: 0; padding: 0; border: 0; border-radius: var(--field-radius); background: transparent; color: var(--ink); display: grid; place-items: center; cursor: ns-resize; touch-action: none; opacity: 0; pointer-events: none; }

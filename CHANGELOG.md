@@ -28,6 +28,11 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 - **F0.23-81** On a phone or iPad, a swipe that starts on a card bar in Month or Timeline scrolls the view. Press and hold a bar to move it.
 - **F0.23-80** Enter on an empty Search field no longer runs the first command.
 
+## 0.23.79 — 2026-12-29
+
+### Fixed
+- **F0.23-79** A press on the last quarter of the day in Calendar's Week and Days layouts no longer moves the hours by 4px. The time label of the selection made the hours taller while the pointer was down.
+
 ## 0.23.78 — 2026-12-29
 
 ### Changed
