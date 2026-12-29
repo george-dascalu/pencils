@@ -223,7 +223,12 @@
 .calendar-timed-card { position: absolute; z-index: 1; box-sizing: border-box; padding: 1px 2px; container-type: size; cursor: grab; }
 .calendar-timed-card > .calendar-card-title { display: flex; flex-direction: column; align-items: flex-start; width: 100%; height: 100%; min-height: 0 !important; padding: 4px 8px; border: 1px solid var(--line); border-left: 3px solid var(--task-field-color); background: color-mix(in srgb, var(--task-field-color) 10%, var(--surface)); border-radius: var(--field-radius); font-size: var(--type-small); overflow: hidden; }
 .calendar-timed-card :is(strong,span) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.calendar-timed-card > .calendar-card-title { touch-action: auto; }
+.calendar-timed-card > .calendar-card-title, .calendar-task > .calendar-card-title { touch-action: auto; }
+/* A finger lifts a Month or All day bar with a long press (calendar.js): until then a swipe scrolls,
+   also from its ends, and touch screens show no grips. */
+.calendar-task:not([data-calendar-lifted]) > .calendar-resize { touch-action: auto; }
+.calendar-task[data-calendar-lifted] { z-index: 2; outline: 2px solid var(--green); outline-offset: 1px; }
+@media (pointer: coarse) { .calendar-task:not([data-calendar-lifted]) > .calendar-resize > span { opacity: 0; } }
 @container (max-height: 40px) {
   .calendar-timed-card > .calendar-card-title { padding-block: 0; justify-content: center; }
   .calendar-timed-card strong { flex-shrink: 0; line-height: 1; }

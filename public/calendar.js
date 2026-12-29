@@ -84,6 +84,9 @@ export function calendarView(ctx) {
   const rowOn = key => key === "none" || (key === "daypart" ? fieldOn(state.config, "start") && fieldOn(state.config, "due") : fieldOn(state.config, key));
   const rowField = () => ROW_FIELDS.some(([key]) => key === boardRows) && rowOn(boardRows) ? boardRows : "none";
   let drag = null, suppressUntil = 0, suppressId = "";
+  // The Month or All day bar a finger lifted with a long press: only its date grips take a finger.
+  let lifted = "", finger = false;
+  const putDown = () => { lifted = ""; document.querySelectorAll("[data-calendar-lifted]").forEach(el => el.removeAttribute("data-calendar-lifted")); };
   // Month scrolls through whole months: a run of weeks around the anchor, extended near either end (F0.21-96).
   // `origin` is the day last chosen (heading arrows, picker, layout); scrolling only moves the anchor to another
   // month's 1st. `pinned` is a picked day's week, kept as the heading's month until the scroll leaves it.
@@ -190,7 +193,7 @@ export function calendarView(ctx) {
       const t = s.task;
       if (t === draft?.task) return draft.html(`grid-column:${s.from + 1};grid-row:${s.lane + 2}`);
       const handle = (end, show) => show && !sourceReadOnly(t,"due") ? `<button type="button" class="calendar-resize" data-calendar-end="${end}" aria-label="Adjust ${end === "start" ? "start" : "end"} date for ${esc(t.title)}" title="Drag to adjust ${end === "start" ? "start" : "end"} date; arrow keys change by one day"><span aria-hidden="true"></span></button>` : "";
-      return `<div class="calendar-task${isDone(t) ? " card-done" : ""}" data-calendar-card="${esc(t.id)}" data-id="${esc(t.id)}" data-task-color="status" style="--task-field-color:${taskFieldColor(state, "status", t.status)};grid-column:${s.from + 1} / ${s.to + 2};grid-row:${s.lane + 2}" title="${esc(title(t))} · ${s.range.start} – ${s.range.end}${sourceReadOnly(t,"due") ? ' · Dates managed by source' : ' · Drag to move'}">${handle("start", s.resizeStart)}<button type="button" class="calendar-card-title" data-action="task-open" data-id="${esc(t.id)}" aria-label="Open ${esc(title(t))}">${titleHTML(t)}</button>${handle("due", s.resizeEnd)}</div>`;
+      return `<div class="calendar-task${isDone(t) ? " card-done" : ""}" data-calendar-card="${esc(t.id)}" data-id="${esc(t.id)}"${t.id === lifted ? " data-calendar-lifted" : ""} data-task-color="status" style="--task-field-color:${taskFieldColor(state, "status", t.status)};grid-column:${s.from + 1} / ${s.to + 2};grid-row:${s.lane + 2}" title="${esc(title(t))} · ${s.range.start} – ${s.range.end}${sourceReadOnly(t,"due") ? ' · Dates managed by source' : ' · Drag to move'}">${handle("start", s.resizeStart)}<button type="button" class="calendar-card-title" data-action="task-open" data-id="${esc(t.id)}" aria-label="Open ${esc(title(t))}">${titleHTML(t)}</button>${handle("due", s.resizeEnd)}</div>`;
     }).join("")}</div>`;
   // The heading opens the shared date picker; choosing a day shows the period holding it.
   const periodHeading = heading => mode === "agenda" ? `<h2>${esc(heading)}</h2>` : `<h2 class="date-field period-field">${esc(heading)}<input type="date" class="period-date" value="${anchor}" aria-label="${esc(heading)}" required hidden><button type="button" class="date-picker-trigger" data-date-picker aria-label="Choose date" title="Choose date" aria-haspopup="dialog" aria-expanded="false"></button></h2>`;
@@ -582,21 +585,26 @@ export function calendarView(ctx) {
     if (drag && e.pointerId !== drag.pointer) { finish(true); return; }
     const target = eventControls.hit(e) || e.target;
     const card = target.closest("[data-calendar-card]");
+    finger = e.pointerType !== "mouse";
+    if (lifted && card?.dataset.calendarCard !== lifted) putDown();
     if (!card || state.view !== "calendar" || e.button !== 0 || e.target.closest("[data-calendar-dates], .agenda-fields, .week-board-fields")) return;
     if (e.pointerType === "touch" && card.matches(".agenda-row") && !e.target.closest("[data-calendar-move]")) return;
     const t = task(card.dataset.calendarCard); if (!t || sourceReadOnly(t,"due")) return;
     const timeEnd = target.closest('[data-calendar-time-end]')?.dataset.calendarTimeEnd;
     if (card.matches('.calendar-timed-card') && (e.pointerType !== 'touch' || timeEnd)) eventControls.select(card);
-    const handle = timeEnd || e.target.closest("[data-calendar-end]")?.dataset.calendarEnd;
+    // A finger moves a bar only after a long press, and its date grips wait until then: a swipe scrolls.
+    const bar = finger && card.matches(".calendar-task");
+    const handle = timeEnd || (bar && !card.hasAttribute("data-calendar-lifted") ? undefined : e.target.closest("[data-calendar-end]")?.dataset.calendarEnd);
     const timedDay = card.closest('.calendar-hours-day');
     const r = timedDay?.getBoundingClientRect(), box = card.getBoundingClientRect();
     const offset = timedDay ? (stamp(timedDay.dataset.calendarDate) - stamp(t.start)) / DAY * 1440 + (e.clientY - r.top) / r.height * 1440 - timeMinutes(t.start_time) : 0;
     drag = { card, grab: { x: e.clientX - box.left, y: e.clientY - box.top }, fromRow: card.closest(".week-board-cell")?.dataset.weekBoardValue ?? "", timedDay, offset, hours: timeEnd && card.closest('.calendar-hours-day'), originalStyle: card.getAttribute('style'), originalTime: card.querySelector('.calendar-event-time')?.textContent, panel: card.closest(".calendar-unscheduled"), task: { ...t }, project: state.project.id, pointer: e.pointerId, handle, grabbed: dayAt(e.clientX, e.clientY) || calendarRange(t)?.start, x: e.clientX, y: e.clientY, originX: e.clientX, originY: e.clientY, active: false };
     if (handle) e.preventDefault();
     // A board or timed card lifts after a long press; moving first scrolls as usual.
-    if (e.pointerType === "touch" && !handle && card.matches(".week-board-card, .calendar-timed-card")) drag.hold = setTimeout(() => {
+    if (!handle && (bar || e.pointerType === "touch" && card.matches(".week-board-card, .calendar-timed-card"))) drag.hold = setTimeout(() => {
       if (drag?.card !== card) return;
       if (card.matches('.calendar-timed-card')) eventControls.select(card);
+      if (bar) { lifted = t.id; document.querySelectorAll(`.calendar-task[data-calendar-card="${CSS.escape(t.id)}"]`).forEach(el => el.setAttribute("data-calendar-lifted", "")); }
       drag.armed = true; card.classList.add("calendar-armed"); navigator.vibrate?.(10);
       document.addEventListener("touchmove", holdScroll, { capture: true, passive: false });
     }, 350);
@@ -692,6 +700,8 @@ export function calendarView(ctx) {
     if (e.target.closest('.calendar-unscheduled [data-action="task-open"]')) unscheduled.close();
 
     const date = e.target.closest("[data-calendar-dates]"), handle = e.target.closest("[data-calendar-end], [data-calendar-move], [data-calendar-time-end]");
+    // A finger's tap on an end of a bar that isn't lifted opens the card, like the rest of the bar.
+    if (finger && e.detail && handle?.matches(".calendar-task:not([data-calendar-lifted]) > [data-calendar-end]")) { e.preventDefault(); e.stopImmediatePropagation(); handle.parentElement.querySelector('[data-action="task-open"]').click(); return; }
     if (date || handle) { e.preventDefault(); e.stopImmediatePropagation(); editDates(date?.dataset.calendarDates || handle.closest("[data-calendar-card]").dataset.calendarCard, date || handle); }
   }, true);
   document.addEventListener("keydown", e => {
