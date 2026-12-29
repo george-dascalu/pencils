@@ -146,15 +146,19 @@ test("one slow answer does not make a page with live data a read-only copy", asy
   expect(await page.evaluate(() => fetch("/api/health").then((r) => r.ok))).toBe(true);
 });
 
-// 15 seconds is the page's own limit, and the worker's.
-test("a request that the server never answers ends in the worker after the page's time limit", gate, async ({ page }) => {
-  await open(page);
-  // An address that the worker answers, with no copy that could end the wait.
-  expect(await kept(page)).not.toContain("/api/overview");
-  server.rule = (method, path) => path === "/api/overview" ? "hang" : null;
-  // The page gives up at once: its abort does not reach the worker.
-  expect(await page.evaluate(() => fetch("/api/overview", { signal: AbortSignal.timeout(300) }).then(() => "answered", () => "gave up"))).toBe("gave up");
-  await expect.poll(() => server.dropped, { timeout: 20_000 }).toContain("GET /api/overview");
+test.describe("a request without an answer", () => {
+  // Firefox writes a console line when the worker ends a request without an answer.
+  test.use({ allowErrors: [/^console: \[JavaScript Error: "Failed to load .*ServiceWorker/] });
+  // 15 seconds is the page's own limit, and the worker's.
+  test("a request that the server never answers ends in the worker after the page's time limit", gate, async ({ page }) => {
+    await open(page);
+    // An address that the worker answers, with no copy that could end the wait.
+    expect(await kept(page)).not.toContain("/api/overview");
+    server.rule = (method, path) => path === "/api/overview" ? "hang" : null;
+    // The page gives up at once: its abort does not reach the worker.
+    expect(await page.evaluate(() => fetch("/api/overview", { signal: AbortSignal.timeout(300) }).then(() => "answered", () => "gave up"))).toBe("gave up");
+    await expect.poll(() => server.dropped, { timeout: 20_000 }).toContain("GET /api/overview");
+  });
 });
 
 test("a board opened from the copy leaves this device's newer checkpoint as it is", async ({ page }) => {
@@ -480,7 +484,8 @@ test("each project and each list has one copy, and the page names the time of wh
 
 test.describe("signed out without the server", () => {
   // Firefox and WebKit report each request that fails.
-  test.use({ allowErrors: [/^console: \[JavaScript Error: "Failed to load .*ServiceWorker|^TypeError: Load failed$|^\/127\.0\.0\.1:\d+\/api\/\S*\.$/] });
+  // Firefox also writes a line for each font of the settings page that it cannot get.
+  test.use({ allowErrors: [/^console: \[JavaScript Error: "(Failed to load .*ServiceWorker|downloadable font: download failed)|^TypeError: Load failed$|^\/127\.0\.0\.1:\d+\/api\/\S*\.$/] });
   test("signing out without the server lasts: the sign-in page, no copies, and the session ends when the server is back", gate, async ({ page }) => {
     await open(page);
     await page.goto(`${server.base}/#project/${app.project.id}/settings/personal`);
