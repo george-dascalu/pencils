@@ -128,6 +128,7 @@ export const TIERS = [
     "e2e/lists/ipad-top-bar-tools.spec.mjs", // use search/filters/sort on iPad
     "e2e/lists/card-menu.spec.mjs", // change card fields, copy, duplicate, archive, delete from the right-click menu
     "e2e/navigation/item-window.spec.mjs", // open a card, document or board in its own desktop window
+    "e2e/navigation/many-windows.spec.mjs", // a seventh tab or window still loads and saves
     "e2e/lists/kanban-cards.spec.mjs", // view Kanban cards and add a card
     "e2e/lists/live-redraw.spec.mjs", // see others' changes without losing your place
     "e2e/lists/table-parent-options.spec.mjs", // choose a parent in Table

@@ -88,9 +88,22 @@ export async function workspaceRoutes(ctx: RequestContext): Promise<unknown> {
       "Cache-Control": "no-cache",
       "X-Accel-Buffering": "no",
     });
-    const changed = (version: number, change: { project?: string } = {}) => {
+    // Without a project the stream serves every tab of a browser (F0.23-71): it carries the
+    // changes of the projects this person can open, and the workspace's own.
+    const opens = async (id: string) => {
+      try {
+        const p = (await store.read(store.file(id, "project"))).data;
+        return auth.allow(user, p.organisation) && !!sourceAccess(user, p);
+      } catch {
+        return false;
+      }
+    };
+    const changed = async (version: number, change: { project?: string } = {}) => {
       if (subscription && change.project && change.project !== subscription)
         return;
+      if (!subscription && change.project && !(await opens(change.project)))
+        return;
+      if (res.writableEnded) return;
       res.write(
         `data: ${JSON.stringify({ version, project: change.project || null })}\n\n`,
       );

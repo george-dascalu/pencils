@@ -3,6 +3,7 @@ import { installTaskTimes } from "./task-time-fields.js";
 import { finishPopupExits } from "./popup-motion.js";
 import { confirmAction } from "./confirm-popover.js";
 import { deferredController } from "./deferred-controller.js";
+import { sharedEvents } from "./shared-events.js";
 import { DEFAULT_TASK_TYPES } from "./task-types.js";
 import { kanbanGroup, kanbanGroups } from "./kanban-model.js";
 import { priorityLabel, priorityOptions } from "./task-priority.js";
@@ -560,18 +561,16 @@ export function installFeatures(ctx) {
     });
     connectEvents();
   }
-  let eventProject;
   function connectEvents(){
-    const project=state.project?.id || "";if(events && eventProject===project)return;eventProject=project;events?.close();
-    events = new EventSource(`/api/events${project?`?project=${project}`:""}`);
-    events.onmessage = (e) => {
-      const version = JSON.parse(e.data).version;
+    // One connection for every tab (shared-events.js) carries each project's changes: this page
+    // follows its own project's and the workspace's.
+    events ||= sharedEvents("/api/events", ({ version, project }) => {
+      if (project && project !== state.project?.id) return;
       if (version !== lastVersion) {
         lastVersion = version;
         if (version !== state.snapshotVersion) scheduleRefresh();
       }
-    };
-    events.onerror = () => {};
+    });
   }
   // What a background redraw waits for, the event stream's and the 30-second check's alike
   // (F0.22-42): a redraw would drop an edit, a press, a drag or an open menu. Add new ones here.

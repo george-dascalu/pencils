@@ -102,6 +102,21 @@ test("private records never appear in another user's snapshots, search, attachme
     body: new Uint8Array([1, 2, 3]),
   });
   assert.equal(upload.status, 403);
+  // One live-event connection serves every tab of a browser, so it has no project of its own
+  // (F0.23-71): it carries the changes of the projects this person can open, and no others.
+  const stream = await get("/api/events");
+  assert.equal(stream.status, 200);
+  const reader = stream.body.getReader();
+  let heard = "";
+  const hear = async (text) => { while (!heard.includes(text)) heard += new TextDecoder().decode((await reader.read()).value); };
+  await hear('"version"');
+  await store.createTask(project.id, { title: "Secret again" });
+  await store.createTask(sharedProject.id, { title: "Confidential again" });
+  const open = await store.createProject({ title: "Open to all" });
+  await store.createTask(open.id, { title: "Visible" });
+  await hear(open.id);
+  await reader.cancel();
+  assert.ok(!heard.includes(project.id) && !heard.includes(sharedProject.id), "no change of a project this person cannot open");
   await auth.save({ username: "limited", admin: false, organisations: {} });
   assert.equal(
     (await get("/api/overview")).status,
