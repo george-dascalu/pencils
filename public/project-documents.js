@@ -37,7 +37,7 @@ import { mountLayoutTray, removeLayoutTray, tabBar } from "./layout-tray.js";
 
 export function projectDocuments(ctx) {
   const { state, api, sync, storage, esc, icon, renderView, toast } = ctx;
-  let editor = null, form = null, current = null, project = null, renderer = null, paneEditor = null, paneRenderer = null, shown = null;
+  let editor = null, form = null, current = null, project = null, renderer = null, paneEditor = null, paneRenderer = null, shown = null, paneShown = null;
   let readingSearch = null, formatScroll = null, paneFormatScroll = null;
   let focusProject = null; // Temporary writing mode; never saved to the document or project.
   let mode = storage.get("document-mode", "live");
@@ -126,7 +126,7 @@ export function projectDocuments(ctx) {
   };
   function syncChanged() {
     if (!form?.isConnected || state.project?.id !== project) return;
-    shown?.watch();
+    shown?.watch(); paneShown?.watch();
     const entry = sync.entries.get(endpoint(project, current.id));
     const problem = entry?.error || entry?.conflict || sync.storageError;
     form.querySelector("[data-document-save-problem]").hidden = !problem;
@@ -330,8 +330,6 @@ export function projectDocuments(ctx) {
     const base = all().find(d => d.id === current.id) || current;
     // Only the field that changed: the other one can still hold what another writer has replaced.
     const changes = { [key]: key === "title" ? form.elements.title.value.trim() || "Untitled document" : form.elements.body.value };
-    // The page now shows this text: its mark goes, also when the text is the saved one again.
-    const old = key === "body" ? shown.old(changes) : null;
     if (base[key] === changes[key]) return;
     current = { ...base, ...changes };
     if (state.project?.id === project)
@@ -340,7 +338,7 @@ export function projectDocuments(ctx) {
     // SaveQueue retains every edit in browser storage before sending it, merges
     // independent edits and preserves conflicts for the shared Recovery screen.
     // The text is this editor's own copy (editorShown); a rename starts from the saved name.
-    void sync.enqueue(endpoint(project, current.id), base, changes, {delay:250, shown: old});
+    void sync.enqueue(endpoint(project, current.id), base, changes, {delay:250, shown: key === "body" ? shown.old(changes) : null});
     syncChanged();
     updateStats();
   }
@@ -977,7 +975,8 @@ export function projectDocuments(ctx) {
     const section = workspace.querySelector(".document-pane"), pid = project;
     section.querySelector('[data-document-pane-select]').after(section.querySelector('.document-pane-formatting'));
     section.querySelector('[data-pane-tools]')?.addEventListener('click',event=>{const button=event.currentTarget;showPanel(button,'Second document tools',MODES.map(([key,label,glyph])=>`<button type="button" class="document-panel-item" data-document-pane-mode="${key}" aria-pressed="${splitState()?.mode===key}">${icon(glyph)}${label}</button>`).join(''),220,{menu:true});});
-    const url=endpoint(pid,doc.id);
+    // The pane's editor keeps its own copy of the text too (editorShown).
+    const url=endpoint(pid,doc.id), marks=paneShown=editorShown(sync,url);
     paneRenderer = rendererFor(doc.id);
     paneEditor = isTable ? createDocumentSheet({
       form:section,record:doc,icon,esc,colorPicker:ctx.colorPicker,panels,storage,toast,
@@ -991,7 +990,7 @@ export function projectDocuments(ctx) {
         const base = all().find(d => d.id === split.id);
         if (!base || base.body === body || state.project?.id !== pid) return;
         state.documents = all().map(d => d.id === base.id ? { ...base, body } : d);
-        void sync.enqueue(endpoint(pid, base.id), base, { body }, {delay:250});
+        void sync.enqueue(endpoint(pid, base.id), base, { body }, {delay:250, shown: marks.old({ body })});
       },
       onError: message => toast(message, true), onLink: followLink,
       onInsert: command => { if (command === "embed") embedPanel(section.querySelector("[data-pane-tools]"), paneEditor); if (command === "table") insertTablePanel(section.querySelector("[data-pane-tools]"), paneEditor); },

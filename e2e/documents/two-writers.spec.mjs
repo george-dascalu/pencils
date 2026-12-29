@@ -171,16 +171,8 @@ test("after 'Discard draft' the document shows the other page's text, and typing
   await continues(other, doc, "Text from page A.", " More from B.");
 });
 
-test("text that page B types to match the other page's text is no edit of the old text: the next edit saves", async ({ page, other }) => {
-  const doc = await oldText(page, other);
-  await text(other).fill("Text from page A.");
-  await text(other).press("ControlOrMeta+End");
-  await other.keyboard.type(" More from B.");
-  await expect.poll(async () => (await savedDocument(doc.id)).body).toBe("Text from page A. More from B.");
-  await expect(other.locator("[data-document-save-problem]")).toBeHidden();
-});
-
-test("after 'Use server edits' for the document in the second pane, the pane shows the other page's text", async ({ page, other }) => {
+// Page B shows a document in its second pane. Page A's text is in the file. Page B types in the pane's old text, and gets the review message.
+async function stalePane(page, other) {
   const make = (title, body) => app.store.createDocument(app.project.id, { title, body });
   const paned = await make("In the second pane", "Pane text."), first = await make("In the first pane", "First text.");
   // Page A opens its document first: the pages share one browser storage, and a document that opens ends a split that shows it.
@@ -198,6 +190,12 @@ test("after 'Use server edits' for the document in the second pane, the pane sho
   await text(page).fill("Text from page A.");
   await expect.poll(async () => (await savedDocument(paned.id)).body).toBe("Text from page A.");
   await other.keyboard.type(" Then page B.");
+  await expect(pane.locator("[data-pane-save-problem]")).toContainText("This document changed elsewhere.");
+  return { paned, pane, content };
+}
+
+test("after 'Use server edits' for the document in the second pane, the pane shows the other page's text", async ({ page, other }) => {
+  const { paned, pane, content } = await stalePane(page, other);
   await pane.getByRole("button", { name: "Review pending save", exact: true }).click();
   await other.locator("[data-feature=resolve-remote]").click();
   await expect(other.getByText("No pending saves in this browser.")).toBeVisible();
@@ -209,6 +207,18 @@ test("after 'Use server edits' for the document in the second pane, the pane sho
   await other.keyboard.press("ControlOrMeta+End");
   await other.keyboard.type(" More from B.");
   await expect.poll(async () => (await savedDocument(paned.id)).body).toBe("Text from page A. More from B.");
+});
+
+test("the second pane's old text, typed in again after the user took an edit back, goes to review", async ({ page, other }) => {
+  const { paned, pane } = await stalePane(page, other);
+  // The user takes the words back: nothing is left to review, and the file keeps page A's text.
+  for (const _ of " Then page B.") await other.keyboard.press("Backspace");
+  await expect(pane.locator("[data-pane-save-problem]")).toBeHidden();
+  // That save ends, and with it what the queue knows of the old text. The pane still shows it.
+  await expect.poll(() => other.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("pencils:pending:") && !key.endsWith(":lease")).every((key) => localStorage[key] === "[]"))).toBe(true);
+  await other.keyboard.type(" More from B.");
+  await expect(pane.locator("[data-pane-save-problem]")).toContainText("This document changed elsewhere.");
+  expect((await savedDocument(paned.id)).body).toBe("Text from page A.");
 });
 
 test("a card's title changed in both pages is refused in the second, which keeps its title", async ({ page, other }) => {

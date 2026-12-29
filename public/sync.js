@@ -238,7 +238,7 @@ export class SaveQueue {
     for (const key of Object.keys(changes)) {
       const marks = [shown, entry.theirs].find((values) => values && key in values), old = marks?.[key];
       if (entry.theirs) delete entry.theirs[key];
-      if (!marks || equal(changes[key], entry.local[key])) continue;
+      if (!marks) continue;
       // The edit moves onto the value that the queue holds: a part that only one of them changed stays.
       const moved = merge(old, changes[key], entry.local[key]);
       // Where they meet, the next merge with the file asks (from). It starts from the value that the queue

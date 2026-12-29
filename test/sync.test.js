@@ -119,6 +119,14 @@ test('an edit hydrates a recovered board before applying new changes, and packed
   const packed=JSON.parse(raw)[0];packed.conflict={conflicts:[{path:'nodes[a].text'}]};queue.entries.set(u,packed);server={...old,revision:'remote',nodes:[{...node,text:'Remote writer'}]};
   await queue.resolve(u,'local');assert.equal(queue.entries.size,0);assert.equal(server.nodes[0].text,'Draft');
 });
+test('a board review that waits stays as it is when the board is edited again',async t=>{
+  const {queue,requests}=setup(t),u='/api/projects/p/boards/b',node={id:'a',type:'note',x:0,y:0,w:100,h:100,text:'Original'},old={id:'b',revision:'base',nodes:[node],edges:[]};
+  const question=[{path:'nodes[a].text',base:'Original',local:'Draft',remote:'Remote writer'}],remote={...old,revision:'remote',nodes:[{...node,text:'Remote writer'}]};
+  queue.entries.set(u,{url:u,base:old,local:{...old,nodes:[{...node,text:'Draft'}]},generation:1,conflict:{remote,conflicts:question}});
+  // The user puts the old text back on the board. A board's review does not end by itself.
+  await queue.enqueue(u,old,{nodes:[node]});
+  assert.deepEqual(queue.entries.get(u).conflict.conflicts,question);assert.equal(requests.length,0);
+});
 // Another writer's change that a save merges in: what the page showed before it, for editors that keep their own copy.
 const refuseOld=(queue,remote,requests=[])=>{queue.api=async(_url,request)=>{if(!request)return structuredClone(remote.now);requests.push(request.body);if(request.body.revision!==remote.now.revision)throw Object.assign(Error('Conflict'),{status:409});remote.now={...request.body,revision:`r${requests.length}`};return structuredClone(remote.now);};return requests;};
 test("a merge that takes another writer's value keeps what this page showed, and never stores it",async t=>{
