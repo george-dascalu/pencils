@@ -884,7 +884,10 @@ export function installFeatures(ctx) {
       if (state.dialog) return;
       if (state.project?.id !== el.dataset.project)
         await openProject(el.dataset.project);
-      taskDialog(el.dataset.id);
+      if (el.dataset.kind === "document") {
+        await documentFeature.load();
+        await documents.openDocument(el.dataset.id);
+      } else taskDialog(el.dataset.id);
     }
     if (action === "quick-capture")
       showDialog(`<dialog class="dialog">${dialogHead("Quick capture")}<form id="quick-capture" class="dialog-body"><label class="field">Title<input name="title" aria-label="Card title" placeholder="Card title…" required maxlength="300" autofocus></label><button class="button primary" type="submit">Add card</button></form></dialog>`, "quick-capture");

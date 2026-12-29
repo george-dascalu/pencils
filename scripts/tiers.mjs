@@ -62,6 +62,7 @@ export const TIERS = [
     "test/task-create.test.js", // a new card's parent chain and repeated create requests
     "test/installation-recovery.test.js", // stopped installation recovers accounts and data (data safety)
     "test/journal.test.js", // related writes roll back together, crash recovery
+    "test/markdown-links.test.js", // [[links]] to cards and documents
     "test/kanban-model.test.js", // Kanban lanes and drop changes only destination
     "test/local-auth.test.js", // local admin only for local socket peers
     "test/model.test.js", // server validation of settings, task fields
@@ -554,6 +555,7 @@ export const TIERS = [
     "e2e/settings/style-settings.spec.mjs", // change Style tokens
     "e2e/settings/themes.spec.mjs", // pick a theme
     "e2e/tasks/card-back.spec.mjs", // navigate to a related card and back
+    "e2e/tasks/card-document-link.spec.mjs", // open a document from a card description
     "e2e/tasks/card-board.spec.mjs", // open a card's board
     "e2e/tasks/description-resize.spec.mjs", // resize card description
     "e2e/tasks/task-boards.spec.mjs", // link a card to a board
