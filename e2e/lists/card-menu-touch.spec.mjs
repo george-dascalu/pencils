@@ -7,7 +7,11 @@ const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Touch menu", key: "TM" });
   const first = await store.createTask(project.id, { title: "First card", status: "todo" });
   const second = await store.createTask(project.id, { title: "Second card", status: "todo" });
-  return { project, first, second };
+  // A longer list, so a card sits low on the screen.
+  const tall = await store.createProject({ title: "Tall list", key: "TL" });
+  const cards = [];
+  for (let i = 1; i <= 9; i++) cards.push(await store.createTask(tall.id, { title: `Card ${i}`, status: "todo" }));
+  return { project, first, second, tall, middle: cards[4] };
 });
 const menu = (page) => page.getByRole("dialog", { name: "Card actions" });
 const saved = async (t) => (await app.store.snapshot(app.project.id)).tasks.find((x) => x.id === t.id);
@@ -59,4 +63,28 @@ onDevices(["phone"], () => test("on phones a field's choices replace the menu, w
   await menu(page).getByRole("group", { name: "Status" }).getByRole("button", { name: "In progress" }).tap();
   await expect(menu(page)).toBeHidden();
   await expect.poll(async () => (await saved(app.second)).status).toBe("in-progress");
+}));
+
+// UX review, 29 December 2026: the menu opened below the finger with only the room left there, so
+// Duplicate, Archive and Delete were below its edge with no sign of more rows. A menu at the
+// pointer now slides up to show whole, and still ends above the bottom bar.
+onDevices(["phone", "ipad"], () => test("the card menu shows all its rows above the bottom bar", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Raw touch needs Chromium DevTools");
+  await page.goto(`${app.base}/#project/${app.tall.id}/list`);
+  const row = page.locator(`[data-task-order-row="${app.middle.id}"]`).first();
+  await row.waitFor();
+  // Mid-screen, where neither the room above the finger nor the room below holds the whole menu.
+  await row.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const touch = await page.context().newCDPSession(page);
+  await longPress(page, touch, row.locator('.phone-task-title:visible, [aria-label^="Open TL-"]:visible').first());
+  await expect(menu(page)).toBeVisible();
+  const remove = menu(page).getByRole("button", { name: "Delete", exact: true });
+  await expect(remove).toBeVisible();
+  const [panel, last, bar] = await Promise.all([menu(page).boundingBox(), remove.boundingBox(), page.locator(".topbar .tabs").boundingBox()]);
+  expect(await menu(page).evaluate((el) => el.scrollHeight - el.clientHeight), "no row waits below the edge").toBeLessThanOrEqual(0);
+  expect(last.y + last.height, "Delete is inside the menu").toBeLessThanOrEqual(panel.y + panel.height);
+  expect(panel.y + panel.height, "and the menu ends above the bottom bar").toBeLessThanOrEqual(bar.y);
+  expect(panel.y).toBeGreaterThanOrEqual(8);
+  // The menu may open under the finger: the lift that ended the long press runs none of its rows.
+  expect((await app.store.snapshot(app.tall.id)).tasks.find((t) => t.id === app.middle.id).archived).toBeFalsy();
 }));
