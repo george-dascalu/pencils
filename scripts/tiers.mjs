@@ -28,6 +28,7 @@ export const TIERS = [
     "test/access.test.js", // every write checked for edit access inside the lock
     "test/api.test.js", // HTTP project/task lifecycle, origin and input checks
     "test/audit-recovery.test.js", // interrupted restore and kernel lock recovery (data safety)
+    "test/auth-rules.test.js", // sign-in limit, session end, sign out, last administrator
     "test/backend-concurrency.test.js", // saves not blocked, external edits detected
     "test/backup-upload.test.js", // large backup upload, verify, restore (data safety)
     "test/board-session.test.js", // presence invitation before board loads
