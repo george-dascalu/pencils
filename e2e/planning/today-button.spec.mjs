@@ -75,6 +75,20 @@ onDevices(["desktop", "phone"], () => {
   });
 });
 
+// Review, 29 December 2026: with Tomorrow, Next week or Next month chosen, Today showed that range again.
+test("Today in Agenda shows the days with today when the chosen range starts after today", async ({ page }) => {
+  await open(page, "calendar");
+  await layout(page, "agenda");
+  const menu = page.locator(".agenda-range-menu"), today = page.locator(`.agenda-day[data-calendar-date="${NOW}"]`);
+  await expect(today).toBeVisible();
+  await menu.locator("summary").click();
+  await menu.locator("[data-range-quick]", { hasText: "Next week" }).click();
+  await expect(page.locator('.agenda-day[data-calendar-date="2026-11-30"]')).toBeVisible();
+  await expect(today).toHaveCount(0);
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(today).toBeVisible();
+});
+
 // Where today is in the part of the chart that shows, as a share of its width (the card list is sticky).
 const todayAt = (page) => page.evaluate(() => {
   const scroll = document.querySelector(".timeline-scroll").getBoundingClientRect(), line = document.querySelector(".timeline-today-line").getBoundingClientRect();
@@ -94,6 +108,35 @@ onDevices(["phone"], () => {
     await expect.poll(() => todayAt(page)).toBeGreaterThan(1);
     await press(page.locator("[data-timeline-today]"));
     await expect.poll(() => todayAt(page)).toBeCloseTo(0.25, 1);
+    // A change of the days shown moves every date: the chart opens at today again, not at the old distance.
+    await page.locator(".timeline-scroll").evaluate((el) => { el.scrollLeft = 0; });
+    await expect.poll(() => todayAt(page)).toBeGreaterThan(1);
+    const weekends = await page.locator("[data-timeline]").first().getAttribute("data-weekends");
+    await press(page.locator("[data-weekends-toggle]"));
+    await expect(page.locator("[data-timeline]").first()).not.toHaveAttribute("data-weekends", weekends);
+    await expect.poll(() => todayAt(page)).toBeCloseTo(0.25, 1);
+  });
+});
+
+onDevices(["phone"], () => {
+  // Review, 29 December 2026: the chart went back to the place kept for This month, not to today.
+  test("Today on a range without today goes to today, not to the place kept for This month", async ({ page }) => {
+    await open(page, "timeline");
+    const chart = page.locator("[data-timeline]").first(), range = page.locator("#timeline-range-popover");
+    await press(page.locator("[data-timeline-range]"));
+    await range.locator("[data-range-quick]", { hasText: "This month" }).click();
+    await expect(chart).toHaveAttribute("data-range-choice", "this-month");
+    await expect.poll(() => todayAt(page)).toBeCloseTo(0.25, 1);
+    await page.locator(".timeline-scroll").evaluate((el) => { el.scrollLeft = 0; });
+    await expect.poll(() => todayAt(page)).toBeGreaterThan(1);
+    await press(page.locator("[data-timeline-range]"));
+    await range.locator('input[name="from"]').fill("2026-10-01");
+    await range.locator('input[name="to"]').fill("2026-10-20");
+    await range.getByRole("button", { name: "Show dates", exact: true }).click();
+    await expect(chart).toHaveAttribute("data-range-end", "2026-10-20");
+    await press(page.locator("[data-timeline-today]"));
+    await expect(chart).toHaveAttribute("data-range-choice", "this-month");
+    await expect.poll(() => todayAt(page)).toBeCloseTo(0.25, 1);
   });
 });
 
@@ -109,4 +152,5 @@ test("Today on a Timeline range without today shows This month", async ({ page }
   await expect(page.locator("[data-timeline]").first()).toHaveAttribute("data-range-choice", "this-month");
   await expect(page.locator("[data-timeline-range]")).toContainText("This month");
   await expect(page.locator(".timeline-today-line")).toBeVisible();
+  await expect(page.locator("[data-timeline-today]"), "the keyboard stays on Today after the chart draws again").toBeFocused();
 });

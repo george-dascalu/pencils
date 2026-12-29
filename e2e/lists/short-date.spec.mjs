@@ -1,6 +1,6 @@
 // UX review, 29 December 2026: in late December every due date carried its year ("23 Jan 2027"),
 // and the field box cut it to "23 Jan…". A card's date in a row or tile uses one short form that
-// fits: day and month, or month and a two-digit year when the date is more than 11 months away.
+// fits: day and month, or month and a two-digit year for a date more than 2 months back or 9 ahead.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 
 const app = useApp(async (store) => {
@@ -24,6 +24,7 @@ onDevices(["desktop", "ipad", "phone"], () => {
     await expect(shown(page, app.far.id)).toHaveText("Mar '28");
     for (const id of [app.near.id, app.far.id]) expect(await cut(shown(page, id)), "the date shows whole").toBe(false);
     await expect(page.locator(`[data-row-dates="${app.near.id}"]:visible`).first(), "the tooltip keeps the whole date").toHaveAttribute("title", /2027-01-23/);
+    await expect(page.locator(`[data-row-dates="${app.far.id}"]:visible`).first(), "the name says the day and the year that the text leaves out").toHaveAccessibleName(/Due 5 Mar 2028/);
   });
 });
 

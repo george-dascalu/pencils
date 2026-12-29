@@ -989,6 +989,7 @@ function focusKey(el) {
   if (node) return node.id === "canvas" ? "#canvas" : `#canvas [data-node="${CSS.escape(node.dataset.node)}"]`;
   if (el?.id) return `#${CSS.escape(el.id)}`;
   if (el?.matches("[data-weekends-toggle]")) return "[data-weekends-toggle]";
+  if (el?.matches("[data-timeline-today]")) return "[data-timeline-today]";
   const keys = ["action", "id", "feature", "pro"].filter((key) => el?.dataset[key]);
   return keys.length ? keys.map((key) => `[data-${key}="${CSS.escape(el.dataset[key])}"]`).join("") : null;
 }
@@ -1267,7 +1268,8 @@ function dueHTML(t, text = formatShortDay(t.due)) {
 }
 function taskDateButton(t, className, summary = "") {
   const dueOn = fieldOn(state.config, "due"), startOn = fieldOn(state.config, "start"), shownDate = dueOn ? t.due : t.start;
-  const day = (value) => new Date(`${value}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  // The name says the day, and the year when the text shows month and year.
+  const day = (value) => new Date(`${value}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", ...(/'\d\d$/.test(formatShortDay(value)) && { year: "numeric" }) });
   const short = (dueOn ? dueHTML(t) : t.start && `<span class="due">${esc(formatShortDay(t.start))}</span>`) || `<span class="due no-date">${icon("calendar")}</span>`;
   const detail = summary && dueOn && startOn ? `<span class="row-date-summary">${dueHTML(t, summary) || `<span class="due">${esc(summary)}</span>`}</span><span class="row-date-short">${short}</span>` : short;
   const repeats = repeatLabel(t);

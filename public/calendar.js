@@ -859,7 +859,11 @@ export function calendarView(ctx) {
     }, { capture: true, passive: true });
   function click(action, el) {
     if (action === "calendar-today") {
-      if (mode === "agenda") picked = null; else setAnchor(localDate());
+      if (mode === "agenda") {
+        // Tomorrow, Next week and Next month start after today: the same length of days, one back, holds it.
+        const range = agendaRange({ quick }, localDate());
+        picked = localDate() < range.from ? shiftAgendaRange(range, -1) : null;
+      } else setAnchor(localDate());
       renderView(true); return true;
     }
     if (action === "month-prev" || action === "month-next") {

@@ -1,7 +1,7 @@
 // Defect report: Ctrl+F from a table cell in Live preview left focus in the cell, so the typed
 // word went into the table and was saved.
-import { test, expect, useApp } from "../fixtures.mjs";
-import { editorSource, openNewDocument } from "../helpers/documents.mjs";
+import { test, expect, onDevices, useApp } from "../fixtures.mjs";
+import { documentTool, editorSource, openNewDocument } from "../helpers/documents.mjs";
 
 const app = useApp(async (store) => ({ project: await store.createProject({ title: "Table find", key: "TF" }) }));
 const body = "Intro words.\n\n| A | B |\n| --- | --- |\n| one | two |\n";
@@ -35,4 +35,18 @@ test("Control+f from a paragraph moves to Find", async ({ page }) => {
   await page.locator(".cm-line").first().click();
   await page.keyboard.press("Control+f");
   await expect(page.getByRole("searchbox", { name: "Find in document", exact: true })).toBeFocused();
+});
+
+// Review, 29 December 2026: on touch, only a tap on a text field may open the keyboard (AGENTS.md).
+// Find from Document tools is a button, so the field waits for a tap and focus goes to Close.
+onDevices(["ipad"], () => {
+  test("Find from Document tools leaves the keyboard closed", async ({ page }) => {
+    await openNewDocument(page, app, app.project.id, { body });
+    await documentTool(page, "Find in document", { tap: true });
+    const find = page.getByRole("searchbox", { name: "Find in document", exact: true });
+    await expect(find).toBeVisible();
+    await expect(find).not.toBeFocused();
+    await find.tap();
+    await expect(find).toBeFocused();
+  });
 });

@@ -243,9 +243,9 @@ export function timelineInteractions(ctx, onOption) {
       }
     }
   });
-  // Where each chart was scrolled to, by project, chart and range.
+  // Where each chart was scrolled to, by project, chart, range and the days and scale that give a distance its date.
   const places = new Map();
-  const placeKey = (root) => `${state.project?.id}|${root.dataset.timeline}|${root.dataset.rangeStart}|${root.dataset.rangeEnd}`;
+  const placeKey = (root) => `${state.project?.id}|${root.dataset.timeline}|${root.dataset.rangeStart}|${root.dataset.rangeEnd}|${root.dataset.min}|${root.dataset.unit}|${root.dataset.weekends}`;
   function showToday(root) {
     if (!root.dataset.today) return false;
     const scroller = root.querySelector(".timeline-scroll"), list = root.querySelector(".timeline-header > .timeline-task-label")?.offsetWidth || 0;
@@ -367,7 +367,7 @@ export function timelineInteractions(ctx, onOption) {
       if (e.pointerType !== "mouse") {
         drag.y = e.clientY;
         drag.hold = setTimeout(() => {
-          if (drag?.el !== el) return;
+          if (drag?.el !== el || !root.isConnected) return; // a redraw can take the chart away during the press
           drag.hold = null;
           el.classList.add("timeline-armed"); navigator.vibrate?.(10);
           state.toolDragging = true;
@@ -526,8 +526,12 @@ export function timelineInteractions(ctx, onOption) {
       if (today) {
         stop(e);
         const root = timelineRoot(today);
-        // A range without today: This month holds it, and the chart then opens at today.
-        if (!showToday(root)) void onOption(root.dataset.timeline, "range", { quick: "this-month" });
+        // A range without today: This month holds it, and the chart then opens at today, not at a place kept for it.
+        if (!showToday(root)) {
+          const chart = `${state.project?.id}|${root.dataset.timeline}|`;
+          for (const key of [...places.keys()]) if (key.startsWith(chart)) places.delete(key);
+          void onOption(root.dataset.timeline, "range", { quick: "this-month" });
+        }
         return;
       }
       const range = e.target.closest("[data-timeline-range]");
