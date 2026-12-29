@@ -78,7 +78,8 @@ export function documentSearchPanel(view, icon, onMatch = () => {}) {
     }
   });
   showQuery(); matches();
-  return { dom, top: true, destroy(){onMatch(null,null);}, update(update) {
+  // CodeMirror focuses the field only if the panel is open already; a table cell keeps focus without this.
+  return { dom, top: true, mount() { find.select(); }, destroy(){onMatch(null,null);}, update(update) {
     const next = getSearchQuery(update.state), changed = !query.eq(next);
     query = next; showQuery(); matches(changed || update.docChanged || update.transactions.some(tr => tr.effects.some(e => e.is(setSearchQuery))));
   } };
