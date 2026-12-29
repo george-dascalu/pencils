@@ -81,6 +81,7 @@ export const TIERS = [
     "test/table-paste.test.js", // table paste cannot overwrite descriptions (data safety)
     "test/task-autosave.test.js", // card edits autosave and keep revision
     "test/task-group-drop.test.js", // drop on group changes field, respects workflow
+    "test/recurrence.test.js", // a repeating card's next card keeps its times, text and dates
     "test/task-notes.test.js", // card notes persist in Markdown (data safety)
     "test/task-filter.test.js", // search, filters and sorts of the card lists
     "test/task-order.test.js", // manual reorder keeps hidden slots
@@ -166,6 +167,7 @@ export const TIERS = [
     "e2e/planning/calendar-move.spec.mjs", // move a timed card on the calendar
     "e2e/planning/calendar-resize-dense.spec.mjs", // narrow touch targets select the intended endpoint
     "e2e/planning/calendar-resize-targets.spec.mjs", // touching events retain their own resize endpoints
+    "e2e/planning/card-repeat.spec.mjs", // repeat a card from its dates, and get the next one when it is done
     "e2e/planning/week-board-all-day.spec.mjs", // dated cards stay scheduled through all-day creation
     "e2e/planning/calendar-now.spec.mjs", // live local-time marker follows the visible week
     "e2e/planning/calendar-resize.spec.mjs", // resize timed card endpoints

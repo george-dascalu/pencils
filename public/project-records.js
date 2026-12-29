@@ -32,7 +32,7 @@ export function projectRecords({ api, esc, icon, state, refresh, toast }) {
   }
 
   // A field name as people say it, for the audit log.
-  const field = (name, kind) => ({ body: kind === "card" ? "description" : "text", due: "due date", start: "start date", fields: "custom fields", title: "name", undo: "undo" })[name] || name;
+  const field = (name, kind) => ({ body: kind === "card" ? "description" : "text", due: "due date", start: "start date", recurrence: "repeat", fields: "custom fields", title: "name", undo: "undo" })[name] || name;
   const row = (entry) => `<li class="settings-action-row" data-kind="${esc(entry.kind)}"><div><h3>${icon(glyphs[entry.kind])}<span>${esc(entry.user)} ${esc(entry.action)} ${esc(names[entry.kind] || entry.kind)} ${title(entry)}</span></h3><p>${esc(formatDateTime(entry.at))}${entry.fields?.length ? ` · ${esc(entry.fields.map((name) => field(name, entry.kind)).join(", "))}` : ""}</p></div></li>`;
 
   async function audit(host, valid) {

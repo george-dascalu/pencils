@@ -1,5 +1,5 @@
 import { listGroupToggle, installListGroupCollapse } from "./task-group-collapse.js";
-import { installTaskTimes } from "./task-time-fields.js";
+import { installTaskTimes, readRepeat } from "./task-time-fields.js";
 import { finishPopupExits } from "./popup-motion.js";
 import { confirmAction } from "./confirm-popover.js";
 import { deferredController } from "./deferred-controller.js";
@@ -295,7 +295,7 @@ export function installFeatures(ctx) {
       boards: data.getAll("boards"),
       notes: JSON.parse(data.get('notes') || '[]'),
       tags: data.has("tags") ? parseTags(data.get("tags")) : t.tags || [],
-      recurrence: t.recurrence ?? null,
+      recurrence: readRepeat(form),
       fields,
       comments: [
         ...(t.comments || []),
@@ -941,6 +941,7 @@ export function installFeatures(ctx) {
             form.dataset.revision = draft.base.revision;
         }
         taskEditor?.reload();
+        form.elements.repeat_unit?.dispatchEvent(new Event("input", { bubbles: true }));
         taskModal?.reload();
         relationships?.refresh();
         documentsEditor?.refresh();

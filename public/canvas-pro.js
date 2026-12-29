@@ -16,6 +16,7 @@ import {
 import { dependencyStyle } from "./dependency-style.js";
 import { edgeDependency } from "./dependency-model.js";
 import { draftTaskData, validDraftTask } from "./draft-task.js";
+import { repeatMarkHTML } from "./task-time-fields.js";
 import { boardComments } from "./board-comments.js";
 import { attachmentPreview } from "./attachment-preview.js";
 import { assigneeOptions, assigneeHint, projectPeople, shortName } from "./teams.js";
@@ -502,7 +503,7 @@ export function canvasPro(ctx, basic) {
       const limit = field === "start" ? `max="${esc(data.due || "")}"` : `min="${esc(data.start || "")}"`;
       return `<span class="canvas-task-date${value ? "" : " unset"}" title="${esc(`${name}: ${value || "Not set"}`)}"><span>${esc(value ? cardDateFormat.format(new Date(`${value}T12:00:00`)) : name)}</span><input type="date" inert data-canvas-task-date="${field}" data-task="${esc(data.id)}" value="${esc(value)}" ${limit} aria-label="${name} date for ${esc(data.title)}" ${sourceReadOnly(data,field) ? "disabled" : ""}></span>`;
     };
-    return `<span class="canvas-task-dates">${icon("calendar")}${part("start", "Start")}<span class="canvas-task-date-arrow" aria-hidden="true">→</span>${part("due", "Due")}</span>`;
+    return `<span class="canvas-task-dates">${icon("calendar")}${part("start", "Start")}<span class="canvas-task-date-arrow" aria-hidden="true">→</span>${part("due", "Due")}${repeatMarkHTML(data, esc, icon)}</span>`;
   }
   function displayCardFields(el, n, task) {
     const visible = key => boardCardVisible(board(), state.config, key);
