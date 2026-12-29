@@ -12,9 +12,9 @@ const app = useApp(async (store) => {
   return { project, other };
 });
 
-async function open(page, view = "board") {
+async function open(page, view = "board", stream = true) {
   // The page's event stream for this project sends the current version when it connects.
-  const connected = page.waitForResponse((r) => r.url().endsWith(`/api/events?project=${app.project.id}`));
+  const connected = stream && page.waitForResponse((r) => r.url().endsWith(`/api/events?project=${app.project.id}`));
   await page.goto(`${app.base}/#project/${app.project.id}/${view}`);
   await page.locator(view === "board" ? '#canvas [data-node="n-sticky"]' : ".topbar .new-menu > summary:visible").first().waitFor();
   await connected;
@@ -89,7 +89,7 @@ test("the 30-second check leaves the page alone when a person starts to type whi
   // Only the check brings the change from elsewhere: the event stream stays closed.
   await page.route("**/api/events**", (route) => route.abort());
   await page.clock.install();
-  await open(page, "list");
+  await open(page, "list", false);
   const title = page.locator(`.task-row [data-row-field="title"][data-id="${card.id}"]`);
   await title.waitFor();
   await markPage(page);
