@@ -130,11 +130,15 @@ export function installHome(ctx) {
   function matching(snap, s) {
     const today = localDate(), week = new Date(); week.setDate(week.getDate() + 7);
     const next7 = localDate(week), done = new Set(config(snap).done || ["done"]);
-    return snap.tasks.filter((t) => !t.archived
+    // A list by date leaves out done cards, unless the panel asks for that status.
+    const dated = !!s.due && s.due !== "none";
+    const list = snap.tasks.filter((t) => !t.archived
       && (!s.status || t.status === s.status)
       && (!s.type || t.type === s.type)
       && (!s.assignee || (s.assignee === "me" ? t.assignee === me() : t.assignee === s.assignee))
+      && (!dated || s.status || !done.has(t.status))
       && (!s.due || (s.due === "none" ? !t.due : s.due === "today" ? t.due === today : s.due === "next7" ? t.due && t.due >= today && t.due <= next7 : s.due === "overdue" ? t.due && t.due < today && !done.has(t.status) : true)));
+    return dated ? list.sort((a, b) => String(a.due).localeCompare(String(b.due))) : list;
   }
   async function bodyLater(p) {
     const s = p.settings;
