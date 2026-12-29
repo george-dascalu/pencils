@@ -15,6 +15,8 @@ export function recoveryUI(ctx) {
     refresh,
   } = ctx;
   let record = null;
+  // An open document shows its own copy of the text. After a choice that takes the file's text, draw it again.
+  const redraw = () => { if (state.view === "documents") ctx.renderApp(); };
   const download = (name, content, type = "application/json") => {
     const url = URL.createObjectURL(new Blob([content], { type })),
       link = document.createElement("a");
@@ -165,6 +167,7 @@ export function recoveryUI(ctx) {
         el.dataset.url,
         action === "resolve-local" ? "local" : "remote",
       );
+      redraw();
       await open();
       return true;
     }
@@ -190,6 +193,7 @@ export function recoveryUI(ctx) {
       ) {
         sync.discard(el.dataset.url);
         await refresh(false);
+        redraw();
         await open();
       }
       return true;

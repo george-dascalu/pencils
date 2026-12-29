@@ -97,6 +97,55 @@ test("a document's text from one page survives a rename and later typing in the 
   expect((await savedDocument(doc.id)).body).toBe("Text from page A.");
 });
 
+// Page B shows old text, edits it, and gets the review message. Page A's text is in the file.
+async function staleEdit(page, other) {
+  const doc = await openDocument([page, other]);
+  await text(other).press("ControlOrMeta+End");
+  await text(page).fill("Text from page A.");
+  await expect.poll(async () => (await savedDocument(doc.id)).body).toBe("Text from page A.");
+  await other.evaluate(() => {
+    const field = document.querySelector("#document-form").elements.title;
+    field.value = "Renamed in page B";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect.poll(async () => (await savedDocument(doc.id)).title).toBe("Renamed in page B");
+  await other.keyboard.type(" Then page B.");
+  await expect(other.locator("[data-document-save]")).toHaveText("This document changed elsewhere. Review your pending save.");
+  await other.locator("[data-document-recovery]").click();
+  await expect(other.locator(".recovery-item .conflict-values")).toContainText("Text from page A.");
+  return doc;
+}
+// After the review the document shows the text that is in the file, and typing continues from it.
+async function continues(other, doc, shown, typed) {
+  await expect(other.getByText("No pending saves in this browser.")).toBeVisible();
+  await other.locator("[data-action=dialog-close]").first().click();
+  await expect(text(other)).toContainText(shown);
+  await expect(other.locator("[data-document-save-problem]")).toBeHidden();
+  await text(other).press("ControlOrMeta+End");
+  await other.keyboard.type(typed);
+  await expect.poll(async () => (await savedDocument(doc.id)).body).toBe(`${shown}${typed}`);
+  await expect(other.locator("[data-document-save-problem]")).toBeHidden();
+}
+
+test("after 'Use server edits' the document shows the other page's text, and typing keeps it", async ({ page, other }) => {
+  const doc = await staleEdit(page, other);
+  await other.locator("[data-feature=resolve-remote]").click();
+  await continues(other, doc, "Text from page A.", " More from B.");
+});
+
+test("after 'Use my edits' the document keeps this page's text, and typing continues", async ({ page, other }) => {
+  const doc = await staleEdit(page, other);
+  await other.locator("[data-feature=resolve-local]").click();
+  await continues(other, doc, "Shared text. Then page B.", " More from B.");
+});
+
+test("after 'Discard draft' the document shows the other page's text, and typing keeps it", async ({ page, other }) => {
+  const doc = await staleEdit(page, other);
+  await other.locator("[data-feature=draft-discard]").click();
+  await other.getByRole("button", { name: "Discard draft", exact: true }).last().click();
+  await continues(other, doc, "Text from page A.", " More from B.");
+});
+
 test("a card's title changed in both pages is refused in the second, which keeps its title", async ({ page, other }) => {
   const card = await openCard([page, other]);
   await title(page).fill("Title from page A");

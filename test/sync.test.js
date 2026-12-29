@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SaveQueue,merge,editorBase } from '../public/sync.js';
+import { SaveQueue,merge,editorShown } from '../public/sync.js';
 import { boardDifference,applyBoardDelta } from '../public/board-delta.js';
 function setup(t){
   const previous={window:globalThis.window,localStorage:globalThis.localStorage,sessionStorage:globalThis.sessionStorage},events=new Map(),intervals=[];
@@ -128,32 +128,70 @@ test("a merge that takes another writer's value keeps what this page showed, and
   assert.deepEqual(saved.at(-1).record,{...record,body:'My text',title:'Renamed elsewhere',fields:{a:2,b:2},revision:'r2'});
   assert.deepEqual(theirs,{title:'Document',fields:{a:2,b:1},revision:'base'});
   assert.equal(JSON.stringify(notifications).includes('theirs'),false);assert.equal(queue.entries.size,0);
-});
+});// An editor that shows `record`: it reads the saved record again for each edit, as the card and document editors do.
+const editor=(queue,saved)=>{const shown=editorShown(queue,url),changed=queue.changed;queue.changed=()=>{changed();shown.watch();};
+  return {shown,edit:(changes,from=saved.at(-1).record)=>queue.enqueue(url,from,changes,{shown:shown.old(changes)})};};
 test("an editor's edit of a value that another writer replaced goes to review, and its other edits save",async t=>{
-  const {queue,saved}=setup(t),remote={now:{...base,body:'Their text',revision:'remote'}},requests=refuseOld(queue,remote),shown=editorBase(queue,url);
-  const changed=queue.changed;queue.changed=()=>{changed();shown.watch();};
-  assert.equal(shown.base(base,{title:'Mine'}),base);
-  await queue.enqueue(url,base,{title:'Mine'});
+  const {queue,saved}=setup(t),remote={now:{...base,body:'Their text',revision:'remote'}},requests=refuseOld(queue,remote),{shown,edit}=editor(queue,saved);
+  await edit({title:'Mine'},base);
   const fresh=saved.at(-1).record;assert.equal(fresh.body,'Their text');assert.equal(fresh.title,'Mine');
-  // A value that the other writer did not change, and this editor's own saved value: no detour.
-  assert.equal(shown.base(fresh,{title:'Mine again'}),fresh);
-  await queue.enqueue(url,shown.base(fresh,{title:'Mine again'}),{title:'Mine again'});assert.equal(queue.entries.size,0);
-  // The editor still shows 'Original': the edit is saved as an edit of that text, at the revision that had it.
-  const latest=saved.at(-1).record,edit={body:'Original and more'},from=shown.base(latest,edit);
-  assert.deepEqual(from,{...latest,body:'Original',revision:'base'});
-  await queue.enqueue(url,from,edit);
-  const entry=queue.entries.get(url);assert.deepEqual(entry.conflict.conflicts.map(conflict=>conflict.path),['body']);
-  assert.equal(remote.now.body,'Their text');assert.equal(requests.some(body=>body.revision===latest.revision&&body.body==='Original and more'),false);
+  // A value that the other writer did not change, and this editor's own saved value: one request, no detour.
+  const before=requests.length;await edit({title:'Mine again'});assert.equal(queue.entries.size,0);assert.equal(requests.length,before+1);
+  // The editor still shows 'Original': the edit is merged as an edit of that text, and nothing is sent.
+  const latest=saved.at(-1).record,sent=requests.length;await edit({body:'Original and more'});
+  const entry=queue.entries.get(url);assert.deepEqual(entry.conflict.conflicts,[{path:'body',base:'Original',local:'Original and more',remote:'Their text'}]);
+  assert.equal(remote.now.body,'Their text');assert.equal(requests.length,sent);assert.equal(entry.conflict.remote.revision,latest.revision);
   // After the review the editor shows its own text again.
   await queue.resolve(url,'local');assert.equal(remote.now.body,'Original and more');
-  const after=saved.at(-1).record;assert.equal(shown.base(after,{body:'Original and more words'}),after);
+  await edit({body:'Original and more words'});assert.equal(queue.entries.size,0);assert.equal(remote.now.body,'Original and more words');
 });
-test('an editor keeps the first value it showed through later merges, and its own part of a merged object',t=>{
-  const entries=new Map(),shown=editorBase({entries},url),fresh={...base,body:'Third',fields:{a:2,b:3},revision:'r9'};
+test('an editor keeps the first value it showed through later merges, and a mark is used one time',t=>{
+  const entries=new Map(),shown=editorShown({entries},url);
   const merge=theirs=>{entries.set(url,{theirs});shown.watch();entries.delete(url);shown.watch();};
   merge({body:'Original',revision:'base'});merge({body:'Second',revision:'r5'});
-  assert.deepEqual(shown.base(fresh,{body:'Original!'}),{...fresh,body:'Original',revision:'base'});
-  // The editor saved field a while the other writer saved field b: it still shows the old b.
-  shown.base(fresh,{fields:{a:2,b:1}});merge({fields:{a:2,b:1},revision:'r7'});
-  assert.deepEqual(shown.base(fresh,{fields:{a:2,b:9}}).fields,{a:2,b:1});
+  assert.deepEqual(shown.old({body:'Original!',title:'New'}),{body:'Original'});
+  // The queue now knows that the edit started from 'Original': the editor shows its own text.
+  assert.deepEqual(shown.old({body:'Original!!'}),{});
+});
+test("an edit made while a merged save waits is an edit of the value the page showed",async t=>{
+  // The retry after the merge fails (offline), and the page still shows the old text.
+  const {queue,saved}=setup(t),remote={now:{...base,body:'Their text',revision:'remote'}},requests=refuseOld(queue,remote),online=queue.api;let offline=false;
+  queue.api=async(path,request)=>{if(offline&&request)throw Error('Offline');const result=online(path,request);if(!request)offline=true;return result;};
+  await queue.enqueue(url,base,{title:'Mine'});
+  assert.equal(queue.entries.get(url).error,'Offline');assert.equal(queue.entries.get(url).local.body,'Their text');
+  queue.api=online;await queue.enqueue(url,base,{body:'Original and more'});
+  const entry=queue.entries.get(url);assert.deepEqual(entry.conflict.conflicts.map(conflict=>conflict.path),['body']);
+  assert.equal(remote.now.body,'Their text');assert.equal(requests.some(body=>body.body==='Original and more'),false);
+  // The other writer's text is the choice to make; the title edit is kept with either choice.
+  await queue.resolve(url,'remote');assert.equal(remote.now.body,'Their text');assert.equal(remote.now.title,'Mine');assert.equal(saved.at(-1).record.body,'Their text');
+});
+test("an edit made while a merged save is in flight is an edit of the value the page showed",async t=>{
+  const {queue}=setup(t),remote={now:{...base,body:'Their text',fields:{a:1,b:2},revision:'remote'}},requests=refuseOld(queue,remote),online=queue.api,record={...base,fields:{a:1,b:1}};
+  let release,flying;const held=new Promise(resolve=>{release=resolve;}),started=new Promise(resolve=>{flying=resolve;});
+  queue.api=async(path,request)=>{if(request&&requests.length===1){flying();await held;}return online(path,request);};
+  const first=queue.enqueue(url,record,{title:'Mine'});await started;
+  // The second request (the merged record) is on its way. The page still shows the old text and the old field b.
+  const second=queue.enqueue(url,record,{body:'Original and more',fields:{a:2,b:1}});release();await first;await second;
+  const entry=queue.entries.get(url);assert.deepEqual(entry.conflict.conflicts.map(conflict=>conflict.path),['body']);
+  assert.equal(remote.now.body,'Their text');
+  // The field that only this page changed joins the field that only the other writer changed.
+  await queue.resolve(url,'local');assert.equal(remote.now.body,'Original and more');assert.deepEqual(remote.now.fields,{a:2,b:2});
+});
+test("after 'Use server edits' the page still shows its own text, and a later edit of it goes to review",async t=>{
+  const {queue,saved}=setup(t),remote={now:{...base,body:'Their text',revision:'remote'}};refuseOld(queue,remote);const {edit}=editor(queue,saved);
+  await edit({title:'Mine'},base);await edit({body:'Original and more'});assert.ok(queue.entries.get(url).conflict);
+  await queue.resolve(url,'remote');assert.equal(queue.entries.size,0);assert.equal(remote.now.body,'Their text');
+  await edit({body:'Original and more words'});
+  assert.deepEqual(queue.entries.get(url).conflict.conflicts,[{path:'body',base:'Original and more',local:'Original and more words',remote:'Their text'}]);assert.equal(remote.now.body,'Their text');
+  // The same holds for a value that a review merged in beside the choice.
+  await queue.resolve(url,'local');assert.equal(remote.now.body,'Original and more words');
+});
+test("a value that an editor reads from the saved record is no edit: one request, and no review when it changes again",async t=>{
+  const record={...base,estimate:1},{queue,saved}=setup(t),remote={now:{...record,estimate:2,revision:'remote'}},requests=refuseOld(queue,remote),{edit}=editor(queue,saved);
+  await edit({title:'Mine'},record);assert.equal(saved.at(-1).record.estimate,2);
+  // The card editor reads the estimate from the saved card, so it lists the merged value as a change.
+  const before=requests.length;await edit({title:'Mine again',estimate:2});assert.equal(requests.length,before+1);assert.equal(queue.entries.size,0);
+  const mine=saved.at(-1).record;remote.now={...remote.now,estimate:3,revision:'elsewhere'};
+  await edit({title:'Mine once more',estimate:2},mine);
+  assert.equal(queue.entries.size,0);assert.equal(remote.now.estimate,3);assert.equal(remote.now.title,'Mine once more');
 });

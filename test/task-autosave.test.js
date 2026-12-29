@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { taskAutosave } from '../public/task-autosave.js';
+import { SaveQueue } from '../public/sync.js';
 
 test('an untouched empty draft does not require validation, while changed invalid fields remain unsaved', async t => {
   const previous = globalThis.window;globalThis.window={addEventListener(){},removeEventListener(){}};let autosave;t.after(()=>{autosave?.destroy();if(previous===undefined)delete globalThis.window;else globalThis.window=previous;});
@@ -37,7 +38,7 @@ test('unchanged fields clear save state and retain a revision when no replacemen
 });
 test('valid edits write only changed fields, clone the saved baseline, and report success',async t=>{
  const h=harness(t);h.current={...h.current,body:'After'};assert.equal(await h.autosave.flush(),true);
- assert.deepEqual(h.writes[0],[ '/card',{revision:'r2'},{body:'After'} ]);assert.equal(h.form.dataset.revision,'r2');assert.equal(h.status.textContent,'');assert.deepEqual(h.saved,[{disposed:false}]);assert.equal(h.autosave.hasChanges(),false);
+ assert.deepEqual(h.writes[0],[ '/card',{revision:'r2'},{body:'After'},{shown:{}} ]);assert.equal(h.form.dataset.revision,'r2');assert.equal(h.status.textContent,'');assert.deepEqual(h.saved,[{disposed:false}]);assert.equal(h.autosave.hasChanges(),false);
  h.current.body='Another edit';assert.equal(h.autosave.hasChanges(),true);assert.equal(await h.autosave.flush(),true);assert.equal(h.writes.length,2);
 });
 test('title and other field validity each prevent a changed card from saving',async t=>{
@@ -77,8 +78,30 @@ test('reentrant flush returns the current result and a completed queue notificat
  assert.equal(await h.autosave.flush(),true);assert.equal(await nested,true);assert.equal(h.saved.length,1);h.autosave.syncChanged();assert.equal(h.saved.length,1);
  h.write=()=>Promise.reject(Error('Temporary'));h.current={...h.current,body:'Retry'};assert.equal(await h.autosave.flush(),false);h.autosave.syncChanged();h.autosave.destroy();assert.equal(await h.autosave.flush(),true);
 });
-test("after a merge, an edit of a field that still shows the old value is saved as an edit of that value",async t=>{
+test("after a merge, an edit of a field that still shows the old value goes to the queue with that value",async t=>{
  const h=harness(t);h.entries.set('/card',{theirs:{body:'Before',revision:'r1'}});h.autosave.syncChanged();h.entries.delete('/card');h.autosave.syncChanged();h.revision='r3';
- h.current={...h.current,title:'A new title'};assert.equal(await h.autosave.flush(),true);assert.deepEqual(h.writes.at(-1),['/card',{revision:'r3'},{title:'A new title'}]);
- h.current={...h.current,body:'Before and more'};await h.autosave.flush();assert.deepEqual(h.writes.at(-1),['/card',{revision:'r1',body:'Before'},{body:'Before and more'}]);
+ h.current={...h.current,title:'A new title'};assert.equal(await h.autosave.flush(),true);assert.deepEqual(h.writes.at(-1),['/card',{revision:'r3'},{title:'A new title'},{shown:{}}]);
+ h.current={...h.current,body:'Before and more'};await h.autosave.flush();assert.deepEqual(h.writes.at(-1),['/card',{revision:'r3'},{body:'Before and more'},{shown:{body:'Before'}}]);
+});
+// The card form and the real queue together. The form reads the estimate from the saved card, as taskData does.
+test("a card form and the queue: another writer's values survive, and only an edit of an old field goes to review",async t=>{
+ const storage=()=>Object.defineProperties({}, {getItem:{value(k){return this[k]??null;}},setItem:{value(k,v){this[k]=String(v);}},removeItem:{value(k){delete this[k];}}});
+ const old={localStorage:globalThis.localStorage,sessionStorage:globalThis.sessionStorage,setInterval:globalThis.setInterval};
+ globalThis.localStorage=storage();globalThis.sessionStorage=storage();globalThis.setInterval=()=>0;
+ t.after(()=>{for(const [name,value] of Object.entries(old))value===undefined?delete globalThis[name]:globalThis[name]=value;});
+ let card={id:'c',title:'A card',body:'Before',estimate:1,revision:'r1'},server={...card,body:'Their text',estimate:2,revision:'r2'},serial=2;const patches=[];
+ // The harness gives the page's window, which the queue needs: the form gets the queue through this object.
+ let queue;const sync={get entries(){return queue.entries;},get storageError(){return queue.storageError;},enqueue:(...args)=>queue.enqueue(...args),run:entry=>queue.run(entry)};
+ const form={title:'A card',body:'Before'},h=harness(t,{sync,url:'/tasks/c',task:()=>card,read:()=>({...form,estimate:card.estimate})});
+ queue=new SaveQueue({changed:()=>h.autosave.syncChanged(),saved:(_url,record)=>{card=record;},api:async(_url,request)=>{if(!request)return structuredClone(server);patches.push(request.body);
+  if(request.body.revision!==server.revision)throw Object.assign(Error('Conflict'),{status:409});server={...request.body,revision:`r${++serial}`};return structuredClone(server);}});
+ const type=async changes=>{Object.assign(form,changes);h.current={...form};return h.autosave.flush();};
+ assert.equal(await type({title:'Mine'}),true);assert.deepEqual([card.body,card.estimate,card.title],['Their text',2,'Mine']);
+ // The estimate now reads 2, which the form lists as a change: one request, and no review.
+ const before=patches.length;assert.equal(await type({title:'Mine again'}),true);assert.equal(patches.length,before+1);
+ // The other writer changes the estimate again: still no review, and the newest estimate stays.
+ server={...server,estimate:3,revision:'elsewhere'};assert.equal(await type({title:'Mine once more'}),true);assert.deepEqual([server.estimate,server.title],[3,'Mine once more']);
+ // The text field still shows 'Before': an edit of it asks, and the other writer's text stays in the file.
+ assert.equal(await type({body:'Before and more'}),false);assert.deepEqual(queue.entries.get('/tasks/c').conflict.conflicts.map(conflict=>conflict.path),['body']);
+ assert.equal(server.body,'Their text');assert.match(h.status.textContent,/need review/);
 });

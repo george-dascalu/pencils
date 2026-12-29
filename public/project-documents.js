@@ -6,7 +6,7 @@ import { createDocumentSheet, sheetFormatting, sheetContent } from "./document-s
 import { documentEmbedPicker } from "./document-embed-picker.js";
 import { historyPages } from "./history-pages.js";
 import { syncTopbarTitle } from "./topbar-title.js";
-import { editorBase } from "./sync.js";
+import { editorShown } from "./sync.js";
 import { panelCategories } from "./document-insert.js";
 import { markdownDocumentEditor } from "./document-editor.js";
 import { documentReadingSearch } from "./document-reading-search.js";
@@ -334,8 +334,8 @@ export function projectDocuments(ctx) {
     if (key === "title") { updateTabs(true); syncTopbarTitle(state); }
     // SaveQueue retains every edit in browser storage before sending it, merges
     // independent edits and preserves conflicts for the shared Recovery screen.
-    // The text is this editor's own copy (editorBase); a rename starts from the saved name.
-    void sync.enqueue(endpoint(project, current.id), key === "body" ? shown.base(base, changes) : base, changes, {delay:250});
+    // The text is this editor's own copy (editorShown); a rename starts from the saved name.
+    void sync.enqueue(endpoint(project, current.id), base, changes, {delay:250, shown: key === "body" ? shown.old(changes) : null});
     syncChanged();
     updateStats();
   }
@@ -1119,7 +1119,7 @@ export function projectDocuments(ctx) {
     current = doc;
     placeTabs();
     project = state.project.id;
-    shown = editorBase(sync, endpoint(project, doc.id));
+    shown = editorShown(sync, endpoint(project, doc.id));
     form = document.querySelector("#document-form");
     syncFocus();
     renderer = rendererFor(doc.id);

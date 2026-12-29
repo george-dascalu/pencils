@@ -105,28 +105,25 @@ function compact(record, url) {
   }
   return clone(record);
 }
-// An open editor keeps its own copy of a record's values. When a save merges in another writer's
-// value, the editor still shows the old one, and a later edit of it is an edit of that old value.
-// base() gives such an edit the value and the revision that the editor showed, so the server refuses
-// the save and the merge asks. watch() runs on each queue change.
-export function editorBase(sync, url) {
-  const shown = {}, sent = new Set();
+// An open editor keeps its own copy of a record's values. When a merge takes another writer's value,
+// the editor still shows the old one, and a later edit of it is an edit of that old value. old()
+// gives enqueue (`shown`) the old values that an edit replaces; the queue then merges the edit from
+// them. A mark is used one time: after it, the queue knows. watch() runs on each queue change.
+export function editorShown(sync, url) {
+  const shown = {};
   let theirs = null;
   return {
     watch() {
       const entry = sync.entries.get(url);
       if (entry) { theirs = entry.theirs || theirs; return; }
-      // The save is in the file: the editor shows what it sent, and still not what the merge took.
-      for (const key of sent) delete shown[key];
-      sent.clear();
+      // The first value stays: a later merge starts from the saved record, not from this editor.
       for (const key of Object.keys(theirs || {})) if (!(key in shown)) shown[key] = theirs[key];
       theirs = null;
     },
-    base(fresh, changes) {
-      const keys = Object.keys(changes);
-      for (const key of keys) sent.add(key);
-      const old = keys.filter((key) => key in shown);
-      return old.length ? { ...fresh, ...Object.fromEntries(old.map((key) => [key, shown[key]])), revision: shown.revision } : fresh;
+    old(changes) {
+      const old = {};
+      for (const key of Object.keys(changes)) if (key in shown) { old[key] = shown[key]; delete shown[key]; }
+      return old;
     },
   };
 }
@@ -220,7 +217,7 @@ export class SaveQueue {
     }
     this.changed();
   }
-  enqueue(url, base, changes, { snapshot = false, delay = 0 } = {}) {
+  enqueue(url, base, changes, { snapshot = false, delay = 0, shown = null } = {}) {
     const pending = this.entries.get(url);
     if (pending?.packedBoard) {
       // Hydrate against the displayed snapshot even if the server is offline.
@@ -236,6 +233,13 @@ export class SaveQueue {
       };
       entry.local = { ...entry.base };
       this.entries.set(url, entry);
+    }
+    // An edit of a value that a merge replaced is an edit of the value that the page showed: an
+    // editor's own mark (`shown`), or this entry's, while the page waits for the merged save.
+    if (!url.includes("/boards/")) for (const key of Object.keys(changes)) {
+      const marks = [shown, entry.theirs].find((values) => values && key in values);
+      if (marks && !equal(changes[key], entry.local[key]) && !(key in (entry.old ||= {}))) entry.old[key] = marks[key];
+      if (entry.theirs) delete entry.theirs[key];
     }
     Object.assign(entry.local, snapshot ? changes : clone(changes));
     // Known rejected operations (including drafts from earlier app versions)
@@ -290,6 +294,21 @@ export class SaveQueue {
       } catch (error) { entry.error = error.message; entry.running = false; this.persist(); return; }
     }
     const isBoard = entry.url.includes("/boards/");
+    if (entry.old) {
+      // The server would accept this edit: its revision is the latest. Ask here instead.
+      const from = { ...entry.base, ...entry.old }, result = merge(from, entry.local, entry.base);
+      delete entry.old;
+      if (result.conflicts.length) {
+        entry.conflict = { remote: entry.base, conflicts: result.conflicts };
+        entry.error = "Another editor changed this.";
+        entry.base = from;
+        entry.running = false;
+        this.persist();
+        return;
+      }
+      this.took(entry, result.value);
+      entry.local = result.value;
+    }
     // Retain the exact in-flight operation until its acknowledgement arrives.
     // New edits stay in local while a lost acknowledgement is retried idempotently.
     if (isBoard && !entry.delivery) {
@@ -348,12 +367,7 @@ export class SaveQueue {
           if (result.conflicts.length)
             entry.conflict = { remote, conflicts: result.conflicts };
           else {
-            // What this page shows where the merge takes the other writer's value (editorBase).
-            if (!isBoard) {
-              entry.theirs ||= {};
-              for (const key of Object.keys({ ...entry.local, ...result.value }))
-                if (!(key in entry.theirs) && !equal(result.value[key], entry.local[key])) entry.theirs[key] = entry.local[key];
-            }
+            this.took(entry, result.value);
             entry.base = remote;
             delete entry.operationId;
             entry.local = result.value;
@@ -386,15 +400,24 @@ export class SaveQueue {
     )
       return this.run(entry);
   }
+  // What the page shows where a merge takes another writer's value (editorShown, enqueue).
+  took(entry, value) {
+    if (entry.url.includes("/boards/")) return;
+    entry.theirs ||= {};
+    for (const key of Object.keys({ ...entry.local, ...value }))
+      if (!(key in entry.theirs) && !equal(value[key], entry.local[key])) entry.theirs[key] = entry.local[key];
+  }
   async resolve(url, choice) {
     const entry = this.entries.get(url);
     if (!entry?.conflict) return;
     if (entry.packedBoard) this.hydrate(entry, compact(await this.api(url), url));
     const remote = entry.conflict.remote;
-    entry.local =
+    const local =
       choice === "local"
         ? merge(entry.base, entry.local, remote).value
         : merge(entry.base, remote, entry.local).value;
+    this.took(entry, local);
+    entry.local = local;
     entry.base = remote;
     delete entry.operationId;
     delete entry.delivery;
