@@ -333,9 +333,18 @@ test("each part of a value that the page edits from an old value joins the revie
   assert.deepEqual(queue.entries.get(url)?.conflict?.conflicts,[{path:'fields.a',base:'a0',local:'a9',remote:'a1'},{path:'fields.b',base:'b0',local:'b9',remote:'b1'}]);
 });
 // The first edit merges with the other writer's change, and the merged save fails (offline): it waits. The page shows `record` with its edit.
-const waiting=async(t,record,theirs,changes)=>{const {queue,saved}=setup(t),remote={now:{...record,...theirs,revision:'remote'}},requests=refuseOld(queue,remote),online=queue.api,{edit}=editor(queue,saved);let offline=false;
+const waiting=async(t,record,theirs,changes)=>{const {queue,saved}=setup(t),remote={now:{...record,...theirs,revision:'remote'}},requests=refuseOld(queue,remote),online=queue.api,{shown,edit}=editor(queue,saved);let offline=false;
   queue.api=async(path,request)=>{if(offline&&request)throw Error('Offline');const result=online(path,request);if(!request)offline=true;return result;};
-  await edit(changes,record);assert.equal(queue.entries.get(url).error,'Offline');queue.api=online;return {queue,remote,requests,edit};};
+  await edit(changes,record);assert.equal(queue.entries.get(url).error,'Offline');queue.api=online;return {queue,remote,requests,shown,edit};};
+test("an edit undone before its delayed save leaves the page with its old text, and a later edit of it goes to review",async t=>{
+  const {queue,remote,requests,shown,edit}=await waiting(t,base,{body:'Their text'},{title:'Mine'}),type=body=>queue.enqueue(url,base,{body},{delay:5,shown:shown.old({body})});
+  // The document editor waits a moment before a save: the user types in the old text and takes it back in that time.
+  const typed=type('Original!'),undone=type('Original');await typed;await undone;
+  assert.equal(queue.entries.size,0);assert.deepEqual([remote.now.title,remote.now.body],['Mine','Their text']);
+  // The editor still shows 'Original'.
+  const sent=requests.length;await edit({body:'Original more'});
+  assert.deepEqual(queue.entries.get(url)?.conflict?.conflicts,[{path:'body',base:'Original',local:'Original more',remote:'Their text'}]);assert.equal(requests.length,sent);
+});
 test("the page's own unsaved part of a list holds when its next edit starts from a list that a merge replaced",async t=>{
   const comment=id=>({id,text:id}),record={...base,comments:[]},{queue,remote,edit}=await waiting(t,record,{comments:[comment('theirs')]},{comments:[comment('mine1')]});
   // The page shows only its own comment, and adds one more.
