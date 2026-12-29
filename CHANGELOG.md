@@ -4,6 +4,21 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 
 ## Unreleased
 
+### Fixed
+- **F0.23-100** Text that a person starts to type is no longer lost when the 30-second check for changes ends at that moment. The check tested a shorter list of reasons to wait after it loaded the project (no focused field, no save in flight). It now makes the same one call as the live updates, and a test finds a second list.
+
+## 0.23.99 — 2026-12-29
+
+### Changed
+- **F0.23-99** For the people and agents who change Pencils: one attribute, `data-card`, names the card on its tile or row in every view (`public/card-root.js`). The card menu and the fields on a row read it, not each view's own attribute. A test checks every view's cards. Nothing changes on the screen.
+
+## 0.23.98 — 2026-12-29
+
+### Changed
+- **F0.23-98** For the people and agents who change Pencils: a redraw keeps a scroller in place through one helper (`public/keep-scroll.js`). Tree, Kanban with its columns, a board's tools and the workflow editor use it, and a test lists every other module that sets `scrollTop` or `scrollLeft` or calls `scrollTo`. Nothing changes on the screen.
+
+## 0.23.97 — 2026-12-29
+
 ### Added
 - **F0.23-96** Calendar and Timeline have a **Today** button. In Calendar it sits before the period arrows in every layout. Month opens with this week in view. Timeline opens at today, shows a line at today down the chart and keeps its place when it draws again.
 

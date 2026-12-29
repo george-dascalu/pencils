@@ -226,6 +226,7 @@ export function taskReorder(ctx, tableTools) {
       const r = sourceBox;
       d.ghost = d.row.cloneNode(true);
       d.ghost.removeAttribute("data-task-order-row");
+      d.ghost.removeAttribute("data-card");
       // Nothing in the copy answers to the row's actions or lookups.
       for (const el of d.ghost.querySelectorAll("[id], [data-action], [data-id], [data-row-field], [data-row-dates], [data-task-reorder]"))
         for (const name of ["id", "data-action", "data-id", "data-row-field", "data-row-dates", "data-task-reorder"]) el.removeAttribute(name);
