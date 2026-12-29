@@ -231,8 +231,15 @@ onDevices(['phone'], () => {
     await touch('pointerup', 30);
     await touch('pointerdown');
     await expect(card(page, app.span.id)).toHaveClass(/calendar-armed/);
+    await page.waitForTimeout(200); // intentional: past the 500ms that opens the card menu, so the lift below always opens it
     await touch('pointerup');
     await expect(card(page, app.span.id)).not.toHaveClass(/calendar-armed/);
+    // A long press with no move opens the card menu as the finger lifts. It may cover the card
+    // (it slides to show all its rows), so it closes before the next press.
+    const menu = page.getByRole('dialog', { name: 'Card actions' });
+    await expect(menu).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
     if (browserName !== 'chromium') return;
     // Real touches (DevTools): hold, then drag to the next day, scrolled in beside the card's column.
     await page.locator('.week-board-scroll').evaluate((el, id) => { el.scrollLeft += el.querySelector(`[data-calendar-card="${id}"]`).closest('.week-board-cell').getBoundingClientRect().left - el.getBoundingClientRect().left - 110; }, app.span.id);
