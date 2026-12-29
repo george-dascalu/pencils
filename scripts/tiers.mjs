@@ -335,7 +335,6 @@ export const TIERS = [
     "e2e/navigation/install-app.spec.mjs", // install Pencils as an app from the tab bar
     "e2e/navigation/compact-navigation.spec.mjs", // use header navigation at all widths
     "e2e/navigation/desktop-tray.spec.mjs", // switch Tasks/Planning layouts on desktop
-    "e2e/navigation/tab-names.spec.mjs", // desktop view tabs, tray and Search show names
     "e2e/navigation/mobile-workspaces.spec.mjs", // use Table/Calendar/Timeline/Board on phone
     "e2e/navigation/sidebar-overlay.spec.mjs", // open sidebar over content
     "e2e/navigation/splash.spec.mjs", // start the app and see splash

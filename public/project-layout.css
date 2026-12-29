@@ -87,25 +87,6 @@
   .layout-tray .tray-divider { align-self: stretch; width: 1px; margin-inline: 4px; background: var(--line); }
 }
 .topbar .tabs .bar-buttons { display: none; }
-/* A desktop window of 1200px or more names the view tabs, the layouts in the open tab's tray and
-   Search with its shortcut, and a chevron shows that the open tab holds layouts. Narrower windows,
-   and the bottom bar of phones and iPad, keep icons: the names take 400px of the bar. */
-.topbar .tabs :is(.tab-name, .tab-key) { display: none; }
-@media (min-width: 1200px) and (pointer: fine) {
-  .topbar .tabs .tab:not(.tab-install) { width: auto; gap: 6px; }
-  .topbar .tabs :is(.tab-name, .tab-key) { display: inline; }
-  .topbar .tabs .tab-key { padding: 1px 4px; border: 1px solid var(--line); border-radius: 4px; font: inherit; font-size: 11px; line-height: 1.3; color: var(--muted); }
-  .topbar .tabs .tab[aria-controls="layout-tray"]::after { content: ""; flex: none; width: 5px; height: 5px; margin: -3px 1px 0 0; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; }
-  .topbar .tabs .tab[aria-expanded="true"]::after { margin-top: 3px; rotate: 225deg; }
-  .layout-tray .view-layout-switcher > button { flex: 0 0 auto; width: auto; gap: 6px; }
-  .layout-tray .view-layout-switcher > button > span { display: inline; }
-}
-/* Open documents' tabs share the bar and need that room: beside them the names wait for 1700px. */
-@media (min-width: 1200px) and (max-width: 1699px) and (pointer: fine) {
-  .topbar:has(.breadcrumb > .document-tabs) .tabs .tab:not(.tab-install) { width: var(--control-height); }
-  .topbar:has(.breadcrumb > .document-tabs) .tabs :is(.tab-name, .tab-key) { display: none; }
-  .topbar:has(.breadcrumb > .document-tabs) .tabs .tab[aria-controls="layout-tray"]::after { content: none; }
-}
 .bar-editor-list { margin: 0 0 8px; padding: 0; list-style: none; }
 .bar-editor-item { display: flex; align-items: center; gap: 8px; min-height: var(--control-height); }
 .bar-editor-item > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
