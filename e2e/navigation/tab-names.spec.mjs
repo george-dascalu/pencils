@@ -16,7 +16,7 @@ const open = async (page) => {
 const tab = (page, view) => page.locator(`.tabs [data-view="${view}"]`);
 const fits = (locator) => locator.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight);
 
-test("on a wide desktop window each view tab shows its name, and Search its shortcut", async ({ page }) => {
+test("on a wide desktop window each view tab shows its name, and Search its shortcut", { tag: "@gate" }, async ({ page }) => {
   await open(page);
   for (const [view, name] of [["overview", "Overview"], ["documents", "Documents"], ["planning", "Planning"], ["tasks", "Tasks"], ["board", "Boards"]]) {
     await expect(tab(page, view).locator(".tab-name"), view).toBeVisible();
@@ -33,12 +33,15 @@ test("on a wide desktop window each view tab shows its name, and Search its shor
   expect(nav.x + nav.width).toBeLessThanOrEqual(bar.x + bar.width);
 });
 
-test("the open tab shows that it holds layouts, and its tray names them in one row", async ({ page }) => {
+test("the open tab shows that it holds layouts, and its tray names them in one row", { tag: "@gate" }, async ({ page }) => {
   await open(page);
   const tasks = tab(page, "tasks");
   await expect(tasks).toHaveAttribute("aria-controls", "layout-tray");
   expect(await tasks.evaluate((el) => getComputedStyle(el, "::after").content), "a chevron after the open tab's name").not.toBe("none");
   expect(await tab(page, "overview").evaluate((el) => getComputedStyle(el, "::after").content), "and none on a tab without layouts").toBe("none");
+  // Planning holds layouts too. Its closed tab keeps the chevron's room, hidden: without it the centred tabs move from view to view.
+  expect(await tasks.evaluate((el) => getComputedStyle(el, "::after").visibility)).toBe("visible");
+  expect(await tab(page, "planning").evaluate((el) => [getComputedStyle(el, "::after").content, getComputedStyle(el, "::after").visibility])).toEqual(['""', "hidden"]);
   await tasks.click();
   const tray = page.locator(".layout-tray");
   for (const name of ["List", "Tree", "Table", "Kanban"]) await expect(tray.getByRole("button", { name, exact: true }).locator("span")).toBeVisible();
