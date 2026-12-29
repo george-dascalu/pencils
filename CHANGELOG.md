@@ -2,6 +2,11 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Changed
+- **F0.24-3** For the people and agents who change Pencils: one function installs what cancels a drag from a handle (`public/drag-cancel.js`): a cancelled pointer, lost capture, Escape and a window that loses focus. The drags of a card row, a group and a Table column use it. A test lists every other module that captures a pointer, with the reason for its own code. Nothing changes on the screen.
+
 ## 0.24.2 — 2026-12-29
 
 ### Changed

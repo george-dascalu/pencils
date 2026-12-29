@@ -1,3 +1,4 @@
+import { dragCancels } from "./drag-cancel.js";
 import { priorityOptions } from "./task-priority.js";
 import { projectTags, listableTag } from "./project-tags.js";
 import { bottomBarTop } from "./popover-position.js";
@@ -180,12 +181,11 @@ export function taskGroupDrag({ state, storage, renderView }) {
     if (drag.active) { e.preventDefault(); paint(); }
   }, true);
   document.addEventListener("pointerup", e => { if (drag?.pointer === e.pointerId) { if (drag.active) paint(); finish(true); } }, true);
-  for (const type of ["pointercancel", "lostpointercapture"]) document.addEventListener(type, e => { if (drag?.pointer === e.pointerId) finish(false); }, true);
+  dragCancels(() => drag?.pointer, () => finish(false));
   document.addEventListener("click", e => {
     if (suppressClick || e.target.closest("[data-group-reorder]")) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
   document.addEventListener("keydown", e => {
-    if (drag && e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); return finish(false); }
     const button = e.target.closest("[data-group-reorder]");
     if (!button || !e.altKey || !["ArrowUp", "ArrowDown"].includes(e.key) || !kind() || state.taskReordering) return;
     e.preventDefault(); e.stopImmediatePropagation();
@@ -193,5 +193,4 @@ export function taskGroupDrag({ state, storage, renderView }) {
     if (up ? at > 0 : at < list.length - 1) move(button.dataset.groupReorder, up ? valueOf(list[at - 1]) : list[at + 2] ? valueOf(list[at + 2]) : null);
     else announce(`This group is already ${up ? "first" : "last"}.`);
   }, true);
-  window.addEventListener("blur", () => finish(false));
 }
