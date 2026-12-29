@@ -43,8 +43,7 @@ export function taskRowEditor(ctx) {
       paintTimer = setTimeout(() => repaint(project, view), 100);
       return;
     }
-    const row = active?.closest("[data-task-order-row], .kanban-card, .agenda-row, .week-board-card");
-    const id = row?.dataset.taskOrderRow || row?.dataset.dragTask || row?.dataset.calendarCard;
+    const id = active?.closest("[data-task-order-row], .kanban-card, .agenda-row, .week-board-card")?.dataset.card;
     const field = active?.dataset.rowField;
     const scroll =
       document.querySelector("#view-content > .tree-wrapper, #view-content > .kanban, #view-content > .calendar-agenda, #view-content > .week-board-scroll") ||
@@ -59,7 +58,7 @@ export function taskRowEditor(ctx) {
     currentScroll.scrollTo(position);
     if (!id) return;
     const current = document.querySelector(
-      `[data-task-order-row="${CSS.escape(id)}"], .kanban-card[data-drag-task="${CSS.escape(id)}"], .calendar-agenda .agenda-row[data-calendar-card="${CSS.escape(id)}"], .week-board-card[data-calendar-card="${CSS.escape(id)}"]`,
+      `:is([data-task-order-row], .kanban-card, .calendar-agenda .agenda-row, .week-board-card)[data-card="${CSS.escape(id)}"]`,
     );
     const next = [...(current?.querySelectorAll(
       field

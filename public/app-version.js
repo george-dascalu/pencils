@@ -1,5 +1,5 @@
 // @ts-check
-export const APP_VERSION = '0.23.98';
+export const APP_VERSION = '0.23.99';
 
 /** @param {(version: string) => void} onVersion */
 export function watchAppVersion(onVersion) {

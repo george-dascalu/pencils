@@ -5,10 +5,15 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Added
-- **F0.23-99** Monokai Pro is a new theme, in light and dark (**Settings → You → Appearance → Theme**). Dark has warm dark greys and a yellow accent. Light has warm pale greys and a brown accent, because the palette's amber is too pale for text. Text, links and buttons keep at least 4.5:1 contrast.
+- **F0.23-100** Monokai Pro is a new theme, in light and dark (**Settings → You → Appearance → Theme**). Dark has warm dark greys and a yellow accent. Light has warm pale greys and a brown accent, because the palette's amber is too pale for text. Text, links and buttons keep at least 4.5:1 contrast.
 
 ### Fixed
-- **F0.23-99** The **New** button keeps the colours of its theme while its menu is open. Before, it took the green of the Pencils theme in Minimal, Paper, Catppuccin and Typewriter.
+- **F0.23-100** The **New** button keeps the colours of its theme while its menu is open. Before, it took the green of the Pencils theme in Minimal, Paper, Catppuccin and Typewriter.
+
+## 0.23.99 — 2026-12-29
+
+### Changed
+- **F0.23-99** For the people and agents who change Pencils: one attribute, `data-card`, names the card on its tile or row in every view (`public/card-root.js`). The card menu and the fields on a row read it, not each view's own attribute. A test checks every view's cards. Nothing changes on the screen.
 
 ## 0.23.98 — 2026-12-29
 

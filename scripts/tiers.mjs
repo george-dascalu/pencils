@@ -460,6 +460,7 @@ export const TIERS = [
     "test/overscroll.test.js", // every scrolling rule stops at its edges (no rubber band)
     "test/has-rules.test.js", // no :has() rule restyles the whole page on each change
     "test/keep-scroll.test.js", // a rebuild keeps its scrollers through one helper
+    "test/card-root.test.js", // every card root carries the one attribute that the card menu reads
     "test/agent-rules.test.js", // AGENTS.md stays short and names every area rule file
     "test/themes.test.js", // theme colour tokens readable
     "test/tiers.test.js", // every test file has one tier
