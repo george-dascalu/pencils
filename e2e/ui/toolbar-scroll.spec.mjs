@@ -44,7 +44,7 @@ onDevices(['desktop','ipad','phone'],()=>{
   });
 });
 // These rows and arrows behave the same on every device.
-test('with reduced motion the arrows show and hide at once',async({page})=>{
+test('with reduced motion the arrows show and hide at once @gate',async({page})=>{
   await page.goto(app.base);
   await page.evaluate(()=>{const row=document.createElement('div');row.id='still-toolbar';row.setAttribute('role','toolbar');Object.assign(row.style,{position:'fixed',left:'20px',top:'160px',width:'240px',height:'var(--control-height)',display:'flex',overflowX:'auto',zIndex:'105'});for(let i=0;i<12;i++){const b=document.createElement('button');b.className='icon-button';b.textContent='x';b.style.flex='0 0 var(--control-height)';row.append(b);}document.body.append(row);});
   const end=page.locator('[data-scroll-toolbar="still-toolbar"] [data-toolbar-scroll=end]');await expect(end).toBeVisible();

@@ -1,4 +1,5 @@
 import {test, expect, useApp, onDevices} from '../fixtures.mjs';
+import {newCard} from '../helpers/new-card.mjs';
 import {chooseCardPane, cardSection, chooseCardSection} from '../helpers/card-panes.mjs';
 import {axeViolations} from '../helpers/documents.mjs';
 const app = useApp(async store => ({project: await store.createProject({title: 'Card note deck'})}));
@@ -117,8 +118,15 @@ test('note attachments use the shared uploader and preview, stay with their note
   expect((await saved(card.id)).notes[0].body).toContain('../attachments/a-');
   expect((await saved(card.id)).body).toBe('');
 });
-test('history records note changes', async ({page}) => {
-  const card = await app.store.createTask(app.project.id, {title: 'Created with notes', notes: [{id: 'n-one', body: 'Draft one'}, {id: 'n-two', body: 'Draft two'}]});
+test('new card browser drafts retain the whole deck and history records note changes', async ({page}) => {
+  await page.goto(`${app.base}/#project/${app.project.id}/list`); await newCard(page); await chooseCardSection(page, 'Notes');
+  for (const text of ['Draft one', 'Draft two']) { await section(page).getByRole('button', {name: 'New note', exact: true}).click(); await rich(page).fill(text); }
+  page.once('dialog', d => d.accept()); await page.locator('.task-dialog [data-action="dialog-close"]').click();
+  await newCard(page); await page.getByRole('button', {name: 'Restore draft', exact: true}).click();
+  await expect(section(page).locator('output')).toHaveText('1 / 2');
+  await page.locator('#task-form [name=title]').fill('Created with notes'); await page.getByRole('button', {name: 'Create card', exact: true}).click();
+  await expect.poll(async () => (await app.store.snapshot(app.project.id)).tasks.find(t => t.title === 'Created with notes')?.notes?.length).toBe(2);
+  const card = (await app.store.snapshot(app.project.id)).tasks.find(t => t.title === 'Created with notes');
   await open(page, card); await section(page).getByRole('button', {name: 'Edit note', exact: true}).click(); await rich(page).fill('Revised draft');
   await expect.poll(async () => (await saved(card.id)).notes[0].body).toBe('Revised draft');
   await chooseCardPane(page, 'history'); await expect(page.locator('.task-history-panel')).toContainText('Note 1');

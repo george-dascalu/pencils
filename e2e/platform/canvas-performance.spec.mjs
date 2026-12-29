@@ -136,3 +136,10 @@ test("animated zoom reuses the overview then preloads cards without rebuilding r
   await expect.poll(() => page.locator('.board-node').evaluateAll((els, ids) => els.some(el => !ids.includes(el.dataset.node)), duringZoom.ids)).toBe(true);
   expect(duringZoom.retained, "Existing card content is not rebuilt when neighbours load").toBe(true);
 });
+
+test("fit shows every object in a lightweight overview with bounded editable detail", async ({ page }) => {
+  await open(page);
+  await page.locator("#zoom-label").dblclick();
+  // The overview swaps detailed cards for a bitmap over a few frames.
+  await expect.poll(() => page.locator(".board-node").count(), { message: "Fit uses lightweight overview with bounded editable detail" }).toBeLessThanOrEqual(80);
+});

@@ -53,6 +53,8 @@ onDevices(["desktop", "ipad", "phone"], () => test("grouped fields share one tex
   for (const view of [`board/${app.board.id}`, "list", "tree", "kanban"]) {
     await page.goto(`${app.base}/#project/${app.project.id}/${view}`);
     await expect(page.locator(".field-box:visible").first()).toBeVisible();
+    // The look written below stays for the next view.
+    await page.evaluate(() => window.PencilsAppearance.write({ look: "default", theme: "light" }));
     await oneTextSize(page.locator(".field-box:visible"), view);
     for (const theme of ["light", "dark"]) {
       await page.evaluate((theme) => window.PencilsAppearance.write({ look: "paper", theme }), theme);

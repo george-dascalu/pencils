@@ -1,7 +1,8 @@
 // Owner request, 31 October 2026: one action, one home. Each of these actions had a second copy:
 // the board's More menu repeated the tool bar, the sidebar had two New project buttons and an
-// organisation settings button beside the Settings button, and Settings → You repeated Search.
-// The organisation's home had its own New project button (0.20.75).
+// organisation settings button beside the Settings button, Settings → You repeated Search, and
+// task views kept a hidden caption. Timeline's Range wore the Weekends icon. The organisation's
+// home had its own New project button (0.20.75).
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { openSettingsPage, openSidebar, reveal } from "../helpers/menu-controls.mjs";
 
@@ -57,4 +58,17 @@ test("Settings → You leaves search to the Search button", async ({ page }) => 
   await expect(page.locator('.project-settings-page .personal-workspace-actions [data-feature="recovery"]')).toBeVisible();
   await expect(page.locator('.project-settings-page [data-feature="global-search"]')).toHaveCount(0);
   await expect(page.locator('.topbar [data-feature="global-search"]')).toHaveCount(1);
+});
+
+test("task views have no hidden caption", async ({ page }) => {
+  await page.goto(`${app.base}/#project/${app.project.id}/list`);
+  await page.locator(".task-row").first().waitFor();
+  await expect(page.locator("#view-toolbar .caption")).toHaveCount(0);
+});
+
+test("Timeline's Range has Agenda's range icon", async ({ page }) => {
+  await page.goto(`${app.base}/#project/${app.project.id}/timeline`);
+  await page.locator("[data-timeline-range]").waitFor();
+  // The calendar (app.js), as on Agenda's range (F0.21-89), not the Weekends calendar.
+  await expect(page.locator("[data-timeline-range] svg path").first()).toHaveAttribute("d", "M4 5h16v16H4zM8 3v4M16 3v4M4 10h16M8 14h2M14 14h2M8 18h2");
 });

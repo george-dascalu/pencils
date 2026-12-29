@@ -3,11 +3,11 @@ import {newCard} from '../helpers/new-card.mjs';
 import {chooseCardPane,cardSection,chooseCardSection} from '../helpers/card-panes.mjs';
 const app=useApp(async store=>{
  const project=await store.createProject({title:'Card board links',key:'BL'}),card=await store.createTask(project.id,{title:'Plan the launch',body:'Keep this description.'});
- const board=await store.createBoard(project.id,{title:'Launch canvas'});
+ const board=await store.createBoard(project.id,{title:'Launch canvas'}),other=await store.createBoard(project.id,{title:'Research canvas'});
  let legacy=await store.createBoard(project.id,{title:'Legacy linked canvas'});
  legacy=await store.updateBoard(project.id,legacy.id,{revision:legacy.revision,settings:{...legacy.settings,linked_tasks:[card.id]}});
  const doc=await store.createDocument(project.id,{title:'Launch brief',body:'Brief'});
- return{project,card,board,legacy,doc};
+ return{project,card,board,other,legacy,doc};
 });
 async function open(page,card){await page.goto(`${app.base}/#project/${app.project.id}/list`);await page.locator(`[data-action="task-open"][data-id="${card.id}"]:visible`).first().click();await expect(page.locator('#task-form')).toBeVisible();await chooseCardSection(page,'Boards');}
 const section=page=>cardSection(page,'Boards');
@@ -55,6 +55,16 @@ test('new cards save linked boards, preserve Document links, and show board name
 test('existing board-to-card links appear once in Boards and do not create a second Canvases section',async({page})=>{
  await open(page,app.card);await expect(section(page)).toContainText('Linked from');await expect(section(page).locator(`[data-board-open="${app.legacy.id}"]`)).toHaveCount(1);
  await expect(page.getByRole('heading',{name:'Canvases',exact:true})).toHaveCount(0);
+});
+test('browser drafts restore every selected board before a new card is created',async({page})=>{
+ await page.goto(`${app.base}/#project/${app.project.id}/list`);await newCard(page);await chooseCardSection(page,'Boards');
+ for(const board of [app.board,app.other]){await section(page).getByRole('button',{name:'Link a board',exact:true}).click();await page.locator(`[data-board-link-add="${board.id}"]`).click();}
+ page.once('dialog',dialog=>dialog.accept());
+ await page.locator('.task-dialog [data-action="dialog-close"]').click();
+ await newCard(page);await page.getByRole('button',{name:'Restore draft',exact:true}).click();
+ await expect(section(page).locator('[data-board-open]')).toHaveCount(2);
+ await page.locator('#task-form [name=title]').fill('Restored board links');await page.getByRole('button',{name:'Create card',exact:true}).click();
+ await expect.poll(async()=>(await app.store.snapshot(app.project.id)).tasks.find(v=>v.title==='Restored board links')?.boards).toEqual([app.board.id,app.other.id]);
 });
 test('an unavailable board keeps an editable link that can be removed without opening it',async({page})=>{
  const board=await app.store.createBoard(app.project.id,{title:'Removed canvas'});

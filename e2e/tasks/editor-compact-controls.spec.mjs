@@ -13,7 +13,8 @@ onDevices(['desktop','phone'],()=>{
   await panel.getByRole('button',{name:'Close frame update'}).click();await expect(panel).toHaveCount(0);
  });
 });
-// The scrollbar code and its styles are the same for each pointer type.
+// The scrollbar code is the same for each pointer type; the phone's card page has its own layout.
+onDevices(['desktop','phone'],()=>{
 test('writing areas hide inactive scrollbars and keep working scrollbars for long content @gate',async({page})=>{
  const task=await seed();await page.goto(`${app.base}/#project/${app.project.id}/list`);await page.locator(`[data-action=task-open][data-id="${task.id}"]:visible`).first().click();
  const editor=page.locator('#task-form .inline-rich');await expect(editor).toHaveAttribute('data-inert-scrollbars','x y');
@@ -26,4 +27,5 @@ test('writing areas hide inactive scrollbars and keep working scrollbars for lon
  const nativeWidth=await page.evaluate(()=>{const probe=document.createElement('div');probe.style.cssText='scrollbar-width:thin;overflow:auto;width:80px;height:40px';probe.textContent='Probe';document.body.append(probe);const width=getComputedStyle(probe).scrollbarWidth;probe.remove();return width;});
  await expect(editor).toHaveCSS('scrollbar-width',nativeWidth);
  expect(await editor.evaluate(el=>{el.scrollTop=80;return el.scrollTop;})).toBeGreaterThan(0);
+});
 });

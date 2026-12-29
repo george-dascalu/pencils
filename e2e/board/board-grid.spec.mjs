@@ -152,6 +152,22 @@ test("a real clipboard paste into a cell wins over the board's object clipboard"
   await expect.poll(async () => (await grid()).cells[3][1].text).toBe("Clipboard B");
 });
 
+test("dragging a column edge resizes only that column without moving the camera", async ({ page }) => {
+  await openGrid(page);
+  const before = await camera(page);
+  const widths = (await grid()).columns;
+  const handle = await page.locator(".grid-track-handle.column").first().boundingBox();
+  await page.mouse.move(handle.x + 4, handle.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + 34, handle.y + 30, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => (await grid()).columns[0]).not.toBe(widths[0]);
+  expect(await camera(page)).toBe(before);
+  const resized = await grid();
+  expect(resized.columns[0]).toBeGreaterThan(widths[0]);
+  for (let i = 1; i < widths.length; i++) expect(Math.abs(resized.columns[i] - widths[i])).toBeLessThan(0.01);
+});
+
 test("the outer edge scales every column; Escape cancels the whole gesture and a committed resize undoes as one action", async ({ page }) => {
   await openGrid(page);
   const resized = (await current()).nodes[0];

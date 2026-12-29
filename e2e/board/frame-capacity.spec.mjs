@@ -3,7 +3,7 @@
 // pans, fits, opens the outline and saves a small move, and records how long each step took.
 // Results are attached to the test report (and written to FRAME_OUTPUT when it is set).
 // FRAME_CASES picks the cases (kind-count: flat, nested, dense or deep); PRODUCTION_ASSETS=1
-// serves the built assets. It measures and asserts nothing, so it is an audit: run it with --project=audit.
+// serves the built assets.
 import fs from "node:fs/promises";
 import os from "node:os";
 import { test } from "../fixtures.mjs";
@@ -44,7 +44,7 @@ function frames(name) {
 }
 
 for (const name of cases) {
-  test(`a board with ${name} frames loads, pans, fits, lists its outline and saves a move`, { tag: "@audit" }, async ({ page }, testInfo) => {
+  test(`a board with ${name} frames loads, pans, fits, lists its outline and saves a move`, async ({ page }, testInfo) => {
     test.setTimeout(120000);
     page.setDefaultTimeout(20000);
     const { store, project } = app;

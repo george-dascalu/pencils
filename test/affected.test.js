@@ -187,10 +187,9 @@ test("IOS=1 turns WebKit on, IOS=0 turns it off, and without it touch code decid
   assert.equal(webkitOn({ touch: true }, { IOS: "0" }), false);
 });
 
-// A WebKit-only run may hold no phone or iPad test, and a changed spec may hold only audits.
-test("a run passes when its specs hold no test for its projects", () => {
+test("a WebKit-only run passes when its specs hold no phone or iPad test", () => {
   assert.deepEqual(playwrightArgs({ projects: ["ios"], files: ["e2e/lists/a.spec.mjs"] }), ["playwright", "test", "--max-failures=1", "--pass-with-no-tests", "--project=ios", "e2e/lists/a.spec.mjs"]);
-  assert.deepEqual(playwrightArgs({ projects: ["chromium", "ios"], files: ["e2e/board/frame-capacity.spec.mjs"] }), ["playwright", "test", "--max-failures=1", "--pass-with-no-tests", "--project=chromium", "--project=ios", "e2e/board/frame-capacity.spec.mjs"]);
+  assert.deepEqual(playwrightArgs({ projects: ["chromium", "ios"], files: ["e2e/ui"] }), ["playwright", "test", "--max-failures=1", "--project=chromium", "--project=ios", "e2e/ui"]);
 });
 
 test("a changed spec outside the critical tier still runs in WebKit, once in each engine", () => {
