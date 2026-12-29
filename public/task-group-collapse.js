@@ -12,6 +12,10 @@ export function listGroupToggle({ state, storage, esc, icon }, field, value, nam
   return `<button type="button" id="${esc(id)}" class="icon-button list-group-toggle" data-list-group-toggle data-group-name="${esc(name)}" aria-expanded="${expanded}" aria-label="${esc(label(name, expanded))}" title="${esc(label(name, expanded))}">${icon('chevron')}</button>`;
 }
 
+// The group's section carries the state for the stylesheet. A `:has()` on the button, with "any
+// child" as its target, made the browser restyle the whole page on each change on iPad and phone.
+export const listGroupState = ({ state, storage }, field, value) => collapsedGroups(storage, state.project.id, field).has(value) ? 'data-collapsed' : '';
+
 export function installListGroupCollapse({ state, storage }) {
   document.addEventListener('click', event => {
     const button = event.target.closest('[data-list-group-toggle]');
@@ -22,6 +26,7 @@ export function installListGroupCollapse({ state, storage }) {
     const expanded = button.getAttribute('aria-expanded') === 'false';
     if (expanded) collapsed.delete(value); else collapsed.add(value);
     storage.set(key(state.project.id, field), [...collapsed]);
+    section.toggleAttribute('data-collapsed', !expanded);
     button.setAttribute('aria-expanded', String(expanded));
     button.setAttribute('aria-label', label(button.dataset.groupName, expanded));
     button.title = label(button.dataset.groupName, expanded);

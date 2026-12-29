@@ -37,8 +37,11 @@ function installRepeat(form) {
     unit.setAttribute('aria-label', reason ? `Repeat. ${reason}` : 'Repeat');
     row.title = unit.title = reason || 'Make the next card when this one is done';
   };
-  form.addEventListener('input', sync, true);
-  form.addEventListener('change', sync, true);
+  // Only the dates and the row's own controls change it: on every keystroke in the editor it made
+  // typing a long description slow.
+  const own = event => { if (event.target.closest?.('[data-date-range], [data-task-repeat]')) sync(); };
+  form.addEventListener('input', own, true);
+  form.addEventListener('change', own, true);
   sync();
 }
 // The rule beside a card's date, on every card and row that shows one.
