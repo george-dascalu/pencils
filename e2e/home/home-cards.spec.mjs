@@ -7,7 +7,10 @@ const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Home cards", key: "HC" });
   for (const [title, offset, status] of [["Third", 3, "todo"], ["First", 0, "todo"], ["Finished", 1, "done"], ["Second a", 2, "todo"], ["Second b", 2, "backlog"]])
     await store.createTask(project.id, { title, due: day(offset), status });
-  return { project };
+  const counted = await store.createProject({ title: "Home counts", key: "HN" });
+  for (const [title, assignee, offset, status] of [["Mine soon", "George", 2, "todo"], ["Mine done", "George", 2, "done"], ["Mine late", "George", -3, "todo"], ["Theirs soon", "Alex", 2, "todo"], ["Nobody", "", null, "backlog"]])
+    await store.createTask(counted.id, { title, assignee, status, ...(offset === null ? {} : { due: day(offset) }) });
+  return { project, counted };
 });
 const panel = (page, type) => page.locator(`.home-panel[data-type="${type}"]`);
 async function setPanels(page, panels) {
@@ -24,3 +27,19 @@ test("a Card list by due date shows the earliest card first and no done card", a
   await expect(panel(page, "tasks").locator(".home-task-title")).toHaveText(["First", "Second a", "Second b", "Third"]);
   await expect(panel(page, "tasks").locator(".home-count")).toHaveText("4 cards · Home cards");
 });
+
+// Done cards count for "Assigned to me". List has no filter for "today", so that count opens all cards.
+for (const [name, settings, count, rows] of [
+  ["Assigned to me", { assignee: "me" }, 3, 3],
+  ["my cards due in 7 days", { assignee: "me", due: "next7" }, 1, 1],
+  ["overdue", { due: "overdue" }, 1, 1],
+  ["no due date in one status", { due: "none", status: "backlog" }, 1, 1],
+  ["due today", { due: "today" }, 0, 5],
+])
+  test(`the count of "${name}" opens List with the matching cards`, async ({ page }) => {
+    await setPanels(page, [at("s", "stat", 0, { project: app.counted.id, ...settings })]);
+    await expect(panel(page, "stat").locator("strong")).toHaveText(String(count));
+    await panel(page, "stat").locator(".home-stat").click();
+    await expect(page).toHaveURL(/\/list$/);
+    await expect(page.locator(".task-row")).toHaveCount(rows);
+  });

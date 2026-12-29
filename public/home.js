@@ -6,6 +6,7 @@ import { priorityLabel } from "./task-priority.js";
 import { formatDay } from "./format-date.js";
 import { fieldOn } from "./card-fields.js";
 import { localDate } from "./task-visibility.js";
+import { assigneeFilterValue } from "./project-filters.js";
 
 // The personal Home (owner request T22, 31 October 2026): each person's own page of panels on a
 // 12-column grid (40px rows), kept on the server (server/home.js). Edit layout drags and resizes
@@ -33,7 +34,7 @@ const DUE = [["", "Any time"], ["overdue", "Overdue"], ["today", "Due today"], [
 const BY = [["status", "Status"], ["priority", "Priority"], ["assignee", "Assignee"]];
 
 export function installHome(ctx) {
-  const { state, api, esc, icon, toast, bookmarks, commands, markdown, welcomePage, renderApp, viewLabel } = ctx;
+  const { state, api, esc, icon, toast, bookmarks, commands, markdown, welcomePage, renderApp, viewLabel, openProject, openView } = ctx;
   let panels = null, loading = null, saving = Promise.resolve(), snapshots = new Map(), visitsCache = new Map(), lastVisit = "", onHome = false, saveMessage = "", saveSequence = 0;
   const panelsUI = anchoredPanel(ctx);
   const me = () => state.session?.user?.name || state.session?.user?.username || "";
@@ -140,6 +141,26 @@ export function installHome(ctx) {
       && (!s.due || (s.due === "none" ? !t.due : s.due === "today" ? t.due === today : s.due === "next7" ? t.due && t.due >= today && t.due <= next7 : s.due === "overdue" ? t.due && t.due < today && !done.has(t.status) : true)));
     return dated ? list.sort((a, b) => String(a.due).localeCompare(String(b.due))) : list;
   }
+  // The List filters that give a Stat's cards, or null when List has no filter for them.
+  function listFilters(s, snap) {
+    const done = config(snap).done || ["done"];
+    if (s.due === "today" || (s.due === "next7" && done.includes(s.status))) return null;
+    return {
+      status: s.status || "all",
+      type: s.type || "all",
+      extraFilters: {
+        ...(s.assignee && { assignee: assigneeFilterValue(s.assignee === "me" ? me() : s.assignee) }),
+        ...(s.due && { due: s.due === "next7" ? "week" : s.due }),
+      },
+    };
+  }
+  async function openCount(panelId, projectId) {
+    const settings = panels.find((p) => p.id === panelId).settings;
+    const filters = listFilters(settings, await snapshot(projectId));
+    if (!(await openProject(projectId)) || !openView("list") || !filters) return;
+    Object.assign(state, filters);
+    renderApp();
+  }
   async function bodyLater(p) {
     const s = p.settings;
     if (p.type === "bookmarks") {
@@ -161,7 +182,7 @@ export function installHome(ctx) {
     }
     if (p.type === "stat") {
       const count = matching(snap, s).length, over = s.threshold != null && s.threshold > 0 && count >= s.threshold;
-      return `<button type="button" class="home-stat${over ? " over" : ""}" data-feature="search-open" data-kind="view" data-id="list" data-project="${esc(project.id)}" title="Open the list"><strong>${count}</strong><span>${esc(project.title)}</span></button>`;
+      return `<button type="button" class="home-stat${over ? " over" : ""}" data-home-stat="${esc(p.id)}" data-project="${esc(project.id)}" title="Open the list"><strong>${count}</strong><span>${esc(project.title)}</span></button>`;
     }
     if (p.type === "breakdown") {
       const by = s.by || "status", counts = new Map();
@@ -362,6 +383,8 @@ export function installHome(ctx) {
     }
     const added = event.target.closest("[data-home-add]");
     if (added && panels) return add(added.dataset.homeAdd);
+    const stat = event.target.closest("[data-home-stat]");
+    if (stat && panels) return void openCount(stat.dataset.homeStat, stat.dataset.project).catch((error) => toast(error.message, true));
     const action = event.target.closest("[data-home-panel-action]");
     if (!action || !panels) return;
     const { homePanelAction: kind, panel: id } = action.dataset;
