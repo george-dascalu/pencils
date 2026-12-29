@@ -43,6 +43,7 @@ import { groupPreference, saveGroupPreference, orderGroups, naturalGroups, group
 import { taskRowEditor } from "./task-row-editor.js";
 import { recoveryUI } from "./recovery-ui.js";
 import { clearDebugLog } from "./debug-log.js";
+import { forgetOfflineCopies } from "./offline-copy.js";
 import { fieldOn, viewOn, cardsOn } from "./card-fields.js";
 import { installCardMenu, cardCopy } from "./card-menu.js";
 
@@ -537,6 +538,7 @@ export function installFeatures(ctx) {
   async function session() {
     state.session = await api("/session");
     if (state.session.required && !state.session.user) {
+      forgetOfflineCopies();
       $("#app").innerHTML =
         `<main class="login"><img src="/icon.svg" alt="Pencils"><h1>Welcome to Pencils</h1><form id="login-form">${field("username", "Username", "", "text", 'autocomplete="username" required')}${field("password", "Password", "", "password", 'autocomplete="current-password" required')}<p id="login-error" role="alert"></p><button type="submit" class="button primary">Sign in</button></form><p>Ask your workspace administrator for access.</p></main>`;
       return false;
@@ -650,6 +652,17 @@ export function installFeatures(ctx) {
       }
       // A short wait gathers a burst of changes into one redraw (F0.22-41; it was 700 ms).
     }, wait);
+  }
+  // The page was an offline copy: the person's own lists come from the server again, then the page.
+  function backOnline() {
+    const lists = [ctx.bookmarks.load(), bottomBar.load(), searchItems.load(), hotkeys.load().catch(() => {}), home.reload()];
+    void Promise.all(lists).then(() => {
+      if (state.offlineCopy) return; // the connection went again
+      state.listsFromCopy = false;
+      // Another check can have redrawn the page before Home's panels came: this one always redraws.
+      state.snapshotVersion = null;
+      scheduleRefresh();
+    });
   }
   let searchViewport;
   // Search is for typing, so its field takes focus at once, on touch screens too: opened within the
@@ -1089,6 +1102,7 @@ export function installFeatures(ctx) {
       await api("/session", { method: "DELETE", body: {} });
       // The next person in this tab doesn't see what failed for this one (Settings → Debug).
       clearDebugLog();
+      await forgetOfflineCopies();
       events?.close();
       location.reload();
     }
@@ -1210,6 +1224,7 @@ export function installFeatures(ctx) {
   return {
     bottomBar,
     refreshBlocked,
+    backOnline,
     viewReady: () => state.view === "documents" ? documentFeature.ready()
       : ["board", "drawing"].includes(state.view) ? (state.boardGallery || !state.boards.find(b => b.id === state.selectedBoard)?.summary) && canvasFeature.ready() && drawingFeature.ready() : true,
     prepareView: () => state.view === "documents" ? documentFeature.load()

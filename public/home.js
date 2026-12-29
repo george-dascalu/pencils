@@ -49,6 +49,14 @@ export function installHome(ctx) {
     if (!loading) loading = api("/home").then((data) => (panels = data.panels)).catch((error) => { loading = null; throw error; });
     return loading;
   }
+  // Everything on Home again from the server, after an offline copy.
+  async function reload() {
+    visitsCache = new Map();
+    snapshots = new Map();
+    if (!loading) return;
+    loading = null;
+    await load().catch(() => {});
+  }
   function saveStatus(message) {
     saveMessage = message;
     const status = document.querySelector("#home-save");
@@ -385,5 +393,5 @@ export function installHome(ctx) {
     if (["board", "drawing"].includes(state.view) && state.selectedBoard) return visit("board", p.id, state.selectedBoard);
     if (VIEWS.includes(state.view)) visit("view", p.id, state.view);
   }
-  return { html, mount, visit, visitCurrent };
+  return { html, mount, reload, visit, visitCurrent };
 }

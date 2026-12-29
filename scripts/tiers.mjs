@@ -106,6 +106,7 @@ export const TIERS = [
     "e2e/board/canvas-controls.spec.mjs", // pan, zoom, select, duplicate on board
     "e2e/board/drag-feedback.spec.mjs", // drag notes onto board, reorder Kanban cards
     "e2e/board/drawing-view.spec.mjs", // draw on board, offline drawing
+    "e2e/navigation/offline-copy.spec.mjs", // open without a connection; copies go at sign-out (access)
     "e2e/board/in-place-editing.spec.mjs", // edit sticky/task/frame title in place
     "e2e/board/inline-autosave.spec.mjs", // edit text on board card/note
     "e2e/documents/comment-panels-markdown.spec.mjs", // write card descriptions and comments
@@ -224,7 +225,7 @@ export const TIERS = [
     "test/document-sheet-model.test.js", // sheet and CSV model validation
     "test/document-table-format.test.js", // table Markdown serialisation
     "test/document-table-model.test.js", // table row/column edits
-    "test/drawing-worker.test.js", // offline drawing page has every module it needs
+    "test/drawing-worker.test.js", // which requests the offline worker answers, and the drawing page's modules
     "test/folder-order.test.js", // folder and item ordering
     "test/frame-model.test.js", // frame selection and nesting
     "test/hierarchy.test.js", // card types and subtask validation

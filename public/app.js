@@ -24,7 +24,8 @@ import { confirmAction } from "./confirm-popover.js";
 import { priorityOptions as priorities, priorityLabels, priorityLabel, defaultPriority } from "./task-priority.js";
 import { browserNavigation } from "./navigation.js";
 import { installEdgeSwipeGuard, installPageZoomGuard, installAxisLockedScroll } from "./scroll-gestures.js";
-import { saveState, saveIssue } from "./save-state.js";
+import { saveState, saveIssue, copyLabel } from "./save-state.js";
+import { forgetOfflineCopies, keepOfflineCopy } from "./offline-copy.js";
 import { appStatus } from "./app-status.js";
 import {sourceLabel, sourceReadOnly} from "./source-model.js";
 import { pageOf, treePage } from "./task-visibility.js";
@@ -371,6 +372,10 @@ const state = {
   history: [],
   future: [],
   online: true,
+  // When the copy on the page was made (drawing-worker.js), or null for the server's own answers.
+  offlineCopy: null,
+  // The person's own lists (Home, bar, Search, hotkeys) can still be from a copy (backOnline in features.js).
+  listsFromCopy: false,
   loading: false,
   dirty: false,
   dialog: null,
@@ -460,6 +465,9 @@ document.addEventListener("keydown", (event) => {
 // Writes on their way (presence beats aside): a reload would cancel them.
 let writing = 0;
 async function api(url, options = {}) {
+  // These saves send a whole list with no revision: one made from a copy would undo newer changes.
+  if (state.listsFromCopy && options.method === "PATCH" && /^\/(home|bar|search-items|hotkeys)$/.test(url))
+    throw new Error("This page is an offline copy. Make this change when the server is back.");
   if ((options.method || "GET") === "GET" || url.endsWith("/presence")) return request(url, options);
   writing++;
   try {
@@ -469,7 +477,7 @@ async function api(url, options = {}) {
   }
 }
 async function request(url, options) {
-  let response;
+  let response, copy;
   const method = options.method || "GET";
   if (method === "GET" && /^\/projects\/[\w-]+(?:\/delta\?since=\d+)?$/.test(url)) {
     const active = ["board", "drawing"].includes(state.view) && url.split("/")[2].split("?")[0] === state.project?.id ? state.selectedBoard : "";
@@ -491,6 +499,9 @@ async function request(url, options) {
         options.body === undefined ? undefined : JSON.stringify(options.body),
       signal: AbortSignal.timeout(url.includes("/miro") ? 300000 : url.includes("/sources") ? 120000 : 15000),
     });
+    copy = response.headers.get("X-Pencils-Copy");
+    // A check for changes (`live`) must not replace the page with something older.
+    if (copy && options.live) throw new Error("No answer from the server.");
   } catch {
     state.online = false;
     recordFailure({ kind: "request", method, url: `/api${url.split("?")[0]}`, status: 0, message: "No answer from the server." });
@@ -498,7 +509,19 @@ async function request(url, options) {
       "Cannot reach the local server. Keep it running and stay connected to its network.",
     );
   }
-  state.online = true;
+  state.online = !copy;
+  if (copy) {
+    state.listsFromCopy = true;
+    // The time of the project or list opened last; before that, of any copy.
+    if (!state.offlineCopy || url.startsWith("/projects")) state.offlineCopy = copy;
+    updateSaveState();
+  } else if (state.offlineCopy) {
+    state.offlineCopy = null;
+    // The copy's version may be from before a restart of the server, so changes since it prove nothing.
+    state.snapshotVersion = null;
+    updateSaveState();
+    features.backOnline();
+  }
   const data = await response.json();
   if (!response.ok) {
     recordFailure({ kind: "request", method, url: `/api${url.split("?")[0]}`, status: response.status, message: data.error });
@@ -508,6 +531,10 @@ async function request(url, options) {
   }
   return data;
 }
+// The first live answer ends the offline copy: ask at once instead of at the next check.
+window.addEventListener("online", () => {
+  if (state.offlineCopy) request("/session", { live: true }).catch(() => {});
+});
 function route(kind = "", id = "") {
   return `/projects/${state.project.id}${kind ? `/${kind}` : ""}${id ? `/${id}` : ""}`;
 }
@@ -571,10 +598,10 @@ function organisationProjects(id = state.organisation?.id) {
       project.organisation === id && (!project.archived || state.showArchived),
   );
 }
-async function fetchWorkspace() {
+async function fetchWorkspace(options) {
   const [projects, organisations] = await Promise.all([
-    api("/projects"),
-    api("/organisations"),
+    api("/projects", options),
+    api("/organisations", options),
   ]);
   return {
     version: projects.version,
@@ -717,7 +744,7 @@ async function refresh(render = true, shouldApply = () => true, { quiet = false 
   const projectId = state.project?.id, openBoard = state.selectedBoard;
   try {
   let snapshot=null,workspace=null;
-  if(projectId && Number.isInteger(state.snapshotVersion)){
+  if(projectId && Number.isInteger(state.snapshotVersion) && !state.offlineCopy){
     const delta=await api(`/projects/${projectId}/delta?since=${state.snapshotVersion}`);
     if(quiet && !delta.full && state.project?.id === projectId && !deltaChangesState(delta.records)){
       state.snapshotVersion=Math.max(state.snapshotVersion,delta.version);
@@ -727,7 +754,7 @@ async function refresh(render = true, shouldApply = () => true, { quiet = false 
     }
     if(!delta.full){snapshot={version:delta.version,project:state.project,tasks:[...state.tasks],boards:[...state.boards],documents:[...(state.documents || [])],warnings:state.warnings,taskAvailability:state.taskAvailability,progress:state.progress};for(const record of delta.records){if(record.kind==="project")snapshot.project=record.value;else{const list=snapshot[record.kind],index=list.findIndex(v=>v.id===record.value.id);if(index<0)list.push(record.value);else list[index]=record.value;}}}
   }
-  if(!snapshot){workspace=await fetchWorkspace();snapshot=projectId?await api(`/projects/${projectId}`):null;}
+  if(!snapshot){workspace=await fetchWorkspace({live:true});snapshot=projectId?await api(`/projects/${projectId}`,{live:true}):null;}
   // A user may start editing or placing an object while these requests are in flight.
   if (!shouldApply() || state.project?.id !== projectId) return;
   // The answer holds only the board open when it was asked for in full: one opened meanwhile would
@@ -741,6 +768,7 @@ async function refresh(render = true, shouldApply = () => true, { quiet = false 
   if (render) renderApp();
   }catch(error){
     if([401,403].includes(error.status)){
+      await forgetOfflineCopies();
       closeDialog(true);clearProject();state.projects=state.projects.filter(p=>p.id!==projectId);
       if(error.status===401)await features.session();else await boot();
       toast("Project access is no longer available. Sign in with an authorised account or ask the workspace administrator.",true);
@@ -942,7 +970,7 @@ function renderAppNow() {
     </aside>
     <main class="main">
       <header class="topbar"><div class="breadcrumb"><button class="icon-button mobile-menu" data-action="menu" aria-label="Toggle sidebar" aria-controls="workspace-sidebar" aria-expanded="${state.menu}">${icon("menu")}</button>${(p ? state.view === "settings" : state.directoryPage === "settings") ? `<button type="button" class="icon-button settings-back" data-action="settings-close" aria-label="${p ? "Back to project" : "Back"}" title="${p ? "Back to project" : "Back"}">${icon("arrow-left")}</button>` : ""}<strong ${p ? 'role="heading" aria-level="1"' : ""}>${esc(p?.title || (state.helpArticle ? "Help" : state.directoryPage ? label(state.directoryPage) : "Home"))}</strong></div>${p || (!state.helpArticle && !state.directoryPage && homeProject()) ? projectNavigationHTML() : ""}<div class="top-actions">${p ? newMenuHTML("icon") : ""}<div class="save-state" id="save-state">${appStatusHTML()}</div></div></header>
-      ${!state.online ? '<div class="connection-banner">Local server unavailable. Reconnect to its network to save changes.</div>' : ""}
+      ${!state.online ? `<div class="connection-banner">${state.offlineCopy ? `${esc(copyLabel(state.offlineCopy))}. Reconnect to save changes.` : "Local server unavailable. Reconnect to its network to save changes."}</div>` : ""}
       ${state.helpArticle ? help.helpPageHTML(state.helpArticle, { esc, icon }) : state.directoryPage === "settings" ? '<div id="view-toolbar"></div><section id="view-content" class="content"></section>' : p ? projectPage() : features.homeHTML()}
     </main></div>`;
   // Redrawing the same task view patches the page (F0.22-41); the view fills its own parts after.
@@ -3120,7 +3148,7 @@ setInterval(async () => {
   try {
     const navigation = state.navigation,
       wasOnline = state.online,
-      data = await fetchWorkspace();
+      data = await fetchWorkspace({ live: true });
     // Something may have started while the lists loaded; a document being worked in also waits.
     if (navigation !== state.navigation || features.refreshBlocked() || document.activeElement?.closest(".documents-workspace"))
       return;
@@ -3136,7 +3164,7 @@ setInterval(async () => {
     }
     if (state.project) {
       const activeId = state.project.id,
-        snapshot = await api(`/projects/${activeId}`);
+        snapshot = await api(`/projects/${activeId}`, { live: true });
       if (
         navigation !== state.navigation ||
         state.loading ||
@@ -3212,6 +3240,7 @@ async function boot() {
       renderApp();
     }
     navigation.start();
+    keepOfflineCopy();
     // A card's own window opens on Overview with the card over it (F0.23-60).
     if (solo?.card) {
       if (state.project && task(solo.card)) taskDialog(solo.card);

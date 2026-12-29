@@ -2,7 +2,7 @@ import { saveIssue } from "./save-state.js";
 import { positionPopover } from "./popover-position.js";
 
 export function appStatus({ state, sync, version, icon, esc }) {
-  const getIssue = () => saveIssue([...sync.entries.values()], { storageError: sync.storageError, online: state.online });
+  const getIssue = () => saveIssue([...sync.entries.values()], { storageError: sync.storageError, online: state.online, copy: state.offlineCopy });
   const panel = () => document.querySelector("#save-warning-details");
   const trigger = () => document.querySelector("#save-warning-toggle");
   let closeTimer, pinned = false;

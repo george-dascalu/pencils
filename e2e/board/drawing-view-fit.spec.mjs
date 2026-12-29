@@ -5,6 +5,7 @@ import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { clickControl } from "../helpers/menu-controls.mjs";
 import { makeStroke } from "../../public/pen-model.js";
 
+test.use({ serviceWorkers: "allow" });
 const app = useApp();
 const gate = { tag: "@gate" };
 
