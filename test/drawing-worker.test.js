@@ -19,11 +19,37 @@ test("the offline drawing worker caches every module the offline page imports", 
   assert.deepEqual([...seen].filter((file) => !cached.has(file)), []);
 });
 
-// The worker is a classic script, so it runs here in a context of its own.
+// The worker is a classic script, so it runs here in a context of its own, with a small Cache Storage.
+function startWorker({ userAgent = "Firefox", stored = {}, fetch = async () => { throw new TypeError("Failed to fetch"); } } = {}) {
+  const origin = "https://pencils.test", api = new Map(Object.entries(stored));
+  const at = (request) => new URL(request.url || request, origin).pathname;
+  const cache = {
+    match: async (request) => api.get(at(request))?.clone(),
+    keys: async () => [...api.keys()].map((key) => ({ url: origin + key })),
+    put: async (request, response) => void api.set(at(request), response),
+    delete: async (request) => api.delete(at(request)),
+    addAll: async () => {},
+  };
+  const caches = { open: async () => cache, match: async (request) => cache.match(request), keys: async () => [], delete: async () => api.clear() };
+  const context = vm.createContext({ URL, Response, Date, Promise, setTimeout, clearTimeout, fetch, caches, navigator: { userAgent }, self: { addEventListener() {}, location: { origin } } });
+  vm.runInContext(fs.readFileSync(path.resolve("public/drawing-worker.js"), "utf8"), context);
+  return { context, api, origin };
+}
+const copyFrom = (days) => new Response("{}", { headers: { "X-Pencils-Copy": new Date(Date.now() - days * 864e5).toISOString() } });
+
+test("a starting worker deletes the copies older than seven days", async () => {
+  const { api } = startWorker({ stored: { "/api/projects/p-old": copyFrom(7.1), "/api/projects/p-new": copyFrom(6.9) } });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual([...api.keys()], ["/api/projects/p-new"]);
+});
+
+test("in the desktop app the worker answers only the drawing page's files", () => {
+  const { context, origin } = startWorker({ userAgent: "Chrome/140 Electron/38 PencilsItemWindows/1" });
+  assert.deepEqual(["/", "/api/projects", "/drawing-offline.html"].map((address) => context.treatment("GET", origin + address)), ["", "", "drawing"]);
+});
+
 test("the worker keeps app files and the answers a start needs, and leaves every other request alone", () => {
-  const origin = "https://pencils.test";
-  const worker = vm.createContext({ URL, self: { addEventListener() {}, location: { origin } } });
-  vm.runInContext(fs.readFileSync(path.resolve("public/drawing-worker.js"), "utf8"), worker);
+  const { context: worker, origin } = startWorker();
   const treatment = (address, method = "GET") => worker.treatment(method, new URL(address, origin).href);
   for (const address of ["/drawing-offline.html", "/uuid.js", "/icon.svg"]) assert.equal(treatment(address), "drawing", address);
   for (const address of ["/", "/?window=card", "/app.js", "/assets/app-ABCDEFGH.js", "/fonts/a.woff2"]) assert.equal(treatment(address), "app", address);

@@ -33,7 +33,7 @@ export function saveIssue(entries = [], { storageError = false, online = true, c
     action: "Open Recovery & backups, compare the conflicting values and choose which to keep.",
   };
   const failed = entries.find(e => e.error);
-  if (!online) return {
+  if (!online || copy) return {
     title: copy ? copyLabel(copy) : "Server unavailable",
     cause: entries.length ? "The server could not be reached. Unsaved changes are kept in this browser." : "The server could not be reached.",
     action: "Check that Pencils is running and this device is connected to its network. Pending saves retry when the connection returns.",

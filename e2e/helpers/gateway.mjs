@@ -1,31 +1,44 @@
-import net from "node:net";
+import http from "node:http";
 
 // A proxy in front of the server, so the test can take the origin away during the offline
 // phase. (WebKit's setOffline(true) rejects even service-worker responses:
-// microsoft/playwright#42775.)
+// microsoft/playwright#42775.) `rule` changes single answers, a service worker's requests too, which
+// page.route does not see: given a method and a path it returns "refuse", "hang", a status, or an
+// object for a JSON answer. `asked` lists the requests.
 export async function startGateway(base) {
   const upstreamPort = Number(new URL(base).port);
-  const connections = new Set();
-  const gateway = net.createServer((socket) => {
-    const upstream = net.connect(upstreamPort, "127.0.0.1");
-    for (const connection of [socket, upstream]) {
-      connections.add(connection);
-      connection.on("close", () => connections.delete(connection));
-      connection.on("error", () => {
-        socket.destroy();
-        upstream.destroy();
-      });
+  const gateway = http.createServer((req, res) => {
+    handle.asked.push(`${req.method} ${req.url}`);
+    const rule = handle.rule?.(req.method, req.url);
+    if (rule === "hang") return;
+    if (rule === "refuse") return req.socket.destroy();
+    if (rule) {
+      const status = typeof rule === "number" ? rule : 200;
+      res.writeHead(status, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify(status === 200 ? rule : { error: `Test ${status}` }));
     }
-    socket.pipe(upstream).pipe(socket);
+    const upstream = http.request({ host: "127.0.0.1", port: upstreamPort, method: req.method, path: req.url, headers: req.headers }, (answer) => {
+      res.writeHead(answer.statusCode, answer.rawHeaders);
+      answer.on("error", () => res.destroy());
+      answer.pipe(res);
+    });
+    upstream.on("error", () => res.destroy());
+    res.on("close", () => upstream.destroy());
+    req.pipe(upstream);
   });
-  await new Promise((resolve) => gateway.listen(0, "127.0.0.1", resolve));
-  const port = gateway.address().port;
-  return {
+  const listen = (port) => new Promise((resolve) => gateway.listen(port, "127.0.0.1", resolve));
+  await listen(0);
+  const { port } = gateway.address();
+  const handle = {
     base: `http://127.0.0.1:${port}`,
+    rule: null,
+    asked: [],
     async stop() {
-      for (const socket of connections) socket.destroy();
-      if (gateway.listening) await new Promise((resolve) => gateway.close(resolve));
+      const closed = gateway.listening && new Promise((resolve) => gateway.close(resolve));
+      gateway.closeAllConnections();
+      await closed;
     },
-    restart: () => new Promise((resolve) => gateway.listen(port, "127.0.0.1", resolve)),
+    restart: () => listen(port),
   };
+  return handle;
 }

@@ -43,7 +43,7 @@ import { groupPreference, saveGroupPreference, orderGroups, naturalGroups, group
 import { taskRowEditor } from "./task-row-editor.js";
 import { recoveryUI } from "./recovery-ui.js";
 import { clearDebugLog } from "./debug-log.js";
-import { forgetOfflineCopies } from "./offline-copy.js";
+import { forgetOfflineCopies, offlineCopy } from "./offline-copy.js";
 import { fieldOn, viewOn, cardsOn } from "./card-fields.js";
 import { installCardMenu, cardCopy } from "./card-menu.js";
 
@@ -539,6 +539,7 @@ export function installFeatures(ctx) {
     state.session = await api("/session");
     if (state.session.required && !state.session.user) {
       forgetOfflineCopies();
+      offlineCopy.clear();
       $("#app").innerHTML =
         `<main class="login"><img src="/icon.svg" alt="Pencils"><h1>Welcome to Pencils</h1><form id="login-form">${field("username", "Username", "", "text", 'autocomplete="username" required')}${field("password", "Password", "", "password", 'autocomplete="current-password" required')}<p id="login-error" role="alert"></p><button type="submit" class="button primary">Sign in</button></form><p>Ask your workspace administrator for access.</p></main>`;
       return false;
@@ -630,7 +631,7 @@ export function installFeatures(ctx) {
       refreshTimer = null;
       // A save response may already have applied the event's version while
       // this timer waited. Do not replace focused controls with identical DOM.
-      if (lastVersion === state.snapshotVersion) return;
+      if (lastVersion === state.snapshotVersion || offlineCopy.active) return;
       // While something holds redraws back, look again less often.
       if (refreshing || refreshBlocked()) {
         scheduleRefresh(700, true);
@@ -653,17 +654,47 @@ export function installFeatures(ctx) {
       // A short wait gathers a burst of changes into one redraw (F0.22-41; it was 700 ms).
     }, wait);
   }
-  // The page was an offline copy: the person's own lists come from the server again, then the page.
-  function backOnline() {
-    const lists = [ctx.bookmarks.load(), bottomBar.load(), searchItems.load(), hotkeys.load().catch(() => {}), home.reload()];
-    void Promise.all(lists).then(() => {
-      if (state.offlineCopy) return; // the connection went again
-      state.listsFromCopy = false;
-      // Another check can have redrawn the page before Home's panels came: this one always redraws.
-      state.snapshotVersion = null;
-      scheduleRefresh();
-    });
+  // Replaces a page that shows copies with the server's data: every list and the page, or it stays a
+  // read-only copy and tries again. Nothing else ends that state.
+  let leaving = false, leaveTimer = null;
+  function leaveCopy(wait = 5000) {
+    if (leaveTimer && wait) return;
+    clearTimeout(leaveTimer);
+    leaveTimer = setTimeout(async () => {
+      leaveTimer = null;
+      try {
+        if (!leaving && !refreshing && offlineCopy.active && !refreshBlocked()) await replaceCopy();
+      } catch { /* The server is still away: the next try follows. */ }
+      if (offlineCopy.active) leaveCopy();
+    }, wait);
   }
+  async function replaceCopy() {
+    leaving = true;
+    const live = { live: true }, answers = offlineCopy.answers;
+    try {
+      const { user } = await api("/session", live);
+      // The session ended, or another person signed in here: start again.
+      if (user?.username !== state.session.user?.username) return location.reload();
+      const lists = await Promise.all([ctx.bookmarks.load(live), bottomBar.load(live), searchItems.load(live), hotkeys.load(live), home.reload(live)]);
+      if (!lists.every(Boolean) || !(await refresh(false, () => !refreshBlocked()))) return;
+      // A copy that came meanwhile is on the page too.
+      if (answers !== offlineCopy.answers) return;
+      offlineCopy.clear();
+      plan.forgetOverview();
+      renderApp();
+      ctx.updateSaveState();
+      scheduleRefresh();
+    } catch (error) {
+      if (error.status !== 404 || !state.project) throw error;
+      // The open project was deleted meanwhile: the next try replaces the rest.
+      clearProject();
+      renderApp();
+      toast("This project is no longer available.", true);
+    } finally {
+      leaving = false;
+    }
+  }
+  window.addEventListener("online", () => { if (offlineCopy.active) leaveCopy(0); });
   let searchViewport;
   // Search is for typing, so its field takes focus at once, on touch screens too: opened within the
   // tap, so phones show the keyboard. Phones get a compact sheet with the field at the bottom.
@@ -1099,10 +1130,11 @@ export function installFeatures(ctx) {
         form.elements[`org:${o.id}`].value = account.organisations[o.id] || "";
     }
     if (action === "logout") {
+      // First: without a connection the request below fails, and the copies must still go.
+      await forgetOfflineCopies();
       await api("/session", { method: "DELETE", body: {} });
       // The next person in this tab doesn't see what failed for this one (Settings → Debug).
       clearDebugLog();
-      await forgetOfflineCopies();
       events?.close();
       location.reload();
     }
@@ -1224,7 +1256,7 @@ export function installFeatures(ctx) {
   return {
     bottomBar,
     refreshBlocked,
-    backOnline,
+    leaveCopy,
     viewReady: () => state.view === "documents" ? documentFeature.ready()
       : ["board", "drawing"].includes(state.view) ? (state.boardGallery || !state.boards.find(b => b.id === state.selectedBoard)?.summary) && canvasFeature.ready() && drawingFeature.ready() : true,
     prepareView: () => state.view === "documents" ? documentFeature.load()

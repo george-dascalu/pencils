@@ -30,10 +30,11 @@ export function installHotkeys({ state, api, esc, icon, toast, bookmarks, comman
     host.querySelector('[data-hotkey-message]').textContent = message;
     host.querySelector('[data-hotkey-reset]').disabled = busy || !items.length;
   }
-  async function load() {
-    if (loading) return loading;
+  async function load(options) {
+    if (loading && !options) return loading;
+    await loading?.catch(() => {}); // it may still bring a copy
     const revision = loadRevision;
-    loading = api('/hotkeys').then(data => { if (revision !== loadRevision) return; items = data.items; ready = true; paint(); }).finally(() => { loading = null; });
+    loading = api('/hotkeys', options).then(data => { if (revision !== loadRevision) return false; items = data.items; ready = true; paint(); return true; }).finally(() => { loading = null; });
     return loading;
   }
   async function mount() {

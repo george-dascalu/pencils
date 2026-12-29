@@ -3,9 +3,25 @@
 const COPIES = "pencils-api-copies";
 // Browsers have service workers only on HTTPS and localhost.
 const supported = () => isSecureContext && "serviceWorker" in navigator;
+// The desktop app opens its own reconnect window when the server is away.
+const desktop = () => /\b(Electron|PencilsItemWindows)\//.test(navigator.userAgent);
+
+// The copies a page shows, by address, each with the time it was made. While there is one, the page
+// is read-only except for the save queue (api() in app.js); leaveCopy in features.js ends it.
+const shown = new Map();
+let answers = 0;
+export const offlineCopy = {
+  get active() { return shown.size > 0; },
+  // Changes with every copy, so leaveCopy sees one that came while it asked the server.
+  get answers() { return answers; },
+  add(url, at) { shown.set(url.split("?")[0], at); answers++; },
+  clear() { shown.clear(); },
+  // When the open project's copy was made, or without one the oldest: never newer than the content.
+  at: (project) => shown.get(`/projects/${project}`) || [...shown.values()].sort()[0] || null,
+};
 
 export function keepOfflineCopy() {
-  if (!supported()) return;
+  if (!supported() || desktop()) return;
   const first = !navigator.serviceWorker.controller;
   navigator.serviceWorker.register("/drawing-worker.js").catch(() => {});
   // A page that loaded without the worker sends it what it used, or the copy starts at the next load.
