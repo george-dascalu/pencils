@@ -3,8 +3,8 @@
 // or restored which of them over the last 365 days.
 import { formatDay, formatDateTime } from "./format-date.js";
 
-const glyphs = { card: "task", task: "task", document: "documents", board: "board" };
-const names = { card: "card", task: "card", document: "document", board: "board" };
+const glyphs = { card: "task", task: "task", document: "documents", board: "board", link: "calendar" };
+const names = { card: "card", task: "card", document: "document", board: "board", link: "link" };
 const localDay = (time) => new Date(time).toLocaleDateString("en-CA");
 
 export function projectRecords({ api, esc, icon, state, refresh, toast }) {

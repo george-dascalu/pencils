@@ -36,6 +36,7 @@ export const TIERS = [
     "test/calendar-time.test.js", // hour selection and resize snapping
     "test/calendar-backlog.test.js", // places in the Week board's Unscheduled row
     "test/canvas.test.js", // board persistence, drafts, validation
+    "test/calendar-feed.test.js", // a project's secret calendar link and what it serves (access, security)
     "test/capture.test.js", // iOS shortcut capture to card via token (data safety)
     "test/checklist.test.js", // preserve Markdown when toggling task markers
     "test/comment-model.test.js", // replies stay with parents (data safety)
@@ -171,6 +172,7 @@ export const TIERS = [
     "e2e/planning/calendar-workspace.spec.mjs", // use calendar viewport and drop unscheduled cards
     "e2e/platform/tls.spec.mjs", // serve over HTTPS (data safety)
     "e2e/platform/upgrade-browser.spec.mjs", // edit table rows, paste, recover drafts
+    "e2e/settings/calendar-feed.spec.mjs", // make, copy, replace and cancel a calendar link (access)
     "e2e/settings/local-sign-in.spec.mjs", // open the app as local admin without login
     "e2e/settings/project-settings.spec.mjs", // edit project settings with conflict protection
     "e2e/settings/review-visibility.spec.mjs", // see every task in large projects and live changes
