@@ -42,6 +42,7 @@
     ["paper", "Paper", "Warm cream and gold"],
     ["catppuccin", "Catppuccin", "Latte and Mocha pastels"],
     ["typewriter", "Typewriter", "iA Writer type on warm paper"],
+    ["monokai", "Monokai Pro", "Warm greys and one strong accent"],
   ];
   const key = "pencils:appearance",
     media = matchMedia("(prefers-color-scheme: dark)");

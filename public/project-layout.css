@@ -1212,8 +1212,8 @@ html.table-viewport-view body {
 
 /* The New menu keeps its button look while open; the phone icon variant stays borderless. */
 .new-menu > summary.button.primary { justify-content: center; }
-.new-menu[open] > summary.button.primary { background: #3f5e48; border-color: #3f5e48; color: #fff; }
-[data-theme="dark"] .new-menu[open] > summary.button.primary { background: #436a50; border-color: #6a9674; color: #f2f8ed; }
+.new-menu[open] > summary.button.primary { background: var(--button-primary); border-color: var(--button-primary); color: var(--button-primary-text, #fff); }
+[data-theme="dark"] .new-menu[open] > summary.button.primary { border-color: var(--button-primary-border); color: var(--button-primary-text, #f2f8ed); }
 .new-menu > summary.icon-button { border: 0; }
 .new-menu[open] > summary.icon-button { background: var(--surface-soft); }
 .new-menu-panel { min-width: 160px; }

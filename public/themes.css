@@ -1,7 +1,9 @@
 /* Themes adapted from Obsidian (owner request, 29 Oct 2026; public/appearance.js sets data-look).
    Our own CSS from each theme's design facts, not their code: Minimal (kepano, MIT), Paper
    (inspired by Primary), Catppuccin (palette from github.com/catppuccin/palette, MIT) and
-   Typewriter (iA Writer Quattro S and Mono S, SIL OFL, in public/fonts). Each sets the shared
+   Typewriter (iA Writer Quattro S and Mono S, SIL OFL, in public/fonts). Monokai Pro (owner
+   request, 29 Dec 2026) has the colours of the editor theme by Monokai (monokai.pro, a commercial
+   product), read from the MIT port github.com/loctvl842/monokai-pro.nvim. Each sets the shared
    tokens for light and dark, and the dark block repeats every token so none leaks from light.
    Style settings still win: they're set on the root element itself, and theme fonts are only the
    fallback (--theme-*-font). Text, links and accents keep 4.5:1 contrast (test/themes.test.js). */
@@ -187,4 +189,40 @@
   --theme-code-font: "iA Writer Mono S", monospace;
   --markdown-mark: #9c937c;
   --active-line-live: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+/* Monokai Pro: warm greys and one strong accent, Monokai Pro Light in light. The greys and the dark
+   yellow are the palette's own. The light palette's amber (#cc7a0a) has 3.0:1 as text, so links and
+   the primary button use a brown (#8d5407), and muted text is darker than the palette's grey
+   (#706b6e). The soft fills sit between two palette greys, and the light --accent is a pale mix of
+   the amber. In dark the primary button is the yellow, so its label is dark (--button-primary-text). */
+:root[data-look="monokai"] {
+  --ink: #29242a;
+  --muted: #666164;
+  --line: #d3cdcc;
+  --green: var(--style-accent, #8d5407);
+  --accent: #e5bd8a;
+  --paper: #ede7e5;
+  --side: #29242a;
+  --surface: #faf4f2;
+  --surface-soft: #e5dfde;
+  --control-border: #bfb9ba;
+  --button-primary: #8d5407;
+  color: var(--ink);
+  background: var(--paper);
+}
+:root[data-look="monokai"][data-theme="dark"] {
+  --ink: #fcfcfa;
+  --muted: #c1c0c0;
+  --line: #403e41;
+  --green: var(--style-accent, #ffd866);
+  --accent: #ffd866;
+  --paper: #221f22;
+  --side: #19181a;
+  --surface: #2d2a2e;
+  --surface-soft: #363438;
+  --control-border: #5b595c;
+  --button-primary: #ffd866;
+  --button-primary-border: #ffd866;
+  --button-primary-text: #19181a;
 }

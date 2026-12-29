@@ -2,6 +2,14 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Added
+- **F0.23-98** Monokai Pro is a new theme, in light and dark (**Settings → You → Appearance → Theme**). Dark has warm dark greys and a yellow accent. Light has warm pale greys and a brown accent, because the palette's amber is too pale for text. Text, links and buttons keep at least 4.5:1 contrast.
+
+### Fixed
+- **F0.23-98** The **New** button keeps the colours of its theme while its menu is open. Before, it took the green of the Pencils theme in Minimal, Paper, Catppuccin and Typewriter.
+
 ## 0.23.79 — 2026-12-29
 
 ### Fixed
