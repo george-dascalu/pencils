@@ -284,7 +284,8 @@ export class SaveQueue {
   run(entry) {
     if (entry.running) return entry.promise;
     if (this.deferred.has(entry.url)) return this.deferred.get(entry.url).promise;
-    if (entry.conflict || !this.entries.has(entry.url)) return;
+    // Only the entry that the queue holds: a discarded one stays out, also when a newer entry has its URL.
+    if (entry.conflict || this.entries.get(entry.url) !== entry) return;
     entry.running = true;
     entry.promise = this.perform(entry);
     return entry.promise;
@@ -314,20 +315,28 @@ export class SaveQueue {
         const remote = compact(await this.api(entry.url), entry.url);
         if (gone()) return;
         if (entry.packedBoard) this.hydrate(entry, remote);
-      } catch (error) { if (gone()) return; entry.error = error.message; entry.running = false; this.persist(); return; }
+      } catch (error) { entry.error = error.message; entry.running = false; this.persist(); return; }
     }
     const isBoard = entry.url.includes("/boards/");
     if (entry.old) {
       // The server would accept this edit: its revision is the latest. Ask here instead.
-      const from = this.from(entry, entry.base), result = merge(from, entry.local, entry.base);
+      let latest = entry.base;
+      // The record of a table document can come with no workbook: then the file says what it holds.
+      if (Object.keys(entry.old).some((key) => latest[key] === undefined)) {
+        try { latest = compact(await this.api(entry.url), entry.url); }
+        catch (error) { entry.error = error.message; entry.running = false; this.persist(); return; }
+        if (gone()) return;
+      }
+      const from = this.from(entry, entry.base), result = merge(from, entry.local, latest);
       if (result.conflicts.length) {
-        entry.conflict = { remote: entry.base, conflicts: result.conflicts };
+        entry.conflict = { remote: latest, conflicts: result.conflicts };
         entry.error = "Another editor changed this.";
         entry.base = from;
         entry.running = false;
       } else {
         this.took(entry, result.value);
         entry.local = result.value;
+        entry.base = latest;
       }
       // The page hears of the review, or of its marks, before the save can end.
       this.persist();

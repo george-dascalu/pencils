@@ -170,6 +170,40 @@ test("Link mentions keeps text typed in the second pane while its save was in fl
   await expect(content).toContainText("TYPED");
 });
 
+test("text typed and taken back in the second pane while a rename was in flight does not stay in the file", async ({ page }) => {
+  const make = (title, body) => app.store.createDocument(app.project.id, { title, body });
+  const paned = await make("Pane with a slow rename", "Original"), first = await make("First with a slow rename", "First text.");
+  for (const doc of [paned, first]) {
+    await page.goto(address(doc));
+    await expect(text(page)).toContainText(doc.body);
+  }
+  await page.locator('#document-form [data-document-action="tools"]').click();
+  await page.getByRole("dialog", { name: "Document tools" }).getByRole("button", { name: "Split side by side", exact: true }).click();
+  const pane = page.getByRole("region", { name: "Second document" }), content = pane.locator(".cm-content");
+  await expect(content).toContainText("Original");
+  const saves = await holdSaves(page, paned);
+  // F2 on a tab renames its document and does not open it.
+  await page.locator(`[data-document-tab="${paned.id}"]`).press("F2");
+  const name = page.getByRole("textbox", { name: "File name", exact: true });
+  await name.fill("Renamed slowly");
+  await name.press("Enter");
+  await expect.poll(() => saves.held.length, "the rename is in flight").toBe(1);
+  await content.click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type("!");
+  await expect.poll(() => saves.held.length, "the save of the text is in flight").toBe(2);
+  const renamed = answered(page, paned);
+  saves.go(0);
+  await renamed;
+  await expect.poll(async () => (await saved(paned.id)).title).toBe("Renamed slowly");
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await page.keyboard.press("Backspace");
+  await expect(content).not.toContainText("!");
+  saves.all();
+  await nothingWaits(page);
+  expect((await saved(paned.id)).body).toBe("Original");
+});
+
 // Table documents: each page has its own spreadsheet engine, and a save sends the whole workbook.
 const table = (title) => app.store.mutate(() => app.store.createDocument(app.project.id, { title, document_type: "table", body: "" }));
 const ready = (host) => expect(host.locator(".document-sheet")).toHaveAttribute("data-ready", "true");

@@ -454,14 +454,41 @@ test("a packed board draft that is discarded while the queue reads its board is 
   const sent=queue.run(packed);queue.discard(boardURL);release();await sent;
   assert.deepEqual([requests.length,queue.entries.size],[0,0]);
 });
-test("a grid's edit of a record with no workbook, while a rename waits, goes to review",async t=>{
-  // The entry of the rename holds the newest revision and no workbook, so the queue cannot join the edit.
-  const {queue}=setup(t),remote={now:{...tableRecord,table:sheet([0,0,'Theirs']),revision:'theirs'}},requests=keepsWorkbook(queue,remote),{table:_,...record}=remote.now;
-  const online=queue.api;queue.api=async()=>{throw new Error('Offline');};
-  await queue.enqueue(url,record,{title:'Renamed'});
-  queue.api=online;await queue.enqueue(url,...tableEdit({...record,title:'Renamed'},sheet([1,1,'Mine']),sheet()));
-  assert.deepEqual([cellValues(remote.now.table),requests.length],[['0.0=Theirs'],0]);
-  assert.deepEqual(queue.entries.get(url)?.conflict?.conflicts.map(conflict=>conflict.path),['table']);
+// A rename that waits (the server is out of reach) holds the newest revision and no workbook.
+const renameWaits=async(queue,remote)=>{const {table:_,...record}=remote.now,online=queue.api;queue.api=async()=>{throw new Error('Offline');};await queue.enqueue(url,record,{title:'Renamed'});return {record:{...record,title:'Renamed'},online};};
+test("a grid's edit of a record with no workbook, while a rename waits, is joined with the file's workbook",async t=>{
+  const {queue}=setup(t),remote={now:{...tableRecord,table:sheet([0,0,'Theirs']),revision:'theirs'}};keepsWorkbook(queue,remote);
+  const {record,online}=await renameWaits(queue,remote);
+  queue.api=online;await queue.enqueue(url,...tableEdit(record,sheet([1,1,'Mine']),sheet()));
+  assert.deepEqual([cellValues(remote.now.table),remote.now.title,queue.entries.size],[['0.0=Theirs','1.1=Mine'],'Renamed',0]);
+});
+test("a grid's edit while a rename waits keeps what the grid showed when the read of the file fails",async t=>{
+  const {queue}=setup(t),remote={now:{...tableRecord,table:sheet([0,0,'Theirs']),revision:'theirs'}};keepsWorkbook(queue,remote);
+  const {record,online}=await renameWaits(queue,remote);
+  await queue.enqueue(url,...tableEdit(record,sheet([1,1,'Mine']),sheet()));
+  assert.equal(queue.entries.get(url).error,'Offline');
+  queue.api=online;await queue.run(queue.entries.get(url));
+  assert.deepEqual([cellValues(remote.now.table),remote.now.title,queue.entries.size],[['0.0=Theirs','1.1=Mine'],'Renamed',0]);
+});
+test("a grid's edit of a cell that another writer changed too, while a rename waits, goes to review for that cell",async t=>{
+  const {queue}=setup(t),remote={now:{...tableRecord,table:sheet([0,0,'Theirs']),revision:'theirs'}},requests=keepsWorkbook(queue,remote);
+  const {record,online}=await renameWaits(queue,remote);
+  queue.api=online;await queue.enqueue(url,...tableEdit(record,sheet([0,0,'Mine']),sheet([0,0,'Old'])));
+  const review=queue.entries.get(url)?.conflict;
+  assert.deepEqual(review?.conflicts.map(conflict=>conflict.path),['table.workbook.sheets.sheet-1.cellData.0.0.v']);
+  assert.deepEqual([cellValues(review.remote.table),cellValues(remote.now.table),requests.length],[['0.0=Theirs'],['0.0=Theirs'],0]);
+});
+test("a board draft that is discarded while its review reads the board is not sent after a new edit",async t=>{
+  const {queue,storage}=setup(t),boardURL='/api/projects/p/boards/b';
+  const node={id:'a',type:'note',x:0,y:0,w:100,h:100,text:'Original'},old={id:'b',revision:'base',nodes:[node],edges:[]},local={...old,nodes:[{...node,text:'Edited'}]},theirs={...old,revision:'theirs',nodes:[{...node,text:'Theirs'}]};
+  queue.entries.set(boardURL,{url:boardURL,base:old,local,generation:1,conflict:{remote:theirs,conflicts:[{path:'nodes.a.text',base:'Original',local:'Edited',remote:'Theirs'}]}});queue.persist();
+  const packed=JSON.parse(storage.getItem(queue.key()))[0];assert.equal(packed.packedBoard,true);queue.entries.set(boardURL,packed);
+  const requests=[];let release;const held=new Promise(resolve=>{release=resolve;});
+  queue.api=async(_url,request)=>{if(!request){await held;return structuredClone(theirs);}requests.push(request.body);throw new Error('Offline');};
+  const resolved=queue.resolve(boardURL,'local');queue.discard(boardURL);
+  await queue.enqueue(boardURL,theirs,{nodes:[{...node,text:'New'}]});
+  release();await resolved;
+  assert.equal(requests.length,1);
 });
 test("a grid's edit of a record with no workbook, while a rename is in flight, is joined with the file's workbook",async t=>{
   const {queue}=setup(t),remote={now:{...tableRecord,table:sheet([0,0,'Theirs']),revision:'theirs'}},requests=keepsWorkbook(queue,remote),release=slowAnswer(queue,requests),{table:_,...record}=remote.now;
