@@ -188,6 +188,17 @@
   border-right: 4px solid transparent;
   border-top: 7px solid var(--green);
 }
+/* Today down the rows: under the bars (2) and the card list (3). */
+.timeline-today-line {
+  position: absolute;
+  top: 60px;
+  bottom: 0;
+  z-index: 1;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--green);
+  pointer-events: none;
+}
 .timeline-options {
   display: flex;
   align-items: center;

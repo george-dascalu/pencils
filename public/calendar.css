@@ -200,6 +200,10 @@
   .main[data-layout-view="calendar"] #view-toolbar .view-controls { width: 100%; margin-inline: 0; justify-content: center; }
   .main[data-layout-view="calendar"] #view-toolbar .planning-head { width: 100%; }
 }
+/* Phones: Today, then the arrows around the period. */
+@media (max-width: 600px) {
+  .planning-period:has(> [data-feature="calendar-today"]) { grid-template-columns: auto var(--control-height) minmax(0, 1fr) var(--control-height); }
+}
 @media (min-width: 601px) {
   .main[data-layout-view="calendar"] #view-toolbar > .toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
   .main[data-layout-view="calendar"] #view-toolbar .toolbar-left { grid-area: 1 / 1; flex-wrap: nowrap; }
