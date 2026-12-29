@@ -1,4 +1,4 @@
-import { test, expect, useApp } from '../fixtures.mjs';
+import { test, expect, onDevices, useApp } from '../fixtures.mjs';
 import { openNewDocument, chooseDocumentView, documentTool, editorSource } from '../helpers/documents.mjs';
 
 const app = useApp(async store => ({ project: await store.createProject({ title: 'Document performance' }) }));
@@ -22,8 +22,8 @@ test('Live preview does not parse an editable table twice, while Source retains 
   expect(await names()).not.toContain('Table');await chooseDocumentView(page,'Source');await expect.poll(names).toContain('Table');
 });
 
-// The same code on every device; @gate runs these in WebKit.
-test.describe('desktop', () => {
+// An iPad runs the same code as the phone, which keeps the touch keyboard and caret in WebKit.
+onDevices(['desktop', 'phone'], () => {
   test('ordinary web links use native inline marks that stay mounted while editing nearby @gate',async({page,context})=>{
     await context.route('https://example.com/**',route=>route.fulfill({contentType:'text/html',body:'<title>Opened</title>'}));
     await open(page,'# Heading\n\n'+Array.from({length:80},()=> '[Link](https://example.com/page) with **bold** text.').join(' '));

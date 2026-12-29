@@ -79,7 +79,7 @@ for (const kind of ['document', 'board']) test(`${kind} failed reorder and Escap
   expect(await s.root()).toEqual(original);
   await expect(page.locator('[data-tree-insert], .document-drag-preview')).toHaveCount(0);
 });
-onDevices(['phone'], () => test('real touch holds reorder a row without opening its document', async ({ page }) => {
+onDevices(['ipad', 'phone'], () => test('real touch holds reorder a row without opening its document', async ({ page }) => {
   const s = await seed(page, 'document');
   const cdp = await page.context().newCDPSession(page);
   const source = s.row('item:' + s.last.id).locator('[data-document-open]'), p = await centre(source), to = await centre(s.row('folder:a'), .08);

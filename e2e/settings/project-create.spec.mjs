@@ -84,6 +84,8 @@ onDevices(["desktop", "ipad", "phone"], () => test("project setup keeps details,
   expect(created.schema.statuses).toEqual(["backlog", "in-progress", "review", "done", "blocked"]);
   // The new project's cards use its own workflow at once.
   if (device === "desktop") {
+    // The dialog closes before the new project opens.
+    await page.locator(".breadcrumb strong").filter({ hasText: `New ${device} project` }).waitFor();
     await newCard(page);
     await expect.poll(() => page.locator("#task-form [name=status] option").evaluateAll((els) => els.map((el) => el.value))).toEqual(created.schema.statuses);
   }

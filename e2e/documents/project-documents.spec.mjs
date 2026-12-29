@@ -100,7 +100,8 @@ function documentTests() {
 
 // The save queue, Trash, import and project isolation are the same code on every device.
 test.describe("desktop", () => {
-  test("edits made offline are kept across a reload and saved once back online", async ({ page }) => {
+  // The draft waits in browser storage, so the gate runs this in Firefox and WebKit too.
+  test("edits made offline are kept across a reload and saved once back online", { tag: "@gate" }, async ({ page }) => {
     const doc = await app.store.createDocument(app.project.id, { title: `Offline ${tag()}`, body: "Online text." });
     await open(page, doc.id);
     // Unacknowledged edits remain available after reload and retry automatically.

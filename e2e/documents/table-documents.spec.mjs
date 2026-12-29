@@ -49,7 +49,7 @@ test('New offers a Table document and CSV import previews data before adding a w
   await expect(page.locator('.sheet-import-preview')).toContainText('A, B');await page.getByRole('button',{name:'Import worksheet',exact:true}).click();
   await expect(page.locator('[data-sheet-cell="A2"]')).toHaveText('A, B');
 });
-onDevices(['desktop','ipad','phone'],()=>test('the open Documents tab returns from a Table to the shared document list',async({page})=>{
+onDevices(['desktop','ipad','phone'],()=>test('the open Documents tab returns from a Table to the shared document list @gate',async({page})=>{
  const record=await seed();await open(page,record);await page.locator('.tabs [data-view="documents"]:visible').click();// Like a document's (F0.21-88): the tray holds the list and the views.
 await expect(page.locator('.layout-tray[data-open]').getByRole('button',{name:'Reading',exact:true})).toBeVisible();await page.locator('.layout-tray[data-open]').getByRole('button',{name:'Documents',exact:true}).click();await expect(page.locator('#list-panel')).toBeVisible();await page.keyboard.press('Escape');await expect(page.locator('#list-panel')).toBeHidden();await expect(page.locator('.document-sheet')).toHaveAttribute('data-ready','true');
 }));

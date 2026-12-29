@@ -101,7 +101,7 @@ test("Escape returns focus to the frame's update button, and an outside tap clos
   expect(await current()).toEqual(app.before);
 });
 
-test("dismissing a pending update neither applies it nor closes a newer preview", async ({ page }) => {
+test("dismissing a pending update neither applies it nor closes a newer preview", { tag: "@gate" }, async ({ page }) => {
   await openPreview(page);
   let release, received, heldRequest;
   const held = new Promise((resolve) => (release = resolve));
