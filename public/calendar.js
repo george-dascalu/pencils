@@ -222,7 +222,7 @@ export function calendarView(ctx) {
       : from === to ? format(from, { year: "numeric" }) : `${format(from)} – ${format(to, { year: "numeric" })}`;
     // Unscheduled lists the cards still to plan, as the Week board's does (F0.23-51).
     undated = tasks.filter(t => !calendarRange(t) && !isDone(t));
-    const groups = agendaGroups(tasks, from, to, weekends);
+    const groups = agendaGroups(tasks, from, to, weekends, localDate());
     const filtered = !!(state.search?.trim() || (state.status && state.status !== "all") || (state.type && state.type !== "all") || Object.values(state.extraFilters || {}).some(Boolean));
     const noMatches = filtered && !tasks.length;
     const clear = '<button type="button" class="button soft" data-action="filters-reset">Clear filters</button>';
