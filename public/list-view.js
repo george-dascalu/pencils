@@ -1,6 +1,6 @@
 import { sourceLabel, sourceReadOnly } from "./source-model.js";
 import { fieldBoxStyle, taskColorAttributes } from "./task-colors.js";
-import { listGroupToggle } from "./task-group-collapse.js";
+import { listGroupToggle, listGroupState } from "./task-group-collapse.js";
 import { groupHeadingLabel, groupReorderHandle } from "./task-group-order.js";
 import { priorityLabel } from "./task-priority.js";
 import { taskReorderHandle } from "./task-reorder.js";
@@ -26,7 +26,7 @@ export function listRows({ state, storage, esc, icon, label, statusNames, assign
     return order
       .map(
         (status) =>
-          `<section class="${tasks.some(t => t.status === status) ? 'list-group' : 'list-group-empty'}" ${tasks.some(t => t.status === status) ? '' : 'hidden'} data-task-drop-field="status" data-task-drop-value="${esc(status)}"><h2 class="section-title" ${groupHeadingLabel(statusNames[status], state.statusTotals?.[status] ?? tasks.filter((t) => t.status === status).length, esc)}>${groupReorderHandle(status, statusNames[status], esc)}${listGroupToggle({ state, storage, esc, icon }, "status", status, statusNames[status])}<span class="status-dot ${status}" ${taskColorAttributes(state, "status", status)}></span>${esc(statusNames[status])}<span class="count">${state.statusTotals?.[status] ?? tasks.filter((t) => t.status === status).length}</span><span class="line"></span></h2><div>${tasks
+          `<section class="${tasks.some(t => t.status === status) ? 'list-group' : 'list-group-empty'}" ${tasks.some(t => t.status === status) ? '' : 'hidden'} data-task-drop-field="status" data-task-drop-value="${esc(status)}" ${listGroupState({ state, storage }, "status", status)}><h2 class="section-title" ${groupHeadingLabel(statusNames[status], state.statusTotals?.[status] ?? tasks.filter((t) => t.status === status).length, esc)}>${groupReorderHandle(status, statusNames[status], esc)}${listGroupToggle({ state, storage, esc, icon }, "status", status, statusNames[status])}<span class="status-dot ${status}" ${taskColorAttributes(state, "status", status)}></span>${esc(statusNames[status])}<span class="count">${state.statusTotals?.[status] ?? tasks.filter((t) => t.status === status).length}</span><span class="line"></span></h2><div>${tasks
             .filter((t) => t.status === status)
             .map((t) => taskRow(t))
             .join(

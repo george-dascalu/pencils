@@ -201,9 +201,11 @@
   .topbar .tabs > :is(.tab-search, .tab-install) { flex: 1 1 0; min-width: var(--control-height); }
   .topbar .tabs .bar-button { -webkit-touch-callout: none; user-select: none; }
   .main:has(:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="button"], [type="submit"]), textarea, [contenteditable]:not([contenteditable="false"])):focus) .topbar .tabs { display: none; }
-  :root:has(.main.project-main) #toasts { bottom: calc(var(--tabbar-space) + env(safe-area-inset-bottom) + 8px); }
+  /* `#app`, not `:root`: a `:has()` on the root made the browser check every `:has()` rule of the
+     page on each change inside a dialog, such as a keystroke in the card editor (F0.23-76). */
+  #app:has(.main.project-main) ~ #toasts { bottom: calc(var(--tabbar-space) + env(safe-area-inset-bottom) + 8px); }
   /* Phones dock a board's tools just above the bar: notices sit above them. */
-  @media (max-width: 600px) { :root:has(.main.project-main .board-tools) #toasts { bottom: calc(var(--tabbar-space) + env(safe-area-inset-bottom) + var(--control-height) + 20px); } }
+  @media (max-width: 600px) { #app:has(.main.project-main .board-tools) ~ #toasts { bottom: calc(var(--tabbar-space) + env(safe-area-inset-bottom) + var(--control-height) + 20px); } }
   /* Tapping the open Tasks or Planning tab again shows its layouts in a tray that rises above the
      bar; a small chevron on the tab turns over while it is open. */
   .layout-tray, .bar-tray {
