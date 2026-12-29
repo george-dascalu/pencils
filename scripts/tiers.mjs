@@ -307,6 +307,7 @@ export const TIERS = [
     "e2e/lists/project-filter-controls.spec.mjs", // filter by assignee, tag, priority
     "e2e/lists/row-box-width.spec.mjs", // view row field box widths on iPad
     "e2e/lists/table-bulk.spec.mjs", // bulk edit selected Table rows
+    "e2e/lists/table-empty.spec.mjs", // read an empty Table
     "e2e/lists/table-cell-controls.spec.mjs", // edit Table cells
     "e2e/lists/table-tools-filters.spec.mjs", // group and filter Table
     "e2e/lists/table-tools.spec.mjs", // sort and hide Table columns
