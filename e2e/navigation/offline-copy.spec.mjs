@@ -33,6 +33,12 @@ const kept = (page, name = COPIES) => page.evaluate(async (cache) => (await cach
 const line = (page) => page.locator(".connection-banner");
 const row = (page) => page.locator(`[data-task-order-row="${app.card.id}"]`);
 const ADA = async (page) => (await page.context().cookies()).map((c) => `${c.name}=${c.value}`).join("; ");
+// A change from another device of the same person.
+const elsewhere = async (page, method, path, body) => {
+  const reply = await fetch(`${app.base}/api${path}`, { method, headers: { cookie: await ADA(page), "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
+  expect(reply.ok, `${method} ${path}`).toBe(true);
+  return reply.json();
+};
 // The browser says that the network is back, so the page tries at once.
 const back = (page) => page.evaluate(() => window.dispatchEvent(new Event("online")));
 
@@ -260,6 +266,21 @@ test.describe("signed out", () => {
     await expect(page.locator("#login-form, .toast.error").first()).toBeVisible();
     await expect(page.locator("#app")).not.toContainText(app.project.title);
   });
+
+  test("a start without the server and without a copy of the session shows nothing of the other copies", async ({ page }) => {
+    await open(page, "#home");
+    await elsewhere(page, "PATCH", "/home", { panels: [{ id: "n", type: "note", x: 0, y: 0, w: 6, h: 4, settings: { text: "Only for Ada" } }] });
+    await page.reload();
+    await expect(page.locator('.home-panel[data-type="note"]')).toContainText("Only for Ada");
+    await expect.poll(() => page.evaluate(async (name) => (await (await caches.open(name)).match("/api/home"))?.text(), COPIES)).toContain("Only for Ada");
+    // The copy of the session is gone (it is older than 7 days, for example); the other copies are not.
+    await page.evaluate(async (name) => (await caches.open(name)).delete("/api/session"), COPIES);
+    await server.stop();
+    await page.reload();
+    await expect(line(page)).toHaveText("Local server unavailable. Reconnect to its network to save changes.");
+    await expect(page.locator(".home-panel")).toHaveCount(0);
+    await expect(page.locator("#app")).not.toContainText("Only for Ada");
+  });
 });
 
 test("an answer that the person is signed out deletes the copies", gate, async ({ page, context }) => {
@@ -303,11 +324,6 @@ test("over plain HTTP on the local network the app starts as before, with no err
 });
 
 // What another device does, past the gateway.
-const elsewhere = async (page, method, path, body) => {
-  const reply = await fetch(`${app.base}/api${path}`, { method, headers: { cookie: await ADA(page), "Content-Type": "application/json" }, body: body && JSON.stringify(body) });
-  expect(reply.ok, `${method} ${path}`).toBe(true);
-  return reply.json();
-};
 const requests = (path) => server.asked.filter((entry) => entry.split("?")[0] === path).length;
 const note = (text) => ({ panels: [{ id: "n", type: "note", x: 0, y: 0, w: 6, h: 4, settings: { text } }] });
 // Rewrites when a stored answer was kept, to make it older.
@@ -572,6 +588,37 @@ test.describe("signed out without the server", () => {
     await expect(page.locator("#app")).not.toContainText(app.project.title);
   });
 
+  test("a person who stays after a sign-out, for an edit that the browser cannot keep, gets nothing more of the app", async ({ page }) => {
+    const card = await app.store.createTask(app.project.id, { title: "Storage is full" });
+    await open(page);
+    await server.stop();
+    await page.reload();
+    // The browser's storage takes no more of the queue's edits.
+    await page.evaluate(() => {
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key.startsWith("pencils:pending:") && !key.endsWith(":lease")) throw new DOMException("full", "QuotaExceededError");
+        return set.call(this, key, value);
+      };
+    });
+    const field = page.locator(`[data-task-order-row="${card.id}"] [data-row-field="title"]`);
+    await field.fill("Only in this tab");
+    await field.press("Enter");
+    await expect(page.locator("#save-warning-toggle")).toBeVisible();
+    await page.goto(`${server.base}/#project/${app.project.id}/settings/personal`);
+    // The browser asks, because the edit is nowhere else, and the person stays.
+    page.on("dialog", (dialog) => dialog.type() === "beforeunload" ? dialog.dismiss() : dialog.accept());
+    const question = page.waitForEvent("dialog");
+    await page.locator('[data-feature="logout"]').click();
+    expect((await question).type()).toBe("beforeunload");
+    server.asked.length = 0;
+    await page.locator('.tabs [data-view="documents"]').click();
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    // The page is as it was, and asks the server for nothing.
+    await expect(page.locator('[data-feature="logout"]')).toBeVisible();
+    expect(server.asked.filter((asked) => asked.includes(" /api/") && !/ \/api\/(session|health)$/.test(asked))).toEqual([]);
+  });
+
   test("an edit made before a sign-out without the server waits for the next sign-in", async ({ page }) => {
     const card = await app.store.createTask(app.project.id, { title: "Before the sign-out" });
     await signedOutUnheard(page, card);
@@ -581,51 +628,6 @@ test.describe("signed out without the server", () => {
     await signIn(page);
     await expect.poll(() => titleOf(card.id)).toBe("Edited before the sign-out");
   });
-});
-
-test("a sign-out in another tab starts this tab again and keeps the draft of the card it was writing", async ({ page, context }) => {
-  await open(page);
-  const other = await context.newPage();
-  await other.goto(`${server.base}/#project/${app.project.id}/settings/personal`);
-  await expect(other.locator('[data-feature="logout"]')).toBeVisible();
-  await newCard(page);
-  await page.locator("#task-form [name=title]").fill("Half typed");
-  // The field is left: a later close of the card brings no change that stores the draft again.
-  await page.keyboard.press("Tab");
-  const draft = () => page.evaluate(() => Object.keys(localStorage).some((key) => !key.startsWith("pencils:pending:") && localStorage.getItem(key).includes("Half typed")));
-  await expect.poll(draft).toBe(true);
-  // The browser asks before it leaves a page with unsaved text.
-  page.on("dialog", (dialog) => dialog.accept());
-  await other.locator('[data-feature="logout"]').click();
-  await expect(other.locator("#login-form")).toBeVisible();
-  await expect(page.locator("#login-form")).toBeVisible();
-  expect(await draft()).toBe(true);
-});
-
-test("a tab that stays open for its unsaved text after a sign-out elsewhere draws and asks nothing more", async ({ page, context }) => {
-  await open(page);
-  const other = await context.newPage();
-  await other.goto(`${server.base}/#project/${app.project.id}/settings/personal`);
-  await expect(other.locator('[data-feature="logout"]')).toBeVisible();
-  await newCard(page);
-  await page.locator("#task-form [name=title]").fill("Half typed");
-  // The person stays on the page when the browser asks, then closes the card and keeps its draft.
-  page.on("dialog", (dialog) => dialog.type() === "beforeunload" ? dialog.dismiss() : dialog.accept());
-  const question = page.waitForEvent("dialog");
-  await other.locator('[data-feature="logout"]').click();
-  await question;
-  await expect(page.locator("#task-form [name=title]")).toHaveValue("Half typed");
-  await page.keyboard.press("Escape");
-  await expect(page.locator("#task-form")).toHaveCount(0);
-  // The other tab is at its sign-in page and asks nothing more.
-  await expect(other.locator("#login-form")).toBeVisible();
-  await other.close();
-  server.asked.length = 0;
-  await page.locator('.tabs [data-view="documents"]').click();
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  // The page is as it was: the list, and no request but the session's.
-  await expect(row(page)).toBeVisible();
-  expect(server.asked.filter((asked) => asked.includes(" /api/") && !/ \/api\/(session|health)$/.test(asked))).toEqual([]);
 });
 
 test("while a field in use holds the copy back, the page says that the server answers again", async ({ page }) => {
@@ -643,7 +645,84 @@ test("while a field in use holds the copy back, the page says that the server an
   await expect(row(page)).toBeVisible();
 });
 
-test("a page whose session ended starts again at the sign-in page", async ({ page }) => {
+// A live page with the page's time in the test's hands (the 30-second check).
+async function liveWithClock(page) {
+  await open(page);
+  await page.clock.install();
+  await page.reload();
+  await expect(row(page)).toBeVisible();
+}
+// A restart of the server ends every session and every connection.
+async function restartServer() {
+  await server.stop();
+  auth.sessions.clear();
+  await server.restart();
+}
+
+test("after a restart of the server, a live page goes to the sign-in page by itself", async ({ page }) => {
+  await liveWithClock(page);
+  await restartServer();
+  await page.clock.fastForward(31_000);
+  await expect(page.locator("#login-form")).toBeVisible();
+});
+
+test("an edit that the restarted server refuses brings the sign-in page, and goes after the sign-in", async ({ page }) => {
+  const card = await app.store.createTask(app.project.id, { title: "Before the restart" });
+  await liveWithClock(page);
+  await restartServer();
+  const field = page.locator(`[data-task-order-row="${card.id}"] [data-row-field="title"]`);
+  await field.fill("Edited after the restart");
+  await field.press("Enter");
+  await pending(page, "Edited after the restart");
+  await expect(page.locator("#save-warning-title")).toHaveText("Changes could not be saved");
+  await page.clock.fastForward(31_000);
+  await expect(page.locator("#login-form")).toBeVisible();
+  expect(await titleOf(card.id)).toBe("Before the restart");
+  await signIn(page);
+  await expect.poll(() => titleOf(card.id)).toBe("Edited after the restart");
+});
+
+// Another tab of the same person signs out, with the server there.
+async function signOutElsewhere(page, context) {
+  const other = await context.newPage();
+  await other.goto(`${server.base}/#project/${app.project.id}/settings/personal`);
+  await other.locator('[data-feature="logout"]').click();
+  await expect(other.locator("#login-form")).toBeVisible();
+  await other.close();
+  // This tab had its turn.
+  await page.evaluate(() => fetch("/api/health").then((answer) => answer.ok));
+}
+
+test("a sign-out in another tab waits for the card that this tab writes, and its draft stays", async ({ page, context }) => {
+  await liveWithClock(page);
+  await newCard(page);
+  await page.locator("#task-form [name=title]").fill("Half typed");
+  await signOutElsewhere(page, context);
+  await expect(page.locator("#task-form [name=title]")).toHaveValue("Half typed");
+  // The person closes the card and keeps its draft: the next check brings the sign-in page.
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#task-form")).toHaveCount(0);
+  await page.clock.fastForward(31_000);
+  await expect(page.locator("#login-form")).toBeVisible();
+  expect(await page.evaluate(() => Object.keys(localStorage).some((key) => !key.startsWith("pencils:pending:") && localStorage.getItem(key).includes("Half typed")))).toBe(true);
+});
+
+test("a sign-out in another tab waits for text that this tab holds, then brings the sign-in page", async ({ page, context }) => {
+  const card = await app.store.createTask(app.project.id, { title: "As it was" });
+  await liveWithClock(page);
+  const field = page.locator(`[data-task-order-row="${card.id}"] [data-row-field="title"]`);
+  await field.fill("Typed, not saved");
+  await signOutElsewhere(page, context);
+  await expect(field).toHaveValue("Typed, not saved");
+  // The text is given up: the next check brings the sign-in page.
+  await field.fill("As it was");
+  await page.evaluate(() => document.activeElement.blur());
+  await page.clock.fastForward(31_000);
+  await expect(page.locator("#login-form")).toBeVisible();
+});
+
+test("a page that the server refuses for an ended session starts again at the sign-in page", async ({ page }) => {
   await open(page);
   await page.evaluate(() => { window.sameStart = true; });
   auth.sessions.clear();

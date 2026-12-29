@@ -4,10 +4,10 @@ export function copyLabel(at, now = new Date()) {
   const date = new Date(at);
   return `Offline copy from ${date.toDateString() === now.toDateString() ? date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : formatDateTime(at)}`;
 }
-// The line under the top bar of such a page. `online`: the server answers again, so something on the
-// page holds the copy back (copyHeld in features.js).
-export function copyBanner(at, online) {
-  return `${copyLabel(at)}. ${online ? "The server answers again. Finish or close what is open here to load the current data." : "Reconnect to save changes."}`;
+// The line under the top bar of such a page. `online`: the server answers again. `held`: something
+// that is open on the page holds the copy back (copyHeldHere in features.js).
+export function copyBanner(at, online, held) {
+  return `${copyLabel(at)}. ${!online ? "Reconnect to save changes." : held ? "The server answers again. Finish or close what is open here to load the current data." : "The server answers again. The page loads the current data."}`;
 }
 // Shared language for durable browser drafts and confirmed server writes.
 export function saveState(
@@ -26,7 +26,7 @@ export function saveState(
 }
 
 // Actionable details for the compact header warning. Keep editor save labels intact.
-export function saveIssue(entries = [], { storageError = false, online = true, copy = null } = {}) {
+export function saveIssue(entries = [], { storageError = false, online = true, copy = null, held = false } = {}) {
   if (storageError) return {
     title: "Browser draft could not be stored",
     cause: "Browser storage is full or unavailable. The latest changes may only be in this tab.",
@@ -39,11 +39,13 @@ export function saveIssue(entries = [], { storageError = false, online = true, c
   };
   const failed = entries.find(e => e.error);
   // On a copy whose server answers again, the reason of a failed save comes first. Without one,
-  // something on the page holds the copy back.
+  // something that is open on the page holds the copy back, or the page has not all of the data yet.
   if (online && copy && !failed) return {
     title: copyLabel(copy),
     cause: "The server answers again, but this page still shows the copy.",
-    action: "Finish or close what is open here: a card, a menu, the field in use or a selected board tool. The page then loads the current data. If your session ended, it asks you to sign in first, and your edits stay in this browser.",
+    action: held
+      ? "Finish or close what is open here: a card, a menu, the field in use or a selected board tool. The page then loads the current data. If your session ended, it asks you to sign in first, and your edits stay in this browser."
+      : "The page loads the current data and tries again until it has all of it. If this text stays, reload the page.",
   };
   if (!online) return {
     title: copy ? copyLabel(copy) : "Server unavailable",

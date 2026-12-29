@@ -7,11 +7,12 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ### Added
 - **F0.23-80** Pencils opens without the server. When you open or reload Pencils and the server does not answer, the page shows the last data that this browser got: a line at the top says **Offline copy from** and the time. The copy is read-only. Edits to a card, a document or a board stay in the browser and go to the server when it answers again; then the page shows the server's data and the line goes away.
   - A page that already shows the server's data stays as it is when the server is slow or away. It does not change to an older copy.
-  - After a restart of the server, which ends every session, the page shows the sign-in page. An edit made on the copy goes to the server after you sign in.
+  - After a restart of the server, which ends every session, an open page goes to the sign-in page by itself in less than a minute. This is true on every address. An edit that waited goes to the server after you sign in.
   - When the server refuses such an edit (for example, the card was deleted), the page still changes to the server's data, and the save warning gives the reason.
-  - When the server answers again but something holds the copy back (an open card, a menu, a field in use or a selected board tool), the line says so: finish or close it, and the page loads the server's data.
+  - When the server answers again, the line says so. If something holds the copy back (an open card, a menu, a field in use or a selected board tool), the line tells you to finish or close it; then the page loads the server's data.
   - **Sign out** deletes the copies, also without a connection: the sign-in page shows in every tab, and the server ends the session when it answers again. Until you sign in, the page asks the server for nothing else.
-  - The sign-in page now always comes with a new start of the page, on every address. This is also true when a session ends and when you sign out in another tab. A tab with unsaved text asks before it leaves, and the draft of a card stays in the browser.
+  - The sign-in page now always comes with a new start of the page, on every address. This is also true when a session ends and when you sign out in another tab. A tab that holds text that is not saved (an open card, a comment, a field in use) waits until you finish or close it. The draft of a card stays in the browser.
+  - After you close a card and keep its draft, the browser no longer asks about unsaved changes at the next reload.
   - The browser deletes a copy after 7 days, and when the server says that you are signed out or have no access.
   - This needs a secure address: HTTPS or `localhost`. On an `http://` address of the local network, nothing changes. The desktop app keeps its own reconnect window.
 

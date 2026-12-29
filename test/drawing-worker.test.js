@@ -79,14 +79,15 @@ test("of two answers for one address, the copy is the one that came last", async
   assert.equal(await worker.api.get("/api/projects/p-1").text(), '{"n":2}');
 });
 
-test("the answer that nobody is signed in has no copy, so a slow sign-in does not get it", async () => {
+test("the answer that nobody is signed in deletes every copy, as a refusal for a missing session does", async () => {
   const answers = [json('{"required":true,"user":{"username":"ada"}}'), json('{"required":true,"user":null}'), json('{"required":false,"user":null}')];
-  const worker = startWorker({ fetch: async () => answers.shift() });
-  for (const copy of [true, false, true]) {
+  const worker = startWorker({ stored: { "/api/projects": copyFrom(1) }, fetch: async () => answers.shift() });
+  // Signed in; nobody signed in (a slow sign-in must not get that answer either); a workspace without sign-in.
+  for (const copies of [["/api/projects", "/api/session"], [], ["/api/session"]]) {
     const asked = ask(worker, "/api/session");
     await asked.answer;
     await asked.kept();
-    assert.equal(worker.api.has("/api/session"), copy);
+    assert.deepEqual([...worker.api.keys()].sort(), copies);
   }
 });
 

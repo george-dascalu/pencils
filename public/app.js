@@ -421,7 +421,7 @@ const sync = new SaveQueue({
     }
   },
 });
-const headerStatus = appStatus({ state, sync, version: APP_VERSION, icon, esc });
+const headerStatus = appStatus({ state, sync, version: APP_VERSION, icon, esc, held: () => features.copyHeldHere() });
 const markdown = createMarkdown({ state, esc });
 let boardQueue = Promise.resolve(),
   pollBusy = false,
@@ -493,8 +493,9 @@ async function request(url, options) {
       headers: {
         "Content-Type": "application/json",
         // The worker may answer this with a copy: at the start and on a page that shows copies, but
-        // not for a check whether the server is back (`live`).
-        ...(!options.live && offlineCopy.accepts ? { "X-Pencils-Accept-Copy": "1" } : {}),
+        // not for a check whether the server is back (`live`). Without a session answer, a copy of
+        // something else is nobody's: the page takes none.
+        ...(!options.live && offlineCopy.accepts && (url === "/session" || state.session) ? { "X-Pencils-Accept-Copy": "1" } : {}),
         "X-Pencils-Name": encodeURIComponent(
           localStorage.getItem("pencils:participant") ||
             state.session?.user?.username ||
@@ -768,8 +769,8 @@ async function refresh(render = true, shouldApply = () => true, { quiet = false 
   }catch(error){
     if([401,403].includes(error.status)){
       await forgetOfflineCopies();
-      // The session ended: the sign-in page, by a new start.
-      if(error.status===401)return features.signInPage();
+      // Perhaps the session ended: then the sign-in page comes, by a new start.
+      if(error.status===401){await features.sessionEnded(true).catch(()=>{});throw error;}
       closeDialog(true);clearProject();state.projects=state.projects.filter(p=>p.id!==projectId);
       await boot();
       toast("Project access is no longer available. Sign in with an authorised account or ask the workspace administrator.",true);
@@ -973,7 +974,7 @@ function renderAppNow() {
     </aside>
     <main class="main">
       <header class="topbar"><div class="breadcrumb"><button class="icon-button mobile-menu" data-action="menu" aria-label="Toggle sidebar" aria-controls="workspace-sidebar" aria-expanded="${state.menu}">${icon("menu")}</button>${(p ? state.view === "settings" : state.directoryPage === "settings") ? `<button type="button" class="icon-button settings-back" data-action="settings-close" aria-label="${p ? "Back to project" : "Back"}" title="${p ? "Back to project" : "Back"}">${icon("arrow-left")}</button>` : ""}<strong ${p ? 'role="heading" aria-level="1"' : ""}>${esc(p?.title || (state.helpArticle ? "Help" : state.directoryPage ? label(state.directoryPage) : "Home"))}</strong></div>${p || (!state.helpArticle && !state.directoryPage && homeProject()) ? projectNavigationHTML() : ""}<div class="top-actions">${p ? newMenuHTML("icon") : ""}<div class="save-state" id="save-state">${appStatusHTML()}</div></div></header>
-      ${!state.online || offlineCopy.active ? `<div class="connection-banner" ${offlineCopy.active ? "data-copy-line" : ""}>${offlineCopy.active ? esc(copyBanner(offlineCopy.at(p?.id), state.online)) : "Local server unavailable. Reconnect to its network to save changes."}</div>` : ""}
+      ${!state.online || offlineCopy.active ? `<div class="connection-banner" ${offlineCopy.active ? "data-copy-line" : ""}>${offlineCopy.active ? esc(copyBanner(offlineCopy.at(p?.id), state.online, features.copyHeldHere())) : "Local server unavailable. Reconnect to its network to save changes."}</div>` : ""}
       ${state.helpArticle ? help.helpPageHTML(state.helpArticle, { esc, icon }) : state.directoryPage === "settings" ? '<div id="view-toolbar"></div><section id="view-content" class="content"></section>' : p ? projectPage() : features.homeHTML()}
     </main></div>`;
   // Redrawing the same task view patches the page (F0.22-41); the view fills its own parts after.
@@ -1327,12 +1328,13 @@ function showDialog(html, kind, { boardPanel = false, nodeId = null } = {}) {
     event.preventDefault();
     closeDialog();
   });
-  dialog.addEventListener("input", () => {
-    if (!["search", "frame-update"].includes(kind)) state.dirty = true;
-  });
-  dialog.addEventListener("change", () => {
-    if (!["search", "frame-update"].includes(kind)) state.dirty = true;
-  });
+  // Not after the close: a field that loses its focus then sends a last change, and the page would
+  // stay marked as unsaved with nothing open.
+  const marksDirty = () => {
+    if ((state.dialog || state.boardTaskEditor) && !["search", "frame-update"].includes(kind)) state.dirty = true;
+  };
+  dialog.addEventListener("input", marksDirty);
+  dialog.addEventListener("change", marksDirty);
   features.dialogOpened(kind);
   $("[autofocus]", dialog)?.focus();
 }
@@ -1585,6 +1587,7 @@ const navigation = browserNavigation({
 const features = installFeatures({ welcomePage,
   ensureBoard,
   assertWritable,
+  signedOut,
   updateSaveState,
   boardDragging: () => !!dragging,
   closeList: () => lists.close(false),
@@ -1954,7 +1957,7 @@ function updateSaveState() {
   headerStatus.update();
   // A copy that something holds back is not drawn again: its line says in place that the server answers.
   const line = offlineCopy.active && $("[data-copy-line]");
-  if (line) line.textContent = copyBanner(offlineCopy.at(state.project?.id), state.online);
+  if (line) line.textContent = copyBanner(offlineCopy.at(state.project?.id), state.online, features.copyHeldHere());
 }
 function changeBoard(fn, { render = true, adoptNewFrames = true } = {}) {
   if (!board()) return;
@@ -3003,6 +3006,8 @@ window.addEventListener("beforeunload", (event) => {
   }
 });
 setInterval(async () => {
+  // First, a session that ended without this page: a sign-out in another tab, a restart of the server.
+  await features.sessionEnded().catch(() => {});
   if (
     pollBusy ||
     offlineCopy.active || // leaveCopy in features.js asks the server
@@ -3067,7 +3072,8 @@ setInterval(async () => {
         renderApp();
       }
     } else if (listChanged || !wasOnline) renderApp();
-  } catch {
+  } catch (error) {
+    if (error.status === 401) await features.sessionEnded(true).catch(() => {});
     updateSaveState();
   } finally {
     pollBusy = false;

@@ -539,9 +539,10 @@ export function installFeatures(ctx) {
   // A sign-out lasts without a connection too: the mark stays until the server has ended the session,
   // and until then every start, and every other tab of this browser, shows the sign-in page.
   const SIGNED_OUT = "pencils:signed-out";
-  async function endSession() {
-    await api("/session", { method: "DELETE", body: {} });
-    localStorage.removeItem(SIGNED_OUT);
+  // One request at a time: the answer of a second one could come after a new sign-in and clear its cookie.
+  let endingNow = null;
+  function endSession() {
+    return (endingNow ||= api("/session", { method: "DELETE", body: {} }).then(() => localStorage.removeItem(SIGNED_OUT)).finally(() => { endingNow = null; }));
   }
   let ending = null;
   function endSessionLater() {
@@ -549,7 +550,23 @@ export function installFeatures(ctx) {
     ending = setTimeout(() => { if (localStorage.getItem(SIGNED_OUT)) endSession().catch(endSessionLater); }, 10_000);
   }
   window.addEventListener("online", () => { if (localStorage.getItem(SIGNED_OUT)) endSession().catch(endSessionLater); });
-  window.addEventListener("storage", (event) => { if (event.key === SIGNED_OUT && event.newValue && state.session?.user) signInPage(); });
+  window.addEventListener("storage", (event) => { if (event.key === SIGNED_OUT && event.newValue) sessionEnded().catch(() => {}); });
+  // What the way to the sign-in page waits for. The save queue keeps its edits in this browser, but
+  // text that nothing keeps yet stays in its field.
+  const signInHeld = () => state.dirty || refreshBlocked({ leaving: true, queue: false }) || hasTypedText();
+  // This page's session may have ended without it: a sign-out in another tab (the mark), or a server
+  // that refuses for a missing session, as after a restart (`refused`, or an edit that waits for a
+  // sign-in). If so, the sign-in page comes when that loses nothing. The 30-second check in app.js
+  // asks again.
+  async function sessionEnded(refused = false) {
+    if (!state.session?.user) return;
+    if (!localStorage.getItem(SIGNED_OUT)) {
+      if (!refused && ![...sync.entries.values()].some((entry) => entry.signIn)) return;
+      const now = await api("/session", { live: true });
+      if (now.user || !now.required) return;
+    }
+    if (!signInHeld()) signInPage();
+  }
   // The sign-in page comes by a new start of the page: that alone removes what the page holds in
   // memory. The queue's edits wait in this browser's storage, so the browser does not ask about them
   // (beforeunload in app.js), and a stored draft stays. Until that start the page asks and draws
@@ -596,7 +613,7 @@ export function installFeatures(ctx) {
   function connectEvents(){
     // Nobody is signed in: no live events. A connection may have opened with a cookie that the server
     // still accepted, and its messages would make the page ask for data.
-    if (state.session?.required && !state.session.user) { events?.close(); events = eventProject = null; return; }
+    if (ctx.signedOut()) { events?.close(); events = eventProject = null; return; }
     const project=state.project?.id || "";
     // A hidden tab or window holds no connection (F0.23-71): see the listener below.
     if (document.hidden) { eventProject = project; return; }
@@ -694,7 +711,7 @@ export function installFeatures(ctx) {
       leaveTimer = null;
       try {
         // A hidden tab asks nothing: it tries when it is shown again.
-        if (!leaving && !refreshing && offlineCopy.active && !document.hidden) await replaceCopy();
+        if (!leaving && !refreshing && offlineCopy.active && !document.hidden && !ctx.signedOut()) await replaceCopy();
       } catch { /* The server is still away: the next try follows. */ }
       if (offlineCopy.active) {
         // Held back: the page says if the server answers (copyBanner in save-state.js).
@@ -707,18 +724,21 @@ export function installFeatures(ctx) {
   // conflict, which keeps the boards as they are (refresh in app.js). An edit that the server refused
   // waits for the person, on a live page as after a reload.
   const copyHeld = () => refreshBlocked({ queue: state.boardConflict || [...sync.entries.values()].some((entry) => !entry.blocked && !entry.conflict) });
+  // What is open on the page itself and holds a copy back: the page names it (copyBanner in save-state.js).
+  const copyHeldHere = () => !!(refreshBlocked({ queue: false }) || signInHeld());
   async function replaceCopy() {
     leaving = true;
     const live = { live: true }, answers = offlineCopy.answers;
     try {
       // The session first: without one, no edit goes and nothing else answers.
       const now = await api("/session", live);
-      if (now.user?.username !== state.session.user?.username) {
+      if (now.user?.username !== state.session?.user?.username) {
+        // A new start waits for text that nothing keeps yet. The save queue keeps its edits in this
+        // browser and sends them after the sign-in.
+        if (signInHeld()) return;
         // Another person signed in here: start again.
         if (now.user || !now.required) return location.reload();
-        // The session ended (a restart of the server ends them all). The save queue keeps its edits in
-        // this browser and sends them after the sign-in; text that nothing keeps yet waits for its field.
-        if (state.dirty || refreshBlocked({ leaving: true, queue: false }) || hasTypedText()) return;
+        // The session ended (a restart of the server ends them all).
         return signInPage(now);
       }
       // The server's answer about this person is newer than the copy's.
@@ -1183,12 +1203,10 @@ export function installFeatures(ctx) {
       await forgetOfflineCopies();
       // Full storage does not keep the person signed in: the request below still goes.
       try { localStorage.setItem(SIGNED_OUT, "1"); } catch { /* the sign-out then needs the server */ }
-      const ended = await endSession().then(() => true, () => false);
+      await endSession().catch(() => {});
       // The next person in this tab doesn't see what failed for this one (Settings → Debug).
       clearDebugLog();
-      events?.close();
-      if (ended) location.reload();
-      else signInPage();
+      signInPage();
     }
   }
   document.addEventListener("click", (event) => {
@@ -1392,7 +1410,8 @@ export function installFeatures(ctx) {
     taskData,
     formBase: (form) => formBases.get(form),
     session,
-    signInPage,
+    sessionEnded,
+    copyHeldHere,
     start,
     table: sheet.render,
     tablePreferences: sheet.preferences,

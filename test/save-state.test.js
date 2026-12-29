@@ -43,12 +43,17 @@ test('on an offline copy whose server answers again, a refused edit names its re
   assert.match(saveIssue([], { online: true, copy }).title, /^Offline copy from /);
 });
 
-test('on an offline copy that something holds back, the page says that the server answers again and what to do', () => {
-  const copy = new Date().toISOString(), held = saveIssue([], { online: true, copy }), away = saveIssue([], { online: false, copy });
+test('on an offline copy whose server answers again, the page says so, and what to do when something holds the copy back', () => {
+  const copy = new Date().toISOString(), held = saveIssue([], { online: true, copy, held: true }), loading = saveIssue([], { online: true, copy }), away = saveIssue([], { online: false, copy });
   assert.match(held.cause, /answers again/);
   assert.match(held.action, /^Finish or close what is open here/);
   assert.match(held.action, /sign in/);
+  // Nothing is open: the page still loads, or the server fails for a part.
+  assert.match(loading.cause, /answers again/);
+  assert.doesNotMatch(loading.action, /Finish or close/);
+  assert.match(loading.action, /reload the page/);
   assert.match(away.cause, /could not be reached/);
-  assert.match(copyBanner(copy, true), /^Offline copy from .*\. The server answers again\. Finish or close what is open here/);
-  assert.match(copyBanner(copy, false), /^Offline copy from .*\. Reconnect to save changes\.$/);
+  assert.match(copyBanner(copy, true, true), /^Offline copy from .*\. The server answers again\. Finish or close what is open here/);
+  assert.match(copyBanner(copy, true, false), /^Offline copy from .*\. The server answers again\. The page loads the current data\.$/);
+  assert.match(copyBanner(copy, false, true), /^Offline copy from .*\. Reconnect to save changes\.$/);
 });
