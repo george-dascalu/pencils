@@ -119,3 +119,22 @@ test('an edit hydrates a recovered board before applying new changes, and packed
   const packed=JSON.parse(raw)[0];packed.conflict={conflicts:[{path:'nodes[a].text'}]};queue.entries.set(u,packed);server={...old,revision:'remote',nodes:[{...node,text:'Remote writer'}]};
   await queue.resolve(u,'local');assert.equal(queue.entries.size,0);assert.equal(server.nodes[0].text,'Draft');
 });
+test('an ended session holds the edit without retries, and the next start sends it',async t=>{
+  const {queue,saved,intervals}=setup(t);queue.namespace='me';let calls=0;
+  queue.api=async()=>{calls++;const error=Error('Please sign in to continue.');error.status=401;throw error;};
+  await queue.enqueue(url,base,{body:'Kept'});intervals[0].fn();
+  assert.equal(calls,1);assert.equal(queue.entries.get(url).blocked,true);
+  // The page starts again after the sign-in.
+  queue.entries.clear();queue.api=async(_url,request)=>({...request.body,revision:'next'});
+  queue.load('me');await Promise.all([...queue.entries.values()].map(entry=>entry.promise));
+  assert.equal(queue.entries.size,0);assert.equal(saved.at(-1).record.body,'Kept');
+});
+test('an edit that the server refused for another reason stays held at the next start',async t=>{
+  const {queue}=setup(t);queue.namespace='me';let calls=0;
+  queue.api=async()=>{calls++;const error=Error('Please sign in to continue.');error.status=401;throw error;};
+  await queue.enqueue(url,base,{body:'First'});
+  queue.api=async()=>{calls++;const error=Error('Gone');error.status=404;throw error;};
+  await queue.enqueue(url,base,{body:'Second'});
+  queue.entries.clear();queue.load('me');await Promise.all([...queue.entries.values()].map(entry=>entry.promise));
+  assert.equal(calls,2);assert.equal(queue.entries.get(url).blocked,true);
+});

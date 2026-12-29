@@ -2981,7 +2981,9 @@ window.addEventListener("blur", () => {
   endDrag(true);
 });
 window.addEventListener("beforeunload", (event) => {
-  if (state.dirty || state.settingsDirty || sync.entries.size) {
+  // On the sign-in page the queue's edits wait in this browser's storage for the next start.
+  const kept = state.session?.required && !state.session.user && !sync.storageError;
+  if (state.dirty || state.settingsDirty || (sync.entries.size && !kept)) {
     event.preventDefault();
     event.returnValue = "";
   }

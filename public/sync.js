@@ -89,11 +89,11 @@ function pack(entry) {
   if (entry.packedBoard || !entry.url.includes("/boards/")) {
     const { running, promise, ...value } = entry; return value;
   }
-  const { url, generation, error, blocked } = entry;
+  const { url, generation, error, blocked, signIn } = entry;
   const changes = boardDifference(entry.base, entry.local);
   const ids = new Set([...changes, ...(entry.delivery?.changes || [])].filter(c => c.id).map(c => c.id));
   const originals = Object.fromEntries(["nodes", "edges"].map(kind => [kind, entry.base[kind].filter(n => ids.has(n.id))]));
-  return { url, generation, error, blocked, ...(entry.conflict ? { conflict: { conflicts: entry.conflict.conflicts } } : {}), packedBoard: true, revision: entry.base.revision,
+  return { url, generation, error, blocked, ...(signIn ? { signIn } : {}), ...(entry.conflict ? { conflict: { conflicts: entry.conflict.conflicts } } : {}), packedBoard: true, revision: entry.base.revision,
     changes, originals,
     delivery: entry.delivery && { generation: entry.delivery.generation,
       operationId: entry.delivery.operationId,
@@ -174,6 +174,12 @@ export class SaveQueue {
         entry.blocked = false;
         entry.error = null;
         delete entry.delivery;
+      }
+      // The session had ended (401), so the edit itself was not refused: after the sign-in it goes.
+      if (entry.signIn) {
+        entry.blocked = false;
+        entry.error = null;
+        delete entry.signIn;
       }
     }
     this.changed();
@@ -333,6 +339,9 @@ export class SaveQueue {
         }
       } else if (error.status && error.status < 500 && error.status !== 429) {
         entry.blocked = true;
+        // An ended session: no retry until the person has signed in and the page has started again.
+        if (error.status === 401) entry.signIn = true;
+        else delete entry.signIn;
         // A rejected validation did not commit. Rebuild its operation from the
         // corrected draft; uncertain/lost acknowledgements must retain theirs.
         if ([400, 413, 422].includes(error.status)) {

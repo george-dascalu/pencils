@@ -43,6 +43,7 @@ import { groupPreference, saveGroupPreference, orderGroups, naturalGroups, group
 import { taskRowEditor } from "./task-row-editor.js";
 import { recoveryUI } from "./recovery-ui.js";
 import { clearDebugLog } from "./debug-log.js";
+import { hasTypedText } from "./app-version.js";
 import { forgetOfflineCopies, offlineCopy } from "./offline-copy.js";
 import { fieldOn, viewOn, cardsOn } from "./card-fields.js";
 import { installCardMenu, cardCopy } from "./card-menu.js";
@@ -535,8 +536,8 @@ export function installFeatures(ctx) {
     if (activeDraft) storage.set(activeDraft, null);
     activeDraft = null;
   }
-  async function session() {
-    state.session = await api("/session");
+  async function session(answer) {
+    state.session = answer || await api("/session");
     if (state.session.required && !state.session.user) {
       forgetOfflineCopies();
       offlineCopy.clear();
@@ -592,8 +593,10 @@ export function installFeatures(ctx) {
   // (F0.22-42): a redraw would drop an edit, a press, a drag or an open menu. Add new ones here.
   // A reload for a new release waits for the same things (`leaving`), except a hidden tab and a
   // focused field, which it wants and checks by their text; a clean card window reopens its card.
-  function refreshBlocked({ leaving = false, cardWindow = false } = {}) {
+  // `queue` says if the save queue holds it back: all of its edits, unless the caller knows better.
+  function refreshBlocked({ leaving = false, cardWindow = false, queue = state.boardSaves || state.boardConflict || sync.entries.size } = {}) {
     return (
+      queue ||
       state.loading ||
       state.settingsDirty ||
       state.settingsSaving ||
@@ -607,10 +610,7 @@ export function installFeatures(ctx) {
       state.taskReordering ||
       state.toolDragging ||
       state.cameraAnimating ||
-      state.boardSaves ||
-      state.boardConflict ||
       ctx.boardDragging() ||
-      sync.entries.size ||
       (!leaving && (document.hidden || document.activeElement?.matches(
         "input,textarea,select,[contenteditable=true]",
       ))) ||
@@ -663,20 +663,36 @@ export function installFeatures(ctx) {
     leaveTimer = setTimeout(async () => {
       leaveTimer = null;
       try {
-        if (!leaving && !refreshing && offlineCopy.active && !refreshBlocked()) await replaceCopy();
+        // A hidden tab asks nothing: it tries when it is shown again.
+        if (!leaving && !refreshing && offlineCopy.active && !document.hidden) await replaceCopy();
       } catch { /* The server is still away: the next try follows. */ }
       if (offlineCopy.active) leaveCopy();
     }, wait);
   }
+  // The edits that hold a copy back: those that go by themselves when the server answers, and a board
+  // conflict, which keeps the boards as they are (refresh in app.js). An edit that the server refused
+  // waits for the person, on a live page as after a reload.
+  const copyHeld = () => refreshBlocked({ queue: state.boardConflict || [...sync.entries.values()].some((entry) => !entry.blocked && !entry.conflict) });
   async function replaceCopy() {
     leaving = true;
     const live = { live: true }, answers = offlineCopy.answers;
     try {
-      const { user } = await api("/session", live);
-      // The session ended, or another person signed in here: start again.
-      if (user?.username !== state.session.user?.username) return location.reload();
+      // The session first: without one, no edit goes and nothing else answers.
+      const now = await api("/session", live);
+      if (now.user?.username !== state.session.user?.username) {
+        // Another person signed in here: start again.
+        if (now.user || !now.required) return location.reload();
+        // The session ended (a restart of the server ends them all). The save queue keeps its edits in
+        // this browser and sends them after the sign-in; text that nothing keeps yet waits for its field.
+        if (state.dirty || refreshBlocked({ leaving: true, queue: false }) || hasTypedText()) return;
+        closeDialog(true);
+        clearProject();
+        await session(now);
+        return;
+      }
+      if (copyHeld()) return;
       const lists = await Promise.all([ctx.bookmarks.load(live), bottomBar.load(live), searchItems.load(live), hotkeys.load(live), home.reload(live)]);
-      if (!lists.every(Boolean) || !(await refresh(false, () => !refreshBlocked()))) return;
+      if (!lists.every(Boolean) || !(await refresh(false, () => !copyHeld()))) return;
       // A copy that came meanwhile is on the page too.
       if (answers !== offlineCopy.answers) return;
       offlineCopy.clear();

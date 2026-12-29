@@ -10,13 +10,14 @@ import { Auth } from "../../server/auth.js";
 test.use({ serviceWorkers: "allow" });
 const gate = { tag: "@gate" };
 const login = { username: "ada", password: "temporary-test-password" };
+let auth;
 const app = useCustomApp({
   seed: async (store) => {
     const project = await store.createProject({ title: "Away" });
     return { project, card: await store.createTask(project.id, { title: "Pack the bag" }) };
   },
   server: async (store) => {
-    const auth = new Auth(store, "required");
+    auth = new Auth(store, "required");
     await auth.save({ ...login, admin: true, organisations: {} });
     return { auth, productionAssets: true };
   },
@@ -32,12 +33,15 @@ const line = (page) => page.locator(".connection-banner");
 const row = (page) => page.locator(`[data-task-order-row="${app.card.id}"]`);
 
 // Signs in, opens `address` and waits until the worker controls the page and holds what it needs.
-async function open(page, address = `#project/${app.project.id}/list`) {
-  await page.goto(`${server.base}/${address}`);
+async function signIn(page) {
   await page.locator("[name=username]").fill(login.username);
   await page.locator("[name=password]").fill(login.password);
   await page.locator("#login-form [type=submit]").click();
   await expect(page.locator(".main")).toBeVisible();
+}
+async function open(page, address = `#project/${app.project.id}/list`) {
+  await page.goto(`${server.base}/${address}`);
+  await signIn(page);
   await page.waitForFunction(() => navigator.serviceWorker.controller);
   await expect.poll(() => kept(page)).toEqual(expect.arrayContaining(["/api/session", "/api/projects", "/api/organisations", ...(address === "#home" ? ["/api/home"] : [`/api/projects/${app.project.id}`])]));
   await expect.poll(async () => (await kept(page, FILES)).filter((name) => /^\/$|^\/assets\/(app|styles)-/.test(name)).length).toBe(3);
@@ -76,6 +80,49 @@ test("a card edited on the offline copy waits, then saves, and the page is live 
   await expect(page.locator(".task-row")).toHaveCount(2);
   await expect(line(page)).toHaveCount(0);
   await expect(page.locator(".app-save-warning")).toBeHidden();
+});
+
+// An edit made in a row of the copy, as far as this browser's storage.
+const pending = (page, text) => page.waitForFunction((text) => Object.keys(localStorage).some((key) => key.startsWith("pencils:pending:") && !key.endsWith(":lease") && localStorage.getItem(key).includes(text)), text);
+const titleOf = async (id) => (await app.store.snapshot(app.project.id)).tasks.find((t) => t.id === id)?.title;
+
+test("an edit made on the copy is sent after the server restarted and the person signed in again", gate, async ({ page }) => {
+  const card = await app.store.createTask(app.project.id, { title: "Before the restart" });
+  await open(page);
+  await server.stop();
+  await page.reload();
+  const field = page.locator(`[data-task-order-row="${card.id}"] [data-row-field="title"]`);
+  await field.fill("Edited without the server");
+  await field.press("Enter");
+  await pending(page, "Edited without the server");
+  // A restart of the server (each release) ends every session: they are in memory.
+  auth.sessions.clear();
+  await server.restart();
+  await expect(page.locator("#login-form")).toBeVisible({ timeout: 20_000 });
+  expect(await titleOf(card.id)).toBe("Before the restart");
+  await signIn(page);
+  await expect.poll(() => titleOf(card.id)).toBe("Edited without the server");
+  await expect(page.locator(`[data-task-order-row="${card.id}"]`)).toBeVisible();
+  await expect(line(page)).toHaveCount(0);
+  await expect(page.locator(".app-save-warning")).toBeHidden();
+});
+
+test("an edit that the server refuses does not keep the page a copy, and the page says why", async ({ page }) => {
+  const card = await app.store.createTask(app.project.id, { title: "Deleted elsewhere" });
+  await open(page);
+  await server.stop();
+  await page.reload();
+  const field = page.locator(`[data-task-order-row="${card.id}"] [data-row-field="title"]`);
+  await field.fill("Edited after its delete");
+  await field.press("Enter");
+  await pending(page, "Edited after its delete");
+  await app.store.deleteTask(app.project.id, card.id, (await app.store.snapshot(app.project.id)).tasks.find((t) => t.id === card.id).revision);
+  await server.restart();
+  // A focused field holds a redraw back, on a copy as on a live page.
+  await page.evaluate(() => document.activeElement.blur());
+  await expect(line(page)).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.locator(`[data-task-order-row="${card.id}"]`)).toHaveCount(0);
+  await expect(page.locator("#save-warning-title")).toHaveText("Changes could not be saved");
 });
 
 test("a lost connection leaves an open page as it is, not as its older copy", async ({ page }) => {

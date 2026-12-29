@@ -35,3 +35,10 @@ test('a page shown from its offline copy says when the copy was made', () => {
   assert.match(saveIssue([], { online: false, copy: new Date().toISOString() }).title, /^Offline copy from /);
   assert.equal(saveIssue([], { online: false }).title, 'Server unavailable');
 });
+
+test('on an offline copy whose server answers again, a refused edit names its reason before the copy', () => {
+  const copy = new Date().toISOString();
+  assert.equal(saveIssue([{ error: 'Card not found.', blocked: true }], { online: true, copy }).title, 'Changes could not be saved');
+  assert.match(saveIssue([{ error: 'Cannot reach the local server.' }], { online: false, copy }).title, /^Offline copy from /);
+  assert.match(saveIssue([], { online: true, copy }).title, /^Offline copy from /);
+});
