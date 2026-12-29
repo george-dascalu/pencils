@@ -102,7 +102,7 @@ test("Back, Forward and reload restore each view's search and table preferences"
   await expect(page.locator("#search")).toHaveValue("Prerequisite");
 });
 
-test("settings, home and organisation switches join the history", async ({ page }) => {
+test("settings, home and organisation switches join the history", { tag: "@gate" }, async ({ page }) => {
   const { project, other } = app;
   await start(page, projectRoute("kanban"));
   // Since 0.19.31 the top bar's single Settings button opens the project's General first.
@@ -125,7 +125,7 @@ test("settings, home and organisation switches join the history", async ({ page 
 });
 
 // Boards are chosen in the sidebar since 0.20.74; the gallery only opens by its address.
-test("board switches join the history", async ({ page }) => {
+test("board switches join the history", { tag: "@gate" }, async ({ page }) => {
   const { boards } = app;
   await start(page);
   await view(page, "board");

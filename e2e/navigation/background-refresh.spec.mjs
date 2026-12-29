@@ -19,10 +19,10 @@ async function open(page, view = "board") {
   await page.locator(view === "board" ? '#canvas [data-node="n-sticky"]' : ".topbar .new-menu > summary:visible").first().waitFor();
   await connected;
 }
-// Heartbeats on a board never overlap, and each one brings the page up to date before it ends: once a
-// second one has answered, the refresh for an earlier change is over.
+// Heartbeats on a board never overlap, and each one brings the page up to date before it ends. One sent
+// before the change can answer first, so the refresh for the change is over once a third has answered.
 async function boardSettled(page) {
-  for (let i = 0; i < 2; i++) await page.waitForResponse((r) => r.url().endsWith("/presence") && r.request().method() === "POST");
+  for (let i = 0; i < 3; i++) await page.waitForResponse((r) => r.url().endsWith("/presence") && r.request().method() === "POST");
 }
 const markPage = (page) => page.evaluate(() => { document.querySelector(".shell").dataset.before = "yes"; });
 const rebuilt = (page) => page.evaluate(() => !document.querySelector(".shell")?.dataset.before);

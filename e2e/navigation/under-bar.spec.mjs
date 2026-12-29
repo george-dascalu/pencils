@@ -59,7 +59,7 @@ const PAGES = [
   ["timeline", (p) => `#project/${p.project.id}/timeline`, ".task-timeline"],
   ["capacity", (p) => `#project/${p.project.id}/capacity`, "#view-content[data-layout-view='capacity']"],
   ["settings", (p) => `#project/${p.project.id}/settings/organisation`, ".settings-content, #settings-panel"],
-  ["workflow settings", (p) => `#project/${p.project.id}/settings/workflow`, "#settings-panel form"],
+  ["workflow settings", (p) => `#project/${p.project.id}/settings/workflow`, "#settings-panel .workflow-editor"],
   ["home", () => "#home", ".home-grid"],
   // Help (and Roadmap, the same page) has the bar only when it is opened from a project, with its button in the sidebar.
   ["help", (p) => `#project/${p.project.id}/list`, ".task-row", "Help & guides"],
