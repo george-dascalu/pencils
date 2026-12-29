@@ -151,6 +151,7 @@ test("a failed relationship save is shown and retried by the save queue", async 
   await expect(section(page).locator("[data-relationship-status]")).toContainText(/outage/);
   expect((await saved(child.id)).parent).toBe(null);
   await page.unroute(url);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect.poll(async () => (await saved(child.id)).parent, { timeout: 15000 }).toBe(main.id);
   await expect(section(page).locator("[data-relationship-status]")).toContainText(/saved/);
 });

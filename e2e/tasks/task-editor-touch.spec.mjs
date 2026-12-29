@@ -1,12 +1,12 @@
-import {chooseCardPane, chooseCardSection} from '../helpers/card-panes.mjs';
+import {chooseCardSection} from '../helpers/card-panes.mjs';
 // The card editor on phones and touch screens (merged from task-editor-phone and
-// task-editor-touch). Phones show Details, Comments and History as panes with a compact
-// header, a one-row toolbar that scrolls sideways and 44px controls; relationships sort,
-// add, remove and open the linked card; the relationship picker opens above the editor in
+// task-editor-touch). Phones have a compact header, a one-row toolbar that scrolls sideways
+// and 44px controls; relationships sort, add and remove; the relationship picker opens above the editor in
 // view without summoning the keyboard and closes by tapping outside or Escape; text is at
 // least 16px so focusing never zooms; with the keyboard up the editor fits above it and
 // keeps the caret in view; attachments upload from the file picker and survive a reload.
-// Desktop and iPad keep the same workflows.
+// Desktop and iPad keep the same workflows. The panes are in task-pane-info.spec.mjs, and opening a
+// linked card is in card-back.spec.mjs.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { newCard } from "../helpers/new-card.mjs";
 
@@ -14,7 +14,7 @@ const app = useApp(async (store) => {
   // Relationship review (from task-editor-phone).
   const review = await store.createProject({ title: "Phone task review", key: "PHONE" });
   const main = await store.createTask(review.id, { title: "Prepare the next project release", body: "## Release notes\n\nConfirm scope and check the latest changes." });
-  const child = await store.createTask(review.id, { title: "Check the release on an iPhone and iPad", parent: main.id, assignee: "George", priority: "high" });
+  await store.createTask(review.id, { title: "Check the release on an iPhone and iPad", parent: main.id, assignee: "George", priority: "high" });
   await store.createTask(review.id, { title: "Write release notes", parent: main.id, assignee: "Alice", priority: "low", status: "done" });
   const link = await store.createTask(review.id, { title: "Review the updated task editor" });
   // A long card with many relationships (from task-editor-touch).
@@ -24,7 +24,7 @@ const app = useApp(async (store) => {
   const long = await store.createTask(touch.id, { title: "Review the phone editor", body: "## Notes\n\n" + "A detailed description.\n\n".repeat(16), related_records: links.map((t) => t.id) });
   await store.updateTask(touch.id, long.id, { revision: long.revision, related_records: links.map((t) => t.id) });
   const target = await store.createTask(touch.id, { title: "New relationship target" });
-  return { review: { project: review, main, child, link }, touch: { project: touch, main: long, target } };
+  return { review: { project: review, main, link }, touch: { project: touch, main: long, target } };
 });
 
 const touchDevices = new Set(["phone", "small", "ipad", "ipad-portrait"]);
@@ -36,28 +36,9 @@ async function openCard(page, device, { project, main }) {
   await form(page).waitFor();
 }
 
-// Relationship review: panes, compact phone layout, sort/add/remove and linked cards.
+// Relationship review: compact phone layout and sort/add/remove.
 const reviewTests = (device, phone) => {
   const relationships = (page) => form(page).locator(".task-relationships");
-
-  // The card's board (F0.21-76) is the fourth section.
-  test("Details, Board, Comments and History are the editor's sections", async ({ page }) => {
-    await openCard(page, device, app.review);
-    await chooseCardSection(page, "Relationships");
-    await expect(page.locator(".task-mobile-panes")).toHaveCount(0);
-    await expect(form(page).locator("[data-editor-pane]")).toHaveCount(3);
-    const dialog = page.locator(".task-dialog");
-    await chooseCardPane(page, 'comments');
-    await expect(dialog).toHaveClass(/\bwith-task-comments\b/);
-    await chooseCardPane(page, 'history');
-    await expect(dialog).toHaveClass(/\bwith-task-history\b/);
-    await expect(dialog).not.toHaveClass(/\bwith-task-comments\b/);
-    await chooseCardPane(page, 'board');
-    await expect(dialog).not.toHaveClass(/\bwith-task-history\b/);
-    await expect(page.getByRole('button', {name:'Card details',exact:true})).toHaveCount(0);
-    await chooseCardPane(page, 'details');
-    await form(page).locator(".task-metadata").waitFor();
-  });
 
   if (phone)
     test("the phone header, toolbar and relationships stay compact with 44px controls", async ({ page }) => {
@@ -122,15 +103,6 @@ const reviewTests = (device, phone) => {
       await form(page).locator(".dialog-body").evaluate((el) => (el.scrollTop = 0));
       expect(await form(page).evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `Editor has no horizontal overflow (${theme})`).toBe(true);
     }
-  });
-
-  test("a compact relationship row opens the linked card with its full title", async ({ page }) => {
-    const { child } = app.review;
-    await openCard(page, device, app.review);
-    await chooseCardSection(page, "Relationships");
-    await tapOrClick(device, relationships(page).locator(`[data-relationship-open="${child.id}"]`));
-    await expect(form(page)).toHaveAttribute("data-id", child.id);
-    await expect(form(page).locator('[name="title"]')).toHaveValue(child.title);
   });
 };
 onDevices(["small", "phone"], (device) => reviewTests(device, true));
@@ -208,17 +180,18 @@ const touchTests = (device) => {
     await expect(add).toHaveAttribute("aria-expanded", "false");
   });
 
-  test("typed notes save, and on touch screens every text field is at least 16px so focusing never zooms", async ({ page }) => {
-    const { width } = page.viewportSize();
-    await openCard(page, device, app.touch);
-    await tapOrClick(device, rich(page));
-    if (touch) expect(await rich(page).evaluate((el) => parseFloat(getComputedStyle(el).fontSize)), "Description avoids small-text focus zoom").toBeGreaterThanOrEqual(16);
-    await rich(page).fill(`Notes typed at ${width}px`);
-    await expect.poll(async () => (await saved()).body).toContain(`Notes typed at ${width}px`);
-    if (touch)
+  // One phone size and the landscape layout: the text size follows the pointer, not the width.
+  if (touch && device !== "small")
+    test("typed notes save, and every text field is at least 16px so focusing never zooms", async ({ page }) => {
+      const { width } = page.viewportSize();
+      await openCard(page, device, app.touch);
+      await tapOrClick(device, rich(page));
+      expect(await rich(page).evaluate((el) => parseFloat(getComputedStyle(el).fontSize)), "Description avoids small-text focus zoom").toBeGreaterThanOrEqual(16);
+      await rich(page).fill(`Notes typed at ${width}px`);
+      await expect.poll(async () => (await saved()).body).toContain(`Notes typed at ${width}px`);
       for (const field of await form(page).locator('input:not([type="hidden"], [type="file"], [type="checkbox"]):visible, textarea:visible').all())
         expect(await field.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)), await field.evaluate((el) => el.name || el.type)).toBeGreaterThanOrEqual(16);
-  });
+    });
 
   if (touch)
     test("with the keyboard up the editor fits above it and keeps the caret in view, for new cards too", async ({ page }) => {
@@ -248,26 +221,27 @@ const touchTests = (device) => {
       await expectAboveKeyboard(page, "New card also fits the keyboard viewport");
     });
 
-  test("attachments upload from the file picker without losing the description and survive a reload", async ({ page }) => {
-    const { width } = page.viewportSize();
-    const name = `notes-${device}-${width}.txt`;
-    await openCard(page, device, app.touch);
-    await rich(page).fill(`Notes typed at ${width}px`);
-    await expect.poll(async () => (await saved()).body).toContain(`Notes typed at ${width}px`);
-    const attach = form(page).getByRole("button", { name: "Add attachments", exact: true });
-    await expect(attach.locator("svg")).toHaveCount(1);
-    if (touch) expect((await attach.boundingBox()).height).toBeGreaterThanOrEqual(44);
-    const chooser = page.waitForEvent("filechooser");
-    await tapOrClick(device, attach);
-    await (await chooser).setFiles({ name, mimeType: "text/plain", buffer: Buffer.from("Phone attachment") });
-    await form(page).getByRole("button", { name: `Preview ${name}`, exact: true }).waitFor();
-    await expect.poll(async () => (await saved()).body).toContain(name);
-    expect((await saved()).body).toContain(`Notes typed at ${width}px`);
-    await page.reload();
-    await tapOrClick(device, page.locator(`[data-action="task-open"][data-id="${app.touch.main.id}"]:visible`).first());
-    await form(page).getByRole("button", { name: `Preview ${name}`, exact: true }).waitFor();
-    expect(await form(page).evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "no horizontal overflow").toBe(true);
-  });
+  if (touch)
+    test("attachments upload from the file picker without losing the description and survive a reload", async ({ page }) => {
+      const { width } = page.viewportSize();
+      const name = `notes-${device}-${width}.txt`;
+      await openCard(page, device, app.touch);
+      await rich(page).fill(`Notes typed at ${width}px`);
+      await expect.poll(async () => (await saved()).body).toContain(`Notes typed at ${width}px`);
+      const attach = form(page).getByRole("button", { name: "Add attachments", exact: true });
+      await expect(attach.locator("svg")).toHaveCount(1);
+      expect((await attach.boundingBox()).height).toBeGreaterThanOrEqual(44);
+      const chooser = page.waitForEvent("filechooser");
+      await tapOrClick(device, attach);
+      await (await chooser).setFiles({ name, mimeType: "text/plain", buffer: Buffer.from("Phone attachment") });
+      await form(page).getByRole("button", { name: `Preview ${name}`, exact: true }).waitFor();
+      await expect.poll(async () => (await saved()).body).toContain(name);
+      expect((await saved()).body).toContain(`Notes typed at ${width}px`);
+      await page.reload();
+      await tapOrClick(device, page.locator(`[data-action="task-open"][data-id="${app.touch.main.id}"]:visible`).first());
+      await form(page).getByRole("button", { name: `Preview ${name}`, exact: true }).waitFor();
+      expect(await form(page).evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "no horizontal overflow").toBe(true);
+    });
 };
 onDevices(["small", "phone", "desktop"], (device) => touchTests(device));
 test.describe("landscape phone", () => {

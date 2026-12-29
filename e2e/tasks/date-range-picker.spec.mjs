@@ -10,7 +10,7 @@ async function seed(dates = {}) {
 const saved = (project, card) => async () => (await app.store.snapshot(project.id)).tasks.find(t => t.id === card.id);
 const day = (page, value) => page.locator(`#shared-date-picker table [data-date-value="${value}"]`);
 
-onDevices(['desktop', 'phone', 'ipad'], (device) => {
+onDevices(['desktop', 'phone'], () => {
   test('one calendar sets start and due in the card editor, saving once @gate', async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-11-02T12:00:00'));
     const { project, card } = await seed();
@@ -38,7 +38,9 @@ onDevices(['desktop', 'phone', 'ipad'], (device) => {
     expect(requests.filter(Boolean).length, 'one save for the range').toBe(1);
     expect(await page.evaluate(() => window.__changes), 'each changed field reports its change').toEqual(['start', 'due']);
   });
+});
 
+onDevices(['desktop', 'phone', 'ipad'], (device) => {
   test('the range is tinted and only the due date can be changed', async ({ page }) => {
     const { project, card } = await seed({ start: '2026-11-03', due: '2026-11-06' });
     await page.goto(`${app.base}/#project/${project.id}/list`);

@@ -1,18 +1,20 @@
-// Creation tools: a new card's child drafts and retry token survive closing and restoring
-// the browser draft and create their subtasks once; the date picker is Monday-first with
+// Creation tools: a new card's child drafts, notes, linked boards and retry token survive closing
+// and restoring the browser draft and create their subtasks once; the date picker is Monday-first with
 // distinct weekends and stays on screen; the hierarchy editor refuses rules existing cards
 // break; the board's task browser searches, filters and places cards without moving the
 // camera, on desktop and phone in both themes.
 import { test, expect, useApp } from "../fixtures.mjs";
 import { newCard } from "../helpers/new-card.mjs";
 import { legacySubtasks } from "../helpers/task-editor-helpers.mjs";
+import { cardSection, chooseCardSection } from "../helpers/card-panes.mjs";
 import { openSettingsPage, clickControl, settingsSaved } from "../helpers/menu-controls.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Creation tools", key: "TOOLS" });
   const bug = await store.createTask(project.id, { title: "Find this bug", type: "bug", status: "review" });
   await store.createTask(project.id, { title: "Other task", type: "task", status: "todo" });
-  return { project, bug };
+  const boards = [await store.createBoard(project.id, { title: "Launch canvas" }), await store.createBoard(project.id, { title: "Research canvas" })];
+  return { project, bug, boards };
 });
 const snap = () => app.store.snapshot(app.project.id);
 const openList = async (page) => {
@@ -20,7 +22,7 @@ const openList = async (page) => {
   await page.locator(".topbar").waitFor();
 };
 
-test("a new card's child drafts and retry token survive closing and restoring, and create their subtasks once", async ({ page }) => {
+test("a new card's child drafts, notes, boards and retry token survive closing and restoring, and create their subtasks once", async ({ page }) => {
   await openList(page);
   const before = (await snap()).tasks.length;
   await newCard(page);
@@ -31,6 +33,17 @@ test("a new card's child drafts and retry token survive closing and restoring, a
   ]);
   await expect(page.locator("[name=pendingSubtasks]")).toHaveValue(/First draft/);
   expect((await snap()).tasks).toHaveLength(before);
+  const notes = cardSection(page, "Notes"), boards = cardSection(page, "Boards");
+  await chooseCardSection(page, "Notes");
+  for (const text of ["Draft one", "Draft two"]) {
+    await notes.getByRole("button", { name: "New note", exact: true }).click();
+    await notes.getByRole("textbox", { name: "Note text", exact: true }).fill(text);
+  }
+  await chooseCardSection(page, "Boards");
+  for (const board of app.boards) {
+    await boards.getByRole("button", { name: "Link a board", exact: true }).click();
+    await page.locator(`[data-board-link-add="${board.id}"]`).click();
+  }
   const request = await page.locator("[name=creation_request]").inputValue();
   // Click away, then start another card: the unsent card is offered back as a browser draft.
   await page.mouse.click(5, 5);
@@ -38,12 +51,17 @@ test("a new card's child drafts and retry token survive closing and restoring, a
   await page.locator("[data-feature=form-restore]").click();
   await expect(page.locator("[name=creation_request]")).toHaveValue(request);
   await expect(page.locator("[name=pendingSubtasks]")).toHaveValue(/Second draft/);
+  await expect(boards.locator("[data-board-open]")).toHaveCount(2);
+  await chooseCardSection(page, "Notes");
+  await expect(notes.locator("output")).toHaveText("1 / 2");
   await page.locator("#task-form [type=submit]").click();
   await expect.poll(async () => (await snap()).tasks.length).toBe(before + 3);
   const tasks = (await snap()).tasks;
   const parent = tasks.find((t) => t.title === "Parent with drafts");
   expect(tasks.filter((t) => t.parent === parent.id)).toHaveLength(2);
   expect(tasks.find((t) => t.title === "Second draft").type).toBe("bug");
+  expect(parent.notes.map((note) => note.body)).toEqual(["Draft one", "Draft two"]);
+  expect(parent.boards).toEqual(app.boards.map((board) => board.id));
 });
 
 test("the date picker is Monday-first with distinct weekends, stays on screen and closes with Escape", async ({ page }) => {

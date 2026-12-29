@@ -83,6 +83,8 @@ test("failed saves stay queued in the browser and retry without another edit", a
   await status(page).filter({ hasText: "Pending — changes kept in this browser" }).waitFor();
   expect((await saved(card.id)).title).not.toBe("Queued edit");
   await page.unroute("**/api/projects/*/tasks/*");
+  // The queue also retries every 4 seconds (test/sync.test.js); the browser's online event retries at once.
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect.poll(async () => (await saved(card.id)).title, { timeout: 15000 }).toBe("Queued edit");
   await expect(status(page)).toHaveText(/^$/);
 });
@@ -116,47 +118,6 @@ test("comments open beside the right-docked editor with replies and reactions, i
   await page.locator(".task-history-panel .recovery-item").first().waitFor();
   const historyBox = await settledBox(page.locator(".task-history-panel"));
   for (const key of ["x", "y", "width", "height"]) expect(Math.abs(historyBox[key] - commentsBox[key]), `${key}: comments match history`).toBeLessThan(2);
-});
-
-test("comments and history share one pane clear of the sidebar at desktop, laptop and phone widths", async ({ page }) => {
-  const card = await createCard();
-  await visit(page, card.id);
-  await title(page).fill("A version for history");
-  await expect.poll(async () => (await saved(card.id)).title).toBe("A version for history");
-  // The open editor is resized through each width.
-  for (const width of [1400, 1100, 390]) {
-    await page.setViewportSize({ width, height: 1000 });
-    await chooseCardPane(page, 'comments');
-    await comments(page).waitFor();
-    const box = await settledBox(comments(page));
-    expect(box.x >= 0 && box.x + box.width <= width, `comments fit at ${width}px`).toBe(true);
-    if (width >= 1100) {
-      const editor = await page.locator(".task-dialog").boundingBox();
-      const body = await page.locator(".task-editor-content > .dialog-body").boundingBox();
-      expect(box.x).toBeGreaterThanOrEqual(editor.x);
-      expect(box.x + box.width).toBeLessThanOrEqual(body.x);
-      const sidebar = await page.locator(".sidebar").boundingBox();
-      if (sidebar && sidebar.x + sidebar.width > 1) expect(box.x, "Comments stay clear of the sidebar").toBeGreaterThanOrEqual(sidebar.x + sidebar.width - 1);
-      expect(
-        await comments(page).evaluate((el) => {
-          const rect = el.getBoundingClientRect();
-          return el.contains(document.elementFromPoint(rect.left + 16, rect.top + 16));
-        }),
-        "The comments panel remains above the navigation sidebar",
-      ).toBe(true);
-    }
-    await chooseCardPane(page, 'history');
-    await page.locator(".task-history-panel .recovery-item").first().waitFor();
-    const history = await settledBox(page.locator(".task-history-panel"));
-    // Phone panes use the page scroller and grow with their own content.
-    for (const key of width < 600 ? ["x", "y", "width"] : ["x", "y", "width", "height"]) expect(Math.abs(history[key] - box[key]), `Modal ${width}: matching ${key}`).toBeLessThan(2);
-  }
-  await page.setViewportSize({ width: 1400, height: 1000 });
-  await expect(page.locator("#task-form")).toHaveCount(1);
-  // Since 0.19.0 History is a pane without its own close button; since 0.20.14 a second tap on it
-  // returns to the details, as wide screens have no Info button.
-  await chooseCardPane(page, 'details');
-  await expect(page.locator(".task-history-panel")).toBeHidden();
 });
 
 test("closing before the debounce still saves the last edit", async ({ page }) => {

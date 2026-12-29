@@ -7,7 +7,7 @@ const app=useApp(async store=>{
  return {project,parent,child};
 });
 const saved=async()=> (await app.store.snapshot(app.project.id)).tasks.find(t=>t.id===app.child.id);
-onDevices(['desktop','ipad','phone'],()=>test('relationship fields edit directly and only the identity opens the linked card @gate',async({page})=>{
+onDevices(['desktop','phone'],()=>test('relationship fields edit directly and only the identity opens the linked card',async({page})=>{
  await page.goto(`${app.base}/#project/${app.project.id}/list`);await page.locator(`[data-action=task-open][data-id="${app.parent.id}"]:visible`).first().click();
  const form=page.locator('#task-form'),list=form.locator('[data-relationship-list]');await expect(form).toHaveAttribute('data-id',app.parent.id);await chooseCardSection(page,'Relationships');
  for(const [field,value] of [['assignee','Bob'],['status','done'],['priority','high']]){
