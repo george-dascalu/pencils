@@ -77,7 +77,7 @@ import { SaveQueue } from "./sync.js";
 import { setHTML } from "./morph.js";
 import { createMarkdown } from "./markdown.js";
 import { installFeatures } from "./features.js";
-import { settingsSaveState } from "./project-settings.js";
+import { settingsSaveState, settingsSettled } from "./project-settings.js";
 import { itemWindow } from "./item-window.js";
 const $ = (selector, root = document) => root.querySelector(selector);
 // The sidebar opens over the content, so the swipe in from the left edge opens it.
@@ -2515,6 +2515,7 @@ document.addEventListener("submit", async (event) => {
         } else {
           settingsSaveState(state, "Saved");
           state.settingsDirty = state.dirty = false;
+          settingsSettled(form);
           state.settingsKeep = true;
           renderApp();
           state.settingsKeep = false;
@@ -3002,7 +3003,9 @@ window.addEventListener("beforeunload", (event) => {
 });
 setInterval(async () => {
   // First, a session that ended without this page: a sign-out in another tab, a restart of the server.
-  await features.sessionEnded().catch(() => {});
+  // A page that holds its redraws back (the caret in a field) loads nothing below, so it asks here:
+  // it must not stay on old data without a word. A hidden tab asks nothing, and a copy asks in leaveCopy.
+  await features.sessionEnded(features.refreshBlocked() && !document.hidden && !offlineCopy.active).catch(() => {});
   if (
     !state.session ||
     pollBusy ||

@@ -215,6 +215,11 @@ export function autosaveSettings(form, busy, state) {
     });
   });
 }
+// A saved form's text is no longer typed text: `hasTypedText` (app-version.js) compares a field with
+// its default, and the panel stays as it is after a save. A half-made entry is not saved yet.
+export function settingsSettled(form) {
+  for (const field of form.elements) if ("defaultValue" in field && !field.closest("[data-settings-staging]")) field.defaultValue = field.value;
+}
 // "Saving…", "Saved" or "Not saved" beside the page title, kept across the redraw after a save.
 export function settingsSaveState(state, text) {
   state.settingsSaveState = text;
@@ -700,6 +705,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
             } else {
               settingsSaveState(state, "Saved");
               clean();
+              settingsSettled(f);
               if (valid()) {
                 state.settingsKeep = true;
                 renderApp();

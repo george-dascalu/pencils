@@ -26,7 +26,7 @@ export function saveState(
 }
 
 // Actionable details for the compact header warning. Keep editor save labels intact.
-export function saveIssue(entries = [], { storageError = false, online = true, copy = null, held = false } = {}) {
+export function saveIssue(entries = [], { storageError = false, online = true, copy = null, held = false, ended = false } = {}) {
   if (storageError) return {
     title: "Browser draft could not be stored",
     cause: "Browser storage is full or unavailable. The latest changes may only be in this tab.",
@@ -38,6 +38,12 @@ export function saveIssue(entries = [], { storageError = false, online = true, c
     action: "Open Recovery & backups, compare the conflicting values and choose which to keep.",
   };
   const failed = entries.find(e => e.error);
+  // The session ended and the page waits for what is open (signInHeld in features.js).
+  if (ended && !failed) return {
+    title: "Your session ended",
+    cause: "The server no longer knows this session, so this page gets no new data and saves nothing.",
+    action: "Finish or close what is open here: a card, a menu or text in a field. The sign-in page then comes. If nothing is open, reload the page.",
+  };
   // On a copy whose server answers again, the reason of a failed save comes first. Without one,
   // something that is open on the page holds the copy back, or the page has not all of the data yet.
   if (online && copy && !failed) return {

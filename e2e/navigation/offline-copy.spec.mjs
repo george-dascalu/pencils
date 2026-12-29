@@ -707,7 +707,8 @@ test("after a restart of the server, a page with an edited document goes to the 
   await page.locator(".cm-content").click();
   await page.keyboard.type("More. ");
   await expect.poll(async () => (await app.store.snapshot(app.project.id)).documents.find((d) => d.id === doc.id).body).toContain("More.");
-  await page.evaluate(() => document.activeElement.blur());
+  // The caret stays in the document, which holds every redraw back.
+  await expect(page.locator(".cm-content")).toBeFocused();
   await restartServer();
   await page.clock.fastForward(31_000);
   await expect(page.locator("#login-form")).toBeVisible();
@@ -726,6 +727,45 @@ test("after a restart of the server, a page with an open table goes to the sign-
   await restartServer();
   await page.clock.fastForward(31_000);
   await expect(page.locator("#login-form")).toBeVisible();
+});
+
+test("after a restart of the server, a page with a saved settings field goes to the sign-in page", async ({ page }) => {
+  const project = await app.store.createProject({ title: "Settings here" });
+  await open(page);
+  await page.clock.install();
+  await page.goto(`${server.base}/#project/${project.id}/settings/general`);
+  await page.reload();
+  const name = page.locator('#project-form [name="title"]');
+  await name.fill("Settings there");
+  await name.blur();
+  await expect(page.locator("[data-settings-save-state]")).toHaveText("Saved");
+  await expect.poll(async () => (await app.store.snapshot(project.id)).project.title).toBe("Settings there");
+  await restartServer();
+  await page.clock.fastForward(31_000);
+  await expect(page.locator("#login-form")).toBeVisible();
+});
+
+test("an edit that the browser cannot keep holds the page when the session ended, and the page says so", async ({ page }) => {
+  const card = await app.store.createTask(app.project.id, { title: "Storage is full" });
+  await liveWithClock(page);
+  await page.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key.startsWith("pencils:pending:") && !key.endsWith(":lease")) throw new DOMException("full", "QuotaExceededError");
+      return set.call(this, key, value);
+    };
+  });
+  await restartServer();
+  const field = page.locator(`[data-task-order-row="${card.id}"] [data-row-field="title"]`);
+  await field.fill("Only in this tab");
+  await field.press("Enter");
+  await expect(page.locator("#save-warning-title")).toHaveText("Browser draft could not be stored");
+  await page.evaluate(() => document.activeElement.blur());
+  await page.clock.fastForward(31_000);
+  await page.evaluate(() => fetch("/api/health").then((answer) => answer.ok));
+  // A new start would lose the edit: the page stays.
+  await expect(field).toHaveValue("Only in this tab");
+  await expect(page.locator("#login-form")).toHaveCount(0);
 });
 
 test("a sign-out elsewhere that this tab hears of late still brings the sign-in page", async ({ page }) => {
@@ -768,16 +808,35 @@ test("an edit that waited for a sign-in goes when the person signs in again in a
   await expect(page.locator("#login-form")).toHaveCount(0);
 });
 
+test("after the person signs in again in another tab, this tab gets live changes again", async ({ page, context }) => {
+  const card = await app.store.createTask(app.project.id, { title: "Before the other device" });
+  await liveWithClock(page);
+  await restartServer();
+  // The browser connects the live events again, and the server refuses them for good.
+  server.asked.length = 0;
+  await expect.poll(() => server.asked.filter((asked) => asked.startsWith("GET /api/events")).length, { timeout: 15_000 }).toBeGreaterThan(0);
+  await signInElsewhere(context);
+  await page.clock.fastForward(31_000);
+  await page.evaluate(() => fetch("/api/health").then((answer) => answer.ok));
+  const fresh = (await app.store.snapshot(app.project.id)).tasks.find((task) => task.id === card.id);
+  await elsewhere(page, "PATCH", `/projects/${app.project.id}/tasks/${card.id}`, { revision: fresh.revision, title: "From another device" });
+  // No move of the clock: the change comes by the live events, not by the 30-second check.
+  await expect(page.locator(`[data-task-order-row="${card.id}"] [data-row-field="title"]`)).toHaveValue("From another device");
+});
+
 test("when another person signs in elsewhere, a tab with an edit that waits starts again and sends nothing", async ({ page, context }) => {
   const bob = { username: "bob", password: "another-test-password" };
   await auth.save({ ...bob, admin: false, organisations: {} });
   const card = await app.store.createTask(app.project.id, { title: "Ada's card" });
   await editRefused(page, card);
+  server.asked.length = 0;
   await signInElsewhere(context, bob);
   await page.clock.fastForward(31_000);
   // The new start is Bob's page: nothing of Ada's project, and her edit stays in the browser.
   await expect(page.locator(`[data-task-order-row="${card.id}"]`)).toHaveCount(0);
   await expect(page.locator("#app")).not.toContainText("Edited after the restart");
+  expect(server.asked.filter((asked) => asked.startsWith("PATCH "))).toEqual([]);
+  expect(await page.evaluate(() => Object.keys(localStorage).some((key) => key.startsWith("pencils:pending:ada:") && localStorage.getItem(key).includes("Edited after the restart")))).toBe(true);
   expect(await titleOf(card.id)).toBe("Ada's card");
 });
 
@@ -798,6 +857,9 @@ test("a sign-out in another tab waits for the card that this tab writes, and its
   await page.locator("#task-form [name=title]").fill("Half typed");
   await signOutElsewhere(page, context);
   await expect(page.locator("#task-form [name=title]")).toHaveValue("Half typed");
+  // The tab says why it waits.
+  await expect(page.locator(".toast.error")).toContainText("Your session ended");
+  await expect(page.locator("#save-warning-title")).toHaveText("Your session ended");
   // The person closes the card and keeps its draft: the next check brings the sign-in page.
   page.on("dialog", (dialog) => dialog.accept());
   await page.keyboard.press("Escape");

@@ -65,3 +65,12 @@ test('a save that waits for a sign-in says that the session ended, and how the s
   assert.match(issue.action, /reload/i);
   assert.doesNotMatch(issue.action, /Correct the issue/);
 });
+test('a page whose session ended and that waits for open text says so', () => {
+  const issue = saveIssue([], { online: true, ended: true });
+  assert.equal(issue.title, 'Your session ended');
+  assert.match(issue.action, /^Finish or close what is open here/);
+  assert.match(issue.action, /reload the page/);
+  // An edit that waits for the sign-in has the same advice under its own title.
+  assert.equal(saveIssue([{ error: 'Please sign in to continue.', blocked: true, signIn: true }], { online: true, ended: true }).title, 'Changes could not be saved');
+  assert.equal(saveIssue([], { online: true }), null);
+});
