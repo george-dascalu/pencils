@@ -43,3 +43,13 @@ for (const [name, settings, count, rows] of [
     await expect(page).toHaveURL(/\/list$/);
     await expect(page.locator(".task-row")).toHaveCount(rows);
   });
+
+// UX review, 29 December 2026: a panel with no project of its own read the organisation's first
+// project, while Home's tabs and the Projects dropdown showed the project chosen last.
+test("a panel with no project of its own reads the project that Home shows", async ({ page }) => {
+  await page.goto(`${app.base}/#project/${app.counted.id}/list`);
+  await expect(page.locator(".task-row")).toHaveCount(5);
+  await setPanels(page, [at("s", "stat", 0, { assignee: "me" }), at("t", "tasks", 6, { due: "next7" })]);
+  await expect(panel(page, "stat").locator(".home-stat")).toHaveText("3Home counts");
+  await expect(panel(page, "tasks").locator(".home-count")).toHaveText("2 cards · Home counts");
+});

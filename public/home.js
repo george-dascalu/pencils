@@ -39,7 +39,8 @@ export function installHome(ctx) {
   const panelsUI = anchoredPanel(ctx);
   const me = () => state.session?.user?.name || state.session?.user?.username || "";
   const projects = () => state.projects.filter((p) => p.organisation === state.organisation?.id && !p.archived && !p.personal);
-  const projectOf = (settings) => projects().find((p) => p.id === settings.project) || projects()[0] || null;
+  // A panel with no project of its own reads the project Home shows: the one chosen last, or else the first (homeProject in app.js).
+  const projectOf = (settings) => projects().find((p) => p.id === settings.project) || projects().find((p) => p.id === ctx.storage.get(`project:${state.organisation?.id}`, null)) || projects()[0] || null;
   const newId = () => `p-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const bottom = () => panels.reduce((max, p) => Math.max(max, p.y + p.h), 0);
   // A bookmarked view is named by its view and project, as on the bottom bar.
