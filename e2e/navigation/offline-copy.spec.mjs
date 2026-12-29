@@ -763,8 +763,9 @@ test("an edit that the browser cannot keep holds the page when the session ended
   await page.evaluate(() => document.activeElement.blur());
   await page.clock.fastForward(31_000);
   await page.evaluate(() => fetch("/api/health").then((answer) => answer.ok));
-  // A new start would lose the edit: the page stays.
+  // A new start would lose the edit: the page stays, and says why.
   await expect(field).toHaveValue("Only in this tab");
+  await expect(page.locator(".toast.error", { hasText: "Your session ended" })).toBeVisible();
   await expect(page.locator("#login-form")).toHaveCount(0);
 });
 
@@ -830,9 +831,13 @@ test("when another person signs in elsewhere, a tab with an edit that waits star
   const card = await app.store.createTask(app.project.id, { title: "Ada's card" });
   await editRefused(page, card);
   server.asked.length = 0;
+  await page.evaluate(() => { window.sameStart = true; });
   await signInElsewhere(context, bob);
   await page.clock.fastForward(31_000);
   // The new start is Bob's page: nothing of Ada's project, and her edit stays in the browser.
+  await page.waitForFunction(() => !window.sameStart);
+  await expect(page.locator(".main")).toBeVisible();
+  await page.evaluate(() => fetch("/api/health").then((answer) => answer.ok));
   await expect(page.locator(`[data-task-order-row="${card.id}"]`)).toHaveCount(0);
   await expect(page.locator("#app")).not.toContainText("Edited after the restart");
   expect(server.asked.filter((asked) => asked.startsWith("PATCH "))).toEqual([]);
@@ -867,6 +872,89 @@ test("a sign-out in another tab waits for the card that this tab writes, and its
   await page.clock.fastForward(31_000);
   await expect(page.locator("#login-form")).toBeVisible();
   expect(await page.evaluate(() => Object.keys(localStorage).some((key) => !key.startsWith("pencils:pending:") && localStorage.getItem(key).includes("Half typed")))).toBe(true);
+});
+
+test("a tab that waited for the sign-in page stops its warning when the person is signed in again", async ({ page, context }) => {
+  await liveWithClock(page);
+  await newCard(page);
+  await page.locator("#task-form [name=title]").fill("Half typed");
+  await signOutElsewhere(page, context);
+  await expect(page.locator("#save-warning-title")).toHaveText("Your session ended");
+  await signInElsewhere(context);
+  // The person closes the card before the next check, so nothing holds the page then.
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#task-form")).toHaveCount(0);
+  await page.clock.fastForward(31_000);
+  await page.evaluate(() => fetch("/api/health").then((answer) => answer.ok));
+  await expect(page.locator("#save-warning-toggle")).toBeHidden();
+  await expect(page.locator(".toast.error")).toHaveCount(0);
+  await expect(page.locator("#login-form")).toHaveCount(0);
+});
+
+test("a copy that waited for the sign-in page stops its warning when the person is signed in again", async ({ page, context }) => {
+  const card = await app.store.createTask(app.project.id, { title: "On the copy" });
+  await open(page);
+  await server.stop();
+  await page.clock.install();
+  await page.reload();
+  const field = page.locator(`[data-task-order-row="${card.id}"] [data-row-field="title"]`);
+  await field.fill("Typed on the copy");
+  auth.sessions.clear();
+  await server.restart();
+  await page.clock.fastForward(6_000);
+  const note = page.locator(".toast.error", { hasText: "Your session ended" });
+  await expect(note).toBeVisible();
+  await signInElsewhere(context);
+  await page.clock.fastForward(6_000);
+  await expect(note).toHaveCount(0);
+  await expect(page.locator("#save-warning-title")).not.toHaveText("Your session ended");
+  await expect(field).toHaveValue("Typed on the copy");
+});
+
+onDevices(["phone"], () => {
+  test("a phone with an open card says that the session ended until the person dismisses it", async ({ page }) => {
+    const card = await app.store.createTask(app.project.id, { title: "Read on the phone" });
+    await liveWithClock(page);
+    await page.locator(`[data-action="task-open"][data-id="${card.id}"]:visible`).first().click();
+    await expect(page.locator("#task-form")).toBeVisible();
+    await restartServer();
+    await page.clock.fastForward(31_000);
+    // The card covers the top bar and its warning, so the message stays, above the card.
+    const note = page.locator(".toast.error", { hasText: "Your session ended" });
+    await expect(note).toBeVisible();
+    await page.clock.fastForward(10_000);
+    await expect(note).toBeVisible();
+    expect(await note.evaluate((el) => {
+      const box = el.querySelector(".toast-text").getBoundingClientRect();
+      return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    })).toBe(true);
+    await note.locator("[data-toast-close]").click();
+    await expect(note).toHaveCount(0);
+  });
+});
+
+test("the line that the server is away goes after a check that found the caret in a field", async ({ page }) => {
+  await liveWithClock(page);
+  await server.stop();
+  await page.clock.fastForward(31_000);
+  // A change of view draws the line.
+  const view = (name) => page.evaluate((hash) => { location.hash = hash; }, `#project/${app.project.id}/${name}`);
+  await expect(async () => {
+    await view("tree");
+    await view("list");
+    await expect(line(page)).toHaveText("Local server unavailable. Reconnect to its network to save changes.", { timeout: 1_000 });
+  }).toPass();
+  await row(page).locator('[data-row-field="title"]').focus();
+  await server.restart();
+  server.asked.length = 0;
+  // The check holds its redraw back for the caret, and asks only about the session.
+  await page.clock.fastForward(31_000);
+  await expect.poll(() => requests("GET /api/session")).toBeGreaterThan(0);
+  await page.evaluate(() => fetch("/api/health").then((answer) => answer.ok));
+  await page.evaluate(() => document.activeElement.blur());
+  await page.clock.fastForward(31_000);
+  await expect(line(page)).toHaveCount(0);
 });
 
 test("a sign-out in another tab waits for text that this tab holds, then brings the sign-in page", async ({ page, context }) => {

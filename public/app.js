@@ -428,7 +428,7 @@ let boardQueue = Promise.resolve(),
   dragging = null,
   spacePressed = false;
 const app = $("#app");
-function toast(message, error = false) {
+function toast(message, error = false, stay = false) {
   const el = document.createElement("div");
   el.className = `toast${error ? " error" : ""}`;
   el.setAttribute("role", error ? "alert" : "status");
@@ -448,7 +448,7 @@ function toast(message, error = false) {
   close.addEventListener("click", remove);
   el.append(text, close);
   $("#toasts").append(el);
-  const timer = setTimeout(remove, error ? 9000 : 3500);
+  const timer = stay ? 0 : setTimeout(remove, error ? 9000 : 3500);
   return remove;
 }
 window.PencilsToast = toast;
@@ -974,7 +974,7 @@ function renderAppNow() {
     </aside>
     <main class="main">
       <header class="topbar"><div class="breadcrumb"><button class="icon-button mobile-menu" data-action="menu" aria-label="Toggle sidebar" aria-controls="workspace-sidebar" aria-expanded="${state.menu}">${icon("menu")}</button>${(p ? state.view === "settings" : state.directoryPage === "settings") ? `<button type="button" class="icon-button settings-back" data-action="settings-close" aria-label="${p ? "Back to project" : "Back"}" title="${p ? "Back to project" : "Back"}">${icon("arrow-left")}</button>` : ""}<strong ${p ? 'role="heading" aria-level="1"' : ""}>${esc(p?.title || (state.helpArticle ? "Help" : state.directoryPage ? label(state.directoryPage) : "Home"))}</strong></div>${p || (!state.helpArticle && !state.directoryPage && homeProject()) ? projectNavigationHTML() : ""}<div class="top-actions">${p ? newMenuHTML("icon") : ""}<div class="save-state" id="save-state">${appStatusHTML()}</div></div></header>
-      ${!state.online || offlineCopy.active ? `<div class="connection-banner" ${offlineCopy.active ? "data-copy-line" : ""}>${offlineCopy.active ? esc(copyBanner(offlineCopy.at(p?.id), state.online, features.copyHeldHere())) : "Local server unavailable. Reconnect to its network to save changes."}</div>` : ""}
+      ${!state.online || offlineCopy.active ? `<div class="connection-banner" ${offlineCopy.active ? "data-copy-line" : "data-away-line"}>${offlineCopy.active ? esc(copyBanner(offlineCopy.at(p?.id), state.online, features.copyHeldHere())) : "Local server unavailable. Reconnect to its network to save changes."}</div>` : ""}
       ${state.helpArticle ? help.helpPageHTML(state.helpArticle, { esc, icon }) : state.directoryPage === "settings" ? '<div id="view-toolbar"></div><section id="view-content" class="content"></section>' : p ? projectPage() : features.homeHTML()}
     </main></div>`;
   // Redrawing the same task view patches the page (F0.22-41); the view fills its own parts after.
@@ -3017,7 +3017,9 @@ setInterval(async () => {
   pollBusy = true;
   try {
     const navigation = state.navigation,
-      wasOnline = state.online,
+      // Another request can find the server first (the session question above): the line about a
+      // server that is away is then still on the page.
+      wasOnline = state.online && !$("[data-away-line]"),
       data = await fetchWorkspace({ live: true });
     // Something may have started while the lists loaded; a document being worked in also waits.
     if (navigation !== state.navigation || features.refreshBlocked() || document.activeElement?.closest(".documents-workspace"))

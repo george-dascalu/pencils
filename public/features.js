@@ -557,12 +557,15 @@ export function installFeatures(ctx) {
   // An edit that the browser's storage could not keep is in this tab alone, too.
   const signInHeld = () => state.dirty || refreshBlocked({ leaving: true, queue: false }) || hasTypedText() || (sync.storageError && sync.entries.size);
   // A page that waits says so, one time and in the header's warning: it must not stay on old data
-  // without a word.
+  // without a word. The message stays until the person dismisses it, because an open card can cover
+  // the header (a phone, a card's own window).
+  let endedNote = null;
   function waitsForSignIn(waits) {
     if (!!state.sessionOver === waits) return;
     state.sessionOver = waits;
     ctx.updateSaveState();
-    if (waits) toast("Your session ended. Finish or close what is open here, then sign in.", true);
+    endedNote?.();
+    endedNote = waits ? toast("Your session ended. Finish or close what is open here, then sign in.", true, true) : null;
   }
   // This page's session may have ended without it: a sign-out in another tab (the mark), or a server
   // that refuses for a missing session, as after a restart (`refused`, or an edit that waits for a
@@ -580,13 +583,14 @@ export function installFeatures(ctx) {
       // The server refuses the live events of a session that it does not know, and the browser then
       // closes them for good (2 is EventSource.CLOSED).
       const closed = events?.readyState === 2;
-      if (!refused && !waits && !closed) return;
+      // A page that said that its session ended asks until that is settled.
+      if (!refused && !waits && !closed && !state.sessionOver) return;
       const now = await api("/session", { live: true });
       if (now.user?.username === state.session.user.username) {
         // The same person is signed in (again, perhaps in another tab): the edits that waited for it
-        // go, and the live events come back.
+        // go, and the live events come back (if a new connection did not come meanwhile).
         if (waits) sync.signedIn();
-        if (closed) { events = null; connectEvents(); }
+        if (events?.readyState === 2) { events = null; connectEvents(); }
         return waitsForSignIn(false);
       }
       // Another person, or nobody: a new start, which sends none of this person's edits.
@@ -769,6 +773,7 @@ export function installFeatures(ctx) {
       }
       // The server's answer about this person is newer than the copy's.
       state.session = now;
+      waitsForSignIn(false);
       if (copyHeld()) return;
       const lists = await Promise.all([ctx.bookmarks.load(live), bottomBar.load(live), searchItems.load(live), hotkeys.load(live), home.reload(live)]);
       if (!lists.every(Boolean) || !(await refresh(false, () => !copyHeld()))) return;

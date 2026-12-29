@@ -1491,6 +1491,8 @@ export function projectDocuments(ctx) {
       event.preventDefault(); event.returnValue = "";
     }
   });
+  // An iPhone does not always give `beforeunload` to a page that goes away.
+  window.addEventListener("pagehide", () => { editor?.flush(); paneEditor?.flush(); });
   // Search's Alt+Enter: text at the open document's caret; false when no document is open.
   function insertText(text) {
     if (!editor || !form?.isConnected) return false;

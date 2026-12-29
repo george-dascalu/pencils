@@ -17,6 +17,11 @@ onDevices(['desktop','ipad','phone'],()=>test('row/column names, hide/show, dele
  await page.getByRole('button',{name:'Row 2 options',exact:true}).click();await page.getByRole('button',{name:'Delete row',exact:true}).click();await expect.poll(async()=>(await app.store.getDocument(app.project.id,doc.id)).table.workbook.sheets['sheet-1'].rowCount).toBe(99);
  await page.reload();await expect(cell(page,'A1')).toHaveText('Keep');await expect(page.getByRole('button',{name:'Column A options',exact:true})).toContainText('Budget');
 }));
+test('a cell in edit is saved when the page goes away without beforeunload, as on an iPhone',async({page})=>{
+ const doc=await open(page);await cell(page,'A1').click();await page.getByLabel('Cell value or formula',{exact:true}).fill('Typed last');
+ await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+ await expect.poll(async()=>JSON.stringify((await app.store.getDocument(app.project.id,doc.id)).table)).toContain('Typed last');
+});
 test('dragging a row and a column carries their data and keeps formulas correct',async({page})=>{
  await open(page);await edit(page,'A1','10');await edit(page,'B1','20');await edit(page,'C1','=A1+B1');await expect(cell(page,'C1')).toHaveText('30');
  const from=page.getByRole('button',{name:'Column A options',exact:true}),to=page.getByRole('button',{name:'Column C options',exact:true});let f=await headerBox(from),t=await headerBox(to);await page.mouse.move(f.x+f.width/2,f.y+f.height/2);await page.mouse.down();await page.mouse.move(t.x+t.width-4,t.y+t.height/2,{steps:6});await expect(page.locator('.sheet-axis-drop-line')).toBeVisible();await page.mouse.up();await expect(cell(page,'B1')).toHaveText('30');await expect(cell(page,'C1')).toHaveText('10');
