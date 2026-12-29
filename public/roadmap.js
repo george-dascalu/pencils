@@ -9,6 +9,7 @@
 // From the 0.21.0 baseline, new features use F<major>.<minor>-<1..100>: F0.21-1 releases
 // as 0.21.1, F0.21-100 as 0.22.0, then F0.22-1 as 0.22.1. Historical T IDs stay intact.
 export const roadmap = [
+  { id: "F0.24-4", title: "Four fixed colours follow the theme", version: "0.24.4", status: "done", requested: "2026-12-29T23:08:36.812Z", started: "2026-12-29T23:08:44.412Z", done: "2026-12-29T23:24:58Z", model: "claude-fable-5-2", effort: "xhigh", modelBasis: "recorded session log" },
   { id: "F0.24-1", title: "Monokai Pro theme, in light and dark", version: "0.24.1", status: "done", requested: "2026-12-29T21:53:04.610Z", started: "2026-12-29T21:54:52.756Z", done: "2026-12-29T22:09:53Z", model: "claude-fable-5-2", effort: "xhigh", modelBasis: "recorded session log" },
   { id: "F0.23-100", title: "The 30-second check waits while a person types, through the one call that holds a redraw", version: "0.24.0", status: "done", requested: "2026-12-29T20:27:02.890Z", started: "2026-12-29T20:50:13Z", done: "2026-12-29T20:54:07Z", model: "claude-fable-5-2", effort: "xhigh", modelBasis: "the session's recorded settings; item 15 of the improvement report, third of its five helpers" },
   { id: "F0.23-99", title: "One attribute names the card on every tile and row", version: "0.23.99", status: "done", requested: "2026-12-29T20:27:02.890Z", started: "2026-12-29T20:44:41Z", done: "2026-12-29T20:50:04Z", model: "claude-fable-5-2", effort: "xhigh", modelBasis: "the session's recorded settings; item 15 of the improvement report, second of its five helpers" },

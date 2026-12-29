@@ -438,8 +438,8 @@ button svg {
   color: #7d8579;
 }
 .icon-button:hover {
-  background: #ecefe5;
-  color: #354c36;
+  background: var(--surface-soft);
+  color: var(--ink);
 }
 /* A bookmarked item's star is filled (public/bookmarks.js). */
 .bookmark-button[aria-pressed="true"] .icon {
@@ -498,7 +498,7 @@ button svg {
   border: 1px solid var(--control-border);
 }
 .button:hover {
-  background: #f0f3e9;
+  background: var(--surface-soft);
 }
 .button.primary {
   background: var(--button-primary);

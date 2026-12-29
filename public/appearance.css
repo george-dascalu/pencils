@@ -410,11 +410,6 @@ body {
   color: var(--button-primary-text, #f2f8ed);
   border-color: var(--button-primary-border);
 }
-[data-theme="dark"] :is(.calendar-task, .timeline-bar):not([data-task-color]) {
-  background: #436a50;
-  color: #f2f8ed;
-  border-color: #6a9674;
-}
 [data-theme="dark"]
   :is(
     .button:hover,

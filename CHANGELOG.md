@@ -2,6 +2,11 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Fixed
+- **F0.24-4** Four colours now follow the chosen theme. Before, they were fixed colours of the Pencils theme in every theme. In light themes: a button under the pointer, and today's cell in the month. In dark themes: the place where a card lands while you drag it in the month or in the week's all-day row. In cards and on boards: an unresolved link has the colour of the text around it, so it is readable on a sticky note too.
+
 ## 0.24.1 — 2026-12-29
 
 ### Added
