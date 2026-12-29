@@ -2,6 +2,11 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Changed
+- **F0.23-99** For the people and agents who change Pencils: one attribute, `data-card`, names the card on its tile or row in every view (`public/card-root.js`). The card menu and the fields on a row read it, not each view's own attribute. A test checks every view's cards. Nothing changes on the screen.
+
 ## 0.23.98 — 2026-12-29
 
 ### Changed
