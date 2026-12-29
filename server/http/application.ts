@@ -17,7 +17,7 @@ import { MiroImport } from "../miro-import.js";
 import { Automations } from "../automations.js";
 import { AuditLog } from "../audit.js";
 import { RecordIndex } from "../record-index.js";
-import { Diagnostics } from "../diagnostics.js";
+import { Diagnostics, requestLine } from "../diagnostics.js";
 import { Capture } from "../capture.js";
 import { Bookmarks } from "../bookmarks.js";
 import { Hotkeys } from "../hotkeys.js";
@@ -184,6 +184,8 @@ export function createServer(
         duration = performance.now() - started,
         status = reply.raw.statusCode;
       services.diagnostics.request(path, duration, status);
+      const line = requestLine(request.method, path, status, duration, (req as { pencilsError?: string }).pencilsError);
+      if (line) console.log(line);
       if (status >= 400)
         services.diagnostics.failure(request.method, path, status, duration, (req as { pencilsError?: string }).pencilsError);
     });
