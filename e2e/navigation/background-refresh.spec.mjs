@@ -77,6 +77,37 @@ test("the 30-second check after this browser's own save does not rebuild the pag
   await app.store.updateBoard(app.project.id, board.id, { revision: board.revision, nodes: board.nodes.map((n) => (n.id === "n-sticky" ? { ...n, x: 120, y: 120 } : n)) });
 });
 
+// F0.23-100: the check tested a shorter list after it loaded the project, without the focused field.
+test("the 30-second check leaves the page alone when a person starts to type while it loads the project", async ({ page }) => {
+  const card = await app.store.createTask(app.project.id, { title: "Typed in", status: "todo" });
+  // Only the check brings the change from elsewhere: the event stream stays closed.
+  await page.route("**/api/events**", (route) => route.abort());
+  await page.clock.install();
+  await open(page, "list");
+  const title = page.locator(`.task-row [data-row-field="title"][data-id="${card.id}"]`);
+  await title.waitFor();
+  await markPage(page);
+  await app.store.createTask(app.project.id, { title: `Elsewhere ${Date.now()}`, status: "todo" });
+  // Hold the project's answer, and type while the check waits for it.
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  const project = (url) => url.pathname === `/api/projects/${app.project.id}`;
+  await page.route(project, async (route) => { await held; await route.continue(); });
+  const asked = page.waitForRequest((request) => request.method() === "GET" && project(new URL(request.url())));
+  await page.clock.runFor(31000);
+  await asked;
+  await title.focus();
+  await page.keyboard.type(" and more");
+  const answered = page.waitForResponse((response) => project(new URL(response.url())));
+  release();
+  await (await answered).finished();
+  // Nothing should change, so there is no state to wait for.
+  await page.waitForTimeout(300);
+  expect(await rebuilt(page), "the page was not rebuilt").toBe(false);
+  await expect(title).toBeFocused();
+  await expect(title).toHaveValue(/ and more/);
+});
+
 test("a change in another project does not rebuild this project's page", async ({ page }) => {
   await open(page, "list");
   await markPage(page);

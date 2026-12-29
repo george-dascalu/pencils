@@ -2983,26 +2983,13 @@ setInterval(async () => {
     if (state.project) {
       const activeId = state.project.id,
         snapshot = await api(`/projects/${activeId}`);
+      // The same list again (it had a shorter copy here, without the focused field and the saves
+      // in flight: F0.23-100): something may have started while the project loaded.
       if (
         navigation !== state.navigation ||
-        state.loading ||
         state.project?.id !== activeId ||
-        state.dialog ||
-        state.canvasEditing ||
-        state.headerMenu ||
-        state.selectionToolbarOpen ||
-        document.querySelector("#shared-select-menu") ||
-        state.settingsDirty ||
-        state.settingsSaving ||
-        document.activeElement?.closest(".documents-workspace") ||
-        state.kanbanDragging ||
-        state.timelineSelecting ||
-        state.taskReordering ||
-        state.toolDragging ||
-        state.cameraAnimating ||
-        state.boardSaves ||
-        state.boardConflict ||
-        dragging
+        features.refreshBlocked() ||
+        document.activeElement?.closest(".documents-workspace")
       )
         return;
       if (
