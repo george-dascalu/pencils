@@ -434,6 +434,7 @@ export const TIERS = [
     "test/task-types.test.js", // Activity type migration
     "test/teams-capacity.test.js", // team members, short names
     "test/overscroll.test.js", // every scrolling rule stops at its edges (no rubber band)
+    "test/agent-rules.test.js", // AGENTS.md stays short and names every area rule file
     "test/themes.test.js", // theme colour tokens readable
     "test/tiers.test.js", // every test file has one tier
     "test/ui-audit-model.test.js", // contrast and static asset caching
