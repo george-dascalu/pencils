@@ -55,12 +55,15 @@ const css = await build({
 });
 sizes[`styles, ${sheets.length} files, no fonts`] = css.outputFiles[0].contents.length;
 
-await fs.writeFile(here + "dist/page/app.txt", app.outputFiles[0].text);
+// The frame loads no picture from an address, so the icon of Pencils is in the page.
+const icon = `data:image/svg+xml;base64,${(await fs.readFile("public/icon.svg")).toString("base64")}`;
+const withIcon = (text) => text.replaceAll("/icon.svg", icon);
+await fs.writeFile(here + "dist/page/app.txt", withIcon(app.outputFiles[0].text));
 await fs.writeFile(here + "dist/page/appearance.txt", appearance.outputFiles[0].text);
 // The frame has the insets of the device even where the page does not reach the edge of the screen, so the host
 // gives the inset that the page needs (sendInset in main.js). The host keeps the other three sides free.
 await fs.writeFile(here + "dist/page/styles.txt", css.outputFiles[0].text.replace(/env\(safe-area-inset-(\w+)[^)]*\)/g, "var(--inset-$1, 0px)"));
-await fs.writeFile(here + "dist/page/body.txt", /<body>([\s\S]*)<\/body>/.exec(html)[1]);
+await fs.writeFile(here + "dist/page/body.txt", withIcon(/<body>([\s\S]*)<\/body>/.exec(html)[1]));
 
 const shims = Object.fromEntries(["path", "crypto", "events", "os", "child_process", "async_hooks", "fs"].map((name) => [`node:${name}`, `${here}src/shims/${name}.js`]));
 const host = {
