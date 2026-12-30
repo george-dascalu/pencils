@@ -427,6 +427,8 @@ const sync = new SaveQueue({
     } else {
       const current = state.boards.find((b) => b.id === record.id);
       if (current) {
+        // A change that waited over a restart can be saved before the board itself comes. The next change needs a base, or it is empty.
+        if (!state.boardBases?.[record.id]) state.boardBases = { ...state.boardBases, [record.id]: structuredClone(record) };
         Object.assign(current, record);
         delete current.summary;
         features.canvasSaved();

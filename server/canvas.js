@@ -279,7 +279,7 @@ export function installCanvas(Store) {
       let historyBytes = Buffer.byteLength(JSON.stringify(recent[first])) + 2;
       while (first > 0) {
         const size = Buffer.byteLength(JSON.stringify(recent[first - 1])) + 1;
-        if (historyBytes + size > 16_000_000) break;
+        if (historyBytes + size > (this.undoBytes ?? 16_000_000)) break;
         historyBytes += size;
         first--;
       }

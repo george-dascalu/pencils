@@ -191,7 +191,7 @@ export const tasksMethods = {
       for (const prepared of [parent, ...children]) {
         const data = prepared.data;
         Object.assign(data, await this.ensureTaskIdentities(project, data.id, { sweep: false }));
-        data.aliases.unshift(data.key);
+        if (data.key) data.aliases.unshift(data.key);
         written.push(
           await this.write(
             this.file(project, "tasks", data.id),
@@ -294,7 +294,7 @@ export const tasksMethods = {
     const taskBody = body(input.body ?? "");
     if (internal.prepare) return { data, body: taskBody };
     Object.assign(data, await this.ensureTaskIdentities(project, id, { sweep: false }));
-    data.aliases.unshift(data.key);
+    if (data.key) data.aliases.unshift(data.key);
     return this.write(this.file(project, "tasks", id), data, taskBody);
   },
   async updateTask(project, id, input) {
