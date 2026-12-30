@@ -34,16 +34,23 @@ export async function start({ press = true } = {}) {
   page.on("pageerror", (error) => lines.push(`uncaught: ${error.stack || JSON.stringify([error.name, error.message, String(error)])}`));
   const trust = page.getByRole("button", { name: /Trust author and enable plugins/i });
   const loaded = () => page.waitForFunction(() => window.app?.workspace?.layoutReady && window.app.plugins?.plugins?.["pencils"], null, { timeout: 20000 });
-  await Promise.race([trust.waitFor({ state: "visible", timeout: 20000 }).then(() => trust.click()), loaded()]); // the second start does not ask
+  const first = await Promise.race([trust.waitFor({ state: "visible", timeout: 20000 }).then(() => trust.click()).then(() => true), loaded().then(() => false)]); // the second start does not ask
   await page.waitForFunction(() => window.app?.workspace?.layoutReady && window.app.plugins?.plugins?.["pencils"]);
-  await page.keyboard.press("Escape");
+  if (first) { // Obsidian opens its settings then: 1.16 in a second window, where its next dialog would open too, and 1.12 in this one
+    await settingsWindow();
+    await page.evaluate(() => window.app.setting.close());
+    await expect.poll(() => page.context().pages().length).toBe(1);
+  }
   await page.locator(".modal-container").waitFor({ state: "detached" });
-  // The first start opens the settings in a window of their own. A dialog of Obsidian would then open in that window.
-  for (const other of page.context().pages()) if (other !== page) await other.close();
   if (press && !(await page.evaluate(() => window.app.loadLocalStorage("pencils-ready")))) {
     await command(page, "projects");
     await panel().getByRole("button", { name: "Start" }).click();
   }
+}
+export async function settingsWindow() {
+  const other = () => page.context().pages().find((one) => one !== page);
+  await expect.poll(async () => Boolean(other()) || await page.locator(".modal.mod-settings").count() > 0, { timeout: 10000 }).toBe(true);
+  return other() || page;
 }
 export const command = (target, id) => target.evaluate((name) => window.app.commands.executeCommandById(`pencils:${name}`), id);
 export const shot = async (target, name) => { await fs.mkdir(here + "../../dist", { recursive: true }); await target.screenshot({ path: `${here}../../dist/${name}.png` }); };
@@ -66,6 +73,7 @@ export async function openPlace(name) {
   page.setDefaultTimeout(6000);
   await command(page, "projects");
   await panel().getByText(name, { exact: true }).click();
+  await expect(page.locator(".is-phone .workspace-drawer.mod-left")).toBeHidden(); // Obsidian 1.12 loses the panel when it opens again before that
 }
 export const note = async (title) => { // the file of a card, found without Obsidian
   const folder = path.join(vault, "Pencils", "Projects");

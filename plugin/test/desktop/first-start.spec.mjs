@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { active, app, command, inTab, noFaults, openPlace, page, panel, rows, shot, start, useObsidian, vault } from "./obsidian.mjs";
+import { active, app, command, inTab, noFaults, openPlace, page, panel, rows, settingsWindow, shot, start, useObsidian, vault } from "./obsidian.mjs";
 
 const WAIT = 'Wait until Obsidian Sync shows "Fully synced". Then start Pencils on this device.';
 const project = async () => (await fs.readdir(path.join(vault, "Pencils", "Projects")))[0];
@@ -48,13 +48,12 @@ test.describe("the folder", () => {
   });
 
   test("a change of the folder shows the projects of the new one without a restart", async () => {
-    const data = () => fs.readFile(path.join(vault, ".obsidian", "plugins", "pencils", "data.json"), "utf8").then((text) => JSON.parse(text).folder, () => null).catch(() => null); // Obsidian can be in the middle of its write
-    let other; // Obsidian 1.16 opens its settings in a second window
+    const data = () => fs.readFile(path.join(vault, ".obsidian", "plugins", "pencils", "data.json"), "utf8").then((text) => JSON.parse(text).folder).catch(() => null); // Obsidian can be in the middle of its write
+    let other;
     const settings = () => other.locator(".modal.mod-settings"), field = () => settings().locator('input[type="text"]');
     const choose = async (folder) => {
       await page.evaluate(() => { window.app.setting.open(); window.app.setting.openTabById("pencils"); });
-      await expect.poll(() => page.context().pages().length).toBeGreaterThan(1);
-      other = page.context().pages().find((one) => one !== page);
+      other = await settingsWindow();
       await field().fill(folder);
       await field().blur(); // Tab does not move the focus in the headless second window
     };
