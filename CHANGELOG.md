@@ -48,6 +48,16 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - The default of **Accent colour** is "the theme's colour". Before, it said "theme green" in each theme.
   - An automation rule reads as a sentence, for example "When a card is due today or overdue, set Priority to Urgent."
   - A screen reader and voice control now get the words that a hotkey button shows.
+- **F0.24-11** The server starts again when another app added a card while the server was away. At its start, the server gives such a card a number. If that was the first change of the day, the server waited for its own backup without end, and it did not come up. This was possible since version 0.14.
+- **F0.24-10** A project or organisation renamed in another window always shows. Before, when you put the caret in a field at the moment of the 30-second check, the old name stayed until the next change. Also, after a restart of the server, an open page never misses a change that came before its next question.
+
+### Changed
+- **F0.24-10** An open page asks less of the server while nothing changes. Each 30 seconds it asks what changed, and it loads the whole project only after a change, and one time in 5 minutes. Before, it loaded the whole project each time.
+- **F0.24-12** For the people and agents who change Pencils: two tests of the reload for a new release no longer fail on a busy machine. They sent one event, and the page skips it while another version check is on its way. Nothing changes in the app.
+
+## 0.24.9 — 2026-12-30
+
+### Fixed
 - **F0.24-9** An edit no longer replaces what another window or another person saved in the same card or document. Before, an open card or document kept its old text after a save that brought the other change, and the next key put the old text back without a sign. Now edits of different parts join. An edit of the same part goes to **Recovery & backups**, where you choose.
   - This is true for card fields and descriptions, also in a List row, a Table cell and the date editor. It is true for the name and the text of an open document, and for a document in the second pane. It is also true for an edit on the offline copy, and for an edit that waits until you sign in again.
   - In a table, an edit of one cell keeps the cells that another window changed. Only a cell that both changed goes to review.

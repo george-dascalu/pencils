@@ -501,6 +501,8 @@ function reachable(online) {
   state.online = online;
   updateSaveState();
 }
+// The board on the screen: the one that a project's answer holds in full.
+const shownBoard = () => ["board", "drawing"].includes(state.view) ? state.selectedBoard : "";
 async function request(url, options) {
   let response, copy;
   const method = options.method || "GET";
@@ -510,7 +512,7 @@ async function request(url, options) {
   // own (a board asks who is here every 0.8 seconds).
   if ((signedOut() || state.sessionOver) && url !== "/session") throw Object.assign(new Error("Sign in to continue."), { status: 401 });
   if (method === "GET" && /^\/projects\/[\w-]+(?:\/delta\?since=\d+)?$/.test(url)) {
-    const active = ["board", "drawing"].includes(state.view) && url.split("/")[2].split("?")[0] === state.project?.id ? state.selectedBoard : "";
+    const active = url.split("/")[2].split("?")[0] === state.project?.id ? shownBoard() : "";
     url += `${url.includes("?") ? "&" : "?"}boards=summary${active ? `&board=${encodeURIComponent(active)}` : ""}`;
   }
   try {
@@ -3045,6 +3047,8 @@ window.addEventListener("beforeunload", (event) => {
     event.returnValue = "";
   }
 });
+// The last whole project that the check below had on the page, and when.
+let whole = {};
 setInterval(async () => {
   // First, a session that ended without this page: a sign-out in another tab, a restart of the server.
   // A page that holds its redraws back (the caret in a field) loads nothing below, so it asks here:
@@ -3070,18 +3074,25 @@ setInterval(async () => {
     if (navigation !== state.navigation || features.refreshBlocked() || document.activeElement?.closest(".documents-workspace"))
       return;
     const listChanged = workspaceSignature(data) !== state.workspaceSignature;
-    applyWorkspace(data);
     if (
       state.project &&
-      !state.projects.some((p) => p.id === state.project.id)
+      !data.projects.some((p) => p.id === state.project.id)
     ) {
+      applyWorkspace(data);
       clearProject();
       renderApp();
       return;
     }
     if (state.project) {
-      const activeId = state.project.id,
-        snapshot = await api(`/projects/${activeId}`, { live: true });
+      const activeId = state.project.id, shown = shownBoard();
+      // The whole project loads only after a change, and after 5 minutes (less some room for a slow
+      // answer), because the server's file watcher can miss one. A change that the event stream
+      // brought and another open board count too: the offline copy is the last whole answer.
+      if (!listChanged && wasOnline && whole.id === activeId && whole.shown === shown && performance.now() - whole.at < 285_000) {
+        const delta = await api(`/projects/${activeId}/delta?since=${whole.version}`, { live: true });
+        if (!delta.full && !delta.records.length) return;
+      }
+      const snapshot = await api(`/projects/${activeId}`, { live: true });
       // The same list again (it had a shorter copy here, without the focused field and the saves
       // in flight: F0.23-100): something may have started while the project loaded.
       if (
@@ -3091,6 +3102,9 @@ setInterval(async () => {
         document.activeElement?.closest(".documents-workspace")
       )
         return;
+      whole = { id: activeId, shown, version: snapshot.version, at: performance.now() };
+      // Only now: a check that stopped above must find the changed lists again.
+      applyWorkspace(data);
       if (
         signature(snapshot) !== state.signature ||
         listChanged ||
@@ -3104,7 +3118,10 @@ setInterval(async () => {
         }
         renderApp();
       }
-    } else if (listChanged || !wasOnline) renderApp();
+    } else {
+      applyWorkspace(data);
+      if (listChanged || !wasOnline) renderApp();
+    }
   } catch (error) {
     if (error.status === 401) await features.sessionEnded(true).catch(() => {});
     updateSaveState();

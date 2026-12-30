@@ -2589,35 +2589,11 @@ input[type="search"]:not(.search input) {
 }
 
 /* Organisation teams and the shared schedule capacity view. */
-.organisation-teams h3 {
-  margin: 20px 0 8px;
-}
-.organisation-teams fieldset,
 .project-team-settings {
   border: 1px solid var(--line);
   border-radius: calc(8px * var(--style-roundness, 1));
   padding: 12px;
   margin: 14px 0;
-}
-.person-row,
-.team-heading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-.person-row > input,
-.team-heading > input {
-  min-width: 0;
-  flex: 1;
-}
-.person-row label {
-  font-size: 12px;
-  width: 90px;
-  flex: none;
-}
-.person-row label input {
-  width: 100%;
 }
 .team-members {
   display: flex;
@@ -2744,164 +2720,9 @@ input[type="search"]:not(.search input) {
   overscroll-behavior-y: none;
 }
 
-.workflow-editor {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 16px;
-  margin: 20px 0;
-  min-width: 0;
-}
-.workflow-editor legend {
-  font-weight: 600;
-  padding: 0 6px;
-}
-.workflow-mode {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-  margin: 12px 0;
-}
-.workflow-mode label,
-.workflow-status-main > label:not(.field),
-.workflow-destinations label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-}
-.workflow-editor input[type="checkbox"],
-.workflow-editor input[type="radio"] {
-  width: auto;
-}
-.workflow-flow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 12px 0;
-  font-size: 12px;
-}
-.workflow-flow > span:nth-child(odd) {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  padding: 4px 8px;
-  border-radius: calc(6px * var(--style-roundness, 1));
-}
-.workflow-statuses {
-  container: workflow-statuses / inline-size;
-  margin-top: 8px;
-}
-.workflow-status-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.workflow-status {
-  border-top: 1px solid var(--line);
-  padding: 4px 0;
-}
-.workflow-status-main,
-.workflow-status-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 80px 64px calc(3 * var(--control-height) + 6px);
-  align-items: center;
-  gap: 8px;
-}
-.workflow-status-head {
-  padding: 4px 0 6px;
-  color: var(--muted);
-  font-size: 12px;
-}
-.workflow-status-head > :not(:first-child) {
-  text-align: center;
-}
-.workflow-status-main > label {
-  justify-content: center;
-  min-height: 32px;
-  cursor: pointer;
-}
-.workflow-editor .workflow-status-main .workflow-status-name {
-  width: 100%;
-  min-width: 0;
-  height: 32px;
-  padding: 4px 8px;
-  border-color: transparent;
-  background: transparent;
-}
-.workflow-editor .workflow-status-main .workflow-status-name:hover {
-  border-color: var(--line);
-}
-.workflow-editor .workflow-status-main .workflow-status-name:focus {
-  border-color: var(--green);
-  background: var(--surface);
-}
-.workflow-status-main :is([type="checkbox"], [type="radio"]) {
-  margin: 0;
-}
-.workflow-toggle-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-.workflow-row-actions {
-  display: flex;
-  gap: 3px;
-  margin-left: auto;
-}
-.workflow-moves {
-  margin: 4px 8px;
-  font-size: 12px;
-}
-.workflow-moves summary {
-  cursor: pointer;
-}
-.workflow-destinations {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 18px;
-  margin: 12px 0;
-}
-.workflow-add {
-  display: flex;
-  gap: 8px;
-  margin: 8px 0 0;
-}
-.workflow-add input {
-  flex: 1;
-  min-width: 0;
-  padding: 6px 8px;
-}
-@container workflow-statuses (max-width: 420px) {
-  .workflow-status-head {
-    display: none;
-  }
-  .workflow-status-main {
-    grid-template-columns: 1fr 1fr auto;
-    gap: 2px 8px;
-  }
-  .workflow-status-name {
-    grid-column: 1 / -1;
-  }
-  .workflow-status-main > label {
-    justify-content: flex-start;
-    padding-left: 8px;
-  }
-  .workflow-toggle-label {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip-path: none;
-  }
-}
 .workflow-blocked {
   opacity: 0.45;
   cursor: not-allowed;
-}
-.workflow-editor [data-workflow-error][hidden] {
-  display: none;
 }
 
 /* Each destination owns its full hover and focus row. */
@@ -2921,11 +2742,6 @@ input[type="search"]:not(.search input) {
 }
 .directory-link > span:first-of-type {
   flex: 1;
-}
-.directory-empty {
-  padding: 12px;
-  border: 1px dashed var(--line);
-  border-radius: calc(8px * var(--style-roundness, 1));
 }
 
 /* Task comments occupy the same sidebar slot as version history. */

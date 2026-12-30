@@ -1206,12 +1206,6 @@ html.table-viewport-view body {
 .dialog.compact-dialog { width: min(420px, calc(100vw - 32px)); }
 
 /* Task types as chips. */
-.type-list-field { display: flex; flex-direction: column; gap: 8px; }
-.type-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.type-chip { display: inline-flex; align-items: center; gap: 2px; padding-inline-start: 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-soft); font-size: 13px; color: var(--ink); }
-.type-chip > span { text-transform: capitalize; }
-.type-add { display: flex; gap: 6px; align-items: center; }
-.type-add > input { flex: 1; min-width: 0; }
 /* Empty board thumbnail. */
 .drawing-thumb-empty { display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 6px; background: var(--surface-soft); color: var(--muted); font-size: 12px; }
 
