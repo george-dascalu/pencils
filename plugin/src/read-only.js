@@ -4,6 +4,8 @@ export const READ_ONLY_STYLE = `
 html[data-tab] :is(.task-reorder-handle, .table-column-grip, .calendar-resize, .date-picker-trigger, .timeline-date-action, #selection-tools, #grid-bulk, details:has(> #grid-bulk)) { display: none !important; }
 html[data-tab] :is([data-action="task-new"], [data-action="settings"], [data-action="organisation-settings"], [data-calendar-unscheduled], [data-port], [data-pro="comments"], [data-pro="task-collapse"]) { display: none !important; }
 html[data-tab] .board-tool-group:is([aria-label="Tasks"], [aria-label="Create"], [aria-label="Arrange"], [aria-label="History"]) { display: none !important; }
+/* A phone takes the tools out of their groups. */
+html[data-tab] :is(.board-toolbar, [data-phone-category="add"], #phone-board-add, [data-feature="draw-tool"], [data-action="board-task"]) { display: none !important; }
 html[data-tab] :is(.card-menu-fields, [data-card-action]:not([data-card-action="open"], [data-card-action="copy-id"])) { display: none !important; }
 html[data-tab] :is([data-row-field], [data-row-dates], [data-task-field], [data-canvas-task-field], [data-canvas-status], [data-canvas-task-date]) { cursor: pointer; }
 `;

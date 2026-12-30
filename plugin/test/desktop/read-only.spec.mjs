@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Store } from "../../../server/store.js";
-import { active, inTab, noFaults, note, openPlace, page, panel, rows, useObsidian, vault } from "./obsidian.mjs";
+import { active, inTab, noFaults, note, openPlace, page, panel, phone, rows, useObsidian, vault } from "./obsidian.mjs";
 
 useObsidian(async (vault) => { // a card with dates and a person, so the Calendar, the Timeline and Capacity have one to move
   const store = new Store(path.join(vault, "Pencils")), project = (await store.list()).projects[0], task = (await store.snapshot(project.id)).tasks.find(({ title }) => title === "Sketch the project dashboard"), day = new Date().toISOString().slice(0, 10);
@@ -15,8 +15,9 @@ const files = async () => Object.fromEntries(await Promise.all((await fs.readdir
 const watchMessages = () => page.evaluate(() => { window.said = new Set(); new MutationObserver(() => document.querySelectorAll(".notice").forEach((one) => window.said.add(one))) .observe(document.body, { childList: true, subtree: true }); });
 const said = () => page.evaluate(() => [...window.said].map((one) => one.textContent));
 
-test("no view shows a control that only edits, and none of the controls that show changes a file", async () => {
+for (const device of ["a desktop", "a phone"]) test(`on ${device} no view shows a control that only edits, and none of the controls that show changes a file`, async () => {
   test.setTimeout(120000);
+  if (device === "a phone") await phone();
   await openPlace("List");
   await rows().first().waitFor({ timeout: 8000 });
   await watchMessages();
@@ -25,9 +26,9 @@ test("no view shows a control that only edits, and none of the controls that sho
   for (const name of names) {
     await openPlace(name);
     await expect(page.locator(`${active} .view-action[aria-label="New card"]`)).toHaveCount(0);
-    await inTab().locator('[data-action="task-open"]:visible, [data-node]:visible, .agenda-row:visible, .week-board-card:visible, .calendar-task:visible, .capacity-task:visible, .timeline-row:visible').first().waitFor({ timeout: 8000 });
+    await inTab().locator('[data-action="task-open"]:visible, .phone-task-open:visible, [data-node]:visible, .agenda-row:visible, .week-board-card:visible, .calendar-task:visible, .capacity-task:visible, .timeline-row:visible').first().waitFor({ timeout: 8000 });
     await page.evaluate(() => window.app.workspace.activeLeaf.view.send({ tools: true }));
-    const only = inTab().locator('.task-reorder-handle, [data-action="task-new"], [data-action="board-add"], [data-feature="draw-tool"], [data-feature="image-add"], [data-action="board-undo"], .timeline-date-action, .calendar-resize, [data-action="settings"], [data-action="organisation-settings"], #grid-bulk').filter({ visible: true });
+    const only = inTab().locator('.task-reorder-handle, [data-action="task-new"], [data-action="board-add"], [data-feature="draw-tool"], [data-feature="image-add"], [data-action="board-undo"], .timeline-date-action, .calendar-resize, [data-action="settings"], [data-action="organisation-settings"], #grid-bulk, [data-phone-category="add"], .bookmark-button, .presence-button').filter({ visible: true });
     await expect(only, `${name} has no control that only edits`).toHaveCount(0);
     // One of each kind, with a real press.
     const kinds = await inTab().locator("body").evaluate(() => {
