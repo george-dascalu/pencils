@@ -27,6 +27,6 @@ export async function places(store, vault) {
     ];
     return { id, title, organisation: { id: organisation, title: organisations.find((one) => one.id === organisation).title }, places: list.map((one) => ({ project: id, projectTitle: title, ...one })) };
   }));
-  for (const file of store.summaries.keys()) if (!vault.getAbstractFileByPath(file.slice(1))) store.summaries.delete(file);
+  for (const kept of [store.cache, store.summaries]) for (const file of kept.keys()) if (!vault.getAbstractFileByPath(file.slice(1))) kept.delete(file); // the index forgets a deleted file
   return all;
 }

@@ -1,7 +1,7 @@
 // Phase 1 only reads. This file is all that a tab needs for it, and phase 2 removes it. The store refuses each change
 // anyway: here the controls that only edit go, a field opens its card, and nothing moves.
 export const READ_ONLY_STYLE = `
-html[data-tab] :is(.task-reorder-handle, .table-column-grip, .calendar-resize, .date-picker-trigger, .timeline-date-action, .timeline-link, .week-board-backlog-arrange, #selection-tools, #grid-bulk, details:has(> #grid-bulk)) { display: none !important; }
+html[data-tab] :is(.task-reorder-handle, .table-column-grip, .calendar-resize, .calendar-time-resize, .date-picker-trigger, .timeline-date-action, .timeline-link, .week-board-backlog-arrange, #selection-tools, #grid-bulk, details:has(> #grid-bulk)) { display: none !important; }
 html[data-tab] :is([data-action="task-new"], [data-action="settings"], [data-action="organisation-settings"], [data-calendar-unscheduled], [data-week-board-add], [data-port], [data-pro="comments"], [data-pro="task-collapse"]) { display: none !important; }
 html[data-tab] .board-tool-group:is([aria-label="Tasks"], [aria-label="Create"], [aria-label="Arrange"], [aria-label="History"]) { display: none !important; }
 /* A phone takes the tools out of their groups. */
@@ -22,16 +22,17 @@ export function readOnly() {
   const text = (event) => near(event, 'input[type="search"], #search, .canvas-find input'), stop = (event) => { event.preventDefault(); event.stopImmediatePropagation(); };
   const on = (names, run) => { for (const name of names) addEventListener(name, run, true); };
   const held = new Set(); // the pointers that went down on a card or an object: the page does not see them move
+  const outside = ({ type, pointerType }) => { if (type !== "mousedown") document.body.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType })); }; // the page does not see this press, and an open menu must still close
   on(["pointerdown", "mousedown"], (event) => {
-    if (near(event, fields)) return stop(event); // no list of choices opens
-    if (free(event)) return event.stopImmediatePropagation();
+    if (near(event, fields)) { stop(event); return outside(event); } // no list of choices opens
+    if (free(event) || near(event, "[data-calendar-card]")) { event.stopImmediatePropagation(); return outside(event); } // a hold lifts a card of the Calendar
     if (event.type === "pointerdown" && near(event, cards) && !document.querySelector(`${hand}.active`)) held.add(event.pointerId);
   });
   on(["pointermove"], (event) => { if (held.has(event.pointerId)) event.stopImmediatePropagation(); });
   on(["pointerup", "pointercancel"], (event) => { held.delete(event.pointerId); });
   on(["touchstart"], (event) => { if (near(event, "[data-drag-task]")) event.stopImmediatePropagation(); }); // a hold lifts a card of the Kanban
   on(["click"], (event) => {
-    if (free(event)) return stop(event);
+    if (free(event)) { stop(event); return outside(event); }
     const field = near(event, fields);
     if (!field) return;
     stop(event);
@@ -43,7 +44,7 @@ export function readOnly() {
   on(["contextmenu"], (event) => { if (near(event, "#canvas")) stop(event); });
   on(["keydown"], (event) => {
     const { key, ctrlKey, metaKey } = event, keep = ["Tab", "Escape", "Shift", "Control", "Meta", "Alt"].includes(key), board = document.querySelector("#canvas");
-    if (keep || text(event)) return;
+    if (keep || text(event) || (!board && /^(Page(Up|Down)|Home|End)$/.test(key) && !near(event, fields))) return;
     if (!board && !near(event, `${fields}, ${cards}`)) { // here a letter is a command, such as N for a new card
       if (/^[^ /]$/.test(key) && !ctrlKey && !metaKey && !near(event, 'input, select, textarea, [role="listbox"]')) stop(event);
       return;

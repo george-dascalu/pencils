@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { active, app, command, inTab, noFaults, openPlace, page, panel, rows, settingsWindow, shot, start, useObsidian, vault } from "./obsidian.mjs";
+import { active, app, command, inTab, noFaults, openPlace, page, panel, rows, settingsWindow, shot, start, tabTitle, useObsidian, vault } from "./obsidian.mjs";
 
 const WAIT = 'Wait until Obsidian Sync shows "Fully synced". Then start Pencils on this device.';
 const project = async () => (await fs.readdir(path.join(vault, "Pencils", "Projects")))[0];
@@ -25,6 +25,7 @@ test.describe("a new device", () => {
     await page.waitForTimeout(500); // there is no state to wait for: nothing must happen
     expect(await opened(), "the store is not open").toBe(false);
     await expect(page.locator(".pencils-head, .pencils-card")).toHaveCount(0);
+    await expect(tabTitle()).toHaveText(path.basename(file, ".md"));
     await shot(page, "first-start");
     await panel().getByRole("button", { name: "Start" }).click();
     await expect(panel().getByText("List", { exact: true })).toBeVisible();

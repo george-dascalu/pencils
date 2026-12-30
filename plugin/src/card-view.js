@@ -16,31 +16,35 @@ export const CARD_STYLE = `
 
 export function cardView(plugin, pencils) {
   const { workspace, metadataCache } = plugin.app;
-  const record = (file, kinds = ["task", "document"]) => {
+  const record = (file) => {
     const fields = file?.path.startsWith(`${pencils.folder}/`) && metadataCache.getFileCache(file)?.frontmatter;
-    return kinds.includes(fields?.kind) && fields.id === file.basename ? fields : null; // a copy that Sync made has the ID of the first one
+    return ["task", "document"].includes(fields?.kind) ? fields : null;
   };
-  pencils.card = (file) => record(file, ["task"]);
+  pencils.card = (file) => record(file)?.kind === "task";
   // The file has the ID as its name. Its tab shows the title.
-  const own = MarkdownView.prototype.getDisplayText;
-  MarkdownView.prototype.getDisplayText = function () { return record(this.file)?.title ?? own.call(this); };
-  const dressed = new WeakMap(); // view -> the ID of the record that it shows
+  const dressed = new WeakMap(); // view -> the path and the title of the record that it shows
+  const own = MarkdownView.prototype.getDisplayText, title = function () {
+    const one = dressed.get(this);
+    return one && one.path === this.file?.path ? one.title : own.call(this);
+  };
+  MarkdownView.prototype.getDisplayText = title;
   const dress = async () => {
     for (const leaf of workspace.getLeavesOfType("markdown")) if (!off && leaf.view instanceof MarkdownView) {
-      const { view } = leaf, fields = pencils.started() && record(view.file);
-      leaf.updateHeader(); // not in the published API
-      if (!fields || dressed.get(view) !== fields.id) undress(view);
+      const { view } = leaf, { file } = view, fields = pencils.started() && record(file);
+      if (!fields || dressed.get(view)?.path !== file.path) undress(leaf);
       if (!fields) continue;
-      let head = () => titleHead(fields.title), foot = () => null;
+      const project = await (await pencils.store()).snapshot(fields.project, { summaries: true }).catch(() => null);
+      if (off || view.file !== file) continue; // the note can change while the store answers
+      const item = project?.[`${fields.kind}s`].find((one) => `${pencils.folder}/${one.file}` === file.path); // a copy of the file has the same ID
+      if (!item) { undress(leaf); continue; } // the store refuses this note
+      let head = () => titleHead(item.title), foot = () => null;
       if (fields.kind === "task") {
-        const project = await (await pencils.store()).snapshot(fields.project, { summaries: true }).catch(() => null), task = project?.tasks.find(({ id }) => id === fields.id);
-        if (off || record(view.file)?.id !== fields.id) continue; // the note can change while the store answers
-        if (!task) { undress(view); continue; } // the store refuses this card
         const open = (id) => pencils.openCard(fields.project, id, leaf, true);
-        head = () => cardHead(project, task, open);
-        foot = () => cardFoot(project, task, open);
+        head = () => cardHead(project, item, open);
+        foot = () => cardFoot(project, item, open);
       }
-      dressed.set(view, fields.id);
+      dressed.set(view, { path: file.path, title: item.title });
+      leaf.updateHeader(); // not in the published API
       view.containerEl.addClass("pencils-card");
       for (const [name, before, make] of [["head", ".metadata-container", head], ["foot", null, foot]]) for (const place of view.containerEl.querySelectorAll(name === "head" ? ".cm-sizer, .markdown-preview-sizer > .mod-header" : ".cm-sizer, .markdown-preview-sizer > .mod-footer")) {
         const old = place.querySelector(`:scope > .pencils-${name}`), now = make();
@@ -51,15 +55,17 @@ export function cardView(plugin, pencils) {
     }
   };
   let off = false;
-  const undress = (view) => {
+  const undress = (leaf) => {
+    const { view } = leaf;
     dressed.delete(view);
+    leaf.updateHeader();
     view.containerEl.removeClass("pencils-card");
     view.containerEl.querySelectorAll(".pencils-head, .pencils-foot").forEach((one) => one.remove());
   };
   plugin.register(() => {
     off = true;
-    MarkdownView.prototype.getDisplayText = own;
-    for (const leaf of workspace.getLeavesOfType("markdown")) if (leaf.view instanceof MarkdownView) { undress(leaf.view); leaf.updateHeader(); }
+    if (MarkdownView.prototype.getDisplayText === title) MarkdownView.prototype.getDisplayText = own; // else another plugin put its own around it
+    for (const leaf of workspace.getLeavesOfType("markdown")) if (leaf.view instanceof MarkdownView) undress(leaf);
   });
   workspace.onLayoutReady(dress);
   for (const name of ["file-open", "layout-change"]) plugin.registerEvent(workspace.on(name, dress));

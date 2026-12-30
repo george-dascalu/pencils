@@ -1,10 +1,12 @@
 // What the store read and the summaries of the boards, kept between two starts of Obsidian: one file of this device, in the folder of the plugin.
 // shortcut: such a record has no `doc` and no `raw`, which only a save needs. Phase 2 must read a note again before it saves it.
 // A note that did not change since then (the store's key: its times and its size) is not read and not parsed again.
+// shortcut: a file that the store refuses is read at each start, keep its warning too if a vault has many of them.
 import { version } from "../../package.json";
 
 export function indexFile(store, adapter, file) {
-  let saved = 0; // the reads of the store at the last save: without a new one, there is nothing new to keep
+  let saved = ""; // without a new read and without a deleted file, there is nothing new to keep
+  const state = () => [store.calls.read, store.cache.size, store.summaries.size].join();
   const notes = () => [...store.cache].filter(([name, { record }]) => name.endsWith(".md") && !record.plain && !record.ledger)
     .map(([name, { key, record: { data, body, revision } }]) => [name, key, data, body, revision]);
   return {
@@ -14,14 +16,15 @@ export function indexFile(store, adapter, file) {
         if (app !== version || root !== store.root) return 0; // a new version can read a note in another way, and the owner can choose another folder
         for (const [name, key, data, body, revision] of notes) store.cache.set(name, { key, record: { data, body, revision } });
         for (const [name, one] of summaries) store.summaries.set(name, one);
+        saved = state();
         return notes.length;
       } catch { return 0; } // no index yet, or half a one: the notes are read
     },
     async save() {
-      const { read = 0 } = store.calls;
-      if (read === saved) return;
+      const now = state();
+      if (now === saved) return;
       await adapter.write(file, JSON.stringify({ app: version, root: store.root, notes: notes(), summaries: [...store.summaries] }));
-      saved = read;
+      saved = now;
     },
   };
 }

@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Store } from "../../../server/store.js";
-import { active, app, inTab, lines, openPlace, page, shot, start, useObsidian, vault } from "./obsidian.mjs";
+import { active, app, inTab, lines, openPlace, page, shot, start, tabTitle, useObsidian, vault } from "./obsidian.mjs";
 
 let made;
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==", "base64");
@@ -183,11 +183,16 @@ test("a note that Pencils does not take as a card shows as Obsidian shows it", a
   const at = (file) => path.join(vault, "Pencils", file), child = await fs.readFile(at(made.child.file), "utf8"), copy = made.parent.file.replace(".md", " (conflicted copy).md");
   await fs.writeFile(at(made.child.file), child.replace(/^status: .*$/m, "status: nowhere"));
   await fs.copyFile(at(made.parent.file), at(copy)); // as Sync can make it: it has the ID of the card
-  for (const file of [made.child.file, copy]) {
+  const other = made.parent.file.replace(made.parent.project, `${made.parent.project} copy`), late = `Projects/${made.parent.project}/documents/d-late0002.md`;
+  for (const file of [other, late]) await fs.mkdir(path.dirname(at(file)), { recursive: true });
+  await fs.copyFile(at(made.parent.file), at(other)); // a copy of the folder has the same file name too
+  await fs.writeFile(at(late), `---\nid: d-late0002\nkind: document\nproject: ${made.parent.project}\n---\nNo title\n`);
+  for (const file of [made.child.file, copy, other, late]) {
     await expect((await openNote(made.parent.file)).locator(".cm-sizer > .pencils-head h1")).toHaveText(made.parent.title);
     await page.evaluate((name) => window.app.workspace.activeLeaf.openFile(window.app.vault.getAbstractFileByPath(name)), `Pencils/${file}`);
     await expect(page.locator(`${active} .metadata-container`).first(), file).toBeVisible();
     await expect(page.locator(`${active} .pencils-head`), "no head of the card before it").toHaveCount(0);
+    await expect(tabTitle(), "the tab has the name of the file").toHaveText(path.basename(file, ".md"));
   }
 });
 

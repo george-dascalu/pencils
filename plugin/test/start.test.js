@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { makeStore, indexFile, dispatch, memoryVault } from "../dist/test-host.mjs";
+import { makeStore, indexFile, dispatch, places, memoryVault } from "../dist/test-host.mjs";
 
 const card = (n) => `---\nid: t-${String(n).padStart(8, "0")}\nkind: task\nproject: p-garden01\ntitle: Card ${n}\ntype: task\nstatus: backlog\npriority: medium\nparent: null\nassignee: ""\ndue: null\ntags:\n  - bed\ncreated: 2026-12-30T14:43:15.062Z\nupdated: 2026-12-30T14:43:15.063Z\naliases:\n  - GARD-${n}\n  - Card ${n}\nnumber: ${n}\nkey: GARD-${n}\n---\n## Steps\n- [ ] Dig\n- [ ] Plant ${n}\n`;
 const board = (id, title) => JSON.stringify({ nodes: [{ id: "n1", type: "text", x: 0, y: 0, width: 100, height: 100, text: "Beans" }], edges: [], pencils: { id, kind: "board", project: "p-garden01", title } });
@@ -40,6 +40,17 @@ test("a start with an index reads only the notes that changed", async () => {
   assert.equal(third.snapshot.tasks.find(({ id }) => id === "t-00000007").title, "Card seven");
   console.log({ bare: [bare.calls, bare.ms], tree: [first.calls, first.ms], index: [second.calls, second.ms], oneChange: [third.calls, third.ms], indexBytes: memory.files.get(INDEX).stat.size });
   assert.deepEqual([second.calls, third.calls], [2, 3]); // the index, the file that is not a board, and then the changed card
+});
+
+test("the text of a deleted note does not stay in the index", async () => {
+  const memory = vaultOf(3), { index } = await start(memory), kept = () => memory.files.get(INDEX).text;
+  await index.save();
+  assert.match(kept(), /Card 2/);
+  memory.files.delete("Pencils/Projects/p-garden01/tasks/t-00000002.md");
+  const again = await start(memory);
+  await places(again.store, memory.vault);
+  await again.index.save();
+  assert.doesNotMatch(kept(), /Card 2/);
 });
 
 test("half an index, or one of another version, is not used", async () => {

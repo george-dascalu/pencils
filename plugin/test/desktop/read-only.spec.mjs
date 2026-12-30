@@ -3,11 +3,12 @@ import { test, expect } from "@playwright/test";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Store } from "../../../server/store.js";
-import { active, fingers, inTab, noFaults, note, openPlace, page, panel, phone, rows, useObsidian, vault } from "./obsidian.mjs";
+import { active, fingers, inTab, noFaults, note, openPlace, page, panel, phone, rows, tabTitle, useObsidian, vault } from "./obsidian.mjs";
 
 useObsidian(async (vault) => { // a card with dates and a person, so the Calendar, the Timeline and Capacity have one to move
   const store = new Store(path.join(vault, "Pencils")), project = (await store.list()).projects[0], task = (await store.snapshot(project.id)).tasks.find(({ title }) => title === "Sketch the project dashboard"), day = new Date().toISOString().slice(0, 10);
   await store.mutate(() => store.updateTask(project.id, task.id, { start: day, due: day, assignee: "Alex", estimate: 3, revision: task.revision }));
+  await store.createTask(project.id, { title: "Two hours", start: day, due: day, start_time: "09:00", due_time: "11:00" });
   store.close();
 });
 const files = async () => Object.fromEntries(await Promise.all((await fs.readdir(path.join(vault, "Pencils"), { recursive: true, withFileTypes: true })).filter((one) => one.isFile()).map((one) => path.join(one.parentPath, one.name)).sort().map(async (file) => [path.relative(vault, file), `${(await fs.stat(file)).mtimeMs}`])));
@@ -15,10 +16,15 @@ const files = async () => Object.fromEntries(await Promise.all((await fs.readdir
 const watchMessages = () => page.evaluate(() => { window.said = new Set(); new MutationObserver(() => document.querySelectorAll(".notice").forEach((one) => window.said.add(one))) .observe(document.body, { childList: true, subtree: true }); });
 const said = () => page.evaluate(() => [...window.said].map((one) => one.textContent));
 
-const only = '.task-reorder-handle, [data-action="task-new"], [data-action="board-add"], [data-feature="draw-tool"], [data-feature="image-add"], [data-action="board-undo"], .timeline-date-action, .timeline-link, .calendar-resize, [data-week-board-add], [data-backlog-arrange], [data-action="settings"], [data-action="organisation-settings"], #grid-bulk, [data-phone-category="add"], .bookmark-button, .presence-button';
+const only = '.task-reorder-handle, [data-action="task-new"], [data-action="board-add"], [data-feature="draw-tool"], [data-feature="image-add"], [data-action="board-undo"], .timeline-date-action, .timeline-link, .calendar-resize, .calendar-time-resize, [data-week-board-add], [data-backlog-arrange], [data-action="settings"], [data-action="organisation-settings"], #grid-bulk, [data-phone-category="add"], .bookmark-button, .presence-button';
 // What an edit opens before it asks the store: the form of a card or an event, and the choice of dates on the Timeline.
-const edits = "#task-form, .task-dates-popover, [data-calendar-create], .timeline-picking, .calendar-hours-selection, .kanban-touch-lift";
+const edits = "#task-form, .task-dates-popover, [data-calendar-create], .timeline-picking, .calendar-hours-selection, .kanban-touch-lift, .calendar-armed, [data-calendar-lifted]";
 const views = ["Overview", "List", "Tree", "Table", "Kanban", "Calendar", "Timeline", "Capacity", "Project canvas"];
+async function calendar(form) {
+  await inTab().locator("body").evaluate((_, form) => localStorage.setItem("pencils:calendar-mode", JSON.stringify(form)), form);
+  await page.evaluate(() => window.app.workspace.activeLeaf.view.draw());
+  await expect(inTab().locator({ month: '[data-feature="date-task"]', week: "[data-hour]", board: ".week-board-cell", agenda: ".calendar-agenda" }[form]).first()).toBeVisible({ timeout: 8000 });
+}
 const forms = views.flatMap((name) => (name === "Calendar" ? ["month", "week", "board", "agenda"].map((form) => [name, form]) : [[name]]));
 for (const device of ["a desktop", "a phone"]) for (const [name, form] of forms) test(`on ${device} no control of ${[name, form].filter(Boolean).join(" ")} starts an edit`, async () => {
   test.setTimeout(60000);
@@ -27,11 +33,7 @@ for (const device of ["a desktop", "a phone"]) for (const [name, form] of forms)
   await openPlace(name);
   expect((await panel().locator(".tree-item-inner").allTextContents()).slice(1), "each place has its test").toEqual(views);
   await ready();
-  if (form) {
-    await inTab().locator("body").evaluate((_, form) => localStorage.setItem("pencils:calendar-mode", JSON.stringify(form)), form);
-    await page.evaluate(() => window.app.workspace.activeLeaf.view.draw());
-    await expect(inTab().locator({ month: '[data-feature="date-task"]', week: "[data-hour]", board: ".week-board-cell", agenda: ".calendar-agenda" }[form]).first()).toBeVisible({ timeout: 8000 });
-  }
+  if (form) await calendar(form);
   const before = await files(), wrong = [], changes = [], seen = [];
   await watchMessages();
   await expect(page.locator(`${active} .view-action[aria-label="New card"]`)).toHaveCount(0);
@@ -75,6 +77,10 @@ test("a key of Pencils starts no edit in a view, and a finger lifts no card", as
   await inTab().locator("#view-content").click({ position: { x: 5, y: 5 } });
   await page.keyboard.press("n");
   await expect(inTab().locator("#task-form")).toHaveCount(0);
+  await openPlace("Kanban");
+  const scrolls = (key) => inTab().locator(".kanban-card").first().evaluate((one, key) => one.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })), key);
+  await inTab().locator(".kanban-card").first().waitFor({ timeout: 8000 });
+  expect([await scrolls("PageDown"), await scrolls("End"), await scrolls("Delete")], "a card lets the keys through that scroll").toEqual([true, true, false]);
   await openPlace("Timeline");
   await inTab().locator("[data-schedule-target]").first().focus();
   for (const key of ["Space", "Enter", "Space", "Enter"]) await page.keyboard.press(key);
@@ -92,8 +98,35 @@ test("a key of Pencils starts no edit in a view, and a finger lifts no card", as
     await page.waitForTimeout(500);
     await expect(inTab().locator(".kanban-touch-lift")).toHaveCount(0);
   });
+  for (const title of ["Sketch the project dashboard", "Two hours"]) {
+    await openPlace("Calendar");
+    await calendar("week");
+    const { x, y, width, height } = await inTab().locator("[data-calendar-card]").filter({ hasText: title }).first().boundingBox(), at = [x + width / 2, y + height / 2];
+    await touch([at], [at], async () => {
+      await page.waitForTimeout(500);
+      await expect(inTab().locator(edits), title).toHaveCount(0);
+    });
+    await expect(page.locator(`${active} .pencils-head`), "then the card opens, as after a tap").toContainText(title);
+  }
   expect(await said()).toEqual([]);
   expect(await files()).toEqual(before);
+});
+
+test("a press on a card or a free day of the Calendar closes an open menu, and a card still opens", async () => {
+  await openPlace("Calendar");
+  await calendar("week");
+  await page.evaluate(() => window.app.workspace.activeLeaf.view.send({ tools: true }));
+  const menu = inTab().locator("details:has(> summary.icon-summary)").first(), card = inTab().locator("[data-calendar-card]").filter({ hasText: "Two hours" }).first();
+  await menu.locator("> summary").click();
+  await expect(menu).toHaveAttribute("open", "");
+  await inTab().locator("[data-hour]").last().click();
+  await expect(menu).not.toHaveAttribute("open", "");
+  await card.click({ button: "right" });
+  await expect(inTab().locator(".card-menu").filter({ visible: true })).toHaveCount(1);
+  await inTab().locator("[data-hour]").last().click();
+  await expect(inTab().locator(".card-menu").filter({ visible: true })).toHaveCount(0);
+  await card.click();
+  await expect(tabTitle()).toHaveText("Two hours");
 });
 
 test("a press on a field opens the card, and a card does not move", async () => {
@@ -170,6 +203,6 @@ test("a change that still starts gives a message, and the page shows the file ag
   await change();
   await expect.poll(said).toEqual(["This copy is read-only."]);
   await expect(status()).toHaveValue(was, { timeout: 8000 });
-  await expect(rows()).toHaveCount(8);
+  await expect(rows()).toHaveCount(9);
   expect(await fs.readFile(file, "utf8")).toBe(before);
 });
