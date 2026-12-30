@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Problem } from "./problem.js";
-import { sourceAccess } from "./sources.js";
+import { sourceAccess } from "./source-access.js";
 
 // Bookmarks (owner request, 30 Oct 2026): each person's starred cards, documents, boards and
 // project views, kept on the server so search lists the same ones first on every device.

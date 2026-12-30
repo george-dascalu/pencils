@@ -1,5 +1,5 @@
 import { Problem } from "../problem.js";
-import { sourceAccess } from "../sources.js";
+import { sourceAccess } from "../source-access.js";
 import type { RequestContext } from "./contracts.js";
 export async function authorizeWrite(ctx: RequestContext): Promise<void> {
   const { store, auth, req, parts, resource, project, kind } = ctx;

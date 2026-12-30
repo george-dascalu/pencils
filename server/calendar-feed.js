@@ -3,7 +3,7 @@ import { addressLimit, newToken, tokenHash, tokenOwner } from "./capture.js";
 import { calendarFeed } from "./icalendar.js";
 import { schema } from "./model.js";
 import { Problem } from "./problem.js";
-import { sourceAccess } from "./sources.js";
+import { sourceAccess } from "./source-access.js";
 
 // One secret, read-only calendar link per project, made in Settings → Connections. Like a capture token it
 // is kept only as a SHA-256 hash, shown once, and works only while its maker may open the project.

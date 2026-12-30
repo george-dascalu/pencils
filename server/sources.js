@@ -7,6 +7,7 @@ import {
   createCipheriv,
   createDecipheriv,
 } from "node:crypto";
+import { sourceAccess } from "./source-access.js";
 import { Problem } from "./problem.js";
 import { schema } from "./model.js";
 import {
@@ -36,14 +37,6 @@ const safeId = (id) => {
     throw new Problem(400, "Invalid source identifier.");
   return id;
 };
-export function sourceAccess(user, project) {
-  return (
-    !!user &&
-    (!project.source_owner ||
-      user.admin ||
-      project.source_owner === user.username)
-  );
-}
 export class Sources {
   constructor(store, auth, options = {}) {
     this.store = store;

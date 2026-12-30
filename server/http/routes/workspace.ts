@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { Problem } from "../../problem.js";
-import { sourceAccess } from "../../sources.js";
+import { sourceAccess } from "../../source-access.js";
 import { BACKUP_BYTES } from "../../../public/backup-limits.js";
 import { input } from "../helpers.js";
 import type { RequestContext, Input } from "../contracts.js";

@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { Problem } from "./problem.js";
-import { sourceAccess } from "./sources.js";
+import { sourceAccess } from "./source-access.js";
 
 // Phone quick capture (owner request, 29 Oct 2026): an iOS Shortcut posts text with a token made in
 // Settings → Account & phone, and the text becomes a card in the token's project. Tokens are kept only as
