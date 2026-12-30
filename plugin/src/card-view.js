@@ -76,10 +76,22 @@ export function cardView(plugin, pencils) {
         if (now) place.insertBefore(now, before && place.querySelector(`:scope > ${before}`));
         if (used) now?.querySelector(`[data-field="${used.dataset.field}"]`)?.focus();
       }
+      for (const sizer of view.containerEl.querySelectorAll(".markdown-preview-sizer")) footLater(sizer, view);
     }
   };
   pencils.dress = dress;
   let off = false;
+  // The reading view makes the place below the text after the one above it, and tells nobody.
+  const waits = new WeakSet();
+  const footLater = (sizer, view) => {
+    if (waits.has(sizer) || sizer.querySelector(":scope > .mod-footer")) return;
+    const wait = new MutationObserver(() => {
+      if (off) wait.disconnect();
+      else if (sizer.querySelector(":scope > .mod-footer")) { wait.disconnect(); waits.delete(sizer); dress(); }
+    });
+    waits.add(sizer); wait.observe(sizer, { childList: true });
+    view.register(() => wait.disconnect());
+  };
   const undress = (leaf, keep = false) => {
     const { view } = leaf;
     dressed.delete(view);

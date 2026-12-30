@@ -50,6 +50,23 @@ test("a card note has its fields above the text and its subtasks below it, and n
   expect(await files()).toEqual(before);
   expect(lines.filter((line) => /^uncaught|FAILED/.test(line))).toEqual([]);
 });
+test("the subtasks come into the reading view also when Obsidian makes the end of the note after its start", async () => {
+  await openPlace("List");
+  await inTab().locator(".task-row", { hasText: made.parent.title }).first().locator('[data-action="task-open"]:visible').first().click();
+  await page.locator(".pencils-card .cm-sizer > .pencils-foot").first().waitFor();
+  await expect.poll(() => page.evaluate(() => { // Obsidian can put the note back into its edit mode while it loads
+    const { view } = window.app.workspace.activeLeaf;
+    if (view.getMode?.() === "source") window.app.commands.executeCommandById("markdown:toggle-preview");
+    return view.getMode?.();
+  })).toBe("preview");
+  const sizer = page.locator(".pencils-card .markdown-preview-sizer").first(), foot = sizer.locator(".mod-footer > .pencils-foot");
+  await sizer.locator(".mod-footer").waitFor({ state: "attached" });
+  await sizer.evaluate((one) => { window.end = one.querySelector(":scope > .mod-footer"); window.end.querySelector(".pencils-foot")?.remove(); window.end.remove(); window.app.workspace.trigger("layout-change"); });
+  await page.waitForTimeout(300); // the plugin draws the note without its end
+  await sizer.evaluate((one) => one.append(window.end));
+  await expect(foot).toContainText("Subtasks 0 of 1");
+  await page.evaluate(() => window.app.commands.executeCommandById("markdown:toggle-preview"));
+});
 test("a change of the file shows in the fields, and the plugin leaves nothing in the note when it goes off", async () => {
   await openPlace("List");
   await inTab().locator(".task-row", { hasText: made.parent.title }).first().locator('[data-action="task-open"]:visible').first().click();
