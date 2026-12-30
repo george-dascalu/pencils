@@ -2,7 +2,7 @@
 import { ItemView, Platform } from "obsidian";
 import { dispatch } from "./dispatch.js";
 import { pageDocument, SANDBOX } from "./page.js";
-import { BOARD, TAB, VIEWS, samePlace } from "./views.js";
+import { TAB, iconOf, samePlace } from "./views.js";
 
 const FILTERED = ["list", "tree", "table", "kanban"]; // page.js hides their search and filters until the button shows them
 
@@ -35,7 +35,7 @@ export class TabView extends ItemView {
   constructor(leaf, pencils) { super(leaf); this.pencils = pencils; }
   getViewType() { return TAB; }
   getDisplayText() { return this.place.title || "Pencils"; }
-  getIcon() { return VIEWS[this.place.view] || BOARD; }
+  getIcon() { return iconOf(this.place); }
   getState() { return { ...super.getState(), ...this.place }; }
   async setState({ project, projectTitle, view, board, title }, result) {
     if (project && JSON.stringify([project, view, board]) !== JSON.stringify([this.place.project, this.place.view, this.place.board])) {

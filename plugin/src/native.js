@@ -6,8 +6,8 @@ import { indexFile } from "./index-file.js";
 import { TAB_STYLE, TabView } from "./tab.js";
 import { ProjectsView } from "./panel.js";
 import { CARD_STYLE, cardView } from "./card-view.js";
-import { PANEL, TAB, VIEWS, nameOf, samePlace } from "./views.js";
-import { viewOn } from "../../public/card-fields.js";
+import { PANEL, TAB, samePlace } from "./views.js";
+import { places } from "./places.js";
 import { Settings, DEFAULTS } from "./settings.js";
 
 const STARTED = "pencils-ready"; // in the storage of the device, not in data.json: Sync takes that file to a new phone
@@ -39,6 +39,7 @@ export function native(plugin) {
         plugin.store = store;
         plugin.last = null;
         index = file;
+        store.boards = file.boards;
         store.openedAt = at;
         save();
       }
@@ -50,26 +51,24 @@ export function native(plugin) {
       refresh();
       workspace.trigger("layout-change"); // the fields of an open card
     },
-    // The projects, each with the places that a tab can show.
     async projects() {
-      const store = await this.store(), folder = vault.getAbstractFileByPath(`${this.folder}/Projects`);
-      // The store asks for both folders. It does not make them here, because it is read-only.
-      const whole = folder?.children && vault.getAbstractFileByPath(`${this.folder}/Organisations`);
-      const projects = whole ? (await store.list()).projects.filter(({ archived }) => !archived) : [];
-      const all = await Promise.all(projects.map(async ({ id, title, schema }) => {
-        const place = { project: id, projectTitle: title }, boards = viewOn(schema, "board") ? (await store.children(id, "boards", { summaries: true })).items : [];
-        return { id, title, places: [
-          ...Object.keys(VIEWS).filter((view) => viewOn(schema, view)).map((view) => ({ ...place, view, title: nameOf(view) })),
-          ...boards.map((board) => ({ ...place, view: "board", board: board.id, title: board.title })),
-        ] };
-      }));
+      const store = await this.store(), all = await places(store, vault, store.boards || new Map());
       if (store === plugin.store && !plugin.last) {
-        const cards = (folder?.children || []).flatMap((one) => one.children?.find(({ name }) => name === "tasks")?.children || []);
+        const cards = (vault.getAbstractFileByPath(`${this.folder}/Projects`)?.children || []).flatMap((one) => one.children?.find(({ name }) => name === "tasks")?.children || []);
         plugin.last = { ms: Math.round(performance.now() - store.openedAt), cards: cards.length, kept: plugin.kept, calls: { ...store.calls } };
       }
+      save();
       return all;
     },
+    // A document is a note, so Obsidian opens it, as from its own list of files.
+    async openDocument({ project, document }, event) {
+      const file = vault.getAbstractFileByPath((await this.store()).file(project, "documents", document).slice(1));
+      if (!file) return void new Notice("The note of this document is not here.");
+      if (Platform.isPhone) workspace.leftSplit.collapse();
+      await workspace.getLeaf(Keymap.isModEvent(event)).openFile(file, { active: true });
+    },
     async openPlace(place, event) {
+      if (place.document) return this.openDocument(place, event);
       const mod = Keymap.isModEvent(event), open = !mod && workspace.getLeavesOfType(TAB).find((leaf) => samePlace(leaf.getViewState().state, place));
       if (Platform.isPhone) workspace.leftSplit.collapse();
       if (open) return workspace.setActiveLeaf(open, { focus: true });
