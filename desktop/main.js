@@ -33,6 +33,14 @@ function savedServer() {
   try { return normalizeServerURL(process.env.PENCILS_SERVER_URL || preferences.server || DEFAULT_SERVER); }
   catch { return DEFAULT_SERVER; }
 }
+// Each window holds one live-event connection, and Chromium gives one server 6 connections over
+// HTTP/1.1: the 5th item window never loaded, and then no window got an answer to a save. The switch
+// that lifts the limit works only from the start, so it names the server that this start connects to.
+preferences = readPreferences(app.getPath('userData'));
+const freeHost = new URL(savedServer()).hostname;
+app.commandLine.appendSwitch('ignore-connections-limit', freeHost);
+// A server chosen later has the limit until the next start: 3 item windows leave connections for requests.
+const itemLimit = () => new URL(server).hostname === freeHost ? 20 : 3;
 function connectionSender(event) {
   if (!connection || event.sender !== connection.webContents || event.senderFrame !== connection.webContents.mainFrame || event.senderFrame.url !== connectionURL)
     throw new Error('This action is only available from the connection window.');
@@ -93,7 +101,7 @@ function guardWorkspace(win) {
       return { action: 'allow', overrideBrowserWindowOptions: { width: 720, height: 780, autoHideMenuBar: true, webPreferences: secure } };
     // A card, document or board in a window of its own; it lasts until the workspace closes.
     if (itemWindowAllowed(url, server))
-      return items.size < 20 ? { action: 'allow', outlivesOpener: true, overrideBrowserWindowOptions: { ...appWindow(), width: 1000, height: 760 } } : { action: 'deny' };
+      return items.size < itemLimit() ? { action: 'allow', outlivesOpener: true, overrideBrowserWindowOptions: { ...appWindow(), width: 1000, height: 760 } } : { action: 'deny' };
     if (navigationAllowed(url, server)) void contents.loadURL(url).catch(() => {});
     else openExternal(url);
     return { action: 'deny' };
@@ -180,7 +188,6 @@ else {
   app.on('activate', () => { if (workspace || connection) bringForward(connection || workspace); else showConnection('', true); });
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
   app.whenReady().then(() => {
-    preferences = readPreferences(app.getPath('userData'));
     // Remote pages have no desktop bridge and can request only user-initiated clipboard access
     // or fullscreen. Camera, microphone, geolocation, arbitrary devices and notifications stay off.
     const permitted = (contents, permission, details = {}) => contents && navigationAllowed(details.requestingUrl || contents.getURL(), server) &&

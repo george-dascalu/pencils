@@ -404,3 +404,19 @@ test('timed cards keep their hours in Markdown, updates, history and a reopened 
   const allDay=await store.updateTask(project.id,card.id,{revision:edited.revision,start_time:null,due_time:null});
   assert.equal(allDay.start,hours.start);assert.equal(allDay.start_time,null);
 });
+
+// Improvement report, item 18: Home needs each project's cards and warnings, not the content of its boards.
+test("Home's overview reads the boards as summaries, and still reports a board that cannot load", async () => {
+  const root = await fs.mkdtemp("/tmp/pencils-overview-"), store = new Store(root);
+  const project = await store.createProject({ title: "Home" });
+  await store.createTask(project.id, { title: "One card" });
+  const board = await store.createBoard(project.id, { title: "Big board" });
+  const asked = [], children = store.children.bind(store);
+  store.children = (id, kind, options = {}) => { if (kind === "boards") asked.push(!!options.summaries); return children(id, kind, options); };
+  const overview = await store.overview();
+  assert.deepEqual(asked, [true]);
+  assert.deepEqual(overview.tasks.map((task) => task.title), ["One card"]);
+  assert.deepEqual(overview.warnings, []);
+  await fs.writeFile(path.join(root, board.file), "not a board");
+  assert.match((await store.overview()).warnings.join("\n"), /^Home: boards\//);
+});
