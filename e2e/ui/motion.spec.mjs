@@ -1,0 +1,145 @@
+// The motion rules (F0.24-22): three times and three curves for the whole app. A thing comes from what
+// opened it, and leaves one step faster than it came; the next days come in from the side of their
+// arrow; a press shows a circle at the finger. With reduced motion, as the fixtures ask for, nothing
+// moves. test/motion.test.js keeps every stylesheet on the shared times.
+import { test, expect, onDevices, useApp } from "../fixtures.mjs";
+import { openSidebar } from "../helpers/menu-controls.mjs";
+
+const app = useApp(async (store) => {
+  const project = await store.createProject({ title: "Motion", key: "MO" });
+  const cards = [];
+  for (let i = 1; i <= 6; i++) cards.push(await store.createTask(project.id, { title: `Card ${i}`, status: "todo" }));
+  return { project, cards };
+});
+const open = (page, view, reducedMotion = "no-preference") => page.emulateMedia({ reducedMotion }).then(() => page.goto(`${app.base}/#project/${app.project.id}/${view}`));
+// The time and curve of an element's motion, as the browser reads them.
+const motion = (el) => el.evaluate((node) => {
+  const css = getComputedStyle(node);
+  return `${css.transitionDuration.split(",")[0]} ${css.transitionTimingFunction.match(/cubic-bezier\([^)]*\)|\w+/)[0]}`;
+});
+const ENTER = "cubic-bezier(0, 0, 0.2, 1)", LEAVE = "cubic-bezier(0.4, 0, 1, 1)";
+
+onDevices(["desktop", "phone"], () => {
+  test("a card grows from the row that opened it, and goes back faster", { tag: "@gate" }, async ({ page }) => {
+    await open(page, "list");
+    const row = page.locator(`[data-action="task-open"][data-id="${app.cards[3].id}"]:visible`).first();
+    await row.waitFor();
+    const at = await row.evaluate((el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await page.mouse.click(at.x, at.y);
+    const card = page.locator("#dialogs > dialog");
+    await expect(card).toHaveCSS("opacity", "1");
+    expect(await motion(card)).toBe(`0.24s ${ENTER}`);
+    // Where the card grows from, in the page's own coordinates.
+    const from = await card.evaluate((el) => { const [x, y] = getComputedStyle(el).transformOrigin.split(" ").map(parseFloat); return { x: x + el.offsetLeft, y: y + el.offsetTop }; });
+    expect(Math.abs(from.x - at.x), "across").toBeLessThanOrEqual(2);
+    expect(Math.abs(from.y - at.y), "down").toBeLessThanOrEqual(2);
+    const leaving = await page.getByRole("button", { name: "Close card", exact: true }).evaluate((el) => {
+      el.click();
+      const css = getComputedStyle(document.querySelector("#dialogs > dialog"));
+      return `${css.transitionDuration.split(",")[0]} ${css.transitionTimingFunction.match(/cubic-bezier\([^)]*\)/)[0]}`;
+    });
+    expect(leaving).toBe(`0.16s ${LEAVE}`);
+    await expect(card).toHaveCount(0);
+  });
+
+  test("the sidebar comes in at the time of a panel and leaves faster", async ({ page }) => {
+    await open(page, "list");
+    await openSidebar(page);
+    const side = page.locator(".sidebar");
+    expect(await motion(side)).toBe(`0.24s ${ENTER}`);
+    await page.keyboard.press("Escape");
+    await expect(side).not.toHaveClass(/open/);
+    expect(await motion(side)).toBe(`0.16s ${LEAVE}`);
+    await expect(side).toBeHidden();
+  });
+
+  test("the next days come in from the right, and the days before from the left", async ({ page }) => {
+    await open(page, "calendar");
+    const next = page.locator('[data-feature="month-next"]:visible');
+    await next.waitFor();
+    // Each step as the page starts it: which days moved, from where, and for how long.
+    await page.evaluate(() => {
+      const animate = Element.prototype.animate;
+      window.steps = [];
+      Element.prototype.animate = function (frames, timing) { if (timing?.id === "step") window.steps.push([this.isConnected, frames[0].translate, timing.duration]); return animate.call(this, frames, timing); };
+    });
+    const steps = () => page.evaluate(() => window.steps.splice(0));
+    const heading = page.locator(".planning-period h2, .planning-period .range-trigger").first();
+    const step = async (feature) => {
+      const before = await heading.textContent();
+      await page.locator(`[data-feature="${feature}"]:visible`).click();
+      await expect(heading).not.toHaveText(before);
+    };
+    await step("month-next");
+    expect(await steps()).toEqual([[true, "24px", 160]]);
+    await step("month-prev");
+    expect(await steps()).toEqual([[true, "-24px", 160]]);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await step("month-next");
+    expect(await steps(), "reduced motion").toEqual([]);
+    // Capacity steps through its weeks the same way.
+    await open(page, "capacity");
+    await step("capacity-next");
+    expect(await steps()).toEqual([[true, "24px", 160]]);
+  });
+
+  test("a press shows a circle that grows from the finger", { tag: "@gate" }, async ({ page }) => {
+    await open(page, "list");
+    const button = page.locator('.topbar .tabs [data-view="board"]');
+    await button.waitFor();
+    const press = () => button.evaluate((el) => {
+      const r = el.getBoundingClientRect(), x = r.left + 10, y = r.top + 12;
+      el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: x, clientY: y, button: 0, isPrimary: true }));
+      const circle = el.getAnimations().find((a) => a.id === "press");
+      if (!circle) return null;
+      circle.pause();
+      const at = (time) => { circle.currentTime = time; return getComputedStyle(el).backgroundImage; };
+      const start = at(1), later = at(120);
+      el.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true }));
+      return { start, later, duration: circle.effect.getTiming().duration };
+    });
+    const circle = await press();
+    expect(circle.start).toContain("10px 12px");
+    // The circle's edge, the last length of the gradient.
+    const edge = (image) => parseFloat(image.match(/([\d.]+)px\)?$/)[1]);
+    expect(edge(circle.later)).toBeGreaterThan(edge(circle.start) + 5);
+    expect(circle.duration).toBe(240);
+    await expect(button, "a scroll that starts on the button takes it away").toHaveCSS("background-image", "none");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect(await press(), "reduced motion").toBe(null);
+  });
+});
+
+test("a menu grows from the edge at its button and leaves faster", async ({ page }) => {
+  await open(page, "list");
+  await page.locator('[data-board-menu="filters"] > summary').click();
+  await page.locator("#filter-status").click();
+  const menu = page.locator("#shared-select-menu");
+  await expect(menu).toHaveCSS("opacity", "1");
+  expect(await motion(menu)).toBe(`0.16s ${ENTER}`);
+  expect(await menu.evaluate((el) => {
+    const b = document.querySelector("#filter-status").getBoundingClientRect(), m = el.getBoundingClientRect(), [, y] = getComputedStyle(el).transformOrigin.split(" ").map(parseFloat);
+    return m.top >= b.bottom ? y === 0 : Math.abs(y - el.offsetHeight) < 1;
+  }), "from its button").toBe(true);
+  expect(await page.evaluate(() => {
+    document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    return getComputedStyle(document.querySelector(".select-menu")).transitionDuration.split(",")[0];
+  })).toBe("0.1s");
+  await expect(page.locator(".select-menu")).toHaveCount(0);
+});
+
+test("the line through the title draws in when you mark a card done", async ({ page }) => {
+  await open(page, "kanban");
+  const card = page.locator(`[data-drag-task="${app.cards[0].id}"]`);
+  await card.waitFor();
+  await page.evaluate(() => {
+    window.struck = [];
+    document.addEventListener("animationstart", (e) => { if (e.animationName === "title-strike") window.struck.push([e.target.textContent.trim(), getComputedStyle(e.target).animationDuration]); });
+  });
+  await card.locator('[data-row-field="status"], [data-card-field="status"]').first().click();
+  await page.locator("#shared-select-menu").getByRole("option", { name: "Done", exact: true }).click();
+  await expect(card).toHaveClass(/card-done/);
+  await expect.poll(() => page.evaluate(() => window.struck)).toContainEqual(["Card 1", "0.16s"]);
+  // Later changes of the view draw the line at once.
+  await expect(card.locator(".task-title")).toHaveCSS("animation-name", "none");
+});

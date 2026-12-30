@@ -40,7 +40,7 @@ body:is(.task-reordering, .task-group-reordering), body:is(.task-reordering, .ta
   background: var(--green);
   z-index: 10003;
   pointer-events: none;
-  transition: top 90ms ease-out;
+  transition: top var(--motion-quick) var(--ease-move);
 }
 /* A dot at the start of the insertion line. */
 .task-reorder-marker::before { content: ""; position: absolute; left: -3px; top: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--green); }
@@ -59,7 +59,7 @@ body:is(.task-reordering, .task-group-reordering), body:is(.task-reordering, .ta
    a drop highlights the moved row. */
 .task-reorder-ghost.task-reorder-lifted {
   border: 0; outline: 1px solid var(--line); max-width: none; white-space: normal; overflow: visible;
-  animation: task-reorder-lift 120ms ease-out;
+  animation: task-reorder-lift var(--motion-quick) var(--ease-enter);
 }
 .task-reorder-lifted .task-reorder-handle > .icon { opacity: 1; }
 @keyframes task-reorder-lift { from { box-shadow: none; opacity: 1; } }
@@ -667,7 +667,7 @@ body:is(.task-reordering, .task-group-reordering), body:is(.task-reordering, .ta
   border: 1px solid var(--control-border, #dce0d5); border-radius: 50%;
   background: var(--paper, #fff); color: var(--muted, #626b5e); box-shadow: 0 1px 3px #0000001f;
   cursor: pointer; z-index: 5;
-  transition: background-color .12s ease, border-color .12s ease, color .12s ease;
+  transition: background-color var(--motion-quick) var(--ease-move), border-color var(--motion-quick) var(--ease-move), color var(--motion-quick) var(--ease-move);
 }
 .board-node.task > .task-card-toggle:is(:hover, :focus-visible) { border-color: color-mix(in srgb, var(--ink, #303b35) 35%, transparent); color: var(--ink, inherit); }
 .board-node.task > .task-card-toggle:focus-visible { outline: var(--focus-ring); outline-offset: 1px; }

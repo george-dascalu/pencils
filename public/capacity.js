@@ -2,6 +2,7 @@ import { taskColorAttributes, taskColorDot } from "./task-colors.js";
 import { projectPeople } from "./teams.js";
 import { fieldOn } from "./card-fields.js";
 import { offlineCopy } from "./offline-copy.js";
+import { stepIn } from "./motion.js";
 const DAY = 86400000;
 const stamp = (value) =>
   /^\d{4}-\d{2}-\d{2}$/.test(value || "")
@@ -191,6 +192,7 @@ export function capacityView(ctx) {
         ? weekStart(today())
         : key(stamp(week) + (action === "capacity-prev" ? -7 : 7) * DAY);
     renderView(true);
+    if (action !== "capacity-today") stepIn(document.querySelector("#view-content > .capacity-view"), action === "capacity-prev" ? -1 : 1);
     return true;
   }
   return { render, click };

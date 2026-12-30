@@ -27,6 +27,7 @@ import { backlogPosition, placeOnBoard, nextLayer } from "./calendar-backlog.js"
 import { backlogArrangement } from "./calendar-arrange.js";
 import { calendarCreate } from "./calendar-create.js";
 import { closePopup } from "./popup-motion.js";
+import { stepIn } from "./motion.js";
 import { snapTranslation, paintAlignmentGuides } from "./alignment-guides.js";
 import { bottomBarTop } from "./popover-position.js";
 
@@ -887,7 +888,7 @@ export function calendarView(ctx) {
       if (mode === "agenda") picked = shiftAgendaRange(agendaRange({ quick, ...picked }, localDate()), direction);
       else if (weekly()) setAnchor(shiftDate(anchor, direction * (dayCount < 5 ? dayCount : 7)));
       else { const date = new Date(`${anchor.slice(0, 7)}-01T12:00:00Z`); date.setUTCMonth(date.getUTCMonth() + direction); setAnchor(dateKey(date.getTime())); }
-      renderView(true); return true;
+      renderView(true); stepIn(document.querySelector("#view-content :is(.calendar-scroll, .calendar-agenda)"), direction); return true;
     }
     if (action === "date-task") {
       const defaults = { due: el.dataset.date };

@@ -5,6 +5,13 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Changed
+- **F0.24-22** The app moves in one way, with short and calm motion.
+  - A card grows from the row or the entry that you press, and goes back to it when you close it.
+  - A menu grows from its button. Menus, cards and panels leave faster than they come.
+  - The next week comes in from the right, and the week before from the left, in the Calendar and in Capacity.
+  - A press shows a pale circle that grows from your finger or pointer.
+  - When you mark a card done, the line draws through its title.
+  - The tray of the bottom bar no longer springs. With reduced motion on your device, nothing moves.
 - **F0.24-21** On phones, New is a button with its name at the bottom right, above the bottom bar, where your thumb reaches it.
   - The search has the room at the top right that New had before.
   - On a board, New is above the tools. In the Planner, it is above the Unscheduled dock.

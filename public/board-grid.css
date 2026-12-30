@@ -330,8 +330,8 @@
   line-height: 1;
   user-select: none;
   transition:
-    background 120ms,
-    color 120ms;
+    background var(--motion-quick) var(--ease-move),
+    color var(--motion-quick) var(--ease-move);
 }
 .board-node.grid.selected:not(.locked):not(.inline-editing) .grid-axis-label {
   display: flex;
@@ -385,7 +385,7 @@
   visibility: hidden;
 }
 .grid-reorder-item {
-  transition: translate 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: translate var(--motion-menu) var(--ease-move);
 }
 .grid-drag-preview {
   position: absolute;
@@ -401,8 +401,8 @@
   border: 2px dashed var(--accent);
   border-radius: 3px;
   transition:
-    left 140ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    top 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    left var(--motion-menu) var(--ease-move),
+    top var(--motion-menu) var(--ease-move);
 }
 .grid-reorder-gap[hidden] {
   display: none;

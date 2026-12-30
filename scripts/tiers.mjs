@@ -252,6 +252,7 @@ export const TIERS = [
     "test/image-retention.test.js", // keeps three Docker images after release
     "test/node-layout.test.js", // board object resize limits
     "test/popup-motion.test.js", // popup exit motion
+    "test/motion.test.js", // one set of motion times and curves
     "test/project-filters.test.js", // assignee and tag filters
     "test/project-frame.test.js", // nested card placement in project frames
     "test/project-people.test.js", // project people lists and teams
@@ -612,6 +613,7 @@ export const TIERS = [
     "e2e/ui/field-box-minimum.spec.mjs", // view long dates in field box
     "e2e/ui/field-dividers.spec.mjs", // view field dividers and text sizes
     "e2e/ui/menu-motion.spec.mjs", // open dropdowns
+    "e2e/ui/motion.spec.mjs", // open a card, step through the weeks, press a button
     "e2e/ui/one-home.spec.mjs", // find each action in one place
     "e2e/ui/popup-motion.spec.mjs", // open card editor and date popups
     "e2e/ui/recovery-copy.spec.mjs", // read backup action names

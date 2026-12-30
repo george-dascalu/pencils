@@ -5,6 +5,7 @@ import { installCardKeys } from "./card-key.js";
 import { cardIdsButton, installCardIds } from "./card-ids.js";
 import { calendarFilterDefaults } from "./calendar-create-model.js";
 import { closePopup, finishPopupExits } from "./popup-motion.js";
+import { growFromPress, installMotion, strikeTitle } from "./motion.js";
 import { projectCreateHTML } from "./project-create.js";
 import { taskDateRangeHTML } from "./task-time-fields.js";
 import { APP_VERSION, watchAppVersion, applyUpdate, hasTypedText } from "./app-version.js";
@@ -84,6 +85,7 @@ installEdgeSwipeGuard({
   },
 });
 installPageZoomGuard();
+installMotion();
 installAxisLockedScroll("#view-content > .table-scroll");
 installEditableControlGuard();
 installOverflowTitles();
@@ -1341,6 +1343,7 @@ function showDialog(html, kind, { boardPanel = false, nodeId = null } = {}) {
         kind === "frame-update" ? ".project-frame-update" : '[data-pro="convert"]',
     });
   else dialog.showModal();
+  growFromPress(dialog);
   dialog.addEventListener("cancel", (event) => {
     // A file input's cancel (its file browser dismissed) bubbles here too; only the dialog's own is Escape.
     if (event.target !== dialog) return;
@@ -1815,6 +1818,8 @@ async function patchTask(id, changes, rerender = true, shown = null) {
   if (!t) throw new Error("Card no longer exists.");
   if (changes.status && !canTransition(state.config, t.status, changes.status))
     throw new Error(transitionError(state.config, t.status, changes.status));
+  const done = (status) => state.config.done.includes(status);
+  if (changes.status && done(changes.status) && !done(t.status)) strikeTitle(id);
   const base = structuredClone(t);
   Object.assign(t, changes);
   await sync.enqueue(route("tasks", id), base, changes, { shown });

@@ -250,13 +250,13 @@ button svg {
   z-index: 120;
   transform: translateX(-100%);
   visibility: hidden;
-  transition: transform 0.2s ease, visibility 0s 0.2s;
+  transition: transform var(--motion-menu) var(--ease-leave), visibility 0s var(--motion-menu);
 }
 .sidebar.open {
   transform: none;
   visibility: visible;
   box-shadow: var(--shadow-drawer);
-  transition: transform 0.2s ease;
+  transition: transform var(--panel-motion);
 }
 .sidebar-overlay.visible {
   display: block;
@@ -1645,7 +1645,7 @@ input[type="search"]:not(.search input) {
 }
 /* The full-screen corners nudge outwards on hover, and inwards when leaving full screen. */
 #board-expand .icon {
-  transition: transform 160ms ease-out;
+  transition: transform var(--motion-menu) var(--ease-move);
 }
 #board-expand:hover .icon {
   transform: scale(1.15);

@@ -17,7 +17,7 @@ onDevices(['desktop', 'ipad', 'phone'], () => test('card editors and date popups
     el.click(); const dialog = document.querySelector('#dialogs > dialog');
     return { properties: dialog.getAnimations().map(a => a.transitionProperty).sort(), duration: getComputedStyle(dialog).transitionDuration };
   });
-  expect(opening.properties).toEqual(['opacity', 'scale', 'translate']);
+  expect(opening.properties).toEqual(['opacity', 'scale']);
   expect(parseFloat(opening.duration)).toBeGreaterThanOrEqual(.1);
   await expect(card(page)).toHaveCSS('opacity', '1');
   await page.locator('#task-form [name=title]').fill('Edited during motion');

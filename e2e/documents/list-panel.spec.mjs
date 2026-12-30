@@ -43,7 +43,7 @@ onDevices(["desktop", "ipad", "phone"], () => {
       if (motion === "reduce") expect(opening.properties).toEqual([]);
       else {
         expect(opening.properties).toEqual(['opacity', 'translate']);
-        expect(opening.duration).toBe(180);
+        expect(opening.duration).toBe(240);
         expect(opening.x).toBeLessThan(0);
         expect(opening.x).toBeGreaterThan(-24);
       }

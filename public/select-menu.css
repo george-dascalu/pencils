@@ -65,6 +65,8 @@
     translate: 0 -4px;
     scale: 0.96;
     pointer-events: none;
+    transition-duration: var(--motion-quick);
+    transition-timing-function: var(--ease-leave);
   }
 }
 .select-menu::backdrop {
@@ -74,29 +76,33 @@
 /* Dialogs and contextual panels share the menu's small, interruptible motion. Individual
    translate/scale leave positioning transforms alone. Owners defer disposal with closePopup. */
 @media (prefers-reduced-motion: no-preference) {
-  #dialogs > dialog, .document-panel, .confirm-popover, .task-dates-popover, .attachment-preview {
+  .document-panel, .confirm-popover, .task-dates-popover, .attachment-preview {
     transition: opacity var(--menu-motion), translate var(--menu-motion), scale var(--menu-motion);
   }
+  /* A card or dialog grows from the press that opened it (growFromPress in motion.js). It is solid
+     soon, so its text does not mix with the page behind it. */
+  #dialogs > dialog { transition: scale var(--panel-motion), opacity var(--motion-quick) var(--ease-enter); }
   /* Native light-dismiss preserves the panel in the top layer while fading out. */
   .document-panel {
     transition: opacity var(--menu-motion), translate var(--menu-motion), scale var(--menu-motion), display var(--menu-motion) allow-discrete, overlay var(--menu-motion) allow-discrete;
   }
   @starting-style {
-    #dialogs > dialog[open] { opacity: 0; translate: 0 6px; scale: .985; }
+    #dialogs > dialog[open] { opacity: 0; scale: .94; }
     .document-panel:popover-open, .confirm-popover, .task-dates-popover:popover-open, .attachment-preview:popover-open {
       opacity: 0; translate: 0 -4px; scale: .96;
     }
   }
-  #dialogs > dialog[data-popup-closing] { opacity: 0; translate: 0 6px; scale: .985; pointer-events: none; }
+  #dialogs > dialog[data-popup-closing] { opacity: 0; scale: .94; pointer-events: none; transition-duration: var(--motion-menu); transition-timing-function: var(--ease-leave); }
   :is(.document-panel, .confirm-popover, .task-dates-popover, .attachment-preview)[data-popup-closing], .document-panel:not(:popover-open) {
     opacity: 0; translate: 0 -4px; scale: .96; pointer-events: none;
+    transition-duration: var(--motion-quick); transition-timing-function: var(--ease-leave);
   }
-  #dialogs > dialog::backdrop { transition: opacity var(--menu-motion); }
+  #dialogs > dialog::backdrop { transition: opacity var(--panel-motion); }
   @starting-style { #dialogs > dialog[open]::backdrop { opacity: 0; } }
-  #dialogs > dialog[data-popup-closing]::backdrop { opacity: 0; }
+  #dialogs > dialog[data-popup-closing]::backdrop { opacity: 0; transition: opacity var(--motion-menu) var(--ease-leave); }
   @media (max-width: 600px) {
     #dialogs > dialog.search-dialog[open] {
-      transition: opacity var(--menu-motion), translate var(--menu-motion), scale var(--menu-motion), bottom 200ms cubic-bezier(.2,.8,.2,1), max-height 200ms cubic-bezier(.2,.8,.2,1);
+      transition: scale var(--panel-motion), opacity var(--motion-quick) var(--ease-enter), bottom var(--motion-panel) var(--ease-move), max-height var(--motion-panel) var(--ease-move);
     }
   }
 }

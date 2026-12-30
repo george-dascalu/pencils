@@ -43,5 +43,7 @@ export function positionPopover(
   // than keep to the room on one side of it.
   panel.style.maxHeight = `${Math.min(maxHeight, over ? availableHeight : Math.max(1, down ? below : above), availableHeight)}px`;
   panel.style.left = `${Math.max(left + 8, Math.min(anchor.left, right - panel.offsetWidth - 8))}px`;
+  // It grows from the edge at its control, under that control's middle (--menu-motion).
+  panel.style.transformOrigin = `${anchor.left + anchor.width / 2 - parseFloat(panel.style.left)}px ${down ? "0px" : "100%"}`;
   panel.style.top = `${Math.max(top + 8, Math.min(down ? anchor.bottom + gap : anchor.top - panel.offsetHeight - gap, bottom - panel.offsetHeight - 8))}px`;
 }

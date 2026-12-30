@@ -25,7 +25,7 @@
   cursor: grabbing;
 }
 .kanban-column {
-  transition: background-color 140ms;
+  transition: background-color var(--motion-quick) var(--ease-move);
 }
 .kanban-column.over {
   outline: 2px solid var(--green);

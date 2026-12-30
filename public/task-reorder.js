@@ -5,6 +5,7 @@ import { statusLabel } from './workflow-model.js';
 import { priorityLabel } from './task-priority.js';
 import { inGroup } from './task-group-order.js';
 import { bottomBarTop } from './popover-position.js';
+import { MOTION } from "./motion.js";
 
 export function taskReorderHandle(t, esc) {
   return `<button type="button" class="task-reorder-handle" data-task-reorder="${esc(t.id)}" aria-label="Reorder ${esc(t.title)}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" title="Drag to reorder. Alt + Up/Down moves this card." ><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01"/></svg></button>`;
@@ -36,7 +37,7 @@ export function taskReorder(ctx, tableTools) {
         const seen = [top, was].some(y => y != null && y > view.top - r.offsetHeight && y < view.bottom);
         return [r, seen && was != null ? was - top : 0];
       });
-      for (const [r, dy] of shifts) if (Math.abs(dy) > 1) r.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 180, easing: "cubic-bezier(.2, .8, .2, 1)" });
+      for (const [r, dy] of shifts) if (Math.abs(dy) > 1) r.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: MOTION.menu, easing: MOTION.easeMove });
     }
     const moved = rows().find(r => r.dataset.taskOrderRow === id);
     moved?.classList.add("task-reorder-moved");
@@ -268,7 +269,7 @@ export function taskReorder(ctx, tableTools) {
       if (commit && d.active && d.reason) toast(d.reason,true);
       // A cancelled copy glides back to its row before it goes.
       if (ghost && d.grab != null && d.row.isConnected && !still()) {
-        const back = ghost.animate([{ transform: "none" }, { transform: `translateY(${d.row.getBoundingClientRect().top - dropped}px)` }], { duration: 160, easing: "ease-out" });
+        const back = ghost.animate([{ transform: "none" }, { transform: `translateY(${d.row.getBoundingClientRect().top - dropped}px)` }], { duration: MOTION.menu, easing: MOTION.easeMove });
         back.onfinish = back.oncancel = () => ghost.remove();
       } else ghost?.remove();
       if (d.active) announce("Reordering cancelled.");
