@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.24.39 — 2026-12-30
 
 ### Changed
 - **F0.24-39** When Pencils runs as a plugin in Obsidian, a card opens as its note. In the browser and the desktop app, a card opens as before.
