@@ -250,3 +250,18 @@ test("a link in a card does not put another page in the tab", async () => {
   await page.evaluate(() => window.app.workspace.activeLeaf.view.send({ changed: 7 }));
   expect(await inTab().locator("body").evaluate(() => new Promise((ok) => { new EventSource("/api/events").onmessage = ({ data }) => ok(JSON.parse(data).version); setTimeout(() => ok("none"), 2000); }))).toBe(7);
 });
+
+test("an answer goes to the page that asked, also when the tab has a new page", async () => {
+  await openPlace("List");
+  await expect(rows()).toHaveCount(8, { timeout: 8000 });
+  const answers = await page.evaluate(async () => {
+    const { view } = window.app.workspace.activeLeaf, old = new MessageChannel(), seen = { old: [], now: [] };
+    old.port2.onmessage = ({ data }) => seen.old.push(data.id);
+    const { send } = view; view.send = (message) => { seen.now.push(message.id); send.call(view, message); };
+    await view.receive({ id: 1, url: "/api/projects" }, old.port1);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    delete view.send;
+    return seen;
+  });
+  expect(answers).toEqual({ old: [1], now: [] });
+});

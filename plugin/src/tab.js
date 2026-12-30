@@ -90,7 +90,7 @@ export class TabView extends ItemView {
     const frame = this.frame = this.contentEl.createEl("iframe", { attr: { sandbox: SANDBOX, "data-page": "pencils" } });
     frame.addEventListener("load", () => {
       const { port1, port2 } = new MessageChannel();
-      port1.onmessage = ({ data }) => this.receive(data);
+      port1.onmessage = ({ data }) => this.receive(data, port1);
       frame.contentWindow.postMessage({ pencilsPort: true }, "*", [port2]);
       this.port = port1;
       this.send({ look: look(), saved: this.saved() }); // a frame loads again when Obsidian moves its tab, and the text of the frame is old then
@@ -111,7 +111,7 @@ export class TabView extends ItemView {
     this.app.saveLocalStorage(STORED, saved);
   }
   send(message) { if (this.port) this.port.postMessage(message); else this.early?.push(message); }
-  async receive({ id, card, scroll, key, focus, copy, keep, ...request }) {
+  async receive({ id, card, scroll, key, focus, copy, keep, ...request }, port) {
     const { workspace, keymap, mobileNavbar } = this.app; // the last two are not in the published API
     if (card) return this.pencils.openCard(this.place.project, card, this.leaf);
     if (focus) return workspace.setActiveLeaf(this.leaf);
@@ -125,7 +125,7 @@ export class TabView extends ItemView {
       this.scroller.scrollTop = scroll;
       return mobileNavbar?.onScroll(this.scroller); // follows the setting "auto full screen"
     }
-    this.send({ id, ...(await this.pencils.store().then((store) => dispatch(store, request), ({ message }) => ({ status: 503, type: "application/json", body: JSON.stringify({ error: message }) }))) });
+    port.postMessage({ id, ...(await this.pencils.store().then((store) => dispatch(store, request), ({ message }) => ({ status: 503, type: "application/json", body: JSON.stringify({ error: message }) }))) });
   }
   // On a phone the tab has the full screen, and Obsidian's bars are above it. They do not change the insets when they go,
   // so that nothing moves during a scroll.

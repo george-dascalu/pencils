@@ -25,7 +25,7 @@ export function cardHead(project, task, open) {
   add("due", task.due && `Due ${formatShortDay(task.due)}`);
   add("tags", task.tags?.map((tag) => `#${tag}`).join(" "));
   const parent = project.tasks.find(({ id }) => id === task.parent);
-  if (parent && fieldOn(config, "parent")) row.createEl("a", { text: `↑ ${parent.title}`, attr: { "data-field": "parent" } }).addEventListener("click", () => open(parent.id));
+  if (parent && fieldOn(config, "parent")) row.createEl("a", { text: `↑ ${parent.title}`, attr: { "data-field": "parent", "data-id": parent.id } }).addEventListener("click", () => open(parent.id));
   return head;
 }
 
@@ -36,7 +36,7 @@ export function cardFoot(project, task, open) {
   const done = all.filter(({ status }) => config.done.includes(status)).length;
   foot.createDiv({ cls: "tree-item-self", text: `Subtasks ${done} of ${all.length}` });
   for (const one of all) {
-    const line = foot.createDiv("tree-item-self is-clickable");
+    const line = foot.createDiv({ cls: "tree-item-self is-clickable", attr: { "data-id": one.id } }); // card-view.js compares the HTML: two cards can have subtasks with the same titles
     setIcon(line.createDiv("tree-item-icon"), config.done.includes(one.status) ? "circle-check" : "circle");
     line.createDiv({ cls: "tree-item-inner", text: one.title });
     line.addEventListener("click", () => open(one.id));

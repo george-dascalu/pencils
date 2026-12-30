@@ -9,7 +9,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAEElEQVR
 const files = async () => Object.fromEntries(await Promise.all((await fs.readdir(path.join(vault, "Pencils"), { recursive: true, withFileTypes: true })).filter((one) => one.isFile()).map((one) => path.join(one.parentPath, one.name)).sort().map(async (file) => [path.relative(vault, file), `${(await fs.stat(file)).mtimeMs}`])));
 useObsidian(async (vault) => {
   const store = new Store(path.join(vault, "Pencils")), project = (await store.list()).projects[0], { tasks, boards } = await store.snapshot(project.id);
-  const parent = tasks[0], board = boards[0];
+  const parent = tasks.find((one) => !one.parent && !tasks.some(({ parent }) => parent === one.id)), board = boards[0]; // the order of cards from the same moment differs
   await store.mutate(async () => {
     const child = await store.createTask(project.id, { title: "A small part", parent: parent.id });
     const { path: file } = await store.attach(project.id, { name: "dot.png", data: png.toString("base64") });
@@ -34,7 +34,7 @@ test("a card note has its fields above the text and its subtasks below it, and n
   const note = page.locator(`${active} .pencils-card, .pencils-card`).first(), head = note.locator(".cm-sizer > .pencils-head"), foot = note.locator(".cm-sizer > .pencils-foot");
   await expect(head.locator("h1")).toHaveText(made.parent.title);
   await expect(head).toContainText(made.parent.key);
-  await expect(foot).toContainText("Subtasks 0 of");
+  await expect(foot).toContainText("Subtasks 0 of 1");
   await expect(note.locator(".cm-sizer > .metadata-container")).toBeHidden();
   await shot(page, "card-note");
   const boxes = await page.evaluate(() => ["head", "foot"].map((name) => document.querySelector(`.cm-sizer > .pencils-${name}`).getBoundingClientRect().top).concat(document.querySelector(".pencils-card .cm-content").getBoundingClientRect().top));
@@ -65,6 +65,25 @@ test("a change of the file shows in the fields, and the plugin leaves nothing in
   await page.evaluate(() => window.app.plugins.disablePlugin("pencils"));
   await expect(page.locator(".pencils-head, .pencils-foot, .pencils-card")).toHaveCount(0);
   expect(lines.filter((line) => /^uncaught/i.test(line))).toEqual([]);
+});
+test("two cards that look the same keep their own subtasks, and a deleted subtask goes away", async () => {
+  const store = new Store(path.join(vault, "Pencils")), { id } = (await store.list()).projects[0], twins = [];
+  for (const title of ["North bed", "South bed"]) {
+    const card = await store.createTask(id, { title });
+    twins.push({ card, part: await store.createTask(id, { title: "Dig", parent: card.id }), other: await store.createTask(id, { title: "Plant", parent: card.id }) });
+  }
+  store.close();
+  const show = async ({ file, title }) => { await page.evaluate((name) => window.app.workspace.openLinkText(name, "", false), `Pencils/${file}`); await expect(page.locator(".pencils-card .cm-sizer > .pencils-head h1")).toHaveText(title); };
+  const foot = page.locator(".pencils-card .cm-sizer > .pencils-foot"), opened = () => page.evaluate(() => window.app.workspace.getActiveFile().path);
+  await show(twins[0].card);
+  await expect(foot).toContainText("Subtasks 0 of 2");
+  await show(twins[1].card); // in the same tab: the subtasks look the same, and they are other cards
+  await foot.getByText("Dig").click();
+  await expect.poll(opened).toBe(`Pencils/${twins[1].part.file}`);
+  await show(twins[1].card);
+  await fs.rm(path.join(vault, "Pencils", twins[1].other.file));
+  await expect(foot).toContainText("Subtasks 0 of 1");
+  await expect(foot.getByText("Plant")).toHaveCount(0);
 });
 test("the second start reads no card again", async () => {
   await openPlace("List");

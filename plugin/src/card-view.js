@@ -51,5 +51,5 @@ export function cardView(plugin, pencils) {
   });
   workspace.onLayoutReady(dress);
   for (const name of ["file-open", "layout-change"]) plugin.registerEvent(workspace.on(name, dress));
-  plugin.registerEvent(metadataCache.on("changed", dress));
+  for (const name of ["changed", "deleted"]) plugin.registerEvent(metadataCache.on(name, dress));
 }
