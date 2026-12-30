@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.24.20 — 2026-12-30
 
 ### Added
 - **F0.24-17** **Find a setting** is a field above the sections of Settings. Type a word, and the page shows each setting with that word in its name, its help or its choices, from all four groups.
