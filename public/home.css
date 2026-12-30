@@ -128,7 +128,7 @@
 /* In the narrowest panels the status has a line of its own too. */
 @container home-panel (max-width: 260px) {
   .home-task { grid-template-columns: 16px minmax(0, 1fr) auto; }
-  .home-task > .home-task-key { min-width: 0; }
+  .home-task > .home-task-key { grid-area: 2 / 2 / auto / -1; min-width: 0; margin-inline-end: 24px; }
   .home-task > .home-task-priority { grid-area: 2 / 3; justify-self: end; }
   .home-task > .home-task-status { grid-area: 3 / 2; }
   .home-task > .home-task-due { grid-area: 3 / 3; }
