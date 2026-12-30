@@ -42,3 +42,19 @@ test("on an iPad a card opens beside the List, and the last row is above the hom
   await shot(page, "ipad-card");
   noFaults();
 });
+
+test("a page that loads while the bars of Obsidian are away gets the same insets", async () => {
+  await phone();
+  await page.evaluate(() => window.app.vault.setConfig("autoFullScreen", true));
+  await openPlace("List");
+  await rows().first().waitFor({ timeout: 8000 });
+  const inset = () => inTab().locator(":root").evaluate((root) => root.style.getPropertyValue("--inset-top")), before = await inset();
+  expect(before).not.toBe("");
+  await inTab().locator("#view-content").evaluate((one) => { one.scrollTop = 120; });
+  await expect(page.locator("body")).toHaveClass(/is-hidden-nav/);
+  await inTab().locator(":root").evaluate((root) => { root.dataset.old = ""; });
+  await page.evaluate(() => window.app.workspace.activeLeaf.view.draw());
+  await expect(inTab().locator(":root:not([data-old])")).toBeAttached();
+  await rows().first().waitFor({ timeout: 8000 });
+  expect(await inset()).toBe(before);
+});

@@ -46,6 +46,7 @@ export class TabView extends ItemView {
     if (project && JSON.stringify([project, view, board]) !== JSON.stringify([this.place.project, this.place.view, this.place.board])) {
       this.place = { project, projectTitle, view, board, title };
       this.draw();
+      this.pencils.check();
       result.history = true;
     }
     await super.setState({}, result);
@@ -66,7 +67,7 @@ export class TabView extends ItemView {
   }
   clear() {
     this.watch?.disconnect();
-    this.frame = this.port = null;
+    this.frame = this.port = this.next = null;
     this.contentEl.empty();
   }
   // After a change of the files: a new name shows, and the page does not put another board in the place of one that is gone.
@@ -114,8 +115,10 @@ export class TabView extends ItemView {
   // The page went to another place by itself, for example from a number on Overview to its cards. The tab follows it.
   async went(hash) {
     const [, project, view, board] = hash.split("/"), to = { project, view, board };
+    this.next = hash;
     if (samePlace(to, this.place)) return;
     const place = (await this.pencils.projects()).flatMap(({ places }) => places).find((one) => samePlace(one, to));
+    if (this.next !== hash) return; // the page or the tab went on
     if (!place) return this.draw(); // a page that Obsidian does not have, as the settings
     this.place = place;
     this.tools.toggle(FILTERED.includes(view));
@@ -141,6 +144,7 @@ export class TabView extends ItemView {
     }
     const answer = await this.pencils.store().then((store) => dispatch(store, request), ({ message }) => ({ status: 503, type: "application/json", body: JSON.stringify({ error: message }) }));
     port.postMessage({ id, ...answer });
+    this.pencils.save();
     // The page shows a change before the answer. A new page shows the file again.
     if (answer.status !== 403 || !person || port !== this.port) return;
     new Notice(JSON.parse(answer.body).error);
@@ -151,10 +155,13 @@ export class TabView extends ItemView {
   // On a phone the tab has the full screen, and Obsidian's bars are above it. They do not change the insets when they go,
   // so that nothing moves during a scroll.
   sendInsets() {
-    if (document.body.hasClass("is-hidden-nav")) return;
+    if (!this.insets || !document.body.hasClass("is-hidden-nav")) this.insets = this.measure();
+    this.send({ insets: this.insets });
+  }
+  measure() {
     const style = getComputedStyle(this.contentEl), size = (name) => style.getPropertyValue(name).trim() || "0px";
-    if (Platform.isPhone) return this.send({ insets: { top: size("--view-top-spacing"), bottom: size("--view-bottom-spacing") } });
+    if (Platform.isPhone) return { top: size("--view-top-spacing"), bottom: size("--view-bottom-spacing") };
     const under = window.innerHeight - this.frame.getBoundingClientRect().bottom;
-    this.send({ insets: { top: "0px", bottom: `max(0px, ${size("--safe-area-inset-bottom")} - ${under}px)` } });
+    return { top: "0px", bottom: `max(0px, ${size("--safe-area-inset-bottom")} - ${under}px)` };
   }
 }

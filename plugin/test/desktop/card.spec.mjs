@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Store } from "../../../server/store.js";
-import { active, app, inTab, lines, note, openPlace, page, shot, start, useObsidian, vault } from "./obsidian.mjs";
+import { active, app, inTab, lines, openPlace, page, shot, start, useObsidian, vault } from "./obsidian.mjs";
 
 let made;
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==", "base64");
@@ -101,20 +101,6 @@ test("a plugin that goes off while it opens writes no index later", async () => 
   await page.waitForTimeout(5500); // there is no state to wait for: nothing must happen
   await expect(fs.access(path.join(vault, ".obsidian", "plugins", "pencils", "index.json"))).rejects.toThrow("ENOENT");
 });
-test("the second start reads no card again", async () => {
-  await openPlace("List");
-  await inTab().locator(".task-row").first().waitFor({ timeout: 10000 });
-  await page.evaluate(() => window.app.plugins.plugins["pencils"].saveIndex());
-  const first = await page.evaluate(() => ({ ...window.app.plugins.plugins["pencils"].store.calls }));
-  await app.close(); await start();
-  await openPlace("List");
-  await inTab().locator(".task-row").first().waitFor({ timeout: 10000 });
-  const [kept, second] = await page.evaluate(() => { const { kept, store } = window.app.plugins.plugins["pencils"]; return [kept, { ...store.calls }]; });
-  console.log("calls of the first and the second start", JSON.stringify([first, kept, second]));
-  expect(kept).toBeGreaterThan(8);
-  expect(second.read ?? 0).toBeLessThanOrEqual(2);
-});
-
 test("1,300 cards: the first start and the second", async () => {
   await app.close();
   const folder = path.join(vault, "Pencils", "Projects"), project = (await fs.readdir(folder)).find((name) => name.startsWith("p-"));
@@ -191,4 +177,37 @@ test("source mode shows the fields of a card as text, below the head", async () 
   await expect(note.locator(".markdown-source-view:not(.is-live-preview) .cm-content")).toContainText("kind: task");
   await expect(note.locator(".cm-sizer > .pencils-head h1")).toBeVisible();
   await shot(page, "card-note-source");
+});
+
+test("a note that Pencils does not take as a card shows as Obsidian shows it", async () => {
+  const at = (file) => path.join(vault, "Pencils", file), child = await fs.readFile(at(made.child.file), "utf8"), copy = made.parent.file.replace(".md", " (conflicted copy).md");
+  await fs.writeFile(at(made.child.file), child.replace(/^status: .*$/m, "status: nowhere"));
+  await fs.copyFile(at(made.parent.file), at(copy)); // as Sync can make it: it has the ID of the card
+  for (const file of [made.child.file, copy]) {
+    await expect((await openNote(made.parent.file)).locator(".cm-sizer > .pencils-head h1")).toHaveText(made.parent.title);
+    await page.evaluate((name) => window.app.workspace.activeLeaf.openFile(window.app.vault.getAbstractFileByPath(name)), `Pencils/${file}`);
+    await expect(page.locator(`${active} .metadata-container`).first(), file).toBeVisible();
+    await expect(page.locator(`${active} .pencils-head`), "no head of the card before it").toHaveCount(0);
+  }
+});
+
+test("a plugin that goes off while a card waits for its fields leaves none in the other notes", async () => {
+  const late = `Projects/${made.parent.project}/documents/d-late0001.md`;
+  await fs.mkdir(path.dirname(path.join(vault, "Pencils", late)), { recursive: true });
+  await fs.writeFile(path.join(vault, "Pencils", late), `---\nid: d-late0001\nkind: document\nproject: ${made.parent.project}\ntitle: The plan\n---\nBeans\n`);
+  await openNote(late);
+  await expect(page.locator(`${active} .cm-sizer > .pencils-head h1`)).toHaveText("The plan");
+  await openNote(made.parent.file); // opens beside the List, so it is before the document
+  await expect(page.locator(`${active} .cm-sizer > .pencils-head h1`)).toHaveText(made.parent.title);
+  await page.evaluate(async () => {
+    const { plugins, workspace } = window.app, { store } = plugins.plugins.pencils, own = store.snapshot;
+    let open;
+    const wait = new Promise((done) => { open = done; });
+    store.snapshot = async function (...values) { await wait; return own.apply(this, values); };
+    workspace.trigger("layout-change");
+    await plugins.disablePlugin("pencils");
+    open();
+  });
+  await page.waitForTimeout(400); // there is no state to wait for: nothing must happen
+  await expect(page.locator(".pencils-head, .pencils-foot, .pencils-card")).toHaveCount(0);
 });

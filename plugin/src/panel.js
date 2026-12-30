@@ -13,9 +13,12 @@ export class ProjectsView extends ItemView {
     this.registerEvent(this.app.workspace.on("active-leaf-change", () => this.mark()));
     this.registerEvent(this.app.workspace.on("layout-change", () => this.mark()));
     if (!this.pencils.started()) return this.pencils.askStart(this.contentEl);
-    this.draw(await this.pencils.projects());
+    await this.pencils.refresh();
   }
   draw(projects) {
+    const now = JSON.stringify(projects);
+    if (now === this.drawn) return; // a row stays in its place while a person presses it
+    this.drawn = now;
     const { scrollTop } = this.contentEl;
     this.contentEl.empty();
     this.items = [];

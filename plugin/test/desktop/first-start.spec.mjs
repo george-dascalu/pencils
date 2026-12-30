@@ -21,10 +21,10 @@ test.describe("a new device", () => {
     await expect(page.locator("iframe[data-page]")).toHaveCount(0);
     const file = (await fs.readdir(path.join(vault, "Pencils"), { recursive: true })).find((name) => /tasks\/.*\.md$/.test(name));
     await page.evaluate((name) => window.app.workspace.getLeaf("tab").openFile(window.app.vault.getAbstractFileByPath(name)), `Pencils/${file}`);
-    await expect(page.locator(`${active} .pencils-card`)).toBeVisible();
+    await expect(page.locator(`${active} .metadata-container`).first(), "a card is still a note of Obsidian").toBeVisible();
     await page.waitForTimeout(500); // there is no state to wait for: nothing must happen
     expect(await opened(), "the store is not open").toBe(false);
-    await expect(page.locator(".pencils-head")).toHaveCount(0);
+    await expect(page.locator(".pencils-head, .pencils-card")).toHaveCount(0);
     await shot(page, "first-start");
     await panel().getByRole("button", { name: "Start" }).click();
     await expect(panel().getByText("List", { exact: true })).toBeVisible();

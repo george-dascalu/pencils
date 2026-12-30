@@ -16,7 +16,7 @@ const WAIT = 'Wait until Obsidian Sync shows "Fully synced". Then start Pencils 
 
 export function native(plugin) {
   const { app } = plugin, { workspace, vault } = app;
-  let ready, index, go, last = 0;
+  let ready, index, go, last = 0, on = true;
   // The store does not open before the person starts Pencils here: until Sync is done, the folder is not whole.
   const started = new Promise((done) => { go = done; });
   if (app.loadLocalStorage(STARTED)) go();
@@ -31,6 +31,7 @@ export function native(plugin) {
         app.saveLocalStorage(STARTED, true);
         go();
         refresh();
+        workspace.trigger("layout-change"); // the fields of an open card
       });
     },
     store: () => started.then(() => ready ||= (async () => {
@@ -40,20 +41,19 @@ export function native(plugin) {
         plugin.store = store;
         plugin.last = null;
         index = file;
-        store.boards = file.boards;
         store.openedAt = at;
-        save();
       }
       return store;
     })().catch((error) => { ready = null; throw error; })),
     changeFolder() {
       ready = index = null;
+      last++; // an answer of the old folder comes too late
       each(TAB, (view) => view.clear()); // a tab of the old folder does not keep its page
       refresh();
       workspace.trigger("layout-change"); // the fields of an open card
     },
     async projects() {
-      const store = await this.store(), all = await places(store, vault, store.boards || new Map());
+      const store = await this.store(), all = await places(store, vault);
       if (store === plugin.store && !plugin.last) {
         const cards = (vault.getAbstractFileByPath(`${this.folder}/Projects`)?.children || []).flatMap((one) => one.children?.find(({ name }) => name === "tasks")?.children || []);
         plugin.last = { ms: Math.round(performance.now() - store.openedAt), cards: cards.length, kept: plugin.kept, calls: { ...store.calls } };
@@ -92,17 +92,15 @@ export function native(plugin) {
     plugin.settings = { ...DEFAULTS, ...(await plugin.loadData()) };
     if (folder !== pencils.folder) pencils.changeFolder();
   };
-  let on = true;
-  const save = debounce(() => { if (on) index?.save(); }, 5000, true);
+  const save = pencils.save = debounce(() => { if (on) index?.save(); }, 5000, true); // after each answer of the store
   plugin.saveIndex = () => index?.save();
-  plugin.register(() => { on = false; }); // the folder of the plugin can be gone then. A lost index costs only time
-  for (const name of ["create", "modify", "delete", "rename"]) plugin.registerEvent(vault.on(name, save));
+  plugin.register(() => { on = false; last++; }); // the folder of the plugin can be gone then. A lost index costs only time
 
   // A change from Obsidian's editor, from Sync or from a tab: the store reads the files again, and each tab asks for them.
   const files = new Set(), watched = (path) => ["Projects", "Organisations"].some((name) => path?.startsWith(`${pencils.folder}/${name}/`)); // as the watcher of the server
   const refresh = async () => {
-    if (!pencils.started()) return void files.clear(); // the start reads all
-    const store = await pencils.store(), turn = ++last;
+    if (!on || !pencils.started()) return void files.clear(); // the start reads all
+    const turn = ++last, store = await pencils.store();
     for (const file of files) store.changed(`/${file}`);
     files.clear();
     const projects = await pencils.projects();
@@ -111,6 +109,8 @@ export function native(plugin) {
     each(PANEL, (view) => view.draw(projects));
   };
   const tell = debounce(refresh, 100);
+  pencils.refresh = refresh;
+  pencils.check = () => workspace.onLayoutReady(tell); // a tab from the last start: its files can be others now
   plugin.app.workspace.onLayoutReady(() => {
     for (const name of ["create", "modify", "delete", "rename"]) plugin.registerEvent(vault.on(name, (file, old) => {
       for (const path of [file.path, old]) if (watched(path) && !path.endsWith(".tmp")) { files.add(path); tell(); }

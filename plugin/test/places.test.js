@@ -10,7 +10,7 @@ const board = (title, size = 0) => JSON.stringify({ nodes: Array.from({ length: 
 const start = async (memory) => {
   const store = makeStore({ adapter: memory.adapter, vault: memory.vault }, "Pencils"), index = indexFile(store, memory.adapter, INDEX);
   await index.load();
-  const projects = await places(store, memory.vault, index.boards);
+  const projects = await places(store, memory.vault);
   await index.save();
   return { store, projects, reads: store.calls.read || 0 };
 };
@@ -56,6 +56,6 @@ test("a personal space has documents only, and a folder without projects gives n
   assert.deepEqual(titles((await start(memory)).projects[0]), ["Note"]);
   const empty = memoryVault({ "Notes/a.md": "x" }), before = [...empty.files.keys()];
   const store = makeStore({ adapter: empty.adapter, vault: empty.vault }, "Pencils");
-  assert.deepEqual(await places(store, empty.vault, new Map()), []);
+  assert.deepEqual(await places(store, empty.vault), []);
   assert.deepEqual([...empty.files.keys()], before);
 });
