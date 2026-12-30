@@ -10,6 +10,11 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ### Changed
 - **F0.24-6** Home asks less of the server in a workspace with large boards: for Home, the server no longer copies the content of each board. It still reads each board file to report one that cannot load. Home shows the same cards, counts and warnings.
 
+## 0.24.4 — 2026-12-30
+
+### Fixed
+- **F0.24-4** Four colours now follow the chosen theme. Before, they were fixed colours of the Pencils theme in every theme. In light themes: a button under the pointer, and today's cell in the month. In dark themes: the place where a card lands while you drag it in the month or in the week's all-day row. In cards and on boards: an unresolved link has the colour of the text around it, so it is readable on a sticky note too.
+
 ## 0.24.3 — 2026-12-29
 
 ### Changed
