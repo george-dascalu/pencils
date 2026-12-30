@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { saveIssue, saveState } from '../public/save-state.js';
+import { copyBanner, copyLabel, saveIssue, saveState } from '../public/save-state.js';
 
 test('save warnings distinguish storage, conflict, offline, validation and retryable failures', () => {
   assert.equal(saveIssue([]), null);
@@ -26,4 +26,51 @@ test('idle saves stay quiet while pending work and failures remain visible', () 
   assert.equal(saveState([]), '');
   assert.equal(saveState([{ running: true }]), 'Saving…');
   assert.match(saveState([{ error: 'Disk full' }]), /Disk full/);
+});
+
+test('a page shown from its offline copy says when the copy was made', () => {
+  const now = new Date(2026, 9, 14, 18, 0);
+  assert.match(copyLabel(new Date(2026, 9, 14, 14, 5).toISOString(), now), /^Offline copy from (14:05|02:05 PM)$/);
+  assert.match(copyLabel(new Date(2026, 9, 13, 14, 5).toISOString(), now), /^Offline copy from .*13.*(14:05|02:05 PM)$/);
+  assert.match(saveIssue([], { online: false, copy: new Date().toISOString() }).title, /^Offline copy from /);
+  assert.equal(saveIssue([], { online: false }).title, 'Server unavailable');
+});
+
+test('on an offline copy whose server answers again, a refused edit names its reason before the copy', () => {
+  const copy = new Date().toISOString();
+  assert.equal(saveIssue([{ error: 'Card not found.', blocked: true }], { online: true, copy }).title, 'Changes could not be saved');
+  assert.match(saveIssue([{ error: 'Cannot reach the local server.' }], { online: false, copy }).title, /^Offline copy from /);
+  assert.match(saveIssue([], { online: true, copy }).title, /^Offline copy from /);
+});
+
+test('on an offline copy whose server answers again, the page says so, and what to do when something holds the copy back', () => {
+  const copy = new Date().toISOString(), held = saveIssue([], { online: true, copy, held: true }), loading = saveIssue([], { online: true, copy }), away = saveIssue([], { online: false, copy });
+  assert.match(held.cause, /answers again/);
+  assert.match(held.action, /^Finish or close what is open here/);
+  assert.match(held.action, /sign in/);
+  // Nothing is open: the page still loads, or the server fails for a part.
+  assert.match(loading.cause, /answers again/);
+  assert.doesNotMatch(loading.action, /Finish or close/);
+  assert.match(loading.action, /reload the page/);
+  assert.match(away.cause, /could not be reached/);
+  assert.match(copyBanner(copy, true, true), /^Offline copy from .*\. The server answers again\. Finish or close what is open here/);
+  assert.match(copyBanner(copy, true, false), /^Offline copy from .*\. The server answers again\. The page loads the current data\.$/);
+  assert.match(copyBanner(copy, false, true), /^Offline copy from .*\. Reconnect to save changes\.$/);
+});
+test('a save that waits for a sign-in says that the session ended, and how the sign-in page comes', () => {
+  const issue = saveIssue([{ error: 'Please sign in to continue.', blocked: true, signIn: true }], { online: true });
+  assert.equal(issue.title, 'Changes could not be saved');
+  assert.match(issue.cause, /session ended/);
+  assert.match(issue.action, /sign-in page/);
+  assert.match(issue.action, /reload/i);
+  assert.doesNotMatch(issue.action, /Correct the issue/);
+});
+test('a page whose session ended and that waits for open text says so', () => {
+  const issue = saveIssue([], { online: true, ended: true });
+  assert.equal(issue.title, 'Your session ended');
+  assert.match(issue.action, /^Finish or close what is open here/);
+  assert.match(issue.action, /reload the page/);
+  // An edit that waits for the sign-in has the same advice under its own title.
+  assert.equal(saveIssue([{ error: 'Please sign in to continue.', blocked: true, signIn: true }], { online: true, ended: true }).title, 'Changes could not be saved');
+  assert.equal(saveIssue([], { online: true }), null);
 });

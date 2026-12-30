@@ -50,15 +50,16 @@ export function installBottomBar({ api, esc, icon, toast, viewLabel, bookmarks, 
     if (focus) (document.querySelector(`.bar-editor ${focus}:not(:disabled)`) || document.querySelector(".bar-editor select:not(:disabled)"))?.focus({ preventScroll: true });
   }
   // The saved bar; the latest request wins, and a failed one is tried again next time.
-  function load(again = false) {
+  function load(again = false, options) {
     if (again) loaded = null;
     const request = ++loads;
-    loaded ||= api("/bar").then((data) => {
-      if (request !== loads) return;
+    loaded ||= api("/bar", options).then((data) => {
+      if (request !== loads) return false;
       items = data.items;
       ready = true;
       paint();
-    }).catch(() => { loaded = null; });
+      return true;
+    }).catch(() => { loaded = null; return false; });
     return loaded;
   }
   // Changes show at once and save in order; a refused one reloads the saved bar.
@@ -154,5 +155,5 @@ export function installBottomBar({ api, esc, icon, toast, viewLabel, bookmarks, 
       closeTray(true);
     }
   });
-  return { html, editorHTML, mountEditor, count: () => shown().length, load: () => load(true) };
+  return { html, editorHTML, mountEditor, count: () => shown().length, load: (options) => load(true, options) };
 }

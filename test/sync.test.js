@@ -481,6 +481,26 @@ test("a grid's edit while a rename waits stops when the server refuses the read 
   status=404;queue.retry();await queue.entries.get(url).promise;queue.retry();await queue.entries.get(url).promise;
   assert.deepEqual([reads,queue.entries.get(url).blocked,queue.entries.get(url).error],[2,true,'Refused']);
 });
+test("a grid's edit while a rename waits, whose read of the file finds an ended session, is joined after the sign-in",async t=>{
+  const {queue}=setup(t),remote={now:{...tableRecord,table:sheet([0,0,'Theirs']),revision:'theirs'}};keepsWorkbook(queue,remote);queue.namespace='me';
+  const {record,online}=await renameWaits(queue,remote);let calls=0;
+  queue.api=async()=>{calls++;throw Object.assign(Error('Please sign in to continue.'),{status:401});};
+  await queue.enqueue(url,...tableEdit(record,sheet([1,1,'Mine']),sheet()));queue.retry();
+  assert.deepEqual([calls,queue.entries.get(url).blocked,queue.entries.get(url).signIn],[1,true,true]);
+  // The page starts again after the sign-in: the stored edit still knows what the grid showed.
+  queue.entries.clear();queue.api=online;queue.load('me');await Promise.all([...queue.entries.values()].map(entry=>entry.promise));
+  assert.deepEqual([cellValues(remote.now.table),remote.now.title,queue.entries.size],[['0.0=Theirs','1.1=Mine'],'Renamed',0]);
+});
+test("an edit of old text that is stored when the page closes goes to review at the next start",async t=>{
+  // The page's record has the other writer's text (a merged save), and the editor still shows 'Original'.
+  const {queue,saved}=setup(t),remote={now:{...base,body:'Their text',revision:'theirs'}},requests=refuseOld(queue,remote);queue.namespace='me';
+  void queue.enqueue(url,remote.now,{body:'Original and more'},{delay:250,shown:{body:'Original'}});
+  // The page goes before the delay ends (`pagehide` in project-documents.js): only this browser's storage has the edit.
+  clearTimeout(queue.deferred.get(url).timer);queue.deferred.clear();queue.entries.clear();
+  queue.load('me');await queue.entries.get(url).promise;
+  assert.deepEqual(queue.entries.get(url).conflict?.conflicts,[{path:'body',base:'Original',local:'Original and more',remote:'Their text'}]);
+  assert.deepEqual([requests.length,saved.length,remote.now.body],[0,0,'Their text']);
+});
 test("a delayed save is sent at its time after the queue reads its drafts again",async t=>{
   // A new sign-in reads the stored drafts again, and the queue then holds new objects.
   const {queue,requests}=setup(t),pending=queue.enqueue(url,base,{body:'Draft'},{delay:5});
@@ -514,3 +534,46 @@ test("a grid's edit of a record with no workbook, while a rename is in flight, i
   assert.deepEqual([cellValues(remote.now.table),remote.now.title,queue.entries.size],[['0.0=Theirs','1.1=Mine'],'Renamed',0]);
 });
 
+test('an ended session holds the edit without retries, and the next start sends it',async t=>{
+  const {queue,saved,intervals}=setup(t);queue.namespace='me';let calls=0;
+  queue.api=async()=>{calls++;const error=Error('Please sign in to continue.');error.status=401;throw error;};
+  await queue.enqueue(url,base,{body:'Kept'});intervals[0].fn();
+  assert.equal(calls,1);assert.equal(queue.entries.get(url).blocked,true);
+  // The page starts again after the sign-in.
+  queue.entries.clear();queue.api=async(_url,request)=>({...request.body,revision:'next'});
+  queue.load('me');await Promise.all([...queue.entries.values()].map(entry=>entry.promise));
+  assert.equal(queue.entries.size,0);assert.equal(saved.at(-1).record.body,'Kept');
+});
+test('an edit that the server refused for another reason stays held at the next start',async t=>{
+  const {queue}=setup(t);queue.namespace='me';let calls=0;
+  queue.api=async()=>{calls++;const error=Error('Please sign in to continue.');error.status=401;throw error;};
+  await queue.enqueue(url,base,{body:'First'});
+  queue.api=async()=>{calls++;const error=Error('Gone');error.status=404;throw error;};
+  await queue.enqueue(url,base,{body:'Second'});
+  queue.entries.clear();queue.load('me');await Promise.all([...queue.entries.values()].map(entry=>entry.promise));
+  assert.equal(calls,2);assert.equal(queue.entries.get(url).blocked,true);
+});
+test('a stored board edit whose board the server refuses is held, as a refused save is',async t=>{
+  const {queue,storage}=setup(t),u='/api/projects/p/boards/b',old={id:'b',revision:'base',nodes:[],edges:[]},local={...old,title:'Draft'};queue.namespace='me';
+  // The edit as a new start reads it from this browser's storage.
+  const packed=()=>{queue.entries.set(u,{url:u,base:old,local,generation:1});queue.persist();const entry=JSON.parse(storage.getItem(queue.key()))[0];queue.entries.set(u,entry);return entry;};
+  const refuse=status=>async()=>{const error=Error('Refused');error.status=status;throw error;};
+  // The board is gone: no retry, so the edit does not hold an offline copy back for ever.
+  let entry=packed();queue.api=refuse(404);await queue.run(entry);
+  assert.equal(entry.blocked,true);assert.equal(JSON.parse(storage.getItem(queue.key()))[0].blocked,true);
+  // The session ended: the start after the sign-in sends it.
+  entry=packed();queue.api=refuse(401);await queue.run(entry);assert.equal(entry.blocked,true);
+  queue.entries.clear();queue.api=async(_url,request)=>request?{...local,revision:'saved'}:old;
+  queue.load('me');await Promise.all([...queue.entries.values()].map(e=>e.promise));
+  assert.equal(queue.entries.size,0);
+});
+test('an edit that waited for a sign-in goes when the person is signed in again without a new start',async t=>{
+  const {queue}=setup(t),u='/api/projects/p/tasks/t',old={id:'t',revision:'base',title:'Old'};queue.namespace='me';
+  queue.api=async()=>{const error=Error('Please sign in to continue.');error.status=401;throw error;};
+  await queue.enqueue(u,old,{title:'New'}).catch(()=>{});
+  const entry=queue.entries.get(u);assert.equal(entry.blocked,true);assert.equal(entry.signIn,true);
+  // Another tab signed in: the cookie is good again.
+  queue.api=async()=>({...old,title:'New',revision:'saved'});
+  queue.signedIn();await entry.promise;
+  assert.equal(queue.entries.size,0);
+});

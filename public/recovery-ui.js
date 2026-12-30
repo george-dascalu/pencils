@@ -91,6 +91,7 @@ export function recoveryUI(ctx) {
           if (!file) return;
           if (file.size > BACKUP_BYTES)
             throw new Error("Upload a ZIP up to 220 MB.");
+          ctx.assertWritable("/backups/upload", { method: "POST" });
           const response = await fetch("/api/backups/upload", {
             method: "POST",
             headers: { "Content-Type": "application/zip" },

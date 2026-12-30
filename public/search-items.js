@@ -19,14 +19,14 @@ export function placed(order, shown) {
 export function installSearchItems({ api, esc, icon, toast, commands, bookmarks, viewLabel, changed }) {
   let saved = { bookmarks: [], commands: [], hidden: [] }, ready = null, saving = Promise.resolve(), edits = 0;
   // The server's copy, unless a change was made here since it was asked for; a failed load keeps ours.
-  const fetchSaved = () => {
+  const fetchSaved = (options) => {
     const at = edits;
-    return api("/search-items").then((data) => { if (at === edits) saved = data; }).catch(() => {});
+    return api("/search-items", options).then((data) => { if (at !== edits) return false; saved = data; return true; }).catch(() => false);
   };
   // The latest, after any changes on their way. Search waits only for the first: later ones apply
   // from the next time it draws its lists.
-  const load = () => {
-    const next = saving.then(fetchSaved);
+  const load = (options) => {
+    const next = saving.then(() => fetchSaved(options));
     ready ||= next;
     return next;
   };
@@ -141,7 +141,7 @@ export function installSearchItems({ api, esc, icon, toast, commands, bookmarks,
   }
   const settingsHTML = () => `<fieldset class="appearance-group"><legend>Search</legend><p class="field-hint">Items you removed from Search. Drag Bookmarks and Commands in Search to change their order.</p><div class="search-removed">${removedHTML()}</div></fieldset>`;
   async function mountSettings() {
-    [choices] = await Promise.all([bookmarks.list().catch(() => []), saving.then(load)]);
+    [choices] = await Promise.all([bookmarks.list().catch(() => []), saving.then(() => load())]);
     paintRemoved();
   }
   return { load, loaded: () => ready || load(), shown, row, list, settingsHTML, mountSettings };

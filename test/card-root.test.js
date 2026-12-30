@@ -34,6 +34,7 @@ test("the checks see a root without data-card and a lookup by the views' attribu
   assert.equal(count('<div data-drag-task="${esc(t.id)}">', written(VIEW)), 1);
   assert.equal(count('querySelector(`[data-drag-task="${CSS.escape(id)}"]`)', written(VIEW)), 0);
   assert.equal(count('<div data-drag-task="${esc(t.id)}" data-card="${esc(t.id)}">', written("card")), 1);
+  assert.equal(count('`<article class="x" data-card="${esc(t.id)}" ${attributes}>`', written("card")), 1);
   assert.equal(aroundTheHelper("const id = el.dataset.taskOrderRow || el.dataset.dragTask;"), true);
   assert.equal(aroundTheHelper('el.closest("[data-task-order-row], [data-calendar-card]")'), true);
   assert.equal(aroundTheHelper('row.dataset.taskOrderRow === other.dataset.taskOrderRow && row.matches("[data-task-order-row]")'), false);
@@ -42,9 +43,12 @@ test("the checks see a root without data-card and a lookup by the views' attribu
 test("every card root that a view writes carries data-card, and a copy drops both", () => {
   let roots = 0;
   for (const [name, source] of modules) {
-    const own = count(source, written(VIEW));
-    roots += own;
-    assert.equal(count(source, written("card")), own, `${name}: a tag with data-${VIEW.split("|").join(", data-")} also needs data-card="<id>"`);
+    if (name === "card-tile.js") continue; // the function that writes data-card for a tile
+    roots += count(source, written(VIEW));
+    // Line by line, so a root with data-card cannot hide one without it. A tile's root comes from
+    // cardTile (public/card-tile.js), which writes data-card; test/card-tile.test.js lists the rows.
+    source.split("\n").forEach((line, index) =>
+      assert.ok(count(line, written("card")) + count(line, /\bcardTile\(/g) >= count(line, written(VIEW)), `${name}:${index + 1}: a tag with data-${VIEW.split("|").join(", data-")} also needs data-card="<id>" on the same line, from cardTile or by hand`));
     assert.equal(count(source, named("card")), count(source, named(VIEW)), `${name}: a copy that drops the view's attribute also drops "data-card"`);
   }
   assert.ok(roots >= 9, "the views' card roots were found");

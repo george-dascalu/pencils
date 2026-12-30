@@ -4,11 +4,13 @@
 // working on the offline pad after a reload with the server gone. Pending offline edits guard
 // Board, the canvas selector and direct links until they are synced or restored as a copy.
 // Part of the cross-browser release gate (desktop tests run in Firefox and WebKit too).
-import net from "node:net";
 import { test, expect, useApp } from "../fixtures.mjs";
+import { startGateway } from "../helpers/gateway.mjs";
 import { clickControl, openList } from "../helpers/menu-controls.mjs";
 import { makeStroke } from "../../public/pen-model.js";
 
+// Firefox asks for a favicon while the server is away and reports the worker's failed answer.
+test.use({ serviceWorkers: "allow", allowErrors: [/favicon\.ico’\. A ServiceWorker passed/] });
 const app = useApp();
 const gate = { tag: "@gate" };
 
@@ -35,35 +37,6 @@ const toolsMenu = (page) => page.locator('[data-board-menu="tools"] summary');
 const activeTab = (page) => page.locator('.tabs [aria-current="page"]');
 const pendingGuard = (page) => page.locator('[data-drawing-action="sync"]');
 
-// A proxy in front of the server, so the test can take the origin away during the offline
-// phase. (WebKit's setOffline(true) rejects even service-worker responses:
-// microsoft/playwright#42775.)
-async function startGateway() {
-  const upstreamPort = Number(new URL(app.base).port);
-  const connections = new Set();
-  const gateway = net.createServer((socket) => {
-    const upstream = net.connect(upstreamPort, "127.0.0.1");
-    for (const connection of [socket, upstream]) {
-      connections.add(connection);
-      connection.on("close", () => connections.delete(connection));
-      connection.on("error", () => {
-        socket.destroy();
-        upstream.destroy();
-      });
-    }
-    socket.pipe(upstream).pipe(socket);
-  });
-  await new Promise((resolve) => gateway.listen(0, "127.0.0.1", resolve));
-  const port = gateway.address().port;
-  return {
-    base: `http://127.0.0.1:${port}`,
-    async stop() {
-      for (const socket of connections) socket.destroy();
-      if (gateway.listening) await new Promise((resolve) => gateway.close(resolve));
-    },
-    restart: () => new Promise((resolve) => gateway.listen(port, "127.0.0.1", resolve)),
-  };
-}
 async function drawStroke(page, from, to, steps) {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
@@ -129,7 +102,7 @@ test("the board list has every board, legacy drawings included, and Version hist
 
 test("offline drawing survives a reload without the server, and pending edits guard every way back to the board until synced", gate, async ({ page }) => {
   const { project, legacy, linkedTask, sketch, note } = await seedProject();
-  const gateway = await startGateway();
+  const gateway = await startGateway(app.base);
   try {
     await page.goto(`${gateway.base}/#project/${project.id}/board/${sketch.id}`);
     await page.locator("#canvas").waitFor();

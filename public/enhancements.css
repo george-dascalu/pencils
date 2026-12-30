@@ -466,8 +466,9 @@ summary:focus-visible,
   padding: 4px;
   color: var(--ink);
 }
+/* A pale mix of the theme's accent: in the Pencils theme it is the #eff5df that was fixed here. */
 .calendar-day.today {
-  background: #eff5df;
+  background: color-mix(in srgb, var(--accent) 35%, var(--surface));
 }
 .calendar-day.muted {
   background: #f2f3ee;
@@ -547,8 +548,11 @@ summary:focus-visible,
   overflow: auto;
   overscroll-behavior: none;
 }
+/* The colour of the text around it, so it is readable on every fill (a sticky note keeps a pale
+   one in dark themes). A dotted line marks it. Documents colour and underline their own links
+   (project-documents.css). */
 .unresolved-link {
-  color: #6a617a;
+  color: inherit;
   text-decoration: underline dotted;
 }
 .board-content {

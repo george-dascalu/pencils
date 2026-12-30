@@ -4,6 +4,59 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 
 ## Unreleased
 
+### Fixed
+- **F0.24-9** An edit no longer replaces what another window or another person saved in the same card or document. Before, an open card or document kept its old text after a save that brought the other change, and the next key put the old text back without a sign. Now edits of different parts join. An edit of the same part goes to **Recovery & backups**, where you choose.
+  - This is true for card fields and descriptions, for the name and the text of a document, and for a document in the second pane. It is also true for an edit on the offline copy, and for an edit that waits until you sign in again.
+  - In a table, an edit of one cell keeps the cells that another window changed. Only a cell that both changed goes to review.
+  - Text that you type after **Move**, **Properties**, a rename or **Link mentions** does not replace text that came with that save. Text that you type and take back during such a save does not stay in the document.
+  - A rename saves only the name. The Rename panel starts from the saved name.
+  - After **Link mentions**, the second pane shows the links at once.
+  - After a choice in **Recovery & backups**, or after **Discard draft**, an open document shows the saved text at once.
+  - **Discard draft** during a save does not remove a newer edit, and Pencils does not send the discarded draft again.
+
+### Added
+- **F0.24-8** Pencils opens without the server. When you open or reload Pencils and the server does not answer, the page shows the last data that this browser got: a line at the top says **Offline copy from** and the time. The copy is read-only. Edits to a card, a document or a board stay in the browser and go to the server when it answers again; then the page shows the server's data and the line goes away.
+  - A page that already shows the server's data stays as it is when the server is slow or away. It does not change to an older copy.
+  - After a restart of the server, which ends every session, an open page goes to the sign-in page by itself in less than a minute. This is true on every address. An edit that waited goes to the server after you sign in, in that tab or in another tab. A page that started while the server was away, and has nothing to show, starts again by itself when the server answers.
+  - When the server refuses such an edit (for example, the card was deleted), the page still changes to the server's data, and the save warning gives the reason.
+  - When the server answers again, the line says so. If something holds the copy back (an open card, a menu, a field in use or a selected board tool), the line tells you to finish or close it; then the page loads the server's data.
+  - **Sign out** deletes the copies, also without a connection: the sign-in page shows in every tab, and the server ends the session when it answers again. Until you sign in, the page asks the server for nothing else. A tab that waits for unsaved text sends the server nothing more, also from a board, and tells the server of the sign-out if the tab that signed out is closed.
+  - The sign-in page now always comes with a new start of the page, on every address. This is also true when a session ends and when you sign out in another tab. A tab that holds text that is not saved (an open card, a comment, a field in use) waits until you finish or close it, and says so: a message that stays until you dismiss it, and the save warning in the top bar, tell you that the session ended. The message shows above what is open, also above Search or another dialog. Both go away if you sign in again in another tab. The draft of a card stays in the browser.
+  - After you close a card and keep its draft, the browser no longer asks about unsaved changes at the next reload.
+  - A table cell that you edit is saved when the page goes away, also on an iPhone.
+  - The save warning in the top bar shows at once when the server goes away or comes back, also on a board.
+  - A tab with an open document or table loads a new release by itself when nothing is unsent. Before, the text that the page itself put in a field counted as typed text, and the tab waited.
+  - The browser deletes a copy after 7 days, and when the server says that you are signed out or have no access.
+  - This needs a secure address: HTTPS or `localhost`. On an `http://` address of the local network, nothing changes. The desktop app keeps its own reconnect window.
+
+### Fixed
+- **F0.24-7** A hidden tab reloads for a new release at once when nothing is unsent. Before, the visit record that the first draw of a project sends counted as unsent work for a moment. A tab that learned of the new version at that moment showed the line "A new version of Pencils is ready" and reloaded one check later. A write that the browser keeps alive through a reload no longer counts as unsent work.
+
+## 0.24.6 — 2026-12-30
+
+### Fixed
+- **F0.24-5** The desktop app opens more than four item windows. Each window holds one live connection to the server, and the app permitted six connections to one server. With the workspace and four item windows open, the fifth card, document or board window stayed empty, and then no window got an answer to a save. The app now has no such limit for the server that it connects to at its start (20 item windows, as before). For a server that you choose later, it opens three item windows until the next start of the app; a fourth does not open. This correction reaches the desktop app with its next build and install.
+
+### Changed
+- **F0.24-6** Home asks less of the server in a workspace with large boards: for Home, the server no longer copies the content of each board. It still reads each board file to report one that cannot load. Home shows the same cards, counts and warnings.
+
+## 0.24.4 — 2026-12-30
+
+### Fixed
+- **F0.24-4** Four colours now follow the chosen theme. Before, they were fixed colours of the Pencils theme in every theme. In light themes: a button under the pointer, and today's cell in the month. In dark themes: the place where a card lands while you drag it in the month or in the week's all-day row. In cards and on boards: an unresolved link has the colour of the text around it, so it is readable on a sticky note too.
+
+## 0.24.3 — 2026-12-29
+
+### Changed
+- **F0.24-3** For the people and agents who change Pencils: one function installs what cancels a drag from a handle (`public/drag-cancel.js`): a cancelled pointer, lost capture, Escape and a window that loses focus. The drags of a card row, a group and a Table column use it. A test lists every other module that captures a pointer, with the reason for its own code. Nothing changes on the screen.
+
+## 0.24.2 — 2026-12-29
+
+### Changed
+- **F0.24-2** For the people and agents who change Pencils: one function draws the root of a card tile (`public/card-tile.js`), with the done fade and the card's ID. Kanban's card and Calendar's four tiles use it. A test finds a tile that writes its root or the done class by hand, and lists the modules that build a field box. Nothing changes on the screen.
+
+## 0.24.1 — 2026-12-29
+
 ### Added
 - **F0.24-1** Monokai Pro is a new theme, in light and dark (**Settings → You → Appearance → Theme**). Dark has warm dark greys and a yellow accent. Light has warm pale greys and a brown accent, because the palette's amber is too pale for text. Text, links and buttons keep at least 4.5:1 contrast.
 

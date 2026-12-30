@@ -1,5 +1,5 @@
 // @ts-check
-export const APP_VERSION = '0.24.0';
+export const APP_VERSION = '0.24.6';
 
 /** @param {(version: string) => void} onVersion */
 export function watchAppVersion(onVersion) {
@@ -34,7 +34,11 @@ export function shouldReload({ loaded, server, hidden, unsent, reloaded }) {
 
 /** Text a person typed that nothing has sent: a field that differs from how it was drawn, or a comment. */
 export function hasTypedText() {
-  const fields = 'textarea, input:not([type=checkbox], [type=radio], [type=search], [type=hidden], [type=range], [type=color], [type=file], [type=button], [type=submit])';
+  // Not a field that code fills: a hidden one (a document mirrors its text there, and the save queue
+  // has that text), one that only shows a value (a link to copy), or a table's formula bar, which
+  // shows the selected cell until it is in use. A form that saves by itself makes its saved text the
+  // default again (settingsSettled in project-settings.js).
+  const fields = 'textarea:not([hidden], [readonly]), input:not([hidden], [readonly], [type=checkbox], [type=radio], [type=search], [type=hidden], [type=range], [type=color], [type=file], [type=button], [type=submit], .sheet-formula:not(:focus))';
   return [...document.querySelectorAll(fields)].some((el) => {
     const field = /** @type {HTMLInputElement} */ (el);
     return field.value.trim() !== '' && field.value !== field.defaultValue;

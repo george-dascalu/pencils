@@ -1,8 +1,12 @@
 import { saveIssue } from "./save-state.js";
+import { offlineCopy } from "./offline-copy.js";
 import { positionPopover } from "./popover-position.js";
 
-export function appStatus({ state, sync, version, icon, esc }) {
-  const getIssue = () => saveIssue([...sync.entries.values()], { storageError: sync.storageError, online: state.online });
+export function appStatus({ state, sync, version, icon, esc, held }) {
+  const getIssue = () => {
+    const copy = offlineCopy.at(state.project?.id);
+    return saveIssue([...sync.entries.values()], { storageError: sync.storageError, online: state.online, copy, held: !!copy && held(), ended: !!state.sessionOver });
+  };
   const panel = () => document.querySelector("#save-warning-details");
   const trigger = () => document.querySelector("#save-warning-toggle");
   let closeTimer, pinned = false;

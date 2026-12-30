@@ -1,3 +1,4 @@
+import { dragCancels } from "./drag-cancel.js";
 import { reorderTasks, groupedTaskPatch } from "./task-order-model.js";
 import { tableResult } from "./table-model.js";
 import { statusLabel } from './workflow-model.js';
@@ -293,12 +294,11 @@ export function taskReorder(ctx, tableTools) {
     if (drag.active) { e.preventDefault(); paint(); }
   }, true);
   document.addEventListener("pointerup", e => { if (drag?.pointer === e.pointerId) { paint(); finish(true); } }, true);
-  for (const event of ["pointercancel", "lostpointercapture"]) document.addEventListener(event, e => { if (drag?.pointer === e.pointerId) finish(false); }, true);
+  dragCancels(() => drag?.pointer, () => finish(false));
   document.addEventListener("click", e => {
     if (suppressClick || e.target.closest("[data-task-reorder]")) { e.preventDefault(); e.stopImmediatePropagation(); }
   }, true);
   document.addEventListener("keydown", e => {
-    if (drag && e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); finish(false); return; }
     const button = e.target.closest("[data-task-reorder]");
     if (!button || !e.altKey || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
     e.preventDefault(); e.stopImmediatePropagation();
@@ -306,5 +306,4 @@ export function taskReorder(ctx, tableTools) {
     const next = candidates[candidates.indexOf(row) + (e.key === "ArrowUp" ? -1 : 1)];
     if (next) void move(id, next.dataset.taskOrderRow, e.key === "ArrowDown", undefined, undefined, row, next);
   }, true);
-  window.addEventListener("blur", () => finish(false));
 }

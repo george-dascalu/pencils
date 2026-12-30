@@ -89,11 +89,11 @@ function pack(entry) {
   if (entry.packedBoard || !entry.url.includes("/boards/")) {
     const { running, promise, theirs, ...value } = entry; return value;
   }
-  const { url, generation, error, blocked } = entry;
+  const { url, generation, error, blocked, signIn } = entry;
   const changes = boardDifference(entry.base, entry.local);
   const ids = new Set([...changes, ...(entry.delivery?.changes || [])].filter(c => c.id).map(c => c.id));
   const originals = Object.fromEntries(["nodes", "edges"].map(kind => [kind, entry.base[kind].filter(n => ids.has(n.id))]));
-  return { url, generation, error, blocked, ...(entry.conflict ? { conflict: { conflicts: entry.conflict.conflicts } } : {}), packedBoard: true, revision: entry.base.revision,
+  return { url, generation, error, blocked, ...(signIn ? { signIn } : {}), ...(entry.conflict ? { conflict: { conflicts: entry.conflict.conflicts } } : {}), packedBoard: true, revision: entry.base.revision,
     changes, originals,
     delivery: entry.delivery && { generation: entry.delivery.generation,
       operationId: entry.delivery.operationId,
@@ -196,6 +196,17 @@ export class SaveQueue {
         entry.error = null;
         delete entry.delivery;
       }
+    }
+    this.signedIn();
+  }
+  // The session had ended (401), so the edit itself was not refused: after the sign-in it goes. At a
+  // start, and when the person signed in again in another tab.
+  signedIn() {
+    for (const entry of this.entries.values()) {
+      if (!entry.signIn) continue;
+      entry.blocked = false;
+      entry.error = null;
+      delete entry.signIn;
     }
     this.changed();
     this.retry();
@@ -308,6 +319,15 @@ export class SaveQueue {
     if (entry.conflict) entry.conflict.remote = remote;
     delete entry.packedBoard; delete entry.changes; delete entry.originals;
   }
+  // A refusal does not go away by itself: no retry. After an ended session, none until the person has
+  // signed in and the page has started again.
+  refused(entry, error) {
+    if (!error.status || error.status >= 500 || error.status === 429) return false;
+    entry.blocked = true;
+    if (error.status === 401) entry.signIn = true;
+    else delete entry.signIn;
+    return true;
+  }
   async perform(entry) {
     // A draft that the user discards while a request is in flight: the queue can hold a newer entry for this URL.
     const gone = () => this.entries.get(entry.url) !== entry;
@@ -316,7 +336,7 @@ export class SaveQueue {
         const remote = compact(await this.api(entry.url), entry.url);
         if (gone()) return;
         if (entry.packedBoard) this.hydrate(entry, remote);
-      } catch (error) { entry.error = error.message; entry.running = false; this.persist(); return; }
+      } catch (error) { entry.error = error.message; this.refused(entry, error); entry.running = false; this.persist(); return; }
     }
     const isBoard = entry.url.includes("/boards/");
     if (entry.old) {
@@ -325,12 +345,7 @@ export class SaveQueue {
       // The record of a table document can come with no workbook: then the file says what it holds.
       if (Object.keys(entry.old).some((key) => latest[key] === undefined)) {
         try { latest = compact(await this.api(entry.url), entry.url); }
-        catch (error) {
-          entry.error = error.message; entry.running = false;
-          // A refused read waits for the user, as a refused save does.
-          entry.blocked = !!error.status && error.status < 500 && error.status !== 429;
-          this.persist(); return;
-        }
+        catch (error) { entry.error = error.message; this.refused(entry, error); entry.running = false; this.persist(); return; }
         if (gone()) return;
       }
       const from = this.from(entry, entry.base), result = merge(from, entry.local, latest);
@@ -426,8 +441,7 @@ export class SaveQueue {
         } catch (readError) {
           entry.error = readError.message;
         }
-      } else if (error.status && error.status < 500 && error.status !== 429) {
-        entry.blocked = true;
+      } else if (this.refused(entry, error)) {
         // A rejected validation did not commit. Rebuild its operation from the
         // corrected draft; uncertain/lost acknowledgements must retain theirs.
         if ([400, 413, 422].includes(error.status)) {

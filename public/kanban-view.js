@@ -1,3 +1,4 @@
+import { cardTile } from "./card-tile.js";
 import { observeKanbanLayout } from "./kanban-layout.js";
 import { kanbanGroup, kanbanLanes, laneKey } from "./kanban-model.js";
 import { sourceLabel } from "./source-model.js";
@@ -9,7 +10,7 @@ const safariTap = () => {};
 // Kanban's columns, lanes and cards. renderView in app.js calls these in turn when it draws the view.
 export function kanbanBoard({ state, esc, icon, label, statusNames, inlineTaskFields }) {
   function kanbanCard(t) {
-    return `<article class="kanban-card${state.config.done.includes(t.status) ? " card-done" : ""}" draggable="true" data-drag-task="${esc(t.id)}" data-card="${esc(t.id)}"><div class="card-top"><span class="task-type ${esc(t.type)}" role="img" aria-label="${esc(label(t.type))}" title="${esc(label(t.type))}">${typeIcon(icon, state.config, t.type)}</span><span class="task-id" title="${esc(t.source ? sourceLabel(t) : t.key || t.id)}">${esc(t.key || t.id)}</span><button class="task-title" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" aria-description="Alt + Up or Down reorders this card within its column." data-action="task-open" data-id="${esc(t.id)}">${esc(t.title)}</button></div><div class="card-bottom">${inlineTaskFields(t,"kanban-fields")}</div></article>`;
+    return cardTile(state.config, t, "article", `kanban-card`, `draggable="true" data-drag-task="${esc(t.id)}"`, `<div class="card-top"><span class="task-type ${esc(t.type)}" role="img" aria-label="${esc(label(t.type))}" title="${esc(label(t.type))}">${typeIcon(icon, state.config, t.type)}</span><span class="task-id" title="${esc(t.source ? sourceLabel(t) : t.key || t.id)}">${esc(t.key || t.id)}</span><button class="task-title" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" aria-description="Alt + Up or Down reorders this card within its column." data-action="task-open" data-id="${esc(t.id)}">${esc(t.title)}</button></div><div class="card-bottom">${inlineTaskFields(t,"kanban-fields")}</div>`);
   }
   function kanbanView(tasks) {
     const { statuses } = state.config;

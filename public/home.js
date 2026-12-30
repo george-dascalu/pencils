@@ -47,9 +47,18 @@ export function installHome(ctx) {
   const itemTitle = (item) => (item.kind === "view" ? `${viewLabel(item.id)} · ${item.project_title}` : item.title);
   const itemButton = (item, extra = "") => `<button type="button" class="home-item" data-feature="search-open" data-kind="${esc(item.kind)}" data-id="${esc(item.id)}" data-project="${esc(item.project)}" title="${esc(itemTitle(item))}">${icon(item.kind === "view" ? item.id : itemIcons[item.kind] || "file")}<span>${esc(itemTitle(item))}</span>${extra}</button>`;
 
-  async function load() {
-    if (!loading) loading = api("/home").then((data) => (panels = data.panels)).catch((error) => { loading = null; throw error; });
+  async function load(options) {
+    if (!loading) loading = api("/home", options).then((data) => (panels = data.panels)).catch((error) => { loading = null; throw error; });
     return loading;
+  }
+  // Everything on Home again from the server, after an offline copy; it throws if the panels do not come.
+  async function reload(options) {
+    await loading?.catch(() => {}); // it may still bring a copy
+    loading = null;
+    if (panels) await load(options);
+    visitsCache = new Map();
+    snapshots = new Map();
+    return true;
   }
   function saveStatus(message) {
     saveMessage = message;
@@ -171,7 +180,8 @@ export function installHome(ctx) {
     if (p.type === "recent" || p.type === "visited") {
       const kinds = s.kinds?.length ? s.kinds : ["card", "doc", "board"], days = s.days || 30;
       const data = await visits(p.type === "recent" ? 365 : days, kinds);
-      const list = (p.type === "recent" ? data.recent : data.visited).slice(0, s.limit || 10);
+      // The offline copy holds the visits of one panel, whatever the kinds the others ask for.
+      const list = (p.type === "recent" ? data.recent : data.visited).filter((v) => kinds.includes(v.kind)).slice(0, s.limit || 10);
       return list.length ? `<div class="home-list">${list.map((v) => itemButton(v, p.type === "visited" ? `<small>${v.count}</small>` : "")).join("")}</div>` : `<p class="field-hint">${p.type === "recent" ? "Things you open show up here." : "Nothing visited in the last " + days + " days."}</p>`;
     }
     const project = projectOf(s);
@@ -413,5 +423,5 @@ export function installHome(ctx) {
     if (["board", "drawing"].includes(state.view) && state.selectedBoard) return visit("board", p.id, state.selectedBoard);
     if (VIEWS.includes(state.view)) visit("view", p.id, state.view);
   }
-  return { html, mount, visit, visitCurrent };
+  return { html, mount, reload, visit, visitCurrent };
 }

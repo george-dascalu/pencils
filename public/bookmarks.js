@@ -11,15 +11,20 @@ export function installBookmarks({ api, esc, icon, toast }) {
   };
   // The bookmarks with their current names, after any saves on their way; the stars on the page
   // follow, unless one was pressed meanwhile.
-  async function list() {
+  async function list(options) {
     const before = toggles;
     await saving;
-    const { bookmarks } = await api("/bookmarks");
+    const { bookmarks } = await api("/bookmarks", options);
     if (before === toggles) {
       marked = new Set(bookmarks.map((b) => key(b.kind, b.project, b.id)));
       sync();
     }
     return bookmarks;
+  }
+  // Each person's list loads the same way: true when the answer is on the page.
+  function load(options) {
+    const before = toggles;
+    return list(options).then(() => before === toggles, () => false);
   }
   const button = (kind, project, id) =>
     `<button type="button" class="icon-button bookmark-button" data-bookmark data-kind="${kind}" data-project="${esc(project)}" data-id="${esc(id)}" aria-pressed="${marked.has(key(kind, project, id))}" aria-label="Bookmark" title="Bookmark">${icon("star")}</button>`;
@@ -35,5 +40,5 @@ export function installBookmarks({ api, esc, icon, toast }) {
       toast(error.message, true);
     });
   });
-  return { button, list, has: (kind, project, id) => marked.has(key(kind, project, id)), load: () => list().catch(() => {}) };
+  return { button, list, has: (kind, project, id) => marked.has(key(kind, project, id)), load };
 }

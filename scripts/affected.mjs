@@ -20,7 +20,7 @@ import { TIERS } from "./tiers.mjs";
 
 const NONE = [/\.md$/, /^test\//, /^reports\//, /^artifacts\//, /^\.claude\//, /^scripts\/(release|deploy|affected|mutants|tiers)\.mjs$/];
 const SHARED = [
-  /^public\/(app|features|navigation|project-layout|sync|save-state|open-focus|editable-controls|overflow-title|app-status|app-version|appearance|layout-width|popover-position|popup-motion|deferred-controller|uuid|layout-tray|morph|unsent-work|keep-scroll)\.js$/,
+  /^public\/(app|features|navigation|project-layout|sync|save-state|open-focus|editable-controls|overflow-title|app-status|app-version|appearance|layout-width|popover-position|popup-motion|deferred-controller|uuid|layout-tray|morph|unsent-work|offline-copy|drawing-worker|keep-scroll)\.js$/,
   /^public\/(controls|styles|appearance|enhancements|project-layout|fonts|themes)\.css$/,
   /^public\/[^/]+\.html$/,
   /^server\//, /^e2e\/fixtures\.mjs$/, /^scripts\/browser-coverage\.mjs$/, /^e2e\/helpers\//, /^playwright\.config/, /^package(-lock)?\.json$/,
@@ -34,11 +34,11 @@ const HEAVY = [/^public\/(canvas|board-(delta|scene|session|limits|preview|detai
 // public/ file name prefixes per area; a file may belong to several. task-fields.js reaches other
 // areas through the ctx of features.js, which the import graph cannot see.
 const AREAS = {
-  board: /^(alignment-guides|board-|card-(menu|root)|list-panel|camera-motion|canvas|comment-model|connector-|dependency-style|drag-feedback|drawing-|edge-labels|frame-|grid-merge|ink-|miro-import|node-layout|note-style|object-|orthogonal-route|pen-|phone-board-tools|project-frame|query-|rule-diagram|scroll-gestures|select-symbols|selection-|spatial-index|task-fields|text-alignment|viewport-cache)/,
+  board: /^(alignment-guides|board-|card-(menu|root|tile)|list-panel|camera-motion|canvas|comment-model|connector-|dependency-style|drag-feedback|drawing-|edge-labels|frame-|grid-merge|ink-|miro-import|node-layout|note-style|object-|orthogonal-route|pen-|phone-board-tools|project-frame|query-|rule-diagram|scroll-gestures|select-symbols|selection-|spatial-index|task-fields|text-alignment|viewport-cache)/,
   documents: /^(drag-feedback|history-pages|document-|project-documents|folder-|list-panel|markdown|rich-toolbar-scroll|rich-checklist|checklist|sketch-|ink-capture|task-fields)/,
   tasks: /^(history-pages|task-(?!timeline)|card-fields|draft-|attachment-preview|recurrence-|dependency-model|hierarchy-model)/,
-  lists: /^(grid(?!-merge)|table-|kanban-|list-view|tree-view|task-fields|card-(menu|root)|view-layout|project-filters|drag-feedback|task-row-editor|task-order-model|task-reorder|task-group-(order|collapse)|task-colors|card-key|slide-moves)/,
-  planning: /^(drag-feedback|slide-moves|card-(menu|root)|calendar|capacity|planning|project-filters|range-menu|timeline-|task-timeline|task-fields|schedule-|teams)/,
+  lists: /^(grid(?!-merge)|table-|kanban-|list-view|tree-view|task-fields|card-(menu|root|tile)|view-layout|project-filters|drag-feedback|task-row-editor|task-order-model|task-reorder|task-group-(order|collapse)|task-colors|card-key|slide-moves)/,
+  planning: /^(drag-feedback|slide-moves|card-(menu|root|tile)|calendar|capacity|planning|project-filters|range-menu|timeline-|task-timeline|task-fields|schedule-|teams)/,
   settings: /^(list-view|task-fields|hotkey|history-pages|project-create|project-settings|project-tags|project-calendar-feed|project-records|debug-log|personal-settings|capture-settings|style-settings|project-sources|source-model|project-automations|workflow-|teams|recovery-ui|backup-limits|type-look-settings)/,
   navigation: /^(hotkey|boot-progress|help|topbar-title|bookmarks|bottom-bar|roadmap|search-items|item-window)/,
   home: /^home/,

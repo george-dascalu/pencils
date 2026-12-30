@@ -1,3 +1,14 @@
+import { formatDateTime } from "./format-date.js";
+// A page drawn from the copies of drawing-worker.js: the time alone for a copy of today.
+export function copyLabel(at, now = new Date()) {
+  const date = new Date(at);
+  return `Offline copy from ${date.toDateString() === now.toDateString() ? date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : formatDateTime(at)}`;
+}
+// The line under the top bar of such a page. `online`: the server answers again. `held`: something
+// that is open on the page holds the copy back (copyHeldHere in features.js).
+export function copyBanner(at, online, held) {
+  return `${copyLabel(at)}. ${!online ? "Reconnect to save changes." : held ? "The server answers again. Finish or close what is open here to load the current data." : "The server answers again. The page loads the current data."}`;
+}
 // Shared language for durable browser drafts and confirmed server writes.
 export function saveState(
   entries = [],
@@ -15,7 +26,7 @@ export function saveState(
 }
 
 // Actionable details for the compact header warning. Keep editor save labels intact.
-export function saveIssue(entries = [], { storageError = false, online = true } = {}) {
+export function saveIssue(entries = [], { storageError = false, online = true, copy = null, held = false, ended = false } = {}) {
   if (storageError) return {
     title: "Browser draft could not be stored",
     cause: "Browser storage is full or unavailable. The latest changes may only be in this tab.",
@@ -27,8 +38,23 @@ export function saveIssue(entries = [], { storageError = false, online = true } 
     action: "Open Recovery & backups, compare the conflicting values and choose which to keep.",
   };
   const failed = entries.find(e => e.error);
+  // The session ended and the page waits for what is open (signInHeld in features.js).
+  if (ended && !failed) return {
+    title: "Your session ended",
+    cause: "The server no longer knows this session, so this page gets no new data and saves nothing.",
+    action: "Finish or close what is open here: a card, a menu or text in a field. The sign-in page then comes. If nothing is open, reload the page.",
+  };
+  // On a copy whose server answers again, the reason of a failed save comes first. Without one,
+  // something that is open on the page holds the copy back, or the page has not all of the data yet.
+  if (online && copy && !failed) return {
+    title: copyLabel(copy),
+    cause: "The server answers again, but this page still shows the copy.",
+    action: held
+      ? "Finish or close what is open here: a card, a menu, the field in use or a selected board tool. The page then loads the current data. If your session ended, it asks you to sign in first, and your edits stay in this browser."
+      : "The page loads the current data and tries again until it has all of it. If this text stays, reload the page.",
+  };
   if (!online) return {
-    title: "Server unavailable",
+    title: copy ? copyLabel(copy) : "Server unavailable",
     cause: entries.length ? "The server could not be reached. Unsaved changes are kept in this browser." : "The server could not be reached.",
     action: "Check that Pencils is running and this device is connected to its network. Pending saves retry when the connection returns.",
   };
@@ -43,6 +69,11 @@ export function saveIssue(entries = [], { storageError = false, online = true } 
       action: `Export the draft from Recovery & backups if you need a copy, then remove extra frames so this board has ${frames[1]} or fewer. Saving retries after the edit.`,
     };
   }
+  if (failed.signIn) return {
+    title: "Changes could not be saved",
+    cause: "Your session ended. Changes are kept in this browser.",
+    action: "Finish or close what is open here: the sign-in page then comes, and the changes go to the server after you sign in. You can also reload the page.",
+  };
   return {
     title: "Changes could not be saved",
     cause: `${failed.error} Changes are kept in this browser.`,

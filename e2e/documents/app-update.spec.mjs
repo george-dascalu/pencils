@@ -4,6 +4,7 @@ import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { itemWindowURL } from "../../public/item-window.js";
 import { newCard } from "../helpers/new-card.mjs";
 import { axeViolations, setTheme } from "../helpers/documents.mjs";
+import { blankTable } from "../../public/document-sheet-model.js";
 
 const NEXT = "99.0.0";
 const app = useApp(async (store) => {
@@ -72,6 +73,37 @@ test("a tab already hidden when the version is first seen reloads", async ({ pag
   await setHidden(page, true);
   server.version = NEXT;
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(() => server.loads).toBe(2);
+});
+
+// The first draw of a project sends the visit record, and the browser keeps that write alive through
+// a reload. It counted as unsent work, so the test above failed at random (8 of 300 runs): the tab
+// showed the line and reloaded one check later.
+test("a visit record on its way does not hold back the reload of a hidden tab", async ({ page }) => {
+  let answer;
+  const held = new Promise((resolve) => (answer = resolve));
+  await page.route("**/api/visits", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue().catch(() => {});
+  });
+  const server = await open(page);
+  await setHidden(page, true);
+  server.version = NEXT;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(() => server.loads).toBe(2);
+  answer();
+});
+
+test("a hidden tab with an open table and nothing unsent reloads too", async ({ page }) => {
+  const table = await app.store.createDocument(app.project.id, { title: "Costs", document_type: "table" });
+  const data = blankTable(table.id, "Costs");
+  data.workbook.sheets["sheet-1"].cellData = { 0: { 0: { v: "Item" } } };
+  await app.store.updateDocument(app.project.id, table.id, { revision: table.revision, table: data });
+  const server = await open(page, `#project/${app.project.id}/documents/${table.id}`);
+  // The formula bar shows the selected cell: text that nobody typed.
+  await expect(page.locator(".sheet-formula")).toHaveValue("Item");
+  await release(page, server);
+  await setHidden(page, true);
   await expect.poll(() => server.loads).toBe(2);
 });
 

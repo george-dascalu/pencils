@@ -110,6 +110,7 @@ export const TIERS = [
     "e2e/board/canvas-controls.spec.mjs", // pan, zoom, select, duplicate on board
     "e2e/board/drag-feedback.spec.mjs", // drag notes onto board, reorder Kanban cards
     "e2e/board/drawing-view.spec.mjs", // draw on board, offline drawing
+    "e2e/navigation/offline-copy.spec.mjs", // open without a connection; copies go at sign-out (access)
     "e2e/board/in-place-editing.spec.mjs", // edit sticky/task/frame title in place
     "e2e/board/inline-autosave.spec.mjs", // edit text on board card/note
     "e2e/documents/comment-panels-markdown.spec.mjs", // write card descriptions and comments
@@ -239,7 +240,8 @@ export const TIERS = [
     "test/document-sheet-model.test.js", // sheet and CSV model validation
     "test/document-table-format.test.js", // table Markdown serialisation
     "test/document-table-model.test.js", // table row/column edits
-    "test/drawing-worker.test.js", // offline drawing page has every module it needs
+    "test/drawing-worker.test.js", // which requests the offline worker answers, and the drawing page's modules
+    "test/offline-copy.test.js", // when a page takes an offline copy, and which modules give theirs up
     "test/folder-order.test.js", // folder and item ordering
     "test/frame-model.test.js", // frame selection and nesting
     "test/hierarchy.test.js", // card types and subtask validation
@@ -465,6 +467,8 @@ export const TIERS = [
     "test/has-rules.test.js", // no :has() rule restyles the whole page on each change
     "test/keep-scroll.test.js", // a rebuild keeps its scrollers through one helper
     "test/card-root.test.js", // every card root carries the one attribute that the card menu reads
+    "test/drag-cancel.test.js", // a drag from a handle cancels on a lost pointer, Escape and a window that loses focus
+    "test/card-tile.test.js", // a card tile's root carries the done class and the card's ID through one function
     "test/redraw-hold.test.js", // one list of what a background redraw waits for (typed text stays)
     "test/agent-rules.test.js", // AGENTS.md stays short and names every area rule file
     "test/themes.test.js", // theme colour tokens readable

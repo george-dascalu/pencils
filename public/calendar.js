@@ -1,3 +1,4 @@
+import { cardTile } from "./card-tile.js";
 import { calendarNow } from './calendar-now.js';
 import { calendarEventControls } from './calendar-event-controls.js';
 import { sourceReadOnly } from "./source-model.js";
@@ -130,7 +131,7 @@ export function calendarView(ctx) {
   }
   function row(t, unscheduled = false) {
     const grip = unscheduled && !sourceReadOnly(t,"due") ? `<button type="button" class="icon-button calendar-move" data-calendar-move aria-label="Schedule ${esc(t.title)}" title="Drag onto a day, or tap to set dates">${icon("drag")}</button>` : "";
-    return `<div class="agenda-row ${grip ? "calendar-draggable-row" : ""}${isDone(t) ? " card-done" : ""}" data-calendar-card="${esc(t.id)}" data-card="${esc(t.id)}">${grip}<button type="button" class="agenda-task" data-action="task-open" data-id="${esc(t.id)}" title="${esc(title(t))}">${taskColorDot(state, "status", t.status)}<span>${titleHTML(t)}</span></button>${unscheduled ? dateButton(t) : ctx.inlineTaskFields(t, "agenda-fields", rangeLabel(t))}</div>`;
+    return cardTile(state.config, t, "div", `agenda-row ${grip ? "calendar-draggable-row" : ""}`, `data-calendar-card="${esc(t.id)}"`, `${grip}<button type="button" class="agenda-task" data-action="task-open" data-id="${esc(t.id)}" title="${esc(title(t))}">${taskColorDot(state, "status", t.status)}<span>${titleHTML(t)}</span></button>${unscheduled ? dateButton(t) : ctx.inlineTaskFields(t, "agenda-fields", rangeLabel(t))}`);
   }
   // A quick range on one side and dates on the other, like a dashboard's time picker.
   function rangePicker(agenda, heading) {
@@ -185,7 +186,7 @@ export function calendarView(ctx) {
     const inTimeOrder = (cards, day) => cards.sort((a, b) => startsAt(a, day).localeCompare(startsAt(b, day)));
     // A timed card in a day's cell shows its hours where the date would be (owner request, F0.23-9).
     const hours = (t, cell) => cell && timedCard(t) && fieldOn(state.config, "start") && fieldOn(state.config, "due") ? `${t.start_time} – ${t.due_time}` : "";
-    const card = (t, { keys = "", place = "", dated = false, cell = false } = {}, time = hours(t, cell)) => `<article class="week-board-card${dated ? " week-board-dated" : ""}${time ? " week-board-timed" : ""}${isDone(t) ? " card-done" : ""}" data-calendar-card="${esc(t.id)}" data-card="${esc(t.id)}" data-task-color="status" style="--task-field-color:${taskFieldColor(state, "status", t.status)}${place}"><button type="button" class="week-board-title" data-action="task-open" data-id="${esc(t.id)}" title="${esc(title(t))}" ${keys}>${titleHTML(t)}</button>${boxed(cell, dated) || time || repeatLabel(t) ? ctx.inlineTaskFields(t, "week-board-fields", time || rangeLabel(t)) : ""}</article>`;
+    const card = (t, { keys = "", place = "", dated = false, cell = false } = {}, time = hours(t, cell)) => cardTile(state.config, t, "article", `week-board-card${dated ? " week-board-dated" : ""}${time ? " week-board-timed" : ""}`, `data-calendar-card="${esc(t.id)}" data-task-color="status" style="--task-field-color:${taskFieldColor(state, "status", t.status)}${place}"`, `<button type="button" class="week-board-title" data-action="task-open" data-id="${esc(t.id)}" title="${esc(title(t))}" ${keys}>${titleHTML(t)}</button>${boxed(cell, dated) || time || repeatLabel(t) ? ctx.inlineTaskFields(t, "week-board-fields", time || rangeLabel(t)) : ""}`);
     // The Unscheduled board (F0.22-54), docked under the week: the matching cards with no dates that
     // aren't done, each where it was put (in reading order for the keyboard), the rest flowing in turn.
     const shown = new Set(tasks.map(t => t.id)), dockCards = backlogCards().filter(t => shown.has(t.id));
@@ -202,7 +203,7 @@ export function calendarView(ctx) {
       const t = s.task;
       if (t === draft?.task) return draft.html(`grid-column:${s.from + 1};grid-row:${s.lane + 2}`);
       const handle = (end, show) => show && !sourceReadOnly(t,"due") ? `<button type="button" class="calendar-resize" data-calendar-end="${end}" aria-label="Adjust ${end === "start" ? "start" : "end"} date for ${esc(t.title)}" title="Drag to adjust ${end === "start" ? "start" : "end"} date; arrow keys change by one day"><span aria-hidden="true"></span></button>` : "";
-      return `<div class="calendar-task${isDone(t) ? " card-done" : ""}" data-calendar-card="${esc(t.id)}" data-card="${esc(t.id)}" data-id="${esc(t.id)}"${t.id === lifted ? " data-calendar-lifted" : ""} data-task-color="status" style="--task-field-color:${taskFieldColor(state, "status", t.status)};grid-column:${s.from + 1} / ${s.to + 2};grid-row:${s.lane + 2}" title="${esc(title(t))} · ${s.range.start} – ${s.range.end}${sourceReadOnly(t,"due") ? ' · Dates managed by source' : ' · Drag to move'}">${handle("start", s.resizeStart)}<button type="button" class="calendar-card-title" data-action="task-open" data-id="${esc(t.id)}" aria-label="Open ${esc([title(t), repeatLabel(t)].filter(Boolean).join(", "))}">${repeatMarkHTML(t, esc, icon)}${titleHTML(t)}</button>${handle("due", s.resizeEnd)}</div>`;
+      return cardTile(state.config, t, "div", `calendar-task`, `data-calendar-card="${esc(t.id)}" data-id="${esc(t.id)}"${t.id === lifted ? " data-calendar-lifted" : ""} data-task-color="status" style="--task-field-color:${taskFieldColor(state, "status", t.status)};grid-column:${s.from + 1} / ${s.to + 2};grid-row:${s.lane + 2}" title="${esc(title(t))} · ${s.range.start} – ${s.range.end}${sourceReadOnly(t,"due") ? ' · Dates managed by source' : ' · Drag to move'}"`, `${handle("start", s.resizeStart)}<button type="button" class="calendar-card-title" data-action="task-open" data-id="${esc(t.id)}" aria-label="Open ${esc([title(t), repeatLabel(t)].filter(Boolean).join(", "))}">${repeatMarkHTML(t, esc, icon)}${titleHTML(t)}</button>${handle("due", s.resizeEnd)}`);
     }).join("")}</div>`;
   // The heading opens the shared date picker; choosing a day shows the period holding it.
   const periodHeading = heading => mode === "agenda" ? `<h2>${esc(heading)}</h2>` : `<h2 class="date-field period-field">${esc(heading)}<input type="date" class="period-date" value="${anchor}" aria-label="${esc(heading)}" required hidden><button type="button" class="date-picker-trigger" data-date-picker aria-label="Choose date" title="Choose date" aria-haspopup="dialog" aria-expanded="false"></button></h2>`;
