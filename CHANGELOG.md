@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.24.6 — 2026-12-30
 
 ### Fixed
 - **F0.24-5** The desktop app opens more than four item windows. Each window holds one live connection to the server, and the app permitted six connections to one server. With the workspace and four item windows open, the fifth card, document or board window stayed empty, and then no window got an answer to a save. The app now has no such limit for the server that it connects to at its start (20 item windows, as before). For a server that you choose later, it opens three item windows until the next start of the app; a fourth does not open. This correction reaches the desktop app with its next build and install.
