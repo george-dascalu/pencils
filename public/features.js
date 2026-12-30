@@ -18,7 +18,7 @@ import { localDate } from "./task-visibility.js";
 import { draftAutosave } from "./draft-autosave.js";
 import { installHotkeys } from "./hotkeys.js";
 import { installBottomBar } from "./bottom-bar.js";
-import { installSearchItems } from "./search-items.js";
+import { installSearchItems, markWords } from "./search-items.js";
 import { taskAutosave } from "./task-autosave.js";
 import { boardComments } from "./board-comments.js";
 import { workflowEditor } from "./workflow-editor.js";
@@ -47,6 +47,7 @@ import { hasTypedText } from "./app-version.js";
 import { contextualPopoverSelector } from "./toolbar-scroll.js";
 import { forgetOfflineCopies, offlineCopy } from "./offline-copy.js";
 import { fieldOn, viewOn, cardsOn } from "./card-fields.js";
+import { statusLabel } from "./workflow-model.js";
 import { installCardMenu, cardCopy } from "./card-menu.js";
 
 export function installFeatures(ctx) {
@@ -913,9 +914,9 @@ export function installFeatures(ctx) {
   const excerptHTML = (text) => esc(text).replace(/\u0002/g, "<mark>").replace(/\u0003/g, "</mark>");
   const where = (r) => [state.organisations.find((o) => o.id === r.organisation)?.title, r.project_title].filter(Boolean).map(esc).join(" / ");
   const resultTitle = (r) => r.kind === "view" ? viewLabel(r.id) : r.title;
-  function resultHTML(r) {
+  function resultHTML(r, words) {
     const [kind, glyph] = searchKinds[r.kind] || ["View", r.id];
-    return `<button class="search-result" data-feature="search-open" data-kind="${r.kind}" data-id="${esc(r.id)}" data-project="${esc(r.project)}" data-key="${esc(r.key || "")}" data-title="${esc(resultTitle(r))}"><strong>${icon(glyph)}${r.key ? `${esc(r.key)} ` : ""}${esc(resultTitle(r))}</strong><span>${kind} · ${where(r)}${r.status ? ` · ${esc(r.status)}` : ""}${r.archived ? " · Archived" : ""}</span>${r.excerpt ? `<span class="search-excerpt">${excerptHTML(r.excerpt)}</span>` : ""}</button>`;
+    return `<button class="search-result" data-feature="search-open" data-kind="${r.kind}" data-id="${esc(r.id)}" data-project="${esc(r.project)}" data-key="${esc(r.key || "")}" data-title="${esc(resultTitle(r))}">${icon(glyph)}<strong>${r.key ? `<small>${esc(r.key)}</small> ` : ""}${markWords(esc, resultTitle(r), words)}</strong><span>${kind} · ${where(r)}${r.status ? ` · ${esc(statusLabel(state.projects.find((p) => p.id === r.project)?.schema || {}, r.status))}` : ""}${r.archived ? " · Archived" : ""}</span>${r.excerpt ? `<span class="search-excerpt">${excerptHTML(r.excerpt)}</span>` : ""}</button>`;
   }
   async function searchResults(query) {
     if (!$("#command-results")) return; // closed while the search waited
@@ -935,14 +936,14 @@ export function installFeatures(ctx) {
     void bookmarked.then((all) => {
       if (sequence !== searchSequence || !$("#bookmark-results")) return;
       const marks = searchItems.shown("bookmarks", all).filter((b) => plain.every((word) => `${b.key || ""} ${resultTitle(b)} ${b.project_title}`.toLowerCase().includes(word)));
-      $("#bookmark-results").innerHTML = marks.length ? `<p class="field-hint">Bookmarks</p>${searchItems.list("bookmarks", marks.map((b) => searchItems.row(resultHTML(b), b, resultTitle(b))).join(""))}` : "";
+      $("#bookmark-results").innerHTML = marks.length ? `<p class="field-hint">Bookmarks</p>${searchItems.list("bookmarks", marks.map((b) => searchItems.row(resultHTML(b, plain), b, resultTitle(b))).join(""))}` : "";
     });
     if (!query.trim()) { $("#global-search-results").innerHTML = ""; return; }
     // One ranked list from the server: cards, documents and boards in every project you can open.
     let data;try{data=await api(`/search?q=${encodeURIComponent(query)}`);}catch(error){if(sequence===searchSequence && $("#global-search-results"))$("#global-search-results").textContent=error.message;return;}
     if(sequence!==searchSequence || !$("#global-search-results"))return;
     $("#global-search-results").innerHTML = `<p class="field-hint">Cards, documents and boards</p>${
-      data.results.map(resultHTML).join("") || (data.suggestion ? `<p class="search-suggestion">No results. Did you mean <button type="button" class="text-link" data-feature="search-suggestion" data-query="${esc(data.suggestion)}">${esc(data.suggestion)}</button>?</p>` : "<p>No results.</p>")
+      data.results.map((r) => resultHTML(r, plain)).join("") || (data.suggestion ? `<p class="search-suggestion">No results. Did you mean <button type="button" class="text-link" data-feature="search-suggestion" data-query="${esc(data.suggestion)}">${esc(data.suggestion)}</button>?</p>` : "<p>No results.</p>")
     }<p class="field-hint">Enter opens · Alt+Enter links it in the open document · "phrase", -word, #tag, in:cards, in:docs, in:boards</p>`;
   }
   document.addEventListener("keydown", (event) => {

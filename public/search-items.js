@@ -16,6 +16,13 @@ export function placed(order, shown) {
   return base.map((key) => (moving.has(key) ? shown[i++] : key));
 }
 
+// The searched words in a name, each at the start of a word, as the search finds them.
+export function markWords(esc, text, words) {
+  if (!words.length) return esc(text);
+  const any = words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  return text.split(new RegExp(`(?<![\\p{L}\\p{N}])(${any})`, "giu")).map((part, i) => i % 2 ? `<mark>${esc(part)}</mark>` : esc(part)).join("");
+}
+
 export function installSearchItems({ api, esc, icon, toast, commands, bookmarks, viewLabel, changed }) {
   let saved = { bookmarks: [], commands: [], hidden: [] }, ready = null, saving = Promise.resolve(), edits = 0;
   // The server's copy, unless a change was made here since it was asked for; a failed load keeps ours.

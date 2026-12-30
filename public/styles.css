@@ -2014,7 +2014,7 @@ input[type="search"]:not(.search input) {
   align-items: center;
   gap: 8px;
   min-height: var(--control-height);
-  padding: 8px;
+  padding: 8px 4px;
   background: transparent;
   border: 0;
   border-radius: var(--control-radius, 6px);

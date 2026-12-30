@@ -6,12 +6,13 @@
 .home-title, .home-title-short { display: none; }
 @container (max-width: 90px) { .home-title-long { display: none; } .home-title-short { display: inline; } }
 .main:has(> .home) > #view-toolbar:empty { display: none; }
-.home { padding-top: 12px; }
+/* Home starts with the date, and a panel is a heading with a line on the page (F0.24-15). */
+.home-date { margin: 0 0 20px; padding-top: 12px; font-size: 28px; font-weight: 700; line-height: 1.2; letter-spacing: 0; color: var(--ink); }
 .home-grid {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   grid-auto-rows: 40px;
-  gap: 12px;
+  gap: 12px 24px; /* GAP and COLUMN_GAP in home.js */
   align-items: stretch;
 }
 .home-panel {
@@ -21,24 +22,22 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-popover, 10px);
-  background: var(--surface);
   color: var(--ink);
-  overflow: hidden;
   position: relative;
 }
-.home-panel.moving { box-shadow: var(--shadow-popover); z-index: 2; }
+/* Edit layout shows how much room a panel takes. */
+.home.editing .home-panel { outline: 1px solid var(--line); outline-offset: 4px; border-radius: 4px; }
+.home-panel.moving { background: var(--surface); box-shadow: var(--shadow-popover); z-index: 2; }
 .home-panel-head {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 8px 4px 12px;
-  border-bottom: 1px solid var(--line);
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--rule);
   flex: none;
 }
-.home-panel-head h2 { flex: 1; min-width: 0; margin: 0; font-size: var(--type-small); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-panel-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: none; padding: 8px 12px; }
+.home-panel-head h2 { flex: 0 1 auto; min-width: 0; margin: 0; font-size: var(--type-section); font-weight: 600; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-panel-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: none; margin-inline: -4px; padding: 6px 4px; container: home-panel / inline-size; }
 .home-panel[data-type="web"] .home-panel-body { padding: 0; }
 .home-projects-empty p { margin: 0 0 12px; max-width: 65ch; }
 [data-home-drag] { cursor: grab; touch-action: none; }
@@ -51,18 +50,26 @@
 .home-list { display: flex; flex-direction: column; gap: 2px; }
 .home-grid-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 .home-item {
-  display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--control-height); padding: 4px 8px;
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--control-height); padding: 4px;
   border: 0; border-radius: 6px; background: transparent; color: var(--ink); text-align: left; font: inherit; cursor: pointer;
 }
 .home-item:hover { background: var(--surface-soft); }
 .home-item > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-item > small { color: var(--muted); font-variant-numeric: tabular-nums; }
-.home-item > .icon { flex: none; width: 16px; height: 16px; color: var(--green); }
-.home-task-key { flex: none !important; font-size: var(--type-meta); color: var(--muted); font-variant-numeric: tabular-nums; }
-.home-task-status { max-width: 30%; }
-.home-task-status, .home-task-due { flex: none !important; font-size: var(--type-meta); color: var(--muted); }
-.home-count { margin: 0 0 6px; font-size: var(--type-meta); color: var(--muted); }
-.home-stat { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; width: 100%; height: 100%; padding: 4px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+.home-item > .icon { flex: none; width: 16px; height: 16px; color: var(--muted); }
+/* A card is a row as in List: its icon, ID and name, then its marks, each in a column of its own. */
+.home-list:has(> .home-task) { gap: 0; }
+.home-task { border-radius: 0; }
+.home-task + .home-task { border-top: 1px solid var(--line); }
+.home-task > .home-task-type { flex: none; display: flex; color: var(--muted); }
+.home-task-type > .icon, .home-task-priority > .icon { width: 16px; height: 16px; }
+.home-task > .home-task-key { flex: none; min-width: calc(var(--key-length) * 1ch + 8px); font-size: var(--type-meta); color: var(--muted); font-variant-numeric: tabular-nums; }
+.home-task > :is(.home-task-status, .home-task-due) { flex: 0 0 56px; font-size: var(--type-small); color: var(--ink-soft); }
+.home-task > .home-task-status { flex-basis: 96px; }
+.home-task-status::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-end: 6px; border-radius: 50%; background: var(--task-field-color, var(--muted)); }
+.home-task > .home-task-priority { flex: 0 0 24px; display: flex; color: color-mix(in srgb, var(--task-field-color, var(--muted)) 72%, var(--ink)); }
+.home-count { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-inline-start: 4px; font-size: var(--type-meta); color: var(--muted); }
+.home-stat { display: flex; flex-direction: column; align-items: flex-start; width: 100%; padding: 4px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
 .home-stat:hover { background: var(--surface-soft); }
 .home-stat > strong { font-size: 32px; line-height: 1.1; font-weight: 600; }
 .home-stat.over > strong { color: var(--danger, #bd4940); }
@@ -75,7 +82,7 @@
 .home-note { font-size: var(--type-body); }
 .home-note > :first-child { margin-top: 0; }
 .home-web { width: 100%; height: 100%; border: 0; display: block; background: #fff; }
-.home-link-card { display: flex; flex-direction: column; gap: 4px; padding: 12px; color: inherit; text-decoration: none; }
+.home-link-card { display: flex; flex-direction: column; gap: 4px; padding: 12px 4px; color: inherit; text-decoration: none; }
 .home-link-card > .icon { width: 20px; height: 20px; color: var(--green); }
 .home-link-card > span { font-size: var(--type-meta); color: var(--muted); overflow-wrap: anywhere; }
 .home-link-card > em { font-size: var(--type-small); color: var(--muted); }
@@ -94,13 +101,21 @@
   #view-toolbar .home-toolbar > #home-edit { order: 3; }
   /* Home has no New button, so Edit takes its place at the right edge, with or without the bar. */
   :root .main:is(.project-main, :not(.project-main)):has(> .home) > #view-toolbar { margin-inline-end: 8px; }
-  .home-task { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 8px; }
-  .home-task-title { grid-column: 1 / -1; grid-row: 1; }
-  .home-task-key, .home-task-status, .home-task-due { grid-row: 2; }
-  .home-task-status { max-width: none; }
-  .home-task-due { grid-column: 3; }
   /* One column, in reading order (home.js sorts the panels); no dragging. */
-  .home-grid { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
-  .home-panel { grid-column: 1 / -1; grid-row: auto; min-height: calc(var(--h) * 40px); }
+  .home-grid { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; row-gap: 20px; }
+  /* As high as what it holds; a web page has no height of its own. */
+  .home-panel { grid-column: 1 / -1; grid-row: auto; }
+  .home-panel[data-type="web"] { min-height: calc(var(--h) * 40px); }
+  .home-date { padding-top: 4px; font-size: 22px; }
   [data-home-drag], .home-panel-resize { display: none !important; }
+}
+/* In a narrow panel the name has a line of its own, with the ID and the marks below it. */
+@container home-panel (max-width: 460px) {
+  .home-task { display: grid; grid-template-columns: 16px auto minmax(0, 1fr) 16px 56px; gap: 2px 8px; }
+  .home-task > .home-task-type { grid-area: 1 / 1; }
+  .home-task > .home-task-title { grid-area: 1 / 2 / auto / -1; }
+  .home-task > .home-task-key { grid-area: 2 / 2; min-width: 0; }
+  .home-task > .home-task-status { grid-area: 2 / 3; }
+  .home-task > .home-task-priority { grid-area: 2 / 4; }
+  .home-task > .home-task-due { grid-area: 2 / 5; }
 }

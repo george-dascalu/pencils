@@ -167,6 +167,7 @@ export const TIERS = [
     "e2e/navigation/phone-tabbar.spec.mjs", // switch views from the phone bottom bar
     "e2e/navigation/project-layout.spec.mjs", // switch Tasks and Planning layouts, filters and selection
     "e2e/navigation/search.spec.mjs", // find cards, documents and boards
+    "e2e/navigation/search-plain.spec.mjs", // see the found word in Search
     "e2e/planning/calendar-cross-day-resize.spec.mjs", // resize a calendar card across days
     "e2e/planning/week-board-create-filters.spec.mjs", // filtered creation persists field defaults
     "e2e/planning/week-board-create.spec.mjs", // inline creation saves date and row defaults
@@ -313,6 +314,7 @@ export const TIERS = [
     "e2e/documents/table-editing.spec.mjs", // edit spreadsheet cells, formulas, sort
     "e2e/documents/table-structure.spec.mjs", // rename/hide/drag rows and columns
     "e2e/home/home-panels.spec.mjs", // see Home panels
+    "e2e/home/home-plain.spec.mjs", // read the date, the panels and the card rows on Home
     "e2e/home/home-cards.spec.mjs", // Home card lists and counts
     "e2e/home/home-overview.spec.mjs", // Home loads every project's cards once
     "e2e/home/home-toolbar.spec.mjs", // edit Home layout

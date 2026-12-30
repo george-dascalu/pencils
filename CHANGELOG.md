@@ -5,6 +5,15 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Changed
+- **F0.24-16** Search has the layout of the preview in the interface review.
+  - The word that you search has a yellow mark in the name of each result, and in the text around it.
+  - A result has its icon at the left and no line below it, so more results show at the same time.
+  - The status of a card shows with its name in the project, such as "In progress". Before, it was "in-progress".
+- **F0.24-15** Home has the layout of the preview in the interface review.
+  - Home starts with the date of today.
+  - A panel has no box. Its name is larger, with a line below it. The number of cards is beside the name.
+  - A card in a Card list shows the icon of its type, a coloured mark for its status, its priority and its date. These start at the same place in each row.
+  - On phones, a panel is only as high as what it holds. Before, an empty panel was as high as a full one.
 - **F0.24-14** Kanban has the layout of the preview in the interface review.
   - A column has no box. Its name is larger, with a line below it in the colour of the status.
   - A card in a column has no box. A thin line separates two cards, so more cards show at the same time. A card that you drag has a box.

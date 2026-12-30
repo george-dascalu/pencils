@@ -335,16 +335,21 @@ summary:focus-visible,
 /* "Did you mean" reads as one sentence, the suggestion a link within it. */
 .search-suggestion .text-link { display: inline-flex; justify-content: center; vertical-align: middle; font-size: inherit; text-decoration: underline; }
 @media (pointer: coarse) { .search-suggestion .text-link { min-width: var(--control-height); } }
+/* A result is an entry: its icon in a column of its own, its name, then where it lives (F0.24-16). */
 .search-result {
   width: 100%;
   border: 0;
-  border-bottom: 1px solid var(--line);
-  padding: 14px;
+  border-radius: 6px;
+  padding: 6px 8px;
   background: transparent;
   text-align: left;
   display: grid;
-  gap: 6px;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 2px 12px;
 }
+.search-result > * { grid-column: 2; }
+.search-result > .icon { grid-area: 1 / 1; align-self: center; color: var(--muted); }
+.command-result { grid-template-columns: minmax(0, 1fr); }
 .search-result:hover {
   background: var(--surface-soft);
 }
@@ -352,24 +357,17 @@ summary:focus-visible,
   font-size: 12px;
   color: var(--muted);
 }
-.search-result strong {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
+.search-result strong { font-weight: 600; overflow-wrap: anywhere; }
+.search-result small { margin-inline-end: 4px; font-size: var(--type-small); font-weight: 400; color: var(--muted); }
 .search-result .search-excerpt {
   color: var(--ink);
   overflow-wrap: anywhere;
 }
-.search-excerpt mark {
-  background: color-mix(in srgb, #dab63c 30%, var(--surface));
-  color: var(--ink);
-  padding: 0 1px;
-}
+.search-result mark { padding: 0 2px; border-radius: 4px; background: var(--hl); color: var(--on-hl); }
 /* Bookmarks and Commands rows (search-items.js): the result, then Remove from Search and a drag
    handle, which a mouse sees on hover or focus and touch screens always. */
-.search-item { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
-.search-item > .search-result { flex: 1 1 auto; min-width: 0; border-bottom: 0; }
+.search-item { display: flex; align-items: center; }
+.search-item > .search-result { flex: 1 1 auto; min-width: 0; }
 .search-item > .icon-button { flex: none; color: var(--muted); }
 .search-item-handle { cursor: grab; touch-action: none; }
 .search-item-dragging { position: relative; z-index: 1; background: var(--surface-soft); border-radius: 12px; box-shadow: 0 4px 12px rgb(0 0 0 / 0.16); }
@@ -377,7 +375,6 @@ summary:focus-visible,
 @media (hover: hover) and (pointer: fine) {
   .search-item:not(:hover, :focus-within, .search-item-dragging) > .icon-button { opacity: 0; }
 }
-@media (max-width: 600px) { .search-item { border-bottom: 0; } }
 .search-removed-list { list-style: none; margin: 0; padding: 0; }
 .search-removed-list > li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--control-height); border-bottom: 1px solid var(--line); }
 /* The search window has no title: the field sits at its top, its ✕ clearing the text or closing
@@ -416,11 +413,11 @@ summary:focus-visible,
   .search-dialog-field input { border-radius: 999px; padding-inline: 16px 48px; }
   .search-dialog .field-hint { margin: 8px 12px 2px; font-size: var(--type-meta); }
   /* One line a result: its name, then where it lives; the search syntax hint stays on wider screens. */
-  .search-dialog .search-result { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 12px; border: 0; border-radius: 12px; }
+  .search-dialog .search-result { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 12px; border-radius: 12px; }
+  .search-dialog .search-result > .icon { flex: none; }
   .search-dialog .search-result > strong { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
-  .search-dialog .search-result > strong > .icon { vertical-align: -3px; margin-inline-end: 6px; }
   .search-dialog .search-result > span { flex: 0 1 auto; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .search-dialog .search-result > :not(strong, span:first-of-type) { display: none; }
+  .search-dialog .search-result > :not(.icon, strong, span:first-of-type) { display: none; }
   #global-search-results > .field-hint:last-child, #command-results:not(:has(button)) { display: none; }
 }
 /* The search sheet follows the keyboard; popup entrance/exit uses select-menu.css. */

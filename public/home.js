@@ -3,6 +3,8 @@ import { anchoredPanel } from "./anchored-panel.js";
 import { markdownSlice } from "./canvas-format.js";
 import { statusLabel } from "./workflow-model.js";
 import { priorityLabel } from "./task-priority.js";
+import { taskColorAttributes } from "./task-colors.js";
+import { typeIcon } from "./task-types.js";
 import { formatShortDay } from "./format-date.js";
 import { fieldOn } from "./card-fields.js";
 import { localDate } from "./task-visibility.js";
@@ -12,7 +14,7 @@ import { assigneeFilterValue } from "./project-filters.js";
 // 12-column grid (40px rows), kept on the server (server/home.js). Edit layout drags and resizes
 // panels by hand, pushing overlapped panels down (home-grid.js), adds from a catalogue and removes;
 // every change saves at once. Phones stack the panels in reading order (home.css).
-const ROW = 40, GAP = 12, COLUMNS = 12, ROWS = 400;
+const ROW = 40, GAP = 12, COLUMN_GAP = 24, COLUMNS = 12, ROWS = 400;
 const VIEWS = ["list", "tree", "table", "kanban", "calendar", "timeline", "capacity"];
 const TYPES = [
   ["projects", "Projects", "folder", { w: 12, h: 4 }],
@@ -32,9 +34,10 @@ const KINDS = [["card", "Cards"], ["doc", "Documents"], ["board", "Boards"], ["v
 const itemIcons = { card: "task", doc: "file", board: "board" };
 const DUE = [["", "Any time"], ["overdue", "Overdue"], ["today", "Due today"], ["next7", "Due in the next 7 days"], ["none", "No due date"]];
 const BY = [["status", "Status"], ["priority", "Priority"], ["assignee", "Assignee"]];
+const dateLine = () => new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
 
 export function installHome(ctx) {
-  const { state, api, esc, icon, toast, bookmarks, commands, markdown, welcomePage, renderApp, viewLabel, openProject, openView } = ctx;
+  const { state, api, esc, icon, label, toast, bookmarks, commands, markdown, welcomePage, renderApp, viewLabel, openProject, openView } = ctx;
   let panels = null, loading = null, saving = Promise.resolve(), snapshots = new Map(), visitsCache = new Map(), lastVisit = "", onHome = false, saveMessage = "", saveSequence = 0;
   const panelsUI = anchoredPanel(ctx);
   const me = () => state.session?.user?.name || state.session?.user?.username || "";
@@ -95,12 +98,12 @@ export function installHome(ctx) {
     }
     const add = `<details class="board-menu" data-board-menu="home-add"><summary class="button small" title="Add a panel">${icon("plus")}Add panel</summary><div class="board-menu-panel">${TYPES.map(([type, name, glyph]) => `<button type="button" data-home-add="${type}">${icon(glyph)}${esc(name)}</button>`).join("")}</div></details>`;
     return `<div id="view-toolbar"><div class="home-toolbar"><button type="button" class="icon-button" id="home-edit" data-home="edit" aria-pressed="${editing()}" aria-label="Edit layout" title="Edit layout">${icon("pencil")}</button>${editing() ? add : ""}<span class="board-save" id="home-save" role="status" aria-live="polite">${panels ? saveMessage : "Loading…"}</span><span class="home-title" aria-hidden="true"><span class="home-title-long">Homepage</span><span class="home-title-short">Home</span></span></div></div>
-    <section id="view-content" class="home content${editing() ? " editing" : ""}" aria-label="Home" ${editing() ? 'data-editing=""' : ""}>${panels ? `<div class="home-grid">${stackOrder(panels).map(panelHTML).join("")}</div>` : '<p role="status" class="home-loading">Loading your home…</p>'}</section>`;
+    <section id="view-content" class="home content${editing() ? " editing" : ""}" aria-label="Home" ${editing() ? 'data-editing=""' : ""}>${panels ? `<h1 class="home-date">${esc(dateLine())}</h1><div class="home-grid">${stackOrder(panels).map(panelHTML).join("")}</div>` : '<p role="status" class="home-loading">Loading your home…</p>'}</section>`;
   }
   function panelHTML(p) {
     const [, name] = typeOf(p.type), title = p.settings.title || name, edit = editing();
     const menu = edit ? `<details class="board-menu" data-board-menu="panel-${esc(p.id)}"><summary class="icon-summary" aria-label="Panel options" title="Panel options">${icon("more")}</summary><div class="board-menu-panel">${p.type === "projects" ? "" : `<button type="button" data-home-panel-action="settings" data-panel="${esc(p.id)}">${icon("settings")}Settings</button>`}<button type="button" data-home-panel-action="duplicate" data-panel="${esc(p.id)}">${icon("duplicate")}Duplicate</button><button type="button" data-home-panel-action="remove" data-panel="${esc(p.id)}">${icon("trash")}Remove</button></div></details>` : "";
-    return `<article class="home-panel" data-panel="${esc(p.id)}" data-type="${esc(p.type)}" style="--x:${p.x};--y:${p.y};--w:${p.w};--h:${p.h}" aria-labelledby="home-panel-${esc(p.id)}"><header class="home-panel-head">${edit ? `<button type="button" class="icon-button" data-home-drag aria-label="Move ${esc(title)}" title="Drag to move">${icon("drag")}</button>` : ""}<h2 id="home-panel-${esc(p.id)}">${esc(title)}</h2>${menu}</header><div class="home-panel-body">${bodyNow(p)}</div>${edit ? `<button type="button" class="home-panel-resize" data-home-resize aria-label="Resize ${esc(title)}" title="Drag to resize"></button>` : ""}</article>`;
+    return `<article class="home-panel" data-panel="${esc(p.id)}" data-type="${esc(p.type)}" style="--x:${p.x};--y:${p.y};--w:${p.w};--h:${p.h}" aria-labelledby="home-panel-${esc(p.id)}"><header class="home-panel-head">${edit ? `<button type="button" class="icon-button" data-home-drag aria-label="Move ${esc(title)}" title="Drag to move">${icon("drag")}</button>` : ""}<h2 id="home-panel-${esc(p.id)}">${esc(title)}</h2><small class="home-count"></small>${menu}</header><div class="home-panel-body">${bodyNow(p)}</div>${edit ? `<button type="button" class="home-panel-resize" data-home-resize aria-label="Resize ${esc(title)}" title="Drag to resize"></button>` : ""}</article>`;
   }
   // Bodies that need no data draw at once; the others fill in after mounting.
   function bodyNow(p) {
@@ -123,7 +126,9 @@ export function installHome(ctx) {
     if (!p || ["projects", "commands", "note", "web"].includes(p.type)) return;
     const body = el.querySelector(".home-panel-body");
     try {
-      body.innerHTML = await bodyLater(p);
+      const [html, count = ""] = [await bodyLater(p)].flat();
+      body.innerHTML = html;
+      el.querySelector(".home-count").textContent = count;
     } catch (error) {
       body.innerHTML = `<p class="field-hint">${esc(error.message)}</p>`;
     }
@@ -137,6 +142,7 @@ export function installHome(ctx) {
     if (!snapshots.has(id)) snapshots.set(id, api(`/projects/${id}`).catch((error) => { snapshots.delete(id); throw error; }));
     return snapshots.get(id);
   }
+  const typeMark = (schema, type) => `<span class="home-task-type" role="img" aria-label="${esc(label(type || "task"))}" title="${esc(label(type || "task"))}">${typeIcon(icon, schema, type)}</span>`;
   const config = (snap) => snap.project.schema || { statuses: ["backlog", "todo", "in-progress", "review", "done"], done: ["done"] };
   function matching(snap, s) {
     const today = localDate(), week = new Date(); week.setDate(week.getDate() + 7);
@@ -189,7 +195,7 @@ export function installHome(ctx) {
     const snap = await snapshot(project.id), schema = config(snap);
     if (p.type === "tasks") {
       const list = matching(snap, s), shown = list.slice(0, s.limit || 20);
-      return `<p class="home-count">${list.length} ${list.length === 1 ? "card" : "cards"} · ${esc(project.title)}</p>${shown.length ? `<div class="home-list">${shown.map((t) => `<button type="button" class="home-item home-task" title="${esc(t.title)}" data-feature="search-open" data-kind="card" data-id="${esc(t.id)}" data-project="${esc(project.id)}"><span class="home-task-key">${esc(t.key || "")}</span><span class="home-task-title">${esc(t.title)}</span>${fieldOn(schema, "status") ? `<span class="home-task-status" title="${esc(statusLabel(schema, t.status))}">${esc(statusLabel(schema, t.status))}</span>` : ""}${fieldOn(schema, "due") && t.due ? `<span class="home-task-due">${esc(formatShortDay(t.due))}</span>` : ""}</button>`).join("")}</div>` : '<p class="field-hint">No cards match.</p>'}`;
+      return [shown.length ? `<div class="home-list" style="--key-length:${Math.max(...shown.map((t) => (t.key || "").length))}">${shown.map((t) => `<button type="button" class="home-item home-task" title="${esc(t.title)}" data-feature="search-open" data-kind="card" data-id="${esc(t.id)}" data-project="${esc(project.id)}">${fieldOn(schema, "type") ? typeMark(schema, t.type) : ""}<span class="home-task-key">${esc(t.key || "")}</span><span class="home-task-title">${esc(t.title)}</span>${fieldOn(schema, "status") ? `<span class="home-task-status" ${taskColorAttributes({ config: schema }, "status", t.status)} title="${esc(statusLabel(schema, t.status))}">${esc(statusLabel(schema, t.status))}</span>` : ""}${fieldOn(schema, "priority") ? `<span class="home-task-priority" role="img" aria-label="Priority: ${esc(priorityLabel(t.priority || "none"))}" title="${esc(priorityLabel(t.priority || "none"))} priority" ${taskColorAttributes({ config: schema }, "priority", t.priority)}>${icon(`priority-${t.priority || "none"}`)}</span>` : ""}${fieldOn(schema, "due") ? `<span class="home-task-due">${esc(formatShortDay(t.due))}</span>` : ""}</button>`).join("")}</div>` : '<p class="field-hint">No cards match.</p>', `${list.length} ${list.length === 1 ? "card" : "cards"} · ${project.title}`];
     }
     if (p.type === "stat") {
       const count = matching(snap, s).length, over = s.threshold != null && s.threshold > 0 && count >= s.threshold;
@@ -219,6 +225,11 @@ export function installHome(ctx) {
     if (toolbar) document.querySelector(phone.matches ? "#view-toolbar" : ".topbar .breadcrumb")?.append(toolbar);
   }
   phone.addEventListener("change", placeToolbar);
+  // Home can stay open past midnight.
+  setInterval(() => {
+    const el = document.querySelector(".home-date"), text = dateLine();
+    if (el && el.textContent !== text) el.textContent = text;
+  }, 60_000);
   function mount() {
     placeToolbar();
     for (const el of document.querySelectorAll(".home .home-panel")) void fill(el);
@@ -259,8 +270,8 @@ export function installHome(ctx) {
     if (!p || !grid) return;
     event.preventDefault();
     handle.setPointerCapture(event.pointerId);
-    // A column's pitch is its width plus the gap, as a row's is ROW plus the gap.
-    drag = { id: p.id, handle, resize: handle.hasAttribute("data-home-resize"), x: event.clientX, y: event.clientY, start: { ...p }, cell: (grid.getBoundingClientRect().width + GAP) / COLUMNS, pointer: event.pointerId };
+    // A column's pitch is its width plus the gap, as a row's is ROW plus the gap (home.css).
+    drag = { id: p.id, handle, resize: handle.hasAttribute("data-home-resize"), x: event.clientX, y: event.clientY, start: { ...p }, cell: (grid.getBoundingClientRect().width + COLUMN_GAP) / COLUMNS, pointer: event.pointerId };
     el.classList.add("moving");
   }, true);
   document.addEventListener("pointermove", (event) => {
