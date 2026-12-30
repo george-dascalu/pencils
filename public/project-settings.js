@@ -139,18 +139,20 @@ export const settingsPage = (id) =>
 // save flow and dirty tracking stay unchanged.
 const escapeType = (value) => String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const closeIcon = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
-export function typeChipsHTML(types) {
-  return `<ul class="type-chips" data-type-chips aria-labelledby="type-list-label">${types.map((t) => `<li class="type-chip"><span>${escapeType(t)}</span><button type="button" class="icon-button" data-type-remove="${escapeType(t)}" aria-label="Remove ${escapeType(t)}" title="Remove">${closeIcon}</button></li>`).join("")}</ul>`;
+// `uses` counts the cards of each type: a type in use stays, as the server keeps it too.
+export function typeChipsHTML(types, uses = {}) {
+  return `<ul class="type-chips" data-type-chips data-uses="${escapeType(JSON.stringify(uses))}" aria-labelledby="type-list-label">${types.map((t) => `<li class="type-chip"><span>${escapeType(t)}</span><button type="button" class="icon-button" data-type-remove="${escapeType(t)}" aria-label="Remove ${escapeType(t)}" ${uses[t] ? `disabled title="${uses[t] === 1 ? "1 card uses" : `${uses[t]} cards use`} this type"` : 'title="Remove"'}>${closeIcon}</button></li>`).join("")}</ul>`;
 }
-export function typeFieldHTML(types, { esc, icon }, hint = "Types in use cannot be removed.") {
-  return `<div class="field type-list-field"><span id="type-list-label">Card types</span><input type="hidden" name="types" value="${esc(types.join(", "))}" required>${typeChipsHTML(types)}<div class="type-add"><input data-type-input data-settings-staging aria-label="New type name" placeholder="New type…" maxlength="30"><button type="button" class="button small" data-type-add>${icon("plus")}Add type</button></div><span class="field-hint">${esc(hint)}</span></div>`;
+export function typeFieldHTML(types, { esc, icon }, hint = "Types in use cannot be removed.", uses = {}) {
+  return `<div class="field type-list-field"><span id="type-list-label">Card types</span><input type="hidden" name="types" value="${esc(types.join(", "))}" required>${typeChipsHTML(types, uses)}<div class="type-add"><input data-type-input data-settings-staging aria-label="New type name" placeholder="New type…" maxlength="30"><button type="button" class="button small" data-type-add>${icon("plus")}Add type</button></div><span class="field-hint">${esc(hint)}</span></div>`;
 }
 function typeList(field) {
   return field.value.split(",").map((t) => t.trim()).filter(Boolean);
 }
 function updateTypes(field, types) {
   field.value = types.join(", ");
-  field.closest(".type-list-field").querySelector("[data-type-chips]").outerHTML = typeChipsHTML(types);
+  const chips = field.closest(".type-list-field").querySelector("[data-type-chips]");
+  chips.outerHTML = typeChipsHTML(types, JSON.parse(chips.dataset.uses));
   field.dispatchEvent(new Event("input", { bubbles: true }));
   field.dispatchEvent(new Event("change", { bubbles: true }));
 }
@@ -366,7 +368,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
       );
     const types =
       section === "hierarchy"
-        ? typeFieldHTML(state.config.types, { esc, icon })
+        ? typeFieldHTML(state.config.types, { esc, icon }, undefined, Object.fromEntries(state.config.types.map((type) => [type, state.tasks.filter((t) => t.type === type).length])))
         : "";
     return form(types, "workflow-form");
   }
@@ -374,7 +376,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
     return `<form id="settings-import" data-settings-form><div class="dialog-body"><p>Each selected Markdown file creates one card. Your original files are kept. To keep an Obsidian folder in sync, use ${link("sources", "Data sources & sync")} instead.</p><label class="field">Markdown notes<input type="file" name="notes" accept=".md,text/markdown" multiple required></label><p class="field-hint">Up to 200 files per import. Review the selection before creating cards.</p><div data-import-preview aria-live="polite"></div><div class="form-error hidden" role="alert"></div></div><div class="dialog-foot"><button type="submit" class="button primary" disabled>Import selected notes</button></div></form>`;
   }
   function advanced() {
-    return `<div class="settings-page-body"><section class="settings-action-row"><div><h3>Version history</h3><p>Review saved project settings and restore an earlier version.</p></div><button class="button" data-feature="project-history">Version history</button></section><section class="settings-action-row"><div><h3>${state.project.archived ? "Restore archived project" : "Archive project"}</h3><p>Keep cards and boards while hiding the project from active planning. Restore it at any time.</p></div><button class="button" data-feature="project-archive">${state.project.archived ? "Unarchive project" : "Archive project"}</button></section><section class="settings-action-row settings-danger"><div><h3>Move project to Trash</h3><p>Moves this project and all its cards and boards to Trash. Recover it from Settings → Recovery &amp; backups.</p></div><button class="button danger" data-feature="project-delete">Move to Trash</button></section></div>`;
+    return `<div class="settings-page-body"><section class="settings-action-row"><div><h3>Version history</h3><p>Review saved project settings and restore an earlier version.</p></div><button class="button" data-feature="project-history">Version history</button></section><section class="settings-action-row"><div><h3>${state.project.archived ? "Restore archived project" : "Archive project"}</h3><p>Keep cards and boards while hiding the project from active planning. Restore it at any time.</p></div><button class="button" data-feature="project-archive">${state.project.archived ? "Unarchive project" : "Archive project"}</button></section><section class="settings-action-row settings-danger"><div><h3>Move project to Trash</h3><p>Moves this project and all its cards and boards to Trash. Restore it from Settings → Appearance &amp; workspace → Recovery &amp; backups.</p></div><button class="button danger" data-feature="project-delete">Move to Trash</button></section></div>`;
   }
   // Settings → Debug (owner request T96): what failed, newest first. This browser's list is for
   // everyone; the server's (failed requests, errors and warnings) is for administrators.

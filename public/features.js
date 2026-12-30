@@ -1194,7 +1194,7 @@ export function installFeatures(ctx) {
     }
     if (
       action === "project-delete" &&
-      (await confirmAction({ anchor: el, title: "Move this project to Trash?", message: `${state.project.title} and all its cards and boards move to Trash. Recover it from Settings → Recovery & backups.`, confirmLabel: "Move to Trash", danger: true }))
+      (await confirmAction({ anchor: el, title: "Move this project to Trash?", message: `${state.project.title} and all its cards and boards move to Trash. Restore it from Settings → Appearance & workspace → Recovery & backups.`, confirmLabel: "Move to Trash", danger: true }))
     ) {
       await api(route(), {
         method: "DELETE",

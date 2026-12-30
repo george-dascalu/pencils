@@ -9,12 +9,13 @@ const localDay = (time) => new Date(time).toLocaleDateString("en-CA");
 
 export function projectRecords({ api, esc, icon, state, refresh, toast }) {
   const base = () => `/projects/${state.project.id}`;
-  const title = (item) => `${item.title ? esc(item.title) : "Untitled"}${item.task_key || item.key ? ` <span class="task-id">${esc(item.task_key || item.key)}</span>` : ""}`;
+  const title = (item, id) => `${item.title ? esc(item.title) : "Untitled"}${id ? ` <span class="task-id">${esc(id)}</span>` : ""}`;
+  const kindName = (kind) => names[kind][0].toUpperCase() + names[kind].slice(1);
 
   async function trash(host, valid) {
     const { items } = await api(`${base()}/trash`);
     if (!valid()) return;
-    host.innerHTML = `<div class="settings-page-body">${items.length ? `<ul class="settings-record-list" aria-label="Deleted items">${items.map((item) => `<li class="settings-action-row"><div><h3>${icon(glyphs[item.kind])}${title(item)}</h3><p>Deleted ${esc(formatDateTime(item.deleted))} · deleted for good on ${esc(formatDay(localDay(item.expires)))}</p></div><button type="button" class="button small" data-trash-restore="${esc(item.key)}" aria-label="Restore ${esc(item.title || names[item.kind])}">Restore</button></li>`).join("")}</ul>` : "<p>Trash is empty. Deleted cards, documents and boards wait here for 30 days.</p>"}</div>`;
+    host.innerHTML = `<div class="settings-page-body">${items.length ? `<ul class="settings-record-list" aria-label="Deleted items">${items.map((item) => `<li class="settings-action-row"><div><h3>${icon(glyphs[item.kind])}${title(item, item.task_key)}</h3><p>${kindName(item.kind)} · deleted ${esc(formatDateTime(item.deleted))} · deleted for good on ${esc(formatDay(localDay(item.expires)))}</p></div><button type="button" class="button small" data-trash-restore="${esc(item.key)}" aria-label="Restore ${esc(item.title || names[item.kind])}">Restore</button></li>`).join("")}</ul>` : "<p>Trash is empty. Deleted cards, documents and boards wait here for 30 days.</p>"}</div>`;
     host.onclick = async (event) => {
       const button = event.target.closest("[data-trash-restore]");
       if (!button) return;
@@ -33,7 +34,7 @@ export function projectRecords({ api, esc, icon, state, refresh, toast }) {
 
   // A field name as people say it, for the audit log.
   const field = (name, kind) => ({ body: kind === "card" ? "description" : "text", due: "due date", start: "start date", recurrence: "repeat", fields: "custom fields", title: "name", undo: "undo" })[name] || name;
-  const row = (entry) => `<li class="settings-action-row" data-kind="${esc(entry.kind)}"><div><h3>${icon(glyphs[entry.kind])}<span>${esc(entry.user)} ${esc(entry.action)} ${esc(names[entry.kind] || entry.kind)} ${title(entry)}</span></h3><p>${esc(formatDateTime(entry.at))}${entry.fields?.length ? ` · ${esc(entry.fields.map((name) => field(name, entry.kind)).join(", "))}` : ""}</p></div></li>`;
+  const row = (entry) => `<li class="settings-action-row" data-kind="${esc(entry.kind)}"><div><h3>${icon(glyphs[entry.kind])}<span>${esc(entry.user)} ${esc(entry.action)} ${esc(names[entry.kind] || entry.kind)} ${title(entry, entry.key)}</span></h3><p>${esc(formatDateTime(entry.at))}${entry.fields?.length ? ` · ${esc(entry.fields.map((name) => field(name, entry.kind)).join(", "))}` : ""}</p></div></li>`;
 
   async function audit(host, valid) {
     let entries = (await api(`${base()}/audit`)).entries;

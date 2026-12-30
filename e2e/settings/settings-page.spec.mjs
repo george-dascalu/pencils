@@ -82,3 +82,11 @@ test("saving the organisation's details keeps its people and teams", async ({ pa
   expect(saved.people.map((p) => p.name)).toEqual(["Alice"]);
   expect(saved.teams.map((t) => t.name)).toEqual(["Design"]);
 });
+
+test("the panel keeps its round corners in dark mode", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto(`${app.base}/#project/${app.project.id}/settings/general`);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  // The form has the fill and the corners: a fill on the part inside it would cover them.
+  await expect(page.locator("#project-form > .dialog-body")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+});

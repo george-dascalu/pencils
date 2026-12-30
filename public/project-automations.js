@@ -2,6 +2,20 @@ import { priorityOptions, priorityLabel, defaultPriority } from "./task-priority
 import { randomUUID } from "./uuid.js";
 import { projectPeople } from "./teams.js";
 import { statusLabel } from "./workflow-model.js";
+// A rule as a sentence.
+export function ruleSentence(rule, config) {
+  const status = (id) => statusLabel(config, id);
+  const when = rule.trigger === "due" ? "When a card is due today or overdue"
+    : rule.trigger !== "status" ? "When you run it"
+    : rule.from && rule.to ? `When Status changes from ${status(rule.from)} to ${status(rule.to)}`
+    : rule.to ? `When Status becomes ${status(rule.to)}`
+    : rule.from ? `When Status changes from ${status(rule.from)}` : "When Status changes";
+  const then = rule.field === "priority" ? `set Priority to ${priorityLabel(rule.value)}`
+    : rule.field === "status" ? `set Status to ${status(rule.value)}`
+    : rule.field === "tag" ? `add the tag ${rule.value}`
+    : rule.value ? `set Assignee to ${rule.value}` : "remove the assignee";
+  return `${when}, ${then}.`;
+}
 export function projectAutomations(ctx) {
   const {
     api,
@@ -33,7 +47,7 @@ export function projectAutomations(ctx) {
       return;
     }
     showDialog(
-      `<dialog class="dialog wide-dialog">${dialogHead("Project automation")}<div class="dialog-body"><p>Rules run once per trigger. Actions do not trigger more rules. Source-owned fields are skipped. Due-date rules use the server's UTC date and run each minute; matching cards are changed only when the requested value differs.</p>${rules.map((r) => `<article class="source-card"><h3>${esc(r.name)}</h3><p>${esc(r.trigger)} → ${esc(r.field)} = ${esc(r.value)} · ${r.enabled ? "Enabled" : "Disabled"}</p>${button("edit", "Edit rule", r.id)}${button("preview", "Preview run", r.id)}${button("toggle", r.enabled ? "Disable" : "Enable", r.id)}${button("remove", "Remove", r.id)}</article>`).join("") || "<p>No automation rules.</p>"}${button("add", "Add rule")}<details><summary>Run history (${data.logs.length})</summary>${data.logs.map((l) => `<p>${esc(l.name)} · ${esc(l.at)} · ${l.changed} changes · ${l.errors.length} errors</p>${l.errors.map((e) => `<p>${esc(e.task)}: ${esc(e.error)}</p>`).join("")}`).join("")}</details></div></dialog>`,
+      `<dialog class="dialog wide-dialog">${dialogHead("Project automation")}<div class="dialog-body"><p>Rules run once per trigger. Actions do not trigger more rules. Source-owned fields are skipped. Due-date rules use the server's UTC date and run each minute; matching cards are changed only when the requested value differs.</p>${rules.map((r) => `<article class="source-card"><h3>${esc(r.name)}</h3><p>${esc(ruleSentence(r, state.config))} ${r.enabled ? "On" : "Off"}.</p><div class="source-actions">${button("edit", "Edit rule", r.id)}${button("preview", "Preview run", r.id)}${button("toggle", r.enabled ? "Disable" : "Enable", r.id)}${button("remove", "Remove", r.id)}</div></article>`).join("") || "<p>No automation rules.</p>"}${button("add", "Add rule")}<details><summary>Run history (${data.logs.length})</summary>${data.logs.map((l) => `<p>${esc(l.name)} · ${esc(l.at)} · ${l.changed} changes · ${l.errors.length} errors</p>${l.errors.map((e) => `<p>${esc(e.task)}: ${esc(e.error)}</p>`).join("")}`).join("")}</details></div></dialog>`,
       "automations",
     );
   }

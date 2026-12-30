@@ -1,3 +1,4 @@
+import { ruleSentence } from "../public/project-automations.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -111,4 +112,15 @@ test("status rules do not recursively trigger and due rules skip completed/sourc
   assert.equal(after.logs.length, before + 1);
   assert.equal(after.logs[0].changed, 0);
   assert.match(after.logs[0].errors[0].error, /Source-owned/);
+});
+
+test("a rule reads as a sentence, with the names people see", () => {
+  const config = { statuses: ["review", "done"], status_labels: { review: "In review", done: "Done" } };
+  const rule = (change) => ruleSentence({ trigger: "manual", from: "", to: "", field: "priority", value: "urgent", ...change }, config);
+  assert.equal(rule({ trigger: "due" }), "When a card is due today or overdue, set Priority to Urgent.");
+  assert.equal(rule({ trigger: "status" }), "When Status changes, set Priority to Urgent.");
+  assert.equal(rule({ trigger: "status", to: "review", field: "assignee", value: "Mara" }), "When Status becomes In review, set Assignee to Mara.");
+  assert.equal(rule({ trigger: "status", from: "review", field: "assignee", value: "" }), "When Status changes from In review, remove the assignee.");
+  assert.equal(rule({ trigger: "status", from: "review", to: "done", field: "tag", value: "shipped" }), "When Status changes from In review to Done, add the tag shipped.");
+  assert.equal(rule({ field: "status", value: "done" }), "When you run it, set Status to Done.");
 });

@@ -6,11 +6,11 @@ import { listCallouts } from "./document-list-callouts.js";
 // [option, label, the token it replaces, its default in words]. An unset colour's picker starts
 // from what the token shows in the current theme.
 const colours = [
-  ["accent", "Accent colour", "--green", "theme green"],
+  ["accent", "Accent colour", "--green", "the theme's colour"],
   ["headingColor", "Heading colour", "--ink", "text colour"],
   ["calloutColor", "Callout colour", "--line", "border grey"],
 ];
-const listTints = { important: "red", question: "orange", bookmark: "gold", idea: "violet", person: "teal", cost: "theme green", aside: "grey" };
+const listTints = { important: "red", question: "orange", bookmark: "gold", idea: "violet", person: "teal", cost: "the theme's colour", aside: "grey" };
 const rendered = (token, attributes = {}) => {
   const probe = Object.assign(document.createElement("span"), { hidden: true });
   for (const [name, value] of Object.entries(attributes)) probe.setAttribute(name, value);

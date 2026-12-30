@@ -135,7 +135,9 @@ export function organisationTeams(form, organisation, esc) {
       ),
       host.querySelector(b.hasAttribute("data-add-team") ? "[data-add-team]" : "[data-add-person]"),
     );
-    form.elements.people.dispatchEvent(new Event("input", { bubbles: true }));
+    // A new row saves once it has a name.
+    if (!b.hasAttribute("data-add-person") && !b.hasAttribute("data-add-team"))
+      form.elements.people.dispatchEvent(new Event("input", { bubbles: true }));
   });
   paint();
   return () => {

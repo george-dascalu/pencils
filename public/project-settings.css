@@ -121,6 +121,10 @@
   padding: 16px 24px;
   max-height: none;
 }
+/* The panel has the fill: one on the part inside it would cover the round corners. */
+#settings-panel > form > .dialog-body {
+  background: none;
+}
 #settings-panel .dialog-body {
   overflow: visible;
 }

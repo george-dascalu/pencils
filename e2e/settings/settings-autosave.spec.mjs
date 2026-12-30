@@ -231,3 +231,21 @@ test("adding a card type saves once", async ({ page }) => {
   await expect.poll(async () => (await saved(app.project.id)).schema.types).toContain("research");
   expect(saves, "one change, one save").toBe(1);
 });
+
+test("a new person or team waits for its name before the first save", async ({ page }) => {
+  await page.goto(`${app.base}/#project/${app.project.id}/settings/organisation`);
+  await page.locator("[data-add-person]").click();
+  await expect(page.locator(".person-row").last().locator('[data-person-field="name"]')).toHaveValue("");
+  await expect(status(page)).toHaveText("");
+  await page.locator(".person-row").last().locator('[data-person-field="name"]').fill("Ines");
+  await page.keyboard.press("Tab");
+  await expect(status(page)).toHaveText("Saved");
+  await page.locator("[data-add-team]").click();
+  await expect(status(page)).not.toHaveText("Not saved");
+  await page.locator("[data-team]").last().locator("[data-team-name]").fill("Site");
+  await page.keyboard.press("Tab");
+  await expect(status(page)).toHaveText("Saved");
+  const saved = await app.store.getOrganisation(await page.locator("#organisation-form").getAttribute("data-id"));
+  expect(saved.people.map((p) => p.name)).toContain("Ines");
+  expect(saved.teams.map((t) => t.name)).toContain("Site");
+});

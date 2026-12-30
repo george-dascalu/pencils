@@ -5,6 +5,16 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Fixed
+- **F0.24-13** Nine small faults in Settings are repaired.
+  - **Trash** says what a deleted item is: a card, a document or a board. It no longer shows the name of an internal file as the ID.
+  - In dark mode, the panel of a section has round corners again.
+  - The question before **Move project to Trash** names the real place that brings the project back.
+  - A card type in use has no active cross, and its tooltip says how many cards use the type. Before, the type went away and the save failed.
+  - A new person or team in **Organisation** no longer shows "Not saved" before it has a name.
+  - The buttons of an automation rule and of the data sources have space between them.
+  - The default of **Accent colour** is "the theme's colour". Before, it said "theme green" in each theme.
+  - An automation rule reads as a sentence, for example "When a card is due today or overdue, set Priority to Urgent."
+  - A screen reader and voice control now get the words that a hotkey button shows.
 - **F0.24-9** An edit no longer replaces what another window or another person saved in the same card or document. Before, an open card or document kept its old text after a save that brought the other change, and the next key put the old text back without a sign. Now edits of different parts join. An edit of the same part goes to **Recovery & backups**, where you choose.
   - This is true for card fields and descriptions, also in a List row, a Table cell and the date editor. It is true for the name and the text of an open document, and for a document in the second pane. It is also true for an edit on the offline copy, and for an edit that waits until you sign in again.
   - In a table, an edit of one cell keeps the cells that another window changed. Only a cell that both changed goes to review.

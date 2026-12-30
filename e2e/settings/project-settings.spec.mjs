@@ -109,13 +109,18 @@ test("a custom field survives another page, Back and a reload", async ({ page })
 test("an Obsidian source is set up on its own page, syncs, and its edit page survives a reload", async ({ page }) => {
   await open(page);
   await section(page, "sources");
+  // Its two buttons are one height, 8px apart.
+  const [add, sync] = await Promise.all(["new", "diagnostics"].map((name) => page.locator(`[data-source-action="${name}"]`).boundingBox()));
+  expect(sync.x - add.x - add.width).toBeGreaterThanOrEqual(8);
+  expect([sync.y, sync.height]).toEqual([add.y, add.height]);
   await page.locator('[data-source-action="new"]').click();
   await atHash(page, hash("sources", "new"));
   await expect(page.locator("dialog")).toHaveCount(0);
   await page.locator('#source-config [name="name"]').fill("Obsidian notes");
   await page.locator('#source-config [type="submit"]').click();
   await page.locator('[data-source-action="sync"]').click();
-  await expect(page.getByText(/Up to date · 1 records/)).toBeVisible();
+  await expect(page.getByText(/Up to date · 1 record$|Up to date · 1 record ·/)).toBeVisible();
+  await expect(page.locator(".source-card h3 small")).toHaveText("Obsidian folder");
   await page.locator('[data-source-action="edit"]').click();
   await page.locator("#source-config").waitFor();
   const editUrl = page.url();
@@ -153,6 +158,10 @@ test("automation rules are added, edited, enabled and applied on the page", asyn
   await page.locator('#automation-form [type="submit"]').click();
   await expect(page.getByRole("heading", { name: "Updated rule", exact: true })).toBeVisible();
   await expect(page.locator('[data-automation="edit"]')).toHaveCount(1);
+  // The rule reads as a sentence, and its buttons don't touch.
+  await expect(page.locator(".source-card > p")).toHaveText("When you run it, set Priority to Urgent. Off.");
+  const [edit, preview] = await Promise.all(["edit", "preview"].map((name) => page.locator(`[data-automation="${name}"]`).boundingBox()));
+  expect(preview.x - edit.x - edit.width).toBeGreaterThanOrEqual(8);
   await page.locator('[data-automation="toggle"]').click();
   await expect(page.getByRole("button", { name: "Disable", exact: true })).toBeVisible();
   await page.locator('[data-automation="preview"]').click();

@@ -26,6 +26,9 @@ onDevices(["desktop", "phone"], () => test("style options change the documents a
   const style = await openStyle(page);
   const size = style.getByRole("slider", { name: "Document text size" });
   await expect(style.getByText("Default: 15px")).toBeVisible();
+  // The accent's default is the chosen theme's own colour, which is not green in every theme.
+  await expect(style.getByText("theme green")).toHaveCount(0);
+  await expect(style.locator(".style-option", { hasText: "Accent colour" })).toContainText("Default: the theme's colour");
   await size.fill("19");
   await style.getByRole("slider", { name: "Corner roundness" }).fill("0");
   await style.getByRole("combobox", { name: "Document font" }).selectOption({ label: "Lora" });

@@ -16,6 +16,22 @@ const names = (page) => looks(page).locator(".field").evaluateAll((els) => els.m
 const rgb = (hex) => `rgb(${hex.slice(1).match(/../g).map((v) => parseInt(v, 16)).join(", ")})`;
 const leafPath = /\n  leaf: "([^"]+)"/.exec(readFileSync(new URL("../../public/app.js", import.meta.url), "utf8"))[1];
 
+test("a card type in use can't be removed, and says how many cards use it", async ({ page }) => {
+  await page.goto(`${app.base}/#project/${app.project.id}/settings/hierarchy`);
+  const remove = (type) => page.locator(`[data-type-remove="${type}"]`);
+  await expect(remove("chore")).toBeDisabled();
+  await expect(remove("chore")).toHaveAttribute("title", "1 card uses this type");
+  await expect(remove("bug")).toBeEnabled();
+  // Still so after the list is drawn again.
+  await page.locator("[data-type-input]").fill("visit");
+  await page.locator("[data-type-add]").click();
+  await settingsSaved(page);
+  await expect(remove("chore")).toBeDisabled();
+  await remove("visit").click();
+  await settingsSaved(page);
+  await expect.poll(async () => (await schema()).types).toEqual(["task", "bug", "chore"]);
+});
+
 test("each card type gets an icon and a colour in Settings → Card types, shown on its cards @gate", async ({ page }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/list`);
   await openSettingsPage(page, "hierarchy");
