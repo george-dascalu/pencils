@@ -5,7 +5,7 @@ import { formatShortDay } from "../../public/format-date.js";
 // The cards of a project: [{ file, id, key, title, status, due… }].
 export function cardsOf(app, folder, project) {
   const files = app.vault.getAbstractFileByPath(`${folder}/Projects/${project}/tasks`)?.children || [];
-  return files.flatMap((file) => { const data = file.extension === "md" && app.metadataCache.getFileCache(file)?.frontmatter; return data?.kind === "task" ? { ...data, file } : []; });
+  return files.flatMap((file) => { const data = file.extension === "md" && app.metadataCache.getFileCache(file)?.frontmatter; return data?.kind === "task" && data.id === file.basename ? { ...data, file } : []; /* Sync can keep a second version beside the note */ });
 }
 
 export function dueCards(projects, cards, now = new Date()) {

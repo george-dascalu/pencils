@@ -66,6 +66,9 @@ test("a version from another device: two changes join, and the same change on bo
   await shot(page, "board-copy");
   expect(await fs.readFile(file, "utf8")).toContain("Roses");
   await expect(inTab().locator('[data-node="n-phone"]')).toContainText("Roses");
+  await fs.writeFile(file, JSON.stringify(old)); // a person restores an older version
+  await expect(page.locator(".notice", { hasText: "An older version of the board" })).toBeVisible({ timeout: 8000 });
+  await expect(inTab().locator('[data-node="n-phone"]')).toHaveCount(0);
   noFaults();
 });
 

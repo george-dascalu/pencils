@@ -139,13 +139,14 @@ export class TabView extends ItemView {
       if (!Object.hasOwn(saved, key.slice(0, -6))) return;
       this.leases.add(key);
     }
-    if (value?.length >= LIMIT) { // the text before it stays
-      if (work && !this.warned) new Notice("Obsidian cannot keep a copy of a change this large. Leave this tab open until Pencils saves it.");
-      return void (this.warned = true);
-    }
+    if (value?.length >= LIMIT) return void (work && this.warn()); // the text before it stays
     if (typeof value === "string" && !(work && ["[]", "null"].includes(value))) saved[key] = value;
     else { delete saved[key]; delete saved[`${key}:lease`]; }
-    this.app.saveLocalStorage(name, saved);
+    try { this.app.saveLocalStorage(name, saved); } catch { this.warn(); } // the storage of the device is full
+  }
+  warn() {
+    if (!this.warned) new Notice("Obsidian cannot keep a copy of this change. Leave this tab open until Pencils saves it.");
+    this.warned = true;
   }
   send(message) { if (this.port) this.port.postMessage(message); else this.early?.push(message); }
   // The page went to another place by itself, for example from a number on Overview to its cards. The tab follows it.
@@ -187,6 +188,7 @@ export class TabView extends ItemView {
   // On a phone the tab has the full screen, and Obsidian's bars are above it. They do not change the insets when they go,
   // so that nothing moves during a scroll.
   sendInsets() {
+    if (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--keyboard-height")) > 0) return this.send({ insets: this.measure() }); // the bars are behind the keyboard
     if (!this.insets || !document.body.hasClass("is-hidden-nav")) this.insets = this.measure();
     this.send({ insets: this.insets });
   }

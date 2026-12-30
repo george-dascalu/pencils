@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { follow, shared } from "../src/links.js";
-import { dueCards } from "../src/today.js";
+import { cardsOf, dueCards } from "../src/today.js";
 import { homeOf } from "../src/home-note.js";
 
 const projects = [
@@ -21,6 +21,8 @@ test("a link opens a card, a view, a board or the form of a new card", () => {
   assert.equal(open("project=p-garden01&view=board&board=b-plan0001").place, projects[0].places[2]);
   assert.deepEqual(open("new=card&project=gard"), { form: "p-garden01" });
   assert.deepEqual(open("new=card"), { form: undefined }, "the person chooses the project");
+  assert.deepEqual(follow({ new: "card" }, [{ ...projects[0], key: undefined }], cards), { form: undefined }, "a project with no key yet");
+  assert.ok(follow({ view: "list" }, [{ ...projects[0], key: undefined }], cards).error);
   for (const wrong of ["", "card=NO-1", "project=NO", "project=GARD&view=kanban", "project=GARD&view=documents", "project=GARD&board=b-gone", "project=GARD&view=board&board=b-gone", "new=project&project=GARD"]) assert.ok(open(wrong).error, wrong);
 });
 
@@ -47,5 +49,12 @@ test("the note of the home device gives its ID, its name and the format", () => 
   assert.deepEqual(homeOf(note(id)), { id, name: "Desk \"2\"", format: 1 });
   for (const none of [null, "", "\n"]) assert.equal(homeOf(none), null, "no note, or a write that stopped");
   assert.equal(homeOf(note(id, "format: 7\n")).format, 7);
+  assert.equal(homeOf(note(id, "format: 1\nformat: 12\n")).format, 12, "Sync joined the notes of an old and a new version");
   assert.deepEqual(homeOf(note(`${id}${id}`, "format: 2\n")), { id: null, name: "Desk \"2\"", format: 2 }, "two notes that Sync joined");
+});
+
+test("Today shows a card one time when Sync kept a second version of its note", () => {
+  const note = (basename) => ({ basename, extension: "md" }), files = [note("t-one00001"), note("t-one00001 (Conflicted copy phone 202612301000)")];
+  const app = { vault: { getAbstractFileByPath: () => ({ children: files }) }, metadataCache: { getFileCache: () => ({ frontmatter: { kind: "task", id: "t-one00001" } }) } };
+  assert.deepEqual(cardsOf(app, "Pencils", "p-garden01").map(({ file }) => file), [files[0]]);
 });

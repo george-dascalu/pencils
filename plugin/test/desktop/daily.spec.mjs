@@ -100,6 +100,12 @@ test("a download is a file of the vault, and an attachment opens in Obsidian", a
   await press(made.files[1]);
   await expect.poll(() => page.evaluate(() => window.outside)).toEqual([`Pencils/Projects/${made.project.id}/attachments/${made.files[1]}`]);
   await expect(tabTitle(), "no empty tab").toHaveText("Table");
+  await page.evaluate((file) => window.app.vault.create(file, "echo hi").then(() => {}), `Pencils/Projects/${made.project.id}/attachments/a-plan.sh`); // Pencils takes no such file, but another program can put it there
+  await press("a-plan.sh");
+  await expect(page.locator(".notice", { hasText: "Obsidian cannot show this kind of file." })).toBeVisible();
+  expect(await page.evaluate(() => window.outside.length), "no program starts").toBe(1);
+  await inTab().locator("body").evaluate((body) => body.appendChild(Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob(["1"])), download: "plugin.js" })).click());
+  await expect(page.locator(".notice", { hasText: "Pencils does not export this kind of file." })).toBeVisible();
   await press(made.files[0]);
   await expect(page.locator(`${active} [data-type="image"] img`)).toBeVisible();
   noFaults();
@@ -123,6 +129,24 @@ test("with files of a newer version, this device shows all and changes nothing",
   await expect(page.locator(".notice", { hasText: "Another device has a newer version of Pencils." })).toBeVisible({ timeout: 8000 });
   expect(await fs.readFile(card, "utf8")).toBe(before);
   expect(await fs.readFile(note, "utf8")).toContain("format: 2");
+  for (const lost of [() => fs.writeFile(note, ""), () => fs.rm(note)]) { // the note is gone, and the files still have the newer form
+    await lost();
+    await app.close(); await start();
+    await expect(page.locator(".notice", { hasText: "Another device has a newer version of Pencils." })).toBeVisible({ timeout: 8000 });
+    expect(await page.evaluate(() => window.app.plugins.plugins.pencils.store.readOnly)).toBe(true);
+    expect(await fs.readFile(note, "utf8").catch(() => ""), "this device does not become the home device").toBe("");
+  }
+});
+
+test("a new card opens its form in a tab that Obsidian did not load yet", async () => {
+  await place("list");
+  await page.evaluate((file) => window.app.workspace.getLeaf("tab").openFile(window.app.vault.getAbstractFileByPath(file)), "Pencils/Home device.md");
+  await page.evaluate(() => window.app.workspace.requestSaveLayout.run?.());
+  await app.close(); await start();
+  await expect.poll(() => page.evaluate(() => window.app.workspace.getLeavesOfType("pencils-tab").map((leaf) => leaf.isDeferred))).toEqual([true]);
+  await link({ new: "card", project: "ORCH" });
+  await expect(inTab().locator('#task-form [name="title"]')).toBeVisible({ timeout: 8000 });
+  noFaults();
 });
 
 test("on a phone, Today is in the drawer and the form of a new card fits above the keyboard", async () => {
@@ -149,5 +173,11 @@ test("on a phone, Today is in the drawer and the form of a new card fits above t
   await keyboard(0);
   await expect.poll(async () => (await frame.boundingBox()).height).toBeGreaterThan(700);
   expect(await space()).toBeGreaterThan(20);
+  // The same after a scroll took the bars of Obsidian away.
+  await page.evaluate(() => document.body.classList.add("is-hidden-nav"));
+  await keyboard(336);
+  await expect.poll(space).toBe(0);
+  await keyboard(0);
+  await expect.poll(space).toBeGreaterThan(20);
   noFaults();
 });

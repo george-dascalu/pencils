@@ -184,7 +184,9 @@ test("on a phone the fields and the subtasks fit, and a menu changes a field", a
   await phone();
   await open(made.card);
   const width = await page.evaluate(() => window.innerWidth);
-  for (const one of await head().locator(".pencils-fields > *").all()) { const box = await one.boundingBox(); expect(box.x + box.width).toBeLessThanOrEqual(width); }
+  const ends = await head().locator(".pencils-fields > *").evaluateAll((all) => all.map((one) => one.getBoundingClientRect().right)); // in one step: the card can draw them again
+  expect(ends.length).toBeGreaterThan(3);
+  expect(Math.max(...ends)).toBeLessThanOrEqual(width);
   await shot(page, "phone-fields");
   await note().locator(".cm-scroller").evaluate((one) => { one.scrollTop = 9999; });
   const [last, bar] = [await foot().boundingBox(), await page.locator(".mobile-navbar").boundingBox()];

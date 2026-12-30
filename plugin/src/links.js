@@ -18,7 +18,7 @@ export function follow({ card, project, view, board, new: form }, projects, card
     for (const one of projects) for (const { id, key } of cards(one.id)) if (same(id, card) || same(key, card)) return { card: { project: one.id, id } };
     return { error: `There is no card "${card}" here.` };
   }
-  const one = projects.find(({ id, key }) => same(id, project) || same(key, project)) || projects.find(({ title }) => same(title, project));
+  const one = project && (projects.find(({ id, key }) => same(id, project) || same(key, project)) || projects.find(({ title }) => same(title, project)));
   if (project && !one) return { error: `There is no project "${project}" here.` };
   if (form) return form === "card" ? { form: one?.id } : { error: `Pencils cannot make "${form}" from a link.` };
   if (!one) return { error: "This link has no project and no card." };

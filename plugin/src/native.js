@@ -17,6 +17,8 @@ import { dispatch } from "./dispatch.js";
 import { Settings, DEFAULTS } from "./settings.js";
 
 const STARTED = "pencils-ready"; // in the storage of the device, not in data.json: Sync takes that file to a new phone
+const SAVED = /\.(csv|json|md|svg|png|pdf|txt)$/i; // what the page exports
+const PAPER = /^(txt|csv|zip)$/i; // the attachments of Pencils that Obsidian cannot show, for the device
 const WAIT = 'Wait until Obsidian Sync shows "Fully synced". Then start Pencils on this device.';
 
 export function native(plugin) {
@@ -51,7 +53,8 @@ export function native(plugin) {
         store.openedAt = at;
         store.flush = flush;
         store.events.on("change", () => { if (!taking) tell(); });
-        store.events.on("board-copy", ({ board, copy }) => new Notice(`Two devices changed the same part of the board "${board}". The version of this device is in the board "${copy}".`, 0));
+        store.events.on("board-copy", ({ board, copy, old }) => new Notice(old ? `An older version of the board "${board}" came back. The version before it is in the board "${copy}".`
+          : `Two devices changed the same part of the board "${board}". The version of this device is in the board "${copy}".`, 0));
         setTimeout(() => home.open(store).catch(console.error)); // after this answer, which a claim needs
       }
       return store;
@@ -83,7 +86,10 @@ export function native(plugin) {
       if (place.document) return this.openDocument(place, event);
       const mod = Keymap.isModEvent(event), open = !mod && workspace.getLeavesOfType(TAB).find((leaf) => samePlace(leaf.getViewState().state, place));
       if (Platform.isPhone) workspace.leftSplit.collapse();
-      if (open) return workspace.setActiveLeaf(open, { focus: true });
+      if (open) {
+        workspace.setActiveLeaf(open, { focus: true });
+        return open.loadIfDeferred(); // a tab from the last start has no view before a person looks at it
+      }
       const recent = workspace.getMostRecentLeaf(), leaf = !mod && recent?.view.getViewType() === "empty" ? recent : workspace.getLeaf(mod || "tab");
       await leaf.setViewState({ type: TAB, state: place, active: true });
     },
@@ -146,6 +152,7 @@ export function native(plugin) {
     },
     // A frame on a phone saves no file. The file goes where Obsidian puts the attachments of this vault.
     async saveFile(name, data) {
+      if (!SAVED.test(name)) throw new Error("Pencils does not export this kind of file.");
       const path = await app.fileManager.getAvailablePathForAttachment(name.replace(/[\\/:*?"<>|#^[\]]/g, "-"));
       await vault.createBinary(path, data);
       new Notice(`Saved in this vault: ${path}`);
@@ -153,9 +160,11 @@ export function native(plugin) {
     // A picture or a file of a card is in the vault already, so Obsidian shows it.
     openAttachment(url) {
       const [, project, name] = /^\/api\/projects\/([\w-]+)\/attachments\/([^/?]+)/.exec(url) || [], path = project && `${this.folder}/Projects/${project}/attachments/${decodeURIComponent(name)}`;
-      const file = path && vault.getAbstractFileByPath(path); // Obsidian gives a kind that it cannot show to the device, and a new tab would stay empty
-      if (file) return workspace.openLinkText(path, "", app.viewRegistry.getTypeByExtension(file.extension) ? "tab" : false);
-      new Notice("This file is not here.");
+      const file = path && vault.getAbstractFileByPath(path);
+      if (!file) return void new Notice("This file is not here.");
+      const shows = app.viewRegistry.getTypeByExtension(file.extension); // Obsidian gives another kind to the device, and a new tab would stay empty
+      if (shows || PAPER.test(file.extension)) return workspace.openLinkText(path, "", shows ? "tab" : false);
+      new Notice(`Obsidian cannot show this kind of file. You find it in the vault: ${path}`, 0); // it can be a program
     },
     // A phone has one place, so the card takes the tab and Back returns. Elsewhere the cards share one tab beside the list.
     async openCard(project, id, from, here = false) {
@@ -201,7 +210,7 @@ export function native(plugin) {
     files.clear();
     for (const file of all) if (!(await store.ownWrite(`/${file}`))) {
       taking = true; store.changed(`/${file}`); taking = false;
-      if (file.endsWith(".canvas")) await store.mutate(() => store.settle(`/${file}`)).catch(console.error);
+      if (file.endsWith(".canvas")) await store.returned(`/${file}`).catch(console.error);
       home.tend();
     }
     if (!home.chosen) home.tend(); // the first project of a new folder
@@ -235,7 +244,7 @@ export function native(plugin) {
   plugin.registerEvent(app.metadataCache.on("changed", ({ path }) => watched(path) && today()));
   plugin.registerEvent(app.metadataCache.on("resolved", () => today()));
   plugin.registerDomEvent(document, "visibilitychange", () => today());
-  plugin.registerInterval(window.setInterval(() => today(), 600_000));
+  plugin.registerInterval(window.setInterval(() => today(), 60_000));
   const reveal = async () => {
     const leaf = workspace.getLeavesOfType(PANEL)[0] || workspace.getLeftLeaf(false);
     await leaf.setViewState({ type: PANEL, active: true });

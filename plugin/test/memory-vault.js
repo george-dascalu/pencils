@@ -1,7 +1,8 @@
 // A vault in memory: the adapter, and the tree that Obsidian keeps of the files that are not hidden. `calls` counts the
 // calls to the adapter. `wait` is the time of one call in milliseconds, and the calls wait for each other, as on a phone.
 // `stop` is the number of the write at which the app stops: this write does half of its work, and no later call does any.
-export function memoryVault(start = {}, { wait = 0, stop = Infinity } = {}) {
+// `fail` is the number of a write that does half of its work and fails, while the app goes on.
+export function memoryVault(start = {}, { wait = 0, stop = Infinity, fail } = {}) {
   const files = new Map(), folders = new Set(["", ".obsidian", ".obsidian/plugins", ".obsidian/plugins/pencils"]), calls = {}, late = new Map(); // late: what the tree still says about a file
   let clock = 1_700_000_000_000, last = Promise.resolve(), writes = 0;
   const size = (data) => (typeof data === "string" ? new TextEncoder().encode(data).length : data.byteLength);
@@ -42,12 +43,13 @@ export function memoryVault(start = {}, { wait = 0, stop = Infinity } = {}) {
     copy: (from, to) => { free(to); home(to); put(to, need(from).text); },
   };
   // What a write leaves when the app stops in the middle of it: half of the text, or nothing.
-  const half = { write: (path, data) => put(path, data.slice(0, data.length >> 1)), writeBinary: (path, data) => put(path, data.slice(0, data.byteLength >> 1)), copy: (from, to) => put(to, need(from).text.slice(0, size(need(from).text) >> 1)) };
+  const half = { append: (path, data) => writing.append(path, data.slice(0, data.length >> 1)), write: (path, data) => put(path, data.slice(0, data.length >> 1)), writeBinary: (path, data) => put(path, data.slice(0, data.byteLength >> 1)), copy: (from, to) => put(to, need(from).text.slice(0, size(need(from).text) >> 1)) };
   const adapter = Object.fromEntries(Object.entries({ ...reads, ...writing }).map(([name, run]) => [name, (...values) => {
     calls[name] = (calls[name] || 0) + 1;
     return (last = last.catch(() => {}).then(() => (wait ? new Promise((done) => setTimeout(done, wait)) : null)).then(() => {
       if (name in writing && ++writes >= stop) { if (writes === stop) half[name]?.(...values); }
       if (writes >= stop) throw new Error("The app stopped.");
+      if (name in writing && writes === fail) { half[name]?.(...values); throw new Error("The disk is full."); }
       return run(...values);
     }));
   }]));

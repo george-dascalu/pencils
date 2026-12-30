@@ -5,7 +5,7 @@ import { Notice, Platform, debounce } from "obsidian";
 import { FORMAT, HOME, homeNote, homeOf } from "./home-note.js";
 import { INBOX, takeInbox } from "./inbox.js";
 
-const DEVICE = "pencils-device", NAME = "pencils-device-name", QUIET = 5000, MINUTE = 60_000, HOUR = 3_600_000;
+const DEVICE = "pencils-device", NAME = "pencils-device-name", FORM = "pencils-format", QUIET = 5000, MINUTE = 60_000, HOUR = 3_600_000;
 const kind = () => (Platform.isIosApp ? (Platform.isPhone ? "iPhone" : "iPad") : Platform.isAndroidApp ? "Android" : Platform.isMacOS ? "Mac" : Platform.isWin ? "Windows PC" : "Linux PC");
 
 export function homeDevice(plugin, pencils) {
@@ -21,10 +21,11 @@ export function homeDevice(plugin, pencils) {
     get here() { return home.chosen?.id === id && !home.newer; },
     get notePath() { return `${pencils.folder}/${HOME}`; },
     async look() {
-      const note = homeOf(await app.vault.adapter.read(home.notePath).catch(() => null));
+      const { adapter } = app.vault, text = await adapter.read(home.notePath).catch(() => null), note = homeOf(text);
       home.chosen = note?.id ? note : null;
-      home.free = !note; // with a note that nobody can read, the person decides, or two desktops would write it in turns
-      home.newer = note?.format > FORMAT;
+      home.free = !note && (text !== null || !(await adapter.exists(home.notePath))); // with a note that nobody can read, the person decides, or two desktops would write it in turns
+      if (note) app.saveLocalStorage(FORM, note.format); // for a note that is deleted or empty later: the files still have the newer form
+      home.newer = (app.loadLocalStorage(FORM) || 0) > FORMAT;
     },
     async claim() {
       (await pencils.store()).home = true; // so the note, which comes back as a change, starts nothing
@@ -34,10 +35,10 @@ export function homeDevice(plugin, pencils) {
     // At the start of a store, and when another device is the home device.
     async open(store) {
       await home.look();
-      if (home.free && Platform.isDesktopApp && app.vault.getAbstractFileByPath(`${pencils.folder}/Projects`)) return home.claim();
+      if (home.free && !home.newer && Platform.isDesktopApp && app.vault.getAbstractFileByPath(`${pencils.folder}/Projects`)) return home.claim();
       if (!home.free && !home.chosen && !home.newer && Platform.isDesktopApp) new Notice("Two devices are the home device of Pencils, or none. Choose one in the settings of Pencils.", 0);
       if (home.newer) new Notice("Another device has a newer version of Pencils. This device shows your projects, but it saves no change until it has that version too. Wait for Sync, then restart Obsidian.", 0);
-      Object.assign(store, { home: home.here, person: home.name, readOnly: home.newer });
+      Object.assign(store, { home: home.here, person: home.name, readOnly: home.newer, patience: MINUTE });
       if (home.newer) return;
       await store.settleAll();
       await store.tidy(true);
@@ -58,7 +59,12 @@ export function homeDevice(plugin, pencils) {
     },
     inboxLater: debounce(() => home.inbox(), MINUTE, true),
     // After a change from outside. It waits until nothing changes, because Sync brings the notes one by one.
-    tend: debounce(async () => { const store = await pencils.store(); return home.chosen || !home.free ? store.tidy() : home.open(store); }, QUIET, true),
+    tend: debounce(async () => {
+      const store = await pencils.store();
+      if (home.free && Platform.isDesktopApp) return home.open(store);
+      await store.tidy();
+      if (store.before.size) window.setTimeout(home.tend, MINUTE); // a value that waits for the note which explains it
+    }, QUIET, true),
   };
   plugin.registerInterval(window.setInterval(() => pencils.started() && pencils.store().then((store) => store.purgeTrash()), HOUR));
   return home;

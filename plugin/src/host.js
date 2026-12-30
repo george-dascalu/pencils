@@ -17,6 +17,8 @@ class VaultStore extends BoardStore {
   // Obsidian tells of each change of a file, as the watcher of the server does. The caches of the store need one.
   watcher = { close() {} };
   given = new Map(); // project -> the last card number that this device gave
+  // With files of a newer version, also the repair of a stopped save waits for that version.
+  async init() { if (!this.readOnly) return super.init(); }
   // A device that only reads makes no folder.
   async initialise() {
     if (!this.writes && !(await fs.stat(path.join(this.root, ".pencils")).catch(() => null))) return;
@@ -50,6 +52,8 @@ class VaultStore extends BoardStore {
   }
   // The home device corrects what another program, or a merge of Sync, left in a note.
   before = new Map(); // a note that changed from outside -> its last version here
+  patience = 0; // Sync brings the notes one by one: how long a card can wait for its status in the settings, or a project for its organisation
+  waits = new Map(); // a note that waits -> the time of the first look at it
   held = new Map(); // a file -> the record that a save must find there, while the text of the file is the same
   async holding(file, record, work) {
     this.held.set(file, record);
@@ -57,7 +61,7 @@ class VaultStore extends BoardStore {
   }
   async tidy(always = false) {
     if (!this.home || !(await fs.stat(path.join(this.root, "Projects")).catch(() => null))) return; // a wrong name in the settings makes no folder
-    const adopt = async () => { for (const [file, old] of this.before) { this.before.delete(file); await this.adopt(file, old).catch((error) => error.status < 500 || console.error(error)); } };
+    const adopt = async () => { for (const [file, old] of [...this.before]) { this.before.delete(file); await this.adopt(file, old).catch((error) => error.status < 500 || console.error(error)); } };
     await this.list(); // reads the projects and the organisations
     await adopt();
     for (const { id } of (await this.list()).projects) for (const kind of ["tasks", "documents"]) await this.children(id, kind, { shared: true });
@@ -90,9 +94,13 @@ class VaultStore extends BoardStore {
       const now = mend(await fs.readFile(file, "utf8"), old.data, valid);
       if (!now) return;
       if (Object.keys(now.data).some((key) => JSON.stringify(now.data[key]) !== JSON.stringify(now.record.data[key]))) {
+        const { status, type, organisation } = now.record.data, alone = task ? !config.statuses.includes(status) || !config.types.includes(type) : kind === "project" && !organisations.has(organisation);
+        if (!this.waits.has(file)) this.waits.set(file, Date.now());
+        if (alone && Date.now() - this.waits.get(file) < this.patience) return void this.before.set(file, old);
         await this.old(file, now.record.raw);
         await this.holding(file, now.record, () => this.write(file, now.data, now.record.body, now.record));
       }
+      this.waits.delete(file);
       return { config };
     });
     if (task && now) await this.mutate(() => this.follow(file, old.data, now.config)); // a save of its own: the store can refuse it, for example an unknown person

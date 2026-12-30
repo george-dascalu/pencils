@@ -608,6 +608,7 @@ export function installRecovery(Store) {
     // Deletes for good the cards, documents and boards deleted more than 30 days ago.
     // Queued with the writes, so a restore can't race it, without a backup or journal entry.
     purgeTrash(now = Date.now()) {
+      if (this.readOnly) return Promise.resolve(0);
       const run = this.queue.then(async () => {
         let count = 0;
         for (const item of await this.trash())

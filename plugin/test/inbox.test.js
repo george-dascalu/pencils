@@ -19,6 +19,9 @@ test("the lines of the note", () => {
   assert.deepEqual(cards.map(({ title, body }) => [title, body]), [["Buy soil", ""], ["Call Ada", ""], ["Water the bed", ""], ["Weed", ""], ["From the phone", "2026-12-30 14:05"], ["from a shortcut", "2026-12-30T14:05:09Z"], ["With a text", "First line\n- second\n\nafter an empty line"], ["14 seeds", ""]]);
   assert.deepEqual(cards.map(({ creation_request }) => !!creation_request), [false, false, false, false, true, true, false, false]);
   assert.equal(rest, "# To sort\n\n- [x] Done already\n---\n\n- [x] Done too\n  with a text");
+  const times = "2026-12-30 10:00:00\n- 2026-12-30 10:00\n2026-12-30T10:00:00.000Z";
+  assert.deepEqual(inboxLines(times), { cards: [], rest: times }, "a shortcut with an empty text");
+  assert.deepEqual(inboxLines("2026-12-30 10:00: 2 bags of soil").cards.map(({ title }) => title), ["2 bags of soil"]);
   const [long] = inboxLines("a".repeat(400)).cards;
   assert.deepEqual([long.title.length, long.body.length], [300, 400]);
 });

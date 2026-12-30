@@ -15,10 +15,11 @@ export function indexFile(store, adapter, file) {
   return {
     async load() {
       try {
-        const { app, root, notes, summaries } = JSON.parse(await adapter.read(file));
+        const { app, root, notes, summaries, boards = [] } = JSON.parse(await adapter.read(file));
         if (app !== version || root !== store.root) return 0; // a new version can read a note in another way, and the owner can choose another folder
         for (const [name, key, data, body, revision] of notes) store.cache.set(name, { key, record: { data, body, revision } });
         for (const [name, one] of summaries) store.summaries.set(name, one);
+        for (const [name, one] of boards) store.known.set(name, one);
         saved = state();
         return notes.length;
       } catch { return 0; } // no index yet, or half a one: the notes are read
@@ -26,7 +27,7 @@ export function indexFile(store, adapter, file) {
     async save() {
       const now = state();
       if (now === saved) return;
-      await adapter.write(file, JSON.stringify({ app: version, root: store.root, notes: notes(), summaries: [...store.summaries] }));
+      await adapter.write(file, JSON.stringify({ app: version, root: store.root, notes: notes(), summaries: [...store.summaries], boards: [...store.known] }));
       saved = now;
     },
   };

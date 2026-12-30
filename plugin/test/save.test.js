@@ -199,3 +199,29 @@ test("a folder that a Pencils server uses opens for no device, and nothing chang
   await assert.rejects(() => store.snapshot("p-garden01"), { status: 423, message: /server uses this folder/ });
   assert.deepEqual([...memory.files.keys()], before);
 });
+
+test("with files of a newer version, a device changes no file: at its start, in its trash and for each request", async () => {
+  const whole = memoryVault(garden()), first = open(whole, { home: true });
+  await ask(first, "PATCH", "/tasks/t-one00001", { status: "done", revision: (await ask(first, "GET", "/tasks/t-one00001")).data.revision });
+  let stopped; // a save that did not end: its repair is work for the newer version too
+  for (let at = 1; !stopped; at++) {
+    const memory = whole.copy({ stop: at }), store = open(memory);
+    await ask(store, "POST", "/documents", { title: "Notes", body: "" }).catch(() => {});
+    if ([...memory.files.keys()].some((path) => /\/journal\/.*\.json$/.test(path))) stopped = memory;
+  }
+  const old = "Pencils/.trash/old", memory = stopped.copy(), all = () => JSON.stringify([...memory.files.keys()].map((path) => [path, read(memory, path)]));
+  memory.put(old, "---\nid: t-old00001\nkind: task\nproject: p-garden01\ntitle: Old\n---\n");
+  const before = all(), store = open(memory, { home: true, readOnly: true });
+  await store.settleAll();
+  await store.tidy(true).catch(() => {});
+  await store.purgeTrash(Date.now() + 365 * 86_400_000);
+  const { data: card } = await ask(store, "GET", "/tasks/t-one00001");
+  assert.equal(card.status, "done");
+  for (const [method, url, body] of [["PATCH", "/tasks/t-one00001", { status: "todo", revision: card.revision }], ["DELETE", `/tasks/t-one00001?revision=${card.revision}`], ["POST", "/tasks", { title: "New" }], ["POST", "/documents", { title: "New", body: "" }],
+    ["POST", "/boards", { title: "New" }], ["POST", "/attachments", { name: "a.png", data: "iVBORw0KGgo=" }]]) assert.equal((await ask(store, method, url, body)).status, 403, `${method} ${url}`);
+  assert.equal(all(), before);
+  assert.equal(memory.writes(), 0);
+  store.readOnly = false; // the plugin has the newer version now
+  assert.equal((await ask(store, "PATCH", "/tasks/t-one00001", { status: "todo", revision: card.revision })).status, 200);
+  assert.equal([...memory.files.keys()].some((path) => /\/journal\/.*\.json$/.test(path)), false, "the repair of the stopped save");
+});

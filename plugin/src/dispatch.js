@@ -47,6 +47,7 @@ export async function dispatch(store, { method = "GET", url: address, body }, pe
   const routes = resource === "projects" && kind ? (kind === "boards" ? (parts.length > 5 ? boardsRoutes : recordsRoutes) : IN_PROJECT[kind]) : OUTSIDE[resource];
   if (!routes) return answer;
   try {
+    await store.init(); // after a stop, the repair comes before the first read; the server does this at its start
     await routes({
       store, auth: { ...auth, user: async () => user }, user, url, method, parts, resource, project, kind, id, json, rooms: new Map(), headers: {}, write: method !== "GET",
       req: { headers: { "x-pencils-name": encodeURIComponent(person) }, pencilsInput: method === "GET" ? {} : parse(resource === "projects" ? kind : null, body) },

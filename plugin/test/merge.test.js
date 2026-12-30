@@ -187,3 +187,31 @@ test("a note that nobody can correct stays as it is", async () => {
   await store.tidy();
   assert.equal(read(memory, path), wrong);
 });
+
+test("Sync brings a card before the status that it needs: the home device waits for the settings of the project", async () => {
+  const memory = garden(), store = makeStore({ adapter: memory.adapter, vault: memory.vault }, "Pencils", { home: true }), path = at("t-one00001"), project = `${P}/project.md`;
+  store.patience = 60_000;
+  await store.tidy(true);
+  const outside = async (path, edit) => { memory.put(path, edit(read(memory, path))); store.changed(`/${path}`); await store.tidy(); };
+  await outside(path, (text) => text.replace("status: todo", "status: blocked"));
+  assert.match(read(memory, path), /status: blocked/);
+  await outside(path, (text) => text.replace("title: Dig", "title: Dig deep"));
+  await outside(project, (text) => text.replace("color:", `schema:\n  statuses: [todo, blocked, done]\n  done: [done]\n  types: [task, bug, epic]\ncolor:`));
+  const one = (await cards(store))["t-one00001"];
+  assert.deepEqual([one.status, one.title, store.before.size], ["blocked", "Dig deep", 0]);
+  await outside(project, (text) => text.replace("organisation: o-default", "organisation: o-later"));
+  assert.match(read(memory, project), /organisation: o-later/);
+  assert.equal(store.before.size, 1, "a later look finds it");
+  store.patience = 0; // the time is over, and it did not come
+  await store.tidy();
+  assert.deepEqual([/organisation: o-default/.test(read(memory, project)), store.before.size], [true, 0]);
+});
+
+test("a wrong value that needs no other note gets its correction at once", async () => {
+  const memory = garden(), store = makeStore({ adapter: memory.adapter, vault: memory.vault }, "Pencils", { home: true }), path = at("t-one00001");
+  store.patience = 60_000;
+  await store.tidy(true);
+  memory.put(path, read(memory, path).replace("priority: medium", "priority: highlow")); store.changed(`/${path}`);
+  await store.tidy();
+  assert.match(read(memory, path), /priority: medium/);
+});

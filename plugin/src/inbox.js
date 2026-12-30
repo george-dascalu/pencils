@@ -4,6 +4,7 @@ import { hash } from "../../server/values.js";
 
 export const INBOX = "Inbox.md";
 const LINE = /^(?:[-*+] |\d+[.)] )?(?:\[ \] )?(?:(\d{4}-\d\d-\d\d[T ]\d\d:\d\d(?::\d\d)?(?:\.\d+)?(?:Z|[+-]\d\d:?\d\d)?)[ ,:–-]*)?(\S.*)$/;
+const EMPTY = /^(?:[-*+] |\d+[.)] )?(?:\[ \] )?\d{4}-\d\d-\d\d[T ]\d\d:\d\d[\d:.Z+-]*$/; // a time and no text
 const LONGEST = 300; // of a title
 
 // A heading, a completed line and an empty line stay. An indented line goes with the line above it, also after an empty line.
@@ -14,7 +15,7 @@ export function inboxLines(text) {
     if (!line.trim()) { empty.push(line); continue; }
     if (above && /^\s/.test(line)) { above.push(...empty.splice(0), above === rest ? line : line.replace(/^(\t| {1,4})/, "")); continue; }
     rest.push(...empty.splice(0));
-    const [, time, name] = /^#+ |^\s*(?:[-*+] )?\[[xX]\]/.test(line) || !/[\p{L}\p{N}]/u.test(line) ? [] : LINE.exec(line.trim()) || [];
+    const [, time, name] = /^#+ |^\s*(?:[-*+] )?\[[xX]\]/.test(line) || !/[\p{L}\p{N}]/u.test(line) || EMPTY.test(line.trim()) ? [] : LINE.exec(line.trim()) || [];
     above = name ? [] : rest;
     if (name) items.push({ line, time, name, more: above }); else rest.push(line);
   }

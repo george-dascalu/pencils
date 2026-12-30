@@ -41,7 +41,7 @@ test("a board names its cards from the root of the vault, on one line for each o
 });
 
 test("Undo works after a restart, and the log stays small", async () => {
-  const memory = garden(), log = `Pencils/.pencils/undo/p-garden01.b-plan0001.desk.jsonl`;
+  const memory = garden(), size = () => [...memory.files].find(([path]) => path.includes("/.pencils/undo/"))[1].stat.size;
   await edit(open(memory), add("n-new"));
   const store = open(memory), { data } = await ask(store, "GET", "/boards/b-plan0001/operations");
   assert.deepEqual(data.operations.map(({ summary }) => summary), ["Added 1 object"]);
@@ -49,7 +49,7 @@ test("Undo works after a restart, and the log stays small", async () => {
   assert.equal(node(await board(store), "n-new"), undefined);
   store.undoBytes = 3000;
   for (let i = 0; i < 40; i++) await edit(store, set("n-note", { text: `Seeds ${i}` }));
-  assert.ok(memory.files.get(log).stat.size < 7000, String(memory.files.get(log).stat.size));
+  assert.ok(size() < 7000, String(size()));
   const last = (await ask(open(memory), "GET", "/boards/b-plan0001/operations")).data.operations.at(-1);
   assert.equal((await ask(store, "POST", "/boards/b-plan0001/undo", { operation: last.id })).status, 200);
   assert.equal(node(await board(store), "n-note").text, "Seeds 38");
@@ -170,4 +170,216 @@ test("a second version beside a board, as Sync can make it, is a board of its ow
   const store = open(memory);
   assert.equal(node(await board(store), "n-note").text, "Seeds");
   assert.equal(new Set((await boards(store)).map(({ id }) => id)).size, 2);
+});
+
+// A person's words on all boards of a device, and how many boards there are.
+const everywhere = async (store) => { const all = await boards(store), found = new Set(); for (const { id } of all) for (const word of words(await board(store, id))) found.add(word); return { found, count: all.length }; };
+const stroke = (store, revision, text, id = `n-${text}`) => ask(store, "PATCH", "/boards/b-plan0001", { revision, operationId: `op-${text}`, changes: [{ kind: "nodes", id, before: null, after: { id, type: "sticky", text, x: 0, y: 0, w: 100, h: 100 } }] });
+
+for (const [name, theirs, count] of [["a merge", add("n-phone", "Roses"), 1], ["a conflict", set("n-note", { text: "Roses" }), 2]])
+  test(`a stop or a failed write at any place of ${name} loses no saved work`, async () => {
+    const { desk, phone } = await devices();
+    await edit(desk.store, set("n-note", { text: "Tulips" }));
+    await edit(desk.store, add("n-desk", "From the desk"));
+    await edit(phone.store, theirs);
+    desk.memory.put(BOARD, read(phone.memory));
+    const base = desk.memory, whole = base.copy();
+    await open(whole).settleAll();
+    assert.ok(whole.writes() > 5);
+    for (let at = 1; at <= whole.writes(); at++) for (const kind of ["stop", "fail"]) {
+      const memory = base.copy({ [kind]: at }), first = open(memory);
+      await first.settleAll().catch(() => {});
+      for (const store of kind === "stop" ? [open(memory.copy())] : [first, open(memory)]) { // after a failed write, also without a restart
+        await store.settleAll();
+        const { found, count: all } = await everywhere(store);
+        assert.deepEqual(["Tulips", "Roses", "From the desk"].filter((word) => !found.has(word)), [], `${kind} ${at}`);
+        assert.equal(all, count, `${kind} ${at}`);
+        assert.equal((await stroke(store, (await board(store)).revision, "Later", `n-${kind}${at}`)).status, 200, `${kind} ${at}`);
+      }
+    }
+  });
+
+test("a stop or a failed write at any place of a save, and then the version of another device: each answered change is there", async () => {
+  const { desk, phone } = await devices();
+  await edit(desk.store, add("n-one", "One"));
+  await edit(phone.store, add("n-phone", "From the phone"));
+  const { revision } = await board(desk.store), whole = desk.memory.copy();
+  await stroke(open(whole), revision, "Two");
+  for (let at = 1; at <= whole.writes(); at++) for (const kind of ["stop", "fail"]) {
+    const memory = desk.memory.copy({ [kind]: at }), first = open(memory);
+    const answered = (await stroke(first, revision, "Two").catch(() => ({}))).status === 200;
+    if (kind === "stop") {
+      // The page sends the change again before the start looked at this board, or after it.
+      for (const early of [true, false]) {
+        const copy = memory.copy(), again = open(copy);
+        if (!early) await again.settleAll();
+        const found = await board(again), sent = await stroke(again, found.revision, "Two");
+        assert.equal(sent.status, 200, `${kind} ${at}, ${early}: ${JSON.stringify(found).slice(0, 200)} ${sent.body.slice(0, 200)}`);
+        await again.settleAll();
+        let seen = await everywhere(again);
+        assert.deepEqual([["One", "Two"].filter((word) => !seen.found.has(word)), seen.count], [[], 1], `${kind} ${at}, ${early}`);
+        copy.put(BOARD, read(phone.memory)); again.changed(`/${BOARD}`);
+        await again.mutate(() => again.settle(`/${BOARD}`));
+        seen = await everywhere(again);
+        assert.deepEqual(["One", "Two", "From the phone"].filter((word) => !seen.found.has(word)), [], `${kind} ${at}, ${early}, then the phone`);
+      }
+    } else {
+      if (!answered) assert.equal((await stroke(first, (await board(first)).revision, "Two")).status, 200, `${kind} ${at}`);
+      memory.put(BOARD, read(phone.memory)); first.changed(`/${BOARD}`);
+      await first.mutate(() => first.settle(`/${BOARD}`));
+      const seen = await everywhere(first);
+      assert.deepEqual(["One", "Two", "From the phone"].filter((word) => !seen.found.has(word)), [], `${kind} ${at}`);
+      assert.ok(seen.count <= 2); // a second board, if the disk refused a file of this device
+    }
+  }
+});
+
+test("a change that the store refuses leaves no trace: no second board, and nothing in Undo", async () => {
+  const memory = garden({ [`${P}/tasks/t-two00001.md`]: read(garden(), `${P}/tasks/t-one00001.md`).replaceAll("t-one00001", "t-two00001").replace("number: 1", "number: 2").replace("GARD-1", "GARD-2").replace("parent: null", "parent: null\ndependencies:\n  - t-one00001") });
+  const store = open(memory);
+  await edit(store, (nodes) => [...nodes, { id: "n-two", type: "task", task: "t-two00001", x: 0, y: 200, w: 200, h: 80 }]);
+  const { revision } = await board(store);
+  await assert.rejects(store.mutate(() => store.boardDependency("p-garden01", "b-plan0001", { revision, edge: "e-circle", newEdge: { id: "e-circle", from: "n-two", to: "n-card" } })), /cycle/);
+  await edit(store, add("n-after"));
+  const now = await board(store);
+  assert.deepEqual([(await boards(store)).length, now.edges.length, (await ask(store, "GET", "/boards/b-plan0001/operations")).data.operations.length], [1, 0, 2]);
+});
+
+test("an older version that a person restores on the phone stays, also after the phone draws on it", async () => {
+  const { desk, phone, carry } = await devices(), old = read(phone.memory);
+  await edit(desk.store, add("n-wrong", "A mistake"));
+  await carry(desk);
+  assert.ok(words(await board(phone.store)).includes("A mistake"));
+  phone.memory.put(BOARD, old); phone.store.changed(`/${BOARD}`);
+  await phone.store.mutate(() => phone.store.settle(`/${BOARD}`));
+  await edit(phone.store, add("n-phone", "From the phone"));
+  await carry(phone);
+  await carry(desk);
+  for (const { store, copies } of [desk, phone]) assert.deepEqual([words(await board(store)).includes("A mistake"), words(await board(store)).includes("From the phone"), (await boards(store)).length, copies], [false, true, 1, []]);
+});
+
+for (const name of ["My plan", "Plan v1.2", "План ".repeat(12)]) test(`a board with the file name "${name}" gets its changes back at the start`, async () => {
+  const file = `${P}/boards/${name.trim()}.canvas`, { desk, phone } = await devices();
+  for (const { memory } of [desk, phone]) { memory.put(file, read(memory)); memory.files.delete(BOARD); }
+  const stores = [open(desk.memory), open(phone.memory, mobile, "phone")];
+  for (const [at, text] of ["From the desk", "From the phone"].entries()) {
+    const [{ id }] = await boards(stores[at]), now = await board(stores[at], id);
+    assert.equal((await ask(stores[at], "PATCH", `/boards/${id}`, { nodes: add(`n-${at}`, text)(now.nodes), revision: now.revision })).status, 200);
+  }
+  desk.memory.put(file, read(phone.memory, file));
+  const store = open(desk.memory);
+  await store.settleAll();
+  const { found, count } = await everywhere(store);
+  assert.deepEqual([found.has("From the desk"), found.has("From the phone"), count], [true, true, 1]);
+  assert.ok([...desk.memory.files.keys()].every((path) => path.split("/").every((part) => Buffer.byteLength(part) < 200)), "a file name has a limit of 255 bytes");
+});
+
+test("a long evening of drawing with no connection joins too", async () => {
+  const { desk, phone } = await devices();
+  for (let at = 0; at < 420; at++) await edit(desk.store, set("n-note", { text: `Seeds ${at}` }));
+  await edit(phone.store, add("n-phone", "From the phone"));
+  desk.memory.put(BOARD, read(phone.memory));
+  const store = open(desk.memory);
+  await store.settleAll();
+  const { found, count } = await everywhere(store);
+  assert.deepEqual([found.has("Seeds 419"), found.has("From the phone"), count], [true, true, 1]);
+});
+
+test("a folder that is gone, or a long name of the device, does not stop the saves of a board", async () => {
+  const { desk, phone } = await devices();
+  await edit(desk.store, set("n-note", { text: "Tulips" }));
+  await edit(phone.store, set("n-note", { text: "Roses" }));
+  desk.memory.put(BOARD, read(phone.memory).replace('"kind":"board"', '"kind":"board","folder":"f-gone"'));
+  const store = open(desk.memory);
+  store.person = "A very long name of a device ".repeat(20);
+  assert.equal((await stroke(store, (await board(store)).revision, "Later")).status, 200);
+  const { found, count } = await everywhere(store);
+  assert.deepEqual([["Tulips", "Roses", "Later"].filter((word) => !found.has(word)), count], [[], 2]);
+});
+
+test("a move of a board to a folder survives the version of another device", async () => {
+  const { desk, phone } = await devices(), project = (one) => one.memory.put(`${P}/project.md`, read(one.memory, `${P}/project.md`).replace("color:", "board_folders:\n  - id: f-plans\n    title: Plans\n    parent: null\ncolor:"));
+  project(desk); project(phone);
+  const stores = [open(desk.memory), open(phone.memory, mobile, "phone")], { revision } = await board(stores[0]);
+  assert.equal((await ask(stores[0], "PATCH", "/boards/b-plan0001", { revision, folder: "f-plans" })).status, 200);
+  await edit(stores[1], add("n-phone", "From the phone"));
+  desk.memory.put(BOARD, read(phone.memory)); stores[0].changed(`/${BOARD}`);
+  await stores[0].mutate(() => stores[0].settle(`/${BOARD}`));
+  const now = await board(stores[0]);
+  assert.deepEqual([now.folder, words(now).includes("From the phone"), (await boards(stores[0])).length], ["f-plans", true, 1]);
+});
+
+test("cards stay cards after a new name of the folder, and a path of the person's own notes stays", async () => {
+  const memory = garden(), own = "Projects/Work/documents/Spec.md";
+  await edit(open(memory), (nodes) => [...nodes, { id: "n-spec", type: "file", file: own, x: 0, y: 0, w: 200, h: 80 }]);
+  assert.ok(JSON.parse(read(memory)).nodes.some(({ file }) => file === own));
+  const moved = desktop.memoryVault(Object.fromEntries([...memory.files.keys()].map((path) => [path.replace(/^Pencils\//, "Work/"), read(memory, path)])));
+  const store = desktop.makeStore({ adapter: moved.adapter, vault: moved.vault }, "Work", { home: true, device: "desk" });
+  await edit(store, add("n-new"));
+  const files = JSON.parse(read(moved, BOARD.replace("Pencils/", "Work/"))).nodes.map(({ file }) => file).filter(Boolean);
+  assert.deepEqual([node(await board(store), "n-card").task, files], ["t-one00001", ["Work/Projects/p-garden01/tasks/t-one00001.md", "Projects/My own note.md", own]]);
+});
+
+test("Obsidian's Canvas and a later save here: the version of another device does not take the text of the Canvas without a word", async () => {
+  const { desk, phone } = await devices();
+  await edit(desk.store, add("n-desk", "From the desk"));
+  desk.memory.put(BOARD, read(desk.memory).replace('"nodes":[\n', '"nodes":[\n{"id":"c1","type":"text","text":"From the Canvas","x":0,"y":0,"width":100,"height":50},\n')); desk.store.changed(`/${BOARD}`);
+  await edit(desk.store, add("n-later"));
+  await edit(phone.store, add("n-phone", "From the phone"));
+  desk.memory.put(BOARD, read(phone.memory)); desk.store.changed(`/${BOARD}`);
+  await desk.store.mutate(() => desk.store.settle(`/${BOARD}`));
+  const { found } = await everywhere(desk.store);
+  assert.deepEqual(["From the desk", "From the Canvas", "n-later", "From the phone"].filter((word) => !found.has(word)), []);
+});
+
+test("a start reads and writes no board that did not change, and the files of a deleted board go after 30 days", async () => {
+  const memory = garden(), index = ".obsidian/plugins/pencils/index.json", first = open(memory);
+  for (let at = 0; at < 5; at++) await first.mutate(() => first.createBoard("p-garden01", { title: `Board ${at}`, canvas: { nodes: [], edges: [] } }));
+  await boards(first);
+  await desktop.indexFile(first, memory.adapter, index).save();
+  const later = memory.copy();
+  for (const [path, { stat }] of memory.files) later.files.get(path).stat = { ...stat }; // the same times
+  const store = open(later), seen = [];
+  await desktop.indexFile(store, later.adapter, index).load();
+  await store.list();
+  const before = later.writes();
+  for (const name of ["read", "readBinary"]) { const run = later.adapter[name]; later.adapter[name] = (path) => { seen.push(path); return run(path); }; }
+  await store.settleAll();
+  assert.deepEqual([seen.filter((path) => /\.canvas|\.jsonl/.test(path)), later.writes() - before], [[], 0]);
+  const [gone] = [...later.files.keys()].filter((path) => path.startsWith(`${P}/boards/b-`) && path !== BOARD), side = () => [...later.files.keys()].filter((path) => /\/\.pencils\/(boards|undo)\//.test(path)).length;
+  later.files.delete(gone);
+  store.summaries.clear();
+  assert.equal(side(), 10);
+  await store.settleAll();
+  assert.equal(side(), 8, "the times in this test are from 2023");
+});
+
+test("the first save of a device, a stop or a failed write, and then the version of another device before any repair: an answered change stays", async () => {
+  const { desk, phone } = await devices(), { revision } = await board(desk.store), whole = desk.memory.copy();
+  await stroke(open(whole), revision, "First");
+  await edit(phone.store, add("n-phone", "From the phone"));
+  let checked = 0;
+  for (let at = 1; at <= whole.writes(); at++) for (const kind of ["stop", "fail"]) {
+    const memory = desk.memory.copy({ [kind]: at }), first = open(memory);
+    if ((await stroke(first, revision, "First").catch(() => ({}))).status !== 200) continue; // the page sends it again
+    checked++;
+    const after = kind === "stop" ? memory.copy() : memory;
+    after.put(BOARD, read(phone.memory));
+    const store = kind === "stop" ? open(after) : first;
+    store.changed(`/${BOARD}`);
+    await store.settleAll();
+    const { found, count } = await everywhere(store);
+    assert.deepEqual([["First", "From the phone"].filter((word) => !found.has(word)), count], [[], 1], `${kind} ${at}`);
+  }
+  assert.ok(checked > 5, String(checked));
+});
+
+test("a device that only reads makes no folder when a board comes from outside", async () => {
+  const memory = garden(), store = open(memory);
+  await board(store);
+  memory.put(BOARD, read(memory).replace("Seeds", "Bulbs")); store.changed(`/${BOARD}`);
+  await store.returned(`/${BOARD}`);
+  await store.settleAll();
+  assert.equal(memory.writes(), 0);
+  assert.deepEqual(words(await board(store)).includes("Bulbs"), true);
 });

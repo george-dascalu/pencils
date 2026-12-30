@@ -11,6 +11,6 @@ export function homeOf(text) {
   const line = (key, value) => new RegExp(`^${key}: *(${value})\\s*$`, "m").exec(text)?.[1];
   let name = "another device";
   try { name = JSON.parse(line("name", '".*"')) || name; } catch { /* a person can change it */ }
-  return { id: line("device", "[\\da-f]{8}(?:-[\\da-f]{4}){3}-[\\da-f]{12}") || null, name, format: Number(line("format", "\\d+") || 1) };
+  return { id: line("device", "[\\da-f]{8}(?:-[\\da-f]{4}){3}-[\\da-f]{12}") || null, name, format: Math.max(1, ...[...text.matchAll(/^format: *(\d+)\s*$/gm)].map(([, format]) => Number(format))) }; // Sync can join two notes
 }
 export const homeNote = (id, name) => `---\ndevice: ${id}\nname: ${JSON.stringify(name)}\nformat: ${FORMAT}\n---\nThis device gives the cards of Pencils their numbers and corrects them. To use another one, open the settings of Pencils there. Do not delete this note.\n`;
