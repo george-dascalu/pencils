@@ -34,7 +34,8 @@ export async function start({ press = true } = {}) {
   page.on("pageerror", (error) => lines.push(`uncaught: ${error.stack || JSON.stringify([error.name, error.message, String(error)])}`));
   const trust = page.getByRole("button", { name: /Trust author and enable plugins/i });
   const loaded = () => page.waitForFunction(() => window.app?.workspace?.layoutReady && window.app.plugins?.plugins?.["pencils"], null, { timeout: 20000 });
-  const first = await Promise.race([trust.waitFor({ state: "visible", timeout: 20000 }).then(() => trust.click()).then(() => true), loaded().then(() => false)]); // the second start does not ask
+  let first = false; // the second start does not ask. The plugin can load before the click has its answer
+  await Promise.race([trust.waitFor({ state: "visible", timeout: 20000 }).then(() => { first = true; return trust.click(); }), loaded()]);
   await page.waitForFunction(() => window.app?.workspace?.layoutReady && window.app.plugins?.plugins?.["pencils"]);
   if (first) { // Obsidian opens its settings then: 1.16 in a second window, where its next dialog would open too, and 1.12 in this one
     await settingsWindow();
