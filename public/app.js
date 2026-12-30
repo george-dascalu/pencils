@@ -1714,6 +1714,7 @@ function draftTaskDialog(nodeId = "new") {
 
 let trailBusy = false;
 function taskDialog(id = null, defaults = {}, replace = false) {
+  if (id && window.pencilsHost) return window.pencilsHost.openCard(id); // in Obsidian a card opens as its note
   finishPopupExits();
   // "follow": opened from inside the editor, so Back can return to the card it replaces (F0.21-98).
   const from = replace === "follow" ? $("#task-form")?.dataset.id : null;

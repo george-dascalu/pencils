@@ -428,6 +428,7 @@ export const TIERS = [
     "e2e/ui/layout-priorities.spec.mjs", // view layout of navigation vs context
     "e2e/ui/ui-controls-polish.spec.mjs", // focus rings, states, icons, sliders, toasts and empty states look right (split by tier)
     "e2e/ui/view-options.spec.mjs", // use phone View options
+    "e2e/platform/host.spec.mjs", // the Obsidian plugin opens a card as its note
   ],
   // Tier 3: peripheral
   [
