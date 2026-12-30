@@ -176,7 +176,7 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
     await expect(page.locator('.week-board-row-head .count')).toHaveCount(0);
     await expect(page.locator('.week-board [data-calendar-move]')).toHaveCount(0);
     const style = (selector, prop) => page.locator(selector).first().evaluate((el, prop) => getComputedStyle(el)[prop], prop);
-    // Since F0.24-13 the names sit on the page as the days do: the first day's divider sets them apart.
+    // Since F0.24-16 the names sit on the page as the days do: the first day's divider sets them apart.
     const head = await style('.week-board-row-head', 'backgroundColor');
     expect(head).toBe(await style('.week-board-day-head', 'backgroundColor'));
     expect(await style('.week-board-corner', 'backgroundColor')).toBe(head);

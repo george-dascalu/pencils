@@ -109,7 +109,9 @@ export class Store {
     this.drift = 0;
     this.events = new EventEmitter();
     this.events.setMaxListeners(0);
-    this.version = 0;
+    // Counts the changes from the time of this start, so a page from before a restart never holds a
+    // number that this run gives to another change (F0.24-10).
+    this.version = Date.now();
     this.changeLog=[];
     this.recentWrites=new Map();
     this.journal=new WriteJournal(this);
@@ -251,7 +253,7 @@ export class Store {
     if (project) this.ledgers.delete(project); else this.ledgers.clear();
   }
   async delta(project,since,options = {}){
-    const version=this.version;if(!Number.isInteger(since) || since<0 || since>version || (this.changeLog[0] && since<this.changeLog[0].version-1))return {full:true,version};
+    const version=this.version;if(!Number.isInteger(since) || since<0 || since>version || since<(this.changeLog[0]?.version ?? version+1)-1)return {full:true,version};
     const changes=this.changeLog.filter(c=>c.version>since);if(changes.some(c=>!c.record))return {full:true,version};
     const records=new Map();for(const {record:r} of changes)if(r.project===project && r.kind!=="identity")records.set(`${r.kind}/${r.id}`,r);
     const result=[];for(const r of records.values()){try{const file=this.file(project,r.kind,r.id),record=await this.read(file);if(r.kind==="tasks")this.validateTask(record.data,schema((await this.read(this.file(project,"project"))).data.schema));if(r.kind==="boards")this.validateBoard(record.data);if(r.kind==="documents")this.validateDocument(record.data);result.push({kind:r.kind,value:r.kind === "boards" && options.summaries && options.board !== r.id ? this.boardSummary(record,file) : this.public(record,file)});}catch{return {full:true,version};}}

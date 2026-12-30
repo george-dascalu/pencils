@@ -5,45 +5,53 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Changed
-- **F0.24-16** Search has the layout of the preview in the interface review.
+- **F0.24-19** Search has the layout of the preview in the interface review.
   - The word that you search has a yellow mark in the name of each result, and in the text around it.
   - A result has its icon at the left and no line below it, so more results show at the same time.
   - The status of a card shows with its name in the project, such as "In progress". Before, it was "in-progress".
-- **F0.24-15** Home has the layout of the preview in the interface review.
+- **F0.24-18** Home has the layout of the preview in the interface review.
   - Home starts with the date of today.
   - A panel has no box. Its name is larger, with a line below it. The number of cards is beside the name.
   - A card in a Card list shows the icon of its type, a coloured mark for its status, its priority and its date. These start at the same place in each row.
   - On phones, a panel is only as high as what it holds. Before, an empty panel was as high as a full one.
-- **F0.24-14** Kanban has the layout of the preview in the interface review.
+- **F0.24-17** Kanban has the layout of the preview in the interface review.
   - A column has no box. Its name is larger, with a line below it in the colour of the status.
   - A card in a column has no box. A thin line separates two cards, so more cards show at the same time. A card that you drag has a box.
   - The status, the priority and the date of the cards in a column line up. On iPad, the status name and the date are whole. Before, they were cut.
   - Swimlanes have the same look, with a thin line between two lanes.
-- **F0.24-13** The Planner has the layout of the preview in the interface review.
+- **F0.24-16** The Planner has the layout of the preview in the interface review.
   - The number of each day is large, with the weekday above it. The month shows next to its first day.
   - Today has a pale yellow mark on its number and a pale wash in its column. The same mark shows in Month, Week and Agenda. Before, the date of today had a line below it.
   - A card in a day has no box. A thin line separates two cards. The card shows the icon of its type, and a long title has two lines.
   - The status has its dot and its whole name. In a narrow column, the hours of a card go to a new line. Before, the name of the status was cut.
   - Cards on the **Unscheduled** board keep their box. The colour at their left edge is gone, because the dot shows it.
   - Weekends are a little paler, also in Week and Timeline.
-- **F0.24-12** The card editor has the layout of the preview in the interface review.
+- **F0.24-15** The card editor has the layout of the preview in the interface review.
   - The type, the ID and the star are at the top left, on the line of the actions. The title has a line of its own below them, in bold, so a long title has more room.
   - **Assignee**, **Status**, **Priority** and **Dates** each show their name above a plain value. The priority shows its word next to its icon. **Repeat** is on the line of the dates where there is room.
   - The tools and the text of the description are one box. A link to a card, a document or a board stays in its sentence. Before, it was on a line of its own.
   - In a list, the row of the card that is open has the pale accent fill.
   - On phones, the title moves away when you scroll down. The actions and the ID stay at the top.
-- **F0.24-11** Lists are flat, and the fields of a card are plain text and marks. This is the first step to the layout of the preview in the interface review.
+- **F0.24-14** Lists are flat, and the fields of a card are plain text and marks. This is the first step to the layout of the preview in the interface review.
   - The rows of List and Tree have no box. A thin line separates them. Each group of a List has a line below its name, in the colour of its status.
   - The assignee, the status, the priority and the date have no box, no border and no dividers, in each view. The status has a dot in its colour. The priority is its icon in its colour. The rest is neutral text.
   - In List and Tree rows, the assignee, the status and the date start at the same place in each row. On phones, the name of the status is whole in List, Tree and Agenda, and a short date stays on one line. On a computer, Kanban cards also show the whole name.
   - On a wide desktop window, **Filters**, **Sort** and **IDs** show their names. These buttons have no border.
   - An open tab (also the tab of an open document), a chosen board tool and the **IDs** button share one look: a pale fill with accent text. Only **New** and the main button of a dialog have the full accent colour.
   - The accent colour is a little stronger in Monokai Pro and Paper in light, and in Minimal in dark, so the name of an open tab is easy to read.
-- **F0.24-10** Each part of the app has the colours of the chosen theme. Before, many parts kept a fixed colour of the Pencils theme in light mode: the top bar, the rows of a list, the counts, the card IDs, tables, Kanban columns, search results, the board's paper and tools, and the sidebar's text.
+- **F0.24-13** Each part of the app has the colours of the chosen theme. Before, many parts kept a fixed colour of the Pencils theme in light mode: the top bar, the rows of a list, the counts, the card IDs, tables, Kanban columns, search results, the board's paper and tools, and the sidebar's text.
   - Monokai Pro has new page and panel colours, in light and dark. The page has the editor's own background. Bars, cards and panels are one step darker.
   - In dark mode, the top bar, dialogs and the sign-in page have the colour of a panel, as in light mode.
   - The Pencils theme keeps its look. Small grey text is a little darker, so it is easier to read.
   - Sticky notes, warnings and the code colours in a document stay the same in each theme.
+
+### Fixed
+- **F0.24-11** The server starts again when another app added a card while the server was away. At its start, the server gives such a card a number. If that was the first change of the day, the server waited for its own backup without end, and it did not come up. This was possible since version 0.14.
+- **F0.24-10** A project or organisation renamed in another window always shows. Before, when you put the caret in a field at the moment of the 30-second check, the old name stayed until the next change. Also, after a restart of the server, an open page never misses a change that came before its next question.
+
+### Changed
+- **F0.24-10** An open page asks less of the server while nothing changes. Each 30 seconds it asks what changed, and it loads the whole project only after a change, and one time in 5 minutes. Before, it loaded the whole project each time.
+- **F0.24-12** For the people and agents who change Pencils: two tests of the reload for a new release no longer fail on a busy machine. They sent one event, and the page skips it while another version check is on its way. Nothing changes in the app.
 
 ## 0.24.9 — 2026-12-30
 

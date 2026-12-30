@@ -1,4 +1,4 @@
-// Owner request (F0.22-74): in the Calendar, today's date stands out in every layout; since F0.24-13 with the
+// Owner request (F0.22-74): in the Calendar, today's date stands out in every layout; since F0.24-16 with the
 // highlighter's mark in place of an underline.
 import { test, expect, useApp } from '../fixtures.mjs';
 import { reveal } from '../helpers/menu-controls.mjs';

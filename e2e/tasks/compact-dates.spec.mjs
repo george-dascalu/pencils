@@ -50,7 +50,7 @@ onDevices(["desktop", "ipad", "phone"], () => {
       if (device !== "desktop") expect(r[key].h, `${key} keeps a 44px target`).toBeGreaterThanOrEqual(44);
     }
     const cell = await dates.boundingBox();
-    // The group keeps to its dates, so Repeat can follow them (F0.24-12). All day ends it (F0.23-57).
+    // The group keeps to its dates, so Repeat can follow them (F0.24-15). All day ends it (F0.23-57).
     expect(r.group.w, "not stretched across the row").toBeLessThan(cell.width - r.allDay.w - 4);
     expect(r.group.right - (r.allDay.x + r.allDay.w), "All day ends the box").toBeLessThanOrEqual(6);
     expect(r.allDay.x + r.allDay.w, "All day inside the box").toBeLessThanOrEqual(r.group.right + 1);

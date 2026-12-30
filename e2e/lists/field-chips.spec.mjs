@@ -67,7 +67,7 @@ function listChips(ref, list, chips, label) {
   expect(list.size, "lists are smaller than the card editor").toBeLessThan(ref.assignee.h);
 }
 
-// Owner request, 30 December 2026 (F0.24-11): the fields are plain text and marks. Nothing has a box,
+// Owner request, 30 December 2026 (F0.24-14): the fields are plain text and marks. Nothing has a box,
 // a border or a fill; the status has a dot in its colour and the priority its icon in its colour.
 test("fields have no box, and only the status dot and the priority icon carry the value's colour", async ({ page }) => {
   await reference(page);
@@ -121,7 +121,7 @@ onDevices(["desktop", "ipad"], () => test("card editor keeps its full-size field
   const ref = await reference(page);
   const control = device === "desktop" ? 32 : 44;
   expect([ref.assignee.h, ref.status.h, ref.priority.h]).toEqual([control, control, control]);
-  // The priority says its word (F0.24-12), so it is wider than its icon's target.
+  // The priority says its word (F0.24-15), so it is wider than its icon's target.
   expect(ref.priority.w).toBeGreaterThan(control);
 }));
 

@@ -55,7 +55,7 @@ onDevices(["phone"], () => test("Home's row centres a Homepage title with Edit o
   await expect(title).toBeVisible();
   await expect(title).toHaveText("Homepage", { useInnerText: true });
   const [t, edit, menu, date] = await Promise.all([title, page.locator("#home-edit"), page.locator(".mobile-menu"), page.locator(".home-date")].map((l) => l.boundingBox()));
-  // Owner report T33 (31 October 2026): Edit sits in the menu button's row, with no gap above what Home shows first: the date since F0.24-15.
+  // Owner report T33 (31 October 2026): Edit sits in the menu button's row, with no gap above what Home shows first: the date since F0.24-18.
   expect(Math.abs(edit.y + edit.height / 2 - (menu.y + menu.height / 2)), "Edit in the menu button's row").toBeLessThan(4);
   expect(date.y - (menu.y + menu.height), "the date starts right under the header").toBeLessThan(24);
   expect(Math.abs(t.x + t.width / 2 - width / 2), "the title is in the middle").toBeLessThan(4);

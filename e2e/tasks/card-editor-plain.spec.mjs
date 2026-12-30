@@ -1,4 +1,4 @@
-// Owner request, 30 December 2026 (F0.24-12): the card editor looks like the preview of the interface
+// Owner request, 30 December 2026 (F0.24-15): the card editor looks like the preview of the interface
 // review. Its header holds the type, the ID and the star; the title has a line of its own; each field is
 // a plain value under its name; the description is one box; and the card's row shows which card is open.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";

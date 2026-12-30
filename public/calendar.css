@@ -337,7 +337,7 @@
 .week-board { display: grid; grid-template-columns: var(--week-board-names) repeat(var(--week-board-days), minmax(var(--week-board-column), 1fr)); grid-template-rows: var(--week-board-head) repeat(var(--week-board-rows), auto); min-height: 100%; min-width: calc(var(--week-board-names) + var(--week-board-days) * var(--week-board-column)); }
 .week-board[data-rows="daypart"] { grid-template-rows: var(--week-board-head) max-content repeat(var(--week-board-rows), auto); }
 .week-board-row, .week-board-head-row { display: contents; }
-/* The Planner sits on the page: a day's number leads its column, over a 2px line (F0.24-13). */
+/* The Planner sits on the page: a day's number leads its column, over a 2px line (F0.24-16). */
 .week-board-corner, .week-board-day-head { position: sticky; top: 0; z-index: 2; height: var(--week-board-head); background: var(--paper); border-bottom: 2px solid var(--control-border); }
 /* Scrolled either way, the board settles on a day and a row (F0.22-79), just clear of the sticky day and
    row names; not while a card or row is dragged, which scrolls it a little at a time. */
@@ -356,7 +356,7 @@
 .week-board-number { display: inline-block; font-size: 20px; font-weight: 700; line-height: 26px; color: var(--ink); }
 .week-board-day-head small { margin-inline-start: 6px; font-size: inherit; }
 .week-board-day-head.today { color: var(--ink-soft); }
-/* Today's number has the highlighter's mark in every layout (F0.24-13; an underline since F0.22-74). */
+/* Today's number has the highlighter's mark in every layout (F0.24-16; an underline since F0.22-74). */
 :is(.week-board-day-head.today .week-board-number, .calendar-day.today > button:first-child > .calendar-date, .agenda-day.today > h3 > time) { padding-inline: 5px; margin-inline: -5px; border-radius: 4px; background: var(--hl); color: var(--on-hl); }
 .calendar-all-day .calendar-day.today > button:first-child > .calendar-date { margin-inline: 0; }
 .week-board-day-head.today .week-board-number { margin-inline-end: 0; }
@@ -424,7 +424,7 @@
 .week-board-backlog-canvas > .alignment-guides { z-index: 1000000002; }
 /* The field box sits 8px in from both sides and 6px above the bottom (F0.21-89). */
 .week-board-card { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 4px 2px; padding: 4px 8px 6px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; border: 1px solid var(--line); border-radius: var(--field-radius, 6px); background: var(--surface); box-shadow: var(--shadow-card, none); }
-/* In a cell a card is an entry on the page; a line separates two (F0.24-13). */
+/* In a cell a card is an entry on the page; a line separates two (F0.24-16). */
 .week-board-cell > .week-board-card { padding: 6px 2px 4px; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .week-board-cell > .week-board-card ~ .week-board-card { border-top: 1px solid var(--line); }
 .week-board-cell > .week-board-card.calendar-armed { margin-inline: -4px; padding-inline: 6px; border-radius: var(--field-radius, 6px); background: var(--surface); }

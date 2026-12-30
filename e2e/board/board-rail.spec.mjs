@@ -29,7 +29,7 @@ test("the tool rail shows icons only, and the board's secondary text is readable
   }
 });
 
-// The chosen tool has the look of every open tab and pressed switch (F0.24-11; an accent fill since T87), and on phones
+// The chosen tool has the look of every open tab and pressed switch (F0.24-14; an accent fill since T87), and on phones
 // the dock's category shows the tool chosen in its row (the hand once Pan is chosen).
 const selected = (page) => page.evaluate(() => {
   const probe = document.body.appendChild(document.createElement("i"));

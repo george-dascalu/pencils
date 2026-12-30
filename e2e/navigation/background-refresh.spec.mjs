@@ -114,6 +114,109 @@ test("the 30-second check leaves the page alone when a person starts to type whi
   await expect(title).toHaveValue(/ and more/);
 });
 
+// F0.24-10: every 30 seconds each open page loaded its whole project, also when nothing had changed.
+test("the 30-second check loads the whole project only after a change, and after 5 minutes", async ({ page }) => {
+  await page.clock.install();
+  const asked = { project: 0, delta: 0 };
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname === `/api/projects/${app.project.id}`) asked.project++;
+    if (pathname === `/api/projects/${app.project.id}/delta`) asked.delta++;
+  });
+  await open(page, "list");
+  const listed = (title) => page.locator("#view-content .task-row").filter({ hasText: title });
+  // One check, over when its last answer is here.
+  async function check(last) {
+    asked.project = asked.delta = 0;
+    const answered = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/projects/${app.project.id}${last}`);
+    await page.clock.runFor(30000);
+    await (await answered).finished();
+    return { ...asked };
+  }
+  await check("");
+  expect(await check("/delta"), "nothing changed").toEqual({ project: 0, delta: 1 });
+  // The event stream puts this card on the page. The check loads the project all the same: the
+  // offline copy is the last whole answer.
+  await app.store.createTask(app.project.id, { title: "Came by the event stream", status: "todo" });
+  await page.clock.runFor(200);
+  await expect(listed("Came by the event stream")).toHaveCount(1);
+  await markPage(page);
+  expect((await check("")).project, "after a change").toBe(1);
+  expect(await rebuilt(page), "the page showed the change already").toBe(false);
+  for (let i = 1; i < 10; i++) expect(await check("/delta"), `check ${i} without a change`).toEqual({ project: 0, delta: 1 });
+  expect(await check(""), "after 5 minutes").toEqual({ project: 1, delta: 0 });
+  // Checks that a focused field holds back do not put that load off.
+  await page.locator('#view-content .task-row [data-row-field="title"]').first().focus();
+  await page.clock.runFor(270000);
+  await page.evaluate(() => document.activeElement.blur());
+  expect(await check(""), "5 minutes with a caret in a field").toEqual({ project: 1, delta: 0 });
+});
+
+// The offline copy is the last whole answer, and holds in full only the board that was open then.
+test("the 30-second check loads the project again after another board opened", async ({ page }) => {
+  const second = await app.store.createBoard(app.project.id, { title: "Second board" });
+  const first = (await app.store.snapshot(app.project.id)).boards.find((b) => b.id !== second.id);
+  await page.clock.install();
+  await page.goto(`${app.base}/#project/${app.project.id}/board/${first.id}`);
+  await expect(page.locator('#canvas [data-node="n-sticky"]')).toHaveCount(1);
+  const show = (id) => page.evaluate((hash) => { location.hash = hash; }, `project/${app.project.id}/board/${id}`);
+  const whole = (id) => page.waitForResponse((r) => { const url = new URL(r.url()); return url.pathname === `/api/projects/${app.project.id}` && url.searchParams.get("board") === id; });
+  await show(second.id);
+  await expect(page.locator('#canvas [data-node="n-sticky"]')).toHaveCount(0);
+  const checked = whole(second.id);
+  await page.clock.runFor(30000);
+  await (await checked).finished();
+  // This page has the first board already, so nothing but the check asks for it.
+  await show(first.id);
+  await expect(page.locator('#canvas [data-node="n-sticky"]')).toHaveCount(1);
+  const again = whole(first.id);
+  await page.clock.runFor(30000);
+  await again;
+  await app.store.removeRecord(app.project.id, "boards", second.id, second.revision);
+});
+
+test("the 30-second check shows a change that the event stream did not bring", async ({ page }) => {
+  await page.route("**/api/events**", (route) => route.abort());
+  await page.clock.install();
+  await open(page, "list", false);
+  const project = (r) => new URL(r.url()).pathname === `/api/projects/${app.project.id}`;
+  const first = page.waitForResponse(project);
+  await page.clock.runFor(30000);
+  await (await first).finished();
+  await app.store.createTask(app.project.id, { title: "Came by the check", status: "todo" });
+  await page.clock.runFor(30000);
+  await expect(page.locator("#view-content .task-row").filter({ hasText: "Came by the check" })).toHaveCount(1);
+});
+
+// F0.24-10: the check kept the new lists before it loaded the project. A person who began to type
+// meanwhile stopped the redraw, and the next check found the lists the same as before.
+test("a project renamed elsewhere shows after a person stops typing", async ({ page }) => {
+  const card = await app.store.createTask(app.project.id, { title: "Holds the caret", status: "todo" });
+  const other = await app.store.createProject({ title: "Old name", key: "ON" });
+  await page.route("**/api/events**", (route) => route.abort());
+  await page.clock.install();
+  await open(page, "list", false);
+  const title = page.locator(`.task-row [data-row-field="title"][data-id="${card.id}"]`);
+  await title.waitFor();
+  await expect(page.locator(".sidebar")).toContainText("Old name");
+  await app.store.updateProject(other.id, { title: "New name", revision: other.revision });
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  const project = (url) => url.pathname === `/api/projects/${app.project.id}`;
+  await page.route(project, async (route) => { await held; await route.continue(); });
+  const asked = page.waitForRequest((request) => project(new URL(request.url())));
+  await page.clock.runFor(31000);
+  await asked;
+  await title.focus();
+  const answered = page.waitForResponse((response) => project(new URL(response.url())));
+  release();
+  await (await answered).finished();
+  await page.waitForTimeout(300); // nothing is drawn, so there is no state to wait for
+  await title.blur();
+  await page.clock.runFor(30000);
+  await expect(page.locator(".sidebar")).toContainText("New name");
+});
+
 test("a change in another project does not rebuild this project's page", async ({ page }) => {
   await open(page, "list");
   await markPage(page);
