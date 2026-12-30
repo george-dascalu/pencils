@@ -82,18 +82,19 @@ onDevices(["ipad", "desktop"], () => {
   });
 });
 
-onDevices(["phone"], () => test("phones stack the sections above the page and scroll them together", async ({ page }) => {
+onDevices(["phone"], () => test("a phone shows a section alone and scrolls it as one page", async ({ page }) => {
   for (const start of [`#project/${app.project.id}/settings/organisation`, "#home"]) {
     await page.goto(`${app.base}/${start}`);
     if (start === "#home") {
       await page.locator(".mobile-menu").click();
       await page.locator(".sidebar .phone-drawer-utilities button", { hasText: "Settings" }).click();
+      await page.locator(".settings-navigation nav a", { hasText: "Appearance" }).click();
     }
     await page.locator("#settings-page-title").waitFor();
     expect(await pane(page).evaluate((el) => getComputedStyle(el).overflowY), start).toBe("visible");
     const scroller = page.locator("#view-content");
     await scroller.evaluate((el) => (el.scrollTop = el.scrollHeight));
-    await expect.poll(() => top(page.locator(".settings-description")), `${start}: the stacked page scrolls`).toBeLessThan(0);
+    await expect.poll(() => top(page.locator(".settings-description")), `${start}: the page scrolls`).toBeLessThan(0);
     // The title, with what happened to the last change, stays (F0.24-15).
     await expect(page.locator("#settings-page-title")).toBeInViewport();
   }
@@ -105,5 +106,4 @@ onDevices(["narrow"], () => test("at tablet width the sections stay beside the p
   await page.goto(`${app.base}/#project/${app.project.id}/settings/organisation`);
   await expect(page.locator("#settings-page-title")).toHaveText("Details & people");
   await expect(page.locator(".settings-navigation nav")).toBeVisible();
-  await expect(page.locator("#settings-section-select")).toBeHidden();
 }));

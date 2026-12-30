@@ -151,7 +151,7 @@ onDevices(["phone"], () => {
     await openSettings(page, "personal");
     await expect(page.locator("#settings-page-title")).toBeVisible();
     await expect(page.locator("[name=personal-theme]").first()).toBeVisible();
-    for (const part of ["#settings-section-select", "#settings-panel"]) {
+    for (const part of [".settings-section-heading", "#settings-panel"]) {
       const box = await page.locator(part).boundingBox();
       expect(box.x, part).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width, part).toBeLessThanOrEqual(390);

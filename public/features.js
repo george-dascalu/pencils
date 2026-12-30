@@ -925,8 +925,9 @@ export function installFeatures(ctx) {
     const found = (text) => words.every((word) => text.toLowerCase().includes(word));
     // Bookmarks and Commands in the person's own order, without the ones they removed (search-items.js).
     const matches = searchItems.shown("commands", commands()).filter((command) => found(command.title));
+    const settingsFound = settings.searchHTML(query);
     $("#command-results").innerHTML =
-      `<p class="field-hint">Commands</p>${matches.length ? searchItems.list("commands", matches.map((command) => searchItems.row(`<button class="search-result command-result" data-feature="command-run" data-command="${esc(command.id)}">${esc(command.title)}</button>`, command, command.title)).join("")) : "<p>No matching commands.</p>"}`;
+      `${matches.length || !settingsFound ? '<p class="field-hint">Commands</p>' : ""}${matches.length ? searchItems.list("commands", matches.map((command) => searchItems.row(`<button class="search-result command-result" data-feature="command-run" data-command="${esc(command.id)}">${esc(command.title)}</button>`, command, command.title)).join("")) : settingsFound ? "" : "<p>No matching commands.</p>"}${settingsFound}`;
     // Bookmarks first, in their own list as soon as they arrive: all of them before typing, the
     // ones matching the query's plain words as you type (quotes dropped; -word, #tag and in: are
     // left to the server).
@@ -1026,6 +1027,10 @@ export function installFeatures(ctx) {
       );
       closeDialog();
       if (!state.dialog) await command?.run();
+    }
+    if (action === "setting-open") {
+      closeDialog();
+      if (!state.dialog) settings.open(el.dataset.section, "", { setting: el.dataset.setting });
     }
     if (action === "search-open") {
       closeDialog();
@@ -1394,6 +1399,8 @@ export function installFeatures(ctx) {
     homeVisitCurrent: home.visitCurrent,
     settingsRender: settings.render,
     settingsOpen: settings.open,
+    settingsBack: settings.back,
+    settingsBackTo: settings.backTo,
     settingsCanLeave: settings.canLeave,
     afterRender,
     drawingReady: drawings.ready,

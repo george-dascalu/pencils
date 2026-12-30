@@ -4,7 +4,13 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 
 ## Unreleased
 
+### Added
+- **F0.24-17** **Find a setting** is a field above the sections of Settings. Type a word, and the page shows each setting with that word in its name, its help or its choices, from all four groups.
+  - A click on a result opens the section with the setting marked. The `/` key goes to the field, the arrow keys go through the results, Enter opens the first one and Escape clears the word.
+  - Search (Ctrl/⌘ K) shows the settings too.
+
 ### Changed
+- **F0.24-18** On a phone, Settings opens on the list of its sections. Each line shows what is set now, for example the theme or the number of statuses. A section then has the whole screen, and the back button goes to the list. Before, the sections were in a menu above the page.
 - **F0.24-16** Settings has four groups: **You**, the open project, its organisation and the **Workspace**. The name of the project or the organisation is in the heading of its group, and beside the title of each section.
   - **Appearance & workspace** is now four sections: **Appearance**, **Boards & pen**, **Bars & lists** and **Account & phone**. The backups and the accounts are in **Backups & accounts**, because they change all projects.
   - **Card fields** is one table: each field has a box for the cards and a box for the New card form. Your own fields and the priority colours are below it.

@@ -18,7 +18,7 @@
   padding: 0;
   overflow: hidden;
 }
-.project-settings-layout > :is(.settings-navigation, .settings-content) {
+.project-settings-layout > :is(.settings-navigation, .settings-content, .settings-results) {
   overflow-y: auto;
   overscroll-behavior: none;
   /* Each column runs under the bottom bar on touch screens and scrolls its end clear of it. */
@@ -33,9 +33,104 @@
   margin: 0 8px;
   font-size: var(--type-title);
 }
+.settings-navigation h1:focus {
+  outline: none;
+}
 .settings-navigation nav {
   display: flex;
   flex-direction: column;
+}
+/* Find a setting: the field above the sections, and what it finds in the place of the section. */
+.settings-find {
+  position: relative;
+  margin-top: 8px;
+}
+.settings-find > input {
+  width: 100%;
+}
+.settings-find > kbd {
+  position: absolute;
+  inset: 0 8px 0 auto;
+  height: fit-content;
+  margin-block: auto;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--type-small);
+  pointer-events: none;
+}
+.settings-find:focus-within > kbd,
+.settings-results,
+.project-settings-layout[data-finding] > .settings-content {
+  display: none;
+}
+.project-settings-layout[data-finding] > .settings-results {
+  display: block;
+}
+.settings-results > h2 {
+  margin: 0;
+  padding: 14px 0 9px;
+  border-bottom: 2px solid var(--settings-rule);
+  font-size: var(--type-title);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.settings-results p {
+  color: var(--muted);
+}
+.settings-results ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.settings-results a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: calc(var(--control-height) + 16px);
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-size: var(--type-body);
+  text-decoration: none;
+}
+.settings-results a:is(:hover, :focus-visible) {
+  background: var(--surface-soft);
+}
+.settings-results a > .icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--muted);
+}
+.settings-results a > span {
+  flex: 1;
+  min-width: 0;
+}
+.settings-results b {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.settings-results small {
+  color: var(--muted);
+  font-size: var(--type-small);
+}
+.settings-results mark {
+  border-radius: 2px;
+  background: color-mix(in srgb, #dab63c 30%, var(--surface));
+  color: inherit;
+  font-weight: 700;
+}
+/* The setting that a result opened. */
+#settings-panel [data-settings-found-here] {
+  background: var(--selected, var(--surface-soft));
+  box-shadow: -8px 0 0 var(--selected, var(--surface-soft)), 8px 0 0 var(--selected, var(--surface-soft));
+}
+#settings-panel [data-settings-found-here]:focus {
+  outline: none;
 }
 /* What a group changes: the name of the project or the organisation, then what it is. */
 .settings-nav-group {
@@ -74,12 +169,12 @@
   background: var(--selected, var(--surface-soft));
   font-weight: 700;
 }
-.settings-content {
+:is(.settings-content, .settings-results) {
   min-width: 0;
-  padding: 0 var(--settings-pad);
+  padding-inline: var(--settings-pad);
 }
 /* One column, so each line is easy to read and the controls stay near their names. */
-.settings-content > * {
+:is(.settings-content, .settings-results) > * {
   max-width: 760px;
 }
 /* The title and what happened to the last change stay on the screen. */
@@ -523,9 +618,6 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-.settings-mobile-nav {
-  display: none;
-}
 @media (max-width: 1050px) {
   .main > #view-content.project-settings-layout.project-settings-page {
     --settings-pad: 20px;
@@ -541,22 +633,55 @@
     overflow: auto;
     overscroll-behavior: none;
   }
-  .project-settings-layout > :is(.settings-navigation, .settings-content) {
+  .project-settings-layout > :is(.settings-navigation, .settings-content, .settings-results) {
     overflow: visible;
     padding: 0;
     border: 0;
   }
-  .settings-navigation {
-    padding-top: 16px;
-  }
-  .settings-navigation :is(h1, p) {
-    margin-inline: 0;
-  }
-  .settings-navigation nav {
+  /* The list of the sections is a page of its own (F0.24-18). */
+  .project-settings-layout:not([data-settings-list]) > .settings-navigation,
+  .project-settings-layout[data-finding] > .settings-navigation nav,
+  .settings-section-heading > a {
     display: none;
   }
-  .settings-mobile-nav {
-    display: flex;
+  .settings-navigation {
+    padding-top: 12px;
+  }
+  .settings-navigation h1 {
+    margin-inline: 0;
+  }
+  .settings-nav-group {
+    margin: 20px 0 2px;
+  }
+  .settings-navigation nav a {
+    --control-height: 48px;
+    gap: 12px;
+    padding-inline: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    font-weight: 600;
+  }
+  .settings-navigation nav a > span {
+    flex: none;
+  }
+  .settings-navigation nav a > small {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: var(--type-small);
+    font-weight: 400;
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .settings-navigation nav a > .icon:last-child {
+    width: 14px;
+    margin-left: auto;
+    color: var(--muted);
+  }
+  .settings-results a {
+    padding-inline: 0;
   }
   /* A short control (a switch, a colour, a button, a choice) stays at the right of its name; a text,
      a slider or a long choice goes below it. */
@@ -587,6 +712,7 @@
   }
 }
 @media (pointer: coarse) {
+  .settings-find > kbd { display: none; }
   .setting-switch { width: 46px; height: 28px; border-radius: 14px; }
   .setting-switch::after { width: 20px; height: 20px; }
   .setting-switch:checked::after { transform: translateX(18px); }

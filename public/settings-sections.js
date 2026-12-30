@@ -1,6 +1,9 @@
 // The sections of Settings, in four groups by what they change (F0.24-16): the person, the open
 // project, its organisation, or all projects. Each has an ID (in its link), a name, an icon, its
 // group and one line that says what it holds.
+import { projectPeople } from "./teams.js";
+import { projectTags } from "./project-tags.js";
+
 export const settingsPages = [
   ["personal", "Appearance", "sun", "you", "How Pencils looks in this browser."],
   ["boards", "Boards & pen", "board", "you", "What the mouse, the keys, a finger and a pen do on a board, in this browser."],
@@ -33,6 +36,25 @@ export const sectionFor = (id, project) => {
   const pages = pagesFor(project);
   return pages.find((page) => page[0] === (moved[id] || id)) || pages[0];
 };
+// What a section is set to now, for the list on a phone (F0.24-18): only what the page knows
+// without a request.
+export function sectionValue(id, state, looks) {
+  const count = (list, one, many = `${one}s`) => (list?.length ? `${list.length} ${list.length === 1 ? one : many}` : "");
+  const { config, project, organisation } = state, look = looks.read();
+  const values = {
+    personal: () => `${look.theme[0].toUpperCase()}${look.theme.slice(1)}, ${looks.looks.find(([key]) => key === look.look)[1]}`,
+    boards: () => (look.navigation === "trackpad" ? "Trackpad" : "Mouse"),
+    account: () => state.session?.user?.username || "",
+    general: () => project.key,
+    teams: () => count(projectPeople(state), "person", "people"),
+    workflow: () => count(config.statuses, "status", "statuses"),
+    hierarchy: () => count(config.types, "type"),
+    fields: () => count(config.fields, "own field"),
+    tags: () => count(projectTags(config, state.tasks), "tag"),
+    organisation: () => count(organisation?.people, "person", "people"),
+  };
+  return values[id]?.() || "";
+}
 // What a group is called: the names of the project and the organisation say what a change reaches.
 export function groupTitle(group, state) {
   if (group === "project") return [state.project?.title || "", state.project?.personal ? "" : "project"];

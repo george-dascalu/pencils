@@ -12,7 +12,8 @@ import { projectRecords } from "./project-records.js";
 import { debugEntries, clearDebugLog } from "./debug-log.js";
 import { formatDateTime } from "./format-date.js";
 import { settingGroup, settingRow, settingSwitch } from "./setting-rows.js";
-import { pagesFor, sectionFor, groupTitle } from "./settings-sections.js";
+import { pagesFor, sectionFor, sectionValue, groupTitle } from "./settings-sections.js";
+import { settingEntries, findSettings, markWords, showSetting } from "./settings-find.js";
 
 // Task types are edited as chips over a hidden comma-separated field, so the
 // save flow and dirty tracking stay unchanged.
@@ -140,12 +141,20 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
   const calendarFeed = projectCalendarFeed(ctx);
   let sequence = 0,
     railScroll = 0,
+    listScroll = 0,
     pageScroll = 0,
     shown = "",
-    panel = null;
-  const page = () => sectionFor(state.settingsSection, state.project);
+    panel = null,
+    query = "",
+    entries = null,
+    found = "";
+  // "all" is the list of the sections, the first page of Settings on a phone (F0.24-18). A wide
+  // window shows the list beside a section, so it has no page for the list alone.
+  const phone = matchMedia("(max-width: 780px)");
+  const listed = () => phone.matches && state.settingsSection === "all";
+  const page = () => sectionFor(state.settingsSection === "all" ? "general" : state.settingsSection, state.project);
   const showing = () => (state.project ? state.view === "settings" : state.directoryPage === "settings");
-  const current = (section) => showing() && page()[0] === section;
+  const current = (section) => showing() && !listed() && page()[0] === section;
   const href = (section, detail = "") =>
     state.project
       ? `#project/${state.project.id}/settings/${section}${detail ? `/${detail}` : ""}`
@@ -175,10 +184,26 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
     clean();
     return true;
   }
+  const focusTitle = () => (document.querySelector("#settings-page-title") || document.querySelector(".settings-navigation h1"))?.focus({ preventScroll: true });
+  // Where the back button of the top bar goes inside Settings on a phone: null leaves Settings.
+  function backTo() {
+    if (!phone.matches || !showing() || listed()) return null;
+    const [section, title] = page();
+    return state.settingsDetail ? { section, title: `Back to ${title}` } : { section: "all", title: "All settings" };
+  }
+  const back = () => {
+    const to = backTo();
+    return !!to && (open(to.section), true);
+  };
   // One Settings page: the project's sections when a project is open, plus You and Organisation.
-  function open(section, detail = "", { force = false } = {}) {
+  // `setting` is the name of a row to show in the section (Find a setting).
+  function open(section, detail = "", { force = false, setting = "" } = {}) {
     if (!force && !ctx.canNavigate()) return false;
-    section ||= state.project && !state.project.personal ? (state.view === "settings" ? state.settingsSection : "general") : "personal";
+    query = "";
+    entries = null;
+    found = setting;
+    section ||= phone.matches ? "all" : state.project && !state.project.personal ? (state.view === "settings" ? state.settingsSection : "general") : "personal";
+    const id = section === "all" ? section : sectionFor(section, state.project)[0];
     if (!state.project) {
       if (!state.organisation) return false;
       clean();
@@ -186,10 +211,10 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
       state.settingsSaveState = "";
       state.settingsSaveProblem = null;
       state.directoryPage = "settings";
-      state.settingsSection = sectionFor(section, null)[0];
+      state.settingsSection = id;
       state.settingsDetail = "";
       renderApp();
-      document.querySelector("#settings-page-title")?.focus({ preventScroll: true });
+      if (!setting) focusTitle();
       return true;
     }
     if (state.view !== "settings") state.settingsReturn = state.helpArticle
@@ -200,12 +225,10 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
     state.settingsSaveProblem = null;
     state.settingsKeep = false;
     state.view = "settings";
-    state.settingsSection = sectionFor(section, state.project)[0];
+    state.settingsSection = id;
     state.settingsDetail = detail;
     renderApp();
-    document
-      .querySelector("#settings-page-title")
-      ?.focus({ preventScroll: true });
+    if (!setting) focusTitle();
     return true;
   }
   function markDirty(event) {
@@ -405,14 +428,47 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
         );
     }
   }
+  // The markup of a section that is ready before its page is open, for the page and for Find a setting.
+  const markup = {
+    organisation, general, views, teams, advanced,
+    tags: () => form(tagsSettingsHTML(ctx)),
+    workflow: () => structure("workflow"), hierarchy: () => structure("hierarchy"), fields: () => structure("fields"),
+    sources: () => `<div class="settings-page-body">${settingGroup("Data sources", '<div data-settings-part><p class="setting-note" role="status">Loading data sources…</p></div>')}${importPage()}${calendarFeed.html()}</div>`,
+  };
+  const find = (words) => findSettings((entries ||= settingEntries(pagesFor(state.project), (id) => (markup[id] || personal().sections[id])?.() || "")), words);
+  // Where a setting is: its group, its section and its heading there.
+  const path = ({ section, name, group }) => {
+    const [, title, , scope] = sectionFor(section, state.project);
+    return [groupTitle(scope, state)[0], title === name ? "" : title, group].filter(Boolean).join(" → ");
+  };
+  // The field above the sections: what it finds takes the place of the open section.
+  function paintFound() {
+    const layout = document.querySelector(".project-settings-layout"), box = layout?.querySelector("[data-settings-results]");
+    if (!box) return;
+    const words = query.trim(), results = words ? find(words) : [];
+    layout.toggleAttribute("data-finding", !!words);
+    box.querySelector('[role="status"]').textContent = words ? `${results.length} ${results.length === 1 ? "setting" : "settings"} for “${words}”` : "";
+    box.lastElementChild.innerHTML = results.length
+      ? `<ul>${results.map((r) => `<li><a href="${href(r.section)}" data-settings-section="${r.section}" data-settings-setting="${esc(r.name)}">${icon(sectionFor(r.section, state.project)[2])}<span><b>${markWords(r.name, words, esc)}</b><small>${esc(path(r))}</small></span>${icon("chevron-right")}</a></li>`).join("")}</ul>`
+      : "<p>No setting has this word. Try a shorter word.</p>";
+  }
+  // The settings among the results of Search (Ctrl K).
+  function searchHTML(words) {
+    if (words.trim().length < 2) return "";
+    // The project, its organisation or a setting can have changed since the last word.
+    entries = null;
+    const results = find(words).slice(0, 5);
+    entries = null;
+    return results.length ? `<p class="field-hint">Settings</p>${results.map((r) => `<button class="search-result" data-feature="setting-open" data-section="${r.section}" data-setting="${esc(r.name)}"><strong>${icon("settings")}${esc(r.name)}</strong><span>${esc(path(r))}</span></button>`).join("")}` : "";
+  }
   const groupHTML = (group) => groupTitle(group, state).map((part, i) => (i ? part && ` ${part}` : `<b>${esc(part)}</b>`)).join("");
   async function render() {
-    const pages = pagesFor(state.project);
+    const pages = pagesFor(state.project), list = listed();
     const [section, title, , scope, description] = page();
-    state.settingsSection = section;
-    const detail = state.settingsDetail || "";
+    if (!list) state.settingsSection = section;
+    const detail = list ? "" : state.settingsDetail || "";
     // A new section starts at the top; saves and refreshes of the same one keep its scroll.
-    const key = `${state.project?.id || ""}/${section}/${detail}`;
+    const key = `${state.project?.id || ""}/${list ? "all" : section}/${detail}`;
     // After an autosave the page around it is redrawn but the panel is kept as it is, with its open
     // menus and half-made edits, and its form stays the current one.
     const keep = state.settingsKeep && key === shown && panel;
@@ -426,28 +482,26 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
       state.project?.id === projectId &&
       current(section) &&
       (state.settingsDetail || "") === detail;
-    let group = "";
     document.querySelector("#view-toolbar").innerHTML = "";
     const content = document.querySelector("#view-content");
     content.className = "content project-settings-page project-settings-layout";
-    content.innerHTML = `<aside class="settings-navigation"><h1>Settings</h1><nav aria-label="Settings sections">${pages
-      .map(([id, name, glyph, category]) => {
-        const label =
-          group !== category
-            ? `<h2 class="settings-nav-group">${groupHTML(category)}</h2>`
-            : "";
-        group = category;
-        return `${label}<a href="${href(id)}" data-settings-section="${id}" ${id === section ? 'aria-current="page"' : ""}>${icon(glyph)}<span>${name}</span></a>`;
-      })
-      .join(
-        "",
-      )}</nav><label class="field settings-mobile-nav">Settings section<select id="settings-section-select">${pages.map(([id, name]) => `<option value="${id}" ${id === section ? "selected" : ""}>${name}</option>`).join("")}</select></label></aside><section class="settings-content"><header class="settings-section-heading">${detail ? `${link(section, "← Back to " + title)}` : ""}<h2 id="settings-page-title" tabindex="-1">${esc(title)}</h2><span class="settings-scope">${esc(groupTitle(scope, state)[0])}</span>${saveStateHTML(state)}</header><p class="settings-description">${description}</p><div id="settings-panel" aria-live="polite"><p class="settings-loading" role="status">Loading ${esc(title.toLowerCase())}…</p></div></section>`;
+    content.toggleAttribute("data-settings-list", list);
+    const nav = pages.map(([id, name, glyph, group], i) => {
+      const value = list && sectionValue(id, state, window.PencilsAppearance);
+      return `${pages[i - 1]?.[3] === group ? "" : `<h2 class="settings-nav-group">${groupHTML(group)}</h2>`}<a href="${href(id)}" data-settings-section="${id}" ${!list && id === section ? 'aria-current="page"' : ""}>${icon(glyph)}<span>${name}</span>${list ? `${value ? `<small>${esc(value)}</small>` : ""}${icon("chevron-right")}` : ""}</a>`;
+    });
+    content.innerHTML = `<aside class="settings-navigation"><h1 tabindex="-1">Settings</h1><div class="settings-find" role="search"><input id="settings-find" type="search" value="${esc(query)}" placeholder="Find a setting" aria-label="Find a setting" autocomplete="off" spellcheck="false" enterkeyhint="search"><kbd aria-hidden="true">/</kbd></div><nav aria-label="Settings sections">${nav.join("")}</nav></aside>${list ? "" : `<section class="settings-content"><header class="settings-section-heading">${detail ? link(section, `← Back to ${title}`) : ""}<h2 id="settings-page-title" tabindex="-1">${esc(title)}</h2><span class="settings-scope">${esc(groupTitle(scope, state)[0])}</span>${saveStateHTML(state)}</header><p class="settings-description">${description}</p><div id="settings-panel" aria-live="polite"><p class="settings-loading" role="status">Loading ${esc(title.toLowerCase())}…</p></div></section>`}<section class="settings-results" data-settings-results aria-label="Settings found"><h2><span role="status"></span></h2><div></div></section>`;
+    paintFound();
+    if (list) {
+      content.scrollTop = listScroll;
+      return;
+    }
     // The rail is rebuilt with the page: keep where it was scrolled to, with the open section in view.
     const rail = content.querySelector(".settings-navigation");
     rail.scrollTop = railScroll;
     rail.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
     const pane = content.querySelector(".settings-content");
-    const scroller = matchMedia("(max-width: 780px)").matches ? content : pane;
+    const scroller = phone.matches ? content : pane;
     if (keep) {
       document.querySelector("#settings-panel").replaceWith(panel);
       scroller.scrollTop = pageScroll;
@@ -484,7 +538,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
       }
       if (section === "sources") {
         if (!detail) {
-          host.innerHTML = `<div class="settings-page-body">${settingGroup("Data sources", '<div data-settings-part><p class="setting-note" role="status">Loading data sources…</p></div>')}${importPage()}${calendarFeed.html()}</div>`;
+          host.innerHTML = markup.sources();
           importNotes(host.querySelector("#settings-import"), projectId, valid);
           void calendarFeed.mount(host);
         }
@@ -503,18 +557,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
         await records[section](host, valid);
         return;
       }
-      host.innerHTML =
-        section === "general"
-          ? general()
-          : section === "views"
-            ? views()
-          : section === "teams"
-            ? teams()
-            : section === "tags"
-              ? form(tagsSettingsHTML(ctx))
-            : ["workflow", "hierarchy", "fields"].includes(section)
-              ? structure(section)
-              : advanced();
+      host.innerHTML = markup[section]();
       const f = host.querySelector("form");
       if (!f) return;
       const schema = structuredClone(state.config);
@@ -671,6 +714,15 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
         host.innerHTML = `<div class="settings-page-body"><p class="form-error" role="alert">${esc(e.message)}</p><button class="button" data-settings-retry>Try again</button></div>`;
     } finally {
       if (scroller.isConnected) scroller.scrollTop = pageScroll;
+      if (found && valid()) {
+        const place = showSetting(host, found);
+        found = "";
+        if (!place) focusTitle();
+        else {
+          place.tabIndex = -1;
+          focusOnOpen(place.querySelector(".setting-control :is(input, select, textarea, button, summary):not(:disabled), td input") || place, place);
+        }
+      }
     }
   }
   // The button beside "Not saved".
@@ -690,7 +742,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
         return;
       event.preventDefault();
-      open(nav.dataset.settingsSection, nav.dataset.settingsDetail || "");
+      open(nav.dataset.settingsSection, nav.dataset.settingsDetail || "", { setting: nav.dataset.settingsSetting });
       return;
     }
     const target = event.target.closest("button");
@@ -728,26 +780,50 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
   });
   document.addEventListener("scroll", (event) => {
     if (event.target.classList?.contains("settings-navigation")) railScroll = event.target.scrollTop;
-    if (event.target.matches?.(".settings-content, .project-settings-layout")) pageScroll = event.target.scrollTop;
+    if (event.target.matches?.("[data-settings-list]")) listScroll = event.target.scrollTop;
+    else if (event.target.matches?.(".settings-content, .project-settings-layout")) pageScroll = event.target.scrollTop;
   }, true);
+  phone.addEventListener("change", () => {
+    if (showing() && state.settingsSection === "all") renderApp();
+  });
   // Scroll events wait for the next frame, so a section chosen first would rebuild the rail where
   // it last reported being.
   document.addEventListener("click", (event) => {
     const rail = event.target.closest?.(".settings-navigation");
     if (rail) railScroll = rail.scrollTop;
+    if (rail && listed()) listScroll = document.querySelector("#view-content").scrollTop;
   }, true);
+  document.addEventListener("keydown", (event) => {
+    const input = event.target.closest?.("#settings-find"), result = event.target.closest?.("[data-settings-setting]");
+    if ((!input && !result) || event.ctrlKey || event.metaKey || event.altKey) return;
+    const links = [...document.querySelectorAll("[data-settings-setting]")];
+    if (input && event.key === "Enter") links[0]?.click();
+    else if (event.key === "Escape") {
+      query = document.querySelector("#settings-find").value = "";
+      paintFound();
+      document.querySelector("#settings-find").focus();
+    } else if (["ArrowDown", "ArrowUp"].includes(event.key) && links.length) {
+      const next = links.indexOf(result) + (event.key === "ArrowDown" ? 1 : -1);
+      if (input && event.key === "ArrowUp") return;
+      (next < 0 ? document.querySelector("#settings-find") : links[Math.min(next, links.length - 1)]).focus();
+    } else return;
+    event.preventDefault();
+  });
   document.addEventListener("input", (event) => {
     if (!event.target.closest(".project-settings-layout")) return;
+    if (event.target.id === "settings-find") {
+      // The names and the choices as they are when a search starts.
+      if (!query.trim()) entries = null;
+      query = event.target.value;
+      paintFound();
+      return;
+    }
     if (event.target.name === "key")
       document.querySelector("[data-key-example]").textContent =
         `${event.target.value.toUpperCase() || "KEY"}-1`;
   });
   document.addEventListener("change", (event) => {
     if (!event.target.closest(".project-settings-layout")) return;
-    if (event.target.id === "settings-section-select") {
-      if (!open(event.target.value)) event.target.value = page()[0];
-      return;
-    }
     if (event.target.matches("[data-field-type]"))
       event.target
         .closest("[data-field-id]")
@@ -762,5 +838,5 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
         !files.length || files.length > 200;
     }
   });
-  return { render, open, present, canLeave, clean, current };
+  return { render, open, back, backTo, present, canLeave, clean, current, searchHTML };
 }

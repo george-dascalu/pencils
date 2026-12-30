@@ -44,11 +44,11 @@ onDevices(["desktop", "phone"], () => test("Trash lists a deleted card with when
   await app.store.mutate(() => app.store.deleteTask(app.project.id, card.id, card.revision));
 }));
 
-test("the personal space's Settings have You and Trash, which lists its deleted documents", async ({ page }) => {
+test("the personal space's Settings have no project sections but Trash, which lists its deleted documents", async ({ page }) => {
   await page.goto(`${app.base}/#project/${app.personal.id}/documents`);
   await page.locator("#view-content").waitFor();
   await openSettingsPage(page);
-  await expect(page.locator(".settings-navigation [data-settings-section]")).toHaveText(["Appearance & workspace", "Hotkeys", "Trash"]);
+  await expect(page.locator(".settings-navigation [data-settings-section]")).toHaveText(["Appearance", "Boards & pen", "Bars & lists", "Hotkeys", "Account & phone", "Trash", "Backups & accounts", "Debug"]);
   await showSettingsSection(page, "trash");
   await expect(page.locator(".settings-record-list li", { hasText: "Private note" })).toBeVisible();
 });

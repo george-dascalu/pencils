@@ -70,22 +70,23 @@ export async function openBoardSearch(page) {
   await page.locator('[data-pro="search-toggle"]').click();
 }
 
-export async function selectSettingsPage(page, section) {
-  const mobile = page.locator("#settings-section-select");
-  if (await mobile.isVisible()) await mobile.selectOption(section);
-  else await page.locator(`.settings-navigation [data-settings-section="${section}"]`).click();
-  await page.locator(".settings-loading").waitFor({ state: "detached" });
-}
-// Like selectSettingsPage, but waits for whichever section control the layout shows (the
-// select on phones, the sidebar link elsewhere), so a re-render at the moment of the check
-// cannot send the click to the hidden one. Resolves once the section's page has loaded.
+// Shows a section of the open Settings page. A phone goes back to the list of the sections first.
+// Resolves once the section's page has loaded.
 export async function showSettingsSection(page, section) {
-  const control = page.locator(`#settings-section-select, .settings-navigation [data-settings-section="${section}"]`).filter({ visible: true }).first();
-  await control.waitFor();
-  if (await control.evaluate((el) => el.tagName === "SELECT")) await page.locator("#settings-section-select").selectOption(section);
-  else await control.click();
+  const link = page.locator(`.settings-navigation [data-settings-section="${section}"]`), list = page.getByRole("button", { name: "All settings", exact: true });
+  await link.or(list).filter({ visible: true }).first().waitFor();
+  if (!(await link.isVisible())) await list.click();
+  await link.click();
   await page.waitForFunction((section) => location.hash.split("/")[3] === section && !location.hash.split("/")[4], section);
   await page.locator(".settings-loading").waitFor({ state: "detached" });
+}
+export const selectSettingsPage = showSettingsSection;
+// Leaves Settings for the page it was opened from: on a phone, a section goes back to the list first.
+export async function closeSettings(page) {
+  const list = page.getByRole("button", { name: "All settings", exact: true });
+  if (await list.isVisible()) await list.click();
+  await page.locator("[data-action=settings-close]").click();
+  await page.locator(".settings-navigation").waitFor({ state: "detached" });
 }
 
 // Calendar uses an icon toggle; Timeline keeps its labelled checkbox.
@@ -119,10 +120,9 @@ export async function closeSidebar(page) {
   if (await page.locator(".sidebar.open").count()) await page.locator(".sidebar .phone-drawer-close").click();
   await page.locator(".sidebar.open").waitFor({ state: "detached" });
 }
-// One Settings button, at the bottom of the sidebar (0.20.24; the top bar's before), opens the
-// Settings page: the project's sections (General first), "You" ("personal", the former Personal
-// settings) and Organisation. Pass a section to show it. Leave with
-// `[data-action=settings-close]`, which returns to the view Settings was opened from.
+// One Settings button, at the bottom of the sidebar, opens the Settings page: General, or the list
+// of the sections on a phone. Pass a section's ID (public/settings-sections.js) to show it. Leave
+// with closeSettings.
 export async function openSettingsPage(page, section) {
   await clickControl(page.locator(".sidebar .phone-drawer-utilities [data-action=settings]"));
   await page.locator(".settings-navigation h1").waitFor();
