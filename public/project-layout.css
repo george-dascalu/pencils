@@ -587,11 +587,11 @@ html.table-viewport-view body {
 }
 #view-content > .kanban .column-header {
   position: sticky;
-  top: -12px;
+  top: 0;
   z-index: 1;
-  margin: -12px -12px 0;
-  padding: 16px 14px 13px;
-  background: inherit;
+  padding: 4px;
+  background: var(--paper);
+  border-bottom: 2px solid color-mix(in srgb, var(--task-field-color, var(--muted)) 38%, var(--paper));
 }
 .kanban-group-control {
   display: inline-flex;
@@ -630,12 +630,8 @@ html.table-viewport-view body {
 }
 #view-content > .kanban-swimlanes .column-header {
   position: static;
-  margin: 0;
-  padding: 12px;
-  border-radius: 8px 8px 0 0;
-  background: var(--surface-soft);
-  border: 1px solid var(--line);
 }
+.kanban-lane + .kanban-lane { border-top: 1px solid var(--line); }
 .kanban-lane-heading {
   margin: 0;
   padding: 6px 0;
@@ -650,7 +646,7 @@ html.table-viewport-view body {
   gap: 8px;
   max-width: min(360px, 80vw);
   min-height: 36px;
-  padding: 6px 10px;
+  padding: 6px 4px;
   border-radius: 6px;
   text-align: left;
   overflow-wrap: anywhere;
@@ -674,8 +670,6 @@ html.table-viewport-view body {
 .kanban-lane-row > .kanban-column {
   min-height: 72px;
   min-width: 0;
-  background: var(--surface-soft);
-  border-color: var(--line);
 }
 .kanban-lane-row > .kanban-column.over {
   outline: 2px solid var(--green);

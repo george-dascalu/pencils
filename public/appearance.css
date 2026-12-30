@@ -356,7 +356,6 @@ body {
     .task-table,
     .task-table th,
     .task-table td,
-    .kanban-card,
     .project-card,
     .dashboard-metrics > div,
     .dashboard-deadlines > button,
@@ -419,7 +418,6 @@ body {
   :is(
     .button:hover,
     .icon-button:hover,
-    .kanban-card:hover,
     .project-card:hover,
     .tab:hover,
     .board-tools button:not(.active):hover,
@@ -547,8 +545,6 @@ body {
 }
 [data-theme="dark"]
   :is(
-    .kanban-column,
-    .kanban-column.over,
     .table-scroll,
     .markdown-preview,
     .markdown-source,

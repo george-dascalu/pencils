@@ -212,23 +212,27 @@ test.describe("Kanban cards", () => {
 });
 
 // Owner request, 30 October 2026: on phones a dragged Kanban card showed a dark frame. The drag
-// image is a copy of the card that looks like it: the same light border and text sizes.
+// image is a copy of the card that looks like it: the same text sizes. Since F0.24-14 a card has no box
+// in its column, and the copy has one, with a light border.
 onDevices(["phone", "desktop"], () => test("a dragged Kanban card's image looks like the card", async ({ page, device }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/kanban`);
   const card = page.locator("[data-drag-task]").first();
   await card.waitFor();
   const look = await card.evaluate((el) => {
-    const style = (node) => { const cs = getComputedStyle(node); return { border: cs.borderTopColor, radius: cs.borderTopLeftRadius, title: getComputedStyle(node.querySelector(".task-title")).fontSize, overflow: cs.overflowY }; };
+    const style = (node) => { const cs = getComputedStyle(node); return { border: cs.borderTopColor, width: cs.borderTopWidth, radius: cs.borderTopLeftRadius, title: getComputedStyle(node.querySelector(".task-title")).fontSize, overflow: cs.overflowY }; };
     const data = new DataTransfer();
     el.dispatchEvent(new DragEvent("dragstart", { bubbles: true, cancelable: true, dataTransfer: data, clientX: 10, clientY: 10 }));
     const image = document.querySelector(".kanban-drag-image");
-    const result = { card: style(el), image: image && style(image), inPage: !!image?.closest(".main") };
+    const probe = document.body.appendChild(document.createElement("i"));
+    probe.style.color = "var(--line)";
+    const result = { card: style(el), image: image && style(image), line: getComputedStyle(probe).color, inPage: !!image?.closest(".main") };
+    probe.remove();
     el.dispatchEvent(new DragEvent("dragend", { bubbles: true, dataTransfer: data }));
     return { ...result, left: document.querySelectorAll(".kanban-drag-image").length };
   });
   expect(look.image, `${device}: a drag image`).toBeTruthy();
-  expect(look.image.border, `${device}: the card's light border, not a dark frame`).toBe(look.card.border);
-  expect(look.image.radius, `${device}: the card's corners`).toBe(look.card.radius);
+  expect([look.image.border, look.image.width], `${device}: a light border, not a dark frame`).toEqual([look.line, "1px"]);
+  expect([look.card.width, look.card.radius, look.image.radius], `${device}: only the copy has a box`).toEqual(["0px", "0px", "7px"]);
   expect(look.image.title, `${device}: the card's text size`).toBe(look.card.title);
   expect(look.image.overflow, `${device}: no scrolling inside the image`).toBe(look.card.overflow);
   expect(look.inPage, `${device}: made in the page, so its styles apply`).toBe(true);

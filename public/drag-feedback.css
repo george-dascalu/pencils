@@ -54,7 +54,7 @@
 /* The doubled class and body outrank a view's own card styling (such as the Calendar's task colours). */
 body .drag-ghost.drag-ghost { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-popover); opacity: .92; pointer-events: none; }
 body .drag-ghost.drag-ghost.invalid { opacity: .5; }
-/* The drag preview is a plain, opaque copy of the card with its own light border: Safari draws
+/* The drag preview is a plain, opaque copy of the card with a light border: Safari draws
    drag images of transformed elements wrongly (WebKit bug 246734), which showed as black boxes on
    iPad, and a dark border read as a dark frame on iPhone. */
 .kanban-drag-image {
@@ -62,6 +62,8 @@ body .drag-ghost.drag-ghost.invalid { opacity: .5; }
   top: 0;
   left: 0;
   z-index: 1000;
+  border: 1px solid var(--line);
+  border-radius: calc(7px * var(--style-roundness, 1));
 }
 /* The native drag image of a mouse drag has no shadow or see-through, which Safari paints black. */
 body .drag-ghost.kanban-drag-image:not(.kanban-touch-lift) { box-shadow: none; opacity: 1; }
@@ -83,7 +85,6 @@ body .drag-ghost.kanban-drag-image:not(.kanban-touch-lift) { box-shadow: none; o
   border-radius: 8px;
   background: var(--surface-soft);
   opacity: 0.65;
-  margin-bottom: 9px;
   display: flex;
   align-items: center;
   justify-content: center;

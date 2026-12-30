@@ -144,6 +144,7 @@ export const TIERS = [
     "e2e/navigation/item-window.spec.mjs", // open a card, document or board in its own desktop window
     "e2e/navigation/many-windows.spec.mjs", // a seventh tab or window still loads and saves
     "e2e/lists/kanban-cards.spec.mjs", // view Kanban cards and add a card
+    "e2e/lists/kanban-plain.spec.mjs", // read columns and cards in Kanban
     "e2e/lists/live-redraw.spec.mjs", // see others' changes without losing your place
     "e2e/lists/table-parent-options.spec.mjs", // choose a parent in Table
     "e2e/lists/kanban-drag-steady.spec.mjs", // drag a Kanban card between columns

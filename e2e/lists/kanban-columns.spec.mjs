@@ -10,7 +10,7 @@ import { reveal, selectProjectView, openSidebar, closeSidebar } from "../helpers
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Whole Kanban columns" });
   const first = await store.createTask(project.id, { title: "Move this card across columns", status: "backlog", assignee: "George" });
-  for (let i = 0; i < 30; i++)
+  for (let i = 0; i < 60; i++)
     await store.createTask(project.id, {
       title: `Task ${i}: a longer title that should stay inside its column`,
       status: ["backlog", "todo", "in-progress", "review", "done"][i % 5],

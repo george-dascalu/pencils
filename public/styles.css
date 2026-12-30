@@ -973,27 +973,19 @@ button svg {
 .kanban-column {
   min-width: 225px;
   flex: 1;
-  background: var(--surface-soft);
-  border-radius: calc(8px * var(--style-roundness, 1));
-  padding: 12px;
   min-height: 340px;
-  border: 1px solid var(--line);
-}
-.kanban-column.over {
-  background: color-mix(in srgb, var(--accent) 35%, var(--surface));
-  border-color: color-mix(in srgb, var(--green) 40%, var(--line));
 }
 .column-header {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 11px;
-  font-weight: 500;
-  padding: 4px 2px 13px;
+  font-size: var(--type-body);
+  font-weight: 600;
 }
 .column-header .count {
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--type-small);
+  font-weight: 400;
 }
 .column-header button {
   margin-left: auto;
@@ -1005,20 +997,16 @@ button svg {
   width: 14px;
   height: 14px;
 }
+/* A card is an entry on the page, with a line between two (F0.24-14); a dragged card leaves none behind. */
 .kanban-card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: calc(7px * var(--style-roundness, 1));
-  padding: 8px 10px;
-  margin-bottom: 6px;
-  box-shadow: 0 2px 3px #3a503d03;
+  padding: 8px 4px 6px;
   cursor: grab;
+}
+.kanban-card:not(.kanban-drag-source) ~ .kanban-card {
+  border-top: 1px solid var(--line);
 }
 .kanban-card:active {
   cursor: grabbing;
-}
-.kanban-card:hover {
-  border-color: color-mix(in srgb, var(--green) 40%, var(--line));
 }
 .card-top {
   display: flex;
@@ -1048,7 +1036,8 @@ button svg {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 12px;
-  margin-top: 6px;
+  /* The fields start and end where the column does. */
+  margin: 6px -4px 0;
 }
 .card-bottom .priority {
   flex-shrink: 0;
