@@ -10,6 +10,10 @@ import { Auth } from "../../server/auth.js";
 import { blankTable } from "../../public/document-sheet-model.js";
 
 test.use({ serviceWorkers: "allow" });
+// Playwright keeps what a service worker asked for in the memory of the test worker, approximately
+// 1 MB for each test here, until that process ends: a worker that ran this file later reached its
+// heap limit. A worker option of its own gives this file a process of its own, which ends with it.
+test.use({ launchOptions: [async ({ launchOptions }, use) => use(launchOptions), { scope: "worker" }] });
 const gate = { tag: "@gate" };
 const login = { username: "ada", password: "temporary-test-password" };
 let auth;
