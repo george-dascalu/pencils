@@ -8,8 +8,8 @@ import { Problem } from "./problem.js";
 // The records of a transaction, oldest first: one name on the server, a new name for each on an adapter (persist).
 const recordsIn = (names) => names.filter((name) => /^(transaction|tx-\d{8})\.json$/.test(name)).sort();
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
-async function atomic(file, bytes) {
-  const tmp = `${file}.${randomUUID()}.tmp`,
+async function atomic(file, bytes, beside = file) {
+  const tmp = `${beside}.${randomUUID()}.tmp`,
     handle = await fs.open(tmp, "wx", 0o600);
   try {
     await handle.writeFile(bytes);
@@ -270,7 +270,7 @@ export class WriteJournal {
           const old = await fs.readFile(backup).catch((error) => { if (error.code !== "ENOENT") throw error; });
           if (!old || digest(old) !== item.before) { conflicts.push(item.path); continue; } // a whole note stays
           if (this.store.adapter && !record.restoring) { record.restoring = true; await this.persist(record); }
-          await atomic(file, old);
+          await atomic(file, old, backup); // a repair that stops leaves its temporary file here, and discard() removes it
         } else await fs.rm(file, { force: true });
         await this.sweep(item);
       } else if (!(current === null && item.before === null))
@@ -295,6 +295,7 @@ export class WriteJournal {
   async finish(success) {
     if (!this.active || this.active.closing) return;
     const record = this.active;
+    let failed = false;
     record.closing = true;
     try {
       if (success) {
@@ -313,15 +314,15 @@ export class WriteJournal {
     } catch (error) {
       // The record still says "active", so a start would undo this save. The next read or save repairs first, before
       // people work on notes that a later start takes away.
-      this.store.initialising = null;
-      this.store.cache.clear();
+      failed = true;
       throw error;
     } finally {
       this.active = null;
       // Successful writes invalidate their own file. Clearing every parsed note
       // here made unrelated readers reparse the entire vault after each save.
-      if (!success) this.store.cache.clear();
-      await this.release();
+      if (!success || failed) this.store.cache.clear();
+      // A repair needs the lock, so it must not start before this.
+      await this.release().finally(() => { if (failed) this.store.initialising = null; });
     }
   }
   async recover() {

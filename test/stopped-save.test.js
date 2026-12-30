@@ -72,6 +72,7 @@ for (const adapter of [false, true]) test(`a save that stops at any write leaves
     if (!adapter) assert.ok(records.every((name) => path.basename(name) === "transaction.json"), "the version before this one finds the record");
     const committed = records.length > 0 && (await fs.readFile(path.join(store.journal.root, records.at(-1)), "utf8")).includes('"phase":"committed"');
     await fs.cp(root, saved, { recursive: true });
+    const temporary = async () => (await fs.readdir(root, { recursive: true })).filter((name) => name.endsWith(".tmp")).sort(), had = await temporary();
     for (let again = 1, whole = false; !whole; again++) {
       const place = `write ${at}, then write ${again} of the repair`, stop = stopAt(t, again, { adapter });
       await new Store(root, { adapter }).journal.recover().catch((error) => { if (error.code !== "STOPPED") throw error; }).finally(stop.restore);
@@ -80,6 +81,7 @@ for (const adapter of [false, true]) test(`a save that stops at any write leaves
       assert.ok([...(committed ? [] : ["Dig,Plant"]), "Dig the bed,Plant the beans,Water"].includes(titles), `${place}: ${titles}`);
       if (titles === "Dig,Plant") assert.deepEqual(await Promise.all(files.map((file) => fs.readFile(file, "utf8"))), before, place);
       assert.deepEqual([await next.journal.issues(), snapshot.warnings, await fs.readdir(next.journal.root)], [[], [], []], place);
+      assert.deepEqual((await temporary()).filter((name) => !had.includes(name)), [], `${place}: a temporary file of the repair stays`);
       if (whole) await next.createTask(project.id, { title: "After the stop" });
       await fs.rm(root, { recursive: true });
       if (!whole) await fs.cp(saved, root, { recursive: true });
@@ -112,6 +114,17 @@ for (const adapter of [false, true]) test(`a save with one failed write leaves w
     assert.deepEqual([await titles(again), await again.journal.issues()], [seen, []], `write ${at}, then a save, then a restart`);
     await fs.rm(root, { recursive: true });
   }
+});
+
+test("a person who reads while a failed save ends gets the notes, not an error", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-stopped-")), store = new Store(root), { journal } = store, { release, discard } = journal;
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const project = await store.createProject({ title: "Garden" }), read = () => store.snapshot(project.id).then(({ tasks }) => tasks.map(({ title }) => title), ({ message }) => message);
+  let seen;
+  journal.discard = async () => { journal.discard = discard; throw new Error("The disk is full."); };
+  journal.release = async () => { journal.release = release; seen = await read(); await release.call(journal); };
+  await assert.rejects(store.mutate(() => store.createTask(project.id, { title: "Dig" })), /disk is full/);
+  assert.deepEqual([seen, await read(), await fs.readdir(journal.root)], [["Dig"], ["Dig"], []]);
 });
 
 for (const adapter of [false, true]) test(`after a stop, the text of another program stays ${adapter ? "on an adapter" : "on the server"}`, async (t) => {
