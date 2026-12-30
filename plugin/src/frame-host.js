@@ -155,15 +155,25 @@ export function frameHost({ hash, off, phone, tab }) {
   }
   // public/app.js calls openCard where the page opens a card. The panel "Card details" is the editor of one card.
   window.pencilsHost = { ...(tab.card && { window: `?window=card&card=${tab.card}` }), openCard: (card) => (card === tab.card ? false : send({ card })) };
+  // A download: the host has the files. The page makes most of them as a blob and presses a link that is not in the document.
+  const blobs = new Map(), make = URL.createObjectURL.bind(URL), drop = URL.revokeObjectURL.bind(URL), realClick = HTMLAnchorElement.prototype.click;
+  URL.createObjectURL = (blob) => { const url = make(blob); blobs.set(url, blob); return url; };
+  URL.revokeObjectURL = (url) => { blobs.delete(url); drop(url); };
+  const save = async (link) => {
+    const url = link.getAttribute("href"), blob = blobs.get(url);
+    if (blob) send({ save: [link.download || "file", await blob.arrayBuffer()] }); else send({ file: url });
+  };
+  HTMLAnchorElement.prototype.click = function () { if (this.hasAttribute("download")) save(this); else realClick.call(this); };
   addEventListener("click", (event) => {
-    const { target } = event, note = target.closest?.('[data-action="note-open"], [data-feature="global-open"]');
+    const { target } = event, file = target.closest?.("a[download]"), note = target.closest?.('[data-action="note-open"], [data-feature="global-open"]');
     if (note) { // a link in a text, or a card in Capacity: it can be a document, or in another project
       const { kind, id, project } = note.dataset;
       event.stopImmediatePropagation();
       return send({ [kind === "document" ? "document" : "card"]: id, project });
     }
+    if (file) { event.preventDefault(); return void save(file); }
     // Another page in this frame would get the files of the vault.
-    const link = target.closest?.("a[href]:not([download])");
+    const link = target.closest?.("a[href]");
     if (link && !link.getAttribute("href").startsWith("#")) link.target = "_blank";
   }, true);
   addEventListener("focus", () => send({ focus: true }));

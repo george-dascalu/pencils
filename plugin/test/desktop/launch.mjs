@@ -20,6 +20,7 @@ export async function launch(scratch, vault, { asar = process.env.OBSIDIAN_ASAR 
     "--ozone-platform=headless", "--ozone-override-screen-size=1280,900", "--disable-gpu",
     "--remote-debugging-port=0", `--user-data-dir=${profile}`,
   ], { env, stdio: ["ignore", "ignore", "pipe"] });
+  process.once("exit", () => child.kill()); // a run that stops in the middle of a test leaves no Obsidian open
   child.stderr.on("data", (chunk) => { if (/FATAL|Check failed/.test(chunk)) console.log(`Obsidian crashed: ${chunk}`); }); // a crash looks like a slow test
   const endpoint = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("Obsidian gave no DevTools address in 30 s")), 30000);

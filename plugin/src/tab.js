@@ -1,6 +1,7 @@
 // One view or board in a tab: Obsidian's header, and the page of Pencils in a closed frame with Obsidian's look.
 import { ItemView, Notice, Platform } from "obsidian";
 import { dispatch } from "./dispatch.js";
+import { shared } from "./links.js";
 import { pageDocument, SANDBOX } from "./page.js";
 import { placeAt } from "./places.js";
 import { DETAILS, TAB, iconOf, samePlace } from "./views.js";
@@ -159,13 +160,15 @@ export class TabView extends ItemView {
     try { await this.leaf.setViewState({ type: TAB, state: place }); } finally { this.arrived = false; }
     this.app.workspace.trigger("layout-change"); // the panel marks it
   }
-  async receive({ id, card, document, project = this.place.project, went, scroll, key, focus, copy, keep, closed, ...request }, port) {
+  async receive({ id, card, document, project = this.place.project, went, scroll, key, focus, copy, keep, save, file, closed, ...request }, port) {
     const { workspace, keymap, mobileNavbar } = this.app; // the last two are not in the published API
     if (card) return this.openCard(project, card);
     if (document) return this.pencils.openDocument({ project, document });
     if (went) return port === this.port && this.went(went);
     if (focus) return workspace.setActiveLeaf(this.leaf);
-    if (copy !== undefined) return navigator.clipboard.writeText(copy).catch(() => new Notice("Obsidian could not copy this."));
+    if (save) return this.pencils.saveFile(...save).catch(({ message }) => new Notice(`Obsidian could not save this file: ${message}`));
+    if (file) return this.pencils.openAttachment(file);
+    if (copy !== undefined) return navigator.clipboard.writeText(shared(copy, this.app.vault.getName())).catch(() => new Notice("Obsidian could not copy this."));
     if (keep) return this.keep(keep);
     if (closed) return void (this.made || this.leaf.detach());
     if (key) { // as Obsidian's own web viewer does, but only while a person types in this frame
@@ -189,7 +192,7 @@ export class TabView extends ItemView {
   }
   measure() {
     const style = getComputedStyle(this.contentEl), size = (name) => style.getPropertyValue(name).trim() || "0px";
-    if (Platform.isPhone) return { top: size("--view-top-spacing"), bottom: size("--view-bottom-spacing") };
+    if (Platform.isPhone) return { top: size("--view-top-spacing"), bottom: `max(0px, ${size("--view-bottom-spacing")})` }; // below zero while the keyboard is open
     const under = window.innerHeight - this.frame.getBoundingClientRect().bottom;
     return { top: "0px", bottom: `max(0px, ${size("--safe-area-inset-bottom")} - ${under}px)` };
   }

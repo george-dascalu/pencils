@@ -1,5 +1,5 @@
 // The projects in Obsidian's sidebar, each with its places.
-import { ItemView, Menu, setIcon } from "obsidian";
+import { ItemView, Keymap, Menu, setIcon } from "obsidian";
 import { TabView } from "./tab.js";
 import { PANEL, iconOf, samePlace } from "./views.js";
 
@@ -21,8 +21,10 @@ export class ProjectsView extends ItemView {
     if (!this.pencils.started()) return this.pencils.askStart(this.contentEl);
     await this.pencils.refresh();
   }
-  draw(projects) {
-    const now = JSON.stringify(projects);
+  draw(projects = this.projects) {
+    if (!projects) return; // the start draws it
+    this.projects = projects;
+    const due = this.pencils.today(projects), now = JSON.stringify([projects, due]);
     if (now === this.drawn) return; // a row stays in its place while a person presses it
     this.drawn = now;
     const { scrollTop } = this.contentEl;
@@ -36,6 +38,10 @@ export class ProjectsView extends ItemView {
     }
     if (!projects.length) return void this.contentEl.createDiv({ cls: "pane-empty", text: "This folder has no Pencils projects." });
     const root = this.contentEl.createDiv("nav-files-container").createDiv();
+    if (due.length) {
+      const list = this.folder(root, "today", "Today");
+      for (const { project, id, title, late } of due) this.line(list, "square-check", title, late, (event) => this.pencils.openCard(project, id, this.app.workspace.getLeaf(Keymap.isModEvent(event)), true));
+    }
     const organisations = new Map(projects.map(({ organisation }) => [organisation.id, organisation]));
     if (organisations.size < 2) for (const project of projects) this.project(root, project);
     else for (const organisation of [...organisations.values()].sort((a, b) => a.title.localeCompare(b.title))) {
@@ -90,13 +96,15 @@ export class ProjectsView extends ItemView {
     show();
     return list;
   }
-  row(list, place) {
+  line(list, icon, title, flair, open) {
     const row = list.createDiv("tree-item nav-file").createDiv("tree-item-self nav-file-title is-clickable");
-    setIcon(row.createDiv("tree-item-icon"), iconOf(place));
-    row.createDiv({ cls: "tree-item-inner nav-file-title-content", text: place.title });
-    row.addEventListener("click", (event) => this.pencils.openPlace(place, event));
-    this.items.push([place, row]);
+    setIcon(row.createDiv("tree-item-icon"), icon);
+    row.createDiv({ cls: "tree-item-inner nav-file-title-content", text: title });
+    if (flair) row.createDiv("tree-item-flair-outer").createSpan({ cls: "tree-item-flair", text: flair });
+    row.addEventListener("click", open);
+    return row;
   }
+  row(list, place) { this.items.push([place, this.line(list, iconOf(place), place.title, "", (event) => this.pencils.openPlace(place, event))]); }
   mark() {
     const view = this.app.workspace.getMostRecentLeaf()?.view, path = view?.file?.path;
     const open = (place) => (place.document

@@ -7,7 +7,9 @@ import { indexFile } from "./index-file.js";
 import { TAB_STYLE, TabView, dropLeases } from "./tab.js";
 import { PANEL_STYLE, ProjectsView } from "./panel.js";
 import { CARD_STYLE, cardView } from "./card-view.js";
-import { findCard } from "./find-card.js";
+import { follow } from "./links.js";
+import { Pick, findCard } from "./pick.js";
+import { cardsOf, dueCards } from "./today.js";
 import { DetailsView } from "./details.js";
 import { DETAILS, PANEL, TAB, samePlace } from "./views.js";
 import { placeAt, places } from "./places.js";
@@ -40,7 +42,7 @@ export function native(plugin) {
     store: () => started.then(() => ready ||= (async () => {
       const at = performance.now(), folder = pencils.folder;
       await home.look();
-      const store = makeStore({ adapter: vault.adapter, vault }, folder, { home: home.here, device: home.id, person: home.name }), file = indexFile(store, vault.adapter, `${plugin.manifest.dir}/index.json`);
+      const store = makeStore({ adapter: vault.adapter, vault }, folder, { home: home.here, device: home.id, person: home.name, readOnly: home.newer }), file = indexFile(store, vault.adapter, `${plugin.manifest.dir}/index.json`);
       plugin.kept = await file.load();
       if (folder === pencils.folder) {
         plugin.store = store;
@@ -122,6 +124,39 @@ export function native(plugin) {
       if (made) await this.openPlace(await this.place(project, "board", made.id));
     },
     findCard: () => findCard(app, pencils),
+    today(projects) { return dueCards(projects, (project) => cardsOf(app, this.folder, project)); },
+    async askNewCard(id) { // for the project of the open tab, or the only one, or the one that the person chooses
+      const projects = (await this.projects()).filter(({ places }) => places.some(({ view }) => view === "overview")), { view } = workspace.getMostRecentLeaf() || {};
+      const now = id || (projects.length === 1 ? projects[0].id : view instanceof TabView ? view.place.project : this.card(view?.file)?.project);
+      if (projects.some((one) => one.id === now)) return this.newCard(now);
+      new Pick(app, "New card in…", projects, ({ title }) => title, ({ id }) => this.newCard(id)).open();
+    },
+    async openAny() {
+      const all = (await this.projects()).flatMap(({ title, places }) => places.map((place) => ({ title, place })));
+      new Pick(app, "Open a view, a board or a document", all, ({ title, place }) => `${title} / ${place.title}`, ({ place }, event) => this.openPlace(place, event)).open();
+    },
+    async openLink(link) {
+      const projects = await this.projects(), store = await this.store(), cards = {}; // from the store: at the start, Obsidian's own index can still be empty
+      if (link.card) for (const { id } of projects) cards[id] = (await store.children(id, "tasks", { shared: true })).items;
+      const { card, form, place, error } = follow(link, projects, (project) => cards[project]);
+      if (error) new Notice(error);
+      else if (card) await this.openCard(card.project, card.id, workspace.getLeaf(false), true);
+      else if (place) await this.openPlace(place);
+      else await this.askNewCard(form);
+    },
+    // A frame on a phone saves no file. The file goes where Obsidian puts the attachments of this vault.
+    async saveFile(name, data) {
+      const path = await app.fileManager.getAvailablePathForAttachment(name.replace(/[\\/:*?"<>|#^[\]]/g, "-"));
+      await vault.createBinary(path, data);
+      new Notice(`Saved in this vault: ${path}`);
+    },
+    // A picture or a file of a card is in the vault already, so Obsidian shows it.
+    openAttachment(url) {
+      const [, project, name] = /^\/api\/projects\/([\w-]+)\/attachments\/([^/?]+)/.exec(url) || [], path = project && `${this.folder}/Projects/${project}/attachments/${decodeURIComponent(name)}`;
+      const file = path && vault.getAbstractFileByPath(path); // Obsidian gives a kind that it cannot show to the device, and a new tab would stay empty
+      if (file) return workspace.openLinkText(path, "", app.viewRegistry.getTypeByExtension(file.extension) ? "tab" : false);
+      new Notice("This file is not here.");
+    },
     // A phone has one place, so the card takes the tab and Back returns. Elsewhere the cards share one tab beside the list.
     async openCard(project, id, from, here = false) {
       const file = vault.getAbstractFileByPath((await this.store()).file(project, "tasks", id).slice(1));
@@ -184,7 +219,7 @@ export function native(plugin) {
     for (const name of ["create", "modify", "delete", "rename"]) plugin.registerEvent(vault.on(name, (file, old) => {
       for (const path of [file.path, old]) if (watched(path) && !path.endsWith(".tmp")) { files.add(path); tell(); }
       if (file.path === home.inboxPath && pencils.started()) home.inboxLater();
-      if (file.path === home.notePath && plugin.store) home.look().then(() => home.here !== plugin.store.home && home.open(plugin.store)).catch(console.error); // another device is the home device now
+      if (file.path === home.notePath && plugin.store) home.look().then(() => (home.here !== plugin.store.home || home.newer !== plugin.store.readOnly) && home.open(plugin.store)).catch(console.error); // another device is the home device, or has a newer version now
     }));
     if (!workspace.getLeavesOfType(PANEL).length) workspace.getLeftLeaf(false)?.setViewState({ type: PANEL });
   });
@@ -195,6 +230,12 @@ export function native(plugin) {
   plugin.registerView(TAB, (leaf) => new TabView(leaf, pencils));
   plugin.registerView(DETAILS, (leaf) => new DetailsView(leaf, pencils));
   plugin.registerView(PANEL, (leaf) => new ProjectsView(leaf, pencils));
+  // The list "Today" follows the properties that Obsidian has in memory, and the clock.
+  const today = debounce(() => each(PANEL, (view) => view.draw()), 1000);
+  plugin.registerEvent(app.metadataCache.on("changed", ({ path }) => watched(path) && today()));
+  plugin.registerEvent(app.metadataCache.on("resolved", () => today()));
+  plugin.registerDomEvent(document, "visibilitychange", () => today());
+  plugin.registerInterval(window.setInterval(() => today(), 600_000));
   const reveal = async () => {
     const leaf = workspace.getLeavesOfType(PANEL)[0] || workspace.getLeftLeaf(false);
     await leaf.setViewState({ type: PANEL, active: true });
@@ -206,7 +247,11 @@ export function native(plugin) {
     if (can && !asks) home.inbox(true);
     return can;
   } });
-  plugin.addCommand({ id: "find-card", name: "Find a card", callback: () => (pencils.started() ? pencils.findCard() : reveal()) }); // the panel has the button "Start"
+  const begin = (work) => () => (pencils.started() ? work() : reveal()); // the panel has the button "Start"
+  plugin.addCommand({ id: "new-card", name: "New card", callback: begin(() => pencils.askNewCard()) });
+  plugin.addCommand({ id: "open", name: "Open a view, a board or a document", callback: begin(() => pencils.openAny()) });
+  plugin.registerObsidianProtocolHandler("pencils", ({ action, vault, ...link }) => begin(() => pencils.openLink(link))());
+  plugin.addCommand({ id: "find-card", name: "Find a card", callback: begin(() => pencils.findCard()) });
   plugin.addCommand({ id: "card-details", name: "Card details", callback: () => pencils.openDetails() });
   plugin.addRibbonIcon("pencil", "Pencils projects", reveal);
 }

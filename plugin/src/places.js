@@ -1,6 +1,7 @@
 // The projects, each with its organisation and the places that the panel shows.
 import { VIEWS, nameOf, samePlace } from "./views.js";
-import { viewOn } from "../../public/card-fields.js";
+import { fieldOn, viewOn } from "../../public/card-fields.js";
+import { schema as rules } from "../../server/model.js";
 
 const byTitle = (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true });
 
@@ -24,7 +25,7 @@ export async function places(store, vault) {
   if (!inside("Projects") || !inside("Organisations")) return [];
   const { organisations } = await store.listOrganisations();
   const projects = (await store.list()).projects.filter(({ archived }) => !archived);
-  const all = await Promise.all(projects.map(async ({ id, title, schema, personal, organisation, document_folders: folders = [] }) => {
+  const all = await Promise.all(projects.map(async ({ id, key, title, schema, personal, organisation, document_folders: folders = [] }) => {
     const boards = !personal && viewOn(schema, "board") ? (await store.children(id, "boards", { summaries: true })).items : [];
     const documents = viewOn(schema, "documents") ? (await store.children(id, "documents")).items.sort(byTitle) : [];
     const list = [ // a personal space holds documents only
@@ -32,7 +33,7 @@ export async function places(store, vault) {
       ...boards.map((board) => ({ view: "board", board: board.id, title: board.title })),
       ...documents.map((document) => ({ view: "documents", document: document.id, title: document.title, folder: trail(folders, document.folder) })),
     ];
-    return { id, title, folders: viewOn(schema, "documents") ? folders.map((one) => trail(folders, one.id)) : [], organisation: { id: organisation, title: organisations.find((one) => one.id === organisation).title }, places: list.map((one) => ({ project: id, projectTitle: title, ...one })) };
+    return { id, key, title, done: rules(schema).done, due: fieldOn(schema, "due"), folders: viewOn(schema, "documents") ? folders.map((one) => trail(folders, one.id)) : [], organisation: { id: organisation, title: organisations.find((one) => one.id === organisation).title }, places: list.map((one) => ({ project: id, projectTitle: title, ...one })) };
   }));
   for (const kept of [store.cache, store.summaries]) for (const file of kept.keys()) if (!vault.getAbstractFileByPath(file.slice(1))) kept.delete(file); // the index forgets a deleted file
   return all;

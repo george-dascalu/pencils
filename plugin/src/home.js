@@ -2,21 +2,11 @@
 // the register of the card numbers, the correction of notes and the cards of the inbox note. It is the first desktop that
 // starts Pencils. A note says which device it is, because Sync does not carry the settings of a plugin at first.
 import { Notice, Platform, debounce } from "obsidian";
+import { FORMAT, HOME, homeNote, homeOf } from "./home-note.js";
 import { INBOX, takeInbox } from "./inbox.js";
 
 const DEVICE = "pencils-device", NAME = "pencils-device-name", QUIET = 5000, MINUTE = 60_000, HOUR = 3_600_000;
 const kind = () => (Platform.isIosApp ? (Platform.isPhone ? "iPhone" : "iPad") : Platform.isAndroidApp ? "Android" : Platform.isMacOS ? "Mac" : Platform.isWin ? "Windows PC" : "Linux PC");
-
-const HOME = "Home device.md";
-
-// The ID and the name in the note, or null without a note, or with one that Sync merged from two.
-export function homeOf(text) {
-  const id = /^device: *([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})\s*$/m.exec(text)?.[1];
-  let name = "";
-  try { name = JSON.parse(/^name: *(".*")\s*$/m.exec(text)[1]); } catch { /* a person can change it */ }
-  return id ? { id, name: name || "another device" } : null;
-}
-const homeNote = (id, name) => `---\ndevice: ${id}\nname: ${JSON.stringify(name)}\n---\nThis device gives the cards of Pencils their numbers and corrects them. To use another one, open the settings of Pencils there. Do not delete this note.\n`;
 
 export function homeDevice(plugin, pencils) {
   const { app } = plugin;
@@ -27,12 +17,14 @@ export function homeDevice(plugin, pencils) {
     set name(text) { app.saveLocalStorage(NAME, text.trim() || null); },
     get id() { return id.slice(0, 8); },
     chosen: null,
-    get here() { return home.chosen?.id === id; },
+    newer: false, // the files have a form that this version does not know
+    get here() { return home.chosen?.id === id && !home.newer; },
     get notePath() { return `${pencils.folder}/${HOME}`; },
     async look() {
-      const text = await app.vault.adapter.read(home.notePath).catch(() => null);
-      home.chosen = text === null ? null : homeOf(text);
-      home.free = text === null; // with a note that nobody can read, the person decides, or two desktops would write it in turns
+      const note = homeOf(await app.vault.adapter.read(home.notePath).catch(() => null));
+      home.chosen = note?.id ? note : null;
+      home.free = !note; // with a note that nobody can read, the person decides, or two desktops would write it in turns
+      home.newer = note?.format > FORMAT;
     },
     async claim() {
       (await pencils.store()).home = true; // so the note, which comes back as a change, starts nothing
@@ -43,8 +35,10 @@ export function homeDevice(plugin, pencils) {
     async open(store) {
       await home.look();
       if (home.free && Platform.isDesktopApp && app.vault.getAbstractFileByPath(`${pencils.folder}/Projects`)) return home.claim();
-      if (!home.free && !home.chosen && Platform.isDesktopApp) new Notice("Two devices are the home device of Pencils, or none. Choose one in the settings of Pencils.", 0);
-      Object.assign(store, { home: home.here, person: home.name });
+      if (!home.free && !home.chosen && !home.newer && Platform.isDesktopApp) new Notice("Two devices are the home device of Pencils, or none. Choose one in the settings of Pencils.", 0);
+      if (home.newer) new Notice("Another device has a newer version of Pencils. This device shows your projects, but it saves no change until it has that version too. Wait for Sync, then restart Obsidian.", 0);
+      Object.assign(store, { home: home.here, person: home.name, readOnly: home.newer });
+      if (home.newer) return;
       await store.settleAll();
       await store.tidy(true);
       await store.purgeTrash();
