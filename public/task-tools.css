@@ -200,11 +200,11 @@ body:is(.task-reordering, .task-group-reordering), body:is(.task-reordering, .ta
 .field-box.kanban-fields > .row-due { flex: 0 0 auto; min-width: 60px; text-align: end; }
 /* On touch the 44px targets leave little room for the two texts. */
 @media (pointer: coarse) {
-  .field-box.kanban-fields > .row-due { min-width: 44px; padding-inline: 0; }
-  .kanban-fields > .row-due > .due { padding-inline: 0; }
+  .field-box.kanban-fields > .row-due { min-width: 50px; padding-inline: 0; }
+  .field-box.kanban-fields > .row-due > .due { padding-inline: 0; }
   .kanban-fields .field-chip-status { padding-inline: 0 !important; }
   /* First in the row there, the dot starts below the card's icon. */
-  :is(.kanban, .kanban-drag-image)[data-group="assignee"] .kanban-fields > .row-status { padding-inline-start: 4px; }
+  :is(.kanban, .kanban-drag-image)[data-group="assignee"] .kanban-fields > .row-status { padding-inline-start: 4px !important; }
 }
 .kanban-fields > .row-due > .due { display: block; box-sizing: border-box; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kanban-fields > .row-choice { display: flex; align-items: center; }

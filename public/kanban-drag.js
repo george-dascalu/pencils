@@ -133,7 +133,7 @@ export function kanbanDrag(ctx) {
     ghost.removeAttribute("draggable");
     ghost.classList.add("kanban-drag-image", "drag-ghost");
     ghost.dataset.group = card.closest(".kanban")?.dataset.group || "none"; // hides the lanes' field, as on the card
-    ghost.style.width = `${r.width}px`;
+    ghost.style.width = `${r.width + 10}px`;
     ghost.setAttribute("aria-hidden", "true");
     // In the page, so its styles (such as touch text sizes) still apply to the copy, but outside
     // the scrolling columns, whose drag images Safari can draw wrongly.
@@ -149,7 +149,7 @@ export function kanbanDrag(ctx) {
         col.title = error;
       }
     }
-    drag = { card, id: card.dataset.dragTask, from: card.closest("[data-kanban-value]")?.dataset.kanbanValue ?? "", ghost, placeholder, x, y, dx: x - r.left, dy: y - r.top };
+    drag = { card, id: card.dataset.dragTask, from: card.closest("[data-kanban-value]")?.dataset.kanbanValue ?? "", ghost, placeholder, x, y, dx: x - r.left + 5, dy: y - r.top };
     state.kanbanDragging = true;
     document.body.classList.add("kanban-dragging");
   }

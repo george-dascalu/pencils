@@ -8,7 +8,7 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 - **F0.24-14** Kanban has the layout of the preview in the interface review.
   - A column has no box. Its name is larger, with a line below it in the colour of the status.
   - A card in a column has no box. A thin line separates two cards, so more cards show at the same time. A card that you drag has a box.
-  - The status and the date of the cards in a column start and end at the same place. On iPad, the status name and the date are whole. Before, they were cut.
+  - The status, the priority and the date of the cards in a column line up. On iPad, the status name and the date are whole. Before, they were cut.
   - Swimlanes have the same look, with a thin line between two lanes.
 - **F0.24-13** The Planner has the layout of the preview in the interface review.
   - The number of each day is large, with the weekday above it. The month shows next to its first day.

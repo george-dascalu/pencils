@@ -6,8 +6,8 @@ import { reveal } from "../helpers/menu-controls.mjs";
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Harbour", key: "HF" });
   const cards = [];
-  for (const [title, status, assignee] of [["Confirm the two headline acts", "in-progress", "Mara"], ["Write the flow plan", "in-progress", ""], ["Site walk", "todo", "Mara"]])
-    cards.push(await store.createTask(project.id, { title, status, priority: "high", due: "2026-12-28", assignee }));
+  for (const [title, status, assignee, due] of [["Confirm the two headline acts", "in-progress", "Mara", "2028-05-28"], ["Write the flow plan", "in-progress", "", "2027-01-01"], ["Site walk", "todo", "Mara", "2026-12-28"]])
+    cards.push(await store.createTask(project.id, { title, status, priority: "high", due, assignee }));
   return { project, cards };
 });
 const NONE = "rgba(0, 0, 0, 0)";
@@ -52,6 +52,8 @@ onDevices(["desktop", "ipad", "phone"], () => {
       await expect(texts).toHaveCount(3);
       expect(await texts.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => `${el.textContent.trim()}: ${el.scrollWidth} in ${el.clientWidth}`)), part).toEqual([]);
     }
+    const starts = await page.locator('.kanban-column[data-drop-status="in-progress"] .row-priority').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
+    expect(starts[1], "the marks of two cards line up").toBe(starts[0]);
   });
 
   test("swimlanes have the same headings and entries, with a line between two lanes @gate", async ({ page }) => {
@@ -64,6 +66,13 @@ onDevices(["desktop", "ipad", "phone"], () => {
     await expect(headings).toHaveCount(5);
     expect(await headings.evaluateAll((els) => els.map((el) => [getComputedStyle(el).borderBottomWidth, getComputedStyle(el).borderTopWidth, getComputedStyle(el).backgroundColor]))).toEqual(Array(5).fill(["2px", "0px", await colour(page, "var(--paper)")]));
     await expect(page.locator(".kanban-lane").nth(1)).toHaveCSS("border-top-width", "1px");
+    // The lane names the assignee, so the status is first in the row: its dot starts below the card's icon.
+    const inset = await page.locator(".kanban-lane .kanban-card").first().evaluate((el) => {
+      const chip = el.querySelector(".field-chip-status");
+      return chip.getBoundingClientRect().left + parseFloat(getComputedStyle(chip).paddingLeft) - el.querySelector(".task-type").getBoundingClientRect().left;
+    });
+    expect(inset).toBeGreaterThanOrEqual(0);
+    expect(inset).toBeLessThan(5);
   });
 });
 

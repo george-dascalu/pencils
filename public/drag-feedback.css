@@ -25,9 +25,7 @@
   cursor: grabbing;
 }
 .kanban-column {
-  transition:
-    background-color 140ms,
-    border-color 140ms;
+  transition: background-color 140ms;
 }
 .kanban-column.over {
   outline: 2px solid var(--green);
@@ -62,6 +60,8 @@ body .drag-ghost.drag-ghost.invalid { opacity: .5; }
   top: 0;
   left: 0;
   z-index: 1000;
+  /* 5px wider than the card on each side (kanban-drag.js), so the content keeps its width inside the box. */
+  padding-inline: 8px;
   border: 1px solid var(--line);
   border-radius: calc(7px * var(--style-roundness, 1));
 }

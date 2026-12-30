@@ -631,6 +631,7 @@ html.table-viewport-view body {
 #view-content > .kanban-swimlanes .column-header {
   position: static;
 }
+.kanban-column > .add-row { padding-inline: 4px; }
 .kanban-lane + .kanban-lane { border-top: 1px solid var(--line); }
 .kanban-lane-heading {
   margin: 0;
