@@ -9,6 +9,7 @@
 // From the 0.21.0 baseline, new features use F<major>.<minor>-<1..100>: F0.21-1 releases
 // as 0.21.1, F0.21-100 as 0.22.0, then F0.22-1 as 0.22.1. Historical T IDs stay intact.
 export const roadmap = [
+  { id: "F0.24-35", title: "Each view stays where it is when it draws again", version: "0.24.35", status: "done", requested: "2026-12-30T16:22:46.925Z", started: "2026-12-30T16:23:00Z", done: "2026-12-30T16:46:14Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log" },
   { id: "F0.24-34", title: "Home shows the newest cards and counts each time that you come back to it", version: "0.24.34", status: "done", requested: "2026-12-30T14:43:07.220Z", started: "2026-12-30T14:58:48Z", done: "2026-12-30T15:00:30Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log; found in the review of F0.24-32" },
   { id: "F0.24-33", title: "The cards of a Card list on Home have one fixed order", version: "0.24.34", status: "done", requested: "2026-12-30T14:43:07.220Z", started: "2026-12-30T14:54:09Z", done: "2026-12-30T14:55:59Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log; found with the repair of Home, F0.24-32" },
   { id: "F0.24-32", title: "Home stays where it is when it draws again", version: "0.24.34", status: "done", requested: "2026-12-30T14:43:07.220Z", started: "2026-12-30T14:43:10Z", done: "2026-12-30T15:00:30Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log" },

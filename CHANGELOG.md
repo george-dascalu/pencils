@@ -2,6 +2,17 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Fixed
+- **F0.24-35** Each view stays where it is when it draws again. Before, each change in the workspace, such as a save in another tab, moved some views back to their start.
+  - Table keeps its row and its column on all devices, and Agenda keeps its day. Both also keep their place when you search, as Tree and Kanban do, and Table when you change a column width or more than one card.
+  - Overview and Capacity keep their place on a phone and an iPad.
+  - Month keeps its week on all devices. Before, it went back to the first week that it showed.
+  - Kanban keeps its column on a phone and an iPad.
+  - A list of cards that you open in Capacity stays open.
+  - Another view, project or period still starts from its usual place.
+
 ## 0.24.34 — 2026-12-30
 
 ### Fixed

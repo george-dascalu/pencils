@@ -301,12 +301,15 @@ const morphViews = ["list", "tree", "kanban"];
 // path that sets state.helpArticle awaits it first.
 let help = null, helpLoading = null;
 const loadHelp = () => (helpLoading ||= import("./help.js").then((module) => (help = module), (error) => { helpLoading = null; throw error; }));
-// Home too: its panels scroll, and a panel can hold a web page.
-const morphPage = () => {
+// The page that is open, if a redraw keeps its frame: a view must read its place (scroll, week)
+// from its last drawing before it draws. Home is patched whole: its panels scroll, and one can hold
+// a web page. Documents, boards and Settings are replaced, and follow their place themselves.
+const framePage = () => {
   if (state.helpArticle || state.directoryPage) return "";
   if (!state.project) return `home/${state.organisation?.id}`;
-  return morphViews.includes(state.view) ? `${state.project.id}/${state.view}` : "";
+  return ["overview", ...taskViews, ...planningViews].includes(state.view) ? `${state.project.id}/${state.view}` : "";
 };
+const morphPage = () => (morphViews.includes(state.view) ? framePage() : "");
 const views = [
   "overview",
   "documents",
@@ -1011,12 +1014,14 @@ function renderAppNow() {
       ${!state.online || offlineCopy.active ? `<div class="connection-banner" ${offlineCopy.active ? "data-copy-line" : "data-away-line"}>${offlineCopy.active ? esc(copyBanner(offlineCopy.at(p?.id), state.online, features.copyHeldHere())) : "Local server unavailable. Reconnect to its network to save changes."}</div>` : ""}
       ${state.helpArticle ? help.helpPageHTML(state.helpArticle, { esc, icon }) : state.directoryPage === "settings" ? '<div id="view-toolbar"></div><section id="view-content" class="content"></section>' : p ? projectPage() : features.homeHTML()}
     </main></div>`;
-  // Redrawing the same task view patches the page (F0.22-41); the view fills its own parts after.
+  // Redrawing the same view patches the page around it (F0.22-41); the view fills its own parts after.
   // Home's HTML holds all of its parts.
-  setHTML(app, shell, morphPage(), p ? ["#view-content", "#view-toolbar"] : []);
+  const page = framePage(), restoreScroll = page && app.dataset.page === page ? keepScroll(app) : null;
+  setHTML(app, shell, page, p ? ["#view-content", "#view-toolbar"] : []);
   updateViewLayout(state);
   lists.sync();
   if (p) renderView();
+  restoreScroll?.();
   if (state.directoryPage === "settings") void features.settingsRender();
   if (!p && !state.helpArticle && !state.directoryPage) features.homeMount();
   features.afterRender();
@@ -1224,7 +1229,8 @@ function renderViewNow(onlyContent) {
           : `<div class="toolbar"><div class="toolbar-left"><label class="search">${icon("search")}<input id="search" type="search" aria-label="Search cards" placeholder="Find a card…" value="${esc(state.search)}"></label><select id="filter-status" class="filter" aria-label="Filter by status"><option value="all">All statuses</option>${options(statuses, state.status, statusNames)}</select><select id="filter-type" class="filter" aria-label="Filter by card type"><option value="all">All types</option>${options(types, state.type)}</select>${["table", "calendar"].includes(state.view) ? "" : cardIdsButton(storage, icon)}${bookmarks.button("view", state.project.id, state.view)}</div><div class="toolbar-right"><select id="sort" class="filter" aria-label="Sort cards">${sortGroups.map(([group, values]) => [group, values.filter((value) => fieldOn(state.config, value))]).filter(([, values]) => values.length).map(([group, values]) => (group ? `<optgroup label="${group}">${options(values, state.sort, sortNames)}</optgroup>` : options(values, state.sort, sortNames))).join("")}</select></div><div class="view-controls"></div></div>`;
   }
   const content = $("#view-content");
-  // Tree, Kanban with its columns and a board's tools carry data-keep-scroll.
+  // Tree, Table, Kanban with its columns, Month, Agenda, Capacity's table and a board's tools carry
+  // data-keep-scroll.
   const restoreScroll = keepScroll(content);
   content.className = ["board", "drawing"].includes(state.view) ? "board-content" : "content";
   const allTasks = filteredTasks();
@@ -1269,9 +1275,10 @@ function renderViewNow(onlyContent) {
   if (state.view === "tree") tree.frame(content);
   features.timelineRender();
   features.adaptToolbar();
-  if (["overview", "table", "timeline"].includes(state.view)) return;
-  features.pagination(state.view === "tree" ? page.total : allTasks.length, page.pages);
-  kanban.drawn(content);
+  if (!["overview", "table", "timeline"].includes(state.view)) {
+    features.pagination(state.view === "tree" ? page.total : allTasks.length, page.pages);
+    kanban.drawn(content);
+  }
   if (onlyContent) restoreScroll();
 }
 function typeHTML(t) {

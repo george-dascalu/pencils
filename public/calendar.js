@@ -95,7 +95,9 @@ export function calendarView(ctx) {
   // `origin` is the day last chosen (heading arrows, picker, layout); scrolling only moves the anchor to another
   // month's 1st. `pinned` is a picked day's week, kept as the heading's month until the scroll leaves it.
   let span = null, recenter = true, scrollFrame = 0, origin = anchor, pinned = null, unplaced;
-  const setAnchor = (day, pin = null) => { anchor = origin = day; recenter = true; pinned = pin; };
+  const setAnchor = (day, pin = null) => { anchor = origin = day; recenter = true; pinned = pin; fromStart(); };
+  // The next draw starts from its usual place, also when it shows the same month or range.
+  const fromStart = () => document.querySelector("#view-content > :is(.calendar-scroll, .calendar-agenda)")?.removeAttribute("data-keep-scroll");
   const monthSpan = day => {
     const y = Number(day.slice(0, 4)), m = Number(day.slice(5, 7)) - 1, from = dateKey(Date.UTC(y, m - 3, 1));
     return { from, count: Math.ceil((stamp(dateKey(Date.UTC(y, m + 4, 1))) - weekStart(from)) / (7 * DAY)) };
@@ -246,7 +248,7 @@ export function calendarView(ctx) {
     const clear = '<button type="button" class="button soft" data-action="filters-reset">Clear filters</button>';
     const empty = noMatches ? `<div class="calendar-empty"><p>No matching cards. Clear the filters to see the schedule.</p>${clear}</div>` : "";
     const agendaEmpty = filtered ? `<div class="calendar-empty"><p>No matching cards scheduled in this period.</p>${clear}</div>` : '<p class="field-hint">No cards scheduled in this period.</p>';
-    const agenda = `<div class="calendar-agenda">${groups.map(([day, items]) => `<section class="agenda-day${day === localDate() ? " today" : ""}" data-calendar-date="${day}"><h3><time datetime="${day}">${esc(format(day, { weekday: "long" }))}</time></h3>${items.map(t => row(t)).join("")}</section>`).join("") || (noMatches ? "" : agendaEmpty)}</div>`;
+    const agenda = `<div class="calendar-agenda" data-keep-scroll="agenda-${from}-${to}">${groups.map(([day, items]) => `<section class="agenda-day${day === localDate() ? " today" : ""}" data-calendar-date="${day}"><h3><time datetime="${day}">${esc(format(day, { weekday: "long" }))}</time></h3>${items.map(t => row(t)).join("")}</section>`).join("") || (noMatches ? "" : agendaEmpty)}</div>`;
     // Week keeps date-only cards above the hourly schedule.
     // A draw before the last one's placement ran reuses its place: that grid isn't scrolled yet.
     const keep = mode === "month" && !recenter && (unplaced !== undefined ? unplaced : monthPosition());
@@ -258,7 +260,7 @@ export function calendarView(ctx) {
     // The opening scroll is no fling, so weeks it needs load at once.
     if (mode === "month") unplaced = keep || null;
     if (mode === "month") queueMicrotask(() => { unplaced = undefined; if (!(keep && scrollToWeek(keep))) { scrollToWeek({ week: pinned || monthStartWeek() }); showTodayWeek(); } const sc = monthScroll(); if (sc) monthExtend(sc); });
-    const month = `<div class="calendar-scroll" role="region" aria-label="Calendar ${mode === "week" ? "week" : "month"}" tabindex="0"><div class="calendar ${mode === "week" ? "calendar-hourly" : ""}" data-layout="${mode}" data-weekends="${weekends}" style="--calendar-columns:${mode === "week" ? shownDays().length : weekends ? 7 : 5}">${mode === "week" ? "" : `<div class="calendar-weekdays">${["Mon", "Tue", "Wed", "Thu", "Fri", ...(weekends ? ["Sat", "Sun"] : [])].map(day => `<strong>${day}</strong>`).join("")}</div>`}${mode === "week" ? '<div class="calendar-all-day-scroll">' : ""}${weeks.map(week => weekHTML(week, draft)).join("")}${mode === "week" ? "</div>" : ""}${mode === "week" ? calendarHoursHTML(scheduled, weeks[0].days, { ...ctx, titleHTML, draft }) : ""}</div></div>`;
+    const month = `<div class="calendar-scroll"${mode === "month" ? ' data-keep-scroll="month"' : ""} role="region" aria-label="Calendar ${mode === "week" ? "week" : "month"}" tabindex="0"><div class="calendar ${mode === "week" ? "calendar-hourly" : ""}" data-layout="${mode}" data-weekends="${weekends}" style="--calendar-columns:${mode === "week" ? shownDays().length : weekends ? 7 : 5}">${mode === "week" ? "" : `<div class="calendar-weekdays">${["Mon", "Tue", "Wed", "Thu", "Fri", ...(weekends ? ["Sat", "Sun"] : [])].map(day => `<strong>${day}</strong>`).join("")}</div>`}${mode === "week" ? '<div class="calendar-all-day-scroll">' : ""}${weeks.map(week => weekHTML(week, draft)).join("")}${mode === "week" ? "</div>" : ""}${mode === "week" ? calendarHoursHTML(scheduled, weeks[0].days, { ...ctx, titleHTML, draft }) : ""}</div></div>`;
     zoom.restore(mode === "week" ? `${from}|${to}` : null); now.restore(); eventControls.reset();
     if (draft) create.restoreWeek();
     const extra = mode === "week" ? zoom.controls() : mode === "agenda" ? rangePicker(range, heading) : mode === "board" ? iconSelect("week-board-rows", "Group by", rowField(), ROW_FIELDS.filter(([key]) => rowOn(key))) : "";
@@ -880,6 +882,7 @@ export function calendarView(ctx) {
         // Tomorrow, Next week and Next month start after today: the same length of days, one back, holds it.
         const range = agendaRange({ quick }, localDate());
         picked = localDate() < range.from ? shiftAgendaRange(range, -1) : null;
+        fromStart();
       } else setAnchor(localDate());
       renderView(true); return true;
     }

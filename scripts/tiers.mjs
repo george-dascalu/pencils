@@ -323,6 +323,7 @@ export const TIERS = [
     "e2e/home/home-overview.spec.mjs", // Home loads every project's cards once
     "e2e/home/home-toolbar.spec.mjs", // edit Home layout
     "e2e/home/home-redraw.spec.mjs", // Home keeps its place when it draws again
+    "e2e/ui/redraw-place.spec.mjs", // each view keeps its place when it draws again
     "e2e/lists/active-filters.spec.mjs", // see and remove active filters in List/Calendar
     "e2e/lists/assignee-label.spec.mjs", // read assignee short name in a row
     "e2e/lists/assignee-names.spec.mjs", // assignee names in field boxes
