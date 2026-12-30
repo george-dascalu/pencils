@@ -9,6 +9,8 @@ import { formatShortDay } from "./format-date.js";
 import { fieldOn } from "./card-fields.js";
 import { localDate } from "./task-visibility.js";
 import { assigneeFilterValue } from "./project-filters.js";
+import { morphHTML } from "./morph.js";
+import { byText } from "./task-filter.js";
 
 // The personal Home (owner request T22, 31 October 2026): each person's own page of panels on a
 // 12-column grid (40px rows), kept on the server (server/home.js). Edit layout drags and resizes
@@ -39,6 +41,8 @@ const dateLine = () => new Date().toLocaleDateString(undefined, { weekday: "long
 export function installHome(ctx) {
   const { state, api, esc, icon, label, toast, bookmarks, commands, markdown, welcomePage, renderApp, viewLabel, openProject, openView } = ctx;
   let panels = null, loading = null, saving = Promise.resolve(), snapshots = new Map(), visitsCache = new Map(), lastVisit = "", onHome = false, saveMessage = "", saveSequence = 0;
+  // What each panel's body last showed, by panel ID, with the draw that asked for it.
+  let filled = new Map(), draws = 0;
   const panelsUI = anchoredPanel(ctx);
   const me = () => state.session?.user?.name || state.session?.user?.username || "";
   const projects = () => state.projects.filter((p) => p.organisation === state.organisation?.id && !p.archived && !p.personal);
@@ -48,7 +52,9 @@ export function installHome(ctx) {
   const bottom = () => panels.reduce((max, p) => Math.max(max, p.y + p.h), 0);
   // A bookmarked view is named by its view and project, as on the bottom bar.
   const itemTitle = (item) => (item.kind === "view" ? `${viewLabel(item.id)} · ${item.project_title}` : item.title);
-  const itemButton = (item, extra = "") => `<button type="button" class="home-item" data-feature="search-open" data-kind="${esc(item.kind)}" data-id="${esc(item.id)}" data-project="${esc(item.project)}" title="${esc(itemTitle(item))}">${icon(item.kind === "view" ? item.id : itemIcons[item.kind] || "file")}<span>${esc(itemTitle(item))}</span>${extra}</button>`;
+  // A row's ID is its own in all panels, so that a redraw moves the row, with the focus, to its new place.
+  const rowId = (panel, ...item) => esc(["home-row", panel.id, ...item].join("-"));
+  const itemButton = (panel, item, extra = "") => `<button type="button" class="home-item" id="${rowId(panel, item.project, item.kind, item.id)}" data-feature="search-open" data-kind="${esc(item.kind)}" data-id="${esc(item.id)}" data-project="${esc(item.project)}" title="${esc(itemTitle(item))}">${icon(item.kind === "view" ? item.id : itemIcons[item.kind] || "file")}<span>${esc(itemTitle(item))}</span>${extra}</button>`;
 
   async function load(options) {
     if (!loading) loading = api("/home", options).then((data) => (panels = data.panels)).catch((error) => { loading = null; throw error; });
@@ -94,21 +100,26 @@ export function installHome(ctx) {
     if (!onHome) {
       visitsCache = new Map();
       snapshots = new Map();
+      filled = new Map();
       onHome = true;
     }
+    // A redraw patches the page (app.js), and placeToolbar moved the toolbar: this draws a new one.
+    document.querySelector(".home-toolbar")?.remove();
     const add = `<details class="board-menu" data-board-menu="home-add"><summary class="button small" title="Add a panel">${icon("plus")}Add panel</summary><div class="board-menu-panel">${TYPES.map(([type, name, glyph]) => `<button type="button" data-home-add="${type}">${icon(glyph)}${esc(name)}</button>`).join("")}</div></details>`;
     return `<div id="view-toolbar"><div class="home-toolbar"><button type="button" class="icon-button" id="home-edit" data-home="edit" aria-pressed="${editing()}" aria-label="Edit layout" title="Edit layout">${icon("pencil")}</button>${editing() ? add : ""}<span class="board-save" id="home-save" role="status" aria-live="polite">${panels ? saveMessage : "Loading…"}</span><span class="home-title" aria-hidden="true"><span class="home-title-long">Homepage</span><span class="home-title-short">Home</span></span></div></div>
     <section id="view-content" class="home content${editing() ? " editing" : ""}" aria-label="Home" ${editing() ? 'data-editing=""' : ""}>${panels ? `<h1 class="home-date">${esc(dateLine())}</h1><div class="home-grid">${stackOrder(panels).map(panelHTML).join("")}</div>` : '<p role="status" class="home-loading">Loading your home…</p>'}</section>`;
   }
   function panelHTML(p) {
-    const [, name] = typeOf(p.type), title = p.settings.title || name, edit = editing();
+    const [, name] = typeOf(p.type), title = p.settings.title || name, edit = editing(), { html, count } = filled.get(p.id) || { html: bodyNow(p), count: "" };
     const menu = edit ? `<details class="board-menu" data-board-menu="panel-${esc(p.id)}"><summary class="icon-summary" aria-label="Panel options" title="Panel options">${icon("more")}</summary><div class="board-menu-panel">${p.type === "projects" ? "" : `<button type="button" data-home-panel-action="settings" data-panel="${esc(p.id)}">${icon("settings")}Settings</button>`}<button type="button" data-home-panel-action="duplicate" data-panel="${esc(p.id)}">${icon("duplicate")}Duplicate</button><button type="button" data-home-panel-action="remove" data-panel="${esc(p.id)}">${icon("trash")}Remove</button></div></details>` : "";
-    return `<article class="home-panel" data-panel="${esc(p.id)}" data-type="${esc(p.type)}" style="--x:${p.x};--y:${p.y};--w:${p.w};--h:${p.h}" aria-labelledby="home-panel-${esc(p.id)}"><header class="home-panel-head">${edit ? `<button type="button" class="icon-button" data-home-drag aria-label="Move ${esc(title)}" title="Drag to move">${icon("drag")}</button>` : ""}<h2 id="home-panel-${esc(p.id)}">${esc(title)}</h2><small class="home-count"></small>${menu}</header><div class="home-panel-body">${bodyNow(p)}</div>${edit ? `<button type="button" class="home-panel-resize" data-home-resize aria-label="Resize ${esc(title)}" title="Drag to resize"></button>` : ""}</article>`;
+    return `<article class="home-panel" id="home-box-${esc(p.id)}" data-panel="${esc(p.id)}" data-type="${esc(p.type)}" style="--x:${p.x};--y:${p.y};--w:${p.w};--h:${p.h}" aria-labelledby="home-panel-${esc(p.id)}"><header class="home-panel-head">${edit ? `<button type="button" class="icon-button" data-home-drag aria-label="Move ${esc(title)}" title="Drag to move">${icon("drag")}</button>` : ""}<h2 id="home-panel-${esc(p.id)}">${esc(title)}</h2><small class="home-count" title="${esc(count)}">${esc(count)}</small>${menu}</header><div class="home-panel-body">${html}</div>${edit ? `<button type="button" class="home-panel-resize" data-home-resize aria-label="Resize ${esc(title)}" title="Drag to resize"></button>` : ""}</article>`;
   }
-  // Bodies that need no data draw at once; the others fill in after mounting.
+  // Bodies that need no data draw at once; the others fill in after mounting, and a redraw shows
+  // what they had until then. The ID on each panel's element keeps a patch from giving that element,
+  // with its scroll position, to another panel.
   function bodyNow(p) {
     const s = p.settings;
-    if (p.type === "projects") return welcomePage();
+    if (p.type === "projects") return welcomePage(p.id);
     if (p.type === "commands") {
       const list = commands().filter((c) => !s.ids?.length || s.ids.includes(c.id));
       return list.length ? `<div class="home-list">${list.map((c) => `<button type="button" class="home-item" data-feature="command-run" data-command="${esc(c.id)}">${icon("play")}<span>${esc(c.title)}</span></button>`).join("")}</div>` : '<p class="field-hint">No commands here. Open a project for its commands, or choose some in Settings.</p>';
@@ -124,14 +135,18 @@ export function installHome(ctx) {
   async function fill(el) {
     const p = panels?.find((x) => x.id === el.dataset.panel);
     if (!p || ["projects", "commands", "note", "web"].includes(p.type)) return;
-    const body = el.querySelector(".home-panel-body");
+    const draw = draws;
+    let html, count;
     try {
-      const [html, count = ""] = [await bodyLater(p)].flat();
-      body.innerHTML = html;
-      Object.assign(el.querySelector(".home-count"), { textContent: count, title: count });
+      [html, count = ""] = [await bodyLater(p)].flat();
     } catch (error) {
-      body.innerHTML = `<p class="field-hint">${esc(error.message)}</p>`;
+      [html, count] = [`<p class="field-hint">${esc(error.message)}</p>`, ""];
     }
+    // The panel is gone, or a later draw had its answer first.
+    if (!el.isConnected || filled.get(p.id)?.draw > draw) return;
+    filled.set(p.id, { html, count, draw });
+    morphHTML(el.querySelector(".home-panel-body"), html);
+    Object.assign(el.querySelector(".home-count"), { textContent: count, title: count });
   }
   async function visits(days, kinds) {
     const query = `days=${days}&kinds=${kinds.join(",")}`;
@@ -155,7 +170,7 @@ export function installHome(ctx) {
       && (!s.assignee || (s.assignee === "me" ? t.assignee === me() : t.assignee === s.assignee))
       && (!dated || s.status || !done.has(t.status))
       && (!s.due || (s.due === "none" ? !t.due : s.due === "today" ? t.due === today : s.due === "next7" ? t.due && t.due >= today && t.due <= next7 : s.due === "overdue" ? t.due && t.due < today && !done.has(t.status) : true)));
-    return dated ? list.sort((a, b) => String(a.due).localeCompare(String(b.due))) : list;
+    return list.sort((a, b) => (dated && String(a.due).localeCompare(String(b.due))) || byText(a.key, b.key));
   }
   // The List filters that give a Stat's cards, or null when List has no filter for them.
   function listFilters(s, snap) {
@@ -181,14 +196,14 @@ export function installHome(ctx) {
     const s = p.settings;
     if (p.type === "bookmarks") {
       const list = (await bookmarks.list()).slice(0, s.limit || 20);
-      return list.length ? `<div class="home-list${s.layout === "grid" ? " home-grid-list" : ""}">${list.map((b) => itemButton(b)).join("")}</div>` : '<p class="field-hint">Nothing bookmarked yet. Press the star beside a card, document, board or view.</p>';
+      return list.length ? `<div class="home-list${s.layout === "grid" ? " home-grid-list" : ""}">${list.map((b) => itemButton(p, b)).join("")}</div>` : '<p class="field-hint">Nothing bookmarked yet. Press the star beside a card, document, board or view.</p>';
     }
     if (p.type === "recent" || p.type === "visited") {
       const kinds = s.kinds?.length ? s.kinds : ["card", "doc", "board"], days = s.days || 30;
       const data = await visits(p.type === "recent" ? 365 : days, kinds);
       // The offline copy holds the visits of one panel, whatever the kinds the others ask for.
       const list = (p.type === "recent" ? data.recent : data.visited).filter((v) => kinds.includes(v.kind)).slice(0, s.limit || 10);
-      return list.length ? `<div class="home-list">${list.map((v) => itemButton(v, p.type === "visited" ? `<small>${v.count}</small>` : "")).join("")}</div>` : `<p class="field-hint">${p.type === "recent" ? "Things you open show up here." : "Nothing visited in the last " + days + " days."}</p>`;
+      return list.length ? `<div class="home-list">${list.map((v) => itemButton(p, v, p.type === "visited" ? `<small>${v.count}</small>` : "")).join("")}</div>` : `<p class="field-hint">${p.type === "recent" ? "Things you open show up here." : "Nothing visited in the last " + days + " days."}</p>`;
     }
     const project = projectOf(s);
     if (!project) return '<p class="field-hint">No project in this organisation yet.</p>';
@@ -197,7 +212,7 @@ export function installHome(ctx) {
       const list = matching(snap, s), shown = list.slice(0, s.limit || 20);
       // The ID and the status have one width in all rows, that of the longest.
       const longest = (text) => Math.max(...shown.map((t) => text(t).length));
-      return [shown.length ? `<div class="home-list" style="--key-length:${longest((t) => t.key || "")};--status-length:${longest((t) => statusLabel(schema, t.status))}">${shown.map((t) => `<button type="button" class="home-item home-task" title="${esc(t.title)}" data-feature="search-open" data-kind="card" data-id="${esc(t.id)}" data-project="${esc(project.id)}">${fieldOn(schema, "type") ? typeMark(schema, t.type) : ""}<span class="home-task-key">${esc(t.key || "")}</span><span class="home-task-title">${esc(t.title)}</span>${fieldOn(schema, "status") ? `<span class="home-task-status" ${taskColorAttributes({ config: schema }, "status", t.status)} title="${esc(statusLabel(schema, t.status))}">${esc(statusLabel(schema, t.status))}</span>` : ""}${fieldOn(schema, "priority") ? `<span class="home-task-priority" role="img" aria-label="Priority: ${esc(priorityLabel(t.priority || "none"))}" title="${esc(priorityLabel(t.priority || "none"))} priority" ${taskColorAttributes({ config: schema }, "priority", t.priority)}>${icon(`priority-${t.priority || "none"}`)}</span>` : ""}${fieldOn(schema, "due") ? `<span class="home-task-due">${esc(formatShortDay(t.due))}</span>` : ""}</button>`).join("")}</div>` : '<p class="field-hint">No cards match.</p>', `${list.length} ${list.length === 1 ? "card" : "cards"} · ${project.title}`];
+      return [shown.length ? `<div class="home-list" style="--key-length:${longest((t) => t.key || "")};--status-length:${longest((t) => statusLabel(schema, t.status))}">${shown.map((t) => `<button type="button" class="home-item home-task" id="${rowId(p, project.id, "card", t.id)}" title="${esc(t.title)}" data-feature="search-open" data-kind="card" data-id="${esc(t.id)}" data-project="${esc(project.id)}">${fieldOn(schema, "type") ? typeMark(schema, t.type) : ""}<span class="home-task-key">${esc(t.key || "")}</span><span class="home-task-title">${esc(t.title)}</span>${fieldOn(schema, "status") ? `<span class="home-task-status" ${taskColorAttributes({ config: schema }, "status", t.status)} title="${esc(statusLabel(schema, t.status))}">${esc(statusLabel(schema, t.status))}</span>` : ""}${fieldOn(schema, "priority") ? `<span class="home-task-priority" role="img" aria-label="Priority: ${esc(priorityLabel(t.priority || "none"))}" title="${esc(priorityLabel(t.priority || "none"))} priority" ${taskColorAttributes({ config: schema }, "priority", t.priority)}>${icon(`priority-${t.priority || "none"}`)}</span>` : ""}${fieldOn(schema, "due") ? `<span class="home-task-due">${esc(formatShortDay(t.due))}</span>` : ""}</button>`).join("")}</div>` : '<p class="field-hint">No cards match.</p>', `${list.length} ${list.length === 1 ? "card" : "cards"} · ${project.title}`];
     }
     if (p.type === "stat") {
       const count = matching(snap, s).length, over = s.threshold != null && s.threshold > 0 && count >= s.threshold;
@@ -233,6 +248,7 @@ export function installHome(ctx) {
     if (el && el.textContent !== text) el.textContent = text;
   }, 60_000);
   function mount() {
+    draws++;
     placeToolbar();
     for (const el of document.querySelectorAll(".home .home-panel")) void fill(el);
   }
@@ -425,12 +441,12 @@ export function installHome(ctx) {
     const key = `${kind}:${project}:${id}`;
     if (key === lastVisit) return;
     lastVisit = key;
-    onHome = false;
     // Kept alive, so leaving the page or closing it at once (Safari cuts the request off) still records it.
     api("/visits", { method: "POST", body: { kind, project, id }, keepalive: true }).catch(() => {});
   }
   function visitCurrent() {
     const p = state.project;
+    if (p) onHome = false; // Home reads its data again when it comes back
     if (!p || p.personal || state.helpArticle) return;
     if (state.view === "documents" && state.selectedDocument) return visit("doc", p.id, state.selectedDocument);
     if (["board", "drawing"].includes(state.view) && state.selectedBoard) return visit("board", p.id, state.selectedBoard);

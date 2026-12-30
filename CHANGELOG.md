@@ -2,6 +2,17 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Fixed
+- **F0.24-34** Home shows the newest cards and counts each time that you come back to it. Before, they could stay old if you came back from the same view a second time.
+- **F0.24-33** The cards of a Card list on Home have one fixed order: the date, if the list is by date, and then the card ID. Before, cards with the same date, and all cards of a list without a date, could change places.
+- **F0.24-32** Home stays where it is when it draws again. Before, each change in the workspace, such as a save in another tab, moved a phone or an iPad back to the top of Home.
+  - Each panel keeps its place too, on all devices, and shows its content the whole time.
+  - A web page in a panel does not load again.
+  - Edit layout opens where you are on the page.
+  - When you press Home on Home, you still go to the top.
+
 ## 0.24.31 — 2026-12-30
 
 ### Changed

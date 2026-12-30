@@ -301,7 +301,12 @@ const morphViews = ["list", "tree", "kanban"];
 // path that sets state.helpArticle awaits it first.
 let help = null, helpLoading = null;
 const loadHelp = () => (helpLoading ||= import("./help.js").then((module) => (help = module), (error) => { helpLoading = null; throw error; }));
-const morphPage = () => (state.project && !state.helpArticle && !state.directoryPage && morphViews.includes(state.view) ? `${state.project.id}/${state.view}` : "");
+// Home too: its panels scroll, and a panel can hold a web page.
+const morphPage = () => {
+  if (state.helpArticle || state.directoryPage) return "";
+  if (!state.project) return `home/${state.organisation?.id}`;
+  return morphViews.includes(state.view) ? `${state.project.id}/${state.view}` : "";
+};
 const views = [
   "overview",
   "documents",
@@ -1007,7 +1012,8 @@ function renderAppNow() {
       ${state.helpArticle ? help.helpPageHTML(state.helpArticle, { esc, icon }) : state.directoryPage === "settings" ? '<div id="view-toolbar"></div><section id="view-content" class="content"></section>' : p ? projectPage() : features.homeHTML()}
     </main></div>`;
   // Redrawing the same task view patches the page (F0.22-41); the view fills its own parts after.
-  setHTML(app, shell, morphPage(), ["#view-content", "#view-toolbar"]);
+  // Home's HTML holds all of its parts.
+  setHTML(app, shell, morphPage(), p ? ["#view-content", "#view-toolbar"] : []);
   updateViewLayout(state);
   lists.sync();
   if (p) renderView();
@@ -1057,12 +1063,12 @@ function focusKey(el) {
 function safeColor(value) {
   return /^#[0-9a-f]{6}$/i.test(value) ? value : "#66856f";
 }
-function welcomePage() {
+function welcomePage(panel) {
   const projects = organisationProjects();
   if (projects.length)
     return `${warningsHTML(state.globalWarnings)}<div class="project-grid">${projects.map((project) => {
       const description = String(project.body || "").split("\n").find((line) => line.trim());
-      return `<button class="project-card" data-action="project-open" data-id="${esc(project.id)}"><span class="project-mark" style="background:${safeColor(project.color)}"></span><span class="project-card-copy"><strong>${esc(project.title)}</strong>${description ? `<small>${esc(description)}</small>` : ""}</span>${icon("arrow")}</button>`;
+      return `<button class="project-card" id="home-row-${esc(panel)}-${esc(project.id)}" data-action="project-open" data-id="${esc(project.id)}"><span class="project-mark" style="background:${safeColor(project.color)}"></span><span class="project-card-copy"><strong>${esc(project.title)}</strong>${description ? `<small>${esc(description)}</small>` : ""}</span>${icon("arrow")}</button>`;
     }).join("")}</div>`;
   return `${warningsHTML(state.globalWarnings)}<div class="home-projects-empty"><p>Bring your projects, plans, and scattered ideas together. An open canvas for your work, with Markdown at its heart.</p><div class="welcome-actions"><button class="button primary" data-action="project-new">${icon("plus")}Create a project</button><button class="button" data-action="demo">Explore an example ${icon("arrow")}</button></div></div>`;
 }
@@ -2178,6 +2184,7 @@ document.addEventListener("click", async (event) => {
         if (!canNavigate()) return;
         state.navigation++;
         clearProject();
+        delete app.dataset.page; // pressed on Home, it starts again from the top
         renderApp();
         break;
       case "menu":
