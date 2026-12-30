@@ -5,6 +5,8 @@ import { spawn } from "node:child_process";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 import { Problem } from "./problem.js";
+// The records of a transaction, oldest first: one name on the server, a new name for each on an adapter (persist).
+const recordsIn = (names) => names.filter((name) => /^(transaction|tx-\d{8})\.json$/.test(name)).sort();
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 async function atomic(file, bytes) {
   const tmp = `${file}.${randomUUID()}.tmp`,
@@ -42,6 +44,7 @@ export class WriteJournal {
   }
   async acquire() {
     if (this.handle) throw new Problem(423, "Another Pencils process is writing this vault. Retry shortly.");
+    if (this.store.adapter) return void (this.handle = { async close() {} }); // no other process writes these files
     await this.store.safe(this.lock);
     await fs.mkdir(path.dirname(this.lock), { recursive: true });
     const guard = path.join(path.dirname(this.lock), "writer.guard");
@@ -111,7 +114,7 @@ export class WriteJournal {
   }
   async release() {
     if (!this.handle) return;
-    try { await fs.rm(this.lock, { recursive: true, force: true }); }
+    try { if (!this.store.adapter) await fs.rm(this.lock, { recursive: true, force: true }); }
     finally { await this.handle.close(); this.handle = null; }
   }
   async start({ scoped = false } = {}) {
@@ -129,15 +132,32 @@ export class WriteJournal {
       throw error;
     }
   }
-  async persist() {
-    await atomic(
-      path.join(this.root, this.active.id, "transaction.json"),
-      JSON.stringify(this.active),
-    );
+  // An adapter has no atomic replace. There each record has a new name, so that a stop never leaves a part of the only
+  // one, and the newest one counts. The server keeps the one name, which an older version finds after a return to it.
+  async persist(record = this.active) {
+    const folder = path.join(this.root, record.id), name = (number) => path.join(folder, `tx-${String(number).padStart(8, "0")}.json`);
+    if (!this.store.adapter) return atomic(path.join(folder, "transaction.json"), JSON.stringify(record));
+    const number = (record.records = (record.records || 0) + 1);
+    await atomic(name(number), JSON.stringify(record));
+    if (number > 1) await fs.rm(name(number - 1), { force: true });
+  }
+  // The newest record of a folder, or null. One that cannot be read is kept as a conflict without files.
+  async record(id) {
+    const folder = path.join(this.root, id), newest = recordsIn(await fs.readdir(folder)).at(-1);
+    if (!newest) return null;
+    await this.store.safe(path.join(folder, newest));
+    const text = await fs.readFile(path.join(folder, newest), "utf8");
+    try { return JSON.parse(text); } catch { return { id, phase: "conflict", conflicts: [] }; }
+  }
+  // The oldest record goes first: a stop here must not leave an older "active" one, which would undo a finished save.
+  async discard(id) {
+    const folder = path.join(this.root, id);
+    for (const name of recordsIn(await fs.readdir(folder))) await fs.rm(path.join(folder, name), { force: true });
+    await fs.rm(folder, { recursive: true });
   }
   // A transaction can end while a write waits here (another save finishes); that write then goes
   // unjournaled, as with no transaction, instead of reading the ended transaction.
-  async stage(file, text) {
+  async stage(file, text, temporary) {
     // A closing transaction (finish has begun) counts as ended (T35).
     const tx = this.active, ended = () => this.active !== tx || tx.closing;
     if (!tx || tx.closing || this.foreign(tx)) return;
@@ -167,6 +187,8 @@ export class WriteJournal {
       tx.files.push(item);
     }
     item.after.push(digest(text));
+    // The new text is there until the save ends: rollback() knows a part of it as our own.
+    if (temporary) item.temporary = path.relative(this.store.root, temporary);
     await this.persist();
   }
   async fingerprint(file) {
@@ -199,6 +221,15 @@ export class WriteJournal {
     }
     await fs.rename(source, target);
   }
+  // On an adapter a stop can leave a part of the new text, or of the old one if it stopped a rollback.
+  async partOfOurs(record, item, bytes) {
+    if (!this.store.adapter) return false;
+    for (const file of [item.temporary && path.join(this.store.root, item.temporary), item.before && path.join(this.root, record.id, item.backup)]) {
+      const whole = file && await fs.readFile(file).catch(() => null);
+      if (whole && bytes.length < whole.length && bytes.every((byte, at) => byte === whole[at])) return true;
+    }
+    return false;
+  }
   async rollback(record) {
     const conflicts = [];
     for (const move of [...record.moves].reverse()) {
@@ -229,17 +260,32 @@ export class WriteJournal {
         if (e.code !== "ENOENT") throw e;
       }
       const current = bytes ? digest(bytes) : null;
-      if (current === item.before) continue;
-      if (current && item.after.includes(current)) {
+      if (current === item.before) { await this.sweep(item); continue; }
+      if (current && (item.after.includes(current) || await this.partOfOurs(record, item, bytes))) {
         if (item.before) {
           const backup = path.join(this.root, record.id, item.backup);
           await this.store.safe(backup);
           await atomic(file, await fs.readFile(backup));
         } else await fs.rm(file, { force: true });
+        await this.sweep(item);
       } else if (!(current === null && item.before === null))
         conflicts.push(item.path);
     }
     return conflicts;
+  }
+  // A write calls this for its temporary file, also when it failed. On an adapter a failed write can leave a part of the
+  // note, so the rollback needs the new text and removes the file itself.
+  async drop(temporary) {
+    const relative = path.relative(this.store.root, temporary), tx = this.active;
+    if (this.store.adapter && tx && !tx.closing && tx.files.some((item) => item.temporary === relative)) return;
+    await fs.rm(temporary, { force: true });
+  }
+  // A stopped save leaves its temporary file beside the note.
+  async sweep(item) {
+    if (!item.temporary) return;
+    const file = path.join(this.store.root, item.temporary);
+    await this.store.safe(file);
+    await fs.rm(file, { force: true });
   }
   async finish(success) {
     if (!this.active || this.active.closing) return;
@@ -249,15 +295,15 @@ export class WriteJournal {
       if (success) {
         record.phase = "committed";
         await this.persist();
-        await fs.rm(path.join(this.root, record.id), { recursive: true });
+        if (this.store.adapter) for (const item of record.files) await this.sweep(item);
+        await this.discard(record.id);
       } else {
         const conflicts = await this.rollback(record);
         if (conflicts.length) {
           record.phase = "conflict";
           record.conflicts = conflicts;
           await this.persist();
-        } else
-          await fs.rm(path.join(this.root, record.id), { recursive: true });
+        } else await this.discard(record.id);
       }
     } finally {
       this.active = null;
@@ -274,16 +320,8 @@ export class WriteJournal {
       await fs.mkdir(this.root, { recursive: true });
       for (const id of await fs.readdir(this.root)) {
         if (!/^[a-f0-9-]{36}$/.test(id)) continue;
-        const dir = path.join(this.root, id),
-          file = path.join(dir, "transaction.json");
-        await this.store.safe(file);
-        let record;
-        try {
-          record = JSON.parse(await fs.readFile(file, "utf8"));
-        } catch (e) {
-          if (e.code === "ENOENT") continue;
-          throw e;
-        }
+        const record = await this.record(id);
+        if (!record) { await this.discard(id); continue; } // it stopped before its first write, or after its last
         if (record.id !== id)
           throw new Problem(
             409,
@@ -295,11 +333,11 @@ export class WriteJournal {
           if (conflicts.length) {
             record.phase = "conflict";
             record.conflicts = conflicts;
-            await atomic(file, JSON.stringify(record));
+            await this.persist(record);
             continue;
           }
         }
-        await fs.rm(dir, { recursive: true });
+        await this.discard(id);
       }
     } finally {
       await this.release();
@@ -310,10 +348,8 @@ export class WriteJournal {
       const items = [];
       for (const id of await fs.readdir(this.root)) {
         if (!/^[a-f0-9-]{36}$/.test(id)) continue;
-        const file = path.join(this.root, id, "transaction.json");
-        await this.store.safe(file);
-        const r = JSON.parse(await fs.readFile(file, "utf8"));
-        if (r.phase === "conflict") items.push({ id, files: r.conflicts });
+        const r = await this.record(id).catch((e) => { if (e.code !== "ENOENT") throw e; }); // a save that ends now takes its record away
+        if (r?.phase === "conflict") items.push({ id, files: r.conflicts });
       }
       return items;
     } catch (e) {

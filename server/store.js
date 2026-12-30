@@ -480,7 +480,7 @@ export class Store {
           if (error.code !== "ENOENT") throw error;
         }
       }
-      await this.journal.stage(file,text);
+      await this.journal.stage(file,text,temporary);
       if(existing && (await this.read(file)).revision!==existing.revision)throw new Problem(409,"This file changed while the save was being prepared. Your edit is retained for review.");
       this.recentWrites.set(file,{hash:hash(text)});if(this.recentWrites.size>2000)this.recentWrites.delete(this.recentWrites.keys().next().value);
       if(existing)await fs.rename(temporary,file);
@@ -492,7 +492,7 @@ export class Store {
       this.auditRecord(existing, written);
       this.changed(file, this.public(written, file));
     } finally {
-      await fs.rm(temporary, { force: true });
+      await this.journal.drop(temporary);
     }
     return this.public(written, file);
   }

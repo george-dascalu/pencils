@@ -423,13 +423,13 @@ export function installCanvas(Store) {
             "This note changed in Obsidian. Your draft is retained.",
           );
         await this.recordHistory(file, { ...current, revision: note.revision, raw });
-        await this.journal.stage(file, raw.slice(0, raw.length - note.body.length) + body);
+        await this.journal.stage(file, raw.slice(0, raw.length - note.body.length) + body, temporary);
         await fs.rename(temporary, file);
         this.cache.delete(file);
         this.auditRecord(current, { data: current.data, body });
         this.changed(file);
       } finally {
-        await fs.rm(temporary, { force: true });
+        await this.journal.drop(temporary);
       }
       return this.canvasNote(project, input.file);
     },
