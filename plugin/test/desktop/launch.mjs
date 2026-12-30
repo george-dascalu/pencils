@@ -13,9 +13,11 @@ export async function launch(scratch, vault, { asar = process.env.OBSIDIAN_ASAR 
     vaults: { test: { path: vault, ts: Date.now(), open: true } }, updateDisabled: true,
   }));
   const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, ".config"), DBUS_SESSION_BUS_ADDRESS: "unix:path=/nonexistent" };
+  // The graphics card belongs to the owner's work: these name only drivers that draw without it.
+  Object.assign(env, { __EGL_VENDOR_LIBRARY_FILENAMES: "/usr/share/glvnd/egl_vendor.d/50_mesa.json", VK_DRIVER_FILES: "/usr/share/vulkan/icd.d/lvp_icd.json" });
   delete env.DISPLAY; delete env.WAYLAND_DISPLAY; delete env.WAYLAND_SOCKET; delete env.XDG_RUNTIME_DIR;
   const child = spawn("/usr/bin/obsidian", [
-    "--ozone-platform=headless", "--ozone-override-screen-size=1280,900",
+    "--ozone-platform=headless", "--ozone-override-screen-size=1280,900", "--disable-gpu",
     "--remote-debugging-port=0", `--user-data-dir=${profile}`,
   ], { env, stdio: ["ignore", "ignore", "pipe"] });
   child.stderr.on("data", (chunk) => { if (/FATAL|Check failed/.test(chunk)) console.log(`Obsidian crashed: ${chunk}`); }); // a crash looks like a slow test
