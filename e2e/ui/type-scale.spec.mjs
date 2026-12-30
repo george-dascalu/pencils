@@ -55,8 +55,8 @@ test("empty fields show a faint icon, and the card editor names the assignee in 
 
 onDevices(["phone"], () => test("menus on touch screens use the body size", async ({ page }) => {
   await page.goto(url("list"));
-  await page.locator('[data-board-menu="new-icon"] > summary').click();
-  const row = page.locator('[data-board-menu="new-icon"] .board-menu-panel > button').first();
+  await page.locator('[data-board-menu="new-phone"] > summary').click();
+  const row = page.locator('[data-board-menu="new-phone"] .board-menu-panel > button').first();
   await expect(row).toBeVisible();
   expect(await size(row)).toBe("16px");
   await page.keyboard.press("Escape");

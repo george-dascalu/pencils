@@ -143,10 +143,15 @@ onDevices(["phone"], () => test("PEN-9 phone view options list the filters direc
   await expect(page.locator(".mobile-view-options-panel #sort:visible"), "sort is not duplicated inside the panel").toHaveCount(0);
 }));
 
-onDevices(["phone"], () => test("the phone top bar's + button centres its icon", async ({ page }) => {
+onDevices(["phone"], () => test("the phone's New button has its icon before its name, on one line", async ({ page }) => {
   await open(page, "list", ".task-row");
-  const [box, glyph] = await page.locator(".topbar .phone-new-task > summary").evaluate((s) => [s.getBoundingClientRect(), s.querySelector(".icon").getBoundingClientRect()].map((r) => r.left + r.width / 2));
-  expect(Math.abs(box - glyph)).toBeLessThanOrEqual(1);
+  const [box, glyph, name] = await page.locator(".topbar .phone-new-task > summary").evaluate((s) => {
+    const text = document.createRange(); text.selectNodeContents(s.lastChild);
+    return [s, s.querySelector(".icon"), text].map((el) => el.getBoundingClientRect().toJSON());
+  });
+  for (const part of [glyph, name]) expect(Math.abs(part.top + part.height / 2 - box.top - box.height / 2), "in the middle of the button's height").toBeLessThanOrEqual(1.5);
+  expect(name.left - glyph.right).toBeGreaterThanOrEqual(4);
+  expect(box.right - name.right, "the name is inside the button").toBeGreaterThanOrEqual(12);
 }));
 
 // ----- PEN-6: New offers card or document -----

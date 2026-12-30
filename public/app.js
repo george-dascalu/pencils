@@ -999,7 +999,7 @@ function renderAppNow() {
       <div class="side-footer"><span class="dot"></span>Local workspace${headerStatus.versionHTML()}</div></div>
     </aside>
     <main class="main">
-      <header class="topbar"><div class="breadcrumb"><button class="icon-button mobile-menu" data-action="menu" aria-label="Toggle sidebar" aria-controls="workspace-sidebar" aria-expanded="${state.menu}">${icon("menu")}</button>${(p ? state.view === "settings" : state.directoryPage === "settings") ? `<button type="button" class="icon-button settings-back" data-action="settings-close" aria-label="${p ? "Back to project" : "Back"}" title="${p ? "Back to project" : "Back"}">${icon("arrow-left")}</button>` : ""}<strong ${p ? 'role="heading" aria-level="1"' : ""}>${esc(p?.title || (state.helpArticle ? "Help" : state.directoryPage ? label(state.directoryPage) : "Home"))}</strong></div>${p || (!state.helpArticle && !state.directoryPage && homeProject()) ? projectNavigationHTML() : ""}<div class="top-actions">${p ? newMenuHTML("icon") : ""}<div class="save-state" id="save-state">${appStatusHTML()}</div></div></header>
+      <header class="topbar"><div class="breadcrumb"><button class="icon-button mobile-menu" data-action="menu" aria-label="Toggle sidebar" aria-controls="workspace-sidebar" aria-expanded="${state.menu}">${icon("menu")}</button>${(p ? state.view === "settings" : state.directoryPage === "settings") ? `<button type="button" class="icon-button settings-back" data-action="settings-close" aria-label="${p ? "Back to project" : "Back"}" title="${p ? "Back to project" : "Back"}">${icon("arrow-left")}</button>` : ""}<strong ${p ? 'role="heading" aria-level="1"' : ""}>${esc(p?.title || (state.helpArticle ? "Help" : state.directoryPage ? label(state.directoryPage) : "Home"))}</strong></div>${p || (!state.helpArticle && !state.directoryPage && homeProject()) ? projectNavigationHTML() : ""}<div class="top-actions">${p ? newMenuHTML(true) : ""}<div class="save-state" id="save-state">${appStatusHTML()}</div></div></header>
       ${!state.online || offlineCopy.active ? `<div class="connection-banner" ${offlineCopy.active ? "data-copy-line" : "data-away-line"}>${offlineCopy.active ? esc(copyBanner(offlineCopy.at(p?.id), state.online, features.copyHeldHere())) : "Local server unavailable. Reconnect to its network to save changes."}</div>` : ""}
       ${state.helpArticle ? help.helpPageHTML(state.helpArticle, { esc, icon }) : state.directoryPage === "settings" ? '<div id="view-toolbar"></div><section id="view-content" class="content"></section>' : p ? projectPage() : features.homeHTML()}
     </main></div>`;
@@ -1072,10 +1072,8 @@ function warningsHTML(warnings) {
 // One New control everywhere (PEN-6): a card, a document, a board or a personal document, in groups
 // split by dividers (T8).
 let personalOpening = null;
-function newMenuHTML(kind = "button") {
-  const summary = kind === "icon"
-    ? `<summary class="icon-button" aria-label="New" title="New card, document or board">${icon("plus")}</summary>`
-    : `<summary class="button primary" title="New card, document or board">${icon("plus")}New</summary>`;
+function newMenuHTML(phone = false) {
+  const summary = `<summary class="button primary" title="New card, document or board">${icon("plus")}New</summary>`;
   const documents = `<button type="button" data-action="document-new">${icon("file")}Document</button><button type="button" data-action="document-table">${icon("table")}Table</button><button type="button" data-action="document-template">${icon("file")}From template</button>`;
   const config = state.project && state.config;
   // A personal space holds documents only; a project offers what its views show (T39).
@@ -1085,7 +1083,7 @@ function newMenuHTML(kind = "button") {
     viewOn(config, "board") && `<button type="button" data-action="board-new">${icon("board")}Board</button>`,
     `<button type="button" data-action="personal-document">${icon("person")}Personal document</button>`,
   ].filter(Boolean).join('<span class="board-menu-divider" role="separator"></span>');
-  return `<details class="board-menu new-menu${kind === "icon" ? " phone-new-task" : ""}" data-new-menu data-board-menu="new-${kind}">${summary}<div class="board-menu-panel new-menu-panel">${items}</div></details>`;
+  return `<details class="board-menu new-menu${phone ? " phone-new-task" : ""}" data-new-menu data-board-menu="new-${phone ? "phone" : "button"}">${summary}<div class="board-menu-panel new-menu-panel">${items}</div></details>`;
 }
 function setSidebarOpen(open, focus = true) {
   state.menu = open;

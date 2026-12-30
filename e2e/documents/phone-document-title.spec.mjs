@@ -26,10 +26,10 @@ onDevices(["phone", "small"], () => test("phones show the document's title in th
     const star = page.locator(".topbar .breadcrumb > [data-bookmark]");
     await expect(star, `${name}: the star moves to the top bar`).toBeVisible();
     await expect(bar(page).locator("[data-bookmark]")).toHaveCount(0);
-    const [menu, mark, heading, add] = await Promise.all([page.locator(".topbar .mobile-menu"), star, title(page), page.locator(".topbar .phone-new-task > summary")].map((l) => l.boundingBox()));
+    const [menu, mark, heading] = await Promise.all([page.locator(".topbar .mobile-menu"), star, title(page)].map((l) => l.boundingBox()));
     expect(mark.x, "the star after the menu button").toBeGreaterThanOrEqual(menu.x + menu.width);
     expect(heading.x, "the title after the star").toBeGreaterThanOrEqual(mark.x + mark.width);
-    expect(heading.x + heading.width, "the title before New").toBeLessThanOrEqual(add.x);
+    expect(heading.x + heading.width, "the title ends inside the screen").toBeLessThanOrEqual(await page.evaluate(() => innerWidth) - 8);
     for (const box of [mark, heading]) expect(Math.abs(box.y + box.height / 2 - (menu.y + menu.height / 2)), "on the buttons' row").toBeLessThan(4);
     expect(await title(page).evaluate((el) => getComputedStyle(el).textOverflow), "a long title is cut short").toBe("ellipsis");
     // The star still bookmarks.

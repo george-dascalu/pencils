@@ -585,7 +585,7 @@ span.document-list-callout { display: block; }
 @media (max-width: 600px), (pointer: coarse) {
   .main.project-main .document-save { display: none; }
   .document-tool-stats { display: block; }
-  .document-codemirror .cm-editor .cm-content, .document-reading .document-page { padding-bottom: calc(12px + var(--tabbar-clearance, 0px)); }
+  .document-codemirror .cm-editor .cm-content, .document-reading .document-page { padding-bottom: calc(12px + var(--page-end, var(--tabbar-clearance, 0px))); }
 }
 
 /* Code blocks: a language menu above the code and syntax colours painted with

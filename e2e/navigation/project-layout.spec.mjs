@@ -110,7 +110,8 @@ async function everyViewSharesTheHeader(page, size) {
     }
     await page.evaluate(() => window.scrollTo(0, 0));
     const box = await boxOf(page, ".topbar");
-    const actions = await boxOf(page, size.width > 600 ? "#board-project-tools" : ".phone-new-task");
+    // The phone's New button floats above the bottom bar, higher where a view docks tools there (F0.24-21): it keeps its place across.
+    const actions = size.width > 600 ? await boxOf(page, "#board-project-tools") : await boxOf(page, ".phone-new-task").then(({ left, right, width, height }) => ({ left, right, width, height }));
     const tabs = await page.locator(".tabs .tab").evaluateAll((buttons) => buttons.map((button) => ({ view: button.dataset.view, rect: button.getBoundingClientRect().toJSON() })));
     header ||= { box, actions, tabs };
     expect(box, `${view}: shared top bar`).toEqual(header.box);
@@ -197,7 +198,7 @@ test("header columns never overlap at any width", { tag: "@gate" }, async ({ pag
   for (const width of [1920, 1440, 1280, 1024, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
     const left = await boxOf(page, ".breadcrumb"), middle = await boxOf(page, width <= 600 ? ".phone-new-task" : "#board-project-tools");
-    expect(left.right, `${width}: breadcrumb and navigation never overlap`).toBeLessThanOrEqual(middle.left);
+    expect(width <= 600 ? left.bottom : left.right, `${width}: breadcrumb and navigation never overlap`).toBeLessThanOrEqual(width <= 600 ? middle.top : middle.left);
     const headerBox = await boxOf(page, ".topbar");
     if (width > 600) expect(Math.abs(middle.x + middle.width / 2 - headerBox.x - headerBox.width / 2), `${width}: navigation stays centred`).toBeLessThan(1);
     expect(middle.right).toBeLessThanOrEqual(width);

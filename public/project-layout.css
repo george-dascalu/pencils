@@ -187,7 +187,7 @@
      stay above the bar too. Boards and documents run to the bottom of the screen; their controls at
      the bottom (the phone board dock, the minimap, the word count) sit above the bar, except on the
      expanded board, which covers it. */
-  .main.project-main:not([data-layout-view="board"], [data-layout-view="drawing"], [data-layout-view="documents"], [data-layout-view="table"], [data-layout-view="kanban"], [data-layout-view="timeline"], [data-layout-view="tree"], [data-layout-view="calendar"]) > :is(#view-content, .help-page) { padding-bottom: calc(var(--tabbar-clearance) + 6px); }
+  .main.project-main:not([data-layout-view="board"], [data-layout-view="drawing"], [data-layout-view="documents"], [data-layout-view="table"], [data-layout-view="kanban"], [data-layout-view="timeline"], [data-layout-view="tree"], [data-layout-view="calendar"]) > :is(#view-content, .help-page) { padding-bottom: calc(var(--page-end, var(--tabbar-clearance)) + 6px); }
   .main.project-main:is([data-layout-view="board"], [data-layout-view="drawing"], [data-layout-view="documents"], [data-layout-view="table"], [data-layout-view="kanban"], [data-layout-view="timeline"], [data-layout-view="tree"], [data-layout-view="calendar"]) > #view-content { padding-bottom: 0; }
   .main.project-main .canvas:not(.board-expanded), .main.project-main .documents-workspace { border-bottom: 0; border-end-start-radius: 0; border-end-end-radius: 0; }
   .canvas:not(.board-expanded) { --board-bottom-clear: var(--tabbar-clearance); }
@@ -199,11 +199,11 @@
   @media (max-width: 655px) { .board-tools { max-height: calc(100% - 36px - var(--board-bottom-clear, 0px)); } }
   .main.project-main > #view-content > :is(.table-scroll, .tree-wrapper, .kanban-swimlanes),
   .main.project-main > #view-content > .task-timeline > .timeline-scroll,
-  .main.project-main > #view-content > .kanban > .kanban-column { padding-bottom: var(--tabbar-clearance); }
+  .main.project-main > #view-content > .kanban > .kanban-column { padding-bottom: var(--page-end, var(--tabbar-clearance)); }
   /* Calendar's layouts run under the bar the same way: the scroller ends with room to lift the last week, row or hour clear of it. */
   .main.project-main > #view-content[data-layout-view="calendar"] > :is(.calendar-agenda, .calendar-scroll:not(:has(.calendar-hourly, .week-board))),
   .main.project-main > #view-content[data-layout-view="calendar"] .calendar-hours-scroll,
-  .main.project-main > #view-content[data-layout-view="calendar"] .week-board { padding-bottom: var(--tabbar-clearance); box-sizing: border-box; }
+  .main.project-main > #view-content[data-layout-view="calendar"] .week-board { padding-bottom: var(--page-end, var(--tabbar-clearance)); box-sizing: border-box; }
   .topbar .tabs { position: fixed; inset: auto 12px calc(8px + env(safe-area-inset-bottom)); z-index: 10; display: flex; gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); }
   .topbar .tabs .view-tab-group { flex: 1 1 0; min-width: 0; padding: 0; margin: 0; }
   .topbar .tabs .tab { flex: 1; width: auto; min-width: 0; margin: 0; padding: 0 !important; border: 0; border-radius: 12px; }
@@ -221,7 +221,7 @@
   .topbar .tabs :is(.view-tab-group, .bar-button) { flex: 1 0 var(--control-height); }
   .topbar .tabs > :is(.tab-search, .tab-install) { flex: 1 1 0; min-width: var(--control-height); }
   .topbar .tabs .bar-button { -webkit-touch-callout: none; user-select: none; }
-  .main:has(:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="button"], [type="submit"]), textarea, [contenteditable]:not([contenteditable="false"])):focus) .topbar .tabs { display: none; }
+  .main:has(:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="button"], [type="submit"]), textarea, [contenteditable]:not([contenteditable="false"])):focus) .topbar :is(.tabs, .phone-new-task) { display: none; }
   /* `#app`, not `:root`: a `:has()` on the root made the browser check every `:has()` rule of the
      page on each change inside a dialog, such as a keystroke in the card editor (F0.23-76). */
   #app:has(.main.project-main) ~ #toasts { bottom: calc(var(--tabbar-space) + env(safe-area-inset-bottom) + 8px); }
@@ -966,21 +966,37 @@ html.table-viewport-view body {
   .topbar .breadcrumb:has(> .bookmark-button) { display: flex; align-items: center; gap: 4px; }
   .topbar .breadcrumb:has(> .bookmark-button) > .bookmark-button { margin-inline-start: auto; }
   .main.project-main .topbar .breadcrumb:has(> .bookmark-button) > strong { position: static; width: auto; height: auto; max-width: none; clip-path: none; margin-inline-end: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--type-body); }
-  .topbar :is(.mobile-menu, .settings-back, .phone-new-task > summary.icon-button) {
+  .topbar :is(.mobile-menu, .settings-back) {
     width: var(--control-height); height: var(--control-height); border: 1px solid var(--line); border-radius: 50%;
     background: var(--surface); box-shadow: 0 6px 20px rgb(0 0 0 / 0.12);
   }
   /* Every page, not only a project's, so nothing cuts off the menu button's shadow (F0.21-79). */
   :is(.main, .main.project-main) .topbar .breadcrumb { overflow: visible; }
-  /* The view's own row (search or board, then its buttons) sits in the header's row, between the
-     menu and New buttons. */
+  /* The view's own row (search or board, then its buttons) sits in the header's row, after the menu
+     button. */
   .main.project-main > :is(.topbar, #view-toolbar) { grid-row: 1; grid-column: 1; align-self: start; }
-  .main.project-main:not(.project-warning) > #view-toolbar { min-width: 0; margin-inline: calc(var(--control-height) + 16px); }
+  .main.project-main:not(.project-warning) > #view-toolbar { min-width: 0; margin-inline: calc(var(--control-height) + 16px) 8px; }
+  /* The warning of an unsaved change keeps its place at the right. */
+  .main.project-main:has(.app-save-warning:not([hidden])) > #view-toolbar { margin-inline-end: calc(var(--control-height) + 16px); }
   .main.project-main > #view-toolbar > :is(.toolbar, .board-toolbar) { padding-inline: 0; }
   .main.project-main > #view-toolbar .toolbar-left > .search { min-width: 0; }
   .topbar .top-actions { gap: 2px; flex: 0 0 auto; }
-  .topbar .phone-new-task { display: inline-flex; }
-  .topbar .phone-new-task > summary { justify-content: center; }
+  /* New floats at the bottom right (F0.24-21), 8px above the bottom bar and above what a view docks
+     there: --new-lift is that dock's height and its 8px gap. It steps aside for a drag, for what
+     opens over the page (a menu, the row of a board tool, the form of a new event), and in Settings
+     and Help, whose fields and Save bar it would cover. */
+  .main.project-main:not([data-layout-view="settings"], [data-layout-view="help"]) { --page-end: calc(var(--tabbar-clearance) + var(--control-height) + 8px); }
+  .main.project-main:has(.phone-board-dock) { --new-lift: calc(var(--control-height) + 18px); }
+  .main.project-main:has(.sheet-footer) { --new-lift: calc(var(--control-height) + 17px); }
+  .main.project-main:has(.week-board-backlog:not([data-closed])) { --new-lift: calc(var(--week-dock-height, 200px) + 20px); }
+  .topbar .phone-new-task { display: block; position: fixed; z-index: 9; right: 12px; bottom: calc(var(--tabbar-clearance) + var(--new-lift, 0px)); }
+  .topbar .phone-new-task > summary.button.primary {
+    gap: 8px; padding-inline: 16px 20px !important; border-radius: 999px;
+    font-size: var(--type-body) !important; box-shadow: 0 6px 20px rgb(0 0 0 / 0.2);
+  }
+  .main:has(.phone-board-row:not([hidden]), :is(.board-menu:not(.phone-new-task, [data-expanded]), .selection-menu)[open], .calendar-week-draft) .phone-new-task,
+  .main:is([data-layout-view="settings"], [data-layout-view="help"]) .phone-new-task,
+  #app:has(~ .drag-ghost) .phone-new-task { display: none; }
   .toolbar-left:has(.mobile-view-options) { grid-auto-columns: var(--control-height); }
   .mobile-view-options > summary { justify-content: center; width: var(--control-height); }
 }
@@ -1012,7 +1028,7 @@ html.table-viewport-view body {
   .planning-head { margin: 0 0 8px; padding: 0; gap: 0; }
   .planning-period { display: grid; grid-template-columns: var(--control-height) minmax(0, 1fr) var(--control-height); width: 100%; gap: 4px; }
   .planning-period > h2 { text-align: center; font-size: 14px; line-height: 1.4; }
-  /* Between the floating buttons the period is narrow, so a long one wraps. */
+  /* A long period wraps. */
   #view-toolbar .planning-period > h2 { white-space: normal; text-wrap: balance; }
   .mobile-view-options-panel :is(.planning-options, .planning-head, .timeline-options) { display: flex; flex-direction: column; align-items: stretch; gap: 4px; width: 100%; }
   .mobile-view-options-panel :is(.planning-options, .timeline-options) > label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

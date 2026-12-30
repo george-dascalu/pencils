@@ -165,6 +165,7 @@ export const TIERS = [
     "e2e/navigation/phone-drawer.spec.mjs", // open sidebar drawer, switch project on phone
     "e2e/navigation/phone-search.spec.mjs", // search on phone with keyboard open
     "e2e/navigation/phone-tabbar.spec.mjs", // switch views from the phone bottom bar
+    "e2e/navigation/phone-new.spec.mjs", // make something new on a phone
     "e2e/navigation/project-layout.spec.mjs", // switch Tasks and Planning layouts, filters and selection
     "e2e/navigation/search.spec.mjs", // find cards, documents and boards
     "e2e/navigation/search-plain.spec.mjs", // see the found word in Search

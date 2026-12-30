@@ -197,7 +197,8 @@
   .mobile-view-options-panel .calendar-display-options > label, .mobile-view-options-panel .calendar-icon-select { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding-inline-start: 8px; }
 }
 @media (max-width: 600px) {
-  .main[data-layout-view="calendar"] #view-toolbar .view-controls { width: 100%; margin-inline: 0; justify-content: center; }
+  /* Below the menu button, the row has the whole width of the screen. */
+  .main[data-layout-view="calendar"] #view-toolbar .view-controls { flex: none; width: calc(100% + var(--control-height) + 8px); margin-inline: calc(-8px - var(--control-height)) 0; justify-content: center; }
   .main[data-layout-view="calendar"] #view-toolbar .planning-head { width: 100%; }
 }
 /* Phones: Today, then the arrows around the period. */

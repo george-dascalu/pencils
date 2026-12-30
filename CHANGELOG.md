@@ -5,6 +5,10 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Changed
+- **F0.24-21** On phones, New is a button with its name at the bottom right, above the bottom bar, where your thumb reaches it.
+  - The search has the room at the top right that New had before.
+  - On a board, New is above the tools. In the Planner, it is above the Unscheduled dock.
+  - The last card or line of a page scrolls clear of the button. The button goes away while you type, while you drag a card, and in Settings and Help.
 - **F0.24-20** Done cards do not fade. Their title is grey with a line through it, as in List rows, and their fields stay clear.
   - This applies to Kanban, all Planner layouts, the Timeline and cards on boards. Before, a done card came back to full strength only below the pointer.
 - **F0.24-19** Search has the layout of the preview in the interface review.

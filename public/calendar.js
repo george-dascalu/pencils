@@ -227,6 +227,7 @@ export function calendarView(ctx) {
       queueMicrotask(restore); requestAnimationFrame(restore); // the second catches a grid inserted after the first
     }
     drawnFor = state.project?.id;
+    if (mode === "board") requestAnimationFrame(watchDock);
     if (scrolled) queueMicrotask(() => { const el = document.querySelector(".week-board-backlog-board"); if (el) [el.scrollLeft, el.scrollTop] = scrolled; });
     // The Agenda shows its own range; Week and Month follow the anchor date.
     const range = agendaRange({ quick, ...picked }, localDate());
@@ -774,6 +775,14 @@ export function calendarView(ctx) {
     panel.style.height = `${backlogFit(value)}px`;
     backlogHeight = backlogShown();
     panel.querySelector(".week-board-backlog-resize").setAttribute("aria-valuenow", backlogHeight);
+  }
+  // The phone's New button floats above the dock, whatever its height (project-layout.css).
+  let dockSize;
+  function watchDock() {
+    dockSize ||= new ResizeObserver(([{ target }]) => document.documentElement.style.setProperty("--week-dock-height", `${target.offsetHeight}px`));
+    dockSize.disconnect();
+    const dock = document.querySelector(".week-board-backlog");
+    if (dock) dockSize.observe(dock);
   }
   // As drawn, which a small window may hold below the height kept.
   const backlogShown = () => Math.round(document.querySelector(".week-board-backlog")?.getBoundingClientRect().height || backlogHeight);

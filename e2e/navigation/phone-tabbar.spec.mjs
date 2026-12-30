@@ -222,28 +222,27 @@ onDevices(["narrow", "desktop"], () => test("without a touch screen, wider windo
   expect(search.x, "Search follows the view tabs").toBeGreaterThan(boards.x + boards.width);
 }));
 
-onDevices(["phone", "small"], () => test("the phone header has no title, only floating menu and New buttons (owner request, 30 Oct)", async ({ page }) => {
+onDevices(["phone", "small"], () => test("the phone header has no title, only the floating menu button (owner request, 30 Oct; New is at the bottom since F0.24-21)", async ({ page }) => {
   await open(page);
   const title = page.locator(".topbar .breadcrumb strong");
   await expect(title, "screen readers still hear the project's name").toHaveText("Tab bar");
   expect((await title.boundingBox()).width, "the title is visually hidden").toBeLessThanOrEqual(1);
   await expect(page.locator(".topbar .breadcrumb > :not(strong, button)"), "no second line").toHaveCount(0);
   expect(await page.locator(".topbar").evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).borderBottomWidth]), "the bar itself is invisible").toEqual(["rgba(0, 0, 0, 0)", "0px"]);
-  for (const button of [page.locator(".topbar .mobile-menu"), page.locator(".topbar .phone-new-task > summary")]) {
-    await expect(button).toBeVisible();
-    const box = await button.boundingBox();
-    expect(box.width).toBeGreaterThanOrEqual(44);
-    expect(box.height).toBeGreaterThanOrEqual(44);
-    const style = await button.evaluate((el) => { const cs = getComputedStyle(el); return { radius: cs.borderTopLeftRadius, border: cs.borderTopWidth, shadow: cs.boxShadow }; });
-    expect(style.radius, "a round button").toBe("50%");
-    expect(style.border, "with the bottom bar's border").toBe("1px");
-    expect(style.shadow, "it floats").not.toBe("none");
-  }
+  const button = page.locator(".topbar .mobile-menu");
+  await expect(button).toBeVisible();
+  const box = await button.boundingBox();
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  const style = await button.evaluate((el) => { const cs = getComputedStyle(el); return { radius: cs.borderTopLeftRadius, border: cs.borderTopWidth, shadow: cs.boxShadow }; });
+  expect(style.radius, "a round button").toBe("50%");
+  expect(style.border, "with the bottom bar's border").toBe("1px");
+  expect(style.shadow, "it floats").not.toBe("none");
 }));
 
 // Owner request, 30 Oct: the floating buttons' shadows were clipped square, and the view's own row
-// (search or board, star, sort, View options) moves up between the menu and New buttons.
-onDevices(["phone", "small"], () => test("the view's row sits between the floating menu and New buttons, whose shadows aren't clipped", async ({ page, device }) => {
+// (search or board, star, sort, View options) moves up beside the menu button.
+onDevices(["phone", "small"], () => test("the view's row sits beside the floating menu button, up to the screen's edge, and nothing clips a floating button's shadow", async ({ page, device }) => {
   for (const view of ["list", "table", "timeline", "board"]) {
     await open(page, view);
     for (const button of [page.locator(".topbar .mobile-menu"), page.locator(".topbar .phone-new-task > summary")]) {
@@ -257,7 +256,7 @@ onDevices(["phone", "small"], () => test("the view's row sits between the floati
       });
       expect(clipped, `${device} ${view}: nothing clips the button's shadow`).toEqual([]);
     }
-    const [menu, create] = await Promise.all([page.locator(".topbar .mobile-menu").boundingBox(), page.locator(".topbar .phone-new-task > summary").boundingBox()]);
+    const [menu, width] = await Promise.all([page.locator(".topbar .mobile-menu").boundingBox(), page.evaluate(() => innerWidth)]);
     const first = page.locator(view === "board" ? "#view-toolbar .board-toolbar > :visible" : "#view-toolbar .search").first();
     const panelSelector = view === "board" ? '[data-board-menu="tools"] > .board-menu-panel' : ".mobile-view-options-panel";
     const options = page.locator(view === "board" ? '#view-toolbar [data-board-menu="tools"] > summary' : "#view-toolbar .mobile-view-options > summary");
@@ -267,7 +266,7 @@ onDevices(["phone", "small"], () => test("the view's row sits between the floati
       const box = await control.boundingBox();
       expect(Math.abs(box.y + box.height / 2 - (menu.y + menu.height / 2)), `${device} ${view}: on the buttons' row`).toBeLessThanOrEqual(2);
       expect(box.x, `${device} ${view}: after the menu button`).toBeGreaterThanOrEqual(menu.x + menu.width + 4);
-      expect(box.x + box.width, `${device} ${view}: before New`).toBeLessThanOrEqual(create.x - 4);
+      expect(box.x + box.width, `${device} ${view}: inside the screen`).toBeLessThanOrEqual(width - 8);
       const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("#view-toolbar") !== null, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
       expect(hit, `${device} ${view}: the control takes taps`).toBe(true);
     }
