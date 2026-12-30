@@ -1,7 +1,6 @@
-// Owner request (F0.22-57): done cards are greyed out on every card tile (Kanban, the Week board,
-// Calendar's Month, Week and Agenda, Timeline bars and task cards on boards): the card fades, which
-// greys its title, struck through as in List rows, while the title stays readable (4.5:1); hovering
-// or focusing the card brings it back.
+// Done cards have a grey title, struck through as in List rows, on every card tile (F0.22-57): Kanban,
+// the Week board, Calendar's Month, Week and Agenda, Timeline bars and task cards on boards. Nothing
+// fades (F0.24-20), so the fields of a done card are as clear as those of an open one.
 import { test, expect, useApp } from '../fixtures.mjs';
 import { reveal } from '../helpers/menu-controls.mjs';
 
@@ -15,27 +14,23 @@ const app = useApp(async store => {
   await store.updateBoard(project.id, board.id, { revision: board.revision, nodes: [{ id: 'a', type: 'task', task: shipped.id, x: 20, y: 40, w: 220, h: 160 }, { id: 'b', type: 'task', task: open.id, x: 300, y: 40, w: 220, h: 160 }] });
   return { project };
 });
-// The tile's opacity, whether its title is struck through, and the title's contrast with what is
-// behind it once the fade is applied over the page.
+// The tile's opacity, whether its title is grey and struck through, and the title's contrast with
+// what is behind it.
 const look = (tile, title) => tile.evaluate((el, title) => {
   const rgb = (value) => { const n = value.match(/[\d.]+/g).map(Number); return value.startsWith('color(') ? n.map((c, i) => i < 3 ? c * 255 : c) : n; };
   const lum = (c) => c.slice(0, 3).map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }).reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
   const t = el.querySelector(title);
   let back = t; while (rgb(getComputedStyle(back).backgroundColor)[3] === 0) back = back.parentElement;
-  const page = rgb(getComputedStyle(document.body).backgroundColor), fade = Number(getComputedStyle(el).opacity);
-  const shown = (c) => c.slice(0, 3).map((v, i) => v * fade + page[i] * (1 - fade));
-  const [a, b] = [lum(shown(rgb(getComputedStyle(t).color))), lum(shown(rgb(getComputedStyle(back).backgroundColor)))].sort((x, y) => y - x);
-  return { opacity: getComputedStyle(el).opacity, struck: getComputedStyle(t).textDecorationLine, readable: (a + .05) / (b + .05) >= 4.5 };
+  const color = getComputedStyle(t).color, probe = Object.assign(document.createElement('i'), { style: `color: var(${el.matches('[data-task-color]') ? '--ink-soft' : '--muted'})` });
+  document.body.append(probe); const grey = getComputedStyle(probe).color === color; probe.remove();
+  const [a, b] = [lum(rgb(color)), lum(rgb(getComputedStyle(back).backgroundColor))].sort((x, y) => y - x);
+  return { opacity: getComputedStyle(el).opacity, struck: getComputedStyle(t).textDecorationLine, grey, readable: (a + .05) / (b + .05) >= 4.5 };
 }, title);
 async function check(page, tile, title) {
   const done = tile('Shipped'), other = tile('Open');
   await expect(done).toBeVisible();
-  expect(await look(done, title)).toEqual({ opacity: '0.7', struck: 'line-through', readable: true });
-  expect(await look(other, title)).toMatchObject({ opacity: '1', struck: 'none' });
-  // At full strength while the pointer is on it.
-  await done.hover();
-  await expect.poll(async () => (await look(done, title)).opacity).toBe('1');
-  await page.mouse.move(1, 1);
+  expect(await look(done, title)).toEqual({ opacity: '1', struck: 'line-through', grey: true, readable: true });
+  expect(await look(other, title)).toMatchObject({ opacity: '1', struck: 'none', grey: false });
 }
 async function calendar(page, layout) {
   await page.clock.setFixedTime(new Date('2026-11-04T12:00:00'));
@@ -63,14 +58,16 @@ test('done cards are greyed out in Calendar Month, Week, Week board and Agenda',
   await check(page, name => page.locator('.agenda-row').filter({ has: named('.agenda-task > span:last-child')(name) }), '.agenda-task > span:last-child');
 });
 
-for (const scheme of ['light', 'dark']) test(`done cards are greyed out on the Timeline (${scheme})`, { tag: '@gate' }, async ({ page }) => {
-  await page.emulateMedia({ colorScheme: scheme });
+// Monokai Pro's grey is the nearest to its fills, so its bars are read too.
+for (const [look, theme] of [['default', 'light'], ['default', 'dark'], ['monokai', 'light']]) test(`done cards are greyed out on the Timeline (${look} ${theme})`, { tag: '@gate' }, async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-04T12:00:00'));
   await page.goto(`${app.base}/#project/${app.project.id}/timeline`);
+  await page.evaluate((value) => window.PencilsAppearance.write(value), { look, theme });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
   await check(page, name => page.locator('.timeline-bar').filter({ has: page.locator('.timeline-bar-text', { hasText: new RegExp(`^${name}$`) }) }), '.timeline-bar-text');
 });
 
-// A done card deleted while its board is open shows as deleted, not greyed out.
+// A done card deleted while its board is open shows as deleted, not done.
 test('a done card deleted while its board is open is no longer greyed out', async ({ page }) => {
   const gone = await app.store.createTask(app.project.id, { title: 'Gone', status: 'done' });
   const board = (await app.store.snapshot(app.project.id)).boards[0];
@@ -81,33 +78,13 @@ test('a done card deleted while its board is open is no longer greyed out', asyn
   await app.store.deleteTask(app.project.id, gone.id, gone.revision);
   await expect(node.getByText('Deleted card', { exact: true })).toBeVisible();
   await expect(node).not.toHaveClass(/\bcard-done\b/);
-  await expect(node).toHaveCSS('opacity', '1');
 });
 
-// F0.22-76: a card marked done from its own field box fades at once, though its menu keeps focus; a
-// card reached with the keyboard still comes back to full strength.
-test('a card marked done from its field box fades at once, and keyboard focus brings it back', { tag: '@gate' }, async ({ page }) => {
+test('a card marked done from its field box has the done look at once', async ({ page }) => {
   const task = await app.store.createTask(app.project.id, { title: 'Cook soup', status: 'todo', start: day, due: day });
   await calendar(page, 'board');
   const tile = page.locator(`.week-board-card[data-calendar-card="${task.id}"]`);
   await tile.getByRole('combobox', { name: 'Status for Cook soup', exact: true }).click();
   await page.locator('#shared-select-menu').getByRole('option', { name: 'Done', exact: true }).click();
-  await expect.poll(async () => (await app.store.snapshot(app.project.id)).tasks.find(t => t.id === task.id).status).toBe('done');
-  await page.mouse.move(1, 1);
-  const opacity = () => page.locator(`.week-board-card[data-calendar-card="${task.id}"]`).evaluate(el => getComputedStyle(el).opacity);
-  await expect(page.locator(`.week-board-card[data-calendar-card="${task.id}"]`)).toHaveClass(/\bcard-done\b/);
-  await expect.poll(opacity).toBe('0.7');
-  // A modifier key alone isn't the keyboard taking over.
-  await page.keyboard.press('Shift');
-  expect(await opacity()).toBe('0.7');
-  // Tabbed to, it's at full strength.
-  await page.locator(`.week-board-card[data-calendar-card="${task.id}"]`).getByRole('combobox', { name: 'Status for Cook soup', exact: true }).focus();
-  await page.keyboard.press('Shift+Tab');
-  await page.keyboard.press('Tab');
-  await expect.poll(opacity).toBe('1');
-  // Focus moved with no key or pointer (a screen reader's cursor, on a fresh page) brings it back too.
-  await page.reload();
-  await page.locator(`.week-board-card[data-calendar-card="${task.id}"]`).getByRole('combobox', { name: 'Status for Cook soup', exact: true }).focus();
-  await expect.poll(opacity).toBe('1');
-  await app.store.updateTask(app.project.id, task.id, { revision: (await app.store.snapshot(app.project.id)).tasks.find(t => t.id === task.id).revision, status: 'todo' });
+  await expect.poll(() => look(tile, '.week-board-title')).toEqual({ opacity: '1', struck: 'line-through', grey: true, readable: true });
 });

@@ -5,6 +5,8 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Changed
+- **F0.24-20** Done cards do not fade. Their title is grey with a line through it, as in List rows, and their fields stay clear.
+  - This applies to Kanban, all Planner layouts, the Timeline and cards on boards. Before, a done card came back to full strength only below the pointer.
 - **F0.24-19** Search has the layout of the preview in the interface review.
   - The word that you search has a yellow mark in the name of each result, and in the text around it.
   - A result has its icon at the left and no line below it, so more results show at the same time.

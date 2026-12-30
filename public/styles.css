@@ -696,15 +696,12 @@ button svg {
   text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, currentColor 65%, transparent);
 }
-/* Done cards fade on every card tile, which greys their titles, struck through as in List rows
-   (F0.22-57); pointing at or focusing one brings it back. The fade alone keeps a title at 4.5:1 in
-   both themes, and has no weight, so a view's own fades win. */
-/* Full strength under the pointer, or with focus in it unless the last input was a pointer: a card
-   marked done from its menu with the mouse fades at once, though the menu keeps focus, while focus
-   moved by the keyboard or a screen reader brings it back (F0.22-76, app.js sets data-input). */
-:where(.card-done:not(:hover)) { opacity: .7; }
-:where(:root:not([data-input="pointer"]) .card-done:focus-within) { opacity: 1; }
-.card-done :is(.kanban-card .task-title, .live-card-heading .task-title, .calendar-task > .calendar-card-title, .calendar-card-title > strong, .week-board-title, .agenda-task > span:last-child, .timeline-bar-text) { text-decoration: line-through; }
+/* A done card's title is grey and struck through on every card tile, as in List rows (F0.22-57). The
+   card does not fade (F0.24-20): its fields stay as clear as those of an open card. On the wash of a
+   coloured tile the plain grey has less than 4.5:1 in some themes. */
+.card-done { --done-ink: var(--muted); }
+.card-done[data-task-color] { --done-ink: var(--ink-soft); }
+.card-done :is(.kanban-card .task-title, .live-card-heading .task-title, .calendar-task > .calendar-card-title, .calendar-card-title > strong, .week-board-title, .agenda-task > span:last-child, .timeline-bar-text) { color: var(--done-ink); text-decoration: line-through; }
 .task-type {
   display: inline-flex;
   align-items: center;
