@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.24.35 — 2026-12-30
 
 ### Fixed
 - **F0.24-35** Each view stays where it is when it draws again. Before, each change in the workspace, such as a save in another tab, moved some views back to their start.
