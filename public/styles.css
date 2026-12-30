@@ -2606,6 +2606,7 @@ input[type="search"]:not(.search input) {
   text-align: left;
   background: none;
   border: 0;
+  border-bottom: 1px solid var(--line);
   color: inherit;
   font-size: 13px;
 }
@@ -2614,7 +2615,7 @@ input[type="search"]:not(.search input) {
 }
 .capacity-task > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .capacity-task > small { flex: 0 1 auto; max-width: 40%; min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: end; }
-.capacity-task .task-color-badge { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.capacity-view .capacity-task .task-color-badge { max-width: 100%; padding: 0; border: 0; background: none; color: var(--muted); white-space: normal; overflow-wrap: anywhere; }
 .capacity-backlog {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -2622,6 +2623,9 @@ input[type="search"]:not(.search input) {
   margin-top: 24px;
 }
 .capacity-backlog h3 {
+  margin: 0;
+  padding-block: 8px;
+  border-bottom: 2px solid var(--rule);
   font-size: var(--type-section);
 }
 .task-history-panel [data-history-error]:empty {

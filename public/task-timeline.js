@@ -194,6 +194,7 @@ export function timelineInteractions(ctx, onOption) {
         ruler.clientWidth,
         range?.end,
       );
+      const today = localDate();
       const band = (className, items) => {
         const row = document.createElement("div");
         row.className = className;
@@ -210,6 +211,7 @@ export function timelineInteractions(ctx, onOption) {
           span.setAttribute("aria-label", item.title);
           if (item.date) span.dataset.date = item.date;
           if (item.weekend) span.classList.add("weekend");
+          if (item.date === today && root.dataset.scale === "day") span.classList.add("today");
           row.append(span);
         }
         return row;
@@ -218,8 +220,7 @@ export function timelineInteractions(ctx, onOption) {
         band("timeline-months", months),
         band("timeline-ticks", ticks),
       );
-      const today = localDate(),
-        axis = timelineAxis(+root.dataset.min, unit, showWeekends);
+      const axis = timelineAxis(+root.dataset.min, unit, showWeekends);
       const left =
         axis.x(today) + (!showWeekends && isWeekend(today) ? 0 : unit / 2);
       if (left >= 0 && left < ruler.clientWidth) {

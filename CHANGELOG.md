@@ -5,6 +5,11 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Changed
+- **F0.24-23** Agenda, Capacity, Table and Timeline have the look of the other views.
+  - A day in Agenda and a list in Capacity are headings with a line. The cards below them have no white box.
+  - In Capacity, the name of a person is plain text.
+  - The header row of the Table and the Timeline is flat, with a line below it.
+  - In the Timeline, the number of today has the yellow mark of the Calendar.
 - **F0.24-22** The app moves in one way, with short and calm motion.
   - A card grows from the row or the entry that you press, and goes back to it when you close it.
   - A menu grows from its button. Menus, cards and panels leave faster than they come.

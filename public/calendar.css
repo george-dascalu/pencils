@@ -109,9 +109,10 @@
 .calendar-drag-hint { justify-self: start; max-width: calc(100vw - 16px); padding: 2px 8px; border: 1px solid var(--line); border-radius: var(--field-radius, 6px); background: var(--surface); color: var(--muted); font-size: var(--type-small); }
 /* Even a short or narrow event needs room for its title and live hours while it moves. */
 .calendar-drag-preview .calendar-timed-card { min-height: calc(var(--control-height) * 2); min-width: min(200px, calc(100vw - 16px)); }
+/* A day is a heading with a line, as a group in List is, and its cards lie on the page (F0.24-23). */
 .calendar-agenda { display: grid; gap: 16px; }
 .agenda-day { min-width: 0; }
-.agenda-day h3 { margin: 0; padding: 8px 10px; font-size: 13px; color: var(--muted); }
+.agenda-day h3 { margin: 0; padding: 8px; border-bottom: 2px solid var(--rule); font-size: var(--type-body); }
 .agenda-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

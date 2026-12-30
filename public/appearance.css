@@ -59,7 +59,6 @@ body {
   align-items: center;
   gap: 12px;
   padding: 12px;
-  background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
 .agenda-row button {

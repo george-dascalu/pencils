@@ -317,6 +317,7 @@ export const TIERS = [
     "e2e/documents/table-structure.spec.mjs", // rename/hide/drag rows and columns
     "e2e/home/home-panels.spec.mjs", // see Home panels
     "e2e/home/home-plain.spec.mjs", // read the date, the panels and the card rows on Home
+    "e2e/ui/views-plain.spec.mjs", // read the headings of Agenda, Capacity, Table and Timeline
     "e2e/home/home-cards.spec.mjs", // Home card lists and counts
     "e2e/home/home-overview.spec.mjs", // Home loads every project's cards once
     "e2e/home/home-toolbar.spec.mjs", // edit Home layout
