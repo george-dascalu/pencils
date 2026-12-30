@@ -2,6 +2,8 @@ import { priorityOptions, priorityLabel, defaultPriority } from "./task-priority
 import { randomUUID } from "./uuid.js";
 import { projectPeople } from "./teams.js";
 import { statusLabel } from "./workflow-model.js";
+import { formatDateTime } from "./format-date.js";
+import { settingMenu, settingRow, settingSwitch } from "./setting-rows.js";
 // A rule as a sentence.
 export function ruleSentence(rule, config) {
   const status = (id) => statusLabel(config, id);
@@ -21,6 +23,7 @@ export function projectAutomations(ctx) {
     api,
     route,
     esc,
+    icon,
     showDialog: modal,
     dialogHead,
     toast,
@@ -33,8 +36,12 @@ export function projectAutomations(ctx) {
       : modal(html, kind);
   let rules = [],
     project;
-  const button = (action, title, id = "") =>
-    `<button type="button" class="button small" data-automation="${action}" data-id="${esc(id)}">${title}</button>`;
+  const row = (rule) => {
+    const name = esc(rule.name), at = (action) => `data-automation="${action}" data-id="${esc(rule.id)}"`;
+    return settingRow(name, (field) => settingSwitch(`${field} ${at("toggle")} ${rule.enabled ? "checked" : ""}`)
+      + settingMenu(`rule-${esc(rule.id)}`, name, icon, [[at("edit"), "pencil", "Edit rule"], [at("preview"), "preview", "Preview run"], [at("remove"), "trash", "Remove"]]),
+    { hint: esc(ruleSentence(rule, state.config)), id: `rule-${esc(rule.id)}` });
+  };
   async function open(detail = "", valid = () => true) {
     project = state.project.id;
     const data = await api(route("automations"));
@@ -47,7 +54,7 @@ export function projectAutomations(ctx) {
       return;
     }
     showDialog(
-      `<dialog class="dialog wide-dialog">${dialogHead("Project automation")}<div class="dialog-body"><p>Rules run once per trigger. Actions do not trigger more rules. Source-owned fields are skipped. Due-date rules use the server's UTC date and run each minute; matching cards are changed only when the requested value differs.</p>${rules.map((r) => `<article class="source-card"><h3>${esc(r.name)}</h3><p>${esc(ruleSentence(r, state.config))} ${r.enabled ? "On" : "Off"}.</p><div class="source-actions">${button("edit", "Edit rule", r.id)}${button("preview", "Preview run", r.id)}${button("toggle", r.enabled ? "Disable" : "Enable", r.id)}${button("remove", "Remove", r.id)}</div></article>`).join("") || "<p>No automation rules.</p>"}${button("add", "Add rule")}<details><summary>Run history (${data.logs.length})</summary>${data.logs.map((l) => `<p>${esc(l.name)} · ${esc(l.at)} · ${l.changed} changes · ${l.errors.length} errors</p>${l.errors.map((e) => `<p>${esc(e.task)}: ${esc(e.error)}</p>`).join("")}`).join("")}</details></div></dialog>`,
+      `<dialog class="dialog wide-dialog">${dialogHead("Project automation")}<div class="dialog-body"><div class="setting-group">${rules.map(row).join("") || '<p class="setting-note">This project has no rules.</p>'}</div><button type="button" class="button setting-add" data-automation="add">${icon("plus")}Add a rule</button><p class="setting-note">A rule for due dates runs each minute and uses the UTC date of the server. A rule does not change a field that a data source owns.</p>${data.logs.length ? `<details class="settings-log"><summary>Run history (${data.logs.length})</summary>${data.logs.map((l) => `<p>${esc(l.name)} · ${esc(formatDateTime(l.at))} · ${l.changed} ${l.changed === 1 ? "change" : "changes"} · ${l.errors.length} ${l.errors.length === 1 ? "error" : "errors"}</p>${l.errors.map((e) => `<p>${esc(e.task)}: ${esc(e.error)}</p>`).join("")}`).join("")}</details>` : ""}</div></dialog>`,
       "automations",
     );
   }
@@ -131,7 +138,7 @@ export function projectAutomations(ctx) {
   document.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-automation]");
     if (!b) return;
-    const controls = [...(b.closest(".source-card")?.querySelectorAll("[data-automation]") || [b])];
+    const controls = [...(b.closest(".setting-row")?.querySelectorAll("[data-automation]") || [b])];
     e.preventDefault();
     try {
       if (b.dataset.automation === "open")
@@ -156,7 +163,9 @@ export function projectAutomations(ctx) {
                   ),
           },
         });
-        return await open();
+        await open();
+        document.querySelector(b.dataset.automation === "toggle" ? `[data-automation="toggle"][data-id="${CSS.escape(r.id)}"]` : '[data-automation="add"]')?.focus({ preventScroll: true });
+        return;
       }
       if (b.dataset.automation === "preview") {
         const data = await api(`/projects/${project}/automations/${r.id}`, {

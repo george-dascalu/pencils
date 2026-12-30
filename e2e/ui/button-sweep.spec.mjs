@@ -130,10 +130,10 @@ test("focus stays on a control after Days, closing New project and Restrict stat
 });
 
 onDevices(["phone"], () => {
-  test("on touch, Add person and Add team leave the keyboard down", async ({ page }) => {
+  test("on touch, Add a person and Add a team leave the keyboard down", async ({ page }) => {
     await page.goto(url("list"));
     await openSettingsPage(page, "organisation");
-    for (const name of ["Add person", "Add team"]) {
+    for (const name of ["Add a person", "Add a team"]) {
       await page.getByRole("button", { name, exact: true }).tap();
       await expect(page.getByRole("button", { name, exact: true }), "focus stays on the button").toBeFocused();
       expect(await typing(page)).toBe(null);

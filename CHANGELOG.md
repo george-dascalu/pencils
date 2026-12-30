@@ -10,6 +10,12 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - Search (Ctrl/⌘ K) shows the settings too.
 
 ### Changed
+- **F0.24-20** The lists in Settings have one shape: a name, what it is now, its main control, and a **⋯** menu for its other actions.
+  - **Automation**: each rule has a switch. **Edit rule**, **Preview run** and **Remove** are in its menu. Before, each rule had four buttons.
+  - **Connections**: each data source has **Sync now**, and its other actions are in its menu.
+  - **Details & people**: each person and each team is one row, which opens on its fields. The row of a person shows the short name, the hours and the teams.
+  - **Tags**: a list of 8 tags or more has a filter.
+  - **Audit log**: a heading for each day, and the time comes first.
 - **F0.24-19** **Statuses** and **Card types** are tables: one row for each status or type.
   - The row of a status has its name, a box for completed, the default, and in words where a card can move to. Its **⋯** menu has **Move up**, **Move down** and **Remove**. When cards use the status, the menu says how many.
   - The row of a type has its icon, its two colours and what it can be under. Before, the types were in one list and their colours in another.

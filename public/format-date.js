@@ -19,7 +19,15 @@ export function formatMonth(value) {
 export function formatDateTime(value) {
   const date = new Date(value);
   if (!value || Number.isNaN(date.getTime())) return "Date unavailable";
-  return `${date.toLocaleDateString(undefined, dayOptions(date))}, ${date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}`;
+  return `${date.toLocaleDateString(undefined, dayOptions(date))}, ${formatTime(date)}`;
+}
+export const formatTime = (value) => new Date(value).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+
+// The heading above what happened on one day: Today, Yesterday, then the date.
+export function formatDayTitle(value, now = new Date()) {
+  const day = (date, back = 0) => new Date(date.getFullYear(), date.getMonth(), date.getDate() - back).toLocaleDateString("en-CA");
+  const at = day(new Date(value));
+  return at === day(now) ? "Today" : at === day(now, 1) ? "Yesterday" : formatDay(at);
 }
 
 // A card's date in a row, tile or chip: "10 Jan", or "Mar '28" for a date more than 2 months before

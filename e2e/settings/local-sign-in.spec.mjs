@@ -77,7 +77,7 @@ test.describe("phone width", () => {
     await page.locator('#source-config [name="cloudId"]').fill("fixture-site");
     await page.locator('#source-config [name="jql"]').fill("project = DEMO ORDER BY key ASC");
     await page.locator('#source-config [type="submit"]').click();
-    await page.locator('[data-source-action="authorize"]').waitFor();
+    await page.locator('[data-source-action="authorize"]').waitFor({ state: "attached" });
     expect((await app.store.snapshot(app.project.id)).project.source_owner).toBe("George");
     await expect(page.locator("#login-form")).toHaveCount(0);
   });

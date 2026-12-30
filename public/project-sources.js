@@ -1,4 +1,6 @@
 import { sourceFields, sourceLabel, sourceReadOnly } from "./source-model.js";
+import { formatDateTime } from "./format-date.js";
+import { settingMenu, settingRow } from "./setting-rows.js";
 const providers = { obsidian: "Obsidian folder", jira: "Jira Cloud", excel: "SharePoint Excel" };
 export function projectSources(ctx) {
   const {
@@ -38,9 +40,17 @@ export function projectSources(ctx) {
       return;
     }
     showDialog(
-      `<dialog class="dialog wide-dialog">${dialogHead("Project data sources")}<div class="dialog-body"><p>Combine local cards with Obsidian, Jira Cloud and a SharePoint Excel table. Source projects are private to their owner and workspace administrators. Cached records remain private in the app when disconnected. Imported data is also stored in vault files and backups; anyone with filesystem access can read it.</p><p class="field-hint">${setup.authenticated ? "Cloud credentials stay encrypted on the server. Automatic reads run every five minutes when enabled." : "Use local automatic sign-in, or sign in as an administrator in required mode, before connecting sources."}</p>${sources.map((s) => `<section class="source-card"><h3>${esc(s.name)} <small>${esc(providers[s.provider] || s.provider)}</small></h3><p>${esc(s.status)} · ${s.record_count} ${s.record_count === 1 ? "record" : "records"}${s.last_success ? ` · Last success ${esc(new Date(s.last_success).toLocaleString())}` : ""}</p>${s.last_error ? `<p class="form-error">${esc(s.last_error)}</p>` : ""}<div class="source-actions">${action("edit", "Configure", s.id)}${s.provider !== "obsidian" ? action("authorize", s.connected ? "Reconnect" : "Connect", s.id) : ""}${s.provider === "jira" && s.connected ? action("resources", "Show Jira sites", s.id) : ""}${action("preview", "Preview mapping", s.id)}${action("sync", "Sync now", s.id)}${action("toggle", s.enabled ? "Pause" : "Enable polling", s.id)}${action("disconnect", "Disconnect", s.id)}</div>${s.conflicts.length ? `<details><summary>${s.conflicts.length} conflicts</summary>${s.conflicts.map((c) => `<article><h4>${esc(c.key)}</h4>${c.fields.map((f) => `<p>${esc(f.field)} — Local: ${esc(f.local)} · Source: ${esc(f.remote)}</p>`).join("")}${action("local", "Keep local", `${s.id}|${c.task}`)}${action("remote", "Use source", `${s.id}|${c.task}`)}</article>`).join("")}</details>` : ""}${s.jobs.length ? `<details><summary>Publish log</summary>${s.jobs.map((j) => `<p>${esc(j.action)} · ${esc(j.state)} · ${esc(j.created)} ${esc(j.error || "")}</p>`).join("")}</details>` : ""}</section>`).join("") || "<p>No external sources yet. Existing project cards remain local Markdown files.</p>"}<div class="source-actions">${action("new", "<svg class='icon' viewBox='0 0 24 24' aria-hidden='true'><path d='M12 5v14M5 12h14'/></svg>Add source")}${action("diagnostics", "Export sync diagnostics")}</div></div></dialog>`,
+      `<dialog class="dialog wide-dialog">${dialogHead("Project data sources")}<div class="dialog-body"><p class="setting-note">Cards from an Obsidian folder, Jira Cloud or a SharePoint Excel table. A project with a source is private to its owner and the administrators. The app keeps copies of the records in the vault and in its backups, and a person with access to those files can read them. ${setup.authenticated ? "The server keeps the cloud passwords encrypted." : "To connect a source, use the automatic local sign-in or sign in as an administrator."}</p>${sources.map(row).join("") || '<p class="setting-note">This project has no data sources.</p>'}<div class="source-actions setting-add"><button type="button" class="button" data-source-action="new">${icon("plus")}Add a source</button><button type="button" class="button" data-source-action="diagnostics">Export sync diagnostics</button></div></div></dialog>`,
       "sources",
     );
+  }
+  // A source: its name and state, Sync now, and the rest in its menu. Its conflicts and its log are below it.
+  function row(s) {
+    const name = esc(s.name), at = (key) => `data-source-action="${key}" data-source-id="${esc(s.id)}"`;
+    const cloud = s.provider !== "obsidian";
+    const about = [providers[s.provider] || s.provider, s.status, `${s.record_count} ${s.record_count === 1 ? "record" : "records"}`, s.last_success && `last sync ${formatDateTime(s.last_success)}`].filter(Boolean).join(" · ");
+    const items = [[at("edit"), "settings", "Configure"], cloud && [at("authorize"), "link", s.connected ? "Reconnect" : "Connect"], s.provider === "jira" && s.connected && [at("resources"), "list", "Show Jira sites"], [at("preview"), "preview", "Preview mapping"], [at("toggle"), s.enabled ? "pause" : "play", s.enabled ? "Pause" : "Enable polling"], [at("disconnect"), "close", "Disconnect"]].filter(Boolean);
+    return `<div class="settings-source">${settingRow(name, `<button type="button" class="button" ${at("sync")} aria-label="Sync ${name} now">${icon("refresh")}Sync now</button>${settingMenu(`source-${esc(s.id)}`, name, icon, items)}`, { hint: esc(about) })}${s.last_error ? `<p class="form-error">${esc(s.last_error)}</p>` : ""}${s.conflicts.length ? `<details class="settings-log"><summary>${s.conflicts.length} ${s.conflicts.length === 1 ? "conflict" : "conflicts"}</summary>${s.conflicts.map((c) => `<article><h4>${esc(c.key)}</h4>${c.fields.map((f) => `<p>${esc(f.field)} — Local: ${esc(f.local)} · Source: ${esc(f.remote)}</p>`).join("")}${action("local", "Keep local", `${s.id}|${c.task}`)}${action("remote", "Use source", `${s.id}|${c.task}`)}</article>`).join("")}</details>` : ""}${s.jobs.length ? `<details class="settings-log"><summary>Publish log</summary>${s.jobs.map((j) => `<p>${esc(j.action)} · ${esc(j.state)} · ${esc(j.created)} ${esc(j.error || "")}</p>`).join("")}</details>` : ""}</div>`;
   }
   function configure(id) {
     const s = sources.find((s) => s.id === id) || {
@@ -315,6 +325,9 @@ export function projectSources(ctx) {
       }
       await refresh(false);
       await open();
+      // The list is new: the focus goes back to the same row.
+      const same = `[data-source-id="${CSS.escape(id)}"]`;
+      document.querySelector(a === "sync" ? `[data-source-action="sync"]${same}` : `.board-menu:has(${same}) > summary`)?.focus({ preventScroll: true });
     } catch (error) {
       toast(error.message, true);
     } finally {

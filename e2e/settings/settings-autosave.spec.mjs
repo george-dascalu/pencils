@@ -101,7 +101,7 @@ test("the organisation saves as it changes, with no Save button", async ({ page 
 
 test("focus stays on the next field when a save redraws the page", async ({ page }) => {
   await page.goto(url("organisation"));
-  await page.getByRole("button", { name: "Add person", exact: true }).click();
+  await page.getByRole("button", { name: "Add a person", exact: true }).click();
   await page.getByLabel("Person name", { exact: true }).fill("Alice");
   await page.keyboard.press("Tab");
   const next = await page.evaluate(() => document.activeElement.dataset.personField);
@@ -233,9 +233,9 @@ test("adding a card type saves once", async ({ page }) => {
 test("a new person or team waits for its name before the first save", async ({ page }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/settings/organisation`);
   await page.locator("[data-add-person]").click();
-  await expect(page.locator(".person-row").last().locator('[data-person-field="name"]')).toHaveValue("");
+  await expect(page.locator("[data-person]").last().locator('[data-person-field="name"]')).toHaveValue("");
   await expect(status(page)).toHaveText("");
-  await page.locator(".person-row").last().locator('[data-person-field="name"]').fill("Ines");
+  await page.locator("[data-person]").last().locator('[data-person-field="name"]').fill("Ines");
   await page.keyboard.press("Tab");
   await expect(status(page)).toHaveText("Saved");
   await page.locator("[data-add-team]").click();

@@ -585,6 +585,7 @@ export const TIERS = [
     "e2e/settings/settings-layout.spec.mjs", // settings controls alignment
     "e2e/settings/settings-groups.spec.mjs", // the four groups of settings sections
     "e2e/settings/structure-editor.spec.mjs", // the tables of statuses and card types
+    "e2e/settings/settings-lists.spec.mjs", // the rows of tags, rules, sources, people and changes
     "e2e/settings/settings-find.spec.mjs", // Find a setting, on the page and in Search
     "e2e/settings/settings-phone.spec.mjs", // the list of sections first on a phone
     "e2e/settings/settings-scroll.spec.mjs", // scroll Settings rail and page

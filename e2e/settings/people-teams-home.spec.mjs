@@ -23,7 +23,7 @@ for (const kind of ["teams", "people"])
   test(`an old ${kind} link opens Settings → Details & people`, async ({ page }) => {
     await page.goto(`${app.base}/#organisation/${app.project.organisation}/${kind}`);
     await expect(page.locator("#settings-page-title")).toHaveText("Details & people");
-    await expect(page.getByRole("button", { name: "Add person", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add a person", exact: true })).toBeVisible();
     await expect(page).toHaveURL(/#organisation\/[^/]+\/settings\/organisation$/);
   });
 
@@ -39,6 +39,7 @@ test("an unsaved People edit is offered in the organisation's other projects and
   const name = page.locator('[data-person="george"] [data-person-field=name]');
   const stored = async () => (await app.store.getOrganisation(app.organisation.id)).people[0].name;
   await page.goto(`${app.base}/#project/${app.first.id}/settings/organisation`);
+  await page.locator('[data-person="george"] > summary').click();
   await name.fill("George draft");
   await expect.poll(() => page.evaluate(() => Object.keys(localStorage).some((key) => key.includes(":organisation-form:"))), "the draft is kept").toBe(true);
   await page.reload();

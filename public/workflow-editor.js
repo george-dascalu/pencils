@@ -6,7 +6,7 @@ import { typeIcon, typeIconName } from "./task-types.js";
 import { typeName, typeIconHTML, typeColorHTML, chooseTypeIcon, chooseTypeColor, forgetTypeLook } from "./type-look-settings.js";
 import { hierarchyRules } from "./hierarchy-model.js";
 import { initialStatus, statusLabel, statusColor } from "./workflow-model.js";
-import { settingGroup, settingRow, settingSwitch } from "./setting-rows.js";
+import { settingGroup, settingMenu, settingRow, settingSwitch } from "./setting-rows.js";
 import { settingsPages } from "./settings-sections.js";
 import { focusOnOpen } from "./open-focus.js";
 import { keepScrollAround } from "./keep-scroll.js";
@@ -52,12 +52,12 @@ export function workflowEditor(form, config, tasks, { esc, icon, colorPicker }, 
   function statusRow(id, i) {
     const name = esc(label(id)), cards = count("status", id), last = model.statuses.length === 1;
     const why = cards ? ` · ${cards} card${cards === 1 ? " uses" : "s use"} it` : last ? " · keep one status" : "";
-    const item = (action, glyph, text, off) => `<button type="button" data-status-${action} ${off ? "disabled" : ""}>${icon(glyph)}${text}</button>`;
+    const menu = settingMenu(`status-${esc(id)}`, name, icon, [["data-status-up", "up", "Move up", i === 0], ["data-status-down", "down", "Move down", i === model.statuses.length - 1], ["data-status-remove", "trash", `Remove${why}`, cards || last]]);
     return `<tr data-workflow-status="${esc(id)}"><th scope="row"><span class="structure-name"><span class="structure-icon" style="color:${statusColor(model, id)}">${icon(model.done.includes(id) ? "check" : "status")}</span><input data-status-name value="${name}" aria-label="Status name: ${name}" maxlength="100" required></span></th>
       <td><label><input type="checkbox" data-status-completed aria-label="${name} completes a card" ${model.done.includes(id) ? "checked" : ""}></label></td>
       <td><label><input type="radio" name="workflow-initial" value="${esc(id)}" data-status-initial aria-label="${name} is for new cards" ${model.initial_status === id ? "checked" : ""}></label></td>
       <td class="words" data-status-moves="${esc(id)}">${esc(movesText(model, id))}</td>
-      <td class="actions"><details class="board-menu" data-board-menu="status-${esc(id)}"><summary class="icon-button" aria-label="More for ${name}" title="More">${icon("more")}</summary><div class="board-menu-panel">${item("up", "up", "Move up", i === 0)}${item("down", "down", "Move down", i === model.statuses.length - 1)}${item("remove", "trash", `Remove${why}`, cards || last)}</div></details></td></tr>`;
+      <td class="actions">${menu}</td></tr>`;
   }
   function statusesHTML() {
     const rows = model.statuses.map((id) => [id, `<span data-status-label="${esc(id)}">${esc(label(id))}</span>`]);

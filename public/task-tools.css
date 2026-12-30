@@ -1137,7 +1137,6 @@ html.task-page-open,
 
 .recurrence-explanation { overflow-wrap: anywhere; }
 
-.source-card {border:1px solid var(--border);padding:16px;border-radius:12px;margin-block:12px;}
 .source-actions {display:flex;gap:8px;flex-wrap:wrap;}
 .source-capability {display:inline-flex;gap:6px;margin:8px;}
 .source-task {border:1px solid var(--border);padding:12px;margin-bottom:16px;border-radius:8px;font-size:.85rem;}

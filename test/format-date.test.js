@@ -4,7 +4,7 @@
 // and month one time, so a date with no year names one day.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatShortDay } from "../public/format-date.js";
+import { formatShortDay, formatDayTitle, formatDay } from "../public/format-date.js";
 
 const today = new Date("2026-12-29T12:00:00");
 const dayMonth = (value) => new Date(`${value}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
@@ -37,4 +37,12 @@ test("no date gives no text, and a value that is no date stays as it is", () => 
   assert.equal(formatShortDay("", today), "");
   assert.equal(formatShortDay(null, today), "");
   assert.equal(formatShortDay("soon", today), "soon");
+});
+
+test("the heading of a day says Today and Yesterday, then the date", () => {
+  const now = new Date("2026-12-30T00:20:00");
+  assert.equal(formatDayTitle("2026-12-30T00:01:00", now), "Today");
+  assert.equal(formatDayTitle("2026-12-29T23:59:00", now), "Yesterday");
+  assert.equal(formatDayTitle("2026-12-28T12:00:00", now), formatDay("2026-12-28"));
+  assert.equal(formatDayTitle("2026-12-31T12:00:00", now), formatDay("2026-12-31"), "a clock that is ahead");
 });

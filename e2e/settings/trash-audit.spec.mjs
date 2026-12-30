@@ -63,7 +63,7 @@ test("the audit log lists who changed what, filtered by kind and search", async 
   const rows = page.locator(".settings-record-list li");
   await expect(rows.nth(0)).toContainText("George created document Minutes");
   await expect(rows.nth(1)).toContainText("George edited card Audit me");
-  await expect(rows.nth(1).locator("p")).toContainText("status");
+  await expect(rows.nth(1).locator("small")).toContainText("status");
   await expect(rows.nth(2)).toContainText("George created card Audit me");
   await page.locator("[data-audit-kind]").selectOption("document");
   await expect(rows).toHaveText([/Minutes/, /Old rota/]);

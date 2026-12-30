@@ -2,18 +2,21 @@
 // deleting one changes every card that has it, after a confirmation that says how many.
 import { projectTags, listableTag, autoTagColor } from "./project-tags.js";
 import { confirmAction } from "./confirm-popover.js";
+import { settingGroup } from "./setting-rows.js";
 
 const cards = (n) => `${n} card${n === 1 ? "" : "s"}`;
 const tagged = (state, name) => state.tasks.filter((t) => t.tags?.includes(name)).length;
 const clean = (value) => value.replaceAll(",", " ").trim();
 
 function row({ state, esc, icon, colorPicker }, t) {
-  return `<li class="project-tag" data-tag="${esc(t.name)}"${t.color ? " data-own-color" : ""}>${colorPicker({ label: `${t.name} colour`, value: t.color || autoTagColor(t.name), name: "tag-color" })}<input class="project-tag-name" data-tag-name data-settings-staging value="${esc(t.name)}" aria-label="Tag name: ${esc(t.name)}" maxlength="80" required><span class="project-tag-count">${cards(tagged(state, t.name))}</span><button type="button" class="icon-button danger" data-tag-delete aria-label="Delete tag ${esc(t.name)}" title="Delete tag">${icon("trash")}</button></li>`;
+  return `<li class="project-tag" data-tag="${esc(t.name)}"${t.color ? " data-own-color" : ""}>${colorPicker({ label: `${t.name} colour`, value: t.color || autoTagColor(t.name), name: "tag-color" })}<input class="project-tag-name" data-tag-name data-settings-staging value="${esc(t.name)}" aria-label="Tag name: ${esc(t.name)}" maxlength="80" required><span class="project-tag-count">${cards(tagged(state, t.name))}</span><button type="button" class="icon-button" data-tag-delete aria-label="Delete tag ${esc(t.name)}" title="Delete tag">${icon("trash")}</button></li>`;
 }
 
 export function tagsSettingsHTML(ctx) {
   const tags = projectTags(ctx.state.config, ctx.state.tasks);
-  return `<fieldset class="project-tags-settings"><legend>Tags</legend><p class="field-hint">Cards in this project choose from these tags, and a tag created on a card joins them. Renaming or deleting a tag changes every card that has it.</p><input type="hidden" name="tags"><ul class="project-tag-list">${tags.map((t) => row(ctx, t)).join("")}</ul><div class="project-tag-new"><input data-tag-new data-settings-staging aria-label="New tag name" placeholder="New tag" maxlength="80"><button type="button" class="button small" data-tag-add>Add tag</button></div></fieldset>`;
+  // A short list needs no filter.
+  const filter = tags.length < 8 ? "" : `<input type="search" class="settings-filter" data-tag-filter data-settings-staging aria-label="Filter tags" placeholder="Filter ${tags.length} tags" autocomplete="off">`;
+  return settingGroup("", `<input type="hidden" name="tags">${filter}<ul class="project-tag-list">${tags.map((t) => row(ctx, t)).join("")}</ul><p class="field-hint" data-tags-none hidden>No tag has this text.</p><div class="structure-add"><input data-tag-new data-settings-staging aria-label="New tag name" placeholder="New tag…" maxlength="80"><button type="button" class="button" data-tag-add>${ctx.icon("plus")}Add a tag</button></div>`, { className: "project-tags-settings" });
 }
 
 // The list as the page shows it, for the page's save. A tag written outside the app with a name
@@ -30,12 +33,24 @@ export function tagsSettings(form, ctx, saveState) {
   const { state, api, refresh, renderApp, toast } = ctx;
   const error = form.querySelector(".form-error"), names = () => tagRows(form).map((t) => t.name);
   const fail = (message) => { error.textContent = message; error.classList.remove("hidden"); };
+  function filter() {
+    const field = form.querySelector("[data-tag-filter]"), text = (field?.value || "").trim().toLowerCase(), rows = [...form.querySelectorAll("[data-tag]")];
+    for (const li of rows) li.hidden = !li.dataset.tag.toLowerCase().includes(text);
+    form.querySelector("[data-tags-none]").hidden = !text || rows.some((li) => !li.hidden);
+  }
+  form.querySelector("[data-tag-filter]")?.addEventListener("input", filter);
   function add() {
     const input = form.querySelector("[data-tag-new]"), name = clean(input.value);
     if (!name) return;
     if (names().includes(name)) return fail(`“${name}” is already a tag.`);
     form.querySelector(".project-tag-list").insertAdjacentHTML("beforeend", row(ctx, { name }));
     input.value = "";
+    // The new tag shows, also when the filter would hide it.
+    const field = form.querySelector("[data-tag-filter]");
+    if (field?.value) {
+      field.value = "";
+      filter();
+    }
     form.elements.tags.dispatchEvent(new Event("input", { bubbles: true }));
   }
   async function edit(from, to) {

@@ -350,6 +350,7 @@ export function installFeatures(ctx) {
             form,
             form.dataset.id ? state.organisation : null,
             esc,
+            ctx.icon,
           )
         : kind === "project" && form
           ? projectPeopleControls(form, state, esc)

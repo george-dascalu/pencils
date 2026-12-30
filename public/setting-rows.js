@@ -16,3 +16,7 @@ export function settingRow(name, control, { hint = "", wide = false, className =
 
 // On or off.
 export const settingSwitch = (attributes) => `<input type="checkbox" role="switch" class="setting-switch" ${attributes}>`;
+
+// The other actions of a row, behind its ⋯. An item is [attributes, icon, name, disabled].
+export const settingMenu = (id, name, icon, items) =>
+  `<details class="board-menu" data-board-menu="${id}"><summary class="icon-button" aria-label="More for ${name}" title="More">${icon("more")}</summary><div class="board-menu-panel">${items.map(([attributes, glyph, text, off]) => `<button type="button" ${attributes} ${off ? "disabled" : ""}>${icon(glyph)}${text}</button>`).join("")}</div></details>`;

@@ -21,10 +21,10 @@ test("people and teams are created in the organisation editor, and a project wit
   await page.goto(`${app.base}/#project/${project.id}/list`);
   // Settings → Details & people also edits people and teams.
   await openSettingsPage(page, "organisation");
-  await page.getByRole("button", { name: "Add person", exact: true }).click();
+  await page.getByRole("button", { name: "Add a person", exact: true }).click();
   await page.getByLabel("Person name", { exact: true }).fill("Alice");
   await page.locator("[data-person-field=task_capacity]").fill("0");
-  await page.getByRole("button", { name: "Add team", exact: true }).click();
+  await page.getByRole("button", { name: "Add a team", exact: true }).click();
   await page.getByLabel("Team name", { exact: true }).fill("Design");
   await settingsSaved(page);
   const org = await app.store.getOrganisation(project.organisation);

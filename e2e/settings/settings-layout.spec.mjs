@@ -7,17 +7,18 @@ const app = useApp(async store => {
   return { organisation, project };
 });
 onDevices(["desktop", "ipad", "phone"], () => {
-  test("people fields align and availability expands below them", async ({ page, device }) => {
+  test("a person opens below the row, with aligned fields", async ({ page, device }) => {
     await page.goto(`${app.base}/#project/${app.project.id}/settings/organisation`);
     const person = page.locator('[data-person="george"]');
     await expect(person).toBeVisible();
-    const fields = person.locator(':scope > label input');
-    await expect(fields).toHaveCount(4);
-    const before = await fields.evaluateAll(els => els.map(el => el.getBoundingClientRect().top - el.closest(".person-row").getBoundingClientRect().top));
-    if (device === "desktop") expect(Math.max(...before) - Math.min(...before)).toBeLessThan(1);
+    // The row has the name and its numbers; its fields are below it, one row each.
+    await expect(person.locator(".setting-row").first()).toBeHidden();
     await person.locator("summary").click();
-    expect(await fields.evaluateAll(els => els.map(el => el.getBoundingClientRect().top - el.closest(".person-row").getBoundingClientRect().top))).toEqual(before);
-    expect(await person.locator("details").evaluate(el => getComputedStyle(el).gridColumn)).toBe("1 / -1");
+    const rows = person.locator(".setting-row");
+    await expect(rows).toHaveCount(6);
+    const summary = await person.locator("summary").boundingBox(), first = await rows.first().boundingBox();
+    expect(first.y).toBeGreaterThanOrEqual(summary.y + summary.height);
+    if (device !== "phone") expect(new Set(await rows.locator(".setting-control").evaluateAll(els => els.map(el => Math.round(el.getBoundingClientRect().x)))).size, "controls start on one line").toBe(1);
     const days = person.locator("[data-person-day]");
     await days.first().uncheck();
     await expect.poll(async () => (await app.store.getOrganisation(app.organisation.id)).people[0].working_days).not.toContain(1);

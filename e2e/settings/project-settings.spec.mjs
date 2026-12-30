@@ -9,7 +9,7 @@ import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "../fixtures.mjs";
 import { useCustomApp } from "../helpers/custom-server.mjs";
-import { showSettingsSection, openSettingsPage, settingsSaved } from "../helpers/menu-controls.mjs";
+import { clickControl, showSettingsSection, openSettingsPage, settingsSaved } from "../helpers/menu-controls.mjs";
 import { Auth } from "../../server/auth.js";
 import { settingsPages } from "../../public/settings-sections.js";
 
@@ -120,8 +120,8 @@ test("an Obsidian source is set up on its own page, syncs, and its edit page sur
   await page.locator('#source-config [type="submit"]').click();
   await page.locator('[data-source-action="sync"]').click();
   await expect(page.getByText(/Up to date · 1 record$|Up to date · 1 record ·/)).toBeVisible();
-  await expect(page.locator(".source-card h3 small")).toHaveText("Obsidian folder");
-  await page.locator('[data-source-action="edit"]').click();
+  await expect(page.locator(".settings-source")).toContainText("Obsidian folder");
+  await clickControl(page.locator('[data-source-action="edit"]'));
   await page.locator("#source-config").waitFor();
   const editUrl = page.url();
   await page.reload();
@@ -151,24 +151,24 @@ test("automation rules are added, edited, enabled and applied on the page", asyn
   await page.locator('#automation-form [name="name"]').fill("Important tasks");
   await page.locator('#automation-form [name="value"]').selectOption("high");
   await page.locator("#automation-form .dialog-foot button:last-child").click();
-  await page.locator('[data-automation="preview"]').waitFor();
+  await page.getByRole("switch", { name: "Important tasks" }).waitFor();
   await expect(page.locator("dialog")).toHaveCount(0);
-  await page.locator('[data-automation="edit"]').click();
+  await clickControl(page.locator('[data-automation="edit"]'));
   await page.locator('#automation-form [name="name"]').fill("Updated rule");
   await page.locator('#automation-form [name="value"]').selectOption("urgent");
   await page.locator('#automation-form [type="submit"]').click();
-  await expect(page.getByRole("heading", { name: "Updated rule", exact: true })).toBeVisible();
+  const rule = page.getByRole("switch", { name: "Updated rule", exact: true });
+  await expect(rule).toBeVisible();
   await expect(page.locator('[data-automation="edit"]')).toHaveCount(1);
-  // The rule reads as a sentence, and its buttons don't touch.
-  await expect(page.locator(".source-card > p")).toHaveText("When you run it, set Priority to Urgent. Off.");
-  const [edit, preview] = await Promise.all(["edit", "preview"].map((name) => page.locator(`[data-automation="${name}"]`).boundingBox()));
-  expect(preview.x - edit.x - edit.width).toBeGreaterThanOrEqual(8);
-  await page.locator('[data-automation="toggle"]').click();
-  await expect(page.getByRole("button", { name: "Disable", exact: true })).toBeVisible();
-  await page.locator('[data-automation="preview"]').click();
+  // The rule reads as a sentence.
+  await expect(rule).toHaveAccessibleDescription("When you run it, set Priority to Urgent.");
+  await expect(rule).not.toBeChecked();
+  await rule.click();
+  await expect(rule).toBeChecked();
+  await clickControl(page.locator('[data-automation="preview"]'));
   await page.locator("#automation-apply").click();
   await page.locator("dialog").waitFor({ state: "detached" });
-  await page.locator('[data-automation="preview"]').waitFor();
+  await rule.waitFor();
   const tasks = (await snapshot()).tasks.filter((t) => !t.source);
   expect(tasks.length).toBeGreaterThan(0);
   expect(tasks.filter((t) => t.priority !== "urgent")).toEqual([]);
