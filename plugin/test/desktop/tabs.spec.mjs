@@ -1,68 +1,9 @@
 import { test, expect } from "@playwright/test";
-import { execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
-import { launch } from "./launch.mjs";
+import { active, app, inTab, note, noFaults, openPlace, page, panel, phone, rows, scratch, shot, start, tabTitle, useObsidian, vault } from "./obsidian.mjs";
 
-const here = new URL(".", import.meta.url).pathname;
-let scratch, vault, app, page, lines;
-
-test.beforeEach(async ({}, info) => {
-  scratch = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-"));
-  vault = path.join(scratch, "vault");
-  execFileSync("node", [here + "make-vault.mjs", vault]);
-  lines = [];
-  await start();
-  const [agent, api] = await page.evaluate(() => [navigator.userAgent.match(/obsidian\/([\d.]+)/i)?.[1], window.app.plugins.plugins["pencils"].api]);
-  console.log(`=== ${info.title} (Obsidian ${agent}, plugin API ${api})`);
-});
-async function start() {
-  app = await launch(scratch, vault);
-  page = app.page;
-  page.on("console", (message) => lines.push(`${message.type()}: ${message.text()}${message.text().startsWith("Failed to load") ? ` ${message.location().url}` : ""}`));
-  page.on("pageerror", (error) => lines.push(`uncaught: ${error.stack || JSON.stringify([error.name, error.message, String(error)])}`));
-  const trust = page.getByRole("button", { name: /Trust author and enable plugins/i });
-  const loaded = () => page.waitForFunction(() => window.app?.workspace?.layoutReady && window.app.plugins?.plugins?.["pencils"], null, { timeout: 20000 });
-  await Promise.race([trust.waitFor({ state: "visible", timeout: 20000 }).then(() => trust.click()), loaded()]); // the second start does not ask
-  await page.waitForFunction(() => window.app?.workspace?.layoutReady && window.app.plugins?.plugins?.["pencils"]);
-  await page.keyboard.press("Escape");
-  await page.locator(".modal-container").waitFor({ state: "detached" });
-}
-test.afterEach(async () => {
-  await app?.close();
-  await fs.rm(scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); // Obsidian's helpers write for a moment after the exit
-});
-const command = (target, id) => target.evaluate((name) => window.app.commands.executeCommandById(`pencils:${name}`), id);
-const shot = async (target, name) => { await fs.mkdir(here + "../../dist", { recursive: true }); await target.screenshot({ path: `${here}../../dist/${name}.png` }); };
-
-
-async function again(kind) {
-  await page.waitForFunction((name) => document.body?.classList.contains(name) && window.app?.workspace?.layoutReady && window.app.plugins?.plugins?.["pencils"], kind, { timeout: 20000 });
-}
-async function phone(kind = "is-phone", width = 390, height = 844) {
-  await page.setViewportSize({ width, height }); // first: the app is a phone only on a narrow screen
-  await page.evaluate(() => window.app.emulateMobile(true)).catch(() => {}); // the app loads again
-  await again(kind);
-}
-
-// "Obsidian navigates" (the owner's choice, 30 December 2026): the projects are a panel in Obsidian's sidebar, each
-// view and board is its own tab without the bars of Pencils, and a card opens as its note.
-const active = ".workspace-leaf.mod-active", panel = () => page.locator('.workspace-leaf-content[data-type="pencils-projects"]');
-const inTab = () => page.frameLocator(`${active} iframe[data-page]`), rows = () => inTab().locator(".task-row[data-task-order-row]");
-const tabTitle = () => page.locator(`.workspace-tab-header.is-active.mod-active .workspace-tab-header-inner-title`);
-async function openPlace(name) {
-  page.setDefaultTimeout(6000);
-  await command(page, "projects");
-  await panel().getByText(name, { exact: true }).click();
-}
-const note = async (title) => { // the file of a card, found without Obsidian
-  const folder = path.join(vault, "Pencils", "Projects");
-  for (const name of await fs.readdir(folder, { recursive: true })) if (/tasks\/.*\.md$/.test(name) && (await fs.readFile(path.join(folder, name), "utf8")).includes(`title: ${title}\n`)) return path.join(folder, name);
-  throw new Error(`No note has the title ${title}.`);
-};
-// A request from the frame to Obsidian's own address is a fault too: Obsidian shows an error window if the tab closes meanwhile.
-const noFaults = () => expect.soft(lines.filter((line) => /^uncaught|no answer|FAILED|ERR_BLOCKED_BY_CLIENT/.test(line))).toEqual([]);
+useObsidian();
 
 test("each view and board opens in its own tab, without the bars of Pencils", async () => {
   await openPlace("List");

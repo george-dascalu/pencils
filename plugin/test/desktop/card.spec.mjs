@@ -1,17 +1,13 @@
 import { test, expect } from "@playwright/test";
-import { execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
-import { launch } from "./launch.mjs";
 import { Store } from "../../../server/store.js";
-const here = new URL(".", import.meta.url).pathname;
-let scratch, vault, app, page, lines, made;
+import { active, app, inTab, lines, note, openPlace, page, shot, start, useObsidian, vault } from "./obsidian.mjs";
+
+let made;
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==", "base64");
 const files = async () => Object.fromEntries(await Promise.all((await fs.readdir(path.join(vault, "Pencils"), { recursive: true, withFileTypes: true })).filter((one) => one.isFile()).map((one) => path.join(one.parentPath, one.name)).sort().map(async (file) => [path.relative(vault, file), `${(await fs.stat(file)).mtimeMs}`])));
-test.beforeEach(async () => {
-  scratch = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-phase1-")); vault = path.join(scratch, "vault"); lines = [];
-  execFileSync("node", [here + "make-vault.mjs", vault]);
+useObsidian(async (vault) => {
   const store = new Store(path.join(vault, "Pencils")), project = (await store.list()).projects[0], { tasks, boards } = await store.snapshot(project.id);
   const parent = tasks[0], board = boards[0];
   await store.mutate(async () => {
@@ -21,21 +17,7 @@ test.beforeEach(async () => {
     made = { parent, child, board, file };
   });
   store.close();
-  await start();
 });
-async function start() {
-  app = await launch(scratch, vault); page = app.page;
-  page.on("console", (message) => lines.push(`${message.type()}: ${message.text()}`)); page.on("pageerror", (error) => lines.push(`uncaught: ${error.stack || error}`));
-  const trust = page.getByRole("button", { name: /Trust author and enable plugins/i });
-  const loaded = () => page.waitForFunction(() => window.app?.workspace?.layoutReady && window.app.plugins?.plugins?.["pencils"], null, { timeout: 20000 });
-  await Promise.race([trust.waitFor({ state: "visible", timeout: 20000 }).then(() => trust.click()), loaded()]);
-  await loaded(); await page.keyboard.press("Escape"); await page.locator(".modal-container").waitFor({ state: "detached" });
-}
-test.afterEach(async ({}, info) => { if (info.status !== info.expectedStatus) { console.log(lines.filter((l) => !/^(log|debug|info): \[?(Loaded|Obsidian)/.test(l)).slice(-15).join("\n")); console.log((await page.frames().at(-1).evaluate(() => document.body.innerText).catch(String)).slice(0, 600)); }
-  await app?.close(); await fs.rm(scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); });
-const panel = () => page.locator('.workspace-leaf-content[data-type="pencils-projects"]'), active = ".workspace-leaf.mod-active";
-const openPlace = async (name) => { await page.evaluate(() => window.app.commands.executeCommandById("pencils:projects")); await panel().getByText(name, { exact: true }).click(); };
-const inTab = () => page.frameLocator(`${active} iframe[data-page]`);
 
 test("a picture on a board shows in the closed frame", async () => {
   await openPlace(made.board.title);
@@ -54,13 +36,13 @@ test("a card note has its fields above the text and its subtasks below it, and n
   await expect(head).toContainText(made.parent.key);
   await expect(foot).toContainText("Subtasks 0 of");
   await expect(note.locator(".cm-sizer > .metadata-container")).toBeHidden();
-  await page.screenshot({ path: `${here}../../dist/p1-card.png` });
+  await shot(page, "card-note");
   const boxes = await page.evaluate(() => ["head", "foot"].map((name) => document.querySelector(`.cm-sizer > .pencils-${name}`).getBoundingClientRect().top).concat(document.querySelector(".pencils-card .cm-content").getBoundingClientRect().top));
   expect(boxes[0]).toBeLessThan(boxes[2]); expect(boxes[2]).toBeLessThan(boxes[1]);
   await page.evaluate(() => window.app.commands.executeCommandById("markdown:toggle-preview"));
   await expect(note.locator(".markdown-preview-sizer .pencils-head h1")).toBeVisible();
   await expect(note.locator(".markdown-preview-sizer .pencils-foot")).toBeVisible();
-  await page.screenshot({ path: `${here}../../dist/p1-card-reading.png` });
+  await shot(page, "card-note-reading");
   await page.evaluate(() => window.app.commands.executeCommandById("markdown:toggle-preview"));
   await foot.getByText(made.child.title).click();
   await expect(note.locator(".cm-sizer > .pencils-head h1")).toHaveText(made.child.title);

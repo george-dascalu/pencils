@@ -3,14 +3,14 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "@playwright/test";
 
-// SPIKE_ASAR: optional path of an Obsidian app file to run in place of the packaged version. The file is
+// OBSIDIAN_ASAR: optional path of an Obsidian app file to run in place of the packaged version. The file is
 // only read: a copy goes into the throw-away profile.
-export async function launch(scratch, vault, { asar = process.env.SPIKE_ASAR } = {}) {
+export async function launch(scratch, vault, { asar = process.env.OBSIDIAN_ASAR } = {}) {
   const home = path.join(scratch, "home"), profile = path.join(home, ".config", "obsidian");
   await fs.mkdir(profile, { recursive: true });
   if (asar) await fs.copyFile(asar, path.join(profile, path.basename(asar)));
   await fs.writeFile(path.join(profile, "obsidian.json"), JSON.stringify({
-    vaults: { spike: { path: vault, ts: Date.now(), open: true } }, updateDisabled: true,
+    vaults: { test: { path: vault, ts: Date.now(), open: true } }, updateDisabled: true,
   }));
   const env = { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, ".config"), DBUS_SESSION_BUS_ADDRESS: "unix:path=/nonexistent" };
   delete env.DISPLAY; delete env.WAYLAND_DISPLAY; delete env.WAYLAND_SOCKET; delete env.XDG_RUNTIME_DIR;
