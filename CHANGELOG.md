@@ -2,6 +2,15 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## 0.24.42 — 2026-12-30
+
+### Changed
+- **F0.24-40** The part of Pencils that saves notes and boards has the connections that the Obsidian plugin needs. In the browser and the desktop app, you see no difference.
+
+### Fixed
+- **F0.24-42** The first change of a board after a restart is saved. Before, if an older change still waited in the browser, the next change could be lost without a message.
+- **F0.24-41** If two cards have the same number, for example after a sync program joined the notes of two devices, the older card keeps it. The newer card gets the next free number. Before, the newer card could take the number of the older one.
+
 ## 0.24.39 — 2026-12-30
 
 ### Changed
