@@ -60,7 +60,7 @@ const recordMotion = (page) => page.evaluate(() => {
 });
 const motionStates = (page) => page.evaluate(() => [...window.motionStates].sort());
 
-test("zooming in builds card and connector detail over successive frames, in stacking order", async ({ page }) => {
+test("zooming in builds card and connector detail over successive frames, in stacking order, and the grid title stays screen-sized", async ({ page }) => {
   await openBoard(page);
   await page.evaluate(() => {
     window.detailFrames = []; window.edgeFrames = []; window.detailRecording = true;
@@ -87,14 +87,25 @@ test("zooming in builds card and connector detail over successive frames, in sta
   expect(await page.evaluate(() => Math.max(...window.edgeFrames)), "connector detail is also built over successive frames").toBeLessThanOrEqual(8);
   const order = await page.locator(".board-node").evaluateAll((els) => els.map((el) => el.dataset.node));
   expect(order, "incremental rendering preserves stacking order").toEqual(nodes(app.task.id).filter((n) => order.includes(n.id)).map((n) => n.id));
+  // The sizing variable belongs only to grids, not the whole board.
+  expect(await page.locator("#canvas").evaluate((el) => el.style.getPropertyValue("--grid-hit-size"))).toBe("");
+  expect(await page.locator("#canvas-world").evaluate((el) => el.style.getPropertyValue("--canvas-touch-target"))).toBe("");
+  const font = await page.locator(".grid-title").evaluate((el) => parseFloat(getComputedStyle(el).fontSize) * new DOMMatrix(document.querySelector("#canvas-world").style.transform).a);
+  expect(Math.abs(font - 14), `grid title stays screen-sized (${font}px)`).toBeLessThan(0.1);
 });
 
-test("detail crossfades in and out, and zooming back in reuses the cards already built", async ({ page }) => {
+test("detail crossfades in and out, small reversals around 12% keep the cards, and zooming back in reuses the cards already built", async ({ page }) => {
   await openBoard(page);
   await recordMotion(page);
   await zoomTo(page, 0.24);
   await count(page, 80);
   await page.evaluate(() => { window.retainedCard = document.querySelector(".board-node.task"); window.retainedBody = window.retainedCard.querySelector(".board-node-content"); });
+  // Small reversals around the 12% threshold do not tear down cards.
+  for (const z of [0.125, 0.115, 0.13]) {
+    await zoomTo(page, z);
+    await count(page, 80);
+  }
+  expect(await page.evaluate(() => window.retainedCard.isConnected)).toBe(true);
   await zoomTo(page, 0.1);
   await count(page, 0);
   expect(await motionStates(page), "detail crossfades in both directions").toEqual(["in", "out"]);
@@ -102,18 +113,6 @@ test("detail crossfades in and out, and zooming back in reuses the cards already
   await zoomTo(page, 0.24);
   await count(page, 80);
   expect(await page.evaluate(() => window.retainedCard.isConnected && window.retainedBody === window.retainedCard.querySelector(".board-node-content")), "zoom reversal reuses rendered cards").toBe(true);
-});
-
-test("small zoom reversals around 12% do not tear down cards", async ({ page }) => {
-  await openBoard(page);
-  await zoomTo(page, 0.24);
-  await count(page, 80);
-  await page.evaluate(() => (window.retainedCard = document.querySelector(".board-node.task")));
-  for (const z of [0.125, 0.115, 0.13]) {
-    await zoomTo(page, z);
-    await count(page, 80);
-  }
-  expect(await page.evaluate(() => window.retainedCard.isConnected)).toBe(true);
 });
 
 test("a remote edit made while zoomed out reaches the cards when they return, and bitmap objects stay selectable", async ({ page }) => {
@@ -154,17 +153,6 @@ test("a remote edit made while zoomed out reaches the cards when they return, an
   await page.mouse.click(point.x, point.y);
   await page.locator('[data-node="card-0"].selected').waitFor();
   expect(await page.locator('[data-node="card-0"] .task-title').textContent()).toBe("Updated while zoomed out");
-});
-
-test("grid sizing stays on the grid and its title stays screen-sized", async ({ page }) => {
-  await openBoard(page);
-  await zoomTo(page, 0.24);
-  await count(page, 80);
-  // The sizing variable belongs only to grids, not the whole board.
-  expect(await page.locator("#canvas").evaluate((el) => el.style.getPropertyValue("--grid-hit-size"))).toBe("");
-  expect(await page.locator("#canvas-world").evaluate((el) => el.style.getPropertyValue("--canvas-touch-target"))).toBe("");
-  const font = await page.locator(".grid-title").evaluate((el) => parseFloat(getComputedStyle(el).fontSize) * new DOMMatrix(document.querySelector("#canvas-world").style.transform).a);
-  expect(Math.abs(font - 14), `grid title stays screen-sized (${font}px)`).toBeLessThan(0.1);
 });
 
 test("under reduced motion detail changes without animation", async ({ page }) => {

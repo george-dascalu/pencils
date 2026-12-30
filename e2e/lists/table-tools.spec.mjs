@@ -92,7 +92,7 @@ test.describe("desktop", () => {
   });
 
   // Owner request T40 (1 November 2026; T74): Sort is a menu like the other views', with a badge
-  // counting its sorts; it shows its word where there is room (F0.24-10).
+  // counting its sorts; it shows its word where there is room (F0.24-11).
   test("Sort is a menu like the other views', with a badge counting the sorts", async ({ page }) => {
     await open(page);
     const sort = page.locator('[data-board-menu="table-sorts"] > summary');

@@ -87,7 +87,7 @@ export function merge(base, local, remote, path = "", conflicts = []) {
 
 function pack(entry) {
   if (entry.packedBoard || !entry.url.includes("/boards/")) {
-    const { running, promise, ...value } = entry; return value;
+    const { running, promise, theirs, ...value } = entry; return value;
   }
   const { url, generation, error, blocked, signIn } = entry;
   const changes = boardDifference(entry.base, entry.local);
@@ -104,6 +104,27 @@ function compact(record, url) {
     const { operations, native, ...value } = record; return clone(value);
   }
   return clone(record);
+}
+// An open editor keeps its own copy of a record's values. When a merge takes another writer's value,
+// the editor still shows the old one, and a later edit of it is an edit of that old value. old()
+// gives enqueue (`shown`) the old values that an edit replaces; the queue then merges the edit from
+// them. A mark is used one time: after it, the queue knows. watch() runs on each queue change: it
+// takes the queue's marks while the page still shows the record from before the merge (took).
+export function editorShown(sync, url) {
+  const shown = {};
+  const watch = () => {
+    // The first value stays: a later merge starts from the saved record, not from this editor.
+    for (const [key, value] of Object.entries(sync.entries.get(url)?.theirs || {})) if (!(key in shown)) shown[key] = value;
+  };
+  watch();
+  return {
+    watch,
+    old(changes) {
+      const old = {};
+      for (const key of Object.keys(changes)) if (key in shown) { old[key] = shown[key]; delete shown[key]; }
+      return old;
+    },
+  };
 }
 export class SaveQueue {
   constructor({ api, changed, saved }) {
@@ -206,7 +227,7 @@ export class SaveQueue {
     }
     this.changed();
   }
-  enqueue(url, base, changes, { snapshot = false, delay = 0 } = {}) {
+  enqueue(url, base, changes, { snapshot = false, delay = 0, shown = null } = {}) {
     const pending = this.entries.get(url);
     if (pending?.packedBoard) {
       // Hydrate against the displayed snapshot even if the server is offline.
@@ -223,7 +244,36 @@ export class SaveQueue {
       entry.local = { ...entry.base };
       this.entries.set(url, entry);
     }
+    // An edit of a value that a merge replaced is an edit of the value that the page showed: an
+    // editor's own mark (`shown`), or this entry's, while the page waits for the merged save.
+    for (const key of Object.keys(changes)) {
+      // A waiting save can have a base with no such value (a table with no workbook, on the offline copy): then the page's record has it.
+      const marks = [shown, entry.theirs, key in entry.base ? null : base].find((values) => values && key in values), old = marks?.[key];
+      if (entry.theirs) delete entry.theirs[key];
+      if (!marks) continue;
+      // The edit moves onto the value that the queue holds: a part that only one of them changed stays.
+      const moved = merge(old, changes[key], entry.local[key]);
+      // Where they meet, the next merge with the file asks (from). It starts from the value that the queue
+      // held, with the page's value in the parts that met.
+      if (moved.conflicts.length) ((entry.old ||= {})[key] ||= []).push({ held: entry.local[key] ?? null, shown: merge(changes[key], old, entry.local[key]).value ?? null });
+      // The page shows the edit, and the record gets the joined value.
+      if (!equal(moved.value, changes[key])) (entry.theirs ||= {})[key] = changes[key] ?? null;
+      changes = { ...changes, [key]: moved.value };
+    }
     Object.assign(entry.local, snapshot ? changes : clone(changes));
+    // A review that waits lists every value that both writers changed, also one edited meanwhile.
+    if (entry.conflict?.remote && !url.includes("/boards/")) {
+      entry.base = this.from(entry, entry.base);
+      const again = merge(entry.base, entry.local, entry.conflict.remote);
+      if (again.conflicts.length) entry.conflict.conflicts = again.conflicts;
+      else {
+        // The edit took the question away: the save goes on as a merge with no review.
+        this.took(entry, again.value);
+        entry.local = again.value;
+        entry.base = entry.conflict.remote;
+        entry.conflict = null;
+      }
+    }
     // Known rejected operations (including drafts from earlier app versions)
     // can be replaced. Never replace an operation with an uncertain delivery.
     if (entry.blocked) delete entry.delivery;
@@ -240,13 +290,15 @@ export class SaveQueue {
     let pending=this.deferred.get(entry.url);
     if(pending)clearTimeout(pending.timer);
     else{pending={started:Date.now()};pending.promise=new Promise(resolve=>{pending.resolve=resolve;});this.deferred.set(entry.url,pending);}
-    pending.timer=setTimeout(()=>{this.deferred.delete(entry.url);Promise.resolve(this.run(entry)).then(pending.resolve,pending.resolve);},Math.max(0,Math.min(delay,1000-(Date.now()-pending.started))));
+    // The queue can hold a new object for this draft: load() reads the stored drafts again.
+    pending.timer=setTimeout(()=>{this.deferred.delete(entry.url);const held=this.entries.get(entry.url);Promise.resolve(held&&this.run(held)).then(pending.resolve,pending.resolve);},Math.max(0,Math.min(delay,1000-(Date.now()-pending.started))));
     return pending.promise;
   }
   run(entry) {
     if (entry.running) return entry.promise;
     if (this.deferred.has(entry.url)) return this.deferred.get(entry.url).promise;
-    if (entry.conflict || !this.entries.has(entry.url)) return;
+    // Only the entry that the queue holds: a discarded one stays out, also when a newer entry has its URL.
+    if (entry.conflict || this.entries.get(entry.url) !== entry) return;
     entry.running = true;
     entry.promise = this.perform(entry);
     return entry.promise;
@@ -278,13 +330,40 @@ export class SaveQueue {
     return true;
   }
   async perform(entry) {
+    // A draft that the user discards while a request is in flight: the queue can hold a newer entry for this URL.
+    const gone = () => this.entries.get(entry.url) !== entry;
     if (entry.packedBoard) {
       try {
         const remote = compact(await this.api(entry.url), entry.url);
+        if (gone()) return;
         if (entry.packedBoard) this.hydrate(entry, remote);
       } catch (error) { entry.error = error.message; this.refused(entry, error); entry.running = false; this.persist(); return; }
     }
     const isBoard = entry.url.includes("/boards/");
+    if (entry.old) {
+      // The server would accept this edit: its revision is the latest. Ask here instead.
+      let latest = entry.base;
+      // The record of a table document can come with no workbook: then the file says what it holds.
+      if (Object.keys(entry.old).some((key) => latest[key] === undefined)) {
+        try { latest = compact(await this.api(entry.url), entry.url); }
+        catch (error) { entry.error = error.message; this.refused(entry, error); entry.running = false; this.persist(); return; }
+        if (gone()) return;
+      }
+      const from = this.from(entry, entry.base), result = merge(from, entry.local, latest);
+      if (result.conflicts.length) {
+        entry.conflict = { remote: latest, conflicts: result.conflicts };
+        entry.error = "Another editor changed this.";
+        entry.base = from;
+        entry.running = false;
+      } else {
+        this.took(entry, result.value);
+        entry.local = result.value;
+        entry.base = latest;
+      }
+      // The page hears of the review, or of its marks, before the save can end.
+      this.persist();
+      if (entry.conflict) return;
+    }
     // Retain the exact in-flight operation until its acknowledgement arrives.
     // New edits stay in local while a lost acknowledgement is retried idempotently.
     if (isBoard && !entry.delivery) {
@@ -317,32 +396,44 @@ export class SaveQueue {
         result = { ...applyBoardDelta(base, result.changes, { guard: false }),
           revision: result.revision, updated: result.updated, file: result.file, folder: result.folder, operations: result.operations };
       }
+      // The file has the discarded draft: the page gets the file's record, and a newer entry stays as it is.
+      if (gone()) { if (!this.entries.has(entry.url)) this.saved(entry.url, result); return; }
       delete entry.delivery;
       if (generation === entry.generation) {
         this.entries.delete(entry.url);
-        this.saved(entry.url, result);
+        this.saved(entry.url, result, entry.theirs);
       } else {
-        const remote = compact(result, entry.url),
-          merged = merge(sent, entry.local, remote);
+        const remote = compact(result, entry.url), edited = Object.keys(entry.old || {}), from = this.from(entry, sent),
+          merged = merge(from, entry.local, remote);
+        // Only for the values that the page edited from an old one: the answer's other values are this page's own save.
+        this.took(entry, { ...entry.local, ...Object.fromEntries(edited.map((key) => [key, merged.value[key]])) });
+        // Open editors copy these marks now: the queue drops its own when the page has the record.
+        this.changed();
         entry.local = merged.value;
         if (merged.conflicts.length) {
           entry.conflict = { remote, conflicts: merged.conflicts };
-          entry.base = { ...sent, revision: remote.revision };
+          entry.base = { ...from, revision: remote.revision };
         } else entry.base = remote;
         delete entry.operationId;
-        this.saved(entry.url, entry.local);
+        this.saved(entry.url, entry.local, entry.theirs);
+        // The page now shows this record: only an editor that was open before keeps the old values.
+        delete entry.theirs;
       }
       entry.error = null;
     } catch (error) {
+      if (gone()) return;
       entry.error = error.message;
       if (error.status === 409) {
         delete entry.delivery;
         try {
-          const remote = compact(await this.api(entry.url), entry.url),
-            result = merge(entry.base, entry.local, remote);
-          if (result.conflicts.length)
+          const remote = compact(await this.api(entry.url), entry.url);
+          if (gone()) return;
+          const from = this.from(entry, entry.base), result = merge(from, entry.local, remote);
+          if (result.conflicts.length) {
             entry.conflict = { remote, conflicts: result.conflicts };
-          else {
+            entry.base = from;
+          } else {
+            this.took(entry, result.value);
             entry.base = remote;
             delete entry.operationId;
             entry.local = result.value;
@@ -367,22 +458,41 @@ export class SaveQueue {
       this.persist();
     }
     if (
-      this.entries.has(entry.url) &&
+      !gone() &&
       !entry.error &&
       !entry.conflict &&
       !entry.blocked
     )
       return this.run(entry);
   }
+  // What the page shows where a merge takes another writer's value (editorShown, enqueue).
+  took(entry, value) {
+    if (entry.url.includes("/boards/")) return;
+    entry.theirs ||= {};
+    for (const key of Object.keys({ ...entry.local, ...value }))
+      if (!(key in entry.theirs) && !equal(value[key], entry.local[key])) entry.theirs[key] = entry.local[key] ?? null;
+  }
+  // The base of a merge with the file. Where an edit met another writer's value (enqueue), it is the
+  // value that the page showed; the rest of that key stays the record's, so the page's own parts hold.
+  from(entry, base) {
+    if (!entry.old) return base;
+    const from = { ...base };
+    for (const [key, edits] of Object.entries(entry.old))
+      from[key] = edits.reduce((value, { held, shown }) => merge(held, value, shown).value, base[key] ?? null);
+    delete entry.old;
+    return from;
+  }
   async resolve(url, choice) {
     const entry = this.entries.get(url);
     if (!entry?.conflict) return;
     if (entry.packedBoard) this.hydrate(entry, compact(await this.api(url), url));
     const remote = entry.conflict.remote;
-    entry.local =
+    const local =
       choice === "local"
         ? merge(entry.base, entry.local, remote).value
         : merge(entry.base, remote, entry.local).value;
+    this.took(entry, local);
+    entry.local = local;
     entry.base = remote;
     delete entry.operationId;
     delete entry.delivery;
@@ -395,7 +505,10 @@ export class SaveQueue {
   }
   discard(url) {
     const pending=this.deferred.get(url);if(pending){clearTimeout(pending.timer);this.deferred.delete(url);pending.resolve();}
+    const entry = this.entries.get(url);
     this.entries.delete(url);
+    // The page showed the draft: give it the record that the file had.
+    if (entry?.base && !url.includes("/boards/")) this.saved(url, entry.conflict?.remote || entry.base);
     this.persist();
   }
   retry() {

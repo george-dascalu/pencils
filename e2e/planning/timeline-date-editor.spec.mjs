@@ -3,7 +3,7 @@
 // keyboard, closes with Escape, its Close button or a click outside, keeps the latest dates
 // during a slow save, fits desktop and phone screens in both themes, protects source-owned
 // due dates, keeps the board camera in an embedded Timeline and reports a failed save.
-// Part of the cross-browser release gate.
+// Partly in the cross-browser release gate.
 import { test as base, expect, useApp } from "../fixtures.mjs";
 
 // The suite uses a touch-capable desktop window (fine pointer plus touch events), so the
@@ -198,7 +198,7 @@ for (const width of [1500, 390]) {
   });
 }
 
-test("Clear dates returns the task to the unplanned rows", { tag: "@gate" }, async ({ page }) => {
+test("Clear dates returns the task to the unplanned rows", async ({ page }) => {
   const seed = app.clearing, { work } = seed;
   await openTimeline(page, seed);
   await trigger(page, work).click();
@@ -210,7 +210,7 @@ test("Clear dates returns the task to the unplanned rows", { tag: "@gate" }, asy
   await expect(page.locator(`[data-timeline-row="${work.id}"].timeline-unplanned`)).toHaveCount(1);
 });
 
-test("imported cards keep their date edits local", { tag: "@gate" }, async ({ page }) => {
+test("imported cards keep their date edits local", async ({ page }) => {
   const seed = app.owned, { source } = seed;
   await openTimeline(page, seed);
   await trigger(page, source).click();

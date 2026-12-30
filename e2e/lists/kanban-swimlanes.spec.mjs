@@ -63,7 +63,7 @@ async function fits(page) {
   expect(rows.every((row) => row.every((x, i) => Math.abs(x - rows[0][i]) < 2)), "Status columns align in every lane").toBe(true);
 }
 
-test("grouping by assignee shows lanes without editing tasks, and Add in a lane presets its assignee and status", gate, async ({ page }) => {
+test("grouping by assignee shows lanes without editing tasks, and Add in a lane presets its assignee and status", async ({ page }) => {
   await open(page);
   await expect(group(page)).toHaveValue("none");
   const initial = await snapshot();
@@ -79,7 +79,7 @@ test("grouping by assignee shows lanes without editing tasks, and Add in a lane 
   await page.locator('[data-action="dialog-close"]').click();
 });
 
-test("a collapsed lane stays collapsed after reload", gate, async ({ page }) => {
+test("a collapsed lane stays collapsed after reload", async ({ page }) => {
   await open(page, "assignee");
   await lane(page, "George").locator("[data-kanban-collapse]").click();
   await expect(lane(page, "George").locator(".kanban-lane-row")).toBeHidden();

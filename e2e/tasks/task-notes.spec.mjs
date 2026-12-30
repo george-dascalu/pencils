@@ -202,6 +202,7 @@ test('notes survive failed saves and reload, then sync when the server returns',
   await expect(page.locator('[data-autosave-status]')).toContainText('Pending');
   await page.reload(); await page.locator(`[data-action="task-open"][data-id="${card.id}"]:visible`).first().click();
   await expect(section(page).locator('.inline-preview')).toContainText('Kept offline'); await page.unroute(url);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect.poll(async () => (await saved(card.id)).notes?.[0]?.body, {timeout: 15000}).toBe('Kept offline');
 });
 test('turning off Notes hides the component without dropping its saved content', async ({page}) => {

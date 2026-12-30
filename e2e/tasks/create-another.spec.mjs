@@ -144,49 +144,47 @@ test("from the List, create another clears the title, keeps the panel open and p
 
 const views = ["board", "overview", "list", "tree", "table", "kanban", "calendar", "timeline", "capacity"];
 for (const width of [1500, 390])
-  for (const theme of ["light", "dark"])
-    test.describe(`${width}px ${theme}`, () => {
-      test.use({ viewportSize: { width, height: 1000 } });
-      test("every creation entry point opens the same compact, non-blocking new card and returns focus to New", async ({ page }) => {
-        await page.goto(`${app.base}/#project/${app.project.id}/list`);
-        await page.locator(".topbar").waitFor();
-        await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
-        const before = await taskCount();
-        const form = page.locator("#task-form");
-        for (const view of views) {
-          await selectProjectView(page, view);
-          await newCard(page);
-          await form.waitFor();
-          await expect(form.locator("[name=priority]")).toHaveValue("medium");
-          // Let the panel settle into its final position (two frames).
-          await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-          const dialog = page.locator(".task-dialog");
-          const box = await dialog.boundingBox();
-          const toolbar = await page.locator("#view-toolbar").boundingBox() || await page.locator(".topbar").boundingBox();
-          const context = `${view}, ${width}px, ${theme}`;
-          if (width <= 600) expect(box, `Phone card page: ${context}`).toEqual({ x: 0, y: 0, width, height: 1000 });
-          else {
-            expect(box.width <= 680 && box.height <= 760, `Compact panel: ${context}`).toBe(true);
-            expect(box.x >= 12 && box.x + box.width <= width - 12, `Fits width: ${context}`).toBe(true);
-            expect(box.y >= toolbar.y + toolbar.height && box.y + box.height <= 984, `Below toolbar, within viewport: ${context}`).toBe(true);
-          }
-          if (width <= 600) await form.locator(".task-editor-foot").scrollIntoViewIfNeeded();
-          const footer = await form.locator(".task-editor-foot").boundingBox();
-          expect(footer.y >= box.y && footer.y + footer.height <= box.y + box.height, `Footer stays inside: ${context}`).toBe(true);
-          await expect(page.locator("dialog:modal")).toHaveCount(0);
-          await expect(dialog.locator(".task-panel-resizer")).toHaveCount(0);
-          await expect(form.locator("[name=title]"), context).toBeFocused();
-          expect(await form.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `No overflow: ${context}`).toBe(true);
-          await expect(createAnother(form)).toBeVisible();
-          await expect(createCard(form)).toBeVisible();
-          await form.locator(".task-description").scrollIntoViewIfNeeded();
-          await expect(form.locator(".task-description"), `Lower fields reachable: ${context}`).toBeVisible();
-          await form.locator("[name=title]").focus();
-          await form.locator(".task-editor-content > .dialog-body").evaluate((el) => (el.scrollTop = 0));
-          await form.locator("[name=title]").press("Escape");
-          await expect(form).toHaveCount(0);
-          if (view !== "board") await expect(page.locator(".topbar .new-menu > summary:visible"), `Focus returns: ${context}`).toBeFocused();
+  test.describe(`${width}px`, () => {
+    test.use({ viewportSize: { width, height: 1000 } });
+    test("every creation entry point opens the same compact, non-blocking new card and returns focus to New", async ({ page }) => {
+      await page.goto(`${app.base}/#project/${app.project.id}/list`);
+      await page.locator(".topbar").waitFor();
+      const before = await taskCount();
+      const form = page.locator("#task-form");
+      for (const view of views) {
+        await selectProjectView(page, view);
+        await newCard(page);
+        await form.waitFor();
+        await expect(form.locator("[name=priority]")).toHaveValue("medium");
+        // Let the panel settle into its final position (two frames).
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const dialog = page.locator(".task-dialog");
+        const box = await dialog.boundingBox();
+        const toolbar = await page.locator("#view-toolbar").boundingBox() || await page.locator(".topbar").boundingBox();
+        const context = `${view}, ${width}px`;
+        if (width <= 600) expect(box, `Phone card page: ${context}`).toEqual({ x: 0, y: 0, width, height: 1000 });
+        else {
+          expect(box.width <= 680 && box.height <= 760, `Compact panel: ${context}`).toBe(true);
+          expect(box.x >= 12 && box.x + box.width <= width - 12, `Fits width: ${context}`).toBe(true);
+          expect(box.y >= toolbar.y + toolbar.height && box.y + box.height <= 984, `Below toolbar, within viewport: ${context}`).toBe(true);
         }
-        expect(await taskCount(), "Opening and closing creates no tasks").toBe(before);
-      });
+        if (width <= 600) await form.locator(".task-editor-foot").scrollIntoViewIfNeeded();
+        const footer = await form.locator(".task-editor-foot").boundingBox();
+        expect(footer.y >= box.y && footer.y + footer.height <= box.y + box.height, `Footer stays inside: ${context}`).toBe(true);
+        await expect(page.locator("dialog:modal")).toHaveCount(0);
+        await expect(dialog.locator(".task-panel-resizer")).toHaveCount(0);
+        await expect(form.locator("[name=title]"), context).toBeFocused();
+        expect(await form.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `No overflow: ${context}`).toBe(true);
+        await expect(createAnother(form)).toBeVisible();
+        await expect(createCard(form)).toBeVisible();
+        await form.locator(".task-description").scrollIntoViewIfNeeded();
+        await expect(form.locator(".task-description"), `Lower fields reachable: ${context}`).toBeVisible();
+        await form.locator("[name=title]").focus();
+        await form.locator(".task-editor-content > .dialog-body").evaluate((el) => (el.scrollTop = 0));
+        await form.locator("[name=title]").press("Escape");
+        await expect(form).toHaveCount(0);
+        if (view !== "board") await expect(page.locator(".topbar .new-menu > summary:visible"), `Focus returns: ${context}`).toBeFocused();
+      }
+      expect(await taskCount(), "Opening and closing creates no tasks").toBe(before);
     });
+  });

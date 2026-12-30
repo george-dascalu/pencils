@@ -52,9 +52,14 @@ onDevices(["phone", "small", "ipad", "ipad-portrait"], () => test("five icon tab
     expect((await t.innerText()).trim(), "no text labels").toBe("");
   }
   await expect(tab(page, "tasks")).toHaveAttribute("aria-current", "page");
-  // The content runs behind the bar (bottom-bar.spec.mjs checks its end scrolls clear of it).
+  // The content runs behind the bar (under-bar.spec.mjs checks its end scrolls clear of it).
   const content = await page.locator("#view-content").boundingBox();
   expect(content.y + content.height).toBeGreaterThan(box.y + box.height / 2);
+  // Search sits after a divider, as wide as a tab.
+  const [boards, divider, search] = await Promise.all([tab(page, "board").boundingBox(), bar(page).locator(".tabs-divider").boundingBox(), bar(page).getByRole("button", { name: "Search", exact: true }).boundingBox()]);
+  expect(boards.x + boards.width <= divider.x && divider.x + divider.width <= search.x, `${device}: Boards, divider, Search`).toBe(true);
+  expect(divider.height, "the divider is a visible line").toBeGreaterThan(10);
+  expect(Math.abs(search.width - boards.width), "Search is as wide as a tab").toBeLessThanOrEqual(1);
   for (const [view, layout] of [["overview", "overview"], ["documents", "documents"], ["planning", "calendar"], ["board", "board"], ["tasks", "list"]]) {
     await tab(page, view).click();
     await page.locator(`.main[data-layout-view="${layout}"]`).waitFor();
@@ -62,7 +67,7 @@ onDevices(["phone", "small", "ipad", "ipad-portrait"], () => test("five icon tab
   }
 }));
 
-onDevices(["phone", "small", "ipad", "ipad-portrait"], () => test("tapping the open Tasks or Planning tab shows its layouts in a tray above the bar", async ({ page, device }) => {
+onDevices(["phone", "small", "ipad"], () => test("tapping the open Tasks or Planning tab shows its layouts in a tray above the bar", async ({ page, device }) => {
   await open(page);
   const tray = page.locator(".layout-tray");
   await expect(page.locator(".toolbar .view-layout-switcher"), "no layout row in the toolbar").toHaveCount(0);
@@ -74,6 +79,7 @@ onDevices(["phone", "small", "ipad", "ipad-portrait"], () => test("tapping the o
   const [trayBox, barBox] = [await tray.boundingBox(), await bar(page).boundingBox()];
   expect(trayBox.y + trayBox.height, `${device}: the tray sits above the bar`).toBeLessThanOrEqual(barBox.y);
   expect(trayBox.x >= barBox.x - 1 && trayBox.x + trayBox.width <= barBox.x + barBox.width + 1, `${device}: as wide as the bar`).toBe(true);
+  expect(Math.abs(trayBox.x + trayBox.width / 2 - barBox.x - barBox.width / 2), `${device}: centred on the bar`).toBeLessThan(1);
   await expect(tray.locator("button")).toHaveText(["List", "Tree", "Table", "Kanban"]);
   await expect(tray.locator("button span").first(), `${device}: each choice is labelled`).toBeVisible();
   const last = await tray.locator("button").last().boundingBox();
@@ -131,13 +137,8 @@ onDevices(["phone", "small", "ipad", "ipad-portrait"], () => test("tapping the o
   await page.locator('.main[data-layout-view="timeline"]').waitFor();
 }));
 
-onDevices(["phone", "small", "ipad", "ipad-portrait"], () => test("Search sits after a divider and finds documents, boards and cards", async ({ page, device }) => {
+onDevices(["phone", "ipad"], () => test("Search finds documents, boards and cards", async ({ page }) => {
   await open(page);
-  const search = bar(page).getByRole("button", { name: "Search", exact: true });
-  const [boards, divider, button] = await Promise.all([tab(page, "board").boundingBox(), bar(page).locator(".tabs-divider").boundingBox(), search.boundingBox()]);
-  expect(boards.x + boards.width <= divider.x && divider.x + divider.width <= button.x, `${device}: Boards, divider, Search`).toBe(true);
-  expect(divider.height, "the divider is a visible line").toBeGreaterThan(10);
-  expect(Math.abs(button.width - boards.width), "Search is as wide as a tab").toBeLessThanOrEqual(1);
   const find = async (name) => {
     await bar(page).getByRole("button", { name: "Search", exact: true }).click();
     await page.locator("#global-search-input").fill("roadmap");
@@ -154,7 +155,7 @@ onDevices(["phone", "small", "ipad", "ipad-portrait"], () => test("Search sits a
   await expect(page.locator("#task-form [name=title]")).toHaveValue("Roadmap review");
 }));
 
-onDevices(["phone", "ipad", "ipad-portrait"], () => test("the bar steps aside while typing", async ({ page }) => {
+onDevices(["phone", "ipad"], () => test("the bar steps aside while typing", async ({ page }) => {
   await open(page);
   await expect(bar(page)).toBeVisible();
   await page.locator("#search").focus();
@@ -174,7 +175,7 @@ onDevices(["phone"], () => test("the drawer lists Personal, Today, projects, Set
   await expect(sidebar.locator("[data-view]")).toHaveCount(0);
 }));
 
-onDevices(["phone", "ipad", "ipad-portrait"], () => test("tapping Documents again shows a tray with the document list and the document's views (owner request, 30 Oct)", async ({ page }) => {
+onDevices(["phone", "ipad"], () => test("tapping Documents again shows a tray with the document list and the document's views (owner request, 30 Oct)", async ({ page }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/list`);
   await page.locator(".task-row").first().waitFor();
   await tab(page, "documents").click();

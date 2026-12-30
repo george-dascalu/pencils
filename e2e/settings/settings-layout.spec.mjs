@@ -34,6 +34,19 @@ onDevices(["desktop", "ipad", "phone"], () => {
     await expect(page.locator('[data-style-settings]')).toBeVisible();
     const nav = page.locator(".settings-navigation nav a");
     expect((await nav.allTextContents()).slice(0, 4)).toEqual(["Appearance & workspace", "Hotkeys", "Organisation", "General"]);
+    if (device !== "phone") {
+      // Appearance comes first, and one-line settings stay on one row (T40).
+      const panel = page.locator("#settings-panel");
+      const legends = await panel.locator("fieldset > legend").allTextContents();
+      expect(legends[0]).toBe("Appearance");
+      expect(legends.indexOf("Workspace"), "Workspace after the appearance groups").toBeGreaterThan(legends.indexOf("Display density"));
+      for (const name of ["Spacing", "Navigation", "Add a command", "Project"]) {
+        const control = panel.getByRole("combobox", { name, exact: true });
+        const [field, box] = [await control.locator("xpath=ancestor::*[contains(concat(' ', @class, ' '), ' field ')][1]").boundingBox(), await control.boundingBox()];
+        expect(box.x, `${name}: the control on the right`).toBeGreaterThan(field.x + field.width / 3);
+        expect(box.height + 20, `${name}: one row`).toBeGreaterThanOrEqual(field.height);
+      }
+    }
     await page.getByRole("combobox", { name: "Theme", exact: true }).selectOption("paper");
     await expect.poll(() => page.locator("html").getAttribute("data-look")).toBe("paper");
     const option = page.locator(".style-option").first();

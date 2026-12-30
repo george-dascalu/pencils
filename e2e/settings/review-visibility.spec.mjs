@@ -21,7 +21,7 @@ async function open(page) {
   await page.locator(".task-row").first().waitFor();
 }
 
-test("Timeline pages 200 tasks at a time and lists unplanned tasks on the last page", { tag: "@gate" }, async ({ page }) => {
+test("Timeline pages 200 tasks at a time and lists unplanned tasks on the last page", async ({ page }) => {
   await open(page);
   await selectProjectView(page, "timeline");
   await page.locator(".timeline-row").first().waitFor();
@@ -32,7 +32,7 @@ test("Timeline pages 200 tasks at a time and lists unplanned tasks on the last p
   await expect(page.locator(".timeline-unplanned")).toHaveCount(1);
 });
 
-test("Kanban counts every task in a column, shows the rest on request, and picks up changes from another client", { tag: "@gate" }, async ({ page }) => {
+test("Kanban counts every task in a column, shows the rest on request, and picks up changes from another client", async ({ page }) => {
   await open(page);
   await selectProjectView(page, "kanban");
   await expect(page.locator('[data-drop-status="done"] .column-header')).toHaveText(/102/);
@@ -44,7 +44,7 @@ test("Kanban counts every task in a column, shows the rest on request, and picks
   await expect(page.getByRole("button", { name: "Updated from another client", exact: true })).toBeVisible();
 });
 
-test("Tree search keeps the matching task's parent as context until the filters are reset", { tag: "@gate" }, async ({ page }) => {
+test("Tree search keeps the matching task's parent as context until the filters are reset", async ({ page }) => {
   await open(page);
   await selectProjectView(page, "tree");
   await page.locator("#search").fill("needle");
@@ -70,7 +70,7 @@ test.describe("phone width", () => {
     await expect(page.locator(".calendar-unscheduled")).toContainText("Parent context");
   });
 
-  test("an Overview metric opens its tasks in the list, paged", { tag: "@gate" }, async ({ page }) => {
+  test("an Overview metric opens its tasks in the list, paged", async ({ page }) => {
     await open(page);
     // Since 0.19.26 phones switch views with the drawer's view tiles.
     await selectProjectView(page, "overview");

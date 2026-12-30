@@ -100,7 +100,9 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
       await expect(page.locator('.empty')).toContainText('Choose New → Card');
     }
   });
-
+});
+// The search field sits on the page on desktop and phones, and on the top bar on iPad.
+onDevices(['desktop', 'ipad'], () => {
   test('search hint uses readable shared contrast in both themes @gate', async ({ page }) => {
     for (const theme of ['light', 'dark']) {
       await page.goto(url('list'));

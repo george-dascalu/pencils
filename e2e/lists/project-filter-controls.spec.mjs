@@ -12,7 +12,7 @@ const app=useApp(async store=>{
 });
 const options=page=>page.locator('[data-board-menu="filters"]');
 async function open(page,device){const trigger=page.locator(device==='phone'?'.mobile-view-options > summary':'[data-board-menu="filters"] > summary');if(!(await trigger.evaluate(el=>el.parentElement.open)))await trigger.click();}
-onDevices(['desktop','ipad','phone'],()=>test('project filters use dropdowns, combine ANY selected tags and expose typed custom fields @gate',async({page,device})=>{
+onDevices(['desktop','phone'],()=>test('project filters use dropdowns, combine ANY selected tags and expose typed custom fields',async({page,device})=>{
   await page.goto(`${app.base}/#project/${app.project.id}/list`);await expect(page.locator('.task-row')).toHaveCount(3);
   await open(page,device);
   await expect(page.locator('#filter-assignee')).toHaveJSProperty('tagName','SELECT');

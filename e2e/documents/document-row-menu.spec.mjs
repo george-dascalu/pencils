@@ -2,7 +2,7 @@
 // list's header; documents have a ⋯ menu like folders (Rename, Move to folder, Delete) that works on
 // any document, and pressing ⋯ again closes it; on touch screens a long press opens a document's
 // menu or a folder's panel, and a long press then a move drags it onto a folder; the open
-// document's tab has the look of the open view's tab in the top bar (F0.24-10).
+// document's tab has the look of the open view's tab in the top bar (F0.24-11).
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { openList } from "../helpers/menu-controls.mjs";
 

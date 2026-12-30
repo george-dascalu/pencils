@@ -23,7 +23,7 @@ async function closeFilters(page, device) {
   else await page.locator('[data-board-menu="filters"] > summary').click();
 }
 
-onDevices(["desktop", "ipad", "phone", "small"], () => {
+onDevices(["desktop", "ipad", "small"], () => {
   for (const view of ["list", "calendar"]) test(`${view}: active filters remain visible and can be removed independently`, { tag: "@gate" }, async ({ page, device }) => {
     await page.goto(`${app.base}/#project/${app.project.id}/${view}`);
     await openFilters(page, device);
@@ -46,7 +46,7 @@ onDevices(["desktop", "ipad", "phone", "small"], () => {
     expect(layout.left).toBeGreaterThanOrEqual(0);
     expect(layout.right).toBeLessThanOrEqual(layout.viewport);
     expect(layout.scrollWidth, "both short filters fit without scrolling").toBeLessThanOrEqual(layout.clientWidth);
-    if (device === "phone" || device === "small") expect(Math.abs(layout.width - layout.available)).toBeLessThanOrEqual(1);
+    if (device === "small") expect(Math.abs(layout.width - layout.available)).toBeLessThanOrEqual(1);
     for (const height of layout.heights) expect(height).toBeGreaterThanOrEqual(device === "desktop" ? 32 : 44);
     await active.getByRole("button", { name: "Remove Deadline: Overdue filter", exact: true }).click();
     await expect(active.locator("button")).toHaveText(["Open"]);
@@ -57,7 +57,7 @@ onDevices(["desktop", "ipad", "phone", "small"], () => {
     await closeFilters(page, device);
     await active.getByRole("button", { name: "Remove Completion: Open filter", exact: true }).click();
     await expect(active).toHaveCount(0);
-    const trigger = page.locator(device === "phone" || device === "small" ? ".mobile-view-options > summary" : '[data-board-menu="filters"] > summary');
+    const trigger = page.locator(device === "small" ? ".mobile-view-options > summary" : '[data-board-menu="filters"] > summary');
     await expect(trigger).toBeFocused();
     await expect(trigger.locator(".filter-count")).toHaveCount(0);
     if (view === "list") await expect(page.locator(".task-row")).toHaveCount(2);

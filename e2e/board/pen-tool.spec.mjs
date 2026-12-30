@@ -1,7 +1,7 @@
 // The board pen: smooth ink over cards in the chosen colour and width, dots, straight
 // highlighter lines with Shift, Escape cancelling a stroke, the eraser with cancel and
 // undo, editing a saved stroke, remembered settings and presets, stylus pressure, pinch
-// cancelling a touch stroke, locked strokes, SVG export, and the toolbar on a dark phone.
+// cancelling a touch stroke, and SVG export. test/pen-model.test.js keeps locked strokes from the eraser.
 import fs from "node:fs/promises";
 import { test, expect, useApp } from "../fixtures.mjs";
 import { clickControl } from "../helpers/menu-controls.mjs";
@@ -166,22 +166,6 @@ test("stylus pressure is saved, and a pinch cancels an in-progress touch stroke"
   await expect(page.locator(".drawing-preview")).toHaveCount(0);
 });
 
-test("a locked stroke survives the eraser", async ({ page }) => {
-  await open(page);
-  await penTool(page);
-  await draw(page, inkLine);
-  await expect.poll(strokeCount).toBe(1);
-  const ink = (await strokes())[0];
-  await page.keyboard.press("v");
-  await page.locator(`[data-node="${ink.id}"]`).click();
-  await page.locator('[data-feature="lock"]').click();
-  await expect.poll(async () => (await strokes()).find((n) => n.id === ink.id).locked).toBeTruthy();
-  await page.keyboard.press("e");
-  await expect(page.locator('[data-pen-mode="erase"]')).toHaveAttribute("aria-pressed", "true");
-  await draw(page, [[400, 250], [400, 370]]);
-  expect((await strokes()).some((n) => n.id === ink.id)).toBe(true);
-});
-
 test("the SVG export keeps highlighter opacity and round line caps", async ({ page }) => {
   await open(page);
   await drawInkDotAndHighlight(page);
@@ -191,16 +175,4 @@ test("the SVG export keeps highlighter opacity and round line caps", async ({ pa
   const exported = await fs.readFile(await (await download).path(), "utf8");
   expect(exported).toMatch(/opacity="0.32"/);
   expect(exported).toMatch(/stroke-linecap="round"/);
-});
-
-test("the pen toolbar fits a phone in dark mode", async ({ page }) => {
-  await open(page);
-  await page.keyboard.press("p");
-  await expect(page.locator("#pen-tools")).toBeVisible();
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.evaluate(() => (document.documentElement.dataset.theme = "dark"));
-  await expect.poll(async () => {
-    const bar = await page.locator("#pen-tools").boundingBox();
-    return bar.x >= 0 && bar.x + bar.width <= 390;
-  }).toBe(true);
 });

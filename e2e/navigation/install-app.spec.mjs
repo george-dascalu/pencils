@@ -5,7 +5,7 @@ import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 
 const app = useApp(async (store) => ({ project: await store.createProject({ title: "Install" }) }));
 const install = (page) => page.locator(".topbar .tabs .tab-install");
-test('app icons have high-resolution exports, smooth transparent edges and an opaque maskable background @gate', async ({ page }) => {
+test('app icons have high-resolution exports, smooth transparent edges and an opaque maskable background', async ({ page }) => {
   await page.goto(app.base);
   expect((await page.request.get(`${app.base}/icon-1024.png`)).ok()).toBe(true);
   const pixels = await page.evaluate(async () => {

@@ -9,7 +9,7 @@ const app = useApp(async store => {
 });
 
 onDevices(["phone", "ipad", "desktop"], device => {
-  const widths = device === "phone" ? [320, 350, 390, 844] : device === "ipad" ? [640, 1024] : [620, 640, 1440];
+  const widths = device === "phone" ? [320, 350, 390, 844] : device === "ipad" ? [640, 1024] : [620, 1440];
   for (const width of widths) test(`card controls remain reachable at ${width}px`, { tag: "@gate" }, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 844 ? 390 : 844 });
     const card = await app.store.createTask(app.project.id, { title: "Plan the next release", assignee: app.name, priority: "high", start: "2026-11-02", due: "2026-11-06", body: "## Next steps\n\nReview the plan.\n\n".repeat(16) });

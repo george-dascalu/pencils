@@ -33,7 +33,7 @@ onDevices(["desktop", "phone"], (device) => test("the Boards gallery fits the sc
   await page.locator("#canvas").waitFor();
 }));
 
-onDevices(['desktop', 'ipad', 'phone'], () => test('offline board names and save states fit without hiding the next step', gate, async ({ page }) => {
+onDevices(['desktop', 'phone'], () => test('offline board names and save states fit without hiding the next step', gate, async ({ page }) => {
   const { project, sketch } = await seedProject();
   await app.store.updateBoard(project.id, sketch.id, { revision: sketch.revision, title: 'Unbroken'.repeat(20) });
   await page.goto(`${app.base}/#project/${project.id}/board/${sketch.id}`);

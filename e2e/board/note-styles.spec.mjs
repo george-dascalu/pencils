@@ -110,7 +110,7 @@ onDevices(["phone"], () => {
   });
 });
 
-onDevices(["desktop", "ipad", "phone"], () => {
+onDevices(["desktop", "phone"], () => {
   test.use({ viewportSize: null });
   test("note style choices show only icons with accessible names and hover labels @gate", async ({ page, device }) => {
     await open(page);

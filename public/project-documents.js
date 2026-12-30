@@ -6,6 +6,7 @@ import { createDocumentSheet, sheetFormatting, sheetContent } from "./document-s
 import { documentEmbedPicker } from "./document-embed-picker.js";
 import { historyPages } from "./history-pages.js";
 import { syncTopbarTitle } from "./topbar-title.js";
+import { tableEdit } from "./document-sheet-model.js";
 import { panelCategories } from "./document-insert.js";
 import { markdownDocumentEditor } from "./document-editor.js";
 import { documentReadingSearch } from "./document-reading-search.js";
@@ -37,7 +38,7 @@ import { mountLayoutTray, removeLayoutTray, tabBar } from "./layout-tray.js";
 
 export function projectDocuments(ctx) {
   const { state, api, sync, storage, esc, icon, renderView, toast } = ctx;
-  let editor = null, form = null, current = null, project = null, renderer = null, paneEditor = null, paneRenderer = null;
+  let editor = null, form = null, current = null, project = null, renderer = null, paneEditor = null, paneRenderer = null, seen = null;
   let readingSearch = null, formatScroll = null, paneFormatScroll = null;
   let focusProject = null; // Temporary writing mode; never saved to the document or project.
   let mode = storage.get("document-mode", "live");
@@ -199,6 +200,8 @@ export function projectDocuments(ctx) {
   }
   // Names a document; new documents open with this panel, and naming one puts the caret in its text.
   function renamePanel(button, doc = current, created = false) {
+    // The saved record: the editor's own copy can hold a name that another window has replaced.
+    doc = all().find(d => d.id === doc.id) || doc;
     const box = showPanel(button, "Rename document", `<form><label class="field">Document name<input name="title" required maxlength="300" value="${esc(doc.title)}" autocomplete="off"></label><div class="document-panel-actions"><button type="submit" class="button primary">Rename</button></div></form>`);
     if (!box) return;
     const field = box.querySelector("input");
@@ -206,12 +209,14 @@ export function projectDocuments(ctx) {
     box.querySelector("form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const title = field.value.trim() || "Untitled document";
+      // A new document that keeps its name still gets the caret in its text.
+      if (title === doc.title && !created) return closePanel(true);
       if (doc.id !== current?.id) {
         try { await renameDocument(doc.id, title); closePanel(true); } catch (error) { toast(error.message, true); }
         return;
       }
       form.elements.title.value = title;
-      form.elements.title.dispatchEvent(new Event("input", { bubbles: true }));
+      form.elements.title.dispatchEvent(new CustomEvent("input", { bubbles: true, detail: { shown: doc.title } }));
       closePanel(!(created && editor?.jump));
       if (created) editor?.jump?.(Infinity);
     });
@@ -322,20 +327,26 @@ export function projectDocuments(ctx) {
     });
   }
   function changed(event) {
-    if (!["title", "body"].includes(event.target.name)) return;
+    const key = event.target.name;
+    if (!["title", "body"].includes(key)) return;
     const base = all().find(d => d.id === current.id) || current;
-    const changes = {
-      title: form.elements.title.value.trim() || "Untitled document",
-      body: form.elements.body.value,
-    };
-    if (base.title === changes.title && base.body === changes.body) return;
+    // Only the field that changed: the other one can still hold what another writer has replaced.
+    const changes = { [key]: key === "title" ? form.elements.title.value.trim() || "Untitled document" : form.elements.body.value };
+    const before = key === "body" ? seen : event.detail?.shown;
+    if (key === "body") seen = changes.body;
+    // While a save waits, also an edit back to the record's value goes to the queue: the queue can hold
+    // other text than the record (a save of Move or Properties gave the page the file's record).
+    if (base[key] === changes[key] && !sync.entries.has(endpoint(project, current.id))) return;
     current = { ...base, ...changes };
     if (state.project?.id === project)
       state.documents = all().map(d => d.id === current.id ? current : d);
-    if (base.title !== changes.title) { updateTabs(true); syncTopbarTitle(state); }
+    if (key === "title") { updateTabs(true); syncTopbarTitle(state); }
     // SaveQueue retains every edit in browser storage before sending it, merges
     // independent edits and preserves conflicts for the shared Recovery screen.
-    void sync.enqueue(endpoint(project, current.id), base, changes, {delay:250});
+    // The text that the editor showed before the edit goes with it (`seen`). The page's record can hold
+    // another writer's text: a merge, or a save of Move or Properties, does not draw the editor again.
+    // The queue then joins the two, or asks. A rename starts from the name that its field opened with.
+    void sync.enqueue(endpoint(project, current.id), base, changes, {delay:250, shown: before === undefined ? null : { [key]: before }});
     syncChanged();
     updateStats();
   }
@@ -847,7 +858,7 @@ export function projectDocuments(ctx) {
       if (save && title && title !== doc.title) {
         if (current?.id === id && form?.isConnected) {
           form.elements.title.value = title;
-          form.elements.title.dispatchEvent(new Event('input', { bubbles: true }));
+          form.elements.title.dispatchEvent(new CustomEvent('input', { bubbles: true, detail: { shown: doc.title } }));
         } else void renameDocument(id, title).catch(error => toast(error.message, true));
       }
       if (restoreFocus) document.querySelector(`[data-document-tab="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
@@ -974,21 +985,24 @@ export function projectDocuments(ctx) {
     const section = workspace.querySelector(".document-pane"), pid = project;
     section.querySelector('[data-document-pane-select]').after(section.querySelector('.document-pane-formatting'));
     section.querySelector('[data-pane-tools]')?.addEventListener('click',event=>{const button=event.currentTarget;showPanel(button,'Second document tools',MODES.map(([key,label,glyph])=>`<button type="button" class="document-panel-item" data-document-pane-mode="${key}" aria-pressed="${splitState()?.mode===key}">${icon(glyph)}${label}</button>`).join(''),220,{menu:true});});
-    const url=endpoint(pid,doc.id);
+    // What the pane's editor showed before an edit, as for the first pane (`seen`): its text, or its workbook.
+    const url=endpoint(pid,doc.id);let shown=doc.body||"";
     paneRenderer = rendererFor(doc.id);
     paneEditor = isTable ? createDocumentSheet({
       form:section,record:doc,icon,esc,colorPicker:ctx.colorPicker,panels,storage,toast,
-      async load(){const latest=doc.table?doc:await api(url),pending=sync.entries.get(url)?.local;return pending?.table||latest.table;},
-      onChange(table){const base=all().find(d=>d.id===doc.id);if(!base||state.project?.id!==pid)return;state.documents=all().map(d=>d.id===doc.id?{...base,table}:d);void sync.enqueue(url,base,{table});}
+      // The page's record gets the workbook that the pane shows, as in the first pane: a merge then goes cell by cell.
+      async load(){const latest=doc.table?doc:await api(url),pending=sync.entries.get(url)?.local,table=pending?.table||latest.table;if(state.project?.id===pid)state.documents=all().map(d=>d.id===doc.id?{...latest,...pending,table}:d);return shown=table;},
+      onChange(table){const base=all().find(d=>d.id===doc.id);if(!base||state.project?.id!==pid)return;state.documents=all().map(d=>d.id===doc.id?{...base,table}:d);void sync.enqueue(url,...tableEdit(base,table,shown));shown=table;}
     }) : markdownDocumentEditor({
       tableLayouts: { save: saveTableLayout }, icon, panel: showPanel, toast, colorPicker: ctx.colorPicker, parent: section.querySelector(".document-codemirror"), text: all().find(d => d.id === split.id).body || "",
       mode: split.mode || "live", renderer: paneRenderer, documents: all, hidden: ["attach", "card", "comment", "sketch"],
       cards: () => (state.tasks || []).filter(t => !t.archived), taskQueries: renderTaskQueries,
       onChange(body) {
-        const base = all().find(d => d.id === split.id);
-        if (!base || base.body === body || state.project?.id !== pid) return;
+        const base = all().find(d => d.id === split.id), before = shown;
+        shown = body;
+        if (!base || state.project?.id !== pid || (base.body === body && !sync.entries.has(url))) return;
         state.documents = all().map(d => d.id === base.id ? { ...base, body } : d);
-        void sync.enqueue(endpoint(pid, base.id), base, { body }, {delay:250});
+        void sync.enqueue(endpoint(pid, base.id), base, { body }, {delay:250, shown: { body: before }});
       },
       onError: message => toast(message, true), onLink: followLink,
       onInsert: command => { if (command === "embed") embedPanel(section.querySelector("[data-pane-tools]"), paneEditor); if (command === "table") insertTablePanel(section.querySelector("[data-pane-tools]"), paneEditor); },
@@ -1121,10 +1135,12 @@ export function projectDocuments(ctx) {
     current = doc;
     placeTabs();
     project = state.project.id;
+    seen = doc.body || "";
     form = document.querySelector("#document-form");
     syncFocus();
     renderer = rendererFor(doc.id);
     const tableURL = endpoint(project, doc.id), tableProject = project;
+    let workbook = null; // The workbook that the grid showed before an edit.
     editor = doc.document_type === "table" ? createDocumentSheet({
       form, record: doc, icon, esc, colorPicker: ctx.colorPicker, panels, storage, toast, toolsExtras:splitToolsHTML, toolsViews: viewsGroup,
       async load() {
@@ -1135,13 +1151,14 @@ export function projectDocuments(ctx) {
           current = { ...latest, ...pending, table };
           state.documents = all().map(record => record.id === doc.id ? current : record);
         }
-        return table;
+        return workbook = table;
       },
       onChange(table) {
         const base = all().find(record => record.id === doc.id) || current;
         current = { ...base, table };
         state.documents = all().map(record => record.id === doc.id ? current : record);
-        void sync.enqueue(tableURL, base, { table });
+        void sync.enqueue(tableURL, ...tableEdit(base, table, workbook));
+        workbook = table;
         syncChanged();
       },
     }) : markdownDocumentEditor({
@@ -1398,7 +1415,12 @@ export function projectDocuments(ctx) {
           const url = endpoint(pid, id), latest = await api(url);
           const body = linkMentions(latest.body || "", plainMentions(latest.body || "", self.title), documentReference(self));
           const record = await api(url, { method: "PATCH", body: { revision: latest.revision, body } });
-          if (state.project?.id === pid) state.documents = all().map(d => d.id === id ? record : d);
+          if (state.project?.id === pid) {
+            state.documents = all().map(d => d.id === id ? record : d);
+            // The second pane shows the links at once: its old text would send the next key to review.
+            // Not while a save of that pane waits: its text stays, and the queue joins or asks.
+            if (splitState()?.id === id && !sync.entries.has(url)) showPane();
+          }
           closePanel(true);
           toast(`Linked the mentions in ${record.title}.`);
         }

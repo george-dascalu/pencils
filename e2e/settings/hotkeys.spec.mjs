@@ -12,7 +12,7 @@ async function open(page) {
   await page.goto(`${app.base}/#project/${app.project.id}/settings/hotkeys`);
   await record(page, 'New card').waitFor();
 }
-onDevices(['desktop', 'ipad', 'phone'], () => test('personal hotkeys record commands and bookmarks, show conflicts and persist', async ({ page }) => {
+onDevices(['desktop', 'phone'], () => test('personal hotkeys record commands and bookmarks, show conflicts and persist', async ({ page }) => {
   await open(page);
   const create = record(page, 'New card');
   await create.click(); await page.keyboard.press('Control+Alt+n');

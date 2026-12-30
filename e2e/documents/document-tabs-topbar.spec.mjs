@@ -28,7 +28,7 @@ onDevices(["desktop", "ipad", "ipad-portrait"], () => test("the tabs take the ti
   await expect(title).toHaveText("Beta note");
   expect(await title.evaluate((el) => el.getBoundingClientRect().width), `${device}: the title is hidden`).toBeLessThanOrEqual(1);
   const [active, other, heading] = [await tabs.locator("[aria-current=page]").evaluate(look), await tabs.locator(".document-tab-open:not([aria-current])").evaluate(look), await title.evaluate(look)];
-  // In the title's type; the look of the open view's tab marks it as the open document (T86, F0.24-10).
+  // In the title's type; the look of the open view's tab marks it as the open document (T86, F0.24-11).
   for (const theme of ["light", "dark"]) {
     await page.evaluate((theme) => window.PencilsAppearance.write({ theme }), theme);
     const [tab, name, chosen] = await tabs.locator("[aria-current=page]").evaluate((el) => {

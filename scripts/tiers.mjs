@@ -29,6 +29,7 @@ export const TIERS = [
     "test/access.test.js", // every write checked for edit access inside the lock
     "test/api.test.js", // HTTP project/task lifecycle, origin and input checks
     "test/audit-recovery.test.js", // interrupted restore and kernel lock recovery (data safety)
+    "test/auth-rules.test.js", // sign-in limit, session end, sign out, last administrator
     "test/backup-limit.test.js", // which automatic backups stay; a person's backups always stay
     "test/backend-concurrency.test.js", // saves not blocked, external edits detected
     "test/backup-upload.test.js", // large backup upload, verify, restore (data safety)
@@ -80,6 +81,7 @@ export const TIERS = [
     "test/search-query.test.js", // search query parsing and typo distance
     "test/search.test.js", // search ranks cards, documents, boards
     "test/store.test.js", // projects, tasks, canvases persist as Markdown
+    "test/sync-random.test.js", // two writers in random order lose no edit without a review
     "test/sync.test.js", // drafts recovery, validation failures retry, field order
     "test/table-paste.test.js", // table paste cannot overwrite descriptions (data safety)
     "test/task-autosave.test.js", // card edits autosave and keep revision
@@ -120,6 +122,8 @@ export const TIERS = [
     "e2e/documents/document-list.spec.mjs", // reach the document list
     "e2e/documents/document-markdown.spec.mjs", // edit a document without file rewrite
     "e2e/documents/checkbox-shortcut.spec.mjs", // document checklist shortcut and Undo
+    "e2e/documents/two-writers.spec.mjs", // one document or card edited in two pages (data safety)
+    "e2e/documents/stale-editor.spec.mjs", // an edit after a save that brought another writer's change (data safety)
     "e2e/documents/document-slash-menu.spec.mjs", // insert elements with /
     "e2e/documents/document-table-find.spec.mjs", // find from a table cell without a table change
     "e2e/documents/document-tabs-topbar.spec.mjs", // switch between open documents
@@ -194,6 +198,7 @@ export const TIERS = [
     "e2e/settings/trash-audit.spec.mjs", // restore a deleted item, read audit log
     "e2e/settings/project-archive.spec.mjs", // Archive project asks first and says what it did
     "e2e/settings/workspace-journey.spec.mjs", // new card, Table, Kanban, Tree, canvas end to end
+    "e2e/tasks/stale-fields.spec.mjs", // an edit of a card field that a merged save left old (data safety)
     "e2e/tasks/create-another.spec.mjs", // create cards, failed create, Create another
     "e2e/tasks/task-all-day.spec.mjs", // toggle All day on a card
     "e2e/tasks/compact-dates.spec.mjs", // set a card's dates and times on one compact line
@@ -540,7 +545,6 @@ export const TIERS = [
     "e2e/lists/sort-direction.spec.mjs", // reverse sort by choosing it again
     "e2e/lists/sort-options.spec.mjs", // open Sort menu
     "e2e/lists/table-axis-scroll.spec.mjs", // scroll Table on touch
-    "e2e/lists/table-benchmark.spec.mjs", // none (query model scale)
     "e2e/lists/table-bulk-layout.spec.mjs", // open Bulk edit
     "e2e/lists/table-column-drag.spec.mjs", // reorder Table columns
     "e2e/lists/table-description.spec.mjs", // view/edit Table description column
@@ -551,7 +555,6 @@ export const TIERS = [
     "e2e/lists/tree-toggle.spec.mjs", // toggle Tree row
     "e2e/lists/view-options-phone.spec.mjs", // open View options on phone
     "e2e/navigation/bottom-bar-buttons.spec.mjs", // add own buttons to the phone bottom bar
-    "e2e/navigation/desktop-tray-motion.spec.mjs", // open the layout tray on desktop
     "e2e/navigation/help.spec.mjs", // read Help articles and search them
     "e2e/navigation/help-lazy.spec.mjs", // Help loads when first opened
     "e2e/navigation/help-lazy-production.spec.mjs", // the built app opens Help
@@ -584,7 +587,6 @@ export const TIERS = [
     "e2e/settings/settings-combinations.spec.mjs", // open views with fields/views turned off
     "e2e/settings/settings-layout.spec.mjs", // settings controls alignment
     "e2e/settings/settings-scroll.spec.mjs", // scroll Settings rail and page
-    "e2e/settings/settings-you.spec.mjs", // view Settings You layout
     "e2e/settings/style-settings.spec.mjs", // change Style tokens
     "e2e/settings/themes.spec.mjs", // pick a theme
     "e2e/tasks/card-back.spec.mjs", // navigate to a related card and back
@@ -604,8 +606,7 @@ export const TIERS = [
     "e2e/ui/drag-ghost.spec.mjs", // drag items in views
     "e2e/ui/field-box-fit.spec.mjs", // view field boxes
     "e2e/ui/field-box-minimum.spec.mjs", // view long dates in field box
-    "e2e/ui/field-dividers.spec.mjs", // view field dividers
-    "e2e/ui/field-group-text.spec.mjs", // view field text sizes
+    "e2e/ui/field-dividers.spec.mjs", // view field dividers and text sizes
     "e2e/ui/menu-motion.spec.mjs", // open dropdowns
     "e2e/ui/one-home.spec.mjs", // find each action in one place
     "e2e/ui/popup-motion.spec.mjs", // open card editor and date popups

@@ -50,11 +50,11 @@ test("capacity percentages show <1% for tiny boards, the bar stops at 100%, and 
     expect(boardCapacityStats(count, frames), `${count} objects, ${frames} frames`).toMatchObject({ label, shown });
 });
 
-onDevices(["desktop", "phone"], () => test("a board under 80% of both limits shows no gauge", async ({ page }) => {
+test("a board under 80% of both limits shows no gauge", async ({ page }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/board/${app.small.id}`);
   await page.locator(".board-capacity").waitFor({ state: "attached" });
   await expect(gauge(page)).toBeHidden();
-}));
+});
 
 onDevices(["desktop", "phone"], () => {
   test("the gauge counts hidden frame children and explains itself next to the gauge, dismissed by click, Escape or outside", async ({ page, device }) => {

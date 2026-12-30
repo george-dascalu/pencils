@@ -54,7 +54,8 @@ async function expectStill(page, frozen, message, settle = 200) {
   expect(await background(page), message).toEqual(frozen);
 }
 
-onDevices(["phone", "ipad-portrait", "desktop"], () => {
+// The guard is the same code on every device.
+onDevices(["phone"], () => {
   test("the screen-edge guard blocks edge swipes but not scrolls, pinches or control taps", async ({ page }) => {
     await visitList(page);
     const edges = await page.evaluate(() => {
@@ -76,7 +77,9 @@ onDevices(["phone", "ipad-portrait", "desktop"], () => {
     });
     expect(edges, "Edge guard preserves normal scroll starts, multi-touch and control taps").toEqual({ left: true, right: true, middle: false, pinch: false, button: false, boundary: "none" });
   });
+});
 
+onDevices(["phone", "ipad-portrait", "desktop"], () => {
   test("the editor opens with Close as its only exit, and closing returns to the same list position without a lock", async ({ page, device }) => {
     const original = await openCard(page, device);
     const phone = device === "phone";

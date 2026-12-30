@@ -90,7 +90,7 @@ onDevices(["desktop", "phone"], () => test("the panel stays on screen in both th
 
 // iPhone zooms the page into a focused field whose text is under 16px (F0.21-77). Card text on the
 // board scales with the board and keeps its own size; the search panel's fields do not.
-onDevices(["phone", "ipad-portrait"], () => test("the search and filter fields are 16px on touch, so focusing them never zooms", async ({ page }) => {
+onDevices(["phone"], () => test("the search and filter fields are 16px on touch, so focusing them never zooms", async ({ page }) => {
   await openBoard(page);
   await openSearch(page);
   for (const id of ["#canvas-find", "#canvas-owner", "#canvas-status"]) {

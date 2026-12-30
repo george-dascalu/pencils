@@ -108,7 +108,7 @@ test("linked card fields follow the shared order in one group, with the colours 
     "canvas-task-priority priority high",
     "canvas-task-dates",
   ]);
-  // The status has a dot in its colour and the priority's icon has its own (F0.24-10).
+  // The status has a dot in its colour and the priority's icon has its own (F0.24-11).
   const status = card(page).locator(".canvas-task-status"), priority = card(page).locator(".canvas-task-priority");
   const dot = await status.evaluate((el) => getComputedStyle(el).backgroundImage), ink = await priority.evaluate((el) => getComputedStyle(el).color);
   expect(dot).toContain("radial-gradient");

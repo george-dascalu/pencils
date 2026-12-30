@@ -15,6 +15,8 @@ export function recoveryUI(ctx) {
     refresh,
   } = ctx;
   let record = null;
+  // An open document shows its own copy of the text, in either pane. After a choice about a document's save, draw them again from the records.
+  const redraw = (url) => { if (state.view === "documents" && /\/documents\/[^/]+$/.test(url)) ctx.renderApp(); };
   const download = (name, content, type = "application/json") => {
     const url = URL.createObjectURL(new Blob([content], { type })),
       link = document.createElement("a");
@@ -166,6 +168,7 @@ export function recoveryUI(ctx) {
         el.dataset.url,
         action === "resolve-local" ? "local" : "remote",
       );
+      redraw(el.dataset.url);
       await open();
       return true;
     }
@@ -190,7 +193,8 @@ export function recoveryUI(ctx) {
         await confirmAction({ anchor: el, title: "Discard these unsaved changes?", message: "Export draft first if you want a copy. Discarding removes this draft from the browser.", confirmLabel: "Discard draft", danger: true })
       ) {
         sync.discard(el.dataset.url);
-        await refresh(false);
+        // Also when the refresh fails: the queue has given the page the record that the file had.
+        try { await refresh(false); } finally { redraw(el.dataset.url); }
         await open();
       }
       return true;

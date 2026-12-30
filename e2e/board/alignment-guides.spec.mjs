@@ -167,7 +167,7 @@ test("resizing matches a nearby object's dimensions with paired guides, and pers
   expect(await size(page)).toEqual({ w: 247, h: 183 });
 });
 
-test("Shift resizes along one axis, Escape cancels, and Alt resizes without magnets", async ({ page }) => {
+test("Shift resizes along one axis, Escape cancels, and Alt or alignment off resizes without magnets", async ({ page }) => {
   await open(page, resizeFixture);
   await resize(page, 64, 40, "Shift");
   await expect.poll(() => size(page)).toEqual({ w: 247, h: 140 });
@@ -186,6 +186,14 @@ test("Shift resizes along one axis, Escape cancels, and Alt resizes without magn
   await expect.poll(async () => (await saved("moving")).w).toBe(244);
   await page.keyboard.press("Control+z");
   await expect.poll(async () => (await saved("moving")).w).toBe(180);
+
+  // With object alignment off, a plain resize ignores nearby dimensions too.
+  await setAlignObjects(page, false);
+  await resize(page, 64, 40);
+  await expect.poll(() => size(page)).toEqual({ w: 244, h: 180 });
+  await expect(guides(page)).toHaveCount(0);
+  await page.mouse.up();
+  await expect.poll(async () => (await saved("moving")).w).toBe(244);
 });
 
 test("every resize corner uses the same size magnets and keeps the opposite corner fixed", async ({ page }) => {
@@ -214,14 +222,4 @@ test("every resize corner uses the same size magnets and keeps the opposite corn
   await page.keyboard.up("Shift");
   await expect.poll(() => size(page)).toEqual({ w: 180, h: 140 });
   await expect(page.locator(".resize-dimensions")).toHaveCount(0);
-});
-
-test("with object alignment off, resizing ignores nearby dimensions", async ({ page }) => {
-  await open(page, resizeFixture);
-  await setAlignObjects(page, false);
-  await resize(page, 64, 40);
-  await expect.poll(() => size(page)).toEqual({ w: 244, h: 180 });
-  await expect(guides(page)).toHaveCount(0);
-  await page.mouse.up();
-  await expect.poll(async () => (await saved("moving")).w).toBe(244);
 });

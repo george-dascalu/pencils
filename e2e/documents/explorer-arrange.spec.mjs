@@ -36,7 +36,7 @@ async function drag(page, from, to, device, part = .5) {
   }
   return async () => device === 'desktop' ? page.mouse.up() : touch(page, 'pointerup', point);
 }
-onDevices(['desktop', 'ipad', 'phone'], () => {
+onDevices(['desktop', 'phone'], () => {
   for (const kind of ['document', 'board']) test(`${kind} rows and folders reorder, nest and return to root without opening an item @gate`, async ({ page, device }) => {
     const s = await seed(page, kind);
     const source = s.row('item:' + s.last.id).locator(`[data-${kind}-open]`);

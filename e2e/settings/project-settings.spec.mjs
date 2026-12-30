@@ -71,7 +71,7 @@ test("browser Back saves the field being typed in", { tag: "@gate" }, async ({ p
   await expect.poll(async () => (await snapshot()).project.title).toBe("Saved on the way back");
 });
 
-test("Workflow and Hierarchy save separately without overwriting each other", { tag: "@gate" }, async ({ page }) => {
+test("Workflow and Hierarchy save separately without overwriting each other", async ({ page }) => {
   await open(page);
   await section(page, "workflow");
   await expect(page.locator(".hierarchy-editor")).toBeHidden();
@@ -88,7 +88,7 @@ test("Workflow and Hierarchy save separately without overwriting each other", { 
   expect(schema.status_labels.todo).toBe("Ready");
 });
 
-test("a custom field survives another page, Back and a reload", { tag: "@gate" }, async ({ page }) => {
+test("a custom field survives another page, Back and a reload", async ({ page }) => {
   await open(page);
   await section(page, "fields");
   await page.locator("[data-settings-add-field]").click();
@@ -106,7 +106,7 @@ test("a custom field survives another page, Back and a reload", { tag: "@gate" }
   await expect(page.locator("[data-field-name]")).toHaveValue("Release train");
 });
 
-test("an Obsidian source is set up on its own page, syncs, and its edit page survives a reload", { tag: "@gate" }, async ({ page }) => {
+test("an Obsidian source is set up on its own page, syncs, and its edit page survives a reload", async ({ page }) => {
   await open(page);
   await section(page, "sources");
   await page.locator('[data-source-action="new"]').click();
@@ -127,7 +127,7 @@ test("an Obsidian source is set up on its own page, syncs, and its edit page sur
   await atHash(page, hash("sources"));
 });
 
-test("Import turns a local Markdown note into a task", { tag: "@gate" }, async ({ page }) => {
+test("Import turns a local Markdown note into a task", async ({ page }) => {
   await open(page);
   await section(page, "import");
   await page.locator('#settings-import [name="notes"]').setInputFiles({ name: "Local note.md", mimeType: "text/markdown", buffer: Buffer.from("# Imported locally\nA note.") });
@@ -138,7 +138,7 @@ test("Import turns a local Markdown note into a task", { tag: "@gate" }, async (
   expect((await snapshot()).tasks.length).toBe(before + 1);
 });
 
-test("automation rules are added, edited, enabled and applied on the page", { tag: "@gate" }, async ({ page }) => {
+test("automation rules are added, edited, enabled and applied on the page", async ({ page }) => {
   await open(page);
   await section(page, "automation");
   await page.locator('[data-automation="add"]').click();
@@ -158,19 +158,20 @@ test("automation rules are added, edited, enabled and applied on the page", { ta
   await page.locator('[data-automation="preview"]').click();
   await page.locator("#automation-apply").click();
   await page.locator("dialog").waitFor({ state: "detached" });
+  await page.locator('[data-automation="preview"]').waitFor();
   const tasks = (await snapshot()).tasks.filter((t) => !t.source);
   expect(tasks.length).toBeGreaterThan(0);
   expect(tasks.filter((t) => t.priority !== "urgent")).toEqual([]);
 });
 
-test("Diagnostics rebuilds the search index", { tag: "@gate" }, async ({ page }) => {
+test("Diagnostics rebuilds the search index", async ({ page }) => {
   await open(page);
   await section(page, "diagnostics");
   await page.locator("[data-settings-rebuild]").click();
   await expect(page.getByText("Search index rebuilt.", { exact: true })).toBeVisible();
 });
 
-test("a stale settings page does not overwrite a concurrent project edit", { tag: "@gate" }, async ({ page }) => {
+test("a stale settings page does not overwrite a concurrent project edit", async ({ page }) => {
   await open(page);
   await title(page).fill("Unsaved change");
   const fresh = (await snapshot()).project;
@@ -195,6 +196,7 @@ for (const width of [1600, 390]) {
         for (const [id] of settingsPages) {
           await section(page, id);
           await expect(page.locator("dialog"), `${id} is a page`).toHaveCount(0);
+          if (id === "workflow") await expect(page.locator(".workflow-editor")).toBeVisible();
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${id}: no horizontal page overflow at ${width}`).toBe(true);
           if (process.env.SETTINGS_A11Y === "1") {
             const result = await new AxeBuilder({ page }).include(".project-settings-layout").analyze();

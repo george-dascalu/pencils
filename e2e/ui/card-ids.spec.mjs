@@ -60,7 +60,8 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
   });
 });
 
-onDevices(['desktop', 'ipad', 'phone'], () => {
+// The iPad's button takes the desktop's colours and the phone's size.
+onDevices(['desktop', 'phone'], () => {
   for (const theme of ['light', 'dark']) test(`Card IDs has distinct on and off states even while hovered (${theme})`, { tag: '@gate' }, async ({ page }) => {
     await go(page, 'list');
     await page.evaluate(theme => window.PencilsAppearance.write({ theme, density: 'compact' }), theme);

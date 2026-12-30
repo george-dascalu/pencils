@@ -119,7 +119,7 @@ for (const [device, width] of sizes) {
       }
     });
 
-    test("New opens a blank card from a document", async ({ page }) => {
+    if (["desktop", "phone"].includes(device)) test("New opens a blank card from a document", async ({ page }) => {
       await openDocument(page);
       await newCard(page, { tap: touch });
       await page.locator("#task-form").waitFor();

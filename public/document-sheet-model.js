@@ -7,6 +7,18 @@ const fail = message => { throw new Error(message); };
 export function blankTable(id, name = 'Untitled table') {
   return { format: 1, workbook: { id, name, appVersion: '1.3.1', locale: 'enUS', styles: {}, sheetOrder: ['sheet-1'], sheets: { 'sheet-1': { id: 'sheet-1', name: 'Sheet 1', rowCount: 100, columnCount: 26, defaultRowHeight: 28, defaultColumnWidth: 120, cellData: {}, rowData: {}, columnData: {}, freeze: { xSplit: 0, ySplit: 0, startRow: -1, startColumn: -1 } } } }, filters: {} };
 }
+// What a grid gives the save queue for an edit: `sync.enqueue(url, ...tableEdit(record, table, seen))`.
+// `seen` is the workbook that the grid showed before the edit. The page's record can hold another one:
+// a merge, or a save of Move or Properties, gives the page the file's record and does not draw the grid again.
+export function tableEdit(record, table, seen) {
+  // A refresh gives the page a record with no workbook. No revision is equal to this one, so the queue
+  // reads the file and joins the edit with the file's workbook. A save that waits (a rename) keeps its
+  // own base: `shown` then makes the queue join the edit when that save's answer comes, or ask.
+  const base = record.table ? record : { ...record, table: seen, revision: 'no workbook' };
+  // The usual edit has no merge: a merge of a large workbook takes a part of a second.
+  const same = record.table && (record.table === seen || JSON.stringify(record.table) === JSON.stringify(seen));
+  return [base, { table }, same ? {} : { shown: { table: seen } }];
+}
 export function checkTable(input, id) {
   let entries = 0, cells = 0;
   function walk(value, depth = 0) {

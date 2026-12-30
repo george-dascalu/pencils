@@ -2,7 +2,7 @@
 // without creating a project task, edits autosave (blank titles and failed saves are kept
 // back), it converts to a note and back, and finalising creates the task and its subtasks
 // once, in the same place, even when retried or undone. Part of the cross-browser release
-// gate (Firefox, WebKit).
+// gate (Firefox, WebKit), except the two tests that check only labels and saved data.
 import { test, expect, useApp } from "../fixtures.mjs";
 import { legacySubtasks } from "../helpers/task-editor-helpers.mjs";
 
@@ -107,6 +107,7 @@ test("the draft editor autosaves while focused, keeps back a blank title and wai
   await page.locator("[data-feature=draft-finalise]").click();
   await expect(page.locator(".draft-review-panel"), "Finalisation waits for a successful save").toHaveCount(0);
   await page.unroute("**/api/projects/*/boards/*");
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect.poll(async () => (await savedFields()).title).toBe("Queued draft edit");
   await title(page).fill("Ready to explore");
   await expect(page.getByRole("button", { name: "Save draft", exact: true })).toHaveCount(0);
@@ -116,7 +117,7 @@ test("the draft editor autosaves while focused, keeps back a blank title and wai
   savedDraft = await node();
 });
 
-test("a draft card leads with its type icon and Draft badge, then Finalise, Comments and Edit, with collapse at the bottom", { tag: "@gate" }, async ({ page }) => {
+test("a draft card leads with its type icon and Draft badge, then Finalise, Comments and Edit, with collapse at the bottom", async ({ page }) => {
   await openBoard(page);
   // Card type, ID, ... order since 0.19.9; the type tooltip marks the draft.
   await expect(card(page).locator(".canvas-task-type")).toHaveAttribute("aria-label", "Task");
@@ -130,7 +131,7 @@ test("a draft card leads with its type icon and Draft badge, then Finalise, Comm
   ]);
 });
 
-test("a draft converts to a note and back without losing its fields or place", { tag: "@gate" }, async ({ page }) => {
+test("a draft converts to a note and back without losing its fields or place", async ({ page }) => {
   await openBoard(page);
   await page.locator("#zoom-label").dblclick();
   await card(page).locator(".task-title").click();

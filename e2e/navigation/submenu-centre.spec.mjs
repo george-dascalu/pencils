@@ -23,10 +23,3 @@ onDevices(['desktop','narrow'], () => test('Tasks and Planning submenus centre b
     await page.keyboard.press('Escape'); await expect(page.locator('.layout-tray')).toBeHidden();
   }
 }));
-onDevices(['ipad','phone'], () => test('touch layout trays remain above their bottom navigation @gate', async ({page}) => {
-  await page.goto(`${app.base}/#project/${app.project.id}/list`);
-  const tab=page.locator('.tabs [data-view="tasks"]'); await expect(tab).toHaveAttribute('aria-controls','layout-tray'); await tab.click();
-  const tray=page.locator('.layout-tray[data-open]'); await expect(tray).toBeVisible();
-  const [t,n]=await Promise.all([tray.boundingBox(),page.locator('.topbar .tabs').boundingBox()]);
-  expect(t.y+t.height).toBeLessThanOrEqual(n.y); expect(Math.abs(t.x+t.width/2-n.x-n.width/2)).toBeLessThan(1);
-}));

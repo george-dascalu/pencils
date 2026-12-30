@@ -75,28 +75,26 @@ onDevices(["desktop", "phone"], () => {
     }));
     expect(crossings).toEqual([]);
   });
-
-  test("arrows fanning out from one card share one label", async ({ page }) => {
-    await open(page);
-    // Phones open boards at the remembered camera too; make sure the parent is in view.
-    await page.locator('[data-node="p"]').waitFor();
-    const labels = (await edgeLabels(page)).filter((l) => l.edge.startsWith("e-p-"));
-    expect(labels, `one label for the three children ${JSON.stringify(labels)}`).toHaveLength(1);
-    expect(labels[0].text).toBe("parent of");
-    expect(labels[0].edge, "the label belongs to the first arrow, so it does not move between renders").toBe("e-p-c1");
-    for (const task of [app.C1, app.C2, app.C3]) expect(labels[0].tooltip, "the tooltip names every child").toMatch(new RegExp(task.key));
-    // The label sits on the shared trunk, clear of the cards.
-    const box = await page.locator('#canvas .edge-label[data-edge="e-p-c1"][data-edge-label="main"]').boundingBox();
-    for (const node of ["p", "c1", "c2", "c3"]) {
-      const n = await page.locator(`[data-node="${node}"]`).boundingBox();
-      if (!n) continue; // Cards outside the phone's view are not drawn.
-      const overlap = box.x < n.x + n.width && box.x + box.width > n.x && box.y < n.y + n.height && box.y + box.height > n.y;
-      expect(overlap, `label clear of card ${node}: ${JSON.stringify({ box, n })}`).toBe(false);
-    }
-  });
 });
 
-onDevices(["desktop", "ipad", "phone"], () => {
+test("arrows fanning out from one card share one label", async ({ page }) => {
+  await open(page);
+  await page.locator('[data-node="p"]').waitFor();
+  const labels = (await edgeLabels(page)).filter((l) => l.edge.startsWith("e-p-"));
+  expect(labels, `one label for the three children ${JSON.stringify(labels)}`).toHaveLength(1);
+  expect(labels[0].text).toBe("parent of");
+  expect(labels[0].edge, "the label belongs to the first arrow, so it does not move between renders").toBe("e-p-c1");
+  for (const task of [app.C1, app.C2, app.C3]) expect(labels[0].tooltip, "the tooltip names every child").toMatch(new RegExp(task.key));
+  // The label sits on the shared trunk, clear of the cards.
+  const box = await page.locator('#canvas .edge-label[data-edge="e-p-c1"][data-edge-label="main"]').boundingBox();
+  for (const node of ["p", "c1", "c2", "c3"]) {
+    const n = await page.locator(`[data-node="${node}"]`).boundingBox();
+    const overlap = box.x < n.x + n.width && box.x + box.width > n.x && box.y < n.y + n.height && box.y + box.height > n.y;
+    expect(overlap, `label clear of card ${node}: ${JSON.stringify({ box, n })}`).toBe(false);
+  }
+});
+
+onDevices(["desktop", "phone"], () => {
   test("long card titles end in an ellipsis", async ({ page }) => {
     await open(page);
     const title = page.locator('[data-node="c1"] .live-card-heading .task-title');

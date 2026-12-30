@@ -106,20 +106,6 @@ onDevices(["phone", "ipad"], () => {
     await expect(page.locator("#canvas-name-form"), "the dialog stays open").toHaveCount(1);
   });
 
-  test("with a dialog open, Safari's pinch events over the dialog are cancelled", async ({ page }) => {
-    await open(page);
-    await openNameDialog(page);
-    expect(await safariPinchCancelled(page, "#canvas-name-form .dialog-body")).toEqual(allCancelled);
-  });
-
-  test("Safari's pinch events never zoom the page over the board or a list", async ({ page }) => {
-    await open(page);
-    expect(await safariPinchCancelled(page, "#canvas"), "over the board").toEqual(allCancelled);
-    await page.goto(url().replace(/board\/.*$/, "list"));
-    await page.locator(".task-row").first().waitFor();
-    expect(await safariPinchCancelled(page, ".main"), "over the List view").toEqual(allCancelled);
-  });
-
   test("with no dialog, two fingers on the board zoom it", async ({ page }) => {
     const cdp = await open(page);
     const card = await page.locator('[data-node="c"]').boundingBox();
@@ -167,12 +153,26 @@ onDevices(["ipad"], () => {
     await expect.poll(async () => (await camera(page)).zoom, { message: "board zooms" }).not.toBe(before.zoom);
     expect((await camera(page)).scale).toBe(1);
   });
+
+  test("with a dialog open, Safari's pinch events over the dialog are cancelled", async ({ page }) => {
+    await open(page);
+    await openNameDialog(page);
+    expect(await safariPinchCancelled(page, "#canvas-name-form .dialog-body")).toEqual(allCancelled);
+  });
+
+  test("Safari's pinch events never zoom the page over the board or a list", async ({ page }) => {
+    await open(page);
+    expect(await safariPinchCancelled(page, "#canvas"), "over the board").toEqual(allCancelled);
+    await page.goto(url().replace(/board\/.*$/, "list"));
+    await page.locator(".task-row").first().waitFor();
+    expect(await safariPinchCancelled(page, ".main"), "over the List view").toEqual(allCancelled);
+  });
 });
 
 // Owner request, 29 October 2026: a finger must not drag the whole app up or down. Safari's
 // rubber-band bounce moves the page even where nothing scrolls; the page itself never
-// overscrolls, while lists and panels keep scrolling.
-onDevices(["phone", "ipad", "desktop"], () => {
+// overscrolls, while lists and panels keep scrolling. One rule for every device: the phone runs it in WebKit too.
+onDevices(["phone"], () => {
   test("the page itself never bounces or drags with the finger", async ({ page }) => {
     await page.goto(`${app.base}/#project/${app.project.id}/list`);
     await page.locator(".topbar").waitFor();

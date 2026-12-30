@@ -1,6 +1,7 @@
 // Owner request, 2 November 2026: a wider new-project dialog with Details, Card types and Workflow steps.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { clickControl } from "../helpers/menu-controls.mjs";
+import { newCard } from "../helpers/new-card.mjs";
 
 const app = useApp(async store => {
   const organisation = await store.createOrganisation({ title: "Studio", people: [{ id: "alice", name: "Alice" }, { id: "bob", name: "Bob" }], teams: [{ id: "design", name: "Design", members: ["alice"] }] });
@@ -48,12 +49,14 @@ onDevices(["desktop", "ipad", "phone"], () => test("project setup keeps details,
   await expect(form).toHaveAttribute("data-step", "3");
   await expect(form.locator(".hierarchy-editor")).toBeHidden();
   await expect(form.locator("[data-workflow-section]")).toBeVisible();
+  if (device !== "desktop") expect(await page.evaluate(() => document.activeElement.matches("input, textarea"))).toBe(false);
   await form.locator("[data-status-details] > summary").click();
   await form.getByLabel("New status name", { exact: true }).fill("Blocked");
   await form.getByRole("button", { name: "Add status", exact: true }).click();
   if (device !== "desktop") expect(await page.evaluate(() => document.activeElement.matches("input, textarea"))).toBe(false);
   await form.locator('[data-workflow-status="backlog"] [data-status-name]').fill("Ideas");
   await form.locator('[data-workflow-status="review"] [data-status-initial]').check();
+  await form.locator('[data-workflow-status="todo"] [data-status-remove]').click();
   for (const theme of ["light", "dark"]) {
     await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
     expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
@@ -78,7 +81,14 @@ onDevices(["desktop", "ipad", "phone"], () => test("project setup keeps details,
   expect(created.schema.hierarchy.mode).toBe("enforced");
   expect(created.schema.status_labels.backlog).toBe("Ideas");
   expect(created.schema.initial_status).toBe("review");
-  expect(created.schema.statuses).toContain("blocked");
+  expect(created.schema.statuses).toEqual(["backlog", "in-progress", "review", "done", "blocked"]);
+  // The new project's cards use its own workflow at once.
+  if (device === "desktop") {
+    // The dialog closes before the new project opens.
+    await page.locator(".breadcrumb strong").filter({ hasText: `New ${device} project` }).waitFor();
+    await newCard(page);
+    await expect.poll(() => page.locator("#task-form [name=status] option").evaluateAll((els) => els.map((el) => el.value))).toEqual(created.schema.statuses);
+  }
 }));
 
 test("project setup validates each step, resets people on organisation change and preserves edits after a failed create", async ({ page }) => {
@@ -111,7 +121,7 @@ test("project setup validates each step, resets people on organisation change an
   await expect(form.locator('[name="title"]')).toHaveValue("Retry project");
 });
 
-onDevices(["desktop", "phone"], () => test("a project draft restores every step without creating a project", async ({ page }) => {
+test("a project draft restores every step without creating a project", async ({ page }) => {
   let form = await open(page);
   const before = (await app.store.list(app.organisation.id)).projects.length;
   await form.locator('[name="title"]').fill("Restored project");
@@ -136,8 +146,7 @@ onDevices(["desktop", "phone"], () => test("a project draft restores every step 
   await next(form);
   await expect(form.locator("[data-workflow-rules]")).toBeChecked();
   expect((await app.store.list(app.organisation.id)).projects).toHaveLength(before);
-  if (page.viewportSize().width < 600) expect(await page.evaluate(() => document.activeElement.matches("input, textarea"))).toBe(false);
-}));
+});
 
 // Owner report (F0.22-92): on iPad the Workflow step's status rows ran past the dialog, cutting off
 // Remove, and removing a status jumped the step back to its top.
@@ -161,7 +170,7 @@ onDevices(["ipad", "desktop"], () => test("the Workflow step's status rows fit t
 
 // Owner requests (F0.22-93, F0.22-94): the key is checked as you type, a taken key names the project using it,
 // and Details is compact, with the people listed down the right of the name, key and organisation.
-onDevices(["desktop", "ipad"], () => test("the project key is checked as you type and names the project using it", async ({ page }) => {
+test("the project key is checked as you type and names the project using it", async ({ page }) => {
   const form = await open(page), key = form.locator('[name="key"]'), status = form.locator("[data-key-status]");
   await form.locator('[name="title"]').fill("Cooking");
   await key.fill("rec");
@@ -177,7 +186,7 @@ onDevices(["desktop", "ipad"], () => test("the project key is checked as you typ
   await expect(key).not.toHaveAttribute("aria-invalid", "true");
   await next(form);
   await expect(form).toHaveAttribute("data-step", "2");
-}));
+});
 
 onDevices(["desktop", "ipad", "phone"], () => test("Details is compact, with the people listed beside the name, key and organisation", async ({ page, device }) => {
   const form = await open(page);

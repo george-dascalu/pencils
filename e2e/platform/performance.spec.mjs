@@ -8,7 +8,7 @@ import { performance } from "node:perf_hooks";
 import { test, expect } from "../fixtures.mjs";
 import { Store } from "../../server/store.js";
 
-test("3,001 task files load cold and cached without warnings, and outside edits show up", async ({}, testInfo) => {
+test("3,001 task files load cold and cached without warnings, and outside edits show up", { tag: "@heavy" }, async ({}, testInfo) => {
   test.setTimeout(120000);
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-large-"));
   const store = new Store(root);

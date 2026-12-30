@@ -20,7 +20,7 @@ async function open(page, project) {
   await expect(page.locator('.week-board')).toBeVisible();
 }
 
-onDevices(['desktop', 'ipad', 'phone'], () => {
+onDevices(['desktop', 'phone'], () => {
   test('Group by alone chooses the Week board rows, with no Tags | Time of day switch', async ({ page }) => {
     await open(page, app.project);
     await expect(page.getByRole('group', { name: 'Rows' })).toHaveCount(0);

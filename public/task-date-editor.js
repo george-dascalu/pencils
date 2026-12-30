@@ -129,6 +129,10 @@ export function taskDateEditor(ctx) {
       if (signature === lastValues && rule === lastRepeat) return;
       // An untouched rule stays out, so one set elsewhere meanwhile is kept.
       if (rule !== lastRepeat) changes.recurrence = repeat;
+      // The form sends all its dates. Where a merged save gave the card another writer's date or rule, the
+      // form still shows the old one: the edit starts from that.
+      const before = { ...JSON.parse(lastValues), ...(changes.recurrence !== undefined && lastRepeat && { recurrence: JSON.parse(lastRepeat) }) }, held = task(id);
+      const shown = Object.fromEntries(Object.entries(before).filter(([key, value]) => JSON.stringify(held?.[key] ?? null) !== JSON.stringify(value)));
       lastValues = signature; lastRepeat = rule;
       const generation = ++current.generation;
       current.pending++;
@@ -136,7 +140,7 @@ export function taskDateEditor(ctx) {
       error.hidden = true;
       try {
         // The shared durable queue merges edits made while a request is in flight.
-        await patchTask(id, changes);
+        await patchTask(id, changes, true, shown);
         const pending = ctx.sync?.entries.get(url);
         if (pending?.blocked || pending?.conflict)
           throw new Error(

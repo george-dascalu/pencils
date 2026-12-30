@@ -8,6 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import http from "node:http";
 import { Store } from "../server/store.js";
+import { createServer } from "../server/index.js";
 import { Home, defaultPanels, PANEL_TYPES } from "../server/home.js";
 import { Visits } from "../server/visits.js";
 import { framingAllowed, privateAddress, checkEmbed, fetchEmbed } from "../server/embed-check.js";
@@ -143,4 +144,16 @@ test("the grid pushes overlapped panels down and keeps a reading order", () => {
   const moved = compact(panels.map((p) => (p.id === "b" ? { ...p, x: 0, y: 1 } : p)), "b");
   assert.deepEqual(moved.map((p) => [p.id, p.x, p.y]), [["a", 0, 5], ["b", 0, 1], ["c", 0, 9]]);
   assert.deepEqual(stackOrder([{ id: "x", x: 6, y: 0 }, { id: "y", x: 0, y: 2 }, { id: "z", x: 0, y: 0 }]).map((p) => p.id), ["z", "x", "y"]);
+});
+
+test("the Web page check's route refuses private addresses, the app's own pages and other schemes", async (t) => {
+  const server = createServer(await store(t));
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const check = async (url) => { const r = await fetch(`${base}/api/home/embed?url=${encodeURIComponent(url)}`); return [r.status, (await r.json()).error]; };
+  assert.deepEqual(await check("http://127.0.0.1:1/"), [400, "Private and local addresses can't be shown here."]);
+  assert.deepEqual(await check("http://[::ffff:7f00:1]/"), [400, "Private and local addresses can't be shown here."]);
+  assert.deepEqual(await check(`${base}/`), [400, "Pencils' own pages can't be shown in a panel."]);
+  assert.deepEqual(await check("ftp://example.com/"), [400, "Only http and https pages can be shown."]);
 });

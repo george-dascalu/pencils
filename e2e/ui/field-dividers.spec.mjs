@@ -1,5 +1,5 @@
 // Owner request, 30 December 2026 (F0.24-10): the fields of a group stand apart by space alone, with no
-// divider, border or shadow between them, on board cards too.
+// divider, border or shadow between them, on board cards too. A group uses one text size.
 import { test, expect, onDevices } from "../fixtures.mjs";
 import { useCustomApp } from "../helpers/custom-server.mjs";
 
@@ -31,10 +31,22 @@ async function apart(groups) {
   }
 }
 
-onDevices(["desktop", "ipad", "phone"], () => test("grouped fields have no dividers, and a board card keeps its status dot and arrow @gate", async ({ page }) => {
+const values = ".task-assignee, .field-chip-status, .canvas-task-status, .canvas-task-date, .due, .row-due";
+async function oneTextSize(boxes, view) {
+  const sizes = await boxes.evaluateAll((boxes, values) => boxes.map((box) => [...box.querySelectorAll(values)]
+    .filter((el) => el.getClientRects().length && getComputedStyle(el).visibility !== "hidden")
+    .map((el) => ({ field: el.className, size: getComputedStyle(el).fontSize }))).filter((fields) => fields.length > 1), values);
+  expect(sizes.length, view).toBeGreaterThan(0);
+  for (const fields of sizes) expect(new Set(fields.map((field) => field.size)).size, `${view}: ${JSON.stringify(fields)}`).toBe(1);
+}
+
+onDevices(["desktop", "ipad", "phone"], () => test("grouped fields share one text size and have no dividers, and a board card keeps its status dot and arrow @gate", async ({ page }) => {
   for (const view of [`board/${app.board.id}`, "list", "tree", "kanban"]) {
     await page.goto(`${app.base}/#project/${app.project.id}/${view}`);
     await expect(page.locator(".field-box:visible").first()).toBeVisible();
+    // The look written below stays for the next view.
+    await page.evaluate(() => window.PencilsAppearance.write({ look: "default", theme: "light" }));
+    await oneTextSize(page.locator(".field-box:visible"), view);
     for (const theme of ["light", "dark"]) {
       await page.evaluate((theme) => window.PencilsAppearance.write({ look: "paper", theme }), theme);
       await apart(page.locator(".field-box:visible"));
@@ -45,7 +57,10 @@ onDevices(["desktop", "ipad", "phone"], () => test("grouped fields have no divid
       expect(style.image).toContain("data:image/svg+xml");
       expect(style.image).toContain("radial-gradient");
       expect(style.sizes).toHaveLength(2);
+      expect(parseFloat(style.sizes[0]), "the arrow keeps its own size beside the dot").toBeGreaterThan(8);
+      expect(style.sizes[1]).toBe("8px 8px");
       await status.click();
+      await expect(page.locator("#shared-select-menu")).toBeVisible();
       await page.locator("#shared-select-menu").getByRole("option", { name: "Done", exact: true }).click();
       await expect(status).toHaveValue("done");
     }

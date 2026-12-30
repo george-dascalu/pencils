@@ -2,6 +2,7 @@
 // like List and Tree: its scroller reaches the bottom of the screen and its last item scrolls clear
 // of the bar.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
+import { openSidebar } from "../helpers/menu-controls.mjs";
 
 const app = useApp(async (store) => {
   const organisation = await store.createOrganisation({ title: "Bar", people: Array.from({ length: 24 }, (_, i) => ({ id: `p${i}`, name: `Person ${i}`, capacity: 40 })) });
@@ -19,14 +20,14 @@ const app = useApp(async (store) => {
 // once scrolled to the end, against the bar's top.
 const measure = (page) => page.evaluate(async () => {
   const tabs = document.querySelector(".topbar .tabs");
-  if (!tabs?.getClientRects().length) return { found: false, nobar: true };
+  if (!tabs?.getClientRects().length) return { nothing: "no bottom bar" };
   const bar = tabs.getBoundingClientRect();
   const scrollers = [...document.querySelectorAll(".main *")].filter((el) => {
     const style = getComputedStyle(el), r = el.getBoundingClientRect();
     return /auto|scroll/.test(style.overflowY) && el.scrollHeight > el.clientHeight + 1 && r.height > innerHeight / 3 && !el.closest(".topbar, dialog, .sidebar");
   });
   const el = scrollers.sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight)[0];
-  if (!el) return { found: false };
+  if (!el) return { nothing: "no scroller" };
   // To the end at once, then until it stays put (content may load as it goes).
   el.style.scrollBehavior = "auto";
   for (let i = 0, was = -1; i < 30 && el.scrollTop !== was; i++) {
@@ -36,11 +37,16 @@ const measure = (page) => page.evaluate(async () => {
   }
   // Only what this scroller moves: items inside a nested scroller or a clipped box don't count.
   const own = (c) => { for (let a = c.parentElement; a && a !== el; a = a.parentElement) if (getComputedStyle(a).overflowY !== "visible") return false; return true; };
-  // Leaves (text and controls), as a box's own bottom padding is the clearance itself.
-  const items = [...el.querySelectorAll("*")].filter((c) => !c.firstElementChild && own(c) && c.getClientRects().length && c.getBoundingClientRect().height > 1 && c.getBoundingClientRect().width > 1 && getComputedStyle(c).visibility !== "hidden" && !/fixed|sticky/.test(getComputedStyle(c).position));
-  const lastItem = items.sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom)[0], last = lastItem?.getBoundingClientRect().bottom ?? 0;
+  // Leaves (text and controls), as a box's own bottom padding is the clearance itself. Where every
+  // leaf is in a clipped box (Home's panels, the timeline), those boxes are the items.
+  const shown = (c) => own(c) && c.getClientRects().length && c.getBoundingClientRect().height > 1 && c.getBoundingClientRect().width > 1 && getComputedStyle(c).visibility !== "hidden" && !/fixed|sticky/.test(getComputedStyle(c).position);
+  const all = [...el.querySelectorAll("*")], leaves = all.filter((c) => !c.firstElementChild && shown(c));
+  const items = leaves.length ? leaves : all.filter((c) => getComputedStyle(c).overflowY !== "visible" && shown(c));
+  const lastItem = items.sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom)[0];
+  if (!lastItem) return { nothing: "no last item" };
+  const last = lastItem.getBoundingClientRect().bottom;
   const name = el.id ? `#${el.id}` : `.${[...el.classList].join(".")}`;
-  return { found: true, name, bottom: Math.round(el.getBoundingClientRect().bottom), height: innerHeight, last: Math.round(last), barTop: Math.round(bar.top), lastItem: `${lastItem?.tagName}.${[...(lastItem?.classList || [])].join(".")} top ${Math.round(el.scrollTop)}/${el.scrollHeight - el.clientHeight}` };
+  return { name, bottom: Math.round(el.getBoundingClientRect().bottom), height: innerHeight, last: Math.round(last), barTop: Math.round(bar.top), lastItem: `${lastItem.tagName}.${[...lastItem.classList].join(".")} top ${Math.round(el.scrollTop)}/${el.scrollHeight - el.clientHeight}` };
 });
 
 const PAGES = [
@@ -53,26 +59,33 @@ const PAGES = [
   ["timeline", (p) => `#project/${p.project.id}/timeline`, ".task-timeline"],
   ["capacity", (p) => `#project/${p.project.id}/capacity`, "#view-content[data-layout-view='capacity']"],
   ["settings", (p) => `#project/${p.project.id}/settings/organisation`, ".settings-content, #settings-panel"],
+  ["workflow settings", (p) => `#project/${p.project.id}/settings/workflow`, "#settings-panel .workflow-editor"],
   ["home", () => "#home", ".home-grid"],
-  ["help", () => "#help/miro", ".help-page"],
-  ["roadmap", () => "#help/roadmap", ".help-page"],
+  // Help (and Roadmap, the same page) has the bar only when it is opened from a project, with its button in the sidebar.
+  ["help", (p) => `#project/${p.project.id}/list`, ".task-row", "Help & guides"],
 ];
 
 // A page can still redraw once after it first shows (Settings loads its section, views refresh), so
 // each page is measured until it holds, and every page reports.
 const soft = expect.configure({ soft: true, timeout: 8000 });
 onDevices(["ipad", "phone"], () => {
-  test("every view and page runs under the bar and scrolls its last item clear of it", async ({ page }) => {
+  test("every view and page runs under the bar and scrolls its last item clear of it", async ({ page, device }) => {
     await page.clock.setFixedTime(new Date("2026-11-04T12:00:00"));
-    for (const [name, url, ready] of PAGES) {
+    for (const [name, url, ready, button] of PAGES) {
       await page.goto(`${app.base}/${url(app)}`);
       await page.locator(ready).first().waitFor();
       await page.locator(".settings-loading").waitFor({ state: "detached" });
+      if (button) {
+        await openSidebar(page);
+        await page.locator(".phone-drawer-utilities").getByRole("button", { name: button, exact: true }).click();
+        await page.locator(".help-page").waitFor();
+      }
       await soft.poll(async () => {
         const m = await measure(page);
-        if (m.nobar || !m.found) return ""; // a page that hides the bar (Help), or nothing long enough to scroll
+        if (m.nothing) return `measured nothing: ${m.nothing}`;
         return [m.bottom < m.height - 6 && `${m.name} stops ${m.height - m.bottom}px above the bottom`, m.last > m.barTop + 1 && `${m.name}'s last item (${m.lastItem}) ends ${m.last - m.barTop}px under the bar`].filter(Boolean).join("; ");
       }, { message: name }).toBe("");
+      if (name === "document" && device === "phone") await expect(page.locator("[data-document-stats]"), "the word count is in Document tools, not over the text").toBeHidden();
     }
   });
 });

@@ -7,7 +7,7 @@ const cell=(page,addr)=>page.locator(`[data-sheet-cell="${addr}"]`);
 // the locator and measure its connected element together, then use that box.
 async function headerBox(locator){let box;await expect.poll(async()=>{box=await locator.evaluate(el=>{const r=el.getBoundingClientRect();return el.isConnected&&r.width&&r.height?{x:r.x,y:r.y,width:r.width,height:r.height}:null;});return!!box;}).toBe(true);return box;}
 async function edit(page,addr,value){await cell(page,addr).click();const input=page.getByLabel('Cell value or formula',{exact:true});await input.fill(value);await input.press('Enter');}
-onDevices(['desktop','ipad','phone'],()=>test('row/column names, hide/show, deletion and worksheet size use header controls and persist @gate',async({page})=>{
+onDevices(['desktop','phone'],()=>test('row/column names, hide/show, deletion and worksheet size use header controls and persist @gate',async({page})=>{
  const doc=await open(page);expect((await app.store.getDocument(app.project.id,doc.id)).table.workbook.sheets['sheet-1'].rowCount).toBe(100);
  await edit(page,'A1','Keep');await page.getByRole('button',{name:'Column A options',exact:true}).click();await page.getByRole('button',{name:'Rename column',exact:true}).click();await page.getByLabel('Column name',{exact:true}).fill('Budget');await page.getByRole('button',{name:'Rename',exact:true}).click();
  await expect(page.getByRole('button',{name:'Column A options',exact:true})).toContainText('Budget');
@@ -28,7 +28,7 @@ test('dragging a row and a column carries their data and keeps formulas correct'
  const row=page.getByRole('button',{name:'Row 1 options',exact:true}),row3=page.getByRole('button',{name:'Row 3 options',exact:true});f=await headerBox(row);t=await headerBox(row3);await page.mouse.move(f.x+f.width/2,f.y+f.height/2);await page.mouse.down();await page.mouse.move(t.x+t.width/2,t.y+t.height-4,{steps:6});await expect(page.locator('.sheet-axis-drop-line')).toHaveAttribute('data-before','3');await page.mouse.up();await expect(cell(page,'C3')).toHaveText('10');await expect(cell(page,'B3')).toHaveText('30');
 });
 
-onDevices(['ipad','phone'],()=>test('a held touch drags a header and Escape cancels a second move @gate',async({page})=>{
+onDevices(['phone'],()=>test('a held touch drags a header and Escape cancels a second move @gate',async({page})=>{
  await open(page);await edit(page,'A1','Keep');
  // Enter queues a virtual-grid redraw. Measure headers only after that edited
  // value is painted, so a replaced header cannot yield a null bounding box.
@@ -41,6 +41,6 @@ onDevices(['ipad','phone'],()=>test('a held touch drags a header and Escape canc
 onDevices(['ipad'],()=>test('native touch can hold and move a table row',async({page})=>{
  await open(page);await edit(page,'A1','Touch');await expect(cell(page,'A1')).toHaveText('Touch');const cdp=await page.context().newCDPSession(page);const a=await page.getByRole('button',{name:'Row 1 options',exact:true}).boundingBox(),b=await page.getByRole('button',{name:'Row 3 options',exact:true}).boundingBox();await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:a.x+a.width/2,y:a.y+a.height/2}]});await expect(page.getByRole('button',{name:'Row 1 options',exact:true})).toHaveClass(/sheet-axis-held/);await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height-3}]});await expect(page.locator('.sheet-axis-drop-line')).toHaveAttribute('data-before','3');await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await expect(cell(page,'A3')).toHaveText('Touch');
 }));
-onDevices(['desktop','ipad','phone'],()=>test('table properties open from their dedicated button without using grid space @gate',async({page,device})=>{
+onDevices(['desktop','phone'],()=>test('table properties open from their dedicated button without using grid space @gate',async({page,device})=>{
  await open(page);await expect(page.locator('#document-form .document-properties')).toHaveCount(0);const top=await page.locator('.sheet-formula-bar').boundingBox(),button=page.getByRole('button',{name:'Properties',exact:true});await documentBarAction(page,'Properties');const props=page.getByRole('dialog',{name:'Properties',exact:true});await expect(props).toBeVisible();await props.getByLabel('Tags',{exact:true}).fill('budget');await props.getByLabel('Tags',{exact:true}).press('Tab');if(device!=='phone')await button.click();else await page.keyboard.press('Escape');await expect(props).toHaveCount(0);const after=await page.locator('.sheet-formula-bar').boundingBox();expect(after.y).toBe(top.y);await expect(cell(page,'A1')).toBeVisible();
 }));

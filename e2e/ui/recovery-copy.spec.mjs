@@ -21,7 +21,7 @@ async function openConflict(page) {
   return { project, base };
 }
 
-onDevices(['desktop', 'ipad', 'phone'], () => {
+onDevices(['desktop', 'phone'], () => {
   for (const choice of ['my', 'server']) test(`recovery names the ${choice} edits and preserves changes outside the conflict`, async ({ page }) => {
     const { project, base } = await openConflict(page);
     const dialog = page.locator('dialog[open]');

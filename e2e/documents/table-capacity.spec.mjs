@@ -5,7 +5,7 @@ async function seed(){const store=app.store,project=app.project;const record=awa
  sheet.rowCount=1000;sheet.cellData=Object.fromEntries(Array.from({length:1000},(_,r)=>[r,Object.fromEntries(Array.from({length:26},(_,c)=>[c,c===0?{v:`Row ${r+1}`} : c===25?{f:`=SUM(B${r+1}:Y${r+1})`}:{v:r+c}]))]));
  await store.mutate(()=>store.updateDocument(project.id,record.id,{revision:record.revision,table}));return record;
 }
-onDevices(['desktop','ipad','phone'],()=>test('a 1,000-row worksheet calculates, scrolls with bounded DOM and saves an edit @gate',async({page,device},testInfo)=>{
+onDevices(['desktop','phone'],()=>test('a 1,000-row worksheet calculates, scrolls with bounded DOM and saves an edit @gate',async({page,device},testInfo)=>{
  const record=await seed();const started=Date.now();await page.goto(`${app.base}/#project/${app.project.id}/documents/${record.id}`);await expect(page.locator('[data-sheet-cell="Z2"]')).toHaveText('324',{timeout:20000});const loadMs=Date.now()-started;
  const scroll=page.locator('.document-sheet-scroll');
  const metrics=await scroll.evaluate(async el=>{const frames=[];for(let i=1;i<=24;i++){const start=performance.now();el.scrollTop=(el.scrollHeight-el.clientHeight)*i/24;await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);frames.push(performance.now()-start);}frames.sort((a,b)=>a-b);return{scrollMedianMs:frames[Math.floor(frames.length/2)],scrollP95Ms:frames[Math.floor(frames.length*.95)],mountedCells:el.querySelectorAll('[data-sheet-cell]').length,mountedRows:el.querySelectorAll('tbody tr').length,totalHeight:el.scrollHeight};});

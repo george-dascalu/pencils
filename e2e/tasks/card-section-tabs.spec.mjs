@@ -120,23 +120,23 @@ onDevices(["desktop", "ipad"], () => {
     expect(new Set(Object.values(gaps)).size, JSON.stringify(gaps)).toBe(1);
     expect(new Set(Object.values(rows)).size, JSON.stringify(rows)).toBe(1);
   });
+});
 
-  // The tabs sit inside the chosen section, whose own handlers must not take a tab for one of their buttons.
-  test("switching tabs saves nothing, whichever section holds the row", async ({ page }) => {
-    await open(page, app.plain);
-    const writes = [];
-    // Opening the card records a visit; nothing else may write.
-    page.on("request", (request) => { if (request.method() !== "GET" && !request.url().endsWith("/api/visits")) writes.push(`${request.method()} ${request.url()}`); });
-    const all = tabs(page).getByRole("tab");
-    for (const name of ["Relationships", "Documents", "Boards", "Notes", "Attachments", "Relationships", "Notes", "Relationships"]) {
-      await all.filter({ hasText: name }).click();
-      await expect(all.filter({ hasText: name })).toHaveAttribute("aria-selected", "true");
-    }
-    // Relationships shows again with nothing said: no tab was taken for one of its buttons.
-    await expect(page.locator("#task-form .task-relationship-sort > summary")).toBeVisible();
-    await expect(page.locator("#task-form [data-relationship-status]")).toBeHidden();
-    expect(writes).toEqual([]);
-  });
+// The tabs sit inside the chosen section, whose own handlers must not take a tab for one of their buttons.
+test("switching tabs saves nothing, whichever section holds the row", async ({ page }) => {
+  await open(page, app.plain);
+  const writes = [];
+  // Opening the card records a visit; nothing else may write.
+  page.on("request", (request) => { if (request.method() !== "GET" && !request.url().endsWith("/api/visits")) writes.push(`${request.method()} ${request.url()}`); });
+  const all = tabs(page).getByRole("tab");
+  for (const name of ["Relationships", "Documents", "Boards", "Notes", "Attachments", "Relationships", "Notes", "Relationships"]) {
+    await all.filter({ hasText: name }).click();
+    await expect(all.filter({ hasText: name })).toHaveAttribute("aria-selected", "true");
+  }
+  // Relationships shows again with nothing said: no tab was taken for one of its buttons.
+  await expect(page.locator("#task-form .task-relationship-sort > summary")).toBeVisible();
+  await expect(page.locator("#task-form [data-relationship-status]")).toBeHidden();
+  expect(writes).toEqual([]);
 });
 
 test("the last chosen tab opens again, on any card that has it, and a card without it opens on its first", async ({ page }) => {

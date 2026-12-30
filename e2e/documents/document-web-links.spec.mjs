@@ -1,4 +1,4 @@
-import { test, expect, useApp, onDevices } from '../fixtures.mjs';
+import { test, expect, useApp } from '../fixtures.mjs';
 import { chooseDocumentView, editorSource } from '../helpers/documents.mjs';
 const app=useApp(async store=>({project:await store.createProject({title:'Web links',key:'WL'})}));
 const url='https://example.test/guide?q=hello#section';
@@ -20,11 +20,11 @@ for(const modifier of ['Control','Meta'])test(`${modifier}-click opens a reveale
   await open(page,`[Example](https://example.test/a_(b))\n\n${url}\n`);await chooseDocumentView(page,'Source');
   for(const [text,target] of [['Example','https://example.test/a_(b)'],[url,url]]){const popup=page.waitForEvent('popup');await clickSource(page,text,modifier);const tab=await popup;await expect(tab).toHaveURL(target);await tab.close();}
 });
-onDevices(['desktop','ipad','phone'],()=>test('rendered links in text, callouts and cells open the same URL',{tag:'@gate'},async({page})=>{
+test('rendered links in text, callouts and cells open the same URL',{tag:'@gate'},async({page})=>{
   await open(page,`[Text](${url})\n\n> [!note] Links\n> [Callout](${url})\n\n| Link |\n| --- |\n| [Cell](${url}) |\n`);
   for(const name of ['Text','Callout','Cell']){const popup=page.waitForEvent('popup');await page.locator('#document-form').getByRole('link',{name,exact:true}).click({modifiers:['Control']});const tab=await popup;await expect(tab).toHaveURL(url);await tab.close();}
   await chooseDocumentView(page,'Reading');const popup=page.waitForEvent('popup');await page.locator('.document-reading').getByRole('link',{name:'Text',exact:true}).click({modifiers:['Control']});const tab=await popup;await expect(tab).toHaveURL(url);await tab.close();
-}));
+});
 test('Ctrl-click also opens URLs typed inside editable callouts, cells and code blocks',{tag:'@gate'},async({page})=>{
   await open(page,'> [!note] Links\n> Text\n\n| Link |\n| --- |\n| Text |\n\n```text\nText\n```\n');
   for(const name of ['Callout content','Row 1, column 1','Code block']){

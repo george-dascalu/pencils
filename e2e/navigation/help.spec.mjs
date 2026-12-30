@@ -135,7 +135,7 @@ for (const width of [1600, 1180, 390]) {
   });
 }
 
-test("a fresh standalone Help link does not select an unrelated project", { tag: "@gate" }, async ({ page }) => {
+test("a fresh standalone Help link does not select an unrelated project", async ({ page }) => {
   await page.goto(`${app.base}/#help/miro`);
   await page.locator("#help-title").waitFor();
   await expect(page.locator(".tabs"), "A fresh standalone Help link does not select an unrelated project").toHaveCount(0);

@@ -126,7 +126,9 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   });
+});
 
+onDevices(['desktop', 'phone'], () => {
   test('dragging on the Week board moves dates and changes the row’s field @gate', async ({ page }) => {
     await open(page);
     // Expose the bottom row before dragging its cards; the dock now floats over the grid.
@@ -174,7 +176,7 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
     await expect(page.locator('.week-board-row-head .count')).toHaveCount(0);
     await expect(page.locator('.week-board [data-calendar-move]')).toHaveCount(0);
     const style = (selector, prop) => page.locator(selector).first().evaluate((el, prop) => getComputedStyle(el)[prop], prop);
-    // Since F0.24-12 the names sit on the page as the days do: the first day's divider sets them apart.
+    // Since F0.24-13 the names sit on the page as the days do: the first day's divider sets them apart.
     const head = await style('.week-board-row-head', 'backgroundColor');
     expect(head).toBe(await style('.week-board-day-head', 'backgroundColor'));
     expect(await style('.week-board-corner', 'backgroundColor')).toBe(head);

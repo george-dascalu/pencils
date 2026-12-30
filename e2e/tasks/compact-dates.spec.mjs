@@ -50,7 +50,7 @@ onDevices(["desktop", "ipad", "phone"], () => {
       if (device !== "desktop") expect(r[key].h, `${key} keeps a 44px target`).toBeGreaterThanOrEqual(44);
     }
     const cell = await dates.boundingBox();
-    // The group keeps to its dates, so Repeat can follow them (F0.24-11). All day ends it (F0.23-57).
+    // The group keeps to its dates, so Repeat can follow them (F0.24-12). All day ends it (F0.23-57).
     expect(r.group.w, "not stretched across the row").toBeLessThan(cell.width - r.allDay.w - 4);
     expect(r.group.right - (r.allDay.x + r.allDay.w), "All day ends the box").toBeLessThanOrEqual(6);
     expect(r.allDay.x + r.allDay.w, "All day inside the box").toBeLessThanOrEqual(r.group.right + 1);
@@ -83,7 +83,14 @@ onDevices(["desktop", "ipad", "phone"], () => {
     const r = await rects(popover);
     sameLine(r.start, r.from, "start time beside its date");
     sameLine(r.due, r.to, "end time beside its date");
+    expect(Math.abs(r.start.y - r.from.y)).toBeLessThan(1);
+    expect(Math.abs(r.due.y - r.to.y)).toBeLessThan(1);
     expect(r.from.x).toBeGreaterThanOrEqual(r.start.right - 1);
+    // Start sits above due, with their left edges in line, and All day does not start to the right of them.
+    expect(r.start.y + r.start.h).toBeLessThanOrEqual(r.due.y + 1);
+    expect(Math.abs(r.start.x - r.due.x)).toBeLessThan(1);
+    expect(r.allDay.x).toBeLessThanOrEqual(r.start.x);
+    expect(r.allDay.y + r.allDay.h).toBeLessThan(r.start.y);
     // F0.23-50: stacked, the times line up; F0.23-57: a click on a date opens the calendar, with no button.
     expect(Math.abs(r.from.x - r.to.x), "start and end times line up").toBeLessThanOrEqual(1);
     await expect(popover.getByRole("button", { name: "Choose start and due dates", exact: true })).toBeHidden();

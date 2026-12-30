@@ -4,7 +4,7 @@
 // to artifacts/board-capacity-100k.json (or CAPACITY_OUTPUT); CAPACITY_CASES=name,name picks
 // cases. Synthetic boards in a temporary vault, never the user's.
 // The cases measure rather than assert time budgets: each must load, pan, fit and save without a
-// page error.
+// page error. All are @heavy: they measure scale, and test/api.test.js guards the small save reply.
 import fs from "node:fs/promises";
 import os from "node:os";
 import { test, expect } from "../fixtures.mjs";
@@ -53,7 +53,7 @@ test.afterAll(async () => {
 });
 
 for (const scenario of cases.filter((s) => !selectedCases || selectedCases.includes(s.name))) {
-  test(`${scenario.name}: ${scenario.count} objects with ${scenario.edges} connectors load, pan, fit and save a move as a delta`, { tag: scenario.count >= 10000 ? "@heavy" : [] }, async ({ page, browser }, testInfo) => {
+  test(`${scenario.name}: ${scenario.count} objects with ${scenario.edges} connectors load, pan, fit and save a move as a delta`, { tag: "@heavy" }, async ({ page, browser }, testInfo) => {
     test.setTimeout(scenario.count >= 100000 ? 300000 : 120000);
     browserVersion = browser.version();
     const { store, project, tasks } = app;

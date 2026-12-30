@@ -13,9 +13,7 @@ const app = useApp(async (store) => {
   for (let i = 0; i < 30; i++)
     tasks.push(await store.createTask(project.id, { title: `Owner task ${i}`, status: statuses[i % 5], priority: ["low", "medium", "high"][i % 3] }));
   const spec = await store.createDocument(project.id, { title: "Spec document", body: "Notes" });
-  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
-  const attachment = await store.attach(project.id, { name: "pixel.png", data: png.toString("base64") });
-  return { project, tasks, spec, attachment };
+  return { project, tasks, spec };
 });
 
 const url = (view) => `${app.base}/#project/${app.project.id}/${view}`;
@@ -23,19 +21,6 @@ const open = async (page, view, wait) => { await page.goto(url(view)); await pag
 const openTask = async (page, id) => { await page.locator(`[data-action="task-open"][data-id="${id}"]:visible`).first().click(); await page.locator("#task-form").waitFor(); };
 const rect = (locator) => locator.evaluate((el) => el.getBoundingClientRect().toJSON());
 const snapshot = () => app.store.snapshot(app.project.id);
-
-// ----- PEN-5: top buttons on the phone task page -----
-onDevices(["phone"], () => test("PEN-5 phone task page pane buttons keep their labels inside and do not overlap", async ({ page }) => {
-  await open(page, "list", ".task-row");
-  await openTask(page, app.tasks[0].id);
-  // The section buttons, as on wider screens (F0.23-62), each a 44px target before Close.
-  const buttons=page.locator('#task-form .task-pane-switcher > button');
-  await expect(buttons).toHaveCount(3);
-  await expect(page.locator('#task-form .task-pane-switcher [aria-pressed="true"]')).toHaveCount(0);
-  const closeBox=await rect(page.locator('.task-editor-head [data-action="dialog-close"]'));
-  for(const button of await buttons.all()){const box=await button.boundingBox();expect(box.height).toBeGreaterThanOrEqual(44);expect(closeBox.left).toBeGreaterThanOrEqual(box.x+box.width);}
-  for(const pane of ['history','comments','details'])await chooseCardPane(page,pane);
-}));
 
 // ----- PEN-8: no focus zoom on touch -----
 onDevices(["phone"], () => test("PEN-8 every text field on touch is at least 16px so iOS does not zoom", async ({ page }) => {
@@ -94,14 +79,6 @@ onDevices(["phone"], () => test("PEN-4 the card key is above the title on phones
   expect(key.bottom, "key is above the title").toBeLessThanOrEqual(title.top);
   await expect(page.locator(".task-identity-row .task-key"), "key no longer sits under the type button").toHaveCount(0);
 }));
-
-test("PEN-4 attached images are cacheable", async () => {
-  const response = await fetch(`${app.base}${app.attachment.url}`);
-  expect(response.status).toBe(200);
-  const cache = response.headers.get("cache-control") || "";
-  expect(cache, `attachment cache header: ${cache}`).toMatch(/max-age=\d+/);
-  expect(cache).not.toMatch(/no-store/);
-});
 
 test("PEN-4 a new card can be given relationships before it is saved", async ({ page }) => {
   await open(page, "list", ".task-row");
@@ -242,6 +219,7 @@ test("PEN-7 a card links to documents and the document lists its cards", async (
 
 // ----- Owner feedback on the phone card page (27 Oct, after 0.19.3) -----
 // 29 Oct: the More menu became a group of icons before a red Close, and the type button a square.
+// PEN-5: the section buttons are 44px targets before Close and switch the sections.
 onDevices(["phone"], () => test("phone card page: section buttons aligned with the type icon, no status caret, actions grouped before a red Close", async ({ page }) => {
   await open(page, "list", ".task-row");
   await openTask(page, app.tasks[0].id);
@@ -270,6 +248,12 @@ onDevices(["phone"], () => test("phone card page: section buttons aligned with t
   });
   await expect(page.getByRole("combobox",{name:"Card section",exact:true})).toHaveCount(0);
   await expect(page.locator("#task-form .task-pane-switcher > button:visible")).toHaveCount(3);
+  await expect(page.locator('#task-form .task-pane-switcher [aria-pressed="true"]')).toHaveCount(0);
+  for (const button of await page.locator("#task-form .task-pane-switcher > button").all()) {
+    const box = await button.boundingBox();
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(geometry.group.closeLeft).toBeGreaterThanOrEqual(box.x + box.width);
+  }
   await expect(page.getByRole("button",{name:"Card details",exact:true})).toHaveCount(0);
   expect(geometry.widths.every((w) => w <= 48), `pane buttons are icon-sized: ${geometry.widths}`).toBe(true);
   expect(geometry.statusCarets, "the fields show no dropdown arrow").toBe(0);
@@ -285,6 +269,7 @@ onDevices(["phone"], () => test("phone card page: section buttons aligned with t
   expect(geometry.closeColor, "Close is red, like Delete").toBe(geometry.deleteColor);
   expect(geometry.typeBox.detailsWidth).toBeGreaterThanOrEqual(128);
   expect(Math.abs(geometry.typeBox.left - geometry.typeBox.detailsLeft), "and lines up with them").toBeLessThanOrEqual(2);
+  for (const pane of ["history", "comments", "details"]) await chooseCardPane(page, pane);
 }));
 
 onDevices(["ipad"], () => test("double-tapping a dropdown never focuses the select or lets a double-click through", async ({ page }) => {

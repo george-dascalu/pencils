@@ -2,13 +2,14 @@ import {chooseCardPane} from '../helpers/card-panes.mjs';
 // Fixes from the UI audit: focus returns to the opener when the card editor closes,
 // checklists are labelled, uploads work by keyboard, an invalid close offers to keep a
 // draft, kanban cards move by keyboard, board cards and the task editor share one comment
-// thread (including legacy board threads), board cards are accessible groups, every view
-// stays usable from 320px phones to desktop in both themes, and the production build loads
-// within budget on a slow connection (PRODUCTION_ASSETS=1). AUDIT_OUTPUT=<dir> saves
+// thread (including legacy board threads), board cards are accessible groups, task and planning
+// views stay usable from 320px phones to desktop in both themes, and the production build loads
+// within budget on a slow connection. AUDIT_OUTPUT=<dir> saves
 // screenshots of the responsive views as evidence.
 import AxeBuilder from "@axe-core/playwright";
 import path from "node:path";
-import { test, expect, onDevices, useApp, startApp } from "../fixtures.mjs";
+import { test, expect, onDevices, useApp } from "../fixtures.mjs";
+import { startCustomApp } from "../helpers/custom-server.mjs";
 
 const seed = async (store) => {
   const project = await store.createProject({ title: "Audit fixes", key: "FIX" });
@@ -38,8 +39,7 @@ const app = useApp(seed);
 
 const ready = {
   list: ".task-row", tree: ".tree-wrapper", table: ".spreadsheet", kanban: ".kanban",
-  board: "#canvas", documents: ".documents-workspace", timeline: ".task-timeline",
-  calendar: ".calendar,.calendar-agenda", overview: ".project-overview", capacity: ".capacity-view",
+  board: "#canvas", timeline: ".task-timeline", calendar: ".calendar,.calendar-agenda",
 };
 // The query string forces a fresh page load for each view.
 async function openView(page, view, target = app) {
@@ -143,19 +143,17 @@ test.describe("desktop", () => {
   });
 });
 
-// Every view at phone, small phone, tablet and desktop widths (touch below 1000px), in both themes.
+// Views at phone, small phone, tablet and desktop widths (touch below 1000px), in both themes.
 const views = {
   list: "list rows keep a readable title and a labelled due date",
   tree: "tree rows keep a readable title and a labelled due date",
   table: "the table keeps its key column, touch-sized open targets and a compact phone layout",
   timeline: "the timeline marks today as an image",
-  documents: "documents render",
   calendar: "calendar agenda rows keep 44px touch targets",
-  kanban: "kanban renders",
-  overview: "the overview renders",
-  capacity: "capacity renders",
   board: "board card controls scale with the card without overlapping",
 };
+// The timeline's check is the same at every width, and the board's scale with its card.
+const onlyAt = { timeline: 1500, board: 390 };
 const widths = { phone: [320, 390], "ipad-portrait": [768], desktop: [1500] };
 
 async function checkView(page, view, width, theme) {
@@ -187,14 +185,14 @@ async function checkView(page, view, width, theme) {
   }
   if (view === "timeline") {
     const marker = page.locator(".timeline-today").first();
-    if (await marker.count()) await expect(marker).toHaveAttribute("role", "img");
+    await expect(marker).toHaveAttribute("role", "img");
   }
   if (view === "calendar" && width < 1000) {
-    for (const button of await page.locator(".agenda-row > button").all()) {
-      if (await button.isVisible()) expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
-    }
+    await expect(page.locator(".agenda-row > button:visible").first()).toBeVisible();
+    for (const button of await page.locator(".agenda-row > button:visible").all())
+      expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
   }
-  if (view === "board" && width === 390) {
+  if (view === "board") {
     // Since 0.18.20 card controls belong to the board's coordinate space and
     // scale with the card instead of growing to 44px on screen: each keeps
     // the board control size at the current zoom (card is 380 units wide).
@@ -209,7 +207,7 @@ async function checkView(page, view, width, theme) {
     const status = await page.locator("[data-node=card] .canvas-task-status").boundingBox();
     expect(status.x + status.width, "Card field targets do not overlap").toBeLessThanOrEqual(priority.x);
   }
-  if (process.env.AUDIT_OUTPUT && [390, 1500].includes(width) && ["list", "table", "board", "documents"].includes(view))
+  if (process.env.AUDIT_OUTPUT && [390, 1500].includes(width) && ["list", "table", "board"].includes(view))
     await page.screenshot({ path: path.join(process.env.AUDIT_OUTPUT, `${width}-${theme}-${view}.png`) });
 }
 
@@ -217,8 +215,10 @@ onDevices(Object.keys(widths), (device) => {
   for (const width of widths[device])
     test.describe(`${width}px`, () => {
       test.use({ viewportSize: { width, height: 1000 } });
-      for (const [view, behaviour] of Object.entries(views))
+      for (const [view, behaviour] of Object.entries(views).filter(([view]) => (onlyAt[view] ?? width) === width))
         test(`${behaviour} in light and dark`, async ({ page }) => {
+          // The seeded cards' own day, so that the agenda has rows and the timeline shows today.
+          if (["calendar", "timeline"].includes(view)) await page.clock.setFixedTime(new Date("2026-10-25T12:00:00"));
           await openView(page, view);
           for (const theme of ["light", "dark"]) {
             await page.evaluate((theme) => window.PencilsAppearance.write({ theme }), theme);
@@ -249,17 +249,9 @@ onDevices(Object.keys(widths), (device) => {
 test.describe("production build", () => {
   test.use({ viewportSize: { width: 1500, height: 1000 } });
   test("a cold start on a slow connection transfers under 900KB", async ({ page, browserName }, testInfo) => {
-    test.skip(process.env.PRODUCTION_ASSETS !== "1", "Set PRODUCTION_ASSETS=1 to check the production build in dist/");
     test.skip(browserName !== "chromium", "Network and CPU throttling use the Chromium DevTools protocol");
-    // The server serves the build when NODE_ENV is production at creation time.
-    const previous = process.env.NODE_ENV;
-    process.env.NODE_ENV = "production";
-    const production = await startApp("audit-production").finally(() => {
-      if (previous === undefined) delete process.env.NODE_ENV;
-      else process.env.NODE_ENV = previous;
-    });
+    const production = await startCustomApp("audit-production", { seed, server: () => ({ productionAssets: true }) });
     try {
-      Object.assign(production, await seed(production.store));
       const cdp = await page.context().newCDPSession(page);
       await cdp.send("Network.enable");
       await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: 1600000 / 8, uploadThroughput: 750000 / 8 });

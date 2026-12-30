@@ -1,5 +1,6 @@
 // Cosmetic checks from the 27 October 2026 controls audit (reports/2026-10-27-controls-audit.md):
-// focus rings, ARIA states, icon and text sizes, sliders, popover tokens, empty states and toasts.
+// ARIA states, icon and text sizes, sliders, popover tokens, empty states and toasts.
+// The focus rings' rule is in test/themes.test.js.
 // Moved out of ui-controls.spec.mjs, split by tier (F0.22-21). Owner request T16 (31 October 2026):
 // the calendar's day numbers are a step smaller (12px) than the page's controls, with the same
 // 32px (44px on touch) targets.
@@ -20,15 +21,6 @@ const open = async (page, view, wait) => { await page.goto(url(view)); await pag
 const openBoard = (page) => open(page, `board/${app.board.id}`, "#canvas");
 const cssRules = (page) => page.evaluate(() => [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch { return []; } }).map((r) => r.cssText));
 const menu = (page) => page.locator("#shared-select-menu");
-
-
-test("focus rings use focus-visible with one width", async ({ page }) => {
-  await open(page, "list", ".task-row");
-  const rules = await cssRules(page);
-  expect(rules.some((r) => /(^|,\s*)button:focus\s*[,{]/.test(r)), "button:focus rule remains").toBe(false);
-  const twoPx = rules.filter((r) => /focus-visible[^{]*\{[^}]*outline:\s*2px solid/.test(r));
-  expect(twoPx.map((r) => r.slice(0, 80)), "2px focus rings remain").toEqual([]);
-});
 
 test("active states use ARIA instead of classes or primary styling", async ({ page }) => {
   await openBoard(page);

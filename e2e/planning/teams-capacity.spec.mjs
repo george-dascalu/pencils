@@ -172,7 +172,7 @@ test("Capacity's Scope and Team count as filters, and Clear filters resets them"
   await expect(summary).toHaveAttribute("aria-label", "Filters");
 });
 
-test("a capacity task opens in the shared task editor", { tag: "@gate" }, async ({ page }) => {
+test("a capacity task opens in the shared task editor", async ({ page }) => {
   await page.goto(`${app.base}/#project/${app.capacity.project.id}/capacity`);
   await page.locator(".capacity-work summary").first().click();
   await page.locator(".capacity-work [data-feature=global-open]").click();

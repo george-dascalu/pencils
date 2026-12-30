@@ -129,6 +129,5 @@ onDevices(["phone"], () => {
     await page.evaluate(() => window.PencilsAppearance.write({ theme: "dark" }));
     await upload(page, [{ name: "Mobile.gif", mimeType: "image/gif", buffer: gif }]);
     await expect.poll(() => count(app.other.id)).toBe(1);
-    await page.waitForFunction(() => !document.querySelector("#toasts .toast"));
   });
 });

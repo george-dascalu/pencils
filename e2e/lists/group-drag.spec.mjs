@@ -26,7 +26,7 @@ async function grouping(page,device,value){
   if(phone)await page.getByRole('button',{name:'Close view options',exact:true}).click();else await trigger.click();
 }
 
-onDevices(['desktop','ipad','phone'],()=>{
+onDevices(['desktop','phone'],()=>{
   test('dropping between List groups updates only the grouping field, keeps grouping and persists @gate',async({page,device})=>{
     const {project,a,b}=await seed();await page.goto(`${app.base}/#project/${project.id}/list`);await row(page,a.id).waitFor();
     for(const [field,value] of [['status','done'],['assignee','Bob'],['priority','high'],['type','activity']]){
@@ -39,7 +39,9 @@ onDevices(['desktop','ipad','phone'],()=>{
     }
     await page.reload();await expect(group(page,'type','activity').locator(`[data-task-order-row="${a.id}"]`)).toBeVisible();
   });
+});
 
+onDevices(['desktop','ipad','phone'],()=>{
   test('empty groups appear during a drag, accept a drop, and cancel without changing fields @gate',async({page,device})=>{
     const {project,a}=await seed({empty:true});await page.goto(`${app.base}/#project/${project.id}/list`);await row(page,a.id).waitFor();
     const done=group(page,'status','done');await expect(done).toBeHidden();

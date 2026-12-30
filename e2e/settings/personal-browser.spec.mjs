@@ -1,11 +1,11 @@
 // Personal preferences and per-project workflows: the sidebar collapses (and is hidden from
 // assistive technology) and stays collapsed after a reload; eight fonts load from the local
 // server; light, dark and System themes apply, persist and reach other open tabs. Each project
-// keeps its own statuses, a status in use cannot be removed, and a new project can start with
-// its own workflow. On phones the drawer opens and closes and the Settings page fits the screen.
+// keeps its own statuses, and a status in use cannot be removed. On phones the drawer opens and
+// closes and the Settings page fits the screen.
 // Nothing is requested from outside the local server.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
-import { openSettingsPage, selectProjectView, clickControl, openSidebar, chooseProject, settingsSaved } from "../helpers/menu-controls.mjs";
+import { openSettingsPage, selectProjectView, openSidebar, chooseProject, settingsSaved } from "../helpers/menu-controls.mjs";
 import { newCard } from "../helpers/new-card.mjs";
 
 const app = useApp(async (store) => ({
@@ -135,21 +135,6 @@ test("a project's workflow is its own: new cards and Kanban use it, and a status
   await page.locator("[data-action=settings-close]").click();
 });
 
-test("a new project can start with its own workflow", async ({ page }) => {
-  await openProject(page);
-  await clickControl(page.locator('.sidebar .side-label [data-action="project-new"]'));
-  await page.locator("#project-form [name=title]").fill("Independent workflow");
-  await page.getByRole("button", { name: "Next", exact: true }).click();
-  await page.getByRole("button", { name: "Next", exact: true }).click();
-  await setStatuses(page, ["queued", "complete"], "complete");
-  await page.locator("#project-form [type=submit]").click();
-  await page.locator(".breadcrumb strong").filter({ hasText: "Independent workflow" }).waitFor();
-  if (await page.locator("[data-action=settings-close]").count()) await page.locator("[data-action=settings-close]").click();
-  await newCard(page);
-  await expect.poll(() => statusOptions(page)).toEqual(["queued", "complete"]);
-  await page.locator("#task-form [data-action=dialog-close]").click();
-});
-
 onDevices(["phone"], () => {
   test("the drawer opens and closes, and Settings from its settings row fits the screen", async ({ page }) => {
     await openProject(page);
@@ -160,7 +145,10 @@ onDevices(["phone"], () => {
     await page.waitForFunction(() => !document.querySelector(".sidebar.open"));
     // Since 0.19.26 phones reach settings from the drawer's settings row; since 0.19.31 its
     // Settings button opens the Settings page, whose "You" section was Personal settings.
+    await openSidebar(page);
+    await expect(page.locator(".sidebar .phone-drawer-utilities button")).toHaveText(["Settings", "Roadmap", "Help"]);
     await openSettings(page, "personal");
+    await expect(page.locator("#settings-page-title")).toBeVisible();
     await expect(page.locator("[name=personal-theme]").first()).toBeVisible();
     for (const part of ["#settings-section-select", "#settings-panel"]) {
       const box = await page.locator(part).boundingBox();

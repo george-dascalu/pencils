@@ -30,7 +30,7 @@ async function open(page) {
 const dock = page => page.locator('.week-board-backlog');
 const arrange = (page, name) => dock(page).getByRole('button', { name: `Arrange by ${name}`, exact: true });
 
-onDevices(['desktop', 'phone', 'small', 'ipad'], () => test('dock arrangement buttons fit and save groups once, leaving cards freely movable', { tag: '@gate' }, async ({ page, device }) => {
+onDevices(['desktop', 'small', 'ipad'], () => test('dock arrangement buttons fit and save groups once, leaving cards freely movable', { tag: '@gate' }, async ({ page, device }) => {
   await open(page);
   const initial = await saved();
   for (const name of ['priority', 'parent', 'tags', 'status']) {

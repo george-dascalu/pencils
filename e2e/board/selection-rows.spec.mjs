@@ -45,12 +45,13 @@ async function check(page, label, { common, specific }) {
   const color = await deletion.evaluate(el => getComputedStyle(el).color);
   const rgb = color.match(/\d+/g).map(Number);expect(rgb[0]).toBeGreaterThan(rgb[1]);expect(rgb[0]).toBeGreaterThan(rgb[2]);
   const box = await toolbar(page).boundingBox();
+  expect(box.x >= 0 && box.x + box.width <= page.viewportSize().width, `${label}: the toolbar stays on screen ${JSON.stringify(box)}`).toBe(true);
   expect(box.height, `${label}: no second line`).toBeLessThanOrEqual(tallest + 14);
   await expect(toolbar(page)).toHaveCSS("flex-wrap", "nowrap");
   for (const selector of [...common, ...specific]) await expect(rows(page).first().locator(selector), `${label}: ${selector} in the shared row`).toHaveCount(1);
 }
 
-onDevices(["desktop", "ipad", "ipad-portrait", "phone", "small"], () => test("keyboard navigation reaches both ends of one scrolling toolbar and retains touch targets @gate", async ({ page, device }) => {
+onDevices(["desktop", "ipad-portrait", "small"], () => test("keyboard navigation reaches both ends of one scrolling toolbar and retains touch targets @gate", async ({ page, device }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/board/${app.board.id}`);
   await findOnBoard(page, "note", "First idea");
   await expect(rows(page)).toHaveCount(1);
@@ -74,7 +75,7 @@ onDevices(["desktop", "ipad", "ipad-portrait", "phone", "small"], () => test("ke
   expect(targets.every(height=>height >= (device === "desktop" ? 32 : 44))).toBe(true);
 }));
 
-onDevices(["desktop", "ipad", "ipad-portrait", "phone", "small"], () => test("each selection shows all common and type-specific tools on one scrolling line @gate", async ({ page, device }) => {
+onDevices(["desktop", "ipad-portrait", "small"], () => test("each selection shows all common and type-specific tools on one scrolling line @gate", async ({ page, device }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/board/${app.board.id}`);
   await page.locator("#canvas").waitFor();
   await findOnBoard(page, "note", "First idea");

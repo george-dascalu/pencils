@@ -96,7 +96,12 @@ function documentTests() {
     await expect(title(page)).toHaveText(name);
   });
 
-  test("edits made offline are kept across a reload and saved once back online", async ({ page }) => {
+}
+
+// The save queue, Trash, import and project isolation are the same code on every device.
+test.describe("desktop", () => {
+  // The draft waits in browser storage, so the gate runs this in Firefox and WebKit too.
+  test("edits made offline are kept across a reload and saved once back online", { tag: "@gate" }, async ({ page }) => {
     const doc = await app.store.createDocument(app.project.id, { title: `Offline ${tag()}`, body: "Online text." });
     await open(page, doc.id);
     // Unacknowledged edits remain available after reload and retry automatically.
@@ -107,6 +112,8 @@ function documentTests() {
     await page.locator("#document-form").waitFor();
     await expect(rich(page)).toContainText("Offline draft retained");
     await page.unroute("**/api/projects/*/documents/*");
+    // Back online the queue retries at once; test/sync.test.js covers its 4-second timer.
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await expect.poll(async () => (await getDocument(doc.id)).body).toContain("Offline draft retained");
     // Since 0.18.1 the document shows save problems only when action is needed,
     // so a recovered save clears the message instead of saying "".
@@ -153,7 +160,7 @@ function documentTests() {
     await expect(page.locator("[data-document-open]")).toHaveCount(0);
     expect((await app.store.snapshot(app.other.id)).documents).toHaveLength(0);
   });
-}
+});
 
 onDevices(["desktop", "phone"], documentTests);
 // A 768px tablet: below the 780px breakpoint.

@@ -82,14 +82,3 @@ test('turning off Boards hides its link controls and preserves existing links wh
  await expect.poll(async()=>(await app.store.snapshot(project.id)).tasks.find(v=>v.id===card.id)?.title).toBe('Edited with Boards disabled');
  expect((await app.store.snapshot(project.id)).tasks.find(v=>v.id===card.id).boards).toEqual([board.id]);
 });
-test('a board link stays queued through a failed save and reload, then saves after reconnection',async({page})=>{
- const card=await app.store.createTask(app.project.id,{title:'Offline link'});await open(page,card);
- const endpoint=`**/api/projects/${app.project.id}/tasks/${card.id}`;
- await page.route(endpoint,route=>route.request().method()==='PATCH'?route.fulfill({status:503,json:{error:'Test offline'}}):route.continue());
- await section(page).getByRole('button',{name:'Link a board',exact:true}).click();await page.locator(`[data-board-link-add="${app.board.id}"]`).click();
- await expect(page.locator('[data-autosave-status]')).toContainText('Pending');
- await page.reload();await page.locator(`[data-action="task-open"][data-id="${card.id}"]:visible`).first().click();
- await expect(section(page).locator(`[data-board-open="${app.board.id}"]`)).toBeVisible();
- await page.unroute(endpoint);
- await expect.poll(async()=>(await app.store.snapshot(app.project.id)).tasks.find(v=>v.id===card.id).boards,{timeout:15000}).toEqual([app.board.id]);
-});

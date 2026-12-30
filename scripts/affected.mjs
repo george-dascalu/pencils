@@ -8,6 +8,7 @@
 // F0.21-94: given each file's changed lines (`changes`), a shared file reaches only the areas and
 // specs that use the markup its changed rules or lines name, unless they touch the whole app; and
 // WebKit (the ios project) runs only when touch or phone code changes. Without them nothing narrows.
+// In a release WebKit runs only the changed specs and the critical tier (runs).
 // Usage: node scripts/affected.mjs [--run]
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -311,18 +312,36 @@ export function gitChanges(root = projectRoot, tree = root) {
   };
 }
 
-export const describe = (plan) => `${plan.all ? "every test" : plan.paths.length ? plan.paths.join(" ") : "none needed"}${plan.heavy && (plan.all || plan.paths.length) ? " and @heavy" : ""}${plan.all || plan.paths.length ? (plan.touch ? ", WebKit too" : ", Chromium only") : ""}`;
+export const describe = (plan) => `${plan.all ? "every test" : plan.paths.length ? plan.paths.join(" ") : "none needed"}${plan.heavy && (plan.all || plan.paths.length) ? " and @heavy" : ""}${plan.all || plan.paths.length ? (plan.touch ? ", WebKit for the changed and critical specs" : ", Chromium only") : ""}`;
 
-// Runs the chosen tests in Chromium, and their phone and iPad tests in WebKit too (the ios project)
-// when touch code changed (IOS=1 always, IOS=0 never); in phases that stop at the first failure.
-// Resolves without running when none are needed.
+// A release's Playwright runs: each phase in Chromium. With WebKit, the phone and iPad tests of the
+// changed specs and of the critical tier run in it too (a spec without a tier counts as critical);
+// the batch check runs every one of them in WebKit.
+export function runs(plan, { webkit = false, root = projectRoot, tiers = TIERS } = {}) {
+  const out = [];
+  for (const files of phases(plan, { root, tiers })) {
+    const specs = files.flatMap((target) => (target.endsWith(".spec.mjs") ? [target] : specFiles(root, target)));
+    const ios = webkit ? specs.filter((spec) => plan.specs.includes(spec) || tiers.findIndex((list) => list.includes(spec)) <= 0) : [];
+    const whole = ios.length > 0 && ios.length === specs.length;
+    out.push({ projects: ["chromium", ...(whole ? ["ios"] : [])], files });
+    if (ios.length && !whole) out.push({ projects: ["ios"], files: ios });
+  }
+  return out;
+}
+// WebKit joins when touch code changed: IOS=1 always, IOS=0 never.
+export const webkitOn = (plan, env = process.env) => env.IOS === "1" || (env.IOS !== "0" && Boolean(plan.touch));
+// One run's Playwright arguments. A WebKit-only run may list specs with no phone or iPad test,
+// which Playwright otherwise reports as a failure.
+export const playwrightArgs = ({ projects, files }) => ["playwright", "test", "--max-failures=1", ...(projects.includes("chromium") ? [] : ["--pass-with-no-tests"]), ...projects.map((name) => `--project=${name}`), ...files];
+
+// Runs the chosen tests in Chromium, and when touch code changed the phone and iPad tests of the
+// changed and critical specs in WebKit too (the ios project); in phases that stop at the first
+// failure. Resolves without running when none are needed.
 export async function runAffected(plan, { log, cwd = projectRoot } = {}) {
   if (!plan.all && !plan.paths.length) return "";
-  const webkit = process.env.IOS === "1" || (process.env.IOS !== "0" && plan.touch);
-  const projects = ["--project=chromium", ...(webkit ? ["--project=ios"] : [])];
   let output = "";
-  for (const files of phases(plan, { root: cwd }))
-    output += await command("npx", ["playwright", "test", "--max-failures=1", ...projects, ...files], { cwd, log, env: { ...process.env, HEAVY: plan.heavy ? "1" : "0" } });
+  for (const run of runs(plan, { webkit: webkitOn(plan), root: cwd }))
+    output += await command("npx", playwrightArgs(run), { cwd, log, env: { ...process.env, HEAVY: plan.heavy ? "1" : "0" } });
   return output;
 }
 

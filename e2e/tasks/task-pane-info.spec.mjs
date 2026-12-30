@@ -32,13 +32,19 @@ async function geometry(page,pane,split){
     expect(p.x+p.width).toBeLessThanOrEqual(b.x+1);
     expect(Math.abs(p.y-b.y)).toBeLessThanOrEqual(1);
     expect(b.width).toBeGreaterThanOrEqual(620);
+    // Clear of the navigation sidebar, and above it.
+    const sidebar=await page.locator('.sidebar').boundingBox();
+    if(sidebar&&sidebar.x+sidebar.width>1)expect(p.x).toBeGreaterThanOrEqual(sidebar.x+sidebar.width-1);
+    expect(await panel.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.left+16,r.top+16));})).toBe(true);
   }else await expect(body).toBeHidden();
   // The same section buttons at every width (F0.23-62), the open section's pressed.
   await expect(form.getByRole('combobox',{name:'Card section',exact:true})).toHaveCount(0);
   await expect(form.locator(`.task-pane-switcher [data-feature="task-${pane}"]`)).toHaveAttribute('aria-pressed','true');
+  return p;
 }
 
-onDevices(['desktop','ipad','phone'],()=>{
+// The layout follows the width: desktop covers this width and the phone covers taps.
+onDevices(['desktop','phone'],()=>{
   test('compact section buttons support taps and keyboard dismissal without losing the card @gate',async({page,device})=>{
     await page.setViewportSize({width:device==='phone'?390:820,height:900});
     await page.emulateMedia({reducedMotion:'no-preference'});
@@ -56,6 +62,8 @@ onDevices(['desktop','ipad','phone'],()=>{
       await expect(page.locator('#task-form')).toBeVisible();
     }
   });
+});
+onDevices(['desktop','ipad','phone'],()=>{
   for(const view of ['list','board'])test(`${view}: panes use the left side without covering details, or take their place, with the same section buttons @gate`,async({page,device})=>{
     await open(page,view);
     const widths=device==='desktop'?[1440,1180,1024,900,760]:device==='ipad'?[1180,1024,820]:[390,320];
@@ -65,9 +73,12 @@ onDevices(['desktop','ipad','phone'],()=>{
       const split=width>=(view==='board'&&device==='ipad'?1041:1024);
       await layout(page,split);
       await expect(page.getByRole('button',{name:'Card details',exact:true})).toHaveCount(0);
-      for(const pane of ['history','comments']){
-        await chooseCardPane(page,pane);await geometry(page,pane,split);
+      const boxes=[];
+      for(const pane of ['comments','history']){
+        await chooseCardPane(page,pane);boxes.push(await geometry(page,pane,split));
       }
+      // Both panes take the same place. Phone panes grow with their own content.
+      for(const key of width>600?['x','y','width','height']:['x','y','width'])expect(Math.abs(boxes[0][key]-boxes[1][key]),`${width}px: matching ${key}`).toBeLessThan(2);
       await chooseCardPane(page,'details');
     }
   });
