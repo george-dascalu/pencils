@@ -2,6 +2,21 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## 0.24.39 — 2026-12-30
+
+### Changed
+- **F0.24-39** When Pencils runs as a plugin in Obsidian, a card opens as its note. In the browser and the desktop app, a card opens as before.
+- **F0.24-37** The part of Pencils that reads and saves notes can work on the files of Obsidian, and it can be read-only. The server works as before.
+- **F0.24-36** The access rule for data sources is in a module of its own. This makes the plugin smaller, and you see no difference.
+
+### Fixed
+- **F0.24-38** A save that stops halfway, for example because the server stops or the disk is full, leaves whole notes.
+  - The next read or save repairs the notes. Before, a full disk could leave a change that a later restart took away.
+  - You see an error only for a change that does not stay. Before, a save could stay and still show an error.
+  - A lock that does not close well does not stop the later saves.
+  - A repaired note has the same file rights as a saved note, so a sync program can read it.
+  - If a repair fails each time, Pencils shows an error for each read and save until you remove the cause.
+
 ## 0.24.35 — 2026-12-30
 
 ### Fixed
