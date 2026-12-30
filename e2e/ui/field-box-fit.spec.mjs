@@ -55,7 +55,7 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
   });
 });
 
-// F0.24-14: with its dot, a status name of the standard workflow stays whole on phones, the smallest included.
+// F0.24-22: with its dot, a status name of the standard workflow stays whole on phones, the smallest included.
 onDevices(['phone', 'small'], () => {
   test('no status name or date is cut in List, Tree and Agenda on a phone', async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-11-24T12:00:00'));

@@ -128,7 +128,7 @@ test("buttons under the pointer and today's cell wear their theme's colours in l
   const today = page.locator(".calendar-day.today"), button = page.locator('[data-feature="calendar-today"]'), bookmark = page.locator(".icon-button.bookmark-button:visible").first();
   await today.waitFor();
   await page.evaluate(() => window.PencilsAppearance.write({ look: "monokai", theme: "light", style: {} }));
-  // The highlighter's wash on the theme's page (F0.24-16): before, a pale mix of the theme's accent.
+  // The highlighter's wash on the theme's page (F0.24-24): before, a pale mix of the theme's accent.
   await expect.poll(async () => rgb(await fill(today))).toEqual([251, 240, 222]);
   await button.hover();
   await expect.poll(() => fill(button)).toBe("rgb(229, 223, 222)");

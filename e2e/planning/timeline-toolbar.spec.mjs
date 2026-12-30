@@ -165,7 +165,7 @@ test("Week board and Week shade their weekend days with Timeline's weekend colou
 });
 
 // Owner request (F0.21-89, 4 November 2026): a Week board card's field box had narrow sides and a
-// deep bottom; it now sits 8px in from each side and 6px from the bottom. Since F0.24-16 only a
+// deep bottom; it now sits 8px in from each side and 6px from the bottom. Since F0.24-24 only a
 // card on the Unscheduled board has a box.
 test("a Week board card's field box has even sides and a shallower bottom", async ({ page }) => {
   await app.store.createTask(app.project.id, { title: "No date" });

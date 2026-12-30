@@ -1,4 +1,4 @@
-// The motion rules (F0.24-22): three times and three curves for the whole app. A thing comes from what
+// The motion rules (F0.24-30): three times and three curves for the whole app. A thing comes from what
 // opened it, and leaves one step faster than it came; the next days come in from the side of their
 // arrow; a press shows a circle at the finger. With reduced motion, as the fixtures ask for, nothing
 // moves. test/motion.test.js keeps every stylesheet on the shared times.

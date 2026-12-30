@@ -1,6 +1,6 @@
 // Assignee, status, priority and the date sit in one group wherever they appear together (owner
 // requests, 29 and 30 October 2026), and each project sets its priority colours in Settings → Workflow.
-// Since F0.24-14 (owner request, 30 December 2026) the group has no box: the priority's icon has its colour.
+// Since F0.24-22 (owner request, 30 December 2026) the group has no box: the priority's icon has its colour.
 import { settingsSaved } from "../helpers/menu-controls.mjs";
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 

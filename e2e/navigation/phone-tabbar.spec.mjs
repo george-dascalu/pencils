@@ -222,7 +222,7 @@ onDevices(["narrow", "desktop"], () => test("without a touch screen, wider windo
   expect(search.x, "Search follows the view tabs").toBeGreaterThan(boards.x + boards.width);
 }));
 
-onDevices(["phone", "small"], () => test("the phone header has no title, only the floating menu button (owner request, 30 Oct; New is at the bottom since F0.24-21)", async ({ page }) => {
+onDevices(["phone", "small"], () => test("the phone header has no title, only the floating menu button (owner request, 30 Oct; New is at the bottom since F0.24-29)", async ({ page }) => {
   await open(page);
   const title = page.locator(".topbar .breadcrumb strong");
   await expect(title, "screen readers still hear the project's name").toHaveText("Tab bar");

@@ -1,4 +1,4 @@
-// The new look in the views that the UI review did not draw (F0.24-23): a day of Agenda and a part of
+// The new look in the views that the UI review did not draw (F0.24-31): a day of Agenda and a part of
 // Capacity are headings with a line, as a group in List is; their rows lie on the page with a thin line
 // between them; the header rows of Table and Timeline have the same line; and today has its yellow mark
 // in the Timeline too.

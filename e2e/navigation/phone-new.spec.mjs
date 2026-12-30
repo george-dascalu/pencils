@@ -1,4 +1,4 @@
-// F0.24-21: on phones New is a button with its name at the bottom right, above the bottom bar and
+// F0.24-29: on phones New is a button with its name at the bottom right, above the bottom bar and
 // above what a view docks there, so a thumb reaches it and the header's row has room for the search.
 import { test, expect, useApp, onDevices } from "../fixtures.mjs";
 import { openList, reveal } from "../helpers/menu-controls.mjs";

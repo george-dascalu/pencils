@@ -6,7 +6,7 @@
 .home-title, .home-title-short { display: none; }
 @container (max-width: 90px) { .home-title-long { display: none; } .home-title-short { display: inline; } }
 .main:has(> .home) > #view-toolbar:empty { display: none; }
-/* Home starts with the date, and a panel is a heading with a line on the page (F0.24-18). */
+/* Home starts with the date, and a panel is a heading with a line on the page (F0.24-26). */
 .home-date { margin: 0 0 20px; padding-top: 12px; font-size: 28px; font-weight: 700; line-height: 1.2; letter-spacing: 0; color: var(--ink); }
 .home-grid {
   display: grid;

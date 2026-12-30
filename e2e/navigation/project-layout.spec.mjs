@@ -110,7 +110,7 @@ async function everyViewSharesTheHeader(page, size) {
     }
     await page.evaluate(() => window.scrollTo(0, 0));
     const box = await boxOf(page, ".topbar");
-    // The phone's New button floats above the bottom bar, higher where a view docks tools there (F0.24-21): it keeps its place across.
+    // The phone's New button floats above the bottom bar, higher where a view docks tools there (F0.24-29): it keeps its place across.
     const actions = size.width > 600 ? await boxOf(page, "#board-project-tools") : await boxOf(page, ".phone-new-task").then(({ left, right, width, height }) => ({ left, right, width, height }));
     const tabs = await page.locator(".tabs .tab").evaluateAll((buttons) => buttons.map((button) => ({ view: button.dataset.view, rect: button.getBoundingClientRect().toJSON() })));
     header ||= { box, actions, tabs };

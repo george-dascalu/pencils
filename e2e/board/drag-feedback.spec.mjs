@@ -212,7 +212,7 @@ test.describe("Kanban cards", () => {
 });
 
 // Owner request, 30 October 2026: on phones a dragged Kanban card showed a dark frame. The drag
-// image is a copy of the card that looks like it: the same text sizes. Since F0.24-17 a card has no box
+// image is a copy of the card that looks like it: the same text sizes. Since F0.24-25 a card has no box
 // in its column, and the copy has one, with a light border.
 onDevices(["phone", "desktop"], () => test("a dragged Kanban card's image looks like the card", async ({ page, device }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/kanban`);

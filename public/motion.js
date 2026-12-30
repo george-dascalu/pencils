@@ -1,4 +1,4 @@
-// The app's motion (F0.24-22): three times and three curves, those of controls.css (test/motion.test.js
+// The app's motion (F0.24-30): three times and three curves, those of controls.css (test/motion.test.js
 // compares them). A thing leaves one step faster than it came, and with reduced motion nothing moves.
 export const MOTION = {
   quick: 100, menu: 160, panel: 240,

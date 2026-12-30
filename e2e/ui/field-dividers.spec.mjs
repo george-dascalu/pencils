@@ -1,4 +1,4 @@
-// Owner request, 30 December 2026 (F0.24-13): the fields of a group stand apart by space alone, with no
+// Owner request, 30 December 2026 (F0.24-21): the fields of a group stand apart by space alone, with no
 // divider, border or shadow between them, on board cards too. A group uses one text size.
 import { test, expect, onDevices } from "../fixtures.mjs";
 import { useCustomApp } from "../helpers/custom-server.mjs";

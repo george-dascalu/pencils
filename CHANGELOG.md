@@ -5,59 +5,59 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Changed
-- **F0.24-23** Agenda, Capacity, Table and Timeline have the look of the other views.
+- **F0.24-31** Agenda, Capacity, Table and Timeline have the look of the other views.
   - A day in Agenda and a list in Capacity are headings with a line. The cards below them have no white box.
   - In Capacity, the name of a person is plain text.
   - The header row of the Table and the Timeline is flat, with a line below it.
   - In the Timeline, the number of today has the yellow mark of the Calendar.
-- **F0.24-22** The app moves in one way, with short and calm motion.
+- **F0.24-30** The app moves in one way, with short and calm motion.
   - A card grows from the row or the entry that you press, and goes back to it when you close it.
   - A menu grows from its button. Menus, cards and panels leave faster than they come.
   - The next week comes in from the right, and the week before from the left, in the Calendar and in Capacity.
   - A press shows a pale circle that grows from your finger or pointer.
   - When you mark a card done, the line draws through its title.
   - The tray of the bottom bar no longer springs. With reduced motion on your device, nothing moves.
-- **F0.24-21** On phones, New is a button with its name at the bottom right, above the bottom bar, where your thumb reaches it.
+- **F0.24-29** On phones, New is a button with its name at the bottom right, above the bottom bar, where your thumb reaches it.
   - The search has the room at the top right that New had before.
   - On a board, New is above the tools. In the Planner, it is above the Unscheduled dock.
   - The last card or line of a page scrolls clear of the button. The button goes away while you type, while you drag a card, and in Settings and Help.
-- **F0.24-20** Done cards do not fade. Their title is grey with a line through it, as in List rows, and their fields stay clear.
+- **F0.24-28** Done cards do not fade. Their title is grey with a line through it, as in List rows, and their fields stay clear.
   - This applies to Kanban, all Planner layouts, the Timeline and cards on boards. Before, a done card came back to full strength only below the pointer.
-- **F0.24-19** Search has the layout of the preview in the interface review.
+- **F0.24-27** Search has the layout of the preview in the interface review.
   - The word that you search has a yellow mark in the name of each result, and in the text around it.
   - A result has its icon at the left and no line below it, so more results show at the same time.
   - The status of a card shows with its name in the project, such as "In progress". Before, it was "in-progress".
-- **F0.24-18** Home has the layout of the preview in the interface review.
+- **F0.24-26** Home has the layout of the preview in the interface review.
   - Home starts with the date of today.
   - A panel has no box. Its name is larger, with a line below it. The number of cards is beside the name.
   - A card in a Card list shows the icon of its type, a coloured mark for its status, its priority and its date. These start at the same place in each row.
   - On phones, a panel is only as high as what it holds. Before, an empty panel was as high as a full one.
-- **F0.24-17** Kanban has the layout of the preview in the interface review.
+- **F0.24-25** Kanban has the layout of the preview in the interface review.
   - A column has no box. Its name is larger, with a line below it in the colour of the status.
   - A card in a column has no box. A thin line separates two cards, so more cards show at the same time. A card that you drag has a box.
   - The status, the priority and the date of the cards in a column line up. On iPad, the status name and the date are whole. Before, they were cut.
   - Swimlanes have the same look, with a thin line between two lanes.
-- **F0.24-16** The Planner has the layout of the preview in the interface review.
+- **F0.24-24** The Planner has the layout of the preview in the interface review.
   - The number of each day is large, with the weekday above it. The month shows next to its first day.
   - Today has a pale yellow mark on its number and a pale wash in its column. The same mark shows in Month, Week and Agenda. Before, the date of today had a line below it.
   - A card in a day has no box. A thin line separates two cards. The card shows the icon of its type, and a long title has two lines.
   - The status has its dot and its whole name. In a narrow column, the hours of a card go to a new line. Before, the name of the status was cut.
   - Cards on the **Unscheduled** board keep their box. The colour at their left edge is gone, because the dot shows it.
   - Weekends are a little paler, also in Week and Timeline.
-- **F0.24-15** The card editor has the layout of the preview in the interface review.
+- **F0.24-23** The card editor has the layout of the preview in the interface review.
   - The type, the ID and the star are at the top left, on the line of the actions. The title has a line of its own below them, in bold, so a long title has more room.
   - **Assignee**, **Status**, **Priority** and **Dates** each show their name above a plain value. The priority shows its word next to its icon. **Repeat** is on the line of the dates where there is room.
   - The tools and the text of the description are one box. A link to a card, a document or a board stays in its sentence. Before, it was on a line of its own.
   - In a list, the row of the card that is open has the pale accent fill.
   - On phones, the title moves away when you scroll down. The actions and the ID stay at the top.
-- **F0.24-14** Lists are flat, and the fields of a card are plain text and marks. This is the first step to the layout of the preview in the interface review.
+- **F0.24-22** Lists are flat, and the fields of a card are plain text and marks. This is the first step to the layout of the preview in the interface review.
   - The rows of List and Tree have no box. A thin line separates them. Each group of a List has a line below its name, in the colour of its status.
   - The assignee, the status, the priority and the date have no box, no border and no dividers, in each view. The status has a dot in its colour. The priority is its icon in its colour. The rest is neutral text.
   - In List and Tree rows, the assignee, the status and the date start at the same place in each row. On phones, the name of the status is whole in List, Tree and Agenda, and a short date stays on one line. On a computer, Kanban cards also show the whole name.
   - On a wide desktop window, **Filters**, **Sort** and **IDs** show their names. These buttons have no border.
   - An open tab (also the tab of an open document), a chosen board tool and the **IDs** button share one look: a pale fill with accent text. Only **New** and the main button of a dialog have the full accent colour.
   - The accent colour is a little stronger in Monokai Pro and Paper in light, and in Minimal in dark, so the name of an open tab is easy to read.
-- **F0.24-13** Each part of the app has the colours of the chosen theme. Before, many parts kept a fixed colour of the Pencils theme in light mode: the top bar, the rows of a list, the counts, the card IDs, tables, Kanban columns, search results, the board's paper and tools, and the sidebar's text.
+- **F0.24-21** Each part of the app has the colours of the chosen theme. Before, many parts kept a fixed colour of the Pencils theme in light mode: the top bar, the rows of a list, the counts, the card IDs, tables, Kanban columns, search results, the board's paper and tools, and the sidebar's text.
   - Monokai Pro has new page and panel colours, in light and dark. The page has the editor's own background. Bars, cards and panels are one step darker.
   - In dark mode, the top bar, dialogs and the sign-in page have the colour of a panel, as in light mode.
   - The Pencils theme keeps its look. Small grey text is a little darker, so it is easier to read.

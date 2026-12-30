@@ -1,4 +1,4 @@
-// The motion rules (F0.24-22, docs/rules/navigation.md): three times and three curves for the whole
+// The motion rules (F0.24-30, docs/rules/navigation.md): three times and three curves for the whole
 // app, set once in controls.css. A stylesheet names them and never writes a time of its own.
 import test from "node:test";
 import assert from "node:assert/strict";

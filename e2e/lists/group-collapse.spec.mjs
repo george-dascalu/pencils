@@ -27,7 +27,7 @@ onDevices(['desktop', 'phone'], () => test('groups collapse by pointer or keyboa
   const todo = group(page, 'status', 'todo'), button = toggle(todo);
   await expect(button).toHaveAttribute('aria-expanded', 'true');
   const size = await button.boundingBox();
-  // The arrow stands above the rows' type icons, so a mouse gets a narrower target (F0.24-14).
+  // The arrow stands above the rows' type icons, so a mouse gets a narrower target (F0.24-22).
   expect([size.width, size.height]).toEqual(device === 'phone' ? [44, 44] : [24, 32]);
   // Snapshot record order can change when the file cache refreshes. Compare
   // every card by identity; this check guards card data, not display order.

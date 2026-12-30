@@ -983,7 +983,7 @@ html.table-viewport-view body {
   .main.project-main > #view-toolbar > :is(.toolbar, .board-toolbar) { padding-inline: 0; }
   .main.project-main > #view-toolbar .toolbar-left > .search { min-width: 0; }
   .topbar .top-actions { gap: 2px; flex: 0 0 auto; }
-  /* New floats at the bottom right (F0.24-21), 8px above the bottom bar and above what a view docks
+  /* New floats at the bottom right (F0.24-29), 8px above the bottom bar and above what a view docks
      there: --new-lift is that dock's height and its 8px gap. It steps aside for a drag, for what
      opens over the page (a menu, the row of a board tool, the form of a new event, the lists of
      documents and boards), and in Settings and Help, whose fields and Save bar it would cover. */

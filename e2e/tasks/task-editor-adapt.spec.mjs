@@ -77,7 +77,7 @@ onDevices(["phone", "ipad", "desktop"], device => {
   });
 });
 
-// F0.24-15: the assignee is as wide as the name, up to a limit, and gives way to the dates beside it.
+// F0.24-23: the assignee is as wide as the name, up to a limit, and gives way to the dates beside it.
 onDevices(["ipad", "desktop"], () => test("a name beside the dates leaves the fields room in a narrow editor", { tag: "@gate" }, async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 844 });
   const card = await app.store.createTask(app.project.id, { title: "Call the venue", assignee: "Tomas Verhoeven", status: "in-progress", priority: "medium", start: "2026-11-02", due: "2026-11-26" });

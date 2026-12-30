@@ -42,7 +42,7 @@
   /* Popovers that hold text or fields; menus of rows use --menu-panel-padding (controls.css). */
   --popover-padding: 8px;
   --control-border: #dce0d5;
-  /* The highlighter: today's number, and a pale wash for its column (F0.24-16). */
+  /* The highlighter: today's number, and a pale wash for its column (F0.24-24). */
   --hl: color-mix(in srgb, #ffd866 58%, var(--paper));
   --on-hl: var(--ink);
   --hl-wash: color-mix(in srgb, #ffd866 14%, var(--paper));
@@ -697,7 +697,7 @@ button svg {
   text-decoration-color: color-mix(in srgb, currentColor 65%, transparent);
 }
 /* A done card's title is grey and struck through on every card tile, as in List rows (F0.22-57). The
-   card does not fade (F0.24-20): its fields stay as clear as those of an open card. On the wash of a
+   card does not fade (F0.24-28): its fields stay as clear as those of an open card. On the wash of a
    coloured tile the plain grey has less than 4.5:1 in some themes. */
 .card-done { --done-ink: var(--muted); }
 .card-done:is([data-task-color], .calendar-timed-card) { --done-ink: var(--ink-soft); }
@@ -994,7 +994,7 @@ button svg {
   width: 14px;
   height: 14px;
 }
-/* A card is an entry on the page, with a line between two (F0.24-17); a dragged card leaves none behind. */
+/* A card is an entry on the page, with a line between two (F0.24-25); a dragged card leaves none behind. */
 .kanban-card {
   padding: 8px 4px 6px;
   cursor: grab;

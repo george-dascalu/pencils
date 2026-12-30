@@ -1,6 +1,6 @@
 // Done cards have a grey title, struck through as in List rows, on every card tile (F0.22-57): Kanban,
 // the Week board, Calendar's Month, Week and Agenda, Timeline bars and task cards on boards. Nothing
-// fades (F0.24-20), so the fields of a done card are as clear as those of an open one.
+// fades (F0.24-28), so the fields of a done card are as clear as those of an open one.
 import { test, expect, useApp } from '../fixtures.mjs';
 import { reveal } from '../helpers/menu-controls.mjs';
 
