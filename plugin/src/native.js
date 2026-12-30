@@ -8,6 +8,7 @@ import { ProjectsView } from "./panel.js";
 import { CARD_STYLE, cardView } from "./card-view.js";
 import { PANEL, TAB, VIEWS, nameOf, samePlace } from "./views.js";
 import { viewOn } from "../../public/card-fields.js";
+import { findCard } from "./find-card.js";
 
 export function native(plugin) {
   const { app } = plugin, { workspace, vault } = app;
@@ -84,5 +85,6 @@ export function native(plugin) {
     await workspace.revealLeaf(leaf);
   };
   plugin.addCommand({ id: "projects", name: "Show the projects", callback: reveal });
+  plugin.addCommand({ id: "find-card", name: "Find a card", callback: () => findCard(app, pencils) });
   plugin.addRibbonIcon("pencil", "Pencils projects", reveal);
 }

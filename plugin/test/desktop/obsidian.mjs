@@ -38,6 +38,8 @@ export async function start() {
   await page.waitForFunction(() => window.app?.workspace?.layoutReady && window.app.plugins?.plugins?.["pencils"]);
   await page.keyboard.press("Escape");
   await page.locator(".modal-container").waitFor({ state: "detached" });
+  // The first start opens the settings in a window of their own. A dialog of Obsidian would then open in that window.
+  for (const other of page.context().pages()) if (other !== page) await other.close();
 }
 export const command = (target, id) => target.evaluate((name) => window.app.commands.executeCommandById(`pencils:${name}`), id);
 export const shot = async (target, name) => { await fs.mkdir(here + "../../dist", { recursive: true }); await target.screenshot({ path: `${here}../../dist/${name}.png` }); };
