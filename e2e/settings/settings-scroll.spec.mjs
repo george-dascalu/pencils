@@ -19,7 +19,7 @@ onDevices(["ipad", "desktop"], () => {
     // A short window, so both the rail and the Organisation page are taller than it.
     await page.setViewportSize({ width: page.viewportSize().width, height: 560 });
     await page.goto(`${app.base}/#project/${app.project.id}/settings/organisation`);
-    await expect(page.locator("#settings-page-title")).toHaveText("Organisation");
+    await expect(page.locator("#settings-page-title")).toHaveText("Details & people");
     for (const el of [rail(page), pane(page)])
       expect(await el.evaluate((e) => e.scrollHeight > e.clientHeight), `${device}: scrollable`).toBe(true);
     const [railTop, paneTop] = [await top(rail(page).locator("h1")), await top(page.locator("#settings-page-title"))];
@@ -73,8 +73,8 @@ onDevices(["ipad", "desktop"], () => {
     await page.setViewportSize({ width: page.viewportSize().width, height: 560 });
     await page.goto(`${app.base}/#home`);
     await openSettingsPage(page);
-    await rail(page).locator("nav a", { hasText: "Organisation" }).click();
-    await expect(page.locator("#settings-page-title")).toHaveText("Organisation");
+    await rail(page).locator("nav a", { hasText: "Details & people" }).click();
+    await expect(page.locator("#settings-page-title")).toHaveText("Details & people");
     const railTop = await top(rail(page).locator("h1"));
     await wheel(page, pane(page), 400);
     await expect.poll(() => pane(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
@@ -103,7 +103,7 @@ onDevices(["phone"], () => test("phones stack the sections above the page and sc
 // window keeps the sections beside the page.
 onDevices(["narrow"], () => test("at tablet width the sections stay beside the page", async ({ page }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/settings/organisation`);
-  await expect(page.locator("#settings-page-title")).toHaveText("Organisation");
+  await expect(page.locator("#settings-page-title")).toHaveText("Details & people");
   await expect(page.locator(".settings-navigation nav")).toBeVisible();
   await expect(page.locator("#settings-section-select")).toBeHidden();
 }));

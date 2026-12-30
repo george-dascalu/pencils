@@ -5,6 +5,12 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Changed
+- **F0.24-16** Settings has four groups: **You**, the open project, its organisation and the **Workspace**. The name of the project or the organisation is in the heading of its group, and beside the title of each section.
+  - **Appearance & workspace** is now four sections: **Appearance**, **Boards & pen**, **Bars & lists** and **Account & phone**. The backups and the accounts are in **Backups & accounts**, because they change all projects.
+  - **Card fields** is one table: each field has a box for the cards and a box for the New card form. Your own fields and the priority colours are below it.
+  - **People** has a switch for each person. The organisation of a project is now in **General**.
+  - **Connections** has the data sources, Import notes and the calendar feed. A link to the old Import section opens it.
+  - The command **Project settings** in Search opens the settings again.
 - **F0.24-15** Settings always shows what happened to your last change. The title and the save state stay at the top when you scroll.
   - A failed save says why, with one button. **Try again** saves the change again. **Show the field** goes to a value that is not valid. **Load the saved values** gets what another person saved.
   - Settings that stay in this browser also say that they are saved.

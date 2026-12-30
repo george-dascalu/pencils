@@ -33,20 +33,21 @@
   margin: 0 8px;
   font-size: var(--type-title);
 }
-.settings-navigation > p {
-  color: var(--muted);
-  margin: 4px 8px 12px;
-  overflow-wrap: anywhere;
-}
 .settings-navigation nav {
   display: flex;
   flex-direction: column;
 }
+/* What a group changes: the name of the project or the organisation, then what it is. */
 .settings-nav-group {
-  margin: 12px 8px 2px;
+  margin: 14px 8px 2px;
   font-size: var(--type-small);
   font-weight: 600;
+  line-height: 1.5;
   color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.settings-nav-group > b {
+  color: var(--ink);
 }
 .settings-navigation nav a {
   display: flex;
@@ -95,10 +96,17 @@
   background: var(--paper);
 }
 .settings-section-heading h2 {
-  flex: 1 1 auto;
   margin: 0;
   font-size: var(--type-title);
   line-height: 1.4;
+}
+.settings-scope {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .settings-section-heading h2:focus {
   outline: none;
@@ -144,7 +152,7 @@
   font-size: var(--type-body);
 }
 /* The column is the page: no box around it. */
-#settings-panel > form {
+#settings-panel form {
   background: none;
   border: 0;
   border-radius: 0;
@@ -170,7 +178,7 @@
   min-width: 0;
   margin: 22px 0 0;
 }
-#settings-panel :is(.dialog-body, .settings-page-body) > .setting-group:first-of-type {
+#settings-panel :is(.dialog-body, .settings-page-body) > .setting-group:first-of-type:not(:has(> h3)) {
   margin-top: 0;
 }
 :is(.setting-group > h3, #settings-panel :is(fieldset > legend, .settings-debug-group > h3, .settings-debug-head > h3, .organisation-teams h3, .hotkey-list h3)) {
@@ -481,16 +489,29 @@
   border: 0;
   min-width: 0;
 }
-.card-field-list { display: flex; flex-wrap: wrap; gap: 4px 24px; padding-block: 8px; }
-.card-field-list > label { display: flex; align-items: center; gap: 6px; min-height: var(--control-height); }
+/* Settings → Card fields: one row for each field, with a box for each place that shows it. */
+.setting-table { width: 100%; border-collapse: collapse; }
+.setting-table :is(th, td) { padding: 0; border-bottom: 1px solid var(--line); text-align: left; }
+.setting-table thead th { padding-block: 8px 6px; color: var(--muted); font-size: var(--type-small); font-weight: 600; }
+.setting-table :is(th, td):not(:first-child) { width: 104px; text-align: center; }
+.setting-table tbody th { font-weight: 600; }
+.setting-table tbody tr { height: calc(var(--control-height) + 6px); }
+.setting-table tbody tr:last-child > * { border-bottom: 0; }
+/* The label takes the whole cell, so a finger does not have to find the box. */
+.setting-table td > label { display: grid; place-items: center; min-height: calc(var(--control-height) + 6px); cursor: pointer; }
+.setting-table td > label:has(:disabled) { cursor: default; opacity: 0.5; }
+.setting-table td > span { color: var(--muted); }
+/* A project's own fields: name, type and remove on one line, the choices of a choice field below. */
+.settings-fields { margin: 0; padding: 0; list-style: none; }
 /* Editors from other modules lose their boxes here: the column is the page. */
 #settings-panel :is(.organisation-teams fieldset, .source-card) { margin: 0; padding: 12px 0; border: 0; border-radius: 0; }
 #settings-panel :is(.organisation-teams fieldset, .source-card) { border-bottom: 1px solid var(--line); }
 #settings-panel :is(.source-card h3, .source-card p) { margin: 0 0 4px; font-size: var(--type-body); }
 #settings-panel .organisation-teams h3 { margin-top: 22px; }
-.settings-field-row { padding-block: 8px; border-bottom: 1px solid var(--line); }
-.settings-field-row .field { margin-bottom: 8px; }
-.settings-field-meta { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.settings-field-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, 160px) auto; align-items: center; gap: 4px 8px; padding-block: 8px; border-bottom: 1px solid var(--line); }
+.settings-field-row > :is(small, label) { grid-column: 1 / -1; color: var(--muted); font-size: var(--type-small); }
+.settings-field-row > label > textarea { display: block; width: 100%; margin-top: 4px; padding: 7px 10px; resize: vertical; }
+.setting-add { margin-top: 10px; }
 #settings-panel .hierarchy-editor {
   border: 0;
   padding-top: 0;
@@ -569,6 +590,7 @@
   .setting-switch { width: 46px; height: 28px; border-radius: 14px; }
   .setting-switch::after { width: 20px; height: 20px; }
   .setting-switch:checked::after { transform: translateX(18px); }
+  .setting-table input { width: 20px; height: 20px; }
 }
 
 /* Personal shortcuts share the settings row rhythm and touch sizing. */

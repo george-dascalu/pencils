@@ -1,7 +1,7 @@
 import { confirmAction } from "./confirm-popover.js";
 import { settingGroup, settingRow } from "./setting-rows.js";
 
-// Settings → General → Calendar feed (server/calendar-feed.js): makes, copies and cancels the
+// Settings → Connections → Calendar feed (server/calendar-feed.js): makes, copies and cancels the
 // project's calendar link. The server keeps only its hash, so a link shows until the page reloads.
 export function projectCalendarFeed({ state, api, esc, toast }) {
   const made = new Map();

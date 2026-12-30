@@ -1,4 +1,4 @@
-// Settings → You → "Capture from your phone" (server/capture.js): make, copy and revoke the tokens
+// Settings → Account & phone → "Capture from your phone" (server/capture.js): make, copy and revoke the tokens
 // an iPhone Shortcut uses to send text to a project as a card tagged "inbox". A new token is shown
 // once, in this page only.
 import { settingGroup, settingRow } from "./setting-rows.js";

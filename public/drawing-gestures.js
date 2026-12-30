@@ -29,7 +29,7 @@ export function readGestures() {
     return { ...gestureDefaults };
   }
 }
-// In Settings → You as rows; in the board's pen preferences (compact) as fields with their own message.
+// In Settings → Boards & pen as rows; in the board's pen preferences (compact) as fields with their own message.
 export function gestureSettingsHTML({ compact = false } = {}) {
   const prefs = readGestures();
   const choices = (key) => Object.entries(gestureActions).map(([action, name]) => `<option value="${action}" ${prefs[key] === action ? "selected" : ""}>${name}</option>`).join("");

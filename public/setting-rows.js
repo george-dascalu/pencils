@@ -8,8 +8,9 @@ export const settingGroup = (title, body, { note = "", className = "", attribute
 
 // `control` is markup, or a function that puts the attributes it gets (the id its name points to)
 // on the one field of the row. `wide` puts the control below the name on a phone.
-export function settingRow(name, control, { hint = "", wide = false, className = "", attributes = "" } = {}) {
-  const id = key(name), field = typeof control === "function";
+// `id` replaces the one made from the name where names can repeat.
+export function settingRow(name, control, { hint = "", wide = false, className = "", attributes = "", id = key(name) } = {}) {
+  const field = typeof control === "function";
   return `<div class="setting-row${wide ? " wide" : ""}${className ? ` ${className}` : ""}" ${attributes}><div class="setting-name">${field ? `<label for="${id}">${name}</label>` : `<span>${name}</span>`}${hint ? `<small id="${id}-hint">${hint}</small>` : ""}</div><div class="setting-control">${field ? control(`id="${id}"${hint ? ` aria-describedby="${id}-hint"` : ""}`) : control}</div></div>`;
 }
 

@@ -193,12 +193,10 @@ test("Markdown edited outside the app shows live, and a conflicting edit keeps t
   await expect(page.locator('#task-form [name="title"]')).toHaveValue("Unsaved browser edit");
   page.once("dialog", (dialog) => dialog.accept());
   await click(page, "dialog-close");
-  // Since 0.19.31 Personal settings is the "You" section of the Settings page, opened from
-  // the top bar's single Settings button.
   await openSettingsPage(page);
-  await selectSettingsPage(page, "personal");
+  await selectSettingsPage(page, "backups");
   // The header save warning also links to Recovery; use the Settings page's one.
-  await page.locator('.personal-workspace-actions [data-feature="recovery"]').click();
+  await page.locator('#settings-panel [data-feature="recovery"]').click();
   await page.locator('[data-feature="resolve-remote"]').click();
   await page.locator('[data-action="dialog-close"]').first().click();
 });
@@ -252,7 +250,7 @@ test("moving a project to another organisation keeps its tasks and canvases, and
   const beforeMove = await snapshot();
   // One Settings button, at the bottom of the sidebar (0.20.24; the top bar's before).
   await openSettingsPage(page);
-  await selectSettingsPage(page, "teams");
+  await selectSettingsPage(page, "general");
   // Settings save as they change; a move to another organisation asks first.
   page.once("dialog", (dialog) => dialog.accept());
   await page.locator('#project-form [name="organisation"]').selectOption(studio.id);

@@ -197,7 +197,7 @@ for (const viewportSize of [{ width: 1600, height: 1100 }, { width: 390, height:
 test("in dark mode the toolbar has a dark surface", async ({ page }) => {
   await resetBoard();
   await openBoard(page);
-  // Since 0.19.31 the former Personal settings are the Settings page's "You" section, and
+  // Since 0.19.31 the former Personal settings are on the Settings page (Appearance), and
   // "Back to project" returns to the board.
   await openSettingsPage(page, "personal");
   await page.locator("[name=personal-theme][value=dark]").check();

@@ -36,8 +36,10 @@ onDevices(["desktop", "ipad", "phone"], () => {
     await expect(row("Theme")).toBeVisible();
     const column = await box(page.locator(".settings-section-heading"));
     expect(column.width, "one column of text width").toBeLessThanOrEqual(760);
-    const starts = [];
-    for (const name of ["Theme", "Spacing", "Document text size", "Document font", "Corner roundness", "Navigation", "Two-finger tap", "Archived projects"]) {
+    const starts = [], sections = { personal: ["Theme", "Spacing", "Document text size", "Document font", "Corner roundness"], boards: ["Navigation", "Two-finger tap"], bars: ["Archived projects"] };
+    for (const [section, name] of Object.entries(sections).flatMap(([section, names]) => names.map((name) => [section, name]))) {
+      await page.evaluate(([id, section]) => { location.hash = `#project/${id}/settings/${section}`; }, [app.project.id, section]);
+      await expect(row(name)).toBeVisible();
       const [name1, control, whole] = [await box(row(name).locator(".setting-name")), await box(row(name).locator(".setting-control")), await box(row(name))];
       expect(whole.x + whole.width, `${name}: inside the column`).toBeLessThanOrEqual(column.x + column.width + 1);
       if (device === "phone" && name.match(/size|roundness/)) expect(control.y, `${name}: a slider goes below its name`).toBeGreaterThanOrEqual(name1.y + name1.height);
@@ -50,16 +52,17 @@ onDevices(["desktop", "ipad", "phone"], () => {
     if (device !== "phone") expect(new Set(starts).size, `controls start on one line: ${starts}`).toBe(1);
     // A slider and a switch take a finger on touch screens.
     const height = await panel.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue("--control-height")));
-    expect((await box(panel.getByRole("slider", { name: "Line height" }))).height).toBeGreaterThanOrEqual(height);
     const toggle = panel.getByRole("switch", { name: "Archived projects" });
     expect(await toggle.evaluate((el) => parseFloat(getComputedStyle(el, "::before").height))).toBeGreaterThanOrEqual(height);
+    await page.goto(`${app.base}/#project/${app.project.id}/settings/personal`);
+    expect((await box(panel.getByRole("slider", { name: "Line height" }))).height).toBeGreaterThanOrEqual(height);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 
   test("the title and the save state stay on the screen, and a dangerous action has a red line above it @gate", async ({ page }) => {
     await page.goto(`${app.base}/#project/${app.project.id}/settings/personal`);
     const title = page.locator("#settings-page-title");
-    await expect(title).toHaveText("Appearance & workspace");
+    await expect(title).toHaveText("Appearance");
     await page.locator("#settings-panel .setting-group").last().scrollIntoViewIfNeeded();
     await expect(title, "after a scroll to the last group").toBeInViewport();
     await page.goto(`${app.base}/#project/${app.project.id}/settings/advanced`);

@@ -1,0 +1,41 @@
+// The sections of Settings, in four groups by what they change (F0.24-16): the person, the open
+// project, its organisation, or all projects. Each has an ID (in its link), a name, an icon, its
+// group and one line that says what it holds.
+export const settingsPages = [
+  ["personal", "Appearance", "sun", "you", "How Pencils looks in this browser."],
+  ["boards", "Boards & pen", "board", "you", "What the mouse, the keys, a finger and a pen do on a board, in this browser."],
+  ["bars", "Bars & lists", "fit", "you", "The bottom bar, Search and the Projects list."],
+  ["hotkeys", "Hotkeys", "keyboard", "you", "Your keyboard shortcuts for commands and bookmarks."],
+  ["account", "Account & phone", "person", "you", "Your sign-in, and tokens that send text from your phone."],
+  ["general", "General", "settings", "project", "The name, the key, the colour and the organisation of this project."],
+  ["teams", "People", "people", "project", "The people who can get cards in this project."],
+  ["views", "Views", "overview", "project", "The views that this project shows."],
+  ["workflow", "Statuses", "status", "project", "The order here is the order of the Kanban columns."],
+  ["hierarchy", "Card types", "tree", "project", "The types of card, their icons and colours, and what can be under what."],
+  ["fields", "Card fields", "table", "project", "What a card shows, and your own fields."],
+  ["tags", "Tags", "tag", "project", "The tags that this project's cards can use, and their colours."],
+  ["automation", "Automation", "repeat", "project", "Rules that change cards for you."],
+  ["sources", "Connections", "link", "project", "Cards from other apps, notes from files, and a link for your calendar."],
+  ["trash", "Trash", "trash", "project", "Deleted cards, documents and boards. They stay here for 30 days."],
+  ["audit", "Audit log", "clock", "project", "Who made, changed, deleted or restored each item in the last 365 days."],
+  ["advanced", "Archive & delete", "archive", "project", "Earlier versions of these settings, and the end of the project."],
+  ["organisation", "Details & people", "folder", "organisation", "The name, the people and the teams of this organisation."],
+  ["backups", "Backups & accounts", "upload", "workspace", "Saved versions of all projects, and who can sign in."],
+  ["diagnostics", "Debug", "activity", "workspace", "What failed, newest first. Give this list to the person who helps you."],
+];
+// Links from before F0.24-16 to a section that is now part of another one.
+const moved = { import: "sources" };
+// Without a project, only the groups that need none; a personal space has no project settings but
+// its Trash, and no organisation.
+export const pagesFor = (project) => settingsPages.filter(([id, , , group]) => (project?.personal ? group === "you" || group === "workspace" || id === "trash" : project || group !== "project"));
+// The section a link names, where it is offered; else the first one.
+export const sectionFor = (id, project) => {
+  const pages = pagesFor(project);
+  return pages.find((page) => page[0] === (moved[id] || id)) || pages[0];
+};
+// What a group is called: the names of the project and the organisation say what a change reaches.
+export function groupTitle(group, state) {
+  if (group === "project") return [state.project?.title || "", state.project?.personal ? "" : "project"];
+  if (group === "organisation") return [state.organisation?.title || "", "organisation"];
+  return group === "you" ? ["You", ""] : ["Workspace", "all projects"];
+}

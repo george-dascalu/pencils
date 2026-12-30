@@ -1,4 +1,4 @@
-// A project's calendar feed (server/calendar-feed.js): Settings → General makes a link for a calendar
+// A project's calendar feed (server/calendar-feed.js): Settings → Connections makes a link for a calendar
 // app, copies it while it's shown, replaces it and cancels it.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { openSettingsPage } from "../helpers/menu-controls.mjs";
@@ -13,7 +13,7 @@ onDevices(["desktop", "phone"], () => test("a calendar link is made, copied, rep
   await context.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
   await page.goto(`${app.base}/#project/${app.project.id}/list`);
   await page.locator('.main[data-layout-view="list"]').waitFor();
-  await openSettingsPage(page, "general");
+  await openSettingsPage(page, "sources");
   const row = page.getByRole("group", { name: "Calendar feed" });
   const button = (name) => row.getByRole("button", { name, exact: true });
   const confirm = (name) => page.getByRole("alertdialog").getByRole("button", { name, exact: true }).click();

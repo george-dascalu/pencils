@@ -4,7 +4,8 @@ import { styleSettings } from "./style-settings.js";
 import { settingGroup, settingRow, settingSwitch } from "./setting-rows.js";
 import { settingsSaveState } from "./project-settings.js";
 
-// Settings → You: what a person chose, most of it in this browser (public/appearance.js).
+// Settings → You: what a person chose, most of it in this browser (public/appearance.js), and
+// Settings → Workspace → Backups & accounts.
 export function personalSettings(ctx) {
   const { state, $, esc, toast } = ctx;
   installGestureSettings((text) => settingsSaveState(state, text));
@@ -44,9 +45,10 @@ export function personalSettings(ctx) {
     return (required && user ? settingGroup("Account", `<div data-current-user>${settingRow(esc(user.username), automatic ? "" : '<button type="button" class="button" data-feature="logout">Sign out</button>', { hint: `${user.admin ? "Administrator" : "Member"}${automatic ? " · Automatic sign-in" : ""}` })}</div>`) : "")
       + capture.html();
   }
-  const workspace = () => settingGroup("Workspace", settingRow("Recovery and backups", '<button type="button" class="button" data-feature="recovery">Recovery &amp; backups</button>', { hint: "Unsaved edits, saved versions of the whole workspace and deleted projects." })
+  const workspace = () => settingGroup("", settingRow("Recovery and backups", '<button type="button" class="button" data-feature="recovery">Recovery &amp; backups</button>', { hint: "Unsaved edits, saved versions of the whole workspace and deleted projects." })
     + (state.session?.required && !state.session.automatic && state.session.user?.admin ? settingRow("Accounts and access", '<button type="button" class="button" data-feature="accounts">Accounts &amp; access</button>', { hint: "Who can sign in. For administrators." }) : ""));
-  const html = () => `<div class="settings-page-body">${appearance()}${boards()}${bars()}${account()}${workspace()}</div>`;
+  // The sections of the group You, by their ID (settings-sections.js), and Backups & accounts.
+  const sections = { personal: appearance, boards, bars, account, backups: workspace };
   document.addEventListener("change", (event) => {
     const name = event.target.name;
     if (
@@ -78,11 +80,12 @@ export function personalSettings(ctx) {
     state.dirty = false;
   });
   window.addEventListener("pencils-appearance", render);
-  // Called once the section is on the page, for the parts loaded from the server.
-  const mounted = (host) => {
-    capture.load(host);
+  // Called once a section is on the page, for the parts loaded from the server.
+  const mounted = (host, section) => {
+    if (section === "account") capture.load(host);
+    if (section !== "bars") return;
     ctx.bottomBar.mountEditor();
     ctx.searchItems.mountSettings();
   };
-  return { render, html, mounted };
+  return { render, sections, mounted };
 }

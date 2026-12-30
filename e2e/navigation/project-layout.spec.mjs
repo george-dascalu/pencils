@@ -178,7 +178,7 @@ test("long views scroll, settings lists its sections and table headers share one
   await expect(page.locator(".task-row").last(), "Long views remain scrollable").toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 0));
   await openSettingsPage(page);
-  for (const section of ["workflow", "import", "sources", "automation"]) await expect(page.locator(`.settings-navigation [data-settings-section="${section}"]`)).toBeVisible();
+  for (const section of ["personal", "workflow", "sources", "automation", "organisation", "backups"]) await expect(page.locator(`.settings-navigation [data-settings-section="${section}"]`)).toBeVisible();
   await expect(page.locator('.settings-navigation [data-feature="templates"]')).toHaveCount(0);
   await selectSettingsPage(page, "workflow");
   await page.locator("#workflow-form").waitFor();

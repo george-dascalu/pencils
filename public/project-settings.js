@@ -2,7 +2,7 @@ import { randomUUID } from "./uuid.js";
 import { focusOnOpen } from "./open-focus.js";
 import { workflowEditor } from "./workflow-editor.js";
 import { CARD_FIELDS, VIEW_GROUPS, VIEW_NEEDS, NEW_CARD_PARTS, newCardPartOffered, fieldOn, viewOn } from "./card-fields.js";
-import { projectPeopleControls, projectPeople } from "./teams.js";
+import { projectPeopleHTML, projectPeopleRows, projectPeople } from "./teams.js";
 import { tagsSettingsHTML, tagsSettings, tagRows } from "./project-tags-settings.js";
 import { priorityOptions, priorityLabel } from "./task-priority.js";
 import { taskFieldColor, priorityColors } from "./task-colors.js";
@@ -12,129 +12,7 @@ import { projectRecords } from "./project-records.js";
 import { debugEntries, clearDebugLog } from "./debug-log.js";
 import { formatDateTime } from "./format-date.js";
 import { settingGroup, settingRow, settingSwitch } from "./setting-rows.js";
-
-export const settingsPages = [
-  [
-    "personal",
-    "Appearance & workspace",
-    "people",
-    "You",
-    "Theme, font, density and board controls in this browser, plus search, recovery and sign-in.",
-  ],
-  ["hotkeys", "Hotkeys", "keyboard", "You", "Your keyboard shortcuts for commands and bookmarks."],
-  [
-    "organisation",
-    "Organisation",
-    "folder",
-    "Organisation",
-    "Name, description, colour, people and teams of this organisation.",
-  ],
-  [
-    "general",
-    "General",
-    "settings",
-    "Project",
-    "Name, card IDs, description, colour and calendar feed of this project.",
-  ],
-  [
-    "views",
-    "Views",
-    "overview",
-    "Project",
-    "Choose the layouts and components available in this project. Turning one off keeps its data.",
-  ],
-  [
-    "teams",
-    "People",
-    "people",
-    "Project",
-    "Move this project to another organisation, and choose the people who can be assigned cards.",
-  ],
-  [
-    "workflow",
-    "Statuses & workflow",
-    "status",
-    "Card structure",
-    "Name and order statuses, choose defaults and define allowed transitions.",
-  ],
-  [
-    "hierarchy",
-    "Types & hierarchy",
-    "tree",
-    "Card structure",
-    "Choose your card types and the parent–child relationships they allow.",
-  ],
-  [
-    "fields",
-    "Custom fields",
-    "table",
-    "Card structure",
-    "Add project-specific information to cards.",
-  ],
-  [
-    "tags",
-    "Tags",
-    "tag",
-    "Card structure",
-    "The tags this project's cards can use, and their colours.",
-  ],
-  [
-    "sources",
-    "Data sources & sync",
-    "link",
-    "Connections",
-    "Bring Obsidian, Jira Cloud and SharePoint Excel cards into this project.",
-  ],
-  [
-    "import",
-    "Import notes",
-    "upload",
-    "Connections",
-    "Create local cards from Markdown files. This is a one-time import.",
-  ],
-  [
-    "automation",
-    "Automation",
-    "repeat",
-    "Maintenance",
-    "Preview and manage rules that update project cards.",
-  ],
-  [
-    "trash",
-    "Trash",
-    "trash",
-    "Maintenance",
-    "Deleted cards, documents and boards. Restore them within 30 days; after that they are deleted for good.",
-  ],
-  [
-    "audit",
-    "Audit log",
-    "clock",
-    "Maintenance",
-    "Who created, changed, deleted or restored each card, document and board over the last 365 days.",
-  ],
-  [
-    "diagnostics",
-    "Debug",
-    "activity",
-    "Maintenance",
-    "What failed, newest first: this browser's API calls and errors, and the server's failed requests and errors. Server details cover the whole workspace.",
-  ],
-  [
-    "advanced",
-    "Archive & recovery",
-    "archive",
-    "Maintenance",
-    "Review project history, archive this project or move it to Trash.",
-  ],
-];
-// Without an open project, Settings shows only your own and the organisation's sections.
-const workspaceSections = new Set(["personal", "hotkeys", "organisation"]);
-// A personal space has no project or organisation settings: only yours, and its Trash.
-const pagesFor = (project) => (project?.personal ? settingsPages.filter(([id]) => ["personal", "hotkeys", "trash"].includes(id)) : project ? settingsPages : settingsPages.filter(([id]) => workspaceSections.has(id)));
-export const settingsPage = (id) =>
-  settingsPages.find((p) => p[0] === id) || settingsPages[0];
-
+import { pagesFor, sectionFor, groupTitle } from "./settings-sections.js";
 
 // Task types are edited as chips over a hidden comma-separated field, so the
 // save flow and dirty tracking stay unchanged.
@@ -265,7 +143,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
     pageScroll = 0,
     shown = "",
     panel = null;
-  const page = () => settingsPage(state.settingsSection);
+  const page = () => sectionFor(state.settingsSection, state.project);
   const showing = () => (state.project ? state.view === "settings" : state.directoryPage === "settings");
   const current = (section) => showing() && page()[0] === section;
   const href = (section, detail = "") =>
@@ -308,7 +186,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
       state.settingsSaveState = "";
       state.settingsSaveProblem = null;
       state.directoryPage = "settings";
-      state.settingsSection = workspaceSections.has(section) ? section : "personal";
+      state.settingsSection = sectionFor(section, null)[0];
       state.settingsDetail = "";
       renderApp();
       document.querySelector("#settings-page-title")?.focus({ preventScroll: true });
@@ -322,7 +200,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
     state.settingsSaveProblem = null;
     state.settingsKeep = false;
     state.view = "settings";
-    state.settingsSection = state.project.personal && !["trash", "hotkeys"].includes(section) ? "personal" : settingsPage(section)[0];
+    state.settingsSection = sectionFor(section, state.project)[0];
     state.settingsDetail = detail;
     renderApp();
     document
@@ -359,8 +237,8 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
       settingGroup("", settingRow("Project name", (at) => `<input ${at} name="title" value="${esc(p.title || "")}" required maxlength="300">`, { wide: true })
         + settingRow("Project key", (at) => `<input ${at} name="key" value="${esc(p.key || "")}" required pattern="[A-Za-z][A-Za-z0-9]{1,11}" maxlength="12">`, { wide: true, hint: `Card IDs start with it: <strong data-key-example>${esc(p.key)}-1</strong>. Old IDs continue to work.` })
         + settingRow("Description", (at) => `<textarea ${at} name="body" rows="3" placeholder="What is this project for?">${esc(p.body)}</textarea>`, { wide: true })
-        + settingRow("Project colour", colorPicker({ label: "Project colour", value: p.color })))
-        + calendarFeed.html(),
+        + settingRow("Project colour", colorPicker({ label: "Project colour", value: p.color }))
+        + settingRow("Organisation", (at) => `<select ${at} name="organisation" required>${state.organisations.map((o) => `<option value="${esc(o.id)}" ${o.id === p.organisation ? "selected" : ""}>${esc(o.title)}</option>`).join("")}</select>`, { hint: "A move takes the project, its cards and its boards. Then choose its people again." })),
     );
   }
   function views() {
@@ -376,10 +254,9 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
       + (views.length > 1 ? views.map((view) => settingRow(names[view], (at) => settingSwitch(`${at} name="project-view" value="${view}" data-group="${id}" ${on(view) ? "checked" : ""}`), { className: "part" })).join("") : "")).join(""), { note: "Overview is always on. A view that is off leaves the tabs and the New menu. Nothing is deleted." });
   }
   function teams() {
-    return form(
-      settingGroup("", settingRow("Organisation", (at) => `<select ${at} name="organisation" required>${state.organisations.map((o) => `<option value="${esc(o.id)}" ${o.id === state.project.organisation ? "selected" : ""}>${esc(o.title)}</option>`).join("")}</select>`, { hint: "A move takes the project, its cards and its boards. Then choose its people again." })
-        + (fieldOn(state.config, "assignee") ? settingRow("Auto-assign new cards", (at) => `<select ${at} name="default_assignee"><option value="">Nobody</option>${projectPeople(state).map((p) => `<option value="${esc(p.id)}" ${p.id === state.config?.default_assignee ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select>`, { hint: "You can change it on each card." }) : "")),
-    );
+    const people = state.organisation?.people || [], inProject = new Set(projectPeople(state).map((p) => p.id));
+    return form(projectPeopleHTML(state, esc)
+      + (fieldOn(state.config, "assignee") ? settingGroup("New cards", settingRow("Auto-assign new cards", (at) => `<select ${at} name="default_assignee"><option value="">Nobody</option>${people.map((p) => `<option value="${esc(p.id)}" ${p.id === state.config?.default_assignee ? "selected" : ""} ${inProject.has(p.id) ? "" : "hidden disabled"}>${esc(p.name)}</option>`).join("")}</select>`, { hint: "You can change it on each card." })) : ""));
   }
   function customField(
     f = {
@@ -390,12 +267,15 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
     },
   ) {
     const used = state.tasks.filter((t) => t.fields?.[f.id] != null).length;
-    return `<section class="settings-field-row" data-field-id="${esc(f.id)}"><div class="field-row"><label class="field">Field name<input data-field-name value="${esc(f.name)}" required maxlength="100"></label><label class="field">Field type<select data-field-type>${options(["text", "number", "date", "select", "checkbox"], f.type)}</select></label></div><label class="field" data-field-options-label ${f.type !== "select" ? "hidden" : ""}>Choices (one per line)<textarea data-field-options rows="3">${esc((f.options || []).join("\n"))}</textarea></label><div class="settings-field-meta"><span class="field-hint">${used ? `Used by ${used} card${used === 1 ? "" : "s"}` : "Not used yet"}</span><button type="button" class="button small" data-settings-remove-field ${used ? 'disabled title="Clear card values before removing this field"' : ""}>Remove field</button></div></section>`;
+    const count = used ? `${used} card${used === 1 ? " uses" : "s use"} it` : "No card uses it";
+    return `<li class="settings-field-row" data-field-id="${esc(f.id)}"><input data-field-name aria-label="Field name" placeholder="Name" value="${esc(f.name)}" required maxlength="100"><select data-field-type aria-label="Field type">${options(["text", "number", "date", "select", "checkbox"], f.type)}</select><button type="button" class="icon-button danger" data-settings-remove-field aria-label="Remove field" ${used ? `disabled title="${count}. Clear its values first."` : 'title="Remove field"'}>${icon("trash")}</button><label data-field-options-label ${f.type !== "select" ? "hidden" : ""}><span>Choices, one on each line</span><textarea data-field-options rows="3">${esc((f.options || []).join("\n"))}</textarea></label><small>${count}</small></li>`;
   }
   function structure(section) {
     if (section === "fields")
       return form(
-        `<p class="field-hint" data-fields-empty ${state.config.fields.length ? "hidden" : ""}>No custom fields yet. Add a field when your cards need information beyond the built-in fields.</p><div data-settings-fields>${state.config.fields.map(customField).join("")}</div><button type="button" class="button" data-settings-add-field>${icon("plus")}Add field</button>`,
+        builtInFields()
+          + settingGroup("Your own fields", `<ul class="settings-fields" data-settings-fields>${state.config.fields.map(customField).join("")}</ul><p class="setting-note" data-fields-empty ${state.config.fields.length ? "hidden" : ""}>No fields yet. Add one when your cards need more than the fields above.</p><button type="button" class="button setting-add" data-settings-add-field>${icon("plus")}Add a field</button>`)
+          + settingGroup("Priority colours", priorityOptions.map((priority) => settingRow(esc(priorityLabel(priority)), colorPicker({ label: `${priorityLabel(priority)} priority colour`, value: taskFieldColor(state, "priority", priority), name: `priority-color-${priority}` }))).join("")),
         "workflow-form",
       );
     const types =
@@ -404,14 +284,61 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
         : "";
     return form(types, "workflow-form");
   }
+  // The built-in fields: on the cards of this project, and in its New card form. Start and due date
+  // share the form's Dates.
+  function builtInFields() {
+    const c = state.config, parts = new Map(NEW_CARD_PARTS);
+    const none = '<span aria-label="No choice here">–</span>';
+    const card = (key, name) => key ? `<label><input type="checkbox" name="card-field" value="${key}" aria-label="${name} on cards" ${fieldOn(c, key) ? "checked" : ""}></label>` : none;
+    const part = (key, name) => key ? `<label><input type="checkbox" name="new-card-part" value="${key}" aria-label="${name} in New card" ${c.create_off?.includes(key) ? "" : "checked"} ${newCardPartOffered(c, key) ? "" : "disabled"}></label>` : none;
+    const rows = [
+      ...CARD_FIELDS.map(([key, name]) => [name, card(key, name), key === "start" ? `<td rowspan="2">${part("dates", "Dates")}</td>` : key === "due" ? "" : `<td>${part(parts.has(key) && key, name)}</td>`]),
+      ...NEW_CARD_PARTS.filter(([key]) => key !== "dates" && !CARD_FIELDS.some(([field]) => field === key)).map(([key, name]) => [name, none, `<td>${part(key, name)}</td>`]),
+    ];
+    return settingGroup("", `<table class="setting-table" aria-label="Card fields"><thead><tr><th scope="col">Field</th><th scope="col">On cards</th><th scope="col">In New card</th></tr></thead><tbody>${rows.map(([name, onCards, inForm]) => `<tr><th scope="row">${name}</th><td>${onCards}</td>${inForm}</tr>`).join("")}</tbody></table>`,
+      { note: "Cards always show their ID and title. A field that is off leaves each view, and its values stay in the files. A part that is off in New card keeps its default." });
+  }
   function importPage() {
-    return `<form id="settings-import" data-settings-form><div class="dialog-body"><p>Each selected Markdown file creates one card. Your original files are kept. To keep an Obsidian folder in sync, use ${link("sources", "Data sources & sync")} instead.</p>${settingGroup("", settingRow("Markdown notes", (at) => `<input ${at} type="file" name="notes" accept=".md,text/markdown" multiple required>`, { wide: true, hint: "200 files at most in one import. Review the list before you make the cards." }))}<div data-import-preview aria-live="polite"></div><div class="form-error hidden" role="alert"></div></div><div class="dialog-foot"><button type="submit" class="button primary" disabled>Import selected notes</button></div></form>`;
+    return settingGroup("Import notes", `<form id="settings-import" data-settings-form>${settingRow("Markdown notes", (at) => `<input ${at} type="file" name="notes" accept=".md,text/markdown" multiple required>`, { wide: true, hint: "200 files at most in one import." })}<div data-import-preview aria-live="polite"></div><div class="form-error hidden" role="alert"></div><button type="submit" class="button primary" disabled>Import selected notes</button></form>`,
+      { note: "Each Markdown file makes one card, one time. Your files do not change. For an Obsidian folder that stays in step, add a data source." });
+  }
+  function importNotes(f, projectId, valid) {
+    f.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (state.settingsSaving) return;
+      const submit = f.querySelector('[type="submit"]'), error = f.querySelector(".form-error");
+      submit.disabled = state.settingsSaving = true;
+      state.settingsSavingEdits = state.settingsEdits;
+      error.classList.add("hidden");
+      try {
+        const files = [...f.elements.notes.files];
+        if (!files.length || files.length > 200) throw new Error("Select between 1 and 200 Markdown notes.");
+        const notes = await Promise.all(files.map(async (file) => ({ name: file.name, content: await file.text() })));
+        const result = await api(`/projects/${projectId}/import`, { method: "POST", body: { notes } });
+        clean();
+        await refresh(false);
+        if (valid()) {
+          f.reset();
+          f.querySelector("[data-import-preview]").textContent = `Imported ${result.tasks.length} ${result.tasks.length === 1 ? "note as a card" : "notes as cards"}.`;
+        }
+        toast(`Imported ${result.tasks.length} note${result.tasks.length === 1 ? "" : "s"}.`);
+      } catch (e) {
+        if (f.isConnected) {
+          error.textContent = e.message;
+          error.classList.remove("hidden");
+        } else toast(e.message, true);
+      } finally {
+        state.settingsSaving = false;
+        submit.disabled = !f.elements.notes.files.length;
+      }
+    });
   }
   function advanced() {
     const archived = state.project.archived;
     return `<div class="settings-page-body">${settingGroup("", settingRow("Version history", '<button type="button" class="button" data-feature="project-history">Version history</button>', { hint: "Go back to an earlier version of the project's settings." }))}${settingGroup(archived ? "Open or delete" : "Archive or delete",
       settingRow(archived ? "Open this project again" : "Archive this project", `<button type="button" class="button" data-feature="project-archive">${archived ? "Unarchive project" : "Archive project"}</button>`, { hint: archived ? "It comes back to the Projects list." : "It leaves the Projects list. You can open it again at any time." })
-      + settingRow("Move this project to Trash", '<button type="button" class="button danger" data-feature="project-delete">Move to Trash</button>', { hint: "Its cards and boards go with it. Restore it from Settings → Appearance &amp; workspace → Recovery &amp; backups." }), { className: "danger" })}</div>`;
+      + settingRow("Move this project to Trash", '<button type="button" class="button danger" data-feature="project-delete">Move to Trash</button>', { hint: "Its cards and boards go with it. Restore it from Settings → Backups &amp; accounts." }), { className: "danger" })}</div>`;
   }
   // Settings → Debug (owner request T96): what failed, newest first. This browser's list is for
   // everyone; the server's (failed requests, errors and warnings) is for administrators.
@@ -449,7 +376,8 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
   function present(html, kind, section) {
     if (!current(section)) return ctx.showDialog(html, kind);
     if (document.querySelector("#dialogs dialog")) ctx.closeDialog(true);
-    const host = document.querySelector("#settings-panel");
+    // A list of sources is one group of its section; the form of a source has the page.
+    const host = document.querySelector("#settings-panel [data-settings-part]") || document.querySelector("#settings-panel");
     if (!host) return;
     const template = document.createElement("template");
     template.innerHTML = html;
@@ -477,9 +405,10 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
         );
     }
   }
+  const groupHTML = (group) => groupTitle(group, state).map((part, i) => (i ? part && ` ${part}` : `<b>${esc(part)}</b>`)).join("");
   async function render() {
     const pages = pagesFor(state.project);
-    const [section, title, , , description] = pages.find(([id]) => id === state.settingsSection) || pages[0];
+    const [section, title, , scope, description] = page();
     state.settingsSection = section;
     const detail = state.settingsDetail || "";
     // A new section starts at the top; saves and refreshes of the same one keep its scroll.
@@ -501,18 +430,18 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
     document.querySelector("#view-toolbar").innerHTML = "";
     const content = document.querySelector("#view-content");
     content.className = "content project-settings-page project-settings-layout";
-    content.innerHTML = `<aside class="settings-navigation"><h1>Settings</h1><p>${esc(state.project?.title || state.organisation?.title || "")}</p><nav aria-label="Settings sections">${pages
+    content.innerHTML = `<aside class="settings-navigation"><h1>Settings</h1><nav aria-label="Settings sections">${pages
       .map(([id, name, glyph, category]) => {
         const label =
           group !== category
-            ? `<span class="settings-nav-group">${category}</span>`
+            ? `<h2 class="settings-nav-group">${groupHTML(category)}</h2>`
             : "";
         group = category;
         return `${label}<a href="${href(id)}" data-settings-section="${id}" ${id === section ? 'aria-current="page"' : ""}>${icon(glyph)}<span>${name}</span></a>`;
       })
       .join(
         "",
-      )}</nav><label class="field settings-mobile-nav">Settings section<select id="settings-section-select">${pages.map(([id, name]) => `<option value="${id}" ${id === section ? "selected" : ""}>${name}</option>`).join("")}</select></label></aside><section class="settings-content"><header class="settings-section-heading">${detail ? `${link(section, "← Back to " + title)}` : ""}<h2 id="settings-page-title" tabindex="-1">${esc(title)}</h2>${saveStateHTML(state)}</header><p class="settings-description">${description}</p><div id="settings-panel" aria-live="polite"><p class="settings-loading" role="status">Loading ${esc(title.toLowerCase())}…</p></div></section>`;
+      )}</nav><label class="field settings-mobile-nav">Settings section<select id="settings-section-select">${pages.map(([id, name]) => `<option value="${id}" ${id === section ? "selected" : ""}>${name}</option>`).join("")}</select></label></aside><section class="settings-content"><header class="settings-section-heading">${detail ? `${link(section, "← Back to " + title)}` : ""}<h2 id="settings-page-title" tabindex="-1">${esc(title)}</h2><span class="settings-scope">${esc(groupTitle(scope, state)[0])}</span>${saveStateHTML(state)}</header><p class="settings-description">${description}</p><div id="settings-panel" aria-live="polite"><p class="settings-loading" role="status">Loading ${esc(title.toLowerCase())}…</p></div></section>`;
     // The rail is rebuilt with the page: keep where it was scrolled to, with the open section in view.
     const rail = content.querySelector(".settings-navigation");
     rail.scrollTop = railScroll;
@@ -540,9 +469,9 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
         void ctx.hotkeys.mount();
         return;
       }
-      if (section === "personal") {
-        host.innerHTML = personal().html();
-        personal().mounted(host);
+      if (personal().sections[section]) {
+        host.innerHTML = `<div class="settings-page-body">${personal().sections[section]()}</div>`;
+        personal().mounted(host, section);
         return;
       }
       if (section === "organisation") {
@@ -554,6 +483,11 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
         return;
       }
       if (section === "sources") {
+        if (!detail) {
+          host.innerHTML = `<div class="settings-page-body">${settingGroup("Data sources", '<div data-settings-part><p class="setting-note" role="status">Loading data sources…</p></div>')}${importPage()}${calendarFeed.html()}</div>`;
+          importNotes(host.querySelector("#settings-import"), projectId, valid);
+          void calendarFeed.mount(host);
+        }
         await sources.renderPage(detail, valid);
         return;
       }
@@ -580,10 +514,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
               ? form(tagsSettingsHTML(ctx))
             : ["workflow", "hierarchy", "fields"].includes(section)
               ? structure(section)
-              : section === "import"
-                ? importPage()
-                : advanced();
-      if (section === "general") void calendarFeed.mount(host);
+              : advanced();
       const f = host.querySelector("form");
       if (!f) return;
       const schema = structuredClone(state.config);
@@ -604,8 +535,8 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
         });
         defaults();
       }
-      if (section === "teams") {
-        projectPeopleControls(f, state, esc);
+      if (section === "teams") projectPeopleRows(f, state);
+      if (section === "general") {
         // Moving to another organisation moves the cards and boards too: ask before it saves. Its
         // people belong to the old organisation, so they are chosen again there.
         f.addEventListener("change", (event) => {
@@ -619,32 +550,33 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
       if (["workflow", "hierarchy"].includes(section))
         workflowEditor(f, schema, state.tasks, ctx, { section });
       if (section === "hierarchy") installTypeLooks(f, state.config, { esc, colorPicker });
-      // Assignee, status and priority share one box whose border takes the priority's colour.
-      if (section === "workflow")
-        f.querySelector(".dialog-body").insertAdjacentHTML("beforeend", settingGroup("Card fields", `<div class="card-field-list">${CARD_FIELDS.map(([key, name]) => `<label><input type="checkbox" name="card-field" value="${key}" ${fieldOn(schema, key) ? "checked" : ""}> ${name}</label>`).join("")}</div>`, { note: "Cards always show their ID and title. Turn off the fields that this project does not use. Their values stay in the files. A view that needs a field that is off leaves the tabs." })
-          + settingGroup("New card form", `<div class="card-field-list">${NEW_CARD_PARTS.filter(([key]) => newCardPartOffered(schema, key)).map(([key, name]) => `<label><input type="checkbox" name="new-card-part" value="${key}" ${schema.create_off?.includes(key) ? "" : "checked"}> ${name}</label>`).join("")}</div>`, { note: "What the New card form shows below the title. A part that is off keeps its default. You can edit it on the card later." })
-          + settingGroup("Priority colours", priorityOptions.map((priority) => settingRow(esc(priorityLabel(priority)), colorPicker({ label: `${priorityLabel(priority)} priority colour`, value: taskFieldColor(state, "priority", priority), name: `priority-color-${priority}` }))).join("")));
-      if (section !== "import") autosaveSettings(f, () => state.settingsSaving, state);
+      // A field that is off on cards has no part in the New card form.
+      if (section === "fields")
+        f.addEventListener("change", (event) => {
+          if (event.target.name !== "card-field") return;
+          const off = [...f.querySelectorAll('[name="card-field"]:not(:checked)')].map((box) => box.value);
+          for (const box of f.querySelectorAll('[name="new-card-part"]')) box.disabled = !newCardPartOffered({ ...state.config, off }, box.value);
+        }, true);
+      autosaveSettings(f, () => state.settingsSaving, state);
       f.addEventListener("submit", async (event) => {
         event.preventDefault();
         event.stopPropagation();
         // One save at a time: a change made meanwhile is saved after it (autosaveSettings).
         if (state.settingsSaving) return;
-        const submit = f.querySelector('[type="submit"]'),
-          error = f.querySelector(".form-error"),
-          edits = state.settingsEdits,
-          typed = state.settingsTyped;
-        if (submit) submit.disabled = true;
-        else settingsSaveState(state, "Saving…");
+        const edits = state.settingsEdits, typed = state.settingsTyped;
+        settingsSaveState(state, "Saving…");
         state.settingsSaving = true;
         state.settingsSavingEdits = edits;
-        error.classList.add("hidden");
         try {
           const data = new FormData(f);
           // The project as it is now: an earlier save from this page is already in it.
           const config = structuredClone(state.config);
           let changes;
-          if (section === "general") changes = Object.fromEntries(data);
+          if (section === "general") {
+            changes = Object.fromEntries(data);
+            // A move to another organisation starts the project's people again (server/store.js).
+            if (changes.organisation !== state.project.organisation && config.default_assignee) changes.schema = { ...config, default_assignee: undefined };
+          }
           if (section === "views") {
             changes = { default_view: data.get("default_view") };
             // Ticking a view its card fields hide turns them on (F0.22-68); one left unticked only for
@@ -656,116 +588,78 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
               changes.schema = { ...config, views_off: off.length ? off : undefined, off: fields.length ? fields : undefined };
           }
           if (section === "teams") {
-            changes = {
-              organisation: data.get("organisation"),
-              people: JSON.parse(data.get("people")),
-            };
-            // A person leaving the project, or a move to another organisation, clears it.
+            changes = { people: JSON.parse(data.get("people")) };
+            // A person who leaves the project gets no new cards.
             const choice = f.elements.default_assignee ? data.get("default_assignee") : config.default_assignee;
-            const assignee = choice && changes.organisation === state.project.organisation && changes.people.includes(choice) ? choice : undefined;
+            const assignee = choice && changes.people.includes(choice) ? choice : undefined;
             if (assignee !== config.default_assignee) changes.schema = { ...config, default_assignee: assignee };
           }
           if (["workflow", "hierarchy"].includes(section))
             changes = { schema: JSON.parse(data.get("workflowSchema")) };
           if (section === "hierarchy") Object.assign(changes.schema, typeLookChanges(data, changes.schema.types));
           if (section === "tags") changes = { schema: { ...config, tags: tagRows(f) } };
-          if (section === "workflow") {
+          if (section === "fields") {
+            const on = data.getAll("card-field"), off = CARD_FIELDS.map(([key]) => key).filter((key) => !on.includes(key));
+            // A part not offered (its card fields are off) keeps its choice for when they're back (F0.22-75).
+            const left = NEW_CARD_PARTS.map(([key]) => key).filter((key) => {
+              const box = f.querySelector(`[name="new-card-part"][value="${key}"]`);
+              return box.disabled ? config.create_off?.includes(key) : !box.checked;
+            });
             // Only colours that differ from the defaults are kept, so the defaults can change later.
             const colors = Object.fromEntries(priorityOptions.map((priority) => [priority, data.get(`priority-color-${priority}`)]).filter(([priority, color]) => color && color !== priorityColors[priority]));
-            changes.schema.priority_colors = Object.keys(colors).length ? colors : undefined;
-            const on = data.getAll("card-field"), off = CARD_FIELDS.map(([key]) => key).filter((key) => !on.includes(key));
-            changes.schema.off = off.length ? off : undefined;
-            // A part not offered (its card fields are off) keeps its choice for when they're back (F0.22-75).
-            const shown = data.getAll("new-card-part"), offered = (key) => !!f.querySelector(`[name="new-card-part"][value="${key}"]`);
-            const left = NEW_CARD_PARTS.map(([key]) => key).filter((key) => (offered(key) ? !shown.includes(key) : config.create_off?.includes(key)));
-            changes.schema.create_off = left.length ? left : undefined;
-          }
-          if (section === "fields")
             changes = {
               schema: {
                 ...config,
-                fields: [...f.querySelectorAll("[data-field-id]")].map(
-                  (row) => ({
-                    id: row.dataset.fieldId,
-                    name: row.querySelector("[data-field-name]").value.trim(),
-                    type: row.querySelector("[data-field-type]").value,
-                    options: row
-                      .querySelector("[data-field-options]")
-                      .value.split("\n")
-                      .map((v) => v.trim())
-                      .filter(Boolean),
-                  }),
-                ),
+                off: off.length ? off : undefined,
+                create_off: left.length ? left : undefined,
+                priority_colors: Object.keys(colors).length ? colors : undefined,
+                fields: [...f.querySelectorAll("[data-field-id]")].map((row) => ({
+                  id: row.dataset.fieldId,
+                  name: row.querySelector("[data-field-name]").value.trim(),
+                  type: row.querySelector("[data-field-type]").value,
+                  options: row.querySelector("[data-field-options]").value.split("\n").map((v) => v.trim()).filter(Boolean),
+                })),
               },
             };
-          if (section === "import") {
-            const files = [...f.elements.notes.files];
-            if (!files.length || files.length > 200)
-              throw new Error("Select between 1 and 200 Markdown notes.");
-            const notes = await Promise.all(
-              files.map(async (file) => ({
-                name: file.name,
-                content: await file.text(),
-              })),
-            );
-            const result = await api(`/projects/${projectId}/import`, {
-              method: "POST",
-              body: { notes },
-            });
-            clean();
-            await refresh(false);
-            if (valid()) {
-              f.reset();
-              f.querySelector("[data-import-preview]").textContent =
-                `Imported ${result.tasks.length} ${result.tasks.length === 1 ? "note as a card" : "notes as cards"}.`;
-            }
-            toast(
-              `Imported ${result.tasks.length} note${result.tasks.length === 1 ? "" : "s"}.`,
-            );
+          }
+          const saved = await api(`/projects/${projectId}`, {
+            method: "PATCH",
+            body: { ...changes, revision: f.dataset.revision },
+          });
+          // The next save checks against this one, so an edit made elsewhere since still conflicts.
+          f.dataset.revision = saved.revision;
+          state.settingsFailed = false;
+          await refresh(false);
+          if (!f.isConnected) {
+            // Left during the save: a Settings page shown since is redrawn with the saved values,
+            // unless it has edits of its own.
+            if (showing() && !state.settingsDirty) renderApp();
+          } else if (state.settingsEdits !== edits) {
+            // A change made during the save is saved next instead of being redrawn away.
+            settingsSaveState(state, "Saved");
+          } else if (state.settingsTyped !== typed) {
+            // Keep an in-progress field attached until its native change commits it.
+            settingsSaveState(state, "Editing…");
           } else {
-            const saved = await api(`/projects/${projectId}`, {
-              method: "PATCH",
-              body: { ...changes, revision: f.dataset.revision },
-            });
-            // The next save checks against this one, so an edit made elsewhere since still conflicts.
-            f.dataset.revision = saved.revision;
-            state.settingsFailed = false;
-            await refresh(false);
-            if (!f.isConnected) {
-              // Left during the save: a Settings page shown since is redrawn with the saved values,
-              // unless it has edits of its own.
-              if (showing() && !state.settingsDirty) renderApp();
-            } else if (state.settingsEdits !== edits) {
-              // A change made during the save is saved next instead of being redrawn away.
-              settingsSaveState(state, "Saved");
-            } else if (state.settingsTyped !== typed) {
-              // Keep an in-progress field attached until its native change commits it.
-              settingsSaveState(state, "Editing…");
-            } else {
-              settingsSaveState(state, "Saved");
-              clean();
-              settingsSettled(f);
-              if (valid()) {
-                state.settingsKeep = true;
-                renderApp();
-                state.settingsKeep = false;
-              }
+            settingsSaveState(state, "Saved");
+            clean();
+            settingsSettled(f);
+            if (valid()) {
+              state.settingsKeep = true;
+              renderApp();
+              state.settingsKeep = false;
             }
           }
         } catch (e) {
-          if (!submit && f.isConnected) {
+          if (f.isConnected) {
             settingsSaveFailed(state, e);
             state.settingsFailed = true;
-          } else if (f.isConnected) {
-            error.textContent = e.message;
-            error.classList.remove("hidden");
           } else toast(e.message, true);
         } finally {
           state.settingsSaving = false;
-          if (submit) submit.disabled = !f.elements.notes.files.length;
           // A correction made during a rejected save also needs its turn. Only new committed
           // edits trigger another attempt; an unchanged invalid value or failed request stops.
-          else if (f.isConnected && state.settingsEdits !== edits) queueMicrotask(() => {
+          if (f.isConnected && state.settingsEdits !== edits) queueMicrotask(() => {
             if (!f.isConnected) return;
             if (f.checkValidity()) f.requestSubmit();
             else settingsInvalid(state, f);
@@ -809,7 +703,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
         .querySelector("[data-settings-fields]")
         .insertAdjacentHTML("beforeend", customField());
       document.querySelector("[data-fields-empty]").hidden = true;
-      focusOnOpen(document.querySelector("[data-settings-fields] section:last-child input"), target);
+      focusOnOpen(document.querySelector("[data-settings-fields] > :last-child input"), target);
     }
     if (target.hasAttribute("data-settings-remove-field")) {
       const fields = target.closest("form");

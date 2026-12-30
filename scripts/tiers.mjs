@@ -582,6 +582,7 @@ export const TIERS = [
     "e2e/settings/project-views.spec.mjs", // turn views off in Settings
     "e2e/settings/settings-combinations.spec.mjs", // open views with fields/views turned off
     "e2e/settings/settings-layout.spec.mjs", // settings controls alignment
+    "e2e/settings/settings-groups.spec.mjs", // the four groups of settings sections
     "e2e/settings/settings-scroll.spec.mjs", // scroll Settings rail and page
     "e2e/settings/style-settings.spec.mjs", // change Style tokens
     "e2e/settings/themes.spec.mjs", // pick a theme

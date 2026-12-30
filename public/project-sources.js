@@ -32,7 +32,7 @@ export function projectSources(ctx) {
     if (detail) {
       if (detail !== "new" && !sources.some((s) => s.id === detail))
         throw new Error(
-          "This source no longer exists. Return to Data sources & sync.",
+          "This source no longer exists. Go back to Connections.",
         );
       configure(detail === "new" ? undefined : detail);
       return;
@@ -177,7 +177,7 @@ export function projectSources(ctx) {
       .map(([k]) => k);
     if (!actions.length)
       throw Error(
-        "Enable a write capability in Project settings → Data sources first.",
+        "Turn on a write capability in Settings → Connections first.",
       );
     showDialog(
       `<dialog class="dialog"><form id="source-publish">${dialogHead("Publish to source")}<div class="dialog-body"><p>Review this remote change to ${esc(sourceLabel(t))}. Provider permissions and required fields apply. Local annotations are not published.</p><label class="field">Action<select name="action">${actions.map((a) => `<option>${a}</option>`).join("")}</select></label>${field("title", "Title", t.title)}${field("accountId", "Jira account ID (assign)")}${field("transitionId", "Jira transition ID / Obsidian status")}${field("projectKey", "Jira project key (create)")}${field("issueTypeId", "Jira issue type ID (create)")}<label class="field">Comment<textarea name="text"></textarea></label><p class="form-error" role="alert"></p></div><div class="dialog-foot"><button class="button primary" type="submit">Publish change</button></div></form></dialog>`,

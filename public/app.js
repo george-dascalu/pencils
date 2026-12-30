@@ -1568,7 +1568,7 @@ async function restoreNavigation(entry, stillCurrent = () => true) {
     } else {
       clearProject();
       state.organisation = organisation || state.organisation;
-      // People and teams live in Settings → Organisation, which their old pages' links open.
+      // People and teams live in Settings → Details & people, which their old pages' links open.
       const directory = ["teams", "people"].includes(destination.page);
       state.directoryPage = directory || destination.page === "settings" ? "settings" : null;
       if (state.directoryPage === "settings") {

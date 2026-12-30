@@ -18,7 +18,7 @@ const peopleColors = [
   "#b7754b",
 ];
 
-// A project may choose its own priority colours (Settings → Workflow); these are the defaults.
+// A project may choose its own priority colours (Settings → Card fields); these are the defaults.
 export function taskFieldColor(state, field, value) {
   if (field === "priority") {
     const priority = priorityColors[value] ? value : "none", chosen = state.config?.priority_colors?.[priority];

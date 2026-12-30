@@ -2,7 +2,7 @@ import { PersonalLists, own } from "./bookmarks.js";
 import { Problem } from "./problem.js";
 
 // Search's own order and removed items (owner request, 3 Nov 2026): each person drags Bookmarks and
-// Commands into their own order and removes items from Search, which Settings → You lists to bring
+// Commands into their own order and removes items from Search, which Settings → Bars & lists lists to bring
 // back; the same on every device. Items are keys the app makes ("command:<id>" or
 // "<kind>:<project>:<id>"). Items that are no longer bookmarks drop out as the lists are saved, so
 // they never fill up; a command that has gone simply matches nothing.

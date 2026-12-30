@@ -28,7 +28,7 @@ test("Archive project asks first, says what it did, and Cancel changes nothing",
 
 test("Move project to Trash names the place that brings it back", async ({ page }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/settings/advanced`);
-  const place = "Settings → Appearance & workspace → Recovery & backups";
+  const place = "Settings → Backups & accounts";
   await expect(page.locator(".setting-group.danger")).toContainText(place);
   await page.getByRole("button", { name: "Move to Trash", exact: true }).click();
   await expect(page.getByRole("alertdialog", { name: "Move this project to Trash?" })).toContainText(place);

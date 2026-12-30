@@ -384,7 +384,7 @@ export class Sources {
     )
       throw new Problem(
         400,
-        "Sign-in expired or was cancelled. Reconnect from Project settings.",
+        "Sign-in expired or was cancelled. Connect again in Settings → Connections.",
       );
     const account = (await this.auth.accounts()).find(
       (u) => u.username === pending.user,

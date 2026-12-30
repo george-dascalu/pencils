@@ -172,7 +172,7 @@ test("reset returns to the theme's background, which follows the dark theme", as
   await page.locator("[data-board-settings-reset]").click();
   await close(page);
   await saved(page);
-  // Since 0.19.31 the former Personal settings are the Settings page's "You" section, and
+  // Since 0.19.31 the former Personal settings are on the Settings page (Appearance), and
   // "Back to project" returns to the board.
   await openSettingsPage(page, "personal");
   await page.locator('[name="personal-theme"][value="dark"]').check();

@@ -1,6 +1,6 @@
 // Owner request, 30 October 2026: people add their own buttons to the bottom bar (phones and iPad),
 // between the views and Search: commands, and bookmarked cards, documents, boards and views. They
-// add and order them in Settings → You, or in place with a long press on the bar, and the bar
+// add and order them in Settings → Bars & lists, or in place with a long press on the bar, and the bar
 // scrolls sideways when they don't fit. Desktop has no bottom bar and shows none of them.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 
@@ -21,10 +21,10 @@ async function reset(page, items = []) {
   await page.locator(".task-row").first().waitFor();
 }
 
-onDevices(["phone", "ipad"], () => test("Settings → You adds commands and bookmarks to the bottom bar, between the views and Search", async ({ page, device }) => {
+onDevices(["phone", "ipad"], () => test("Settings → Bars & lists adds commands and bookmarks to the bottom bar, between the views and Search", async ({ page, device }) => {
   await reset(page);
   expect((await page.request.post(`${app.base}/api/bookmarks`, { data: { kind: "doc", project: app.project.id, id: app.doc.id } })).ok()).toBe(true);
-  await page.goto(`${app.base}/#project/${app.project.id}/settings/personal`);
+  await page.goto(`${app.base}/#project/${app.project.id}/settings/bars`);
   const editor = page.locator(".bar-editor").first();
   await editor.locator("[data-bar-add=command]").selectOption({ label: "New card" });
   await expect(editor.locator(".bar-editor-item")).toHaveCount(1);
@@ -60,7 +60,7 @@ onDevices(["phone"], () => test("a button added while Settings is still fetching
     await held;
     await route.fulfill({ response });
   });
-  await page.goto(`${app.base}/#project/${app.project.id}/settings/personal`);
+  await page.goto(`${app.base}/#project/${app.project.id}/settings/bars`);
   const editor = page.locator(".bar-editor").first();
   await editor.locator("[data-bar-add=command]").selectOption({ label: "New card" });
   await expect(editor.locator(".bar-editor-item")).toHaveText([/New card/]);

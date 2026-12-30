@@ -1,8 +1,9 @@
 import { focusOnOpen } from "./open-focus.js";
+import { settingGroup, settingRow, settingSwitch } from "./setting-rows.js";
 
 const newId = () =>
   `person-${Date.now().toString(36)}-${Array.from(crypto.getRandomValues(new Uint32Array(2)), (n) => n.toString(36)).join("")}`;
-// A person's short name, set in Settings → Organisation, or the first three letters of their name, such as Geo for George.
+// A person's short name, set in Settings → Details & people, or the first three letters of their name, such as Geo for George.
 const letters = (name) => {
   const [first = "", ...rest] = [...String(name || "").trim()].slice(0, 3);
   return first.toUpperCase() + rest.join("");
@@ -20,8 +21,8 @@ export function projectPeople(state) {
 export function assigneeHint(state) {
   if (projectPeople(state).length) return "";
   return state.organisation?.people?.length
-    ? "No people in this project yet. Add them in Project settings → People to assign cards."
-    : "Add people in Settings → Organisation, then add them to this project in Project settings → People.";
+    ? "No people in this project yet. Add them in Settings → People to assign cards."
+    : "Add people in Settings → Details & people, then add them to this project in Settings → People.";
 }
 export function assigneeOptions(state, current, esc) {
   const people = projectPeople(state);
@@ -60,7 +61,7 @@ export function organisationTeams(form, organisation, esc) {
       )
       .join(
         "",
-      )}</div><button type="button" class="button small" data-add-person>Add person</button></div><div data-directory-section="teams"><h3>Teams</h3><p class="field-hint">Teams are optional groups of people. In Project settings → People, a team adds all its members to a project at once.</p>${!teams.length ? '<p class="directory-empty">No teams yet. Add a team, then choose its members.</p>' : ""}${teams.map((t) => `<fieldset data-team="${esc(t.id)}"><div class="team-heading"><input aria-label="Team name" data-team-name value="${esc(t.name)}" placeholder="Team name" maxlength="100" required><button type="button" class="icon-button danger" data-remove-team="${esc(t.id)}" aria-label="Delete team" title="Delete team"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg></button></div><div class="team-members">${people.map((p) => `<label><input type="checkbox" data-member="${esc(p.id)}" ${t.members.includes(p.id) ? "checked" : ""}> <span data-person-name="${esc(p.id)}">${esc(p.name || "Unnamed person")}</span></label>`).join("") || "<p>Add people to the organisation to choose members.</p>"}</div></fieldset>`).join("")}<button type="button" class="button small" data-add-team>Add team</button></div>`;
+      )}</div><button type="button" class="button small" data-add-person>Add person</button></div><div data-directory-section="teams"><h3>Teams</h3><p class="field-hint">Teams are optional groups of people. In Settings → People, a team adds all its people to a project in one step.</p>${!teams.length ? '<p class="directory-empty">No teams yet. Add a team, then choose its members.</p>' : ""}${teams.map((t) => `<fieldset data-team="${esc(t.id)}"><div class="team-heading"><input aria-label="Team name" data-team-name value="${esc(t.name)}" placeholder="Team name" maxlength="100" required><button type="button" class="icon-button danger" data-remove-team="${esc(t.id)}" aria-label="Delete team" title="Delete team"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg></button></div><div class="team-members">${people.map((p) => `<label><input type="checkbox" data-member="${esc(p.id)}" ${t.members.includes(p.id) ? "checked" : ""}> <span data-person-name="${esc(p.id)}">${esc(p.name || "Unnamed person")}</span></label>`).join("") || "<p>Add people to the organisation to choose members.</p>"}</div></fieldset>`).join("")}<button type="button" class="button small" data-add-team>Add team</button></div>`;
     sync();
   }
   host.addEventListener("input", (e) => {
@@ -146,16 +147,40 @@ export function organisationTeams(form, organisation, esc) {
     paint();
   };
 }
-// The project's people, one checkbox each; a team, chosen from the menu, ticks its members.
+// Settings → People: a switch for each person of the organisation, and a menu that adds a team.
+export function projectPeopleHTML(state, esc) {
+  const people = state.organisation?.people || [], teams = (state.organisation?.teams || []).filter((t) => t.members.length);
+  const selected = projectPeople(state).map((p) => p.id);
+  const names = (team) => people.filter((p) => team.members.includes(p.id)).map((p) => p.name).join(", ");
+  return `<input type="hidden" name="people" value="${esc(JSON.stringify(selected))}">${settingGroup("", people.map((p) => settingRow(esc(p.name), (at) => settingSwitch(`${at} data-project-person="${esc(p.id)}" ${selected.includes(p.id) ? "checked" : ""}`), { id: `in-project-${esc(p.id)}` })).join("")
+    + (teams.length ? settingRow("Add a team's people", (at) => `<select ${at} data-project-team-add><option value="">Choose a team…</option>${teams.map((t) => `<option value="${esc(t.id)}" data-select-description="${esc(names(t))}">${esc(t.name)}</option>`).join("")}</select>`, { hint: "It adds all the people of the team in one step." }) : ""),
+    { note: people.length ? "" : `No people yet. Add them in Settings → Details &amp; people.` })}`;
+}
+export function projectPeopleRows(form, state) {
+  const boxes = [...form.querySelectorAll("[data-project-person]")], assignee = form.elements.default_assignee;
+  form.addEventListener("change", (e) => {
+    if (e.target.matches("[data-project-team-add]")) {
+      const team = state.organisation?.teams?.find((t) => t.id === e.target.value);
+      for (const box of boxes) box.checked ||= !!team?.members.includes(box.dataset.projectPerson);
+      e.target.value = "";
+    } else if (!e.target.matches("[data-project-person]")) return;
+    const selected = boxes.filter((box) => box.checked).map((box) => box.dataset.projectPerson);
+    form.elements.people.value = JSON.stringify(selected);
+    // New cards go only to a person of the project.
+    for (const option of assignee?.options || []) option.hidden = option.disabled = !!option.value && !selected.includes(option.value);
+    if (assignee?.selectedOptions[0]?.disabled) assignee.value = "";
+  }, true);
+}
+// The people of a new project, one checkbox each; a team, chosen from the menu, ticks its members.
 export function projectPeopleControls(form, state, esc) {
-  let selected = form.dataset.edit === "true" ? projectPeople(state).map((p) => p.id) : [];
+  let selected = [];
   const host = document.createElement("fieldset");
   host.className = "project-team-settings project-people-settings";
-  form.querySelector('[name="organisation"]').closest(".setting-group, label").after(host);
+  form.querySelector('[name="organisation"]').closest("label").after(host);
   function paint() {
     const org = state.organisations.find((o) => o.id === form.elements.organisation.value);
     const people = org?.people || [], teams = (org?.teams || []).filter((t) => t.members.length);
-    host.innerHTML = `<legend>People</legend><input type="hidden" name="people" value="${esc(JSON.stringify(selected))}"><div class="team-members">${people.map((p) => `<label><input type="checkbox" data-project-person="${esc(p.id)}" ${selected.includes(p.id) ? "checked" : ""}> ${esc(p.name)}</label>`).join("") || '<p class="field-hint">Add people in Settings → Organisation first.</p>'}</div>${teams.length ? `<label class="field">Add a team's people<select data-project-team-add><option value="">Choose a team…</option>${teams.map((t) => `<option value="${esc(t.id)}">${esc(t.name)} (${people.filter((p) => t.members.includes(p.id)).map((p) => esc(p.name)).join(", ")})</option>`).join("")}</select></label>` : ""}<p class="field-hint">The people who can be assigned cards in this project. Teams are optional groups of people in Settings → Organisation.</p>`;
+    host.innerHTML = `<legend>People</legend><input type="hidden" name="people" value="${esc(JSON.stringify(selected))}"><div class="team-members">${people.map((p) => `<label><input type="checkbox" data-project-person="${esc(p.id)}" ${selected.includes(p.id) ? "checked" : ""}> ${esc(p.name)}</label>`).join("") || '<p class="field-hint">Add people in Settings → Details &amp; people first.</p>'}</div>${teams.length ? `<label class="field">Add a team's people<select data-project-team-add><option value="">Choose a team…</option>${teams.map((t) => `<option value="${esc(t.id)}">${esc(t.name)} (${people.filter((p) => t.members.includes(p.id)).map((p) => esc(p.name)).join(", ")})</option>`).join("")}</select></label>` : ""}<p class="field-hint">The people who can be assigned cards in this project. Teams are optional groups of people in Settings → Details &amp; people.</p>`;
   }
   const sync = () => (form.elements.people.value = JSON.stringify(selected));
   host.addEventListener("change", (e) => {

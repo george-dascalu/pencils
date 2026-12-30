@@ -81,7 +81,7 @@ test("leaving Settings saves the field being typed in", async ({ page }) => {
 });
 
 test("moving the project to another organisation asks first", async ({ page }) => {
-  await page.goto(url("teams"));
+  await page.goto(url("general"));
   const select = page.locator('#project-form [name="organisation"]');
   page.once("dialog", (dialog) => dialog.dismiss());
   await select.selectOption(app.other.id);
@@ -115,14 +115,14 @@ test("focus stays on the next field when a save redraws the page", async ({ page
 // Another section opened during a save would show the project from before it, and a change made
 // there would be lost or undo the save.
 test("a section opened during a save shows the project once the save has finished", async ({ page }) => {
-  await page.goto(url("workflow"));
+  await page.goto(url("fields"));
   let release;
   const held = new Promise((resolve) => (release = resolve));
   await page.route(url => url.pathname === `/api/projects/${app.project.id}`, async (route) => {
     if (route.request().method() === "PATCH") await held;
     await route.continue();
   });
-  await page.getByRole("group", { name: "Card fields" }).getByRole("checkbox", { name: "Start date", exact: true }).uncheck();
+  await page.getByRole("checkbox", { name: "Start date on cards" }).uncheck();
   await expect(status(page)).toHaveText("Saving…");
   await page.locator('nav[aria-label="Settings sections"] [data-settings-section="general"]').click();
   await expect(page.locator("#settings-panel .settings-loading")).toBeVisible();

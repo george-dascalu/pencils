@@ -11,7 +11,7 @@ import { test, expect } from "../fixtures.mjs";
 import { useCustomApp } from "../helpers/custom-server.mjs";
 import { showSettingsSection, openSettingsPage, settingsSaved } from "../helpers/menu-controls.mjs";
 import { Auth } from "../../server/auth.js";
-import { settingsPages } from "../../public/project-settings.js";
+import { settingsPages } from "../../public/settings-sections.js";
 
 const app = useCustomApp({
   seed: async (store, app) => {
@@ -98,7 +98,7 @@ test("a custom field survives another page, Back and a reload", async ({ page })
   await save(page);
   expect((await snapshot()).project.schema.fields[0].options).toEqual(["Alpha", "Beta"]);
   await section(page, "teams");
-  await page.locator(".project-people-settings").waitFor();
+  await expect(page.locator("#settings-page-title")).toHaveText("People");
   expect((await snapshot()).project.schema.fields[0].name).toBe("Release train");
   await page.goBack();
   await atHash(page, hash("fields"));
@@ -132,9 +132,10 @@ test("an Obsidian source is set up on its own page, syncs, and its edit page sur
   await atHash(page, hash("sources"));
 });
 
-test("Import turns a local Markdown note into a task", async ({ page }) => {
-  await open(page);
-  await section(page, "import");
+test("Import notes, in Connections, turns a local Markdown note into a task", async ({ page }) => {
+  // The link from before F0.24-16 opens the section that Import notes is in now.
+  await page.goto(`${app.base}/${hash("import")}`);
+  await expect(page.locator("#settings-page-title")).toHaveText("Connections");
   await page.locator('#settings-import [name="notes"]').setInputFiles({ name: "Local note.md", mimeType: "text/markdown", buffer: Buffer.from("# Imported locally\nA note.") });
   await expect(page.getByText("1 note selected", { exact: true })).toBeVisible();
   const before = (await snapshot()).tasks.length;

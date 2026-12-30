@@ -1,4 +1,4 @@
-// Owner request, 29 October 2026 (note-taking research, idea 10): Settings → You makes the tokens an
+// Owner request, 29 October 2026 (note-taking research, idea 10): Settings → Account & phone makes the tokens an
 // iPhone Shortcut uses to send text to a project as a card tagged "inbox", shows each one once, and
 // revokes them.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
@@ -12,7 +12,7 @@ const app = useApp(async (store) => ({
 onDevices(["phone"], () => test("a capture token sends text to a project and can be revoked", async ({ page, request, device }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/list`);
   await page.locator('.main[data-layout-view="list"]').waitFor();
-  await openSettingsPage(page, "personal");
+  await openSettingsPage(page, "account");
   const box = page.getByRole("group", { name: "Capture from your phone" });
   await box.getByRole("combobox", { name: "Project" }).selectOption({ label: "Errands" });
   await box.getByRole("button", { name: "Make a capture token", exact: true }).click();

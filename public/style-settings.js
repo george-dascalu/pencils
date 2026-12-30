@@ -2,7 +2,7 @@ import { listCallouts } from "./document-list-callouts.js";
 import { settingRow } from "./setting-rows.js";
 import { settingsSaveState } from "./project-settings.js";
 
-// Settings → You → Appearance (owner request, 29 Oct 2026, like Obsidian's Style Settings): fixed
+// Settings → Appearance (owner request, 29 Oct 2026, like Obsidian's Style Settings): fixed
 // options that set CSS tokens through public/appearance.js and stay in this browser with the other
 // appearance choices. Each shows its default and, once changed, resets on its own; Reset all restores
 // them all.

@@ -52,10 +52,10 @@ test("the organisation home has no New project button of its own", async ({ page
   await expect(page.locator("#project-form"), "the sidebar's + creates a project from the home").toBeVisible();
 });
 
-test("Settings → You leaves search to the Search button", async ({ page }) => {
+test("Settings leaves search to the Search button", async ({ page }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/list`);
-  await openSettingsPage(page, "personal");
-  await expect(page.locator('.project-settings-page .personal-workspace-actions [data-feature="recovery"]')).toBeVisible();
+  await openSettingsPage(page, "backups");
+  await expect(page.locator('.project-settings-page [data-feature="recovery"]')).toBeVisible();
   await expect(page.locator('.project-settings-page [data-feature="global-search"]')).toHaveCount(0);
   await expect(page.locator('.topbar [data-feature="global-search"]')).toHaveCount(1);
 });

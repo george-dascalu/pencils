@@ -71,7 +71,9 @@ test("headings use the type scale", async ({ page }) => {
   const title = await token(page, "--type-title"), section = await token(page, "--type-section");
   await openSettingsPage(page, "general");
   expect(await size(page.locator(".settings-navigation h1")), "Settings").toBe(title);
-  expect(await size(page.locator(".settings-section-heading h2:visible").first()), "a settings section").toBe(section);
+  expect(await size(page.locator(".settings-section-heading h2:visible").first()), "a settings section").toBe(title);
+  await openSettingsPage(page, "fields");
+  expect(await size(page.locator(".setting-group > h3:visible").first()), "a group of settings").toBe(section);
   await page.goto(url("capacity", app.teamless));
   expect(await size(page.locator(".empty h2:visible").first()), "an empty view").toBe(title);
   await page.goto(`${app.base}/#help/start`);
