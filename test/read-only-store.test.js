@@ -53,3 +53,13 @@ test("a store on an adapter still refuses a path outside its folder, and looks f
   await store.safe(path.join(root, "Projects", "p-1", "project.md"));
   assert.equal(looked.mock.callCount(), 0);
 });
+
+test("a read-only store finds a board that another app made under its own name", async (t) => {
+  const root = await folder(t), server = new Store(root), project = await server.createProject({ title: "Garden" });
+  server.close();
+  const boards = path.join(root, "Projects", project.id, "boards");
+  await fs.mkdir(boards, { recursive: true });
+  await fs.writeFile(path.join(boards, "Site plan.canvas"), '{"nodes":[],"edges":[]}');
+  const store = new Store(root, { readOnly: true }), board = (await store.snapshot(project.id)).boards.find(({ title }) => title === "Site plan");
+  assert.equal((await store.read(store.file(project.id, "boards", board.id))).data.title, "Site plan");
+});
