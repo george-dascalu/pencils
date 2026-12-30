@@ -448,7 +448,7 @@
   height: 12px;
   border-radius: 50%;
   background: var(--muted);
-  transition: transform 120ms ease;
+  transition: transform var(--motion-quick, 100ms) var(--ease-move, ease);
 }
 :is(#settings-panel, .project-create-dialog) .setting-switch:checked {
   border-color: var(--green);
