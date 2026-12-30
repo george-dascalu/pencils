@@ -225,8 +225,11 @@
   /* `#app`, not `:root`: a `:has()` on the root made the browser check every `:has()` rule of the
      page on each change inside a dialog, such as a keystroke in the card editor (F0.23-76). */
   #app:has(.main.project-main) ~ #toasts { bottom: calc(var(--tabbar-space) + env(safe-area-inset-bottom) + 8px); }
-  /* Phones dock a board's tools just above the bar: notices sit above them. */
-  @media (max-width: 600px) { #app:has(.main.project-main .board-tools) ~ #toasts { bottom: calc(var(--tabbar-space) + env(safe-area-inset-bottom) + var(--control-height) + 20px); } }
+  /* Phones: notices sit above New, which is above a board's tools. */
+  @media (max-width: 600px) {
+    #app:has(.main.project-main) ~ #toasts { bottom: calc(var(--tabbar-clearance) + var(--control-height) + 8px); }
+    #app:has(.main.project-main .board-tools) ~ #toasts { bottom: calc(var(--tabbar-clearance) + 2 * var(--control-height) + 26px); }
+  }
   /* Tapping the open Tasks or Planning tab again shows its layouts in a tray that rises above the
      bar; a small chevron on the tab turns over while it is open. */
   .layout-tray, .bar-tray {
@@ -983,8 +986,8 @@ html.table-viewport-view body {
   .topbar .top-actions { gap: 2px; flex: 0 0 auto; }
   /* New floats at the bottom right (F0.24-21), 8px above the bottom bar and above what a view docks
      there: --new-lift is that dock's height and its 8px gap. It steps aside for a drag, for what
-     opens over the page (a menu, the row of a board tool, the form of a new event), and in Settings
-     and Help, whose fields and Save bar it would cover. */
+     opens over the page (a menu, the row of a board tool, the form of a new event, the lists of
+     documents and boards), and in Settings and Help, whose fields and Save bar it would cover. */
   .main.project-main:not([data-layout-view="settings"], [data-layout-view="help"]) { --page-end: calc(var(--tabbar-clearance) + var(--control-height) + 8px); }
   .main.project-main:has(.phone-board-dock) { --new-lift: calc(var(--control-height) + 18px); }
   .main.project-main:has(.sheet-footer) { --new-lift: calc(var(--control-height) + 17px); }
@@ -994,9 +997,9 @@ html.table-viewport-view body {
     gap: 8px; padding-inline: 16px 20px !important; border-radius: 999px;
     font-size: var(--type-body) !important; box-shadow: 0 6px 20px rgb(0 0 0 / 0.2);
   }
-  .main:has(.phone-board-row:not([hidden]), :is(.board-menu:not(.phone-new-task, [data-expanded]), .selection-menu)[open], .calendar-week-draft) .phone-new-task,
+  .main:has(.phone-board-row:not([hidden]), :is(.board-menu:not(.phone-new-task, [data-expanded]), .selection-menu)[open], .calendar-week-draft, > #list-panel:not([hidden]), .drag-ghost) .phone-new-task,
   .main:is([data-layout-view="settings"], [data-layout-view="help"]) .phone-new-task,
-  #app:has(~ .drag-ghost) .phone-new-task { display: none; }
+  #app:has(~ :is(.drag-ghost, .calendar-drag-preview)) .phone-new-task { display: none; }
   .toolbar-left:has(.mobile-view-options) { grid-auto-columns: var(--control-height); }
   .mobile-view-options > summary { justify-content: center; width: var(--control-height); }
 }
@@ -1220,12 +1223,10 @@ html.table-viewport-view body {
 /* A button whose panel is open (Search, Frames) is softer than a chosen tool. */
 .board-tools button[aria-expanded="true"]:not([data-tool], .phone-board-category) { background: var(--surface-soft); }
 
-/* The New menu keeps its button look while open; the phone icon variant stays borderless. */
+/* The New menu keeps its button look while open. */
 .new-menu > summary.button.primary { justify-content: center; }
 .new-menu[open] > summary.button.primary { background: var(--button-primary); border-color: var(--button-primary); color: var(--button-primary-text, #fff); }
 [data-theme="dark"] .new-menu[open] > summary.button.primary { border-color: var(--button-primary-border); color: var(--button-primary-text, #f2f8ed); }
-.new-menu > summary.icon-button { border: 0; }
-.new-menu[open] > summary.icon-button { background: var(--surface-soft); }
 .new-menu-panel { min-width: 160px; }
 
 /* The view's own controls share the toolbar row, on the right (planning period and options,

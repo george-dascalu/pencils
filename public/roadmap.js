@@ -9,7 +9,7 @@
 // From the 0.21.0 baseline, new features use F<major>.<minor>-<1..100>: F0.21-1 releases
 // as 0.21.1, F0.21-100 as 0.22.0, then F0.22-1 as 0.22.1. Historical T IDs stay intact.
 export const roadmap = [
-  { id: "F0.24-21", title: "On phones, New is a button with its name at the bottom right", version: "0.24.21", status: "done", requested: "2026-12-30T08:55:26.177Z", started: "2026-12-30T11:02:28Z", done: "2026-12-30T11:15:55Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log" },
+  { id: "F0.24-21", title: "On phones, New is a button with its name at the bottom right", version: "0.24.21", status: "done", requested: "2026-12-30T08:55:26.177Z", started: "2026-12-30T11:02:28Z", done: "2026-12-30T11:21:59Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log" },
   { id: "F0.24-20", title: "Done cards do not fade: the title is grey with a line through it", version: "0.24.21", status: "done", requested: "2026-12-30T08:55:26.177Z", started: "2026-12-30T10:49:00Z", done: "2026-12-30T10:52:24Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log" },
   { id: "F0.24-19", title: "Search marks the found word and shows its results as entries", version: "0.24.21", status: "done", requested: "2026-12-30T08:55:26.177Z", started: "2026-12-30T10:28:31Z", done: "2026-12-30T10:41:10Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log" },
   { id: "F0.24-18", title: "Home starts with the date, and its panels are headings with a line", version: "0.24.21", status: "done", requested: "2026-12-30T08:55:26.177Z", started: "2026-12-30T10:25:38Z", done: "2026-12-30T10:41:10Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log" },

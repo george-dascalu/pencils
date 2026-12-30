@@ -8,6 +8,8 @@
 .sheet-formula-bar .sheet-formula { flex: 1; width: 0; min-width: 0; border: 0; background: transparent; border-radius: 0; font-family: var(--font-mono, monospace); }
 .document-sheet-scroll { position: relative; flex: 1; min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: none; background: var(--surface); }
 /* none, not contain: iOS still bounces a contained scroller, pulling the sheet past its edges. */
+/* Phones: the last row scrolls clear of New, which floats above the sheets' names (project-layout.css). */
+@media (max-width: 600px) { .document-sheet-scroll { padding-bottom: calc(var(--control-height) + 16px); } }
 .document-sheet-scroll:focus-visible { outline: var(--focus-ring); outline-offset: -1px; }
 .document-sheet-grid { table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: var(--type-body); line-height: 18px; color: var(--ink); }
 .document-sheet-grid :is(th,td) { box-sizing: border-box; padding: 4px 8px; min-width: 0; border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--surface); white-space: pre; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }

@@ -1,13 +1,15 @@
 // F0.24-21: on phones New is a button with its name at the bottom right, above the bottom bar and
 // above what a view docks there, so a thumb reaches it and the header's row has room for the search.
 import { test, expect, useApp, onDevices } from "../fixtures.mjs";
-import { reveal } from "../helpers/menu-controls.mjs";
+import { openList, reveal } from "../helpers/menu-controls.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Harbour", key: "HB" });
   for (let i = 1; i <= 24; i++) await store.createTask(project.id, { title: `Call the supplier ${i}`, status: "todo" });
   const doc = await store.createDocument(project.id, { title: "Programme", body: "Two days on three stages." });
-  return { project, doc };
+  for (let i = 1; i <= 16; i++) await store.createDocument(project.id, { title: `Notes ${i}`, body: "" });
+  const sheet = await store.createDocument(project.id, { title: "Budget", document_type: "table" });
+  return { project, doc, sheet };
 });
 const pill = (page) => page.locator(".topbar .phone-new-task > summary");
 const open = async (page, view) => {
@@ -74,6 +76,42 @@ onDevices(["phone", "small"], () => {
     await expect.poll(async () => (await box(pill(page))).top - (await box(last)).bottom).toBeGreaterThanOrEqual(0);
     const width = await page.evaluate(() => innerWidth);
     expect(width - (await box(page.locator("#view-toolbar"))).right, "the row ends at the edge").toBeLessThanOrEqual(8);
+  });
+
+  test("the last row of a spreadsheet scrolls clear of it", async ({ page }) => {
+    await open(page, `documents/${app.sheet.id}`);
+    const scroll = page.locator(".document-sheet-scroll");
+    await expect(page.locator(".sheet-footer")).toBeVisible();
+    await expect.poll(async () => {
+      await scroll.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+      return (await box(pill(page))).top - (await box(page.locator(".document-sheet-grid tbody tr:not(.sheet-spacer)").last())).bottom;
+    }).toBeGreaterThanOrEqual(0);
+  });
+
+  test("it steps aside for the lists of documents and boards, and for a drag", async ({ page }) => {
+    await open(page, `documents/${app.doc.id}`);
+    await openList(page);
+    await expect(page.locator("#list-panel")).toBeVisible();
+    await expect(pill(page)).toBeHidden();
+    // The copy that follows the pointer is in the view's page (Kanban, List), beside the app, or in the Calendar's own holder.
+    await open(page, "kanban");
+    await expect(pill(page)).toBeVisible();
+    for (const [holder, name] of [[".kanban", "drag-ghost"], ["body", "drag-ghost"], ["body", "calendar-drag-preview"]]) {
+      await page.evaluate(([holder, name]) => document.querySelector(holder).append(Object.assign(document.createElement("div"), { className: name, id: "ghost" })), [holder, name]);
+      await expect(pill(page), `${name} in ${holder}`).toBeHidden();
+      await page.evaluate(() => document.querySelector("#ghost").remove());
+      await expect(pill(page)).toBeVisible();
+    }
+  });
+
+  test("a message with Undo shows above it", async ({ page }) => {
+    for (const view of ["list", "board"]) {
+      await open(page, view);
+      await expect(pill(page)).toBeVisible();
+      if (view === "board") await expect(page.locator(".phone-board-dock")).toBeVisible();
+      await page.evaluate(() => document.querySelector("#toasts").append(Object.assign(document.createElement("div"), { className: "toast", textContent: "Card deleted from the project" })));
+      expect((await box(page.locator("#toasts .toast").last())).bottom, view).toBeLessThanOrEqual((await box(pill(page))).top);
+    }
   });
 
   test("it steps aside while you type and in Settings", async ({ page }) => {
