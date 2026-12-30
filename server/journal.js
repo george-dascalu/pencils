@@ -221,10 +221,11 @@ export class WriteJournal {
     }
     await fs.rename(source, target);
   }
-  // On an adapter a stop can leave a part of the new text, or of the old one if it stopped a rollback.
+  // On an adapter a stop can leave a part of the new text, or of the old one if it stopped a rollback (`restoring`).
+  // Without a rollback a shorter old text is the work of a person who deleted lines.
   async partOfOurs(record, item, bytes) {
     if (!this.store.adapter) return false;
-    for (const file of [item.temporary && path.join(this.store.root, item.temporary), item.before && path.join(this.root, record.id, item.backup)]) {
+    for (const file of [item.temporary && path.join(this.store.root, item.temporary), record.restoring && path.join(this.root, record.id, item.backup)]) {
       const whole = file && await fs.readFile(file).catch(() => null);
       if (whole && bytes.length < whole.length && bytes.every((byte, at) => byte === whole[at])) return true;
     }
@@ -243,7 +244,8 @@ export class WriteJournal {
           (e) => (e.code === "ENOENT" ? false : Promise.reject(e)),
         );
       if (await has(source)) {
-        if (await has(target)) conflicts.push(move.source);
+        // The hash tells a move that an earlier repair undid from a new file in its place.
+        if ((await has(target)) && (await this.fingerprint(source)) !== move.hash) conflicts.push(move.source);
         continue;
       }
       if ((await has(target)) && (await this.fingerprint(target)) === move.hash)
@@ -265,7 +267,10 @@ export class WriteJournal {
         if (item.before) {
           const backup = path.join(this.root, record.id, item.backup);
           await this.store.safe(backup);
-          await atomic(file, await fs.readFile(backup));
+          const old = await fs.readFile(backup).catch((error) => { if (error.code !== "ENOENT") throw error; });
+          if (!old || digest(old) !== item.before) { conflicts.push(item.path); continue; } // a whole note stays
+          if (this.store.adapter && !record.restoring) { record.restoring = true; await this.persist(record); }
+          await atomic(file, old);
         } else await fs.rm(file, { force: true });
         await this.sweep(item);
       } else if (!(current === null && item.before === null))
@@ -305,6 +310,12 @@ export class WriteJournal {
           await this.persist();
         } else await this.discard(record.id);
       }
+    } catch (error) {
+      // The record still says "active", so a start would undo this save. The next read or save repairs first, before
+      // people work on notes that a later start takes away.
+      this.store.initialising = null;
+      this.store.cache.clear();
+      throw error;
     } finally {
       this.active = null;
       // Successful writes invalidate their own file. Clearing every parsed note

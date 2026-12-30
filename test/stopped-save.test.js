@@ -103,6 +103,13 @@ for (const adapter of [false, true]) test(`a save with one failed write leaves w
     const next = new Store(root, { adapter });
     assert.deepEqual([(await next.snapshot(project.id)).warnings, await next.journal.issues()], [[], []], `write ${at}`);
     assert.deepEqual((await fs.readdir(root, { recursive: true })).filter((name) => name.endsWith(".tmp")), [], `write ${at} leaves no temporary file`);
+    // The same process goes on for days, and then it starts again: that start must not undo what people saw meanwhile.
+    await fs.rm(root, { recursive: true }); await fs.cp(base, root, { recursive: true });
+    const busy = new Store(root, { adapter }), fault = stopAt(t, at, { adapter, goesOn: true });
+    await busy.mutate(() => busy.updateTask(project.id, card.id, { title: "Dig the bed", body: "b ".repeat(400), revision: card.revision })).catch(() => {}).finally(fault.restore);
+    await busy.mutate(() => busy.createTask(project.id, { title: "Later" }));
+    const titles = async (one) => (await one.snapshot(project.id)).tasks.map(({ title }) => title).sort(), seen = await titles(busy), again = new Store(root, { adapter });
+    assert.deepEqual([await titles(again), await again.journal.issues()], [seen, []], `write ${at}, then a save, then a restart`);
     await fs.rm(root, { recursive: true });
   }
 });
@@ -154,4 +161,59 @@ test("a link in the journal is refused, and what it points to stays", async (t) 
   await fs.symlink(outside, path.join(store.journal.root, id));
   await assert.rejects(new Store(root).snapshot(project.id), { status: 400 });
   assert.deepEqual(await fs.readdir(outside), ["transaction.json"]);
+});
+
+// A save that is prepared but has not changed the note yet: `stop` is the state on disk at that moment.
+async function prepared(t, adapter) {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-stopped-")), store = new Store(root, { adapter });
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const project = await store.createProject({ title: "Garden" }), card = await store.createTask(project.id, { title: "Dig", body: "One line.\nThe last line.\n" }), file = store.file(project.id, "tasks", card.id);
+  await store.journal.start();
+  const text = (await fs.readFile(file, "utf8")).replace("title: Dig", "title: Dig the bed"), temporary = `${file}.new.tmp`;
+  await fs.writeFile(temporary, text);
+  await store.journal.stage(file, text, temporary);
+  await store.journal.release(); // the "process" stops here
+  return { root, project, file, text, backup: path.join(store.journal.root, store.journal.active.id, store.journal.active.files[0].backup) };
+}
+
+test("on an adapter, lines that a person deleted after a stop stay deleted", async (t) => {
+  const { root, project, file } = await prepared(t, true), shorter = (await fs.readFile(file, "utf8")).replace("The last line.\n", "");
+  await fs.writeFile(file, shorter);
+  const next = new Store(root, { adapter: true });
+  await next.snapshot(project.id);
+  assert.equal(await fs.readFile(file, "utf8"), shorter);
+  assert.deepEqual((await next.journal.issues()).map(({ files }) => files), [[path.relative(root, file)]]);
+});
+
+for (const [name, damage] of [["damaged", (file) => fs.truncate(file, 10)], ["lost", (file) => fs.rm(file)]]) test(`a ${name} backup does not replace a whole note`, async (t) => {
+  const { root, project, file, text, backup } = await prepared(t, false);
+  await fs.writeFile(file, text); // the note has the new text already
+  await damage(backup);
+  const next = new Store(root);
+  assert.deepEqual((await next.snapshot(project.id)).tasks.map(({ title }) => title), ["Dig the bed"]);
+  assert.deepEqual((await next.journal.issues()).map(({ files }) => files), [[path.relative(root, file)]]);
+});
+
+for (const adapter of [false, true]) test(`a restore of a backup that stops leaves the old notes ${adapter ? "on an adapter" : "on the server"}, also when its repair stops`, { timeout: 120_000 }, async (t) => {
+  const folder = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-stopped-")), root = path.join(folder, "root"), saved = path.join(folder, "saved"), store = new Store(root, { adapter });
+  t.after(() => fs.rm(folder, { recursive: true, force: true }));
+  const project = await store.createProject({ title: "Garden" });
+  await store.createTask(project.id, { title: "Dig" });
+  // As in restoreBackup: the folder goes away and the restored one takes its place.
+  await store.journal.start();
+  const staging = path.join(store.journal.root, store.journal.active.id, "restore"), projects = path.join(root, "Projects");
+  await fs.mkdir(path.join(staging, "old"), { recursive: true });
+  await fs.mkdir(path.join(staging, "new", "Projects"), { recursive: true });
+  await store.journal.move(projects, path.join(staging, "old", "Projects"));
+  await store.journal.move(path.join(staging, "new", "Projects"), projects);
+  await store.journal.release();
+  await fs.cp(root, saved, { recursive: true });
+  for (let again = 1, whole = false; !whole; again++) {
+    const stop = stopAt(t, again, { adapter });
+    await new Store(root, { adapter }).journal.recover().catch((error) => { if (error.code !== "STOPPED") throw error; }).finally(stop.restore);
+    whole = stop.state.writes < again;
+    const next = new Store(root, { adapter });
+    assert.deepEqual([(await next.snapshot(project.id)).tasks.map(({ title }) => title), await next.journal.issues()], [["Dig"], []], `write ${again} of the repair`);
+    await fs.rm(root, { recursive: true }); await fs.cp(saved, root, { recursive: true });
+  }
 });

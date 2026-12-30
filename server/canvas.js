@@ -107,7 +107,6 @@ export function installCanvas(Store) {
   const originalCreate = Store.prototype.createBoard;
   Object.assign(Store.prototype, {
     async migrateBoards(project) {
-      if (this.readOnly) return;
       const dir = path.join(this.projectDir(project), "boards");
       await this.safe(dir);
       let entries;
@@ -118,7 +117,7 @@ export function installCanvas(Store) {
         throw e;
       }
       this.canvasFiles ||= new Map();
-      for (const entry of entries.filter(
+      if (!this.readOnly) for (const entry of entries.filter(
         (e) => e.isFile() && e.name.endsWith(".md"),
       )) {
         const legacy = path.join(dir, entry.name),
