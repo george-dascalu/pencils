@@ -1,10 +1,15 @@
 // One view or board in a tab: Obsidian's header, and the page of Pencils in a closed frame with Obsidian's look.
-import { ItemView, Platform } from "obsidian";
+import { ItemView, Notice, Platform } from "obsidian";
 import { dispatch } from "./dispatch.js";
 import { pageDocument, SANDBOX } from "./page.js";
 import { BOARD, TAB, VIEWS, samePlace } from "./views.js";
 
 const FILTERED = ["list", "tree", "table", "kanban"]; // page.js hides their search and filters until the button shows them
+
+// The settings of the page stay on this device. Obsidian decides the appearance, and the unsent work and the drafts
+// of an old tab do not come back.
+// shortcut: two open tabs do not see each other's change until one opens again, use a broadcast if that disturbs people
+const STORED = "pencils-page", KEPT = /^pencils:(?!appearance|signed-out|pending:|draft:|inline:)/;
 
 // The tokens of Pencils, and the variables of Obsidian that give their values.
 const LOOK = {
@@ -88,21 +93,30 @@ export class TabView extends ItemView {
       port1.onmessage = ({ data }) => this.receive(data);
       frame.contentWindow.postMessage({ pencilsPort: true }, "*", [port2]);
       this.port = port1;
-      this.send({ look: look() }); // a frame loads again when Obsidian moves its tab, and the text of the frame is old then
+      this.send({ look: look(), saved: this.saved() }); // a frame loads again when Obsidian moves its tab, and the text of the frame is old then
       this.sendInsets();
       for (const message of this.early.splice(0)) port1.postMessage(message);
     });
     const { project, view, board } = this.place;
-    frame.srcdoc = pageDocument({ hash: `#project/${project}/${view}${board ? `/${board}` : ""}`, tab: { look: look() } });
+    frame.srcdoc = pageDocument({ hash: `#project/${project}/${view}${board ? `/${board}` : ""}`, tab: { look: look(), saved: this.saved() } });
     this.watch = new ResizeObserver(() => this.sendInsets());
     this.watch.observe(frame);
   }
   async onClose() { this.clear(); }
+  saved() { return this.app.loadLocalStorage(STORED) || {}; }
+  keep([key, value]) {
+    if (!KEPT.test(key)) return;
+    const saved = this.saved();
+    if (typeof value === "string" && value.length < 100_000) saved[key] = value; else delete saved[key];
+    this.app.saveLocalStorage(STORED, saved);
+  }
   send(message) { if (this.port) this.port.postMessage(message); else this.early?.push(message); }
-  async receive({ id, card, scroll, key, focus, ...request }) {
+  async receive({ id, card, scroll, key, focus, copy, keep, ...request }) {
     const { workspace, keymap, mobileNavbar } = this.app; // the last two are not in the published API
     if (card) return this.pencils.openCard(this.place.project, card, this.leaf);
     if (focus) return workspace.setActiveLeaf(this.leaf);
+    if (copy !== undefined) return navigator.clipboard.writeText(copy).catch(() => new Notice("Obsidian could not copy this."));
+    if (keep) return this.keep(keep);
     if (key) { // as Obsidian's own web viewer does, but only while a person types in this frame
       if ((key.ctrlKey || key.metaKey) && this.frame?.ownerDocument.activeElement === this.frame) keymap.onKeyEvent(new KeyboardEvent("keydown", key));
       return;

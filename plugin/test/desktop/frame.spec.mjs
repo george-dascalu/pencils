@@ -1,0 +1,98 @@
+// What a closed frame does not have: the clipboard, storage that lasts, and the pictures of the server.
+import { test, expect } from "@playwright/test";
+import { active, app, inTab, lines, noFaults, openPlace, page, rows, start, useObsidian } from "./obsidian.mjs";
+
+useObsidian();
+
+const openList = async () => { await openPlace("List"); await expect(rows()).toHaveCount(8, { timeout: 8000 }); };
+const closeTab = () => page.evaluate(() => window.app.workspace.activeLeaf.detach());
+const saved = () => page.evaluate(() => window.app.loadLocalStorage("pencils-page") || {});
+const storage = (work, value) => inTab().locator("body").evaluate(work, value);
+const sort = () => inTab().locator("#sort");
+const pick = async (name) => { await inTab().locator("#sort-button").click(); await inTab().getByRole("option", { name, exact: true }).click(); }; // the control of the page
+
+test("Copy ID in the menu of a card puts the ID on the clipboard of Obsidian", async () => {
+  await openList();
+  // The clipboard of the headless Obsidian is its own: it is not the clipboard of the computer.
+  await page.evaluate(() => navigator.clipboard.writeText("before"));
+  await rows().first().click({ button: "right", position: { x: 5, y: 5 } });
+  const copy = inTab().locator('[data-card-action="copy-id"]'), id = await copy.locator(".card-menu-value").innerText();
+  await copy.click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(id);
+  noFaults();
+});
+
+test("the settings of a view stay: a new tab, a moved tab and a restart", async () => {
+  await openList();
+  await page.locator(`${active} .view-action[aria-label="Search and filter"]`).click();
+  const titles = () => rows().allInnerTexts(), before = await titles();
+  await pick("Title A–Z");
+  await expect.poll(titles).not.toEqual(before);
+  const sorted = await titles();
+  await closeTab();
+  await openList();
+  await expect(sort()).toHaveValue("title");
+  expect(await titles()).toEqual(sorted);
+  // Obsidian moves a tab: the frame loads again with its first text, and must still have the later choice.
+  await page.locator(`${active} .view-action[aria-label="Search and filter"]`).click();
+  await pick("Priority");
+  await page.locator(`${active} iframe[data-page]`).evaluate((frame) => frame.parentElement.append(frame));
+  await expect(rows()).toHaveCount(8, { timeout: 8000 });
+  await expect(sort()).toHaveValue("priority");
+  await closeTab();
+  await app.close();
+  await start();
+  await openList();
+  await expect(sort()).toHaveValue("priority");
+  noFaults();
+});
+
+test("only short strings of the page are saved, not the appearance, and no unsent work", async () => {
+  await openList();
+  await rows().first().locator('select[data-row-field="status"]').evaluate((one) => { one.value = "done"; one.dispatchEvent(new Event("change", { bubbles: true })); });
+  await expect(inTab().getByText("This copy is read-only.").filter({ visible: true }).first()).toBeVisible();
+  await storage(() => {
+    localStorage.setItem("pencils:draft:x", "a draft");
+    localStorage.setItem("pencils:inline:x", "a text on a board");
+    localStorage.setItem("pencils:long", "x".repeat(100000));
+    localStorage.setItem("pencils:short", "x".repeat(99999));
+    localStorage.setItem("pencils:gone", "1");
+    localStorage.removeItem("pencils:gone");
+  });
+  await expect.poll(async () => (await saved())["pencils:short"]?.length).toBe(99999);
+  expect(Object.keys(await saved()).filter((key) => /appearance|pending|draft|inline|long|gone/.test(key))).toEqual([]);
+  await storage(() => localStorage.clear());
+  await expect.poll(saved).toEqual({});
+});
+
+test("a saved text cannot leave the script that gives it to the frame", async () => {
+  const text = '</script><script>window.broke = 1</script><!--<script> \\</SCRIPT> \u2028';
+  await page.evaluate((value) => window.app.saveLocalStorage("pencils-page", { "pencils:participant": value }), text);
+  await openList();
+  expect(await storage(() => [localStorage.getItem("pencils:participant"), window.broke ?? null])).toEqual([text, null]);
+  noFaults();
+});
+
+test("a tab asks for no picture that its frame refuses", async () => {
+  await openList();
+  await expect.poll(() => storage(() => document.querySelector('img[alt=""]')?.complete)).toBe(true);
+  expect(lines.filter((line) => line.includes("violates") && line.includes("icon.svg"))).toEqual([]);
+});
+
+test("a tab has no sign-in, no presence, no offline copy and no message about a new version", async () => {
+  await openPlace("Project canvas");
+  await expect(inTab().locator(".canvas [data-node]")).toHaveCount(4, { timeout: 8000 });
+  await page.evaluate(() => {
+    const view = window.app.workspace.activeLeaf.view, receive = view.receive.bind(view);
+    window.asked = [];
+    view.receive = (message) => { if (message.url) window.asked.push(message.url); return receive(message); };
+  });
+  await storage(() => dispatchEvent(new Event("focus"))); // the page asks for the version again
+  await expect.poll(() => page.evaluate(() => window.asked)).toContain("/api/health");
+  await page.waitForTimeout(2500); // a request that repeats needs time to show: the presence of a board is every 0.8 s
+  expect(await page.evaluate(() => window.asked.filter((url) => url.endsWith("/presence")))).toEqual([]);
+  await expect(inTab().locator("#login-form")).toHaveCount(0);
+  await expect(inTab().locator("#app-update")).toHaveCount(0);
+  expect(await storage(async () => { try { return !!(await navigator.serviceWorker.getRegistration()); } catch { return false; } }), "no service worker").toBe(false);
+  noFaults();
+});

@@ -72,6 +72,8 @@ export function frameHost({ hash, off, phone, tab }) {
   window.fetch = (input, options = {}) => {
     const url = String(input?.url ?? input);
     if (!url.startsWith("/api/")) return direct(input, options);
+    // One person uses a tab. A board asks who is here again only after an answer, so it gets none.
+    if (tab && url.endsWith("/presence")) return new Promise(() => {});
     return new Promise((resolve, reject) => {
       const id = ++count;
       waiting.set(id, ({ status, type, body }) => resolve(new Response([204, 304].includes(status) ? null : body, { status, headers: { "Content-Type": type } })));
@@ -90,18 +92,21 @@ export function frameHost({ hash, off, phone, tab }) {
     history[name] = (state, title, url) => original(state, title, url == null ? url : "about:srcdoc" + (/#.*/.exec(url)?.[0] ?? ""));
     if (name === "replaceState" && hash) history.replaceState(null, "", hash);
   }
-  // (d) A closed frame has no storage. These two last as long as the frame. Each item is a property of
-  // the object, because sync.js reads Object.keys(localStorage).
+  // (d) A closed frame has no storage. These two last as long as the frame, and the host keeps a copy of the
+  // local one. Each item is a property of the object, because sync.js reads Object.keys(localStorage).
   if (!off.includes("storage")) for (const name of ["localStorage", "sessionStorage"]) {
+    const keep = name === "localStorage" ? (key, value) => send({ keep: [String(key), value] }) : () => {};
     class Items {
       getItem(key) { return Object.hasOwn(this, key) ? this[key] : null; }
-      setItem(key, value) { this[key] = String(value); }
-      removeItem(key) { delete this[key]; }
-      clear() { for (const key of Object.keys(this)) delete this[key]; }
+      setItem(key, value) { this[key] = String(value); keep(key, this[key]); }
+      removeItem(key) { delete this[key]; keep(key, null); }
+      clear() { for (const key of Object.keys(this)) this.removeItem(key); }
       key(index) { return Object.keys(this)[index] ?? null; }
       get length() { return Object.keys(this).length; }
     }
-    Object.defineProperty(window, name, { configurable: true, value: new Items() });
+    const items = new Items();
+    if (name === "localStorage") Object.assign(items, tab?.saved);
+    Object.defineProperty(window, name, { configurable: true, value: items });
   }
   if (!tab) return;
   // (e) A tab: Obsidian has the navigation, the colours and the bars.
@@ -113,8 +118,11 @@ export function frameHost({ hash, off, phone, tab }) {
     window.PencilsAppearance?.apply(); // appearance.js runs after this script and reads the storage itself
   };
   dress(tab.look);
-  function fromHost({ look, insets, changed, press, tools, scroll }) {
+  // A closed frame may not write the clipboard, so the host does it.
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text) => send({ copy: String(text) }) } });
+  function fromHost({ look, saved, insets, changed, press, tools, scroll }) {
     if (look) dress(look);
+    if (saved) Object.assign(localStorage, saved);
     if (insets) for (const side of ["top", "bottom"]) root.style.setProperty(`--inset-${side}`, insets[side]);
     if (changed !== undefined) {
       latest = { data: JSON.stringify({ version: changed }) };
