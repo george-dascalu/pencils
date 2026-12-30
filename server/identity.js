@@ -126,7 +126,9 @@ export function installIdentity(Store) {
         const known = this.ledgers.get(project);
         const skip = !sweep && this.watcher && ledger && known?.revision === ledger.revision && known.key === p.data.key;
         const { items } = skip ? { items: [] } : await this.children(project, "tasks", { shared: true });
-        const records = [...items].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0).map(task => ({
+        // Cards that are not in the register: one with a number keeps it, and of two with the same number the older one does.
+        const order = (card) => `${Number.isSafeInteger(card.number) ? 0 : 1} ${card.created} ${card.id}`;
+        const records = [...items].sort((a, b) => order(a) < order(b) ? -1 : 1).map(task => ({
           r: { data: task }, file: this.file(project, "tasks", task.id),
         }));
         // The ledger survives deletion and backup/restore, so numbers are never recycled.

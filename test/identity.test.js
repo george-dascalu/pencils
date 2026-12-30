@@ -21,6 +21,15 @@ test('Changing project keys preserves old aliases and reserves former keys',()=>
  await assert.rejects(()=>s.createProject({title:'Other',key:'WEB'}),/already in use/);
  await assert.rejects(()=>s.createProject({title:'Other',key:'APP'}),/already in use/);
 }));
+test('Two cards with one number: the older one keeps it, also when its ID comes later',()=>fixture(async(s,root)=>{
+ // Two devices that Sync joins can both give the next number. The register knows neither card.
+ const p=await s.createProject({title:'Garden',key:'GAR'}),made=await s.createTask(p.id,{title:'Dig'}),source=await fs.readFile(path.join(root,made.file),'utf8'),folder=path.dirname(path.join(root,made.file));
+ const card=(id,created,number)=>fs.writeFile(path.join(folder,`${id}.md`),source.replace(/^id: .*$/m,`id: ${id}`).replace(/^created: .*$/m,`created: ${created}`).replace(/^number: .*\n/m,number?`number: ${number}\n`:'').replace(/^key: .*\n/m,'').replace(/^aliases:\n(?:\s+- .*\n)*/m,''));
+ await card('t-00000001','2026-12-30T12:00:00.000Z',2);await card('t-ffffffff','2026-12-30T11:00:00.000Z',2);await card('t-00000000','2026-12-30T10:00:00.000Z');
+ const restart=new Store(root);await restart.init();
+ const numbers=Object.fromEntries((await restart.snapshot(p.id)).tasks.map(t=>[t.id,t.number]));
+ assert.deepEqual([numbers[made.id],numbers['t-ffffffff'],numbers['t-00000001'],numbers['t-00000000']],[1,2,3,4]);
+}));
 test('Legacy task migration is restart-safe and preserves Markdown and unknown properties',()=>fixture(async(s,root)=>{
  const p=await s.createProject({title:'Legacy'}),t=await s.createTask(p.id,{title:'Old task',body:'## Keep this\n- [ ] unchanged'});
  let source=await fs.readFile(path.join(root,t.file),'utf8');source=source.replace(/^number:.*\n/m,'').replace(/^key:.*\n/m,'');await fs.writeFile(path.join(root,t.file),source);
