@@ -7,6 +7,8 @@ const app = useApp(async (store) => ({ project: await store.createProject({ titl
 const loaded = (page) => page.evaluate(() => performance.getEntriesByType("resource").map((r) => new URL(r.name).pathname).filter((p) => /\/(help|help-content|roadmap)\.js$/.test(p)).sort());
 
 test("Help's guides and the roadmap load when Help is first opened", async ({ page }) => {
+  // The browser keeps 250 entries, and the app has more modules than that before its build.
+  await page.addInitScript(() => performance.setResourceTimingBufferSize(2000));
   await page.goto(`${app.base}/#project/${app.project.id}/list`);
   await expect(page.locator("#view-content")).toBeVisible();
   expect(await loaded(page), "not with the app").toEqual([]);

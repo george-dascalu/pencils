@@ -2536,6 +2536,8 @@ document.addEventListener("submit", async (event) => {
       // An edit still to save keeps its browser draft.
       if (!id || state.settingsEdits === edits) closeDialog(true);
       applyWorkspace(await fetchWorkspace());
+      // The open project takes the save's version too, or its change event draws the page a second time.
+      if (id && state.project) await refresh(false);
       if (id) {
         form.dataset.revision = organisation.revision;
         state.settingsFailed = false;

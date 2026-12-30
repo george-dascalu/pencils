@@ -127,3 +127,21 @@ onDevices(["desktop", "phone"], () => {
     expect(await fits(page)).toBe(true);
   });
 });
+
+test("an open person stays open after the save and after the change event that follows it", async ({ page }) => {
+  await page.goto(`${app.base}/#project/${app.project.id}/settings/organisation`);
+  const row = page.locator("[data-person]").first();
+  await row.locator("summary").click();
+  const day = row.getByRole("checkbox", { name: "Sat" }), was = await day.isChecked();
+  // The server's event for this save asks for what changed; before, that drew the page a second time.
+  const asked = page.waitForResponse((response) => response.url().includes("/delta?"));
+  await day.click();
+  await settingsSaved(page);
+  await asked;
+  // Nothing happens then, so there is no state to wait for: the redraw came within 100 ms.
+  await page.waitForTimeout(500);
+  await expect(row).toHaveAttribute("open", "");
+  await day.click();
+  await settingsSaved(page);
+  expect(await day.isChecked()).toBe(was);
+});
