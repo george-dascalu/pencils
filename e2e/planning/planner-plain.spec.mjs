@@ -74,7 +74,7 @@ onDevices(["desktop", "ipad", "phone"], () => {
     }
     await expect(two.locator(".row-due")).toContainText("14:00");
     // The type's icon and the ID lead the title, which can take two lines.
-    await expect(two.locator(".week-board-name > .icon")).toBeVisible();
+    await expect(two.locator(".week-board-type > .icon")).toBeVisible();
     await expect(two.locator(".week-board-title")).toHaveText(/^PP-2\s*Supplier call$/);
     const name = one.locator(".week-board-name"), line = parseFloat((await css(name, "lineHeight"))[0]);
     expect((await name.boundingBox()).height / line, "two lines, no more").toBeCloseTo(2, 1);
@@ -88,4 +88,17 @@ onDevices(["desktop", "ipad", "phone"], () => {
     expect(await css(box, "borderTopWidth", "borderLeftWidth", "borderTopColor", "borderLeftColor")).toEqual(["1px", "1px", line, line]);
     expect(await css(box, "backgroundColor")).toEqual([await paint(page, "--surface")]);
   });
+});
+
+test("a card names its type, unless the project turned types off", async ({ page }) => {
+  await open(page);
+  const type = card(page, app.second).locator(".week-board-type");
+  await expect(type).toHaveAttribute("aria-label", "Bug");
+  await expect(type.locator(".icon")).toBeVisible();
+  const { project } = await app.store.snapshot(app.project.id);
+  const saved = await app.store.updateProject(project.id, { revision: project.revision, schema: { ...project.schema, off: ["type"] } });
+  await page.reload();
+  await expect(card(page, app.second)).toBeVisible();
+  await expect(type).toBeHidden();
+  await app.store.updateProject(project.id, { revision: saved.revision, schema: { ...project.schema, off: [] } });
 });

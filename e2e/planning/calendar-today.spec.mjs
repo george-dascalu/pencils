@@ -36,3 +36,25 @@ test("today's date has the highlighter's mark in every Calendar layout, and no o
     expect(await fill(page, label('2026-11-05')), mode).toBe('rgba(0, 0, 0, 0)');
   }
 });
+
+// The wash wins over the fills of a weekend, of every second month and of dark cells.
+for (const [name, today] of [["a weekday", "2026-12-09"], ["a weekday in a shaded month", "2026-11-04"], ["a weekend", "2026-11-07"]])
+  test(`today's cell has the wash on ${name}, in light and dark @gate`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date(`${today}T12:00:00`));
+    await page.goto(`${app.base}/#project/${app.project.id}/calendar`);
+    for (const mode of ["month", "week"]) {
+      await (await reveal(page.locator("#calendar-mode"))).selectOption(mode);
+      const cell = page.locator(`.calendar-day[data-calendar-date="${today}"]`);
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate((theme) => window.PencilsAppearance.write({ look: "default", theme }), theme);
+        const wash = await page.evaluate(() => {
+          const probe = document.body.appendChild(document.createElement("i"));
+          probe.style.color = "var(--hl-wash)";
+          const { color } = getComputedStyle(probe);
+          probe.remove();
+          return color;
+        });
+        await expect(cell, `${mode} ${theme}`).toHaveCSS("background-color", wash);
+      }
+    }
+  });

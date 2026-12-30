@@ -466,9 +466,6 @@ summary:focus-visible,
   padding: 4px;
   color: var(--ink);
 }
-.calendar-day.today {
-  background: var(--hl-wash);
-}
 .calendar-day.muted {
   background: var(--surface-soft);
   color: var(--muted);

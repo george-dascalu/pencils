@@ -363,7 +363,8 @@
 /* Weekends stand out a little (F0.21-89); the sticky heading keeps its own fill under the shade. */
 .week-board-cell.weekend, .calendar-hours-day.weekend { background-color: var(--weekend-shade); }
 .week-board-day-head.weekend { background-image: linear-gradient(var(--weekend-shade), var(--weekend-shade)); }
-:is(.week-board-cell, .week-board-day-head).today { background: var(--hl-wash); }
+/* Today's wash wins over the fills of weekends, shaded months and dark cells. */
+:is(.week-board-cell, .week-board-day-head).today, .calendar[data-layout] .calendar-week > .calendar-day.today { background: var(--hl-wash); }
 /* Sticky only in its row: a heading lifted to move its row (F0.22-47) keeps the look, not the place. */
 .week-board-row > .week-board-row-head { position: sticky; left: 0; z-index: 1; }
 .week-board-row-head { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; background: var(--paper); border-bottom: 1px solid var(--line); font-size: var(--type-body); font-weight: 600; }
@@ -426,12 +427,13 @@
 /* In a cell a card is an entry on the page; a line separates two (F0.24-13). */
 .week-board-cell > .week-board-card { padding: 6px 2px 4px; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .week-board-cell > .week-board-card ~ .week-board-card { border-top: 1px solid var(--line); }
-.week-board-cell > .week-board-card.calendar-armed { border-radius: var(--field-radius, 6px); background: var(--surface); }
+.week-board-cell > .week-board-card.calendar-armed { margin-inline: -4px; padding-inline: 6px; border-radius: var(--field-radius, 6px); background: var(--surface); }
 .week-board-card { cursor: grab; }
 .week-board-card.calendar-armed { outline: 2px solid var(--green); box-shadow: var(--shadow-popover); }
 .week-board-title { min-width: 0; padding: 2px 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: var(--type-body); text-align: start; cursor: pointer; }
 .week-board-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35; overflow-wrap: anywhere; }
-.week-board-name > .icon { width: 14px; height: 14px; margin-inline-end: 4px; vertical-align: -2px; }
+.week-board-type { margin-inline-end: 4px; }
+.week-board-type > .icon { width: 14px; height: 14px; vertical-align: -2px; }
 .week-board-name > .card-key { color: var(--muted); }
 /* The field box spans the card; a long date range is cut with an ellipsis before the status shrinks below its minimum (controls.css). */
 /* Its box is drawn at list-chip height inside the taller targets (controls.css); the margin takes
