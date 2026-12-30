@@ -3,8 +3,13 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { Problem } from "../../server/problem.js";
 import { Store } from "../../server/store.js";
+import { schema } from "../../server/model.js";
+import { title } from "../../server/values.js";
+import { directory } from "../../server/teams.js";
+import { mend } from "./mend.js";
 import { useAdapter } from "./shims/fs.js";
 
+const NOTE = /\/(?:Projects\/([\w-]+)\/(?:(tasks|documents)\/[\w-]+|project)|Organisations\/[\w-]+)\.md$/;
 const FILES = ["exists", "stat", "list", "read", "readBinary", "write", "writeBinary", "append", "mkdir", "remove", "rmdir", "rename", "copy"];
 
 class VaultStore extends Store {
@@ -31,14 +36,72 @@ class VaultStore extends Store {
   // A record from the index has no document of its own, and Obsidian can be late with its list of the files. So a save
   // reads the note itself, each time that it looks at it.
   async read(file) {
+    if (file === this.held?.file && await fs.readFile(file, "utf8") === this.held.record.raw) return this.held.record;
+    const old = this.cache.get(file)?.record;
     if (file === this.saves) this.cache.delete(file);
-    return super.read(file);
+    const keep = () => { if (this.home && old && NOTE.test(file) && !this.before.has(file)) this.before.set(file, old); };
+    try {
+      const now = await super.read(file);
+      if (now.revision !== old?.revision) keep();
+      return now;
+    } catch (error) { if (error.status !== 404) keep(); throw error; }
+  }
+  // The home device corrects what another program, or a merge of Sync, left in a note.
+  before = new Map(); // a note that changed from outside -> its last version here
+  async tidy(always = false) {
+    if (!this.home || !(await fs.stat(path.join(this.root, "Projects")).catch(() => null))) return; // a wrong name in the settings makes no folder
+    const adopt = async () => { for (const [file, old] of this.before) { this.before.delete(file); await this.adopt(file, old).catch((error) => error.status < 500 || console.error(error)); } };
+    await this.list(); // reads the projects and the organisations
+    await adopt();
+    for (const { id } of (await this.list()).projects) for (const kind of ["tasks", "documents"]) await this.children(id, kind, { shared: true });
+    await adopt();
+    if (always || await this.untidy()) await this.repair();
+  }
+  async adopt(file, old) {
+    const [, project, kind = "project"] = NOTE.exec(file), task = kind === "tasks";
+    await this.mutate(async () => {
+      const config = task && schema((await this.read(this.file(project, "project"))).data.schema);
+      const valid = (data) => {
+        for (const key of ["id", "kind", "project"]) if (data[key] !== old.data[key]) throw new Problem(422, `Another ${key}`);
+        if (task) return this.validateTask(data, config);
+        if (kind === "documents") return this.validateDocument(data);
+        title(data.title);
+        if (project) schema(data.schema); else directory(data.people, data.teams);
+      };
+      try { valid(old.data); } catch { return; } // that version was not correct too
+      const now = mend(await fs.readFile(file, "utf8"), old.data, valid);
+      if (!now) return;
+      if (Object.keys(now.data).some((key) => JSON.stringify(now.data[key]) !== JSON.stringify(now.record.data[key]))) {
+        // A value that is lost here stays in this copy of the note.
+        const old = path.join(this.root, ".pencils", "old");
+        await fs.mkdir(old, { recursive: true });
+        await fs.writeFile(path.join(old, `${Date.now()}-${path.basename(file)}`), now.record.raw);
+        this.held = { file, record: now.record };
+        try { await this.write(file, now.data, now.record.body, now.record); } finally { this.held = null; }
+      }
+      if (task) await this.follow(file, old.data, config);
+    });
+  }
+  // What Pencils itself does with a new title, a new person and a done card: the names for links, the ID of the person,
+  // and the next card of a repeat. The store gets the card as it was, and the change as an edit.
+  async follow(file, old, config) {
+    const record = await this.read(file), { data } = record, done = ({ status }) => config.done.includes(status);
+    const renamed = data.title !== old.title && !data.aliases?.includes(data.title);
+    const person = (data.assignee || "") !== (old.assignee || "") && (data.assignee_id || null) === (old.assignee_id || null);
+    const repeat = data.recurrence && !data.recurrence_next && done(data) && !done(old);
+    if (!renamed && !person && !repeat) return;
+    const { title, status, assignee = "" } = data;
+    this.held = { file, record: { ...record, data: { ...data, title: old.title, status: old.status, assignee: old.assignee, assignee_id: old.assignee_id } } };
+    try { await this.updateTask(data.project, data.id, { title, status, assignee: assignee || "", revision: record.revision }); }
+    catch (error) { this.changed(file); throw error; } finally { this.held = null; } // no list keeps the card as it was
   }
   async write(file, data, markdown, existing) {
     this.saves = file;
     try {
       const now = existing && await this.read(file);
-      return await super.write(file, data, markdown, now?.revision === existing?.revision ? now : existing);
+      const saved = await super.write(file, data, markdown, now?.revision === existing?.revision ? now : existing);
+      if (this.home) await super.read(file); // the version before the next change from outside
+      return saved;
     } finally { this.saves = null; }
   }
   // One device keeps the register of the card numbers, the home device: two devices that write one file make a conflict
@@ -86,7 +149,6 @@ class VaultStore extends Store {
   }
   // What the server does at its start. It is one save, so a stop leaves all of it or nothing.
   async repair() {
-    if (!this.home || !(await fs.stat(path.join(this.root, "Projects")).catch(() => null))) return; // a wrong name in the settings makes no folder
     await this.mutate(async () => {
       this.repairs = true;
       try { await this.upgrade(); } finally { this.repairs = false; }

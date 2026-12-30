@@ -153,7 +153,8 @@ export function frameHost({ hash, off, phone, tab }) {
       go();
     }
   }
-  window.pencilsHost = { openCard: (card) => send({ card }) }; // public/app.js calls it where the page opens a card
+  // public/app.js calls openCard where the page opens a card. The panel "Card details" is the editor of one card.
+  window.pencilsHost = { ...(tab.card && { window: `?window=card&card=${tab.card}` }), openCard: (card) => (card === tab.card ? false : send({ card })) };
   addEventListener("click", (event) => {
     const { target } = event, note = target.closest?.('[data-action="note-open"], [data-feature="global-open"]');
     if (note) { // a link in a text, or a card in Capacity: it can be a document, or in another project

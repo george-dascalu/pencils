@@ -29,6 +29,9 @@ html[data-tab]:not([data-tools]) .main:is([data-layout-view="list"], [data-layou
 /* Settings: Obsidian has the look, the keys, the files and their versions. Nothing here makes cards by itself or writes a log. */
 html[data-tab] .setting-row:has([data-feature="project-history"]),
 html[data-tab] :is([data-settings-section="personal"], [data-settings-section="bars"], [data-settings-section="hotkeys"], [data-settings-section="account"], [data-settings-section="automation"], [data-settings-section="sources"], [data-settings-section="audit"], [data-settings-section="backups"], [data-settings-section="diagnostics"]) { display: none !important; }
+/* The panel "Card details": the note has the title, the text, the person, the status, the priority and the tags. */
+html[data-tab="card"] { --paper: var(--side) !important; --surface: var(--side) !important; }
+html[data-tab="card"] :is([data-feature="task-history"], .task-identity, .task-title-row, .task-description, .task-fields, .task-tags, .task-editor-head [data-action="dialog-close"]) { display: none !important; }
 /* A new project has only its form in the tab. */
 html[data-tab="new"] #app { visibility: hidden; }
 /* The List runs under Obsidian's header, because the header goes when the List scrolls. */

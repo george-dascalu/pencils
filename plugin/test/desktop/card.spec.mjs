@@ -179,7 +179,7 @@ test("source mode shows the fields of a card as text, below the head", async () 
   await shot(page, "card-note-source");
 });
 
-test("a note that Pencils does not take as a card shows as Obsidian shows it", async () => {
+test("a note that Pencils does not take as a card shows its properties and the reason", async () => {
   const at = (file) => path.join(vault, "Pencils", file), child = await fs.readFile(at(made.child.file), "utf8"), copy = made.parent.file.replace(".md", " (conflicted copy).md");
   await fs.writeFile(at(made.child.file), child.replace(/^status: .*$/m, "status: nowhere"));
   await fs.copyFile(at(made.parent.file), at(copy)); // as Sync can make it: it has the ID of the card
@@ -187,11 +187,13 @@ test("a note that Pencils does not take as a card shows as Obsidian shows it", a
   for (const file of [other, late]) await fs.mkdir(path.dirname(at(file)), { recursive: true });
   await fs.copyFile(at(made.parent.file), at(other)); // a copy of the folder has the same file name too
   await fs.writeFile(at(late), `---\nid: d-late0002\nkind: document\nproject: ${made.parent.project}\n---\nNo title\n`);
-  for (const file of [made.child.file, copy, other, late]) {
+  for (const [file, reason] of [[made.child.file, "Invalid status"], [copy, "ID must match the filename."], [other, null], [late, "A title between 1 and 300 characters is required."]]) {
     await expect((await openNote(made.parent.file)).locator(".cm-sizer > .pencils-head h1")).toHaveText(made.parent.title);
     await page.evaluate((name) => window.app.workspace.activeLeaf.openFile(window.app.vault.getAbstractFileByPath(name)), `Pencils/${file}`);
     await expect(page.locator(`${active} .metadata-container`).first(), file).toBeVisible();
-    await expect(page.locator(`${active} .pencils-head`), "no head of the card before it").toHaveCount(0);
+    await expect(page.locator(`${active} .pencils-head h1`), "no head of the card before it").toHaveCount(0);
+    await expect(page.locator(`${active} .cm-sizer > .pencils-head .pencils-warning`), file).toHaveCount(reason ? 1 : 0);
+    if (reason) await expect(page.locator(`${active} .cm-sizer > .pencils-head .pencils-warning`)).toContainText(reason);
     await expect(tabTitle(), "the tab has the name of the file").toHaveText(path.basename(file, ".md"));
   }
 });

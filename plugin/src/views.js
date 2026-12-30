@@ -1,5 +1,5 @@
-// The two kinds of view that the plugin adds to Obsidian, and the places that a tab can show.
-export const TAB = "pencils-tab", PANEL = "pencils-projects", BOARD = "layout-dashboard";
+// The kinds of view that the plugin adds to Obsidian, and the places that a tab can show.
+export const TAB = "pencils-tab", PANEL = "pencils-projects", DETAILS = "pencils-card", BOARD = "layout-dashboard";
 export const VIEWS = { list: "list", tree: "list-tree", table: "table", kanban: "square-kanban", calendar: "calendar-days", timeline: "gantt-chart", capacity: "users" };
 export const nameOf = (view) => view[0].toUpperCase() + view.slice(1);
 export const iconOf = ({ view, document }) => (document ? "file-text" : { overview: "layout-grid", settings: "settings", new: "folder-plus" }[view] || VIEWS[view] || BOARD);

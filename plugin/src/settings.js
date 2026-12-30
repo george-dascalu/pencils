@@ -28,6 +28,18 @@ export class Settings extends PluginSettingTab {
     new Setting(this.containerEl).setName("Home device")
       .setDesc(`One device gives the cards their numbers and repairs them: ${home.here ? "this one" : chosen ? chosen.name : "none yet"}. Choose a desktop that you use each day.`)
       .addButton((button) => button.setButtonText("Use this device").setDisabled(home.here || !this.pencils.started()).onClick(async () => { await home.claim(); this.display(); }));
+    const inbox = new Setting(this.containerEl).setName("Inbox note").setDesc(`Each line of the note ${home.inboxPath} becomes a card of this project, one minute after the last change. The home device makes the cards.`);
+    // Not after a wait: a list that joins the open page later stops the window of Obsidian 1.16.2.
+    if (this.pencils.known) inbox.addDropdown((list) => {
+      list.addOption("", "Off");
+      for (const { id, title } of this.pencils.known) list.addOption(id, title);
+      list.setValue(this.plugin.settings.inbox || "").onChange(async (value) => {
+        this.plugin.settings.inbox = value;
+        await this.plugin.saveData(this.plugin.settings);
+        if (value && !this.app.vault.getAbstractFileByPath(home.inboxPath)) await this.app.vault.create(home.inboxPath, "");
+        await home.inbox();
+      });
+    });
     if (this.plugin.last) this.containerEl.createEl("p", { cls: "setting-item-description", text: lastStart(this.plugin.last) });
   }
   async apply() {

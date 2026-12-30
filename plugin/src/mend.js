@@ -1,0 +1,56 @@
+// Corrects the properties of a note after Sync merged two versions of it as text. Obsidian Sync does not know what a
+// property is, so two edits of one line can give a wrong value, and two new lists can give one property two times.
+import YAML from "yaml";
+import { hash, now } from "../../server/values.js";
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,3})?Z$/;
+
+// The lines of each property.
+function parts(text) {
+  const all = [];
+  for (const line of text.split(/\r?\n/)) {
+    const name = /^([\w-]+):(?: |$)/.exec(line)?.[1];
+    if (name || !all.length || line.startsWith("#")) all.push({ name, lines: line }); else all.at(-1).lines += `\n${line}`;
+  }
+  return all.map((part) => {
+    if (!part.name) return part;
+    try { return { ...part, value: YAML.parse(part.lines)[part.name], good: true }; } catch { return part; }
+  });
+}
+// Two lists of the same property, for example the comments of two devices, become one list.
+function joined(lists) {
+  const found = new Map();
+  for (const one of lists.flat()) { const key = one?.id ?? JSON.stringify(one); if (!found.has(key)) found.set(key, one); }
+  return [...found.values()];
+}
+
+// Gives the record as the store reads it and its correct data, or null if the note cannot be corrected. `before` is the
+// data of the last correct version. `valid` throws for data that the store refuses.
+export function mend(text, before, valid) {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/.exec(text.replace(/^\uFEFF/, ""));
+  if (!match) return null;
+  const all = parts(match[1]), kept = [], repaired = {};
+  for (const part of all) {
+    if (!part.name) { kept.push(part.lines); continue; }
+    const twins = all.filter(({ name }) => name === part.name);
+    if (twins[0] !== part) continue;
+    if (twins.length === 1 && part.good) kept.push(part.lines);
+    else if (twins.every(({ good, value }) => good && Array.isArray(value))) repaired[part.name] = joined(twins.map(({ value }) => value));
+    else if (part.good && twins.every(({ good, value }) => good && same(value, part.value))) kept.push(part.lines);
+    else if (part.name in before) repaired[part.name] = before[part.name];
+    else return null; // nobody knows what it was, so the person decides
+  }
+  const doc = YAML.parseDocument(kept.join("\n")), data = doc.errors.length ? null : doc.toJS({ maxAliasCount: 50 });
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+  const record = { data, doc, body: match[2], raw: text, revision: hash(text.replace(/^\uFEFF/, "")) }, right = { ...data, ...repaired };
+  const good = (value) => { try { valid(value); return true; } catch { return false; } };
+  if (!good(right)) {
+    const changed = Object.keys({ ...before, ...right }).filter((key) => !same(before[key], right[key]));
+    const one = changed.find((key) => good({ ...right, [key]: before[key] }));
+    for (const key of one ? [one] : changed) { right[key] = before[key]; if (good(right)) break; }
+    if (!good(right)) return null;
+  }
+  for (const key of ["created", "updated"]) if (before[key] && !TIME.test(right[key])) right[key] = key === "created" ? before.created : now();
+  return { record, data: right };
+}

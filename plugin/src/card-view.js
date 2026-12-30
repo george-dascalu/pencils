@@ -1,26 +1,38 @@
 // A card as its note: Pencils adds its fields and its subtasks to Obsidian's own editor, and takes them away again.
 // A document has the same form, with its title only.
 import { MarkdownView } from "obsidian";
-import { cardFoot, cardHead, titleHead } from "./card-note.js";
+import { cardFoot, cardHead, titleHead, warningHead } from "./card-note.js";
 
 // The title has the place of the file name, and the fields have the place of Obsidian's list of properties.
 export const CARD_STYLE = `
 .pencils-card :is(.view-header-title-parent, .inline-title) { display: none; }
 .pencils-card .metadata-container { display: none !important; }
 .pencils-head h1 { margin: 0; font-size: var(--inline-title-size); font-weight: var(--inline-title-weight); line-height: var(--inline-title-line-height); }
-.pencils-head .pencils-fields { display: flex; flex-wrap: wrap; gap: var(--size-4-1) var(--size-4-3); margin: var(--size-4-2) 0 var(--size-4-4); color: var(--text-muted); font-size: var(--font-ui-small); }
+.pencils-head .pencils-fields { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-2-1) var(--size-4-1); margin: var(--size-4-2) 0 var(--size-4-4); color: var(--text-muted); font-size: var(--font-ui-small); }
+.pencils-fields button { position: relative; height: auto; padding: var(--size-2-1) var(--size-4-1); color: var(--text-muted); font: inherit; }
+.pencils-fields button.is-empty { color: var(--text-faint); }
+.pencils-fields > :is([data-field="key"], [data-field="parent"]) { padding: var(--size-2-1) var(--size-4-1); }
+.pencils-fields input[type="date"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: var(--cursor); }
+body.is-mobile .pencils-fields button { min-height: var(--input-height); }
+.pencils-warning { margin: var(--size-4-2) 0 var(--size-4-4); padding: var(--size-4-2) var(--size-4-3); border-radius: var(--radius-s); background: rgba(var(--color-orange-rgb), 0.15); font-size: var(--font-ui-small); }
+.pencils-ask { display: flex; gap: var(--size-4-2); }
+.pencils-ask input { flex: 1; }
 .pencils-fields [data-color]::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-end: var(--size-4-1); border-radius: 50%; background: var(--pencils-color); }
-.pencils-foot { margin-top: var(--size-4-6); border-top: 1px solid var(--background-modifier-border); font-size: var(--font-ui-small); }
-.pencils-foot .tree-item-self { min-height: var(--input-height); }
+.pencils-foot { margin: var(--size-4-6) 0 var(--view-bottom-spacing, 0px); border-top: 1px solid var(--background-modifier-border); font-size: var(--font-ui-small); }
+.pencils-foot .tree-item-self { align-items: center; min-height: var(--input-height); }
+.pencils-foot [role="checkbox"] { height: auto; padding: var(--size-2-1); margin-inline-end: var(--size-4-1); }
+.pencils-foot [aria-checked="true"] + .tree-item-inner { color: var(--text-muted); text-decoration: line-through; }
+.pencils-foot .pencils-add { width: 100%; border: none; background: none; box-shadow: none; }
 `;
 
 export function cardView(plugin, pencils) {
-  const { workspace, metadataCache } = plugin.app;
+  const { app } = plugin, { workspace, metadataCache } = app;
+  // By its folder, because a note with a wrong property has no properties for Obsidian.
   const record = (file) => {
-    const fields = file?.path.startsWith(`${pencils.folder}/`) && metadataCache.getFileCache(file)?.frontmatter;
-    return ["task", "document"].includes(fields?.kind) ? fields : null;
+    const [, project, kind, id] = (file?.path.startsWith(`${pencils.folder}/Projects/`) && /^([^/]+)\/(tasks|documents)\/([^/]+)\.md$/.exec(file.path.slice(pencils.folder.length + 10))) || [];
+    return id ? { project, kind, id } : null;
   };
-  pencils.card = (file) => record(file)?.kind === "task";
+  pencils.card = (file) => { const one = record(file); return one?.kind === "tasks" ? one : null; };
   // The file has the ID as its name. Its tab shows the title.
   const dressed = new WeakMap(); // view -> the path and the title of the record that it shows
   const own = MarkdownView.prototype.getDisplayText, title = function () {
@@ -33,34 +45,47 @@ export function cardView(plugin, pencils) {
       const { view } = leaf, { file } = view, fields = pencils.started() && record(file);
       if (!fields || dressed.get(view)?.path !== file.path) undress(leaf);
       if (!fields) continue;
-      const project = await (await pencils.store()).snapshot(fields.project, { summaries: true }).catch(() => null);
+      const { project: id, kind } = fields, store = await pencils.store(), load = () => store.snapshot(id, { summaries: true }).catch(() => null), project = await load();
       if (off || view.file !== file) continue; // the note can change while the store answers
-      const item = project?.[`${fields.kind}s`].find((one) => `${pencils.folder}/${one.file}` === file.path); // a copy of the file has the same ID
-      if (!item) { undress(leaf); continue; } // the store refuses this note
-      let head = () => titleHead(item.title), foot = () => null;
-      if (fields.kind === "task") {
-        const open = (id) => pencils.openCard(fields.project, id, leaf, true);
-        head = () => cardHead(project, item, open);
-        foot = () => cardFoot(project, item, open);
+      const mine = (one) => `${pencils.folder}/${one.file}` === file.path, item = project?.[kind].find(mine); // a copy of the file has the same ID
+      const wrong = !item && project?.warnings.find((text) => text.startsWith(`${kind}/${file.name}: `));
+      if (!item && !wrong) { undress(leaf); continue; }
+      const edit = (change) => pencils.edit(id, kind, item.id, change), after = () => dress();
+      let head = () => titleHead(item.title, { edit, after }), foot = () => null;
+      if (wrong) head = () => warningHead(`Pencils does not show this ${kind === "tasks" ? "card" : "document"} and does not change it. ${wrong.slice(wrong.indexOf(": ") + 2)}`);
+      else if (kind === "tasks") {
+        const open = (card) => pencils.openCard(id, card, leaf, true), fresh = async () => {
+          const now = await load(), task = now?.tasks.find(mine);
+          return task && { project: now, task, organisation: await store.getOrganisation(now.project.organisation) };
+        };
+        head = () => cardHead(project, item, { app, open, edit, after, fresh, details: () => pencils.openDetails() });
+        foot = () => cardFoot(project, item, { open, make: (card) => pencils.ask("POST", `/${id}/tasks`, card), change: (card, change) => pencils.edit(id, "tasks", card, change) });
       }
-      dressed.set(view, { path: file.path, title: item.title });
-      leaf.updateHeader(); // not in the published API
-      view.containerEl.addClass("pencils-card");
+      if (wrong) undress(leaf, true); // Obsidian shows its name and its properties, which are the way to correct it
+      else {
+        dressed.set(view, { path: file.path, title: item.title });
+        leaf.updateHeader(); // not in the published API
+        view.containerEl.addClass("pencils-card");
+      }
       for (const [name, before, make] of [["head", ".metadata-container", head], ["foot", null, foot]]) for (const place of view.containerEl.querySelectorAll(name === "head" ? ".cm-sizer, .markdown-preview-sizer > .mod-header" : ".cm-sizer, .markdown-preview-sizer > .mod-footer")) {
         const old = place.querySelector(`:scope > .pencils-${name}`), now = make();
         if (old?.outerHTML === now?.outerHTML) continue;
+        const used = old?.contains(old.ownerDocument.activeElement) ? old.ownerDocument.activeElement : null;
+        if (used?.matches("h1, [type=date]") || old?.querySelector("input[type=text]")?.value) continue; // a person types there, and the fields come after it
         old?.remove();
         if (now) place.insertBefore(now, before && place.querySelector(`:scope > ${before}`));
+        if (used) now?.querySelector(`[data-field="${used.dataset.field}"]`)?.focus();
       }
     }
   };
   pencils.dress = dress;
   let off = false;
-  const undress = (leaf) => {
+  const undress = (leaf, keep = false) => {
     const { view } = leaf;
     dressed.delete(view);
     leaf.updateHeader();
     view.containerEl.removeClass("pencils-card");
+    if (keep) return;
     view.containerEl.querySelectorAll(".pencils-head, .pencils-foot").forEach((one) => one.remove());
   };
   plugin.register(() => {

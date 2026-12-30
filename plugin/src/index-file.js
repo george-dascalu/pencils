@@ -1,5 +1,5 @@
 // What the store read and the summaries of the boards, kept between two starts of Obsidian: one file of this device, in the folder of the plugin.
-// shortcut: such a record has no `doc` and no `raw`, which only a save needs. Phase 2 must read a note again before it saves it.
+// Such a record has no `doc` and no `raw`, which only a save needs. So a save reads the note again.
 // A note that did not change since then (the store's key: its times and its size) is not read and not parsed again.
 // shortcut: a file that the store refuses is read at each start, keep its warning too if a vault has many of them.
 import { version } from "../../package.json";
@@ -8,7 +8,10 @@ export function indexFile(store, adapter, file) {
   let saved = ""; // without a new read and without a deleted file, there is nothing new to keep
   const state = () => [store.calls.read, store.cache.size, store.summaries.size].join();
   const notes = () => [...store.cache].filter(([name, { record }]) => name.endsWith(".md") && !record.plain && !record.ledger)
-    .map(([name, { key, record: { data, body, revision } }]) => [name, key, data, body, revision]);
+    .map(([name, { key, record }]) => {
+      const old = store.before.get(name), { data, body, revision } = old ?? record; // the home device still has to look at this change: the next start reads the note again
+      return [name, old ? "" : key, data, body, revision];
+    });
   return {
     async load() {
       try {

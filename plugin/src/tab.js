@@ -3,7 +3,7 @@ import { ItemView, Notice, Platform } from "obsidian";
 import { dispatch } from "./dispatch.js";
 import { pageDocument, SANDBOX } from "./page.js";
 import { placeAt } from "./places.js";
-import { TAB, iconOf, samePlace } from "./views.js";
+import { DETAILS, TAB, iconOf, samePlace } from "./views.js";
 
 const FILTERED = ["list", "tree", "table", "kanban"]; // page.js hides their search and filters until the button shows them
 const NO_CARD = ["board", "settings", "new"]; // a board has its own tools for a card
@@ -23,16 +23,16 @@ const LOOK = {
   "--radius-sm": "--radius-s", "--radius-md": "--radius-m", "--radius-lg": "--radius-m", "--radius-popover": "--radius-m", "--control-radius": "--radius-s",
   "--scrollbar": "--scrollbar-thumb-bg", "--app-font": "--font-interface", "--font-mono": "--font-monospace",
 };
-function look() {
+export function look() {
   const style = getComputedStyle(document.body);
-  return { theme: document.body.hasClass("theme-dark") ? "dark" : "light", vars: Object.fromEntries(Object.entries(LOOK).map(([ours, theirs]) => [ours, style.getPropertyValue(theirs).trim()])) };
+  return { theme: document.body.hasClass("theme-dark") ? "dark" : "light", vars: Object.fromEntries(Object.entries({ ...LOOK, "--side": Platform.isPhone ? "--background-primary" : "--background-secondary" }).map(([ours, theirs]) => [ours, style.getPropertyValue(theirs).trim()])) };
 }
 
 export const TAB_STYLE = `
 .is-phone .workspace-leaf-content[data-type="${TAB}"] .view-content { margin-top: 0 !important; }
 .is-phone .workspace-leaf-content[data-type="${TAB}"] .view-content { -webkit-mask-image: var(--view-top-fade-mask); mask-image: var(--view-top-fade-mask); }
-.workspace-leaf-content[data-type="${TAB}"] .view-content { padding: 0; overflow: hidden; }
-.workspace-leaf-content[data-type="${TAB}"] iframe { border: 0; width: 100%; height: 100%; display: block; }
+.workspace-leaf-content:is([data-type="${TAB}"], [data-type="${DETAILS}"]) .view-content { padding: 0; overflow: hidden; }
+.workspace-leaf-content:is([data-type="${TAB}"], [data-type="${DETAILS}"]) iframe { border: 0; width: 100%; height: 100%; display: block; }
 `;
 
 export class TabView extends ItemView {
@@ -112,11 +112,16 @@ export class TabView extends ItemView {
       this.sendInsets();
       for (const message of this.early.splice(0)) port1.postMessage(message);
     });
-    const { project, view, board } = this.place, form = view === "new";
-    frame.srcdoc = pageDocument({ hash: form ? "#home" : `#project/${project}/${view}${board ? `/${board}` : ""}`, tab: { look: look(), saved: this.saved(), kind: form && "new" } });
-    if (form) this.send({ press: "project-new" });
+    frame.srcdoc = pageDocument({ hash: this.address(), tab: { look: look(), saved: this.saved(), kind: this.kind, card: this.place.card } });
+    if (this.kind === "new") this.send({ press: "project-new" });
     this.watch = new ResizeObserver(() => { this.sendInsets(); this.dress(); });
     this.watch.observe(frame);
+  }
+  openCard(project, card) { return this.pencils.openCard(project, card, this.leaf); }
+  get kind() { return this.place.view === "new" ? "new" : ""; }
+  address() {
+    const { project, view, board } = this.place;
+    return this.kind === "new" ? "#home" : `#project/${project}/${view}${board ? `/${board}` : ""}`;
   }
   async onClose() { this.clear(); }
   saved() { return { ...this.app.loadLocalStorage(STORED), ...this.app.loadLocalStorage(UNSAVED) }; }
@@ -146,7 +151,7 @@ export class TabView extends ItemView {
   }
   async receive({ id, card, document, project = this.place.project, went, scroll, key, focus, copy, keep, closed, ...request }, port) {
     const { workspace, keymap, mobileNavbar } = this.app; // the last two are not in the published API
-    if (card) return this.pencils.openCard(project, card, this.leaf);
+    if (card) return this.openCard(project, card);
     if (document) return this.pencils.openDocument({ project, document });
     if (went) return port === this.port && this.went(went);
     if (focus) return workspace.setActiveLeaf(this.leaf);

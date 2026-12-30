@@ -8,7 +8,8 @@ import { TAB_STYLE, TabView } from "./tab.js";
 import { PANEL_STYLE, ProjectsView } from "./panel.js";
 import { CARD_STYLE, cardView } from "./card-view.js";
 import { findCard } from "./find-card.js";
-import { PANEL, TAB, samePlace } from "./views.js";
+import { DetailsView } from "./details.js";
+import { DETAILS, PANEL, TAB, samePlace } from "./views.js";
 import { placeAt, places } from "./places.js";
 import { dispatch } from "./dispatch.js";
 import { Settings, DEFAULTS } from "./settings.js";
@@ -22,7 +23,7 @@ export function native(plugin) {
   // The store does not open before the person starts Pencils here: until Sync is done, the folder is not whole.
   const started = new Promise((done) => { go = done; });
   if (app.loadLocalStorage(STARTED)) go();
-  const each = (type, work) => { for (const { view } of workspace.getLeavesOfType(type)) if (view instanceof (type === TAB ? TabView : ProjectsView)) work(view); };
+  const each = (type, work) => { for (const { view } of workspace.getLeavesOfType(type)) if (view instanceof { [TAB]: TabView, [PANEL]: ProjectsView, [DETAILS]: DetailsView }[type]) work(view); };
   const pencils = {
     get folder() { return plugin.settings.folder; },
     started: () => Boolean(app.loadLocalStorage(STARTED)),
@@ -37,7 +38,7 @@ export function native(plugin) {
       });
     },
     store: () => started.then(() => ready ||= (async () => {
-      const at = performance.now(), folder = pencils.folder, store = makeStore({ adapter: vault.adapter, vault }, folder), file = indexFile(store, vault.adapter, `${plugin.manifest.dir}/index.json`);
+      const at = performance.now(), folder = pencils.folder, store = makeStore({ adapter: vault.adapter, vault }, folder, { home: home.here }), file = indexFile(store, vault.adapter, `${plugin.manifest.dir}/index.json`);
       plugin.kept = await file.load();
       if (folder === pencils.folder) {
         plugin.store = store;
@@ -52,9 +53,9 @@ export function native(plugin) {
       return store;
     })().catch((error) => { ready = null; throw error; })),
     changeFolder() {
-      ready = index = null;
+      ready = index = this.known = null;
       last++; // an answer of the old folder comes too late
-      each(TAB, (view) => view.clear()); // a tab of the old folder does not keep its page
+      for (const type of [TAB, DETAILS]) each(type, (view) => view.clear()); // a tab of the old folder does not keep its page
       refresh();
       workspace.trigger("layout-change"); // the fields of an open card
     },
@@ -65,7 +66,7 @@ export function native(plugin) {
         plugin.last = { ms: Math.round(performance.now() - store.openedAt), cards: cards.length, kept: plugin.kept, calls: { ...store.calls } };
       }
       save();
-      return all;
+      return this.known = all; // the settings need them at once
     },
     // A document is a note, so Obsidian opens it, as from its own list of files.
     async openDocument({ project, document }, event) {
@@ -84,10 +85,21 @@ export function native(plugin) {
     },
     // A request as a tab makes it. The person sees why the store refuses one.
     async ask(method, url, body) {
-      const answer = await dispatch(await this.store(), { method, url: `/api/projects${url}`, body: JSON.stringify(body) }, home.name), data = JSON.parse(answer.body);
+      const answer = await dispatch(await this.store(), { method, url: `/api/projects${url}`, body: body && JSON.stringify(body) }, home.name), data = JSON.parse(answer.body);
       if (answer.status < 300) return data;
       new Notice(data.error);
       return null;
+    },
+    // Changes some fields of a card or a document as they are now, with the text that a person just typed in its note.
+    async edit(project, kind, id, change) {
+      await (await this.store()).flush();
+      const now = await this.ask("GET", `/${project}/${kind}/${id}`);
+      return now && this.ask("PATCH", `/${project}/${kind}/${id}`, { ...change, revision: now.revision });
+    },
+    async openDetails() {
+      const leaf = workspace.getLeavesOfType(DETAILS)[0] || workspace.getRightLeaf(false);
+      await leaf.setViewState({ type: DETAILS, active: true });
+      await workspace.revealLeaf(leaf);
     },
     async place(project, view, board) { return placeAt(await this.projects(), { project, view, board }); },
     async openSettings(project) { await this.openPlace(await this.place(project, "settings")); },
@@ -145,6 +157,7 @@ export function native(plugin) {
     if (turn !== last) return; // a later change has its own turn
     each(TAB, (view) => view.follow(projects, store.version));
     each(PANEL, (view) => view.draw(projects));
+    each(DETAILS, (view) => view.follow(projects, store.version));
     pencils.dress(); // Obsidian tells an open card of the change before the store knows it
   };
   const tell = debounce(refresh, 100);
@@ -153,6 +166,7 @@ export function native(plugin) {
   plugin.app.workspace.onLayoutReady(() => {
     for (const name of ["create", "modify", "delete", "rename"]) plugin.registerEvent(vault.on(name, (file, old) => {
       for (const path of [file.path, old]) if (watched(path) && !path.endsWith(".tmp")) { files.add(path); tell(); }
+      if (file.path === home.inboxPath && pencils.started()) home.inboxLater();
     }));
     if (!workspace.getLeavesOfType(PANEL).length) workspace.getLeftLeaf(false)?.setViewState({ type: PANEL });
   });
@@ -160,6 +174,7 @@ export function native(plugin) {
   const style = document.head.createEl("style", { text: TAB_STYLE + CARD_STYLE + PANEL_STYLE });
   plugin.register(() => style.remove());
   plugin.registerView(TAB, (leaf) => new TabView(leaf, pencils));
+  plugin.registerView(DETAILS, (leaf) => new DetailsView(leaf, pencils));
   plugin.registerView(PANEL, (leaf) => new ProjectsView(leaf, pencils));
   const reveal = async () => {
     const leaf = workspace.getLeavesOfType(PANEL)[0] || workspace.getLeftLeaf(false);
@@ -167,6 +182,12 @@ export function native(plugin) {
     await workspace.revealLeaf(leaf);
   };
   plugin.addCommand({ id: "projects", name: "Show the projects", callback: reveal });
+  plugin.addCommand({ id: "inbox", name: "Make cards of the inbox note now", checkCallback: (asks) => {
+    const can = pencils.started() && home.here && Boolean(plugin.settings.inbox);
+    if (can && !asks) home.inbox(true);
+    return can;
+  } });
   plugin.addCommand({ id: "find-card", name: "Find a card", callback: () => (pencils.started() ? pencils.findCard() : reveal()) }); // the panel has the button "Start"
+  plugin.addCommand({ id: "card-details", name: "Card details", callback: () => pencils.openDetails() });
   plugin.addRibbonIcon("pencil", "Pencils projects", reveal);
 }
