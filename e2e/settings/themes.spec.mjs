@@ -129,7 +129,7 @@ test("buttons under the pointer and today's cell wear their theme's colours in l
   await today.waitFor();
   await page.evaluate(() => window.PencilsAppearance.write({ look: "monokai", theme: "light", style: {} }));
   // A pale mix of the theme's accent: before, the pale green of the Pencils theme.
-  await expect.poll(async () => rgb(await fill(today))).toEqual([243, 225, 206]);
+  await expect.poll(async () => rgb(await fill(today))).toEqual([234, 216, 197]);
   await button.hover();
   await expect.poll(() => fill(button)).toBe("rgb(229, 223, 222)");
   await bookmark.hover();
@@ -144,6 +144,23 @@ test("buttons under the pointer and today's cell wear their theme's colours in l
   }
 });
 
+// Owner request, 30 December 2026: the live app did not look like the drawings of the theme. The bar,
+// the rows, the counts and the card IDs of the list kept fixed colours of the Pencils theme in light.
+// Monokai Pro has the editor's background as its page, and bars and panels one step darker.
+test("the list, its bar and an open card wear the theme's colours", { tag: "@gate" }, async ({ page }) => {
+  await page.goto(`${app.base}/#project/${app.project.id}/list`);
+  const row = page.locator(`.task-row[data-task-row="${app.card.id}"], .task-row`).first(), bar = page.locator(".topbar"), count = page.locator(".section-title .count").first(), id = row.locator(".task-id");
+  await row.waitFor();
+  const worn = async () => [await page.evaluate(() => getComputedStyle(document.body.parentElement).backgroundColor), await fill(bar), await fill(count), await ink(id)];
+  for (const [theme, colours] of [["light", ["rgb(250, 244, 242)", "rgb(237, 231, 229)", "rgb(229, 223, 222)", "rgb(102, 97, 100)"]], ["dark", ["rgb(45, 42, 46)", "rgb(34, 31, 34)", "rgb(54, 52, 56)", "rgb(193, 192, 192)"]]]) {
+    await page.evaluate((theme) => window.PencilsAppearance.write({ look: "monokai", theme, style: {} }), theme);
+    await expect.poll(worn, theme).toEqual(colours);
+    await expect(row, "a row has no fill of another theme").not.toHaveCSS("background-color", "rgb(255, 255, 255)");
+  }
+  await row.locator('[data-action="task-open"]').first().click();
+  await expect(page.locator(".task-dialog")).toHaveCSS("background-color", "rgb(34, 31, 34)");
+});
+
 test("a card's landing place in the month wears its theme's colours in dark", { tag: "@gate" }, async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-09T12:00:00"));
   await page.goto(`${app.base}/#project/${app.project.id}/calendar`);
@@ -155,7 +172,7 @@ test("a card's landing place in the month wears its theme's colours in dark", { 
   await page.mouse.move(to.x + to.width / 2, to.y + 30, { steps: 8 });
   const place = page.locator(".calendar-task.calendar-placement");
   // A pale mix of the theme's accent under the theme's text colour: before, the Pencils green.
-  await expect.poll(async () => rgb(await fill(place))).toEqual([83, 73, 56]);
+  await expect.poll(async () => rgb(await fill(place))).toEqual([74, 64, 46]);
   await expect(place).toHaveCSS("color", "rgb(252, 252, 250)");
   await page.keyboard.press("Escape");
   await page.mouse.up();
@@ -185,6 +202,6 @@ test("an unresolved link is readable in every theme, in a card and on a board no
   await expect(inCard).toHaveText("No such page");
   // The colour of the text around it: before, one purple grey in every theme and mode.
   await page.evaluate(() => window.PencilsAppearance.write({ look: "monokai", theme: "dark", style: {} }));
-  await expect.poll(() => worn(inCard)).toEqual(["rgb(252, 252, 250)", "rgb(45, 42, 46)", "rgb(252, 252, 250)"]);
+  await expect.poll(() => worn(inCard)).toEqual(["rgb(252, 252, 250)", "rgb(34, 31, 34)", "rgb(252, 252, 250)"]);
   await readable(inCard, "a card");
 });

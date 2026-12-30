@@ -370,7 +370,7 @@
 }
 .canvas.placing .frame-preview {
   border: 2px solid var(--green);
-  background: #82937d18;
+  background: color-mix(in srgb, var(--green) 9%, transparent);
   color: var(--ink);
   padding: 8px;
   font-size: 12px;

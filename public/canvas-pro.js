@@ -1212,13 +1212,13 @@ export function canvasPro(ctx, basic) {
     overviewSnapshot = { canvas: c, camera: { ...state.camera }, padding, width: c.width, height: c.height };
     const g = c.getContext("2d");
     g.clearRect(0, 0, c.width, c.height);
-    const themeKey = document.documentElement.dataset.theme;
+    const { theme, look } = document.documentElement.dataset, themeKey = `${theme} ${look}`;
     if (!previewTheme || previewTheme.key !== themeKey || previewTheme.canvas !== canvas) {
       const style = getComputedStyle(canvas);
       previewTheme = { key: themeKey, canvas,
         surface: style.getPropertyValue('--surface').trim() || '#ffffff',
         border: style.getPropertyValue('--muted').trim() || '#78906f',
-        selection: themeKey === 'dark' ? '#bdd990' : '#4d6c55' };
+        selection: style.getPropertyValue('--green').trim() || '#4d6c55' };
     }
     const r = viewportRect(state.camera, width, height, padding),
       cam = { ...state.camera, x: state.camera.x + padding, y: state.camera.y + padding };

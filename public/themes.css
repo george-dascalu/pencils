@@ -202,24 +202,25 @@
   --line: #d3cdcc;
   --green: var(--style-accent, #8d5407);
   --accent: #e5bd8a;
-  --paper: #ede7e5;
+  --paper: #faf4f2;
   --side: #29242a;
-  --surface: #faf4f2;
+  --surface: #ede7e5;
   --surface-soft: #e5dfde;
   --control-border: #bfb9ba;
   --button-primary: #8d5407;
   color: var(--ink);
   background: var(--paper);
 }
+:root[data-look="monokai"] :is(.document-codemirror .cm-editor, .document-codemirror .cm-gutters, .document-reading) { background: var(--paper); }
 :root[data-look="monokai"][data-theme="dark"] {
   --ink: #fcfcfa;
   --muted: #c1c0c0;
   --line: #403e41;
   --green: var(--style-accent, #ffd866);
   --accent: #ffd866;
-  --paper: #221f22;
+  --paper: #2d2a2e;
   --side: #19181a;
-  --surface: #2d2a2e;
+  --surface: #221f22;
   --surface-soft: #363438;
   --control-border: #5b595c;
   --button-primary: #ffd866;

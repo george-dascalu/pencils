@@ -10,7 +10,7 @@
     var(--task-field-color) 70%,
     var(--line)
   );
-  --task-color-ink: color-mix(in srgb, var(--task-field-color) 45%, var(--ink));
+  --task-color-ink: color-mix(in srgb, var(--task-field-color) 42%, var(--ink));
 }
 .task-dialog select[data-task-color],
 .task-picker[data-task-color] .task-picker-trigger,

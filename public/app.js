@@ -982,7 +982,7 @@ function renderAppNow() {
   const shell = `<div class="shell">
     <button class="sidebar-overlay ${state.menu ? "visible" : ""}" data-action="menu" aria-label="Close sidebar"></button>
     <aside id="workspace-sidebar" class="sidebar ${state.menu ? "open" : ""}">
-      <button class="brand" data-action="home" aria-label="Pencils home"><img src="/icon.svg" alt=""><span class="wordmark">pencils<span style="color:#b9d18c">.</span></span></button>
+      <button class="brand" data-action="home" aria-label="Pencils home"><img src="/icon.svg" alt=""><span class="wordmark">pencils<span style="color:var(--side-accent)">.</span></span></button>
       <button class="icon-button phone-drawer-close" id="sidebar-close" data-action="menu" aria-label="Close navigation">${icon("close")}</button>
       <nav class="personal-links" aria-label="Personal"><button class="directory-link ${!p && !state.helpArticle && !state.directoryPage ? "active" : ""}" data-action="home" ${!p && !state.helpArticle && !state.directoryPage ? 'aria-current="page"' : ""}>${icon("home")}<span>Home</span></button><button class="directory-link ${p?.personal ? "active" : ""}" data-action="personal-open" ${p?.personal ? 'aria-current="page"' : ""}>${icon("person")}<span>Personal</span></button><button class="directory-link" data-action="today">${icon("calendar")}<span>Today</span></button></nav>
       <section class="sidebar-switch organisation-switch" aria-label="Organisation"><div class="side-label">ORGANISATION<button data-action="organisation-new" aria-label="New organisation" title="New organisation">${icon("plus")}</button></div><div class="sidebar-choice"><select id="organisation-select" aria-label="Switch organisation">${state.organisations.map((o) => `<option value="${esc(o.id)}" ${o.id === state.organisation?.id ? "selected" : ""}>${esc(o.title)}</option>`).join("")}</select></div></section>
@@ -1261,15 +1261,6 @@ function renderViewNow(onlyContent) {
 }
 function typeHTML(t) {
   return `<span class="task-type ${esc(t.type)}" title="${esc(label(t.type))}">${typeIcon(icon, state.config, t.type)}<span>${esc(label(t.type))}</span></span>${t.source?`<small class="source-badge" title="${esc(sourceLabel(t))}">${esc(t.source.provider)} · ${esc(t.source.key)}</small>`:""}`;
-}
-function tagsHTML(t) {
-  return `<span class="tags">${(t.tags || [])
-    .slice(0, 2)
-    .map(
-      (tag) =>
-        `<span class="tag ${["design", "quality", "discovery"].includes(tag) ? tag : ""}">${esc(tag)}</span>`,
-    )
-    .join("")}</span>`;
 }
 const rowContext = { state, storage, esc, icon, label, options, statusNames };
 const { assigneeHTML, priorityHTML, dueHTML, taskDateButton, inlineTaskFields } = taskFields(rowContext);

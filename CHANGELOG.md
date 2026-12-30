@@ -2,6 +2,15 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Changed
+- **F0.24-9** Each part of the app has the colours of the chosen theme. Before, many parts kept a fixed colour of the Pencils theme in light mode: the top bar, the rows of a list, the counts, the card IDs, tables, Kanban columns, search results, the board's paper and tools, and the sidebar's text.
+  - Monokai Pro has new page and panel colours, in light and dark. The page has the editor's own background. Bars, cards and panels are one step darker.
+  - In dark mode, the top bar, dialogs and the sign-in page have the colour of a panel, as in light mode.
+  - The Pencils theme keeps its look. Small grey text is a little darker, so it is easier to read.
+  - Sticky notes, warnings and the code colours in a document stay the same in each theme.
+
 ## 0.24.8 — 2026-12-30
 
 ### Added

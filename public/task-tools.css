@@ -1299,8 +1299,6 @@ html.task-page-open,
 .app-version { flex-wrap: wrap; }
 .app-update-available { color: inherit; flex: none; }
 .app-update-available .icon { width: 13px; height: 13px; }
-.task-history-panel { --danger: #b34438; }
-[data-theme="dark"] .task-history-panel { --danger: #f0a199; }
 .app-save-warning[hidden] { display: none; }
 .topbar .app-save-warning-toggle { color: var(--danger, #b34438); }
 .topbar .app-save-warning-toggle .icon { width: var(--control-icon-size); height: var(--control-icon-size); }

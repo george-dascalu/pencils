@@ -41,11 +41,11 @@
 .select-menu.sidebar-select-menu {
   --surface: var(--side);
   --surface-soft: #ffffff14;
-  --ink: #e3e9df;
-  --muted: #a1b1a4;
+  --ink: var(--side-ink);
+  --muted: var(--side-muted);
   --line: #ffffff24;
-  --green: #b3c891;
-  --focus-ring: 1px solid #b3c891;
+  --green: var(--side-accent);
+  --focus-ring: 1px solid var(--side-accent);
 }
 /* A short fade, drop and grow in, and back out, when the device allows motion (select-menu.js
    keeps a closing menu until its fade ends). The card editor's pickers open the same way. */

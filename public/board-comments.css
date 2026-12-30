@@ -260,8 +260,6 @@
   .board-comment header > div { flex-wrap: wrap; }
   .comment-emoji-picker { flex-wrap: wrap; width: 168px; }
 }
-.board-comments { --danger: #b34438; }
-[data-theme="dark"] .board-comments { --danger: #f0a199; }
 
 /* Compact, single-row formatting and a keyboard-accessible corner grip. */
 .board-comments-head { flex-shrink: 0; border-bottom: 1px solid var(--line); }

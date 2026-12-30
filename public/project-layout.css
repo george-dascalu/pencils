@@ -973,7 +973,7 @@ html.table-viewport-view body {
   .sidebar .directory-link { min-height: 44px; margin: 0; padding: 0 12px; font-size: var(--type-body); }
   /* Every drawer section label shares one small-caps style and left edge. */
   .sidebar .side-label {
-    font-size: var(--type-meta); font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #a1b1a4;
+    font-size: var(--type-meta); font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--side-muted);
   }
   .sidebar .side-bottom { padding: 8px 12px 0; }
   .sidebar .side-footer { margin: 0; font-size: var(--type-meta); }
@@ -1225,6 +1225,7 @@ html.table-viewport-view body {
   color: var(--green);
   box-shadow: none;
 }
+.task-section-tabs [aria-selected="true"] .tab-count { background: var(--surface); }
 .pen-presets .pen-preset:not(.active):hover { background: var(--surface-soft); box-shadow: none; }
 .board-tools button[aria-pressed="true"] { background: var(--surface-soft); color: var(--green); }
 .board-tools button.active { background: var(--surface-soft); color: var(--green); }

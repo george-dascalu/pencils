@@ -178,7 +178,14 @@ test("reset returns to the theme's background, which follows the dark theme", as
   await page.locator('[name="personal-theme"][value="dark"]').check();
   await page.locator('[data-action="settings-close"]').click();
   await page.locator("#canvas").waitFor();
-  expect((await appearance(page)).color).toBe("rgb(23, 34, 28)");
+  // The board's own paper: the theme's page with a little of its soft fill.
+  expect((await appearance(page)).color).toBe(await page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement("i"));
+    probe.style.background = "color-mix(in srgb, #29382e 25%, #151e1a)";
+    const color = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return color;
+  }));
   await open(page);
   await page.getByRole("radio", { name: "Fine grid", exact: true }).check();
   await close(page);

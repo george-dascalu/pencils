@@ -96,7 +96,7 @@
 }
 /* The open document's tab is underlined, as the open view's tab is. */
 .topbar .document-tab-open { border-bottom: 2px solid transparent; }
-.topbar .document-tab-open[aria-current="page"] { color: #445e3d; border-bottom-color: #62804b; }
+.topbar .document-tab-open[aria-current="page"] { color: var(--green); border-bottom-color: var(--green); }
 .document-folder-row.active { background: var(--surface); }
 .document-folder-row [aria-expanded="false"] > .icon:first-child { transform: rotate(-90deg); }
 .document-folder-row [aria-expanded="true"] > .icon:first-child { transform: none; }

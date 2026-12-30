@@ -171,9 +171,9 @@ onDevices(["desktop", "phone"], () => test("menus opened from the sidebar take i
       await menu(page).waitFor();
       expect(await colours("#shared-select-menu"), `${theme} ${select}: the sidebar's surface`).toBe(await colours(".sidebar"));
       expect(await axeViolations(page, "#shared-select-menu"), `${theme} ${select}`).toEqual([]);
-      // The keyboard's focus ring is the sidebar's light green, as on its dropdowns.
+      // The keyboard's focus ring is the sidebar's light accent, as on its dropdowns.
       await page.keyboard.press("ArrowDown");
-      await expect(menu(page).locator('[role="option"]:focus')).toHaveCSS("outline-color", "rgb(179, 200, 145)");
+      await expect(menu(page).locator('[role="option"]:focus')).toHaveCSS("outline-color", await page.locator(".side-footer .dot").evaluate((el) => getComputedStyle(el).backgroundColor));
       await page.keyboard.press("Escape");
       await expect(menu(page)).toHaveCount(0);
       await page.keyboard.press("Escape");

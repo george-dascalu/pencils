@@ -26,7 +26,7 @@ for (const look of LOOKS)
       const tokens = block(mode === "light" ? `:root[data-look="${look}"]` : `:root[data-look="${look}"][data-theme="dark"]`);
       for (const name of ["--ink", "--muted", "--line", "--green", "--accent", "--paper", "--side", "--surface", "--surface-soft", "--control-border", "--button-primary"])
         assert.match(tokens[name] || "", /^#[0-9a-f]{6}$/i, `${name} is a colour`);
-      for (const [text, background] of [["--ink", "--paper"], ["--ink", "--surface"], ["--muted", "--paper"], ["--muted", "--surface"], ["--green", "--paper"], ["--green", "--surface"], ["--green", "--surface-soft"]]) {
+      for (const [text, background] of [["--ink", "--paper"], ["--ink", "--surface"], ["--muted", "--paper"], ["--muted", "--surface"], ["--green", "--paper"], ["--green", "--surface"], ["--green", "--surface-soft"], ["--ink", "--surface-soft"], ["--muted", "--surface-soft"]]) {
         const ratio = contrast(tokens[text], tokens[background]);
         assert.ok(ratio >= 4.5, `${text} on ${background}: ${ratio.toFixed(2)}:1`);
       }

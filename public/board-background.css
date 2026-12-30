@@ -2,12 +2,8 @@
 .background-preview,
 .pattern-sample,
 .card-board {
-  --board-paper: #f5f6ee;
-  --board-line: #ced6c1;
-}
-[data-theme="dark"] :is(.canvas, .background-preview, .pattern-sample, .card-board) {
-  --board-paper: #17221c;
-  --board-line: #415448;
+  --board-paper: color-mix(in srgb, var(--surface-soft) 25%, var(--paper));
+  --board-line: color-mix(in srgb, var(--muted) 28%, var(--paper));
 }
 .background-patterns {
   border: 0;

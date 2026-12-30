@@ -183,7 +183,7 @@ export function lassoTool(ctx, basic) {
       drag = { id: e.pointerId, points: [basic.point(e)] };
       $("#canvas-world").insertAdjacentHTML(
         "beforeend",
-        '<svg id="lasso-path" style="position:absolute;left:0;top:0;overflow:visible;pointer-events:none"><path fill="#78906f22" stroke="#78906f" stroke-dasharray="6 4"/></svg>',
+        '<svg id="lasso-path" style="position:absolute;left:0;top:0;overflow:visible;pointer-events:none"><path style="fill:var(--green);fill-opacity:.13;stroke:var(--green)" stroke-dasharray="6 4"/></svg>',
       );
     },
     true,
