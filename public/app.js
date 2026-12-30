@@ -456,10 +456,11 @@ document.addEventListener("keydown", (event) => {
   const last = $("#toasts .toast:last-child [data-toast-close]");
   if (last && !document.querySelector(`dialog[open], ${contextualPopoverSelector}, .select-menu[open]`)) last.click();
 });
-// Writes on their way (presence beats aside): a reload would cancel them.
+// Writes on their way: a reload would cancel them. Presence beats do not count, and neither does a
+// write that the browser keeps alive through a reload (the visit record).
 let writing = 0;
 async function api(url, options = {}) {
-  if ((options.method || "GET") === "GET" || url.endsWith("/presence")) return request(url, options);
+  if ((options.method || "GET") === "GET" || url.endsWith("/presence") || options.keepalive) return request(url, options);
   writing++;
   try {
     return await request(url, options);

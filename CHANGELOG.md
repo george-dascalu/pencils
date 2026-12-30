@@ -2,6 +2,11 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Fixed
+- **F0.24-7** A hidden tab reloads for a new release at once when nothing is unsent. Before, the visit record that the first draw of a project sends counted as unsent work for a moment. A tab that learned of the new version at that moment showed the line "A new version of Pencils is ready" and reloaded one check later. A write that the browser keeps alive through a reload no longer counts as unsent work.
+
 ## 0.24.6 — 2026-12-30
 
 ### Fixed
