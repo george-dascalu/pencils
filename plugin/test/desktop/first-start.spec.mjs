@@ -48,7 +48,7 @@ test.describe("the folder", () => {
   });
 
   test("a change of the folder shows the projects of the new one without a restart", async () => {
-    const data = async () => JSON.parse(await fs.readFile(path.join(vault, ".obsidian", "plugins", "pencils", "data.json"), "utf8").catch(() => "{}")).folder;
+    const data = () => fs.readFile(path.join(vault, ".obsidian", "plugins", "pencils", "data.json"), "utf8").then((text) => JSON.parse(text).folder, () => null).catch(() => null); // Obsidian can be in the middle of its write
     let other; // Obsidian 1.16 opens its settings in a second window
     const settings = () => other.locator(".modal.mod-settings"), field = () => settings().locator('input[type="text"]');
     const choose = async (folder) => {

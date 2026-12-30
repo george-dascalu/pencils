@@ -73,4 +73,5 @@ export const note = async (title) => { // the file of a card, found without Obsi
   throw new Error(`No note has the title ${title}.`);
 };
 // A request from the frame to Obsidian's own address is a fault too: Obsidian shows an error window if the tab closes meanwhile.
-export const noFaults = () => expect.soft(lines.filter((line) => /^uncaught|no answer|FAILED|ERR_BLOCKED_BY_CLIENT/.test(line))).toEqual([]);
+// "illegal access" comes from Obsidian, also with the plugin off: its Settings window closed before its code there ended.
+export const noFaults = () => expect.soft(lines.filter((line) => /^uncaught|no answer|FAILED|ERR_BLOCKED_BY_CLIENT/.test(line) && !/"illegal access"/.test(line))).toEqual([]);
