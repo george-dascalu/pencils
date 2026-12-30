@@ -8,9 +8,9 @@ import { Problem } from "./problem.js";
 // The records of a transaction, oldest first: one name on the server, a new name for each on an adapter (persist).
 const recordsIn = (names) => names.filter((name) => /^(transaction|tx-\d{8})\.json$/.test(name)).sort();
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
-async function atomic(file, bytes, beside = file) {
+async function atomic(file, bytes, beside = file, mode = 0o600) {
   const tmp = `${beside}.${randomUUID()}.tmp`,
-    handle = await fs.open(tmp, "wx", 0o600);
+    handle = await fs.open(tmp, "wx", mode);
   try {
     await handle.writeFile(bytes);
     await handle.sync();
@@ -112,10 +112,12 @@ export class WriteJournal {
       { flag: "wx", mode: 0o600 },
     );
   }
+  // The work under the lock is done, so an error here must not say that it failed. The next writer removes a folder that stays.
   async release() {
     if (!this.handle) return;
-    try { if (!this.store.adapter) await fs.rm(this.lock, { recursive: true, force: true }); }
-    finally { await this.handle.close(); this.handle = null; }
+    if (!this.store.adapter) await fs.rm(this.lock, { recursive: true, force: true }).catch(() => {});
+    await this.handle.close().catch(() => {});
+    this.handle = null;
   }
   async start({ scoped = false } = {}) {
     await this.acquire();
@@ -139,7 +141,7 @@ export class WriteJournal {
     if (!this.store.adapter) return atomic(path.join(folder, "transaction.json"), JSON.stringify(record));
     const number = (record.records = (record.records || 0) + 1);
     await atomic(name(number), JSON.stringify(record));
-    if (number > 1) await fs.rm(name(number - 1), { force: true });
+    if (number > 1) await fs.rm(name(number - 1), { force: true }).catch(() => {}); // the newest one counts, and discard() removes all
   }
   // The newest record of a folder, or null. One that cannot be read is kept as a conflict without files.
   async record(id) {
@@ -270,7 +272,9 @@ export class WriteJournal {
           const old = await fs.readFile(backup).catch((error) => { if (error.code !== "ENOENT") throw error; });
           if (!old || digest(old) !== item.before) { conflicts.push(item.path); continue; } // a whole note stays
           if (this.store.adapter && !record.restoring) { record.restoring = true; await this.persist(record); }
-          await atomic(file, old, backup); // a repair that stops leaves its temporary file here, and discard() removes it
+          // A repair that stops leaves its temporary file beside the backup, and discard() removes it. A rename works only
+          // on one disk. The mode is that of a normal save, so a sync program can read the note.
+          await atomic(file, old, backup, 0o666).catch((error) => { if (error.code !== "EXDEV") throw error; return atomic(file, old, file, 0o666); });
         } else await fs.rm(file, { force: true });
         await this.sweep(item);
       } else if (!(current === null && item.before === null))
@@ -295,12 +299,13 @@ export class WriteJournal {
   async finish(success) {
     if (!this.active || this.active.closing) return;
     const record = this.active;
-    let failed = false;
+    let failed = false, saved = false;
     record.closing = true;
     try {
       if (success) {
         record.phase = "committed";
         await this.persist();
+        saved = true;
         if (this.store.adapter) for (const item of record.files) await this.sweep(item);
         await this.discard(record.id);
       } else {
@@ -312,6 +317,7 @@ export class WriteJournal {
         } else await this.discard(record.id);
       }
     } catch (error) {
+      if (saved) return; // the notes and the word "committed" are on the disk, and the next start removes the rest
       // The record still says "active", so a start would undo this save. The next read or save repairs first, before
       // people work on notes that a later start takes away.
       failed = true;
@@ -322,7 +328,8 @@ export class WriteJournal {
       // here made unrelated readers reparse the entire vault after each save.
       if (!success || failed) this.store.cache.clear();
       // A repair needs the lock, so it must not start before this.
-      await this.release().finally(() => { if (failed) this.store.initialising = null; });
+      await this.release();
+      if (failed) this.store.initialising = null;
     }
   }
   async recover() {

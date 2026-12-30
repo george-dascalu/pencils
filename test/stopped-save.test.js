@@ -98,12 +98,14 @@ for (const adapter of [false, true]) test(`a save with one failed write leaves w
   for (let at = 1; ; at++) {
     await fs.cp(base, root, { recursive: true });
     const store = new Store(root, { adapter }), { state, restore } = stopAt(t, at, { adapter, goesOn: true });
-    await store.mutate(() => store.updateTask(project.id, card.id, { title: "Dig the bed", body: "b ".repeat(400), revision: card.revision })).catch(() => {}).finally(restore);
+    const refused = await store.mutate(() => store.updateTask(project.id, card.id, { title: "Dig the bed", body: "b ".repeat(400), revision: card.revision })).then(() => false, () => true).finally(restore);
     if (state.writes < at) return assert.ok(at > 8, `only ${at} writes`);
     const now = await fs.readFile(file, "utf8");
     if (now !== before) assert.match(now, /title: Dig the bed\n[^]*(b ){400}/, `write ${at}`);
     const next = new Store(root, { adapter });
-    assert.deepEqual([(await next.snapshot(project.id)).warnings, await next.journal.issues()], [[], []], `write ${at}`);
+    const { warnings, tasks } = await next.snapshot(project.id);
+    assert.deepEqual([warnings, await next.journal.issues()], [[], []], `write ${at}`);
+    assert.equal(tasks[0].title, refused ? "Dig" : "Dig the bed", `write ${at}: a person sees an error only for a change that does not stay`);
     assert.deepEqual((await fs.readdir(root, { recursive: true })).filter((name) => name.endsWith(".tmp")), [], `write ${at} leaves no temporary file`);
     // The same process goes on for days, and then it starts again: that start must not undo what people saw meanwhile.
     await fs.rm(root, { recursive: true }); await fs.cp(base, root, { recursive: true });
@@ -117,14 +119,14 @@ for (const adapter of [false, true]) test(`a save with one failed write leaves w
 });
 
 test("a person who reads while a failed save ends gets the notes, not an error", async (t) => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-stopped-")), store = new Store(root), { journal } = store, { release, discard } = journal;
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-stopped-")), store = new Store(root), { journal } = store, { release, persist } = journal;
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const project = await store.createProject({ title: "Garden" }), read = () => store.snapshot(project.id).then(({ tasks }) => tasks.map(({ title }) => title), ({ message }) => message);
   let seen;
-  journal.discard = async () => { journal.discard = discard; throw new Error("The disk is full."); };
+  journal.persist = async (...given) => { if (journal.active.phase === "committed") throw new Error("The disk is full."); return persist.apply(journal, given); };
   journal.release = async () => { journal.release = release; seen = await read(); await release.call(journal); };
   await assert.rejects(store.mutate(() => store.createTask(project.id, { title: "Dig" })), /disk is full/);
-  assert.deepEqual([seen, await read(), await fs.readdir(journal.root)], [["Dig"], ["Dig"], []]);
+  assert.deepEqual([seen, await read(), await fs.readdir(journal.root)], [["Dig"], [], []]); // then the repair takes the refused card away
 });
 
 for (const adapter of [false, true]) test(`after a stop, the text of another program stays ${adapter ? "on an adapter" : "on the server"}`, async (t) => {
@@ -140,6 +142,37 @@ for (const adapter of [false, true]) test(`after a stop, the text of another pro
   await next.snapshot(project.id);
   assert.equal(await fs.readFile(file, "utf8"), text);
   assert.deepEqual((await next.journal.issues()).map(({ files }) => files), [[path.relative(root, file)]]);
+});
+
+test("a lock that gives an error when it closes does not stop later saves", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-stopped-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const store = new Store(root), project = await store.createProject({ title: "Garden" }), { journal } = store, acquire = journal.acquire;
+  t.mock.method(journal, "acquire", async () => {
+    await acquire.call(journal);
+    const { handle } = journal, close = handle.close.bind(handle);
+    handle.close = async () => { await close(); throw new Error("EIO"); };
+  }, { times: 1 });
+  await store.mutate(() => store.createTask(project.id, { title: "Dig" }));
+  await store.mutate(() => store.createTask(project.id, { title: "Later" }));
+  assert.deepEqual((await store.snapshot(project.id)).tasks.map(({ title }) => title).sort(), ["Dig", "Later"]);
+});
+
+test("a repaired note has the mode of a saved note, also when the notes are on another disk", async (t) => {
+  const { root, project, file, text } = await prepared(t, false), [before, { mode }, { rename }] = [await fs.readFile(file, "utf8"), await fs.stat(file), fs];
+  await fs.writeFile(file, text); // the note has the new text already
+  for (const disks of [1, 2]) {
+    const saved = `${root}-${disks}`;
+    t.after(() => fs.rm(saved, { recursive: true, force: true }));
+    await fs.cp(root, saved, { recursive: true });
+    if (disks === 2) t.mock.method(fs, "rename", async (from, to) => {
+      if (from.includes("journal") !== to.includes("journal")) throw Object.assign(new Error("EXDEV"), { code: "EXDEV" });
+      return rename(from, to);
+    });
+    await new Store(saved).snapshot(project.id);
+    const note = path.join(saved, path.relative(root, file));
+    assert.deepEqual([await fs.readFile(note, "utf8"), (await fs.stat(note)).mode], [before, mode], `${disks} disks`);
+  }
 });
 
 test("a damaged record is kept as an issue, and the start goes on", async (t) => {
