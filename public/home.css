@@ -38,6 +38,12 @@
 }
 .home-panel-head h2 { flex: 0 1 auto; min-width: 0; margin: 0; font-size: var(--type-section); font-weight: 600; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-panel-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: none; margin-inline: -4px; padding: 6px 4px; container: home-panel / inline-size; }
+/* Without a box, a shade at the bottom says that the panel holds more: the page's colour, which scrolls with the content, covers it at the end. */
+.home-panel-body {
+  background:
+    linear-gradient(var(--paper), var(--paper)) bottom / 100% 12px no-repeat local,
+    linear-gradient(to top, var(--rule), transparent) bottom / 100% 6px no-repeat;
+}
 .home-panel[data-type="web"] .home-panel-body { padding: 0; }
 .home-projects-empty p { margin: 0 0 12px; max-width: 65ch; }
 [data-home-drag] { cursor: grab; touch-action: none; }
@@ -65,7 +71,7 @@
 .home-task-type > .icon, .home-task-priority > .icon { width: 16px; height: 16px; }
 .home-task > .home-task-key { flex: none; min-width: calc(var(--key-length) * 1ch + 8px); font-size: var(--type-meta); color: var(--muted); font-variant-numeric: tabular-nums; }
 .home-task > :is(.home-task-status, .home-task-due) { flex: 0 0 56px; font-size: var(--type-small); color: var(--ink-soft); }
-.home-task > .home-task-status { flex-basis: 96px; }
+.home-task > .home-task-status { flex-basis: calc(var(--status-length) * 1ch + 16px); }
 .home-task-status::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-end: 6px; border-radius: 50%; background: var(--task-field-color, var(--muted)); }
 .home-task > .home-task-priority { flex: 0 0 24px; display: flex; color: color-mix(in srgb, var(--task-field-color, var(--muted)) 72%, var(--ink)); }
 .home-count { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-inline-start: 4px; font-size: var(--type-meta); color: var(--muted); }
@@ -114,8 +120,16 @@
   .home-task { display: grid; grid-template-columns: 16px auto minmax(0, 1fr) 16px 56px; gap: 2px 8px; }
   .home-task > .home-task-type { grid-area: 1 / 1; }
   .home-task > .home-task-title { grid-area: 1 / 2 / auto / -1; }
-  .home-task > .home-task-key { grid-area: 2 / 2; min-width: 0; }
+  .home-task > .home-task-key { grid-area: 2 / 2; }
   .home-task > .home-task-status { grid-area: 2 / 3; }
   .home-task > .home-task-priority { grid-area: 2 / 4; }
   .home-task > .home-task-due { grid-area: 2 / 5; }
+}
+/* In the narrowest panels the status has a line of its own too. */
+@container home-panel (max-width: 260px) {
+  .home-task { grid-template-columns: 16px minmax(0, 1fr) auto; }
+  .home-task > .home-task-key { min-width: 0; }
+  .home-task > .home-task-priority { grid-area: 2 / 3; justify-self: end; }
+  .home-task > .home-task-status { grid-area: 3 / 2; }
+  .home-task > .home-task-due { grid-area: 3 / 3; }
 }

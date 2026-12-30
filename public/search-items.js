@@ -16,10 +16,12 @@ export function placed(order, shown) {
   return base.map((key) => (moving.has(key) ? shown[i++] : key));
 }
 
-// The searched words in a name, each at the start of a word, as the search finds them.
-export function markWords(esc, text, words) {
+// The searched words in a name, each at the start of a word, as the search finds them: it splits what
+// was typed at each sign. A longer word goes before a shorter one that starts it.
+export function markWords(esc, text, typed) {
+  const words = typed.flatMap((word) => word.match(/[\p{L}\p{N}]+/gu) || []).sort((a, b) => b.length - a.length);
   if (!words.length) return esc(text);
-  const any = words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  const any = words.join("|");
   return text.split(new RegExp(`(?<![\\p{L}\\p{N}])(${any})`, "giu")).map((part, i) => i % 2 ? `<mark>${esc(part)}</mark>` : esc(part)).join("");
 }
 

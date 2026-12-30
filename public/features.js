@@ -915,8 +915,9 @@ export function installFeatures(ctx) {
   const where = (r) => [state.organisations.find((o) => o.id === r.organisation)?.title, r.project_title].filter(Boolean).map(esc).join(" / ");
   const resultTitle = (r) => r.kind === "view" ? viewLabel(r.id) : r.title;
   function resultHTML(r, words) {
+    const schema = state.projects.find((p) => p.id === r.project)?.schema || {};
     const [kind, glyph] = searchKinds[r.kind] || ["View", r.id];
-    return `<button class="search-result" data-feature="search-open" data-kind="${r.kind}" data-id="${esc(r.id)}" data-project="${esc(r.project)}" data-key="${esc(r.key || "")}" data-title="${esc(resultTitle(r))}">${icon(glyph)}<strong>${r.key ? `<small>${esc(r.key)}</small> ` : ""}${markWords(esc, resultTitle(r), words)}</strong><span>${kind} · ${where(r)}${r.status ? ` · ${esc(statusLabel(state.projects.find((p) => p.id === r.project)?.schema || {}, r.status))}` : ""}${r.archived ? " · Archived" : ""}</span>${r.excerpt ? `<span class="search-excerpt">${excerptHTML(r.excerpt)}</span>` : ""}</button>`;
+    return `<button class="search-result" data-feature="search-open" data-kind="${r.kind}" data-id="${esc(r.id)}" data-project="${esc(r.project)}" data-key="${esc(r.key || "")}" data-title="${esc(resultTitle(r))}">${icon(glyph)}<strong>${r.key ? `<small>${esc(r.key)}</small> ` : ""}${markWords(esc, resultTitle(r), words)}</strong><span>${kind} · ${where(r)}${r.status && fieldOn(schema, "status") ? ` · ${esc(statusLabel(schema, r.status))}` : ""}${r.archived ? " · Archived" : ""}</span>${r.excerpt ? `<span class="search-excerpt">${excerptHTML(r.excerpt)}</span>` : ""}</button>`;
   }
   async function searchResults(query) {
     if (!$("#command-results")) return; // closed while the search waited

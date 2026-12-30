@@ -43,4 +43,9 @@ onDevices(["desktop", "ipad", "phone"], () => test("Search marks the found word 
   // Letters that mean something in a pattern are only letters.
   await field.fill("power (");
   await expect(found("Agree the").locator("strong mark")).toHaveText(["power"]);
+  // The search splits what you type at each sign, and so does the mark; the longest word wins.
+  await field.fill("stage-crew");
+  await expect(found("Backstage").locator("strong mark")).toHaveText(["stage", "crew"]);
+  await field.fill("sta stage,");
+  await expect(found("Agree the").locator("strong mark")).toHaveText(["stage"]);
 }));

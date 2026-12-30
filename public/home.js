@@ -128,7 +128,7 @@ export function installHome(ctx) {
     try {
       const [html, count = ""] = [await bodyLater(p)].flat();
       body.innerHTML = html;
-      el.querySelector(".home-count").textContent = count;
+      Object.assign(el.querySelector(".home-count"), { textContent: count, title: count });
     } catch (error) {
       body.innerHTML = `<p class="field-hint">${esc(error.message)}</p>`;
     }
@@ -195,7 +195,9 @@ export function installHome(ctx) {
     const snap = await snapshot(project.id), schema = config(snap);
     if (p.type === "tasks") {
       const list = matching(snap, s), shown = list.slice(0, s.limit || 20);
-      return [shown.length ? `<div class="home-list" style="--key-length:${Math.max(...shown.map((t) => (t.key || "").length))}">${shown.map((t) => `<button type="button" class="home-item home-task" title="${esc(t.title)}" data-feature="search-open" data-kind="card" data-id="${esc(t.id)}" data-project="${esc(project.id)}">${fieldOn(schema, "type") ? typeMark(schema, t.type) : ""}<span class="home-task-key">${esc(t.key || "")}</span><span class="home-task-title">${esc(t.title)}</span>${fieldOn(schema, "status") ? `<span class="home-task-status" ${taskColorAttributes({ config: schema }, "status", t.status)} title="${esc(statusLabel(schema, t.status))}">${esc(statusLabel(schema, t.status))}</span>` : ""}${fieldOn(schema, "priority") ? `<span class="home-task-priority" role="img" aria-label="Priority: ${esc(priorityLabel(t.priority || "none"))}" title="${esc(priorityLabel(t.priority || "none"))} priority" ${taskColorAttributes({ config: schema }, "priority", t.priority)}>${icon(`priority-${t.priority || "none"}`)}</span>` : ""}${fieldOn(schema, "due") ? `<span class="home-task-due">${esc(formatShortDay(t.due))}</span>` : ""}</button>`).join("")}</div>` : '<p class="field-hint">No cards match.</p>', `${list.length} ${list.length === 1 ? "card" : "cards"} · ${project.title}`];
+      // The ID and the status have one width in all rows, that of the longest.
+      const longest = (text) => Math.max(...shown.map((t) => text(t).length));
+      return [shown.length ? `<div class="home-list" style="--key-length:${longest((t) => t.key || "")};--status-length:${longest((t) => statusLabel(schema, t.status))}">${shown.map((t) => `<button type="button" class="home-item home-task" title="${esc(t.title)}" data-feature="search-open" data-kind="card" data-id="${esc(t.id)}" data-project="${esc(project.id)}">${fieldOn(schema, "type") ? typeMark(schema, t.type) : ""}<span class="home-task-key">${esc(t.key || "")}</span><span class="home-task-title">${esc(t.title)}</span>${fieldOn(schema, "status") ? `<span class="home-task-status" ${taskColorAttributes({ config: schema }, "status", t.status)} title="${esc(statusLabel(schema, t.status))}">${esc(statusLabel(schema, t.status))}</span>` : ""}${fieldOn(schema, "priority") ? `<span class="home-task-priority" role="img" aria-label="Priority: ${esc(priorityLabel(t.priority || "none"))}" title="${esc(priorityLabel(t.priority || "none"))} priority" ${taskColorAttributes({ config: schema }, "priority", t.priority)}>${icon(`priority-${t.priority || "none"}`)}</span>` : ""}${fieldOn(schema, "due") ? `<span class="home-task-due">${esc(formatShortDay(t.due))}</span>` : ""}</button>`).join("")}</div>` : '<p class="field-hint">No cards match.</p>', `${list.length} ${list.length === 1 ? "card" : "cards"} · ${project.title}`];
     }
     if (p.type === "stat") {
       const count = matching(snap, s).length, over = s.threshold != null && s.threshold > 0 && count >= s.threshold;
