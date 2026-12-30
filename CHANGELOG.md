@@ -7,6 +7,16 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ### Fixed
 - **F0.24-4** Four colours now follow the chosen theme. Before, they were fixed colours of the Pencils theme in every theme. In light themes: a button under the pointer, and today's cell in the month. In dark themes: the place where a card lands while you drag it in the month or in the week's all-day row. In cards and on boards: an unresolved link has the colour of the text around it, so it is readable on a sticky note too.
 
+## 0.24.3 — 2026-12-29
+
+### Changed
+- **F0.24-3** For the people and agents who change Pencils: one function installs what cancels a drag from a handle (`public/drag-cancel.js`): a cancelled pointer, lost capture, Escape and a window that loses focus. The drags of a card row, a group and a Table column use it. A test lists every other module that captures a pointer, with the reason for its own code. Nothing changes on the screen.
+
+## 0.24.2 — 2026-12-29
+
+### Changed
+- **F0.24-2** For the people and agents who change Pencils: one function draws the root of a card tile (`public/card-tile.js`), with the done fade and the card's ID. Kanban's card and Calendar's four tiles use it. A test finds a tile that writes its root or the done class by hand, and lists the modules that build a field box. Nothing changes on the screen.
+
 ## 0.24.1 — 2026-12-29
 
 ### Added

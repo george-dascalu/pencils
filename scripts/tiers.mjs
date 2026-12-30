@@ -461,6 +461,8 @@ export const TIERS = [
     "test/has-rules.test.js", // no :has() rule restyles the whole page on each change
     "test/keep-scroll.test.js", // a rebuild keeps its scrollers through one helper
     "test/card-root.test.js", // every card root carries the one attribute that the card menu reads
+    "test/drag-cancel.test.js", // a drag from a handle cancels on a lost pointer, Escape and a window that loses focus
+    "test/card-tile.test.js", // a card tile's root carries the done class and the card's ID through one function
     "test/redraw-hold.test.js", // one list of what a background redraw waits for (typed text stays)
     "test/agent-rules.test.js", // AGENTS.md stays short and names every area rule file
     "test/themes.test.js", // theme colour tokens readable
