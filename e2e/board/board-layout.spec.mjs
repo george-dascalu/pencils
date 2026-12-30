@@ -97,9 +97,10 @@ onDevices(["ipad", "phone"], () => {
     const overflow = await page.evaluate(() => ({ x: document.documentElement.scrollWidth - innerWidth, y: document.documentElement.scrollHeight - innerHeight }));
     expect(overflow.x <= 1 && overflow.y <= 1, JSON.stringify(overflow)).toBe(true);
     // Since 0.19.26 phones reach settings from the drawer's settings row; since 0.19.31 one
-    // Settings button (top bar or drawer) opens the Settings page on the project's General.
+    // Settings button (top bar or drawer) opens the Settings page on the project's General,
+    // and on a phone on the list of the sections (F0.24-18).
     await openSettingsPage(page);
-    await page.locator("#project-form").waitFor();
+    await page.locator(device === "phone" ? "[data-settings-list]" : "#project-form").waitFor();
     await selectProjectView(page, "board");
     // Since 0.19.2 the header New control is a menu offering a card or a document.
     await newCard(page);
