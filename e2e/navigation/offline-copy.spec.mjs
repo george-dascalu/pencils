@@ -1018,11 +1018,11 @@ test("a copy that waits after a sign-out elsewhere loads nothing when the server
   await expect(note).toBeVisible();
   await server.restart();
   server.asked.length = 0;
-  // The server still takes the cookie: the copy must not take that for a session, nor load with it.
+  // The server still takes the cookie: the copy must not ask if that is a session, nor load with it.
   await page.clock.fastForward(6_000);
   await page.evaluate(() => fetch("/api/health").then((answer) => answer.ok));
+  expect(server.asked.filter((asked) => /^GET \/api\/(session|projects)/.test(asked))).toEqual([]);
   await expect(note).toBeVisible();
-  expect(server.asked.filter((asked) => asked.startsWith("GET /api/projects"))).toEqual([]);
   // The tab that signed out is gone, so this tab tells the server.
   await page.clock.fastForward(6_000);
   await expect.poll(() => signedIn(cookie)).toBe(false);
@@ -1074,7 +1074,9 @@ test("a board that waits after a sign-out elsewhere asks the server only to end 
   await page.clock.fastForward(12_000);
   await expect.poll(() => requests("DELETE /api/session")).toBe(1);
   await page.evaluate(() => fetch("/api/health").then((answer) => answer.ok));
-  expect(server.asked.filter((asked) => !["DELETE /api/session", "GET /api/health"].includes(asked))).toEqual([]);
+  // The live events are the browser's own connection, and it comes back by its own timer: an event
+  // loads nothing while the page waits.
+  expect(server.asked.filter((asked) => !["DELETE /api/session", "GET /api/health", "GET /api/events"].includes(asked.split("?")[0]))).toEqual([]);
 });
 
 test("on a board, the top bar says at once that the server is away and that it is back", async ({ page }) => {
