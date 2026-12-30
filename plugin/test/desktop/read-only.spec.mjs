@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Store } from "../../../server/store.js";
-import { active, inTab, noFaults, note, openPlace, page, panel, phone, rows, useObsidian, vault } from "./obsidian.mjs";
+import { active, fingers, inTab, noFaults, note, openPlace, page, panel, phone, rows, useObsidian, vault } from "./obsidian.mjs";
 
 useObsidian(async (vault) => { // a card with dates and a person, so the Calendar, the Timeline and Capacity have one to move
   const store = new Store(path.join(vault, "Pencils")), project = (await store.list()).projects[0], task = (await store.snapshot(project.id)).tasks.find(({ title }) => title === "Sketch the project dashboard"), day = new Date().toISOString().slice(0, 10);
@@ -15,43 +15,85 @@ const files = async () => Object.fromEntries(await Promise.all((await fs.readdir
 const watchMessages = () => page.evaluate(() => { window.said = new Set(); new MutationObserver(() => document.querySelectorAll(".notice").forEach((one) => window.said.add(one))) .observe(document.body, { childList: true, subtree: true }); });
 const said = () => page.evaluate(() => [...window.said].map((one) => one.textContent));
 
-for (const device of ["a desktop", "a phone"]) test(`on ${device} no view shows a control that only edits, and none of the controls that show changes a file`, async () => {
-  test.setTimeout(120000);
+const only = '.task-reorder-handle, [data-action="task-new"], [data-action="board-add"], [data-feature="draw-tool"], [data-feature="image-add"], [data-action="board-undo"], .timeline-date-action, .timeline-link, .calendar-resize, [data-week-board-add], [data-backlog-arrange], [data-action="settings"], [data-action="organisation-settings"], #grid-bulk, [data-phone-category="add"], .bookmark-button, .presence-button';
+// What an edit opens before it asks the store: the form of a card or an event, and the choice of dates on the Timeline.
+const edits = "#task-form, .task-dates-popover, [data-calendar-create], .timeline-picking, .calendar-hours-selection, .kanban-touch-lift";
+const views = ["Overview", "List", "Tree", "Table", "Kanban", "Calendar", "Timeline", "Capacity", "Project canvas"];
+const forms = views.flatMap((name) => (name === "Calendar" ? ["month", "week", "board", "agenda"].map((form) => [name, form]) : [[name]]));
+for (const device of ["a desktop", "a phone"]) for (const [name, form] of forms) test(`on ${device} no control of ${[name, form].filter(Boolean).join(" ")} starts an edit`, async () => {
+  test.setTimeout(60000);
   if (device === "a phone") await phone();
+  const ready = () => inTab().locator('[data-action="task-open"]:visible, .phone-task-open:visible, [data-node]:visible, .calendar-head:visible, .planning-head:visible, .capacity-task:visible, .timeline-row:visible, .dashboard-metric:visible').first().waitFor({ timeout: 8000 });
+  await openPlace(name);
+  expect((await panel().locator(".tree-item-inner").allTextContents()).slice(1), "each place has its test").toEqual(views);
+  await ready();
+  if (form) {
+    await inTab().locator("body").evaluate((_, form) => localStorage.setItem("pencils:calendar-mode", JSON.stringify(form)), form);
+    await page.evaluate(() => window.app.workspace.activeLeaf.view.draw());
+    await expect(inTab().locator({ month: '[data-feature="date-task"]', week: "[data-hour]", board: ".week-board-cell", agenda: ".calendar-agenda" }[form]).first()).toBeVisible({ timeout: 8000 });
+  }
+  const before = await files(), wrong = [], changes = [], seen = [];
+  await watchMessages();
+  await expect(page.locator(`${active} .view-action[aria-label="New card"]`)).toHaveCount(0);
+  await page.evaluate(() => window.app.workspace.activeLeaf.view.send({ tools: true }));
+  // One of each kind, with two real presses. A press can show new kinds.
+  while (seen.length < 100) {
+    await expect(inTab().locator(only).filter({ visible: true }), "no control that only edits").toHaveCount(0);
+    const kind = await inTab().locator("body").evaluate((_, seen) => {
+      document.querySelectorAll("[data-probe]").forEach((one) => one.removeAttribute("data-probe"));
+      for (const one of document.querySelectorAll('button, input, select, summary, [role="button"], [data-node], [data-schedule-target], [data-hour], td, .timeline-bar')) {
+        if (one.disabled || !one.checkVisibility({ checkVisibilityCSS: true }) || !one.getBoundingClientRect().width) continue;
+        const { dataset } = one, kind = [one.tagName, one.id, [...one.classList].slice(0, 2), Object.keys(dataset).slice(0, 3), dataset.action, dataset.pro, dataset.feature, dataset.rowField, dataset.taskField].join();
+        if (!seen.includes(kind)) { one.dataset.probe = ""; return kind; }
+      }
+      return null;
+    }, seen);
+    if (!kind) break;
+    seen.push(kind);
+    for (let press = 1; press <= 2; press++) {
+      await inTab().locator("[data-probe]").first().click({ timeout: 700, force: true }).catch(() => {}); // the first press can take it away
+      if (!(await page.locator(`${active} iframe[data-page]`).count())) { await openPlace(name); await ready(); break; } // a card opened as its note
+      if (await inTab().locator(edits).count()) wrong.push(kind);
+    }
+    await page.keyboard.press("Escape");
+    const refused = (await said()).filter((text) => /read-only/.test(text)).length;
+    if (refused > changes.length) changes.push(kind);
+  }
+  console.log("controls pressed", name, form || "", seen.length, seen.filter((kind) => /^(INPUT|SELECT)/.test(kind)).join(" "));
+  expect(wrong, "a control opens an edit").toEqual([]);
+  await page.waitForTimeout(300); // for the answer to the last press
+  expect([changes, (await said()).filter((text) => /read-only/.test(text))], "no control that shows starts a change (this or the one before)").toEqual([[], []]);
+  expect(await files()).toEqual(before);
+  noFaults();
+});
+
+test("a key of Pencils starts no edit in a view, and a finger lifts no card", async () => {
+  const before = await files();
   await openPlace("List");
   await rows().first().waitFor({ timeout: 8000 });
   await watchMessages();
-  const before = await files(), names = (await panel().locator(".tree-item-inner").allTextContents()).slice(1), pressed = {};
-  expect(names).toContain("Project canvas");
-  for (const name of names) {
-    await openPlace(name);
-    await expect(page.locator(`${active} .view-action[aria-label="New card"]`)).toHaveCount(0);
-    await inTab().locator('[data-action="task-open"]:visible, .phone-task-open:visible, [data-node]:visible, .agenda-row:visible, .week-board-card:visible, .calendar-task:visible, .capacity-task:visible, .timeline-row:visible').first().waitFor({ timeout: 8000 });
-    await page.evaluate(() => window.app.workspace.activeLeaf.view.send({ tools: true }));
-    const only = inTab().locator('.task-reorder-handle, [data-action="task-new"], [data-action="board-add"], [data-feature="draw-tool"], [data-feature="image-add"], [data-action="board-undo"], .timeline-date-action, .calendar-resize, [data-action="settings"], [data-action="organisation-settings"], #grid-bulk, [data-phone-category="add"], .bookmark-button, .presence-button').filter({ visible: true });
-    await expect(only, `${name} has no control that only edits`).toHaveCount(0);
-    // One of each kind, with a real press.
-    const kinds = await inTab().locator("body").evaluate(() => {
-      const seen = new Set();
-      for (const one of document.querySelectorAll('button, input, select, summary, [role="button"], [data-node], [data-schedule-target], td, .timeline-bar')) {
-        if (one.disabled || !one.checkVisibility({ checkVisibilityCSS: true }) || !one.getBoundingClientRect().width) continue;
-        const kind = [one.tagName, one.id, [...one.classList].slice(0, 2), [...one.attributes].filter(({ name }) => name.startsWith("data-")).map(({ name }) => name).slice(0, 3), one.dataset.action, one.dataset.pro, one.dataset.feature, one.dataset.rowField, one.dataset.taskField].join();
-        if (!seen.has(kind)) { seen.add(kind); one.dataset.probe = seen.size; }
-      }
-      return seen.size;
-    });
-    pressed[name] = kinds;
-    for (let n = 1; n <= kinds; n++) {
-      const one = inTab().locator(`[data-probe="${n}"]`).first();
-      if (await one.isVisible().catch(() => false)) await one.click({ timeout: 1500, force: true }).catch(() => {}); // a press before can take it away
-      await page.keyboard.press("Escape");
-      if (!(await page.locator(`${active} iframe[data-page]`).count())) await openPlace(name); // a card opened as its note
-    }
-  }
-  console.log("controls pressed", JSON.stringify(pressed));
-  expect((await said()).filter((text) => /read-only/.test(text)), "no control that shows starts a change").toEqual([]);
+  await inTab().locator("#view-content").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("n");
+  await expect(inTab().locator("#task-form")).toHaveCount(0);
+  await openPlace("Timeline");
+  await inTab().locator("[data-schedule-target]").first().focus();
+  for (const key of ["Space", "Enter", "Space", "Enter"]) await page.keyboard.press(key);
+  await inTab().locator("[data-timeline-task]").first().focus();
+  for (const key of ["Alt+ArrowRight", "Enter"]) await page.keyboard.press(key);
+  await expect(inTab().locator(edits)).toHaveCount(0);
+  expect(await said()).toEqual([]);
+  await phone();
+  await watchMessages(); // the app loaded again
+  await openPlace("Kanban");
+  const card = inTab().locator(".kanban-card").first(), touch = await fingers();
+  await card.waitFor({ timeout: 8000 });
+  const { x, y } = await card.boundingBox();
+  await touch([[x + 30, y + 12]], [[x + 60, y + 140]], async () => { // a hold lifts the card after 350 ms
+    await page.waitForTimeout(500);
+    await expect(inTab().locator(".kanban-touch-lift")).toHaveCount(0);
+  });
+  expect(await said()).toEqual([]);
   expect(await files()).toEqual(before);
-  noFaults();
 });
 
 test("a press on a field opens the card, and a card does not move", async () => {

@@ -1,17 +1,9 @@
 // The phone and the iPad, in the emulation of Obsidian. A real device is the owner's check (task D2).
 import { test, expect } from "@playwright/test";
-import { active, inTab, noFaults, openPlace, page, phone, rows, shot, useObsidian } from "./obsidian.mjs";
+import { active, fingers, inTab, noFaults, openPlace, page, phone, rows, shot, useObsidian } from "./obsidian.mjs";
 
 useObsidian();
 const box = async (one) => { const { x, y, width, height } = await one.boundingBox(); return { x, y, width, height, bottom: y + height }; };
-async function fingers() {
-  const session = await page.context().newCDPSession(page), send = (type, points) => session.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
-  return async (from, to) => { // each finger goes from its first place to its last in 8 steps
-    await send("touchStart", from);
-    for (let n = 1; n <= 8; n++) await send("touchMove", from.map(([x, y], i) => [x + (to[i][0] - x) * n / 8, y + (to[i][1] - y) * n / 8]));
-    await send("touchEnd", []);
-  };
-}
 
 test("on a phone a board has the full screen, one finger moves the view and two fingers zoom it", async () => {
   await phone();

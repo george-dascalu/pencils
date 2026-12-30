@@ -64,6 +64,17 @@ export async function phone(kind = "is-phone", width = 390, height = 844) {
   await again(kind);
 }
 
+// Real touches of the frame. held: what to do before the fingers move.
+export async function fingers() {
+  const session = await page.context().newCDPSession(page), send = (type, points) => session.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+  return async (from, to, held) => { // each finger goes from its first place to its last in 8 steps
+    await send("touchStart", from);
+    await held?.();
+    for (let n = 1; n <= 8; n++) await send("touchMove", from.map(([x, y], i) => [x + (to[i][0] - x) * n / 8, y + (to[i][1] - y) * n / 8]));
+    await send("touchEnd", []);
+  };
+}
+
 // "Obsidian navigates" (the owner's choice, 30 December 2026): the projects are a panel in Obsidian's sidebar, each
 // view and board is its own tab without the bars of Pencils, and a card opens as its note.
 export const active = ".workspace-leaf.mod-active", panel = () => page.locator('.workspace-leaf-content[data-type="pencils-projects"]');
