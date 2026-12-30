@@ -79,7 +79,9 @@ const result = await build({
   loader: { ".html": "text", ".txt": "text" },
   logLevel: "warning",
 });
-await fs.copyFile(here + "manifest.json", here + "dist/manifest.json");
+// The plugin has the version of the app whose code is in it (the owner's choice, 30 December 2026).
+const json = async (file) => JSON.parse(await fs.readFile(file, "utf8")), { id, name, ...rest } = await json(here + "manifest.json"), { version } = await json("package.json");
+await fs.writeFile(here + "dist/manifest.json", JSON.stringify({ id, name, version, ...rest }, null, 2) + "\n");
 sizes["main.js"] = (await fs.stat(here + "dist/main.js")).size;
 for (const [name, bytes] of Object.entries(sizes)) console.log(`${String(bytes).padStart(9)} bytes  ${name}`);
 

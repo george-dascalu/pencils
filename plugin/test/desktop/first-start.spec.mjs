@@ -11,6 +11,11 @@ const opened = () => page.evaluate(() => Boolean(window.app.plugins.plugins.penc
 test.describe("a new device", () => {
   useObsidian(null, { press: false });
 
+  test("the plugin has the number of the app whose code is in it", async () => {
+    const { version } = JSON.parse(await fs.readFile(new URL("../../../package.json", import.meta.url), "utf8"));
+    expect(await page.evaluate(() => window.app.plugins.manifests.pencils.version)).toBe(version);
+  });
+
   test("the plugin reads no note before the person starts it, and asks only once", async () => {
     await page.evaluate(() => window.app.workspace.leftSplit.collapse());
     await command(page, "find-card");
