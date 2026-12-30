@@ -2,14 +2,16 @@
 import { ItemView, Notice, Platform } from "obsidian";
 import { dispatch } from "./dispatch.js";
 import { pageDocument, SANDBOX } from "./page.js";
+import { placeAt } from "./places.js";
 import { TAB, iconOf, samePlace } from "./views.js";
 
 const FILTERED = ["list", "tree", "table", "kanban"]; // page.js hides their search and filters until the button shows them
+const NO_CARD = ["board", "settings", "new"]; // a board has its own tools for a card
 
-// The settings of the page stay on this device. Obsidian decides the appearance, and the unsent work and the drafts
-// of an old tab do not come back.
+// The settings of the page stay on this device, and so does work that has no save yet: the next tab saves it, or shows it
+// in its form. Obsidian decides the appearance.
 // shortcut: two open tabs do not see each other's change until one opens again, use a broadcast if that disturbs people
-const STORED = "pencils-page", KEPT = /^pencils:(?!appearance|signed-out|pending:|draft:|inline:)/;
+const STORED = "pencils-page", UNSAVED = "pencils-unsaved", KEPT = /^pencils:(?!appearance|signed-out)/, WORK = /^pencils:(pending|draft|inline):/, LIMIT = 1_000_000;
 
 // The tokens of Pencils, and the variables of Obsidian that give their values.
 const LOOK = {
@@ -36,6 +38,7 @@ export const TAB_STYLE = `
 export class TabView extends ItemView {
   navigation = true;
   place = {}; // project, projectTitle, view, board, title
+  leases = new Set(); // the unsaved work that this page holds
   scroller = { scrollTop: 0 }; // stands for the scroller in the frame, for Obsidian's full screen
   constructor(leaf, pencils) { super(leaf); this.pencils = pencils; }
   getViewType() { return TAB; }
@@ -45,8 +48,8 @@ export class TabView extends ItemView {
   async setState({ project, projectTitle, view, board, title }, result) {
     if (project && JSON.stringify([project, view, board]) !== JSON.stringify([this.place.project, this.place.view, this.place.board])) {
       this.place = { project, projectTitle, view, board, title };
-      this.draw();
-      this.pencils.check();
+      if (this.arrived) this.dress(); // the page is there already
+      else { this.draw(); this.pencils.check(); }
       result.history = true;
     }
     await super.setState({}, result);
@@ -58,6 +61,8 @@ export class TabView extends ItemView {
   }
   async onOpen() {
     this.tools = this.addAction("list-filter", "Search and filter", () => this.send({ tools: true }));
+    this.add = this.addAction("plus", "New card", () => this.newCard());
+    this.all = this.addAction("list", "All settings", () => this.send({ press: "settings" }));
     this.registerEvent(this.app.workspace.on("css-change", () => this.send({ look: look() })));
   }
   name() {
@@ -65,14 +70,24 @@ export class TabView extends ItemView {
     this.titleEl?.setText(this.getDisplayText());
     this.leaf.updateHeader();
   }
+  // What the header has for this place.
+  dress() {
+    this.tools.toggle(FILTERED.includes(this.place.view));
+    this.add.toggle(!NO_CARD.includes(this.place.view));
+    this.all.toggle(this.place.view === "settings" && this.frame?.clientWidth <= 780); // a narrow page shows one section, without the list
+    this.name();
+  }
+  newCard() { this.send({ press: "task-new" }); }
   clear() {
+    for (const lease of this.leases) this.keep([lease, null]); // this page is gone, so the next one can save its work
     this.watch?.disconnect();
     this.frame = this.port = this.next = null;
     this.contentEl.empty();
   }
   // After a change of the files: a new name shows, and the page does not put another board in the place of one that is gone.
   follow(projects, version) {
-    const now = projects.flatMap(({ places }) => places).find((one) => samePlace(one, this.place));
+    if (this.place.view === "new") return void (this.frame || this.draw());
+    const now = placeAt(projects, this.place);
     if (!now) {
       this.clear();
       return void this.contentEl.createDiv({ cls: "pane-empty", text: `"${this.getDisplayText()}" is not here.` });
@@ -85,9 +100,8 @@ export class TabView extends ItemView {
   draw() {
     this.early = [];
     this.clear();
-    this.name();
+    this.dress();
     if (!this.pencils.started()) return this.pencils.askStart(this.contentEl);
-    this.tools.toggle(FILTERED.includes(this.place.view));
     const frame = this.frame = this.contentEl.createEl("iframe", { attr: { sandbox: SANDBOX, "data-page": "pencils" } });
     frame.addEventListener("load", () => {
       const { port1, port2 } = new MessageChannel();
@@ -98,35 +112,39 @@ export class TabView extends ItemView {
       this.sendInsets();
       for (const message of this.early.splice(0)) port1.postMessage(message);
     });
-    const { project, view, board } = this.place;
-    frame.srcdoc = pageDocument({ hash: `#project/${project}/${view}${board ? `/${board}` : ""}`, tab: { look: look(), saved: this.saved() } });
-    this.watch = new ResizeObserver(() => this.sendInsets());
+    const { project, view, board } = this.place, form = view === "new";
+    frame.srcdoc = pageDocument({ hash: form ? "#home" : `#project/${project}/${view}${board ? `/${board}` : ""}`, tab: { look: look(), saved: this.saved(), kind: form && "new" } });
+    if (form) this.send({ press: "project-new" });
+    this.watch = new ResizeObserver(() => { this.sendInsets(); this.dress(); });
     this.watch.observe(frame);
   }
   async onClose() { this.clear(); }
-  saved() { return this.app.loadLocalStorage(STORED) || {}; }
+  saved() { return { ...this.app.loadLocalStorage(STORED), ...this.app.loadLocalStorage(UNSAVED) }; }
   keep([key, value]) {
     if (!KEPT.test(key)) return;
-    const saved = this.saved();
-    if (typeof value === "string" && value.length < 100_000) saved[key] = value; else delete saved[key];
-    this.app.saveLocalStorage(STORED, saved);
+    const work = WORK.test(key), name = work ? UNSAVED : STORED, saved = this.app.loadLocalStorage(name) || {};
+    if (key.endsWith(":lease") && value) { // "this page holds the work", written each 4 seconds
+      if (!Object.hasOwn(saved, key.slice(0, -6))) return;
+      this.leases.add(key);
+    }
+    if (typeof value === "string" && value.length < LIMIT && !(work && ["[]", "null"].includes(value))) saved[key] = value;
+    else { delete saved[key]; delete saved[`${key}:lease`]; }
+    this.app.saveLocalStorage(name, saved);
   }
   send(message) { if (this.port) this.port.postMessage(message); else this.early?.push(message); }
   // The page went to another place by itself, for example from a number on Overview to its cards. The tab follows it.
   async went(hash) {
-    const [, project, view, board] = hash.split("/"), to = { project, view, board };
+    const [, project, view, board] = hash.split("/"), to = { project, view, board: view === "settings" ? undefined : board };
     this.next = hash;
-    if (samePlace(to, this.place)) return;
-    const place = (await this.pencils.projects()).flatMap(({ places }) => places).find((one) => samePlace(one, to));
+    if (!project || samePlace(to, this.place)) return; // a new project has no address yet
+    const place = placeAt(await this.pencils.projects(), to);
     if (this.next !== hash) return; // the page or the tab went on
-    if (!place) return this.draw(); // a page that Obsidian does not have, as the settings
-    this.place = place;
-    this.tools.toggle(FILTERED.includes(view));
-    this.name();
+    if (!place) return this.draw(); // a page that Obsidian does not have
+    this.arrived = true; // Obsidian keeps the place before, so that Back returns to it
+    try { await this.leaf.setViewState({ type: TAB, state: place }); } finally { this.arrived = false; }
     this.app.workspace.trigger("layout-change"); // the panel marks it
-    this.app.workspace.requestSaveLayout();
   }
-  async receive({ id, card, document, project = this.place.project, went, scroll, key, focus, copy, keep, person, ...request }, port) {
+  async receive({ id, card, document, project = this.place.project, went, scroll, key, focus, copy, keep, closed, ...request }, port) {
     const { workspace, keymap, mobileNavbar } = this.app; // the last two are not in the published API
     if (card) return this.pencils.openCard(project, card, this.leaf);
     if (document) return this.pencils.openDocument({ project, document });
@@ -134,6 +152,7 @@ export class TabView extends ItemView {
     if (focus) return workspace.setActiveLeaf(this.leaf);
     if (copy !== undefined) return navigator.clipboard.writeText(copy).catch(() => new Notice("Obsidian could not copy this."));
     if (keep) return this.keep(keep);
+    if (closed) return void (this.made || this.leaf.detach());
     if (key) { // as Obsidian's own web viewer does, but only while a person types in this frame
       if ((key.ctrlKey || key.metaKey) && this.frame?.ownerDocument.activeElement === this.frame) keymap.onKeyEvent(new KeyboardEvent("keydown", key));
       return;
@@ -142,15 +161,10 @@ export class TabView extends ItemView {
       this.scroller.scrollTop = scroll;
       return mobileNavbar?.onScroll(this.scroller, scroll); // follows the setting "auto full screen"; Obsidian 1.12 needs the second value
     }
-    const answer = await this.pencils.store().then((store) => dispatch(store, request), ({ message }) => ({ status: 503, type: "application/json", body: JSON.stringify({ error: message }) }));
+    const answer = await this.pencils.store().then((store) => dispatch(store, request, this.pencils.home.name), ({ message }) => ({ status: 503, type: "application/json", body: JSON.stringify({ error: message }) }));
+    if (this.place.view === "new" && request.method === "POST" && answer.status === 201) this.made = true; // the page goes to the new project
     port.postMessage({ id, ...answer });
     this.pencils.save();
-    // The page shows a change before the answer. A new page shows the file again.
-    if (answer.status !== 403 || !person || port !== this.port) return;
-    new Notice(JSON.parse(answer.body).error);
-    const at = this.scroller.scrollTop;
-    this.draw();
-    if (at) this.send({ scroll: at });
   }
   // On a phone the tab has the full screen, and Obsidian's bars are above it. They do not change the insets when they go,
   // so that nothing moves during a scroll.

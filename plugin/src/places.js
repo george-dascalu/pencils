@@ -1,5 +1,5 @@
 // The projects, each with its organisation and the places that the panel shows.
-import { VIEWS, nameOf } from "./views.js";
+import { VIEWS, nameOf, samePlace } from "./views.js";
 import { viewOn } from "../../public/card-fields.js";
 
 const byTitle = (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true });
@@ -9,6 +9,13 @@ function trail(folders, id) {
   const found = [];
   for (let one; (one = folders.find((folder) => folder.id === id)) && !found.includes(one); id = one.parent) found.unshift(one);
   return found.map(({ id, title }) => ({ id, title }));
+}
+
+// A place that the panel shows, or the settings of a project, which its menu opens.
+export function placeAt(projects, { project, view, board, document }) {
+  const one = projects.find(({ id }) => id === project);
+  if (one && view === "settings") return { project, projectTitle: one.title, view, title: "Settings" };
+  return one?.places.find((place) => samePlace(place, { project, view, board, document }));
 }
 
 export async function places(store, vault) {
@@ -25,7 +32,7 @@ export async function places(store, vault) {
       ...boards.map((board) => ({ view: "board", board: board.id, title: board.title })),
       ...documents.map((document) => ({ view: "documents", document: document.id, title: document.title, folder: trail(folders, document.folder) })),
     ];
-    return { id, title, organisation: { id: organisation, title: organisations.find((one) => one.id === organisation).title }, places: list.map((one) => ({ project: id, projectTitle: title, ...one })) };
+    return { id, title, folders: viewOn(schema, "documents") ? folders.map((one) => trail(folders, one.id)) : [], organisation: { id: organisation, title: organisations.find((one) => one.id === organisation).title }, places: list.map((one) => ({ project: id, projectTitle: title, ...one })) };
   }));
   for (const kept of [store.cache, store.summaries]) for (const file of kept.keys()) if (!vault.getAbstractFileByPath(file.slice(1))) kept.delete(file); // the index forgets a deleted file
   return all;

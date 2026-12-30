@@ -4,7 +4,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { active, app, inTab, noFaults, openPlace, page, panel, rows, start, tabTitle, useObsidian, vault } from "./obsidian.mjs";
 
-useObsidian();
+// Another device is the home device: this one reads only what it shows.
+useObsidian((vault) => fs.writeFile(path.join(vault, ".obsidian", "plugins", "pencils", "data.json"), JSON.stringify({ folder: "Pencils", home: { id: "other", name: "Desk" } })));
 const only = async (kind) => { const folder = path.join(vault, "Pencils", "Projects"), [project] = await fs.readdir(folder); return path.join(folder, project, kind); };
 
 test("the second start reads no card and no board again, also when a tab read them long after the start", async () => {

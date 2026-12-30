@@ -4,7 +4,6 @@ import APPEARANCE from "../dist/page/appearance.txt";
 import STYLES from "../dist/page/styles.txt";
 import BODY from "../dist/page/body.txt";
 import { frameHost } from "./frame-host.js";
-import { READ_ONLY_STYLE, readOnly } from "./read-only.js";
 
 // The HTML parser must not see a tag inside a script. The escape is valid in strings and in regular expressions.
 const inert = (script) => script.replace(/<(?=!--|\/?script)/gi, "\\x3c");
@@ -27,6 +26,11 @@ html[data-tab] .task-editor-page { box-sizing: border-box; padding: var(--inset-
 html[data-tab] .task-row:hover { background: var(--selected); }
 /* A button in Obsidian's header shows the search and the filters. A filter that is on keeps them there. */
 html[data-tab]:not([data-tools]) .main:is([data-layout-view="list"], [data-layout-view="tree"], [data-layout-view="table"], [data-layout-view="kanban"]) > #view-toolbar:not(:has(.filter-active, .filter-count, #search:not(:placeholder-shown))) { display: none; }
+/* Settings: Obsidian has the look, the keys, the files and their versions. Nothing here makes cards by itself or writes a log. */
+html[data-tab] .setting-row:has([data-feature="project-history"]),
+html[data-tab] :is([data-settings-section="personal"], [data-settings-section="bars"], [data-settings-section="hotkeys"], [data-settings-section="account"], [data-settings-section="automation"], [data-settings-section="sources"], [data-settings-section="audit"], [data-settings-section="backups"], [data-settings-section="diagnostics"]) { display: none !important; }
+/* A new project has only its form in the tab. */
+html[data-tab="new"] #app { visibility: hidden; }
 /* The List runs under Obsidian's header, because the header goes when the List scrolls. */
 html[data-tab]:not([data-tools]) .main.project-main[data-layout-view="list"] { padding-top: 0; }
 html[data-tab]:not([data-tools]) .main.project-main[data-layout-view="list"] > #view-content { padding-top: var(--inset-top, 0px); }
@@ -41,8 +45,8 @@ export function pageDocument({ hash = "", off = [], phone = false, tab = null } 
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${policy(nonce)}">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script nonce="${nonce}">${inert(`(${frameHost})(${JSON.stringify({ hash, off, phone, tab })});${tab ? `(${readOnly})();` : ""}`)}</script>
+<script nonce="${nonce}">${inert(`(${frameHost})(${JSON.stringify({ hash, off, phone, tab })});`)}</script>
 <script nonce="${nonce}">${inert(APPEARANCE)}</script>
-<style>${STYLES}${tab ? TAB_STYLE + READ_ONLY_STYLE : ""}</style></head><body>${BODY}
+<style>${STYLES}${tab ? TAB_STYLE : ""}</style></head><body>${BODY}
 <script nonce="${nonce}">${inert(APP)}</script></body></html>`;
 }

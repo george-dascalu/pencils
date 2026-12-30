@@ -1,7 +1,13 @@
 // The projects in Obsidian's sidebar, each with its places.
-import { ItemView, setIcon } from "obsidian";
+import { ItemView, Menu, setIcon } from "obsidian";
 import { TabView } from "./tab.js";
 import { PANEL, iconOf, samePlace } from "./views.js";
+
+// The button of a project's menu shows on the row under the pointer, and always on a touch screen.
+export const PANEL_STYLE = `
+.pencils-more { margin-inline-start: auto; padding: 0 var(--size-4-1); }
+body:not(.is-mobile) .nav-folder-title:not(:hover, :focus-within) > .pencils-more { opacity: 0; }
+`;
 
 export class ProjectsView extends ItemView {
   toggled = new Set(); // the folders that the person opened or closed
@@ -22,6 +28,12 @@ export class ProjectsView extends ItemView {
     const { scrollTop } = this.contentEl;
     this.contentEl.empty();
     this.items = [];
+    const buttons = this.contentEl.createDiv("nav-header").createDiv("nav-buttons-container");
+    for (const [icon, name, run] of [["folder-plus", "New project", () => this.pencils.newProject()], ["search", "Find a card", () => this.pencils.findCard()]]) {
+      const button = buttons.createEl("button", { cls: "clickable-icon nav-action-button", attr: { "aria-label": name } });
+      setIcon(button, icon);
+      button.addEventListener("click", run);
+    }
     if (!projects.length) return void this.contentEl.createDiv({ cls: "pane-empty", text: "This folder has no Pencils projects." });
     const root = this.contentEl.createDiv("nav-files-container").createDiv();
     const organisations = new Map(projects.map(({ organisation }) => [organisation.id, organisation]));
@@ -33,28 +45,40 @@ export class ProjectsView extends ItemView {
     this.contentEl.scrollTop = scrollTop;
     this.mark();
   }
-  project(parent, { id, title, places }) {
-    const list = this.folder(parent, id, title), documents = { folders: new Map(), places: [] };
-    for (const place of places) {
-      if (!place.document) { this.row(list, place); continue; }
-      let at = documents;
-      for (const { id, title } of place.folder) {
-        if (!at.folders.has(id)) at.folders.set(id, { id, title, folders: new Map(), places: [] });
-        at = at.folders.get(id);
-      }
-      at.places.push(place);
-    }
+  project(parent, { id, title, folders, places }) {
+    const list = this.folder(parent, id, title, false, () => this.menu(id, places)), documents = { folders: new Map(), places: [] };
+    const at = (trail) => trail.reduce((one, { id, title }) => {
+      if (!one.folders.has(id)) one.folders.set(id, { id, title, folders: new Map(), places: [] });
+      return one.folders.get(id);
+    }, documents);
+    folders.forEach(at); // an empty folder shows too
+    for (const place of places) if (place.document) at(place.folder).places.push(place); else this.row(list, place);
     const fill = (into, { folders, places }) => { // folders first, as in the list of files of Obsidian
       for (const one of [...folders.values()].sort((a, b) => a.title.localeCompare(b.title))) fill(this.folder(into, `${id}/${one.id}`, one.title, true), one);
       for (const place of places) this.row(into, place);
     };
     fill(list, documents);
   }
+  menu(id, places) {
+    const menu = new Menu(), add = (title, icon, run) => menu.addItem((item) => item.setTitle(title).setIcon(icon).onClick(run));
+    if (places.some(({ view }) => view === "overview")) add("New card", "plus", () => this.pencils.newCard(id)); // a personal space has documents only
+    add("New document", "file-plus", () => this.pencils.newDocument(id));
+    if (places.some(({ view }) => view === "overview")) add("New board", "layout-dashboard", () => this.pencils.newBoard(id));
+    menu.addSeparator();
+    add("Settings of the project", "settings", () => this.pencils.openSettings(id));
+    return menu;
+  }
   // A folder that opens and closes. Gives the place for its content.
-  folder(parent, key, title, startsClosed = false) {
+  folder(parent, key, title, startsClosed = false, menu = null) {
     const item = parent.createDiv("tree-item nav-folder"), head = item.createDiv("tree-item-self nav-folder-title is-clickable mod-collapsible");
     setIcon(head.createDiv("tree-item-icon collapse-icon"), "right-triangle");
     head.createDiv({ cls: "tree-item-inner nav-folder-title-content", text: title });
+    if (menu) {
+      const more = head.createEl("button", { cls: "clickable-icon pencils-more", attr: { "aria-label": `Menu of ${title}` } });
+      setIcon(more, "more-horizontal");
+      more.addEventListener("click", (event) => { event.stopPropagation(); menu().showAtMouseEvent(event); });
+      head.addEventListener("contextmenu", (event) => { event.preventDefault(); menu().showAtMouseEvent(event); });
+    }
     const list = item.createDiv("tree-item-children nav-folder-children");
     const show = () => {
       const closed = this.toggled.has(key) !== startsClosed;

@@ -10,7 +10,8 @@ test("on a phone a board has the full screen, one finger moves the view and two 
   await openPlace("Project canvas");
   const sticky = inTab().locator('[data-node="n-note"]'), nodes = inTab().locator(".canvas [data-node]"), places = () => nodes.evaluateAll((all) => all.map((one) => one.style.cssText));
   await expect(nodes).toHaveCount(4, { timeout: 8000 });
-  await expect(inTab().locator('[data-tool="hand"]')).toHaveClass(/active/);
+  await inTab().getByRole("button", { name: "Navigate" }).click();
+  await inTab().locator('[data-tool="hand"]').click();
   const frame = await box(page.locator(`${active} iframe[data-page]`));
   expect([frame.y, frame.bottom]).toEqual([0, 844]);
   await shot(page, "phone-board");

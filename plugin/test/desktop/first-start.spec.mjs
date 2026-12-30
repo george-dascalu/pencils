@@ -51,7 +51,7 @@ test.describe("the folder", () => {
   test("a change of the folder shows the projects of the new one without a restart", async () => {
     const data = () => fs.readFile(path.join(vault, ".obsidian", "plugins", "pencils", "data.json"), "utf8").then((text) => JSON.parse(text).folder).catch(() => null); // Obsidian can be in the middle of its write
     let other;
-    const settings = () => other.locator(".modal.mod-settings"), field = () => settings().locator('input[type="text"]');
+    const settings = () => other.locator(".modal.mod-settings"), field = () => settings().locator('input[type="text"]').first();
     const choose = async (folder) => {
       await page.evaluate(() => { window.app.setting.open(); window.app.setting.openTabById("pencils"); });
       other = await settingsWindow();

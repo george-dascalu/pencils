@@ -1,14 +1,16 @@
 // "Obsidian navigates": the projects are a panel in Obsidian's sidebar, each view and board is its own tab, and a
 // card opens as its note. Pencils draws only what is in a tab, with the colours and the font of Obsidian.
-import { Keymap, Notice, Platform, debounce } from "obsidian";
+import { Keymap, MarkdownView, Notice, Platform, debounce } from "obsidian";
+import { homeDevice } from "./home.js";
 import { makeStore } from "./host.js";
 import { indexFile } from "./index-file.js";
 import { TAB_STYLE, TabView } from "./tab.js";
-import { ProjectsView } from "./panel.js";
+import { PANEL_STYLE, ProjectsView } from "./panel.js";
 import { CARD_STYLE, cardView } from "./card-view.js";
 import { findCard } from "./find-card.js";
 import { PANEL, TAB, samePlace } from "./views.js";
-import { places } from "./places.js";
+import { placeAt, places } from "./places.js";
+import { dispatch } from "./dispatch.js";
 import { Settings, DEFAULTS } from "./settings.js";
 
 const STARTED = "pencils-ready"; // in the storage of the device, not in data.json: Sync takes that file to a new phone
@@ -42,6 +44,10 @@ export function native(plugin) {
         plugin.last = null;
         index = file;
         store.openedAt = at;
+        store.flush = flush;
+        store.events.on("change", () => { if (!taking) tell(); });
+        if (!plugin.settings.home && Platform.isDesktopApp) setTimeout(() => home.claim().catch(console.error)); // after this answer, which claim() needs
+        else setTimeout(() => home.open(store).catch(console.error));
       }
       return store;
     })().catch((error) => { ready = null; throw error; })),
@@ -76,6 +82,30 @@ export function native(plugin) {
       const recent = workspace.getMostRecentLeaf(), leaf = !mod && recent?.view.getViewType() === "empty" ? recent : workspace.getLeaf(mod || "tab");
       await leaf.setViewState({ type: TAB, state: place, active: true });
     },
+    // A request as a tab makes it. The person sees why the store refuses one.
+    async ask(method, url, body) {
+      const answer = await dispatch(await this.store(), { method, url: `/api/projects${url}`, body: JSON.stringify(body) }, home.name), data = JSON.parse(answer.body);
+      if (answer.status < 300) return data;
+      new Notice(data.error);
+      return null;
+    },
+    async place(project, view, board) { return placeAt(await this.projects(), { project, view, board }); },
+    async openSettings(project) { await this.openPlace(await this.place(project, "settings")); },
+    newProject() { return this.openPlace({ project: "new", projectTitle: "Pencils", view: "new", title: "New project" }); },
+    async newCard(project) { // in the first view of the project that shows cards
+      const { places } = (await this.projects()).find(({ id }) => id === project), place = places.find(({ view }) => !["overview", "board", "documents"].includes(view)) || places[0];
+      await this.openPlace(place);
+      workspace.getActiveViewOfType(TabView)?.newCard();
+    },
+    async newDocument(project) {
+      const made = await this.ask("POST", `/${project}/documents`, { title: "Untitled", body: "" });
+      if (made) await this.openDocument({ project, document: made.id });
+    },
+    async newBoard(project) {
+      const made = await this.ask("POST", `/${project}/boards`, { title: "Untitled board" });
+      if (made) await this.openPlace(await this.place(project, "board", made.id));
+    },
+    findCard: () => findCard(app, pencils),
     // A phone has one place, so the card takes the tab and Back returns. Elsewhere the cards share one tab beside the list.
     async openCard(project, id, from, here = false) {
       const file = vault.getAbstractFileByPath((await this.store()).file(project, "tasks", id).slice(1));
@@ -85,28 +115,37 @@ export function native(plugin) {
       await leaf.openFile(file, { active: true });
     },
   };
+  const home = pencils.home = homeDevice(plugin, pencils);
+  // Obsidian saves a typed text after two seconds. A save of Pencils asks for it at once, or one of the two is lost.
+  const flush = async () => {
+    for (const { view } of workspace.getLeavesOfType("markdown")) if (view instanceof MarkdownView && view.file?.path.startsWith(`${pencils.folder}/`)) await view.save();
+  };
   cardView(plugin, pencils);
   plugin.addSettingTab(new Settings(plugin, pencils));
   plugin.onExternalSettingsChange = async () => { // data.json from Sync
     const folder = pencils.folder;
     plugin.settings = { ...DEFAULTS, ...(await plugin.loadData()) };
     if (folder !== pencils.folder) pencils.changeFolder();
+    else if (plugin.store) await home.open(plugin.store); // another device can be the home device now
   };
   const save = pencils.save = debounce(() => { if (on) index?.save(); }, 5000, true); // after each answer of the store
   plugin.saveIndex = () => index?.save();
   plugin.register(() => { on = false; last++; }); // the folder of the plugin can be gone then. A lost index costs only time
 
   // A change from Obsidian's editor, from Sync or from a tab: the store reads the files again, and each tab asks for them.
+  let taking = false; // the store tells of a change that this function gives it
   const files = new Set(), watched = (path) => ["Projects", "Organisations"].some((name) => path?.startsWith(`${pencils.folder}/${name}/`)); // as the watcher of the server
   const refresh = async () => {
     if (!on || !pencils.started()) return void files.clear(); // the start reads all
     const turn = ++last, store = await pencils.store();
-    for (const file of files) store.changed(`/${file}`);
+    const all = [...files];
     files.clear();
+    for (const file of all) if (!(await store.ownWrite(`/${file}`))) { taking = true; store.changed(`/${file}`); taking = false; home.tend(); }
     const projects = await pencils.projects();
     if (turn !== last) return; // a later change has its own turn
     each(TAB, (view) => view.follow(projects, store.version));
     each(PANEL, (view) => view.draw(projects));
+    pencils.dress(); // Obsidian tells an open card of the change before the store knows it
   };
   const tell = debounce(refresh, 100);
   pencils.refresh = refresh;
@@ -118,7 +157,7 @@ export function native(plugin) {
     if (!workspace.getLeavesOfType(PANEL).length) workspace.getLeftLeaf(false)?.setViewState({ type: PANEL });
   });
 
-  const style = document.head.createEl("style", { text: TAB_STYLE + CARD_STYLE });
+  const style = document.head.createEl("style", { text: TAB_STYLE + CARD_STYLE + PANEL_STYLE });
   plugin.register(() => style.remove());
   plugin.registerView(TAB, (leaf) => new TabView(leaf, pencils));
   plugin.registerView(PANEL, (leaf) => new ProjectsView(leaf, pencils));
@@ -128,6 +167,6 @@ export function native(plugin) {
     await workspace.revealLeaf(leaf);
   };
   plugin.addCommand({ id: "projects", name: "Show the projects", callback: reveal });
-  plugin.addCommand({ id: "find-card", name: "Find a card", callback: () => (pencils.started() ? findCard(app, pencils) : reveal()) }); // the panel has the button "Start"
+  plugin.addCommand({ id: "find-card", name: "Find a card", callback: () => (pencils.started() ? pencils.findCard() : reveal()) }); // the panel has the button "Start"
   plugin.addRibbonIcon("pencil", "Pencils projects", reveal);
 }

@@ -6,7 +6,7 @@ export function frameHost({ hash, off, phone, tab }) {
   const waiting = new Map(), early = [];
   const send = (message) => (port ? port.postMessage(message) : early.push(message));
   addEventListener("message", (event) => {
-    if (!event.data?.pencilsPort || port) return;
+    if (!event.data?.pencilsPort || port || event.source !== parent) return; // a page in this frame, such as a video on a board, can send a message too
     port = event.ports[0];
     port.onmessage = ({ data }) => {
       if (data.measure) return measure();
@@ -78,7 +78,7 @@ export function frameHost({ hash, off, phone, tab }) {
       const id = ++count;
       waiting.set(id, ({ status, type, body }) => resolve(new Response([204, 304].includes(status) ? null : body, { status, headers: { "Content-Type": type } })));
       options.signal?.addEventListener("abort", () => { waiting.delete(id); reject(options.signal.reason); });
-      send({ id, method: options.method || "GET", url, body: options.body, person: navigator.userActivation.hasBeenActive }); // person: not a change that the page makes by itself
+      send({ id, method: options.method || "GET", url, body: options.body });
     });
   };
   // (b) A tab gets its live events from the host. Recorded answers have none.
@@ -115,7 +115,11 @@ export function frameHost({ hash, off, phone, tab }) {
   if (!tab) return;
   // (e) A tab: Obsidian has the navigation, the colours and the bars.
   const root = document.documentElement;
-  root.dataset.tab = "";
+  root.dataset.tab = tab.kind || "";
+  if (tab.kind === "new") { // the person closed the form
+    let open = false;
+    new MutationObserver(() => { const now = Boolean(document.querySelector("dialog")); if (open && !now) send({ closed: true }); open = now; }).observe(root, { childList: true, subtree: true });
+  }
   const dress = ({ theme, vars }) => {
     for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
     localStorage.setItem("pencils:appearance", JSON.stringify({ theme }));
@@ -124,7 +128,14 @@ export function frameHost({ hash, off, phone, tab }) {
   dress(tab.look);
   // A closed frame may not write the clipboard, so the host does it.
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text) => send({ copy: String(text) }) } });
-  function fromHost({ look, saved, insets, changed, tools, scroll }) {
+  function fromHost({ look, saved, insets, changed, tools, scroll, press }) {
+    if (press) { // a button of Obsidian that does the work of one in the page, also of one that is not on the screen
+      const until = performance.now() + 5000, go = () => {
+        const button = document.querySelector(`[data-action="${press}"]`);
+        if (button) button.click(); else if (performance.now() < until) requestAnimationFrame(go);
+      };
+      go();
+    }
     if (look) dress(look);
     if (saved) Object.assign(localStorage, saved);
     if (insets) for (const side of ["top", "bottom"]) root.style.setProperty(`--inset-${side}`, insets[side]);

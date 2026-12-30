@@ -39,7 +39,7 @@ test("a start with an index reads only the notes that changed", async () => {
   const third = await start(memory);
   assert.equal(third.snapshot.tasks.find(({ id }) => id === "t-00000007").title, "Card seven");
   console.log({ bare: [bare.calls, bare.ms], tree: [first.calls, first.ms], index: [second.calls, second.ms], oneChange: [third.calls, third.ms], indexBytes: memory.files.get(INDEX).stat.size });
-  assert.deepEqual([second.calls, third.calls], [2, 3]); // the index, the file that is not a board, and then the changed card
+  assert.deepEqual([second.calls, third.calls], [3, 4]); // the index, the folder of the journal, the file that is not a board, and then the changed card
 });
 
 test("the text of a deleted note does not stay in the index", async () => {

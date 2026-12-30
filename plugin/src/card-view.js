@@ -54,6 +54,7 @@ export function cardView(plugin, pencils) {
       }
     }
   };
+  pencils.dress = dress;
   let off = false;
   const undress = (leaf) => {
     const { view } = leaf;

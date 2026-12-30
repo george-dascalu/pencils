@@ -47,23 +47,26 @@ test("the settings of a view stay: a new tab, a moved tab and a restart", async 
   noFaults();
 });
 
-test("only short strings of the page are saved, not the appearance, and no unsent work", async () => {
+test("the page keeps its settings and its unsaved work, and not the appearance or a very long text", async () => {
   await openList();
-  await rows().first().locator('select[data-row-field="status"]').evaluate((one) => { one.value = "done"; one.dispatchEvent(new Event("change", { bubbles: true })); });
-  await expect(page.locator(".notice", { hasText: "This copy is read-only." })).toBeVisible(); // the page loads again
-  await rows().first().waitFor({ timeout: 8000 });
   await storage(() => {
     localStorage.setItem("pencils:draft:x", "a draft");
-    localStorage.setItem("pencils:inline:x", "a text on a board");
-    localStorage.setItem("pencils:long", "x".repeat(100000));
-    localStorage.setItem("pencils:short", "x".repeat(99999));
+    localStorage.setItem("pencils:pending:shared:one", "a save");
+    localStorage.setItem("pencils:pending:shared:one:lease", "1");
+    localStorage.setItem("pencils:pending:shared:two:lease", "1"); // a lease without work
+    localStorage.setItem("pencils:draft:empty", "null");
+    localStorage.setItem("pencils:list", "[]");
+    localStorage.setItem("pencils:long", "x".repeat(1_000_000));
     localStorage.setItem("pencils:gone", "1");
     localStorage.removeItem("pencils:gone");
+    localStorage.setItem("pencils:last", "1");
   });
-  await expect.poll(async () => (await saved())["pencils:short"]?.length).toBe(99999);
-  expect(Object.keys(await saved()).filter((key) => /appearance|pending|draft|inline|long|gone/.test(key))).toEqual([]);
-  await storage(() => localStorage.clear());
-  await expect.poll(saved).toEqual({});
+  await expect.poll(async () => (await saved())["pencils:last"]).toBe("1");
+  const unsaved = () => page.evaluate(() => window.app.loadLocalStorage("pencils-unsaved") || {});
+  expect(await unsaved()).toEqual({ "pencils:draft:x": "a draft", "pencils:pending:shared:one": "a save", "pencils:pending:shared:one:lease": "1" });
+  expect(Object.keys(await saved()).filter((key) => /appearance|pending|draft|list$|long|gone/.test(key))).toEqual(["pencils:list"]);
+  await closeTab(); // the work is free for the next tab
+  expect(Object.keys(await unsaved())).toEqual(["pencils:draft:x", "pencils:pending:shared:one"]);
 });
 
 test("a saved text cannot leave the script that gives it to the frame", async () => {

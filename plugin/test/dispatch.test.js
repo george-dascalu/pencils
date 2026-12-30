@@ -18,7 +18,7 @@ test("each GET of a tab has the answer of the server", async (t) => {
   t.after(async () => { await new Promise((done) => server.close(done)); await fs.rm(root, { recursive: true, force: true }); });
   const address = `http://127.0.0.1:${server.address().port}`, own = ({ version, ...rest }) => rest; // each store has its own count
   for (const url of [
-    "/api/projects", "/api/organisations", "/api/organisations/o-default", "/api/overview", `/api/projects/${id}`,
+    "/api/projects", "/api/organisations", "/api/organisations/o-default", "/api/overview", `/api/projects/${id}`, `/api/projects/${id}/trash`, `/api/projects/${id}/delta?since=1`, "/api/project-key?key=NEW", "/api/project-key?key=1",
     `/api/projects/${id}?boards=summary`, `/api/projects/${id}?boards=summary&board=${board.id}`,
     `/api/projects/${id}/tasks/${card.id}`, `/api/projects/${id}/boards/${board.id}`, `/api/projects/${id}/boards/${board.id}/operations`,
     ...(document ? [`/api/projects/${id}/documents/${document.id}`] : []), `/api/projects/${id}/tasks/t-none`, `/api/history?file=${encodeURIComponent(card.file)}`, "/api/nothing",
@@ -34,5 +34,50 @@ test("each GET of a tab has the answer of the server", async (t) => {
   }
   const url = `/api/projects/${id}/attachments/${(picture.file ?? picture.path ?? picture.name).split("/").at(-1)}`;
   assert.deepEqual(Buffer.from((await dispatch(store, { url })).body), Buffer.from(await (await fetch(address + url)).arrayBuffer()));
-  assert.equal((await dispatch(store, { method: "PATCH", url: `/api/projects/${id}/tasks/${card.id}`, body: JSON.stringify({ title: "No", revision: card.revision }) })).status, 403);
+});
+
+test("each write of a tab has the answer of the server, and leaves the same notes", async (t) => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-dispatch-")), roots = ["there", "here"].map((name) => path.join(base, name)), first = new Store(roots[0]), { id } = await first.createProject({ title: "Garden" });
+  const cards = [await first.createTask(id, { title: "Dig" }), await first.createTask(id, { title: "Plant" })], [one, two] = cards.map((card) => card.id);
+  await fs.cp(roots[0], roots[1], { recursive: true });
+  const server = createServer(new Store(roots[0])), store = new Store(roots[1], { adapter: true });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  t.after(async () => { await new Promise((done) => server.close(done)); await fs.rm(base, { recursive: true, force: true }); });
+  const address = `http://127.0.0.1:${server.address().port}`, at = `/api/projects/${id}`, sides = [
+    async (method, url, body) => { const answer = await fetch(address + url, { method, body, headers: { "Content-Type": "application/json" } }); return { status: answer.status, body: await answer.text() }; },
+    (method, url, body) => dispatch(store, { method, url, body }),
+  ];
+  // The two sides make their own IDs, times and revisions.
+  const plain = (text) => text.replace(/\b(?!t-none)([a-z])-[0-9a-f]{8}(-[0-9a-f-]+)?(?![\w-])/g, (all) => (cards.some((card) => card.id === all) || all === id ? all : "ID")).replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "TIME").replace(/\b[0-9a-f]{64}\b/g, "HASH").replace(/"version":\d+/g, "");
+  const made = [{}, {}]; // the last answer of each side
+  const both = async (method, url, body, name = `${method} ${url}`) => {
+    const [there, here] = await Promise.all(sides.map(async (ask, side) => {
+      const value = (part) => (typeof part === "function" ? part(made[side]) : part), answer = await ask(method, at + value(url), body === undefined ? undefined : JSON.stringify(value(body)));
+      if (answer.status < 300) made[side] = JSON.parse(answer.body);
+      return answer;
+    }));
+    assert.deepEqual([here.status, plain(here.body)], [there.status, plain(there.body)], String(name));
+    return there.status;
+  };
+  assert.equal(await both("PATCH", `/tasks/${one}`, { priority: "high", tags: ["bed"], due: "2026-12-30", revision: cards[0].revision }), 200);
+  assert.equal(await both("PATCH", `/tasks/${one}`, { priority: "low", revision: cards[0].revision }, "an old revision"), 409);
+  assert.equal(await both("PATCH", `/tasks/${one}`, (last) => ({ comments: [{ id: "c-1", author: "Ada", created: "2026-12-30T10:00:00.000Z", text: "Hello" }], revision: last.revision })), 200);
+  assert.equal(await both("PATCH", `/tasks/${one}`, (last) => ({ status: "done", recurrence: { unit: "week", interval: 1 }, revision: last.revision })), 200);
+  for (const wrong of [{ title: "" }, { title: 5 }, { title: "x".repeat(301) }, { body: "x".repeat(200_001) }, { body: null }, { folder: 5 }, { priority: "now" }, { priority: 4 }, { revision: 1 }, { status: "never" }, { due: "soon" }, { parent: two, dependencies: ["t-none"] }, { title: "😀".repeat(300) }])
+    await both("PATCH", `/tasks/${two}`, { revision: cards[1].revision, ...wrong }, JSON.stringify(wrong).slice(0, 60));
+  for (const wrong of [[], "text", 5]) assert.equal(await both("POST", "/tasks", wrong), 400);
+  assert.equal(await both("POST", "/tasks", { title: "Huge", more: "x".repeat(2_000_000) }), 413);
+  assert.equal(await both("POST", "/tasks", { title: "Water", subtasks: [{ title: "Fill the can" }], parent: two }), 201);
+  assert.equal(await both("DELETE", (last) => `/tasks/${last.id}`, (last) => ({ revision: last.revision }), "a card with a subtask"), 400);
+  assert.equal(await both("POST", "/tasks", { title: "Weed", type: "task" }), 201);
+  assert.equal(await both("DELETE", (last) => `/tasks/${last.id}`, (last) => ({ revision: last.revision })), 200);
+  assert.equal(await both("POST", "/documents", { title: "Plan", body: "# Spring" }), 201);
+  assert.equal(await both("PATCH", (last) => `/documents/${last.id}`, (last) => ({ body: "# Summer", revision: last.revision })), 200);
+  assert.equal(await both("POST", "/boards", { title: "Beds" }), 201);
+  assert.equal(await both("POST", "/attachments", { name: "note.txt", data: "SGVsbG8=" }), 201);
+  assert.equal(await both("POST", "/attachments", { name: "run.exe", data: "SGVsbG8=" }), 400);
+  assert.equal(await both("PATCH", "", (last) => ({ title: "Other", revision: "0" })), 409);
+  assert.equal(await both("DELETE", "/nothing/x", {}), 404);
+  const notes = async (root) => (await Promise.all((await fs.readdir(root, { recursive: true })).filter((name) => /^(Projects|Organisations)\/.*\.(md|canvas)$/.test(name)).map(async (name) => plain(`${name}\n${await fs.readFile(path.join(root, name), "utf8")}`)))).sort();
+  assert.deepEqual(await notes(roots[1]), await notes(roots[0]));
 });

@@ -22,6 +22,12 @@ export class Settings extends PluginSettingTab {
       this.field = text.setValue(this.pencils.folder).inputEl;
       this.field.addEventListener("change", () => this.apply()); // not at each key: a change opens a new store
     });
+    const { home } = this.pencils, chosen = this.plugin.settings.home;
+    new Setting(this.containerEl).setName("Name of this device").setDesc("Your comments show it.")
+      .addText((text) => text.setValue(home.name).onChange((value) => { home.name = value; }));
+    new Setting(this.containerEl).setName("Home device")
+      .setDesc(`One device gives the cards their numbers and repairs them: ${home.here ? "this one" : chosen ? chosen.name : "none yet"}. Choose a desktop that you use each day.`)
+      .addButton((button) => button.setButtonText("Use this device").setDisabled(home.here || !this.pencils.started()).onClick(async () => { await home.claim(); this.display(); }));
     if (this.plugin.last) this.containerEl.createEl("p", { cls: "setting-item-description", text: lastStart(this.plugin.last) });
   }
   async apply() {

@@ -10,7 +10,7 @@ useObsidian(async (vault) => {
   await store.mutate(async () => {
     const other = await store.createOrganisation({ title: "Another team" });
     const theirs = await store.createProject({ organisation: other.id, title: "Their project" }), card = await store.createTask(theirs.id, { title: "Their card" });
-    await store.updateProject(project.id, { revision: project.revision, document_folders: [{ id: "f-plans", title: "Plans", parent: null }] });
+    await store.updateProject(project.id, { revision: project.revision, document_folders: [{ id: "f-plans", title: "Plans", parent: null }, { id: "f-later", title: "Later", parent: "f-plans" }] });
     made = { project, theirs, card, document: await store.createDocument(project.id, { title: "The plan", folder: "f-plans", body: "Beans in spring.\n" }) };
     const { boards: [board] } = await store.snapshot(project.id);
     await store.updateBoard(project.id, board.id, { revision: board.revision, nodes: [...board.nodes, { id: "txt1", type: "text", x: 140, y: 420, w: 200, h: 60, text: "See [[The plan]]." }] });
@@ -60,6 +60,7 @@ test("a link in a tab opens the note of its document, or of a card in another pr
 
 test("a document opens as its note, and the panel follows the files", async () => {
   await openPlace("Plans"); // a folder starts closed
+  await expect(panel().locator(".nav-folder-title", { hasText: "Later" }), "an empty folder shows too").toBeVisible();
   await panel().getByText("The plan", { exact: true }).click();
   await expect(page.locator(`${active} .cm-content`)).toContainText("Beans in spring.");
   await expect(panel().locator(".is-active")).toHaveText("The plan");
