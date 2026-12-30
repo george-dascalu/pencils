@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.24.8 — 2026-12-30
 
 ### Added
 - **F0.24-8** Pencils opens without the server. When you open or reload Pencils and the server does not answer, the page shows the last data that this browser got: a line at the top says **Offline copy from** and the time. The copy is read-only. Edits to a card, a document or a board stay in the browser and go to the server when it answers again; then the page shows the server's data and the line goes away.
