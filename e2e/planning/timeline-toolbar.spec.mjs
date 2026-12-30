@@ -173,9 +173,9 @@ test("a Week board card's field box has even sides and a shallower bottom", asyn
   const card = page.locator(".week-board-card").first();
   await card.waitFor();
   const gaps = await card.evaluate((el) => {
-    // The box you see is drawn at list-chip height, centred in the taller targets (controls.css).
+    // The fields you see have the list chip's height, centred in the taller targets (controls.css).
     const fields = el.querySelector(".week-board-fields"), c = el.getBoundingClientRect(), b = fields.getBoundingClientRect(), s = getComputedStyle(el);
-    const inset = parseFloat(getComputedStyle(fields, "::after").bottom);
+    const inset = b.bottom - fields.querySelector(".field-chip").getBoundingClientRect().bottom;
     return { left: b.left - c.left - parseFloat(s.borderLeftWidth), right: c.right - parseFloat(s.borderRightWidth) - b.right, bottom: c.bottom - parseFloat(s.borderBottomWidth) - (b.bottom - inset) };
   });
   expect(Math.abs(gaps.left - 8), JSON.stringify(gaps)).toBeLessThan(1);

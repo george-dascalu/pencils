@@ -42,12 +42,12 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
     expect((await saved()).due).toBe('2026-11-02');
     for (const theme of ['light', 'dark']) {
       await page.evaluate(theme => window.PencilsAppearance.write({ theme }), theme);
-      const accent = await toggle.evaluate(el => {
-        const probe = document.createElement('span'); probe.style.color = 'var(--green)'; el.append(probe);
-        const color = getComputedStyle(probe).color; probe.remove(); return color;
+      const chosen = await toggle.evaluate(el => {
+        const probe = document.createElement('span'); probe.style.cssText = 'color: var(--green); background: var(--selected)'; el.append(probe);
+        const { color, backgroundColor } = getComputedStyle(probe); probe.remove(); return { color, backgroundColor };
       });
-      await expect(toggle).toHaveCSS('border-top-color', accent);
-      await expect(toggle).toHaveCSS('background-color', accent);
+      await expect(toggle).toHaveCSS('color', chosen.color);
+      await expect(toggle).toHaveCSS('background-color', chosen.backgroundColor);
     }
     await toggle.focus(); await page.keyboard.press('Space');
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');

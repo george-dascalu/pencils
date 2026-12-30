@@ -5,6 +5,19 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Changed
+- **F0.24-11** The card editor has the layout of the preview in the interface review.
+  - The type, the ID and the star are at the top left, on the line of the actions. The title has a line of its own below them, in bold, so a long title has more room.
+  - **Assignee**, **Status**, **Priority** and **Dates** each show their name above a plain value. The priority shows its word next to its icon. **Repeat** is on the line of the dates where there is room.
+  - The tools and the text of the description are one box. A link to a card, a document or a board stays in its sentence. Before, it was on a line of its own.
+  - In a list, the row of the card that is open has the pale accent fill.
+  - On phones, the title moves away when you scroll down. The actions and the ID stay at the top.
+- **F0.24-10** Lists are flat, and the fields of a card are plain text and marks. This is the first step to the layout of the preview in the interface review.
+  - The rows of List and Tree have no box. A thin line separates them. Each group of a List has a line below its name, in the colour of its status.
+  - The assignee, the status, the priority and the date have no box, no border and no dividers, in each view. The status has a dot in its colour. The priority is its icon in its colour. The rest is neutral text.
+  - In List and Tree rows, the assignee, the status and the date start at the same place in each row. On Kanban cards, the name of the status is no longer cut. On phones, a short date stays on one line.
+  - On a wide desktop window, **Filters**, **Sort** and **IDs** show their names. These buttons have no border.
+  - An open tab (also the tab of an open document), a chosen board tool and the **IDs** button share one look: a pale fill with accent text. Only **New** and the main button of a dialog have the full accent colour.
+  - The accent colour is a little stronger in Monokai Pro and Paper in light, and in Minimal in dark, so the name of an open tab is easy to read.
 - **F0.24-9** Each part of the app has the colours of the chosen theme. Before, many parts kept a fixed colour of the Pencils theme in light mode: the top bar, the rows of a list, the counts, the card IDs, tables, Kanban columns, search results, the board's paper and tools, and the sidebar's text.
   - Monokai Pro has new page and panel colours, in light and dark. The page has the editor's own background. Bars, cards and panels are one step darker.
   - In dark mode, the top bar, dialogs and the sign-in page have the colour of a panel, as in light mode.

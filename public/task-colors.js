@@ -46,10 +46,6 @@ export function taskColorAttributes(state, field, value) {
     : "";
 }
 
-// Assignee, status and priority share one box whose border takes the priority's colour.
-export const fieldBoxStyle = (state, priority) =>
-  `style="--field-box-color:${taskFieldColor(state, "priority", priority)}"`;
-
 export function taskColorDot(state, field, value) {
   return `<span class="task-color-dot" ${taskColorAttributes(state, field, value)} aria-hidden="true"></span>`;
 }

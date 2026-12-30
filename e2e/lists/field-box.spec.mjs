@@ -1,7 +1,6 @@
-// Owner request, 29 October 2026 (note-taking item 15): assignee, status and priority sit in one
-// box whose border takes the priority's colour wherever they appear together, and each project
-// sets its priority colours in Settings → Workflow. Owner request, 30 October 2026: the box holds
-// the date too, after the priority, everywhere.
+// Assignee, status, priority and the date sit in one group wherever they appear together (owner
+// requests, 29 and 30 October 2026), and each project sets its priority colours in Settings → Workflow.
+// Since F0.24-10 (owner request, 30 December 2026) the group has no box: the priority's icon has its colour.
 import { settingsSaved } from "../helpers/menu-controls.mjs";
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 
@@ -15,51 +14,51 @@ const app = useApp(async (store) => {
 });
 const url = (view) => `${app.base}/#project/${app.project.id}/${view}`;
 const HIGH = "#d87935", LOW = "#508fb6", URGENT = "#cf5555";
-// A box's border is the priority colour mixed with the line colour, as for every task field.
+// A priority icon is its colour mixed with the text's, which keeps it clear on every theme.
 const mixed = (page, color) => page.evaluate((color) => {
   const el = document.createElement("span");
-  el.style.borderTop = `1px solid color-mix(in srgb, ${color} 70%, var(--line))`;
+  el.style.color = `color-mix(in srgb, ${color} 72%, var(--ink))`;
   document.body.append(el);
-  const value = getComputedStyle(el).borderTopColor;
+  const value = getComputedStyle(el).color;
   el.remove();
   return value;
 }, color);
-// The box holds each field once, the fields draw no border of their own, and the box's border takes the priority colour.
-async function boxed(box, fields, color, label) {
-  await expect(box, `${label}: one box`).toHaveCount(1);
-  for (const field of fields) {
-    await expect(box.locator(field), `${label}: ${field} inside the box`).toHaveCount(1);
+// The group holds each field once, nothing in it draws a border or a fill, and the priority has its colour.
+async function grouped(box, fields, priority, color, label) {
+  await expect(box, `${label}: one group`).toHaveCount(1);
+  await expect(box, `${label}: no border`).toHaveCSS("border-top-width", "0px");
+  await expect(box, `${label}: no fill`).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  for (const field of [...fields, priority]) {
+    await expect(box.locator(field), `${label}: ${field} inside the group`).toHaveCount(1);
     await expect(box.locator(field), `${label}: ${field} has no border of its own`).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
   }
-  const expected = await mixed(box.page(), color);
-  // List and Tree rows and phone summaries draw their box at chip height behind taller targets (::after); other boxes are the element itself.
-  await expect.poll(() => box.evaluate((el) => getComputedStyle(el, el.matches(".row-fields, .phone-task-fields, .task-relationship-metadata") ? "::after" : null).borderTopColor), `${label}: border in the priority colour`).toBe(expected);
+  await expect(box.locator(priority), `${label}: the priority's colour`).toHaveCSS("color", await mixed(box.page(), color));
 }
 const row = (page, task) => page.locator(`.task-row[data-task-order-row="${task.id}"]`);
 
-test("rows, Kanban and board cards and the card editor hold the fields in one box coloured by priority", async ({ page }) => {
+test("rows, Kanban and board cards and the card editor hold the fields in one plain group with the priority's colour on its icon", async ({ page }) => {
   for (const view of ["list", "tree"]) {
     await page.goto(url(view));
     for (const [task, color] of [[app.high, HIGH], [app.low, LOW]])
-      await boxed(row(page, task).locator(".row-fields.field-box"), [".row-assignee .task-assignee", ".row-status .field-chip", ".row-priority .field-chip", ".row-due .due"], color, `${view} ${task.title}`);
+      await grouped(row(page, task).locator(".row-fields.field-box"), [".row-assignee .task-assignee", ".row-status .field-chip", ".row-due .due"], ".row-priority .field-chip", color, `${view} ${task.title}`);
   }
   await page.goto(url("kanban"));
-  await boxed(page.locator(`[data-drag-task="${app.high.id}"] .field-box`), [".task-assignee", ".field-chip-priority", ".due"], HIGH, "kanban");
+  await grouped(page.locator(`[data-drag-task="${app.high.id}"] .field-box`), [".task-assignee", ".due"], ".field-chip-priority", HIGH, "kanban");
   await page.goto(url(`board/${app.board.id}`));
-  await boxed(page.locator('[data-node="card-a"] .live-card-state .field-box'), [".task-assignee", ".canvas-task-status", ".canvas-task-priority", ".canvas-task-dates"], HIGH, "board card");
+  await grouped(page.locator('[data-node="card-a"] .live-card-state .field-box'), [".task-assignee", ".canvas-task-status", ".canvas-task-dates"], ".canvas-task-priority", HIGH, "board card");
   await page.goto(url("list"));
   await row(page, app.high).locator('[data-action="task-open"]').first().click();
   const editor = page.locator("#task-form");
-  await boxed(editor.locator(".task-metadata-main .field-box"), [".task-assignee", 'select[name="status"]', ".task-picker-trigger"], HIGH, "card editor");
-  await boxed(editor.locator(".task-relationship-metadata.field-box"), [".task-assignee", ".task-relationship-status .field-chip", ".task-relationship-priority .field-chip", ".due"], LOW, "relationship row");
+  await grouped(editor.locator(".task-metadata-main .field-box"), [".task-assignee", 'select[name="status"]'], ".task-picker-trigger", HIGH, "card editor");
+  await grouped(editor.locator(".task-relationship-metadata.field-box"), [".task-assignee", ".task-relationship-status .field-chip", ".due"], ".task-relationship-priority .field-chip", LOW, "relationship row");
   await editor.locator('[data-task-picker="priority"] .task-picker-trigger').click();
   await editor.locator('[data-task-picker="priority"] [data-picker-value="urgent"]').click();
-  await boxed(editor.locator(".task-metadata-main .field-box"), [".task-assignee", 'select[name="status"]', ".task-picker-trigger"], URGENT, "card editor after a priority change");
+  await grouped(editor.locator(".task-metadata-main .field-box"), [".task-assignee", 'select[name="status"]'], ".task-picker-trigger", URGENT, "card editor after a priority change");
 });
 
-onDevices(["phone"], () => test("phone summaries hold the fields in one box", async ({ page }) => {
+onDevices(["phone"], () => test("phone summaries hold the fields in one plain group", async ({ page }) => {
   await page.goto(url("list"));
-  await boxed(row(page, app.low).locator(".phone-task-meta .field-box"), [".task-assignee", ".phone-task-status", ".phone-task-priority", "[data-row-dates] .due"], LOW, "phone summary");
+  await grouped(row(page, app.low).locator(".phone-task-meta .field-box"), [".task-assignee", ".phone-task-status", "[data-row-dates] .due"], ".phone-task-priority", LOW, "phone summary");
 }));
 
 test("each project sets its priority colours in Settings → Workflow", async ({ page }) => {
@@ -72,5 +71,5 @@ test("each project sets its priority colours in Settings → Workflow", async ({
   await settingsSaved(page);
   expect((await app.store.snapshot(app.project.id)).project.schema.priority_colors).toEqual({ low: "#123abc" });
   await page.goto(url("list"));
-  await boxed(row(page, app.low).locator(".row-fields.field-box"), [".row-priority .field-chip"], "#123abc", "list after the setting");
+  await grouped(row(page, app.low).locator(".row-fields.field-box"), [], ".row-priority .field-chip", "#123abc", "list after the setting");
 });

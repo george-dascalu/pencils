@@ -118,7 +118,7 @@ onDevices(["phone"], () => test("phone list rows show the task summary and the d
   await page.locator(`#task-form[data-id="${app.tasks[1].id}"]`).waitFor();
 }));
 
-test("the card view shows no field captions but keeps accessible names", async ({ page }) => {
+test("the card view names each field once and keeps accessible names", async ({ page }) => {
   const form = await openCard(page);
   const visibleText = await form.evaluate((el) => {
     const texts = [];
@@ -135,7 +135,8 @@ test("the card view shows no field captions but keeps accessible names", async (
     }
     return texts;
   });
-  for (const caption of CAPTIONS) expect(visibleText, `${caption} caption is not shown: ${visibleText.join(" | ")}`).not.toContain(caption);
+  // The names came back with F0.24-11, over plain values; the description still has none.
+  for (const caption of CAPTIONS) expect(visibleText.filter((text) => text === caption).length, `${caption}: ${visibleText.join(" | ")}`).toBe(caption === "Description" ? 0 : 1);
   for (const [selector, name] of [['select[name="status"]', "Status"], ['select[name="assignee"]', "Assignee"], ['input[name="start"]', "Start date"], ['input[name="due"]', "Due date"], ['.inline-rich[role="textbox"]', "Card description"]])
     await expect(form.locator(selector), `${selector} keeps its accessible name`).toHaveAttribute("aria-label", name);
   const tops = await form.evaluate(() => [...document.querySelectorAll(".task-metadata-main > *")].map((el) => Math.round(el.getBoundingClientRect().top)));

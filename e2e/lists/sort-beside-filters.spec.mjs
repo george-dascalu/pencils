@@ -17,7 +17,7 @@ const open = async (page, view) => {
 const sortControl = (page, view) => page.locator(view === "table" ? '[data-board-menu="table-sorts"] > summary' : "#sort-button");
 const look = (locator) => locator.evaluate((el) => {
   const cs = getComputedStyle(el);
-  return { border: `${cs.borderTopWidth} ${cs.borderTopStyle} ${cs.borderTopColor}`, background: cs.backgroundColor, radius: cs.borderTopLeftRadius, width: el.offsetWidth, height: el.offsetHeight };
+  return { border: `${cs.borderTopWidth} ${cs.borderTopStyle} ${cs.borderTopColor}`, background: cs.backgroundColor, radius: cs.borderTopLeftRadius, height: el.offsetHeight };
 });
 
 onDevices(["desktop", "ipad"], () => test("Sort looks like Filters and sits right after it in List, Tree, Table and Kanban", async ({ page, device }) => {

@@ -66,7 +66,7 @@ const reviewTests = (device, phone) => {
       const tools = form(page).locator(".task-rich-tools");
       const identity = await form(page).locator(".task-identity-row").boundingBox();
       const title = await form(page).locator('[name="title"]').boundingBox();
-      expect(identity.x + identity.width, "Type/ID precede title").toBeLessThanOrEqual(title.x);
+      expect(identity.y + identity.height, "Type/ID are above the title").toBeLessThanOrEqual(title.y);
       // Title is one step above the 16px body on phones (type scale, 0.19.8).
       await expect(form(page).locator('[name="title"]')).toHaveCSS("font-size", "18px");
       expect(await tools.evaluate((el) => el.scrollWidth <= el.clientWidth && el.offsetHeight <= 54), "Toolbar fits one row").toBe(true);
@@ -233,7 +233,7 @@ const touchTests = (device) => {
         const caret = selection.getRangeAt(0).getBoundingClientRect();
         const phone = document.querySelector(".task-editor-page");
         const body = document.querySelector(phone ? "#task-form" : ".task-editor-content > .dialog-body").getBoundingClientRect();
-        const top = phone ? Math.max(body.top, document.querySelector(".task-editor-head").getBoundingClientRect().bottom) : body.top;
+        const top = phone ? Math.max(body.top, document.querySelector(".task-editor-header-row").getBoundingClientRect().bottom) : body.top;
         return caret.top >= top && caret.bottom <= body.bottom;
       });
       await page.evaluate(() => {

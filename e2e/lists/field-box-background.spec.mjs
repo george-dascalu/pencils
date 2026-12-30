@@ -20,21 +20,15 @@ onDevices(["desktop", "ipad", "phone"], () => {
       for (const theme of ["light", "dark"]) {
         await page.evaluate((settings) => window.PencilsAppearance.write(settings), { look, theme });
         const paint = await box.evaluate((el) => [...el.children].map((field) => {
-          const cs = getComputedStyle(field), line = getComputedStyle(field, "::before");
-          return { name: field.className, bg: cs.backgroundColor, image: cs.backgroundImage, shadow: cs.boxShadow, line: { content: line.content, width: line.width, height: line.height, top: line.top, bg: line.backgroundColor }, height: field.clientHeight, chipHeight: parseFloat(getComputedStyle(el).getPropertyValue("--list-field-height")) };
+          const cs = getComputedStyle(field);
+          return { name: field.className, bg: cs.backgroundColor, image: cs.backgroundImage, shadow: cs.boxShadow, before: getComputedStyle(field, "::before").content };
         }));
-        for (const [index, field] of paint.entries()) {
+        for (const field of paint) {
           expect(field.bg, `${look}/${theme}: ${field.name} target fill`).toBe("rgba(0, 0, 0, 0)");
           expect(field.image, `${look}/${theme}: ${field.name} target image`).toBe("none");
           expect(field.shadow, `${look}/${theme}: ${field.name} target has no inset separator shadow`).toBe("none");
-          if (device !== "phone" && index > 0) {
-            expect(field.line.content).toBe('""');
-            expect(field.line.width).toBe("1px");
-            expect(parseFloat(field.line.height)).toBeLessThanOrEqual(field.chipHeight);
-            expect(parseFloat(field.line.top)).toBeGreaterThanOrEqual((field.height - field.chipHeight) / 2);
-            expect(parseFloat(field.line.top) + parseFloat(field.line.height)).toBeLessThanOrEqual((field.height + field.chipHeight) / 2);
-            expect(field.line.bg).not.toBe("rgba(0, 0, 0, 0)");
-          }
+          // The status's dot is on its chip; on phones the chip is the target.
+          if (!field.name.includes("field-chip-status")) expect(field.before, `${look}/${theme}: ${field.name} has no divider`).toBe("none");
         }
       }
     }

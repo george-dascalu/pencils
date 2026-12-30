@@ -95,6 +95,7 @@ export function projectLayout(ctx) {
       sortButton.innerHTML = active
         ? `${icon(sortIcons[sort.value] || "sort")}<span class="sort-direction" aria-hidden="true">${icon(up ? "up" : "down")}</span>`
         : icon("sort");
+      sortButton.firstElementChild.insertAdjacentHTML("afterend", '<span class="tool-label" aria-hidden="true">Sort</span>');
       sortButton.addEventListener("click", () => {
         const select = $("#sort");
         if (select && !select.hidden) openSelectMenu?.(select, sortButton);
@@ -411,7 +412,7 @@ export function projectLayout(ctx) {
     const name = `Filters${count ? ` (${count} active)` : ""}`;
     summary.setAttribute("aria-label", name);
     summary.title = active.length ? `${name}: ${active.map(item => item.description).join("; ")}` : name;
-    summary.innerHTML = `${icon("filter")}${count ? `<span class="filter-count" aria-hidden="true">${count}</span>` : ""}`;
+    summary.innerHTML = `${icon("filter")}<span class="tool-label" aria-hidden="true">Filters</span>${count ? `<span class="filter-count" aria-hidden="true">${count}</span>` : ""}`;
   }
   function render() {
     restoreToolbar();

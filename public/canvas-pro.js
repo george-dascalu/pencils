@@ -3,7 +3,7 @@ import { sourceReadOnly } from "./source-model.js";
 import { boardScene, paintOverviewEdges } from "./board-scene.js";
 import { resizeTaskCard, taskCardHeight } from "./task-card-layout.js";
 import { priorityOptions, priorityLabel, defaultPriority } from "./task-priority.js";
-import { taskColorAttributes, fieldBoxStyle } from "./task-colors.js";
+import { taskColorAttributes } from "./task-colors.js";
 import { canvasPointerTool, drawingWith } from "./drawing-input.js";
 import {hierarchyError} from "./hierarchy-model.js";
 import {sourceLabel} from "./source-model.js";
@@ -525,8 +525,6 @@ export function canvasPro(ctx, basic) {
     hide('.live-card-state', !columns.length);
     const box = el.querySelector('.live-card-state > .field-box');
     if (box) box.style.gridTemplateColumns = columns.join(' ');
-    // A hidden earlier field cannot leave a divider before the first visible field.
-    [...(box?.children || [])].filter(child => !child.hidden).forEach((child, i) => child.toggleAttribute('data-field-first-visible', i === 0));
     hide('.task-card-description', !visible('description') || !!n.taskCollapsed);
     const fields = boardCardCustomFields(board(), state.config).map(field => [field.name, task.fields?.[field.id], field.type]);
     if (visible('estimate')) fields.unshift(['Estimate', task.estimate, 'number']);
@@ -618,7 +616,7 @@ export function canvasPro(ctx, basic) {
         if (asNote) {
           el.innerHTML = `<div class="note-content ${section?.text ? "has-body" : ""}"><div class="note-title canvas-markdown" data-inline-title>${esc(t.title)}</div><div class="note-body node-text canvas-markdown">${section ? (section.text ? markdown(section.text) : "") : "<p>Heading or block not found.</p>"}</div></div>`;
         } else {
-          el.innerHTML = `<div class="live-card-heading"><span class="canvas-task-identity"><span class="canvas-task-type" role="img" aria-label="${esc(ctx.label(t.type))}" title="${esc(ctx.label(t.type))}">${typeIcon(icon, state.config, t.type)}</span><span class="canvas-task-key" title="${esc(t.key || t.id)}">${esc(t.key || t.id)}</span></span><strong class="task-title" title="${esc(t.title)}" data-inline-title>${esc(t.title)}</strong><div class="live-card-actions">${btn("comments", icon("comment") + (commentCount ? `<span class="task-comment-count" aria-hidden="true">${commentCount}</span>` : ""), `data-id="${esc(n.id)}" aria-label="Comments on ${esc(t.title)}${commentCount ? ` (${commentCount})` : ""}" title="Comments${commentCount ? ` (${commentCount})` : ""}"`)}${btn("task-details", "↗", `data-task="${esc(t.id)}" aria-label="Open card details" title="Open card details"`)}</div></div><div class="live-card-state"><span class="field-box" ${fieldBoxStyle(state, t.priority)}>${cardAssignee(t, `data-task="${esc(t.id)}"`)}<select class="canvas-task-status" ${taskColorAttributes(state, "status", t.status)} data-canvas-status="${esc(t.id)}" ${sourceReadOnly(t,"status")?"disabled":""} aria-label="Card status" title="${esc(statusLabel(state.config, t.status))}">${nextStatuses(
+          el.innerHTML = `<div class="live-card-heading"><span class="canvas-task-identity"><span class="canvas-task-type" role="img" aria-label="${esc(ctx.label(t.type))}" title="${esc(ctx.label(t.type))}">${typeIcon(icon, state.config, t.type)}</span><span class="canvas-task-key" title="${esc(t.key || t.id)}">${esc(t.key || t.id)}</span></span><strong class="task-title" title="${esc(t.title)}" data-inline-title>${esc(t.title)}</strong><div class="live-card-actions">${btn("comments", icon("comment") + (commentCount ? `<span class="task-comment-count" aria-hidden="true">${commentCount}</span>` : ""), `data-id="${esc(n.id)}" aria-label="Comments on ${esc(t.title)}${commentCount ? ` (${commentCount})` : ""}" title="Comments${commentCount ? ` (${commentCount})` : ""}"`)}${btn("task-details", "↗", `data-task="${esc(t.id)}" aria-label="Open card details" title="Open card details"`)}</div></div><div class="live-card-state"><span class="field-box">${cardAssignee(t, `data-task="${esc(t.id)}"`)}<select class="canvas-task-status" ${taskColorAttributes(state, "status", t.status)} data-canvas-status="${esc(t.id)}" ${sourceReadOnly(t,"status")?"disabled":""} aria-label="Card status" title="${esc(statusLabel(state.config, t.status))}">${nextStatuses(
             state.config,
             t.status,
           )

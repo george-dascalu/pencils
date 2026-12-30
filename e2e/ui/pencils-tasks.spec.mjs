@@ -78,20 +78,20 @@ onDevices(["phone", "ipad", "ipad-portrait"], () => test("PEN-10 the shell does 
 }));
 
 // ----- PEN-4: card layout -----
-test("PEN-4 the card key precedes the title and icon pickers have no caret", async ({ page }) => {
+test("PEN-4 the card key follows the type and icon pickers have no caret", async ({ page }) => {
   await open(page, "list", ".task-row");
   await openTask(page, app.tasks[0].id);
-  const key = page.locator(".task-title-row > .task-identity-row + .task-key");
+  const key = page.locator(".task-editor-header-row .task-identity-row + .task-key");
   await expect(key, "key sits before the bookmark and title").toHaveCount(1);
   await expect(key).toHaveText(app.tasks[0].key);
   await expect(page.locator(".task-picker.icon-only .task-picker-trigger > .icon"), "icon-only pickers show no dropdown arrow").toHaveCount(0);
 });
 
-onDevices(["phone"], () => test("PEN-4 the card key precedes the title on phones too", async ({ page }) => {
+onDevices(["phone"], () => test("PEN-4 the card key is above the title on phones", async ({ page }) => {
   await open(page, "list", ".task-row");
   await openTask(page, app.tasks[0].id);
-  const [title, key] = await Promise.all([rect(page.locator(".task-title-row .title-input")), rect(page.locator(".task-title-row .task-key"))]);
-  expect(key.right, "key is before the title").toBeLessThanOrEqual(title.left);
+  const [title, key] = await Promise.all([rect(page.locator(".task-title-row .title-input")), rect(page.locator(".task-editor-header-row .task-key"))]);
+  expect(key.bottom, "key is above the title").toBeLessThanOrEqual(title.top);
   await expect(page.locator(".task-identity-row .task-key"), "key no longer sits under the type button").toHaveCount(0);
 }));
 
@@ -254,9 +254,9 @@ onDevices(["phone"], () => test("phone card page: section buttons aligned with t
 
 
       widths: [...document.querySelectorAll(".task-pane-switcher > .icon-button")].map((el) => Math.round(el.getBoundingClientRect().width)),
-      statusCarets: document.querySelectorAll('[data-task-picker="status"] .task-picker-trigger > .icon, .task-picker-trigger > .icon').length,
-      statusBackground: [...document.querySelectorAll(".task-dialog select[data-task-color]")].map((el) => getComputedStyle(el).backgroundImage).filter((v) => v !== "none").length,
-      group: (() => { const g = document.querySelector(".task-secondary-actions"); return { border: getComputedStyle(g).borderTopStyle, labels: [...g.querySelectorAll("button")].map((b) => b.getAttribute("aria-label")), beforeClose: g.closest(".task-editor-actions").nextElementSibling?.dataset.action, groupRight: g.getBoundingClientRect().right, closeLeft: document.querySelector('#task-form [data-action="dialog-close"]').getBoundingClientRect().left }; })(),
+      statusCarets: [...document.querySelectorAll('.task-picker-trigger > .icon')].filter((el) => el.getClientRects().length).length,
+      statusArrow: [...document.querySelectorAll(".task-dialog select[data-task-color]")].some((el) => getComputedStyle(el).backgroundImage.includes("url(")),
+      group: (() => { const g = document.querySelector(".task-secondary-actions"); return { border: getComputedStyle(g).borderTopWidth, labels: [...g.querySelectorAll("button")].map((b) => b.getAttribute("aria-label")), beforeClose: g.closest(".task-editor-actions").nextElementSibling?.dataset.action, groupRight: g.getBoundingClientRect().right, closeLeft: document.querySelector('#task-form [data-action="dialog-close"]').getBoundingClientRect().left }; })(),
       closeColor: getComputedStyle(document.querySelector('#task-form [data-action="dialog-close"]')).color,
       deleteColor: getComputedStyle(document.querySelector('#task-form [data-action="task-delete"]')).color,
       typeBox: (() => { const r = type.getBoundingClientRect(), d = details.getBoundingClientRect(); return { width: Math.round(r.width), detailsWidth: Math.round(d.width), left: Math.round(r.left), detailsLeft: Math.round(d.left) }; })(),
@@ -272,16 +272,16 @@ onDevices(["phone"], () => test("phone card page: section buttons aligned with t
   await expect(page.locator("#task-form .task-pane-switcher > button:visible")).toHaveCount(3);
   await expect(page.getByRole("button",{name:"Card details",exact:true})).toHaveCount(0);
   expect(geometry.widths.every((w) => w <= 48), `pane buttons are icon-sized: ${geometry.widths}`).toBe(true);
-  expect(geometry.statusCarets, "status control shows no dropdown arrow").toBe(0);
-  expect(geometry.statusBackground, "tinted selects draw no arrow").toBe(0);
-  expect(geometry.group.border, "the actions form a bordered group").toBe("solid");
+  expect(geometry.statusCarets, "the fields show no dropdown arrow").toBe(0);
+  expect(geometry.statusArrow, "the status draws its dot and no arrow").toBe(false);
+  expect(geometry.group.border, "the actions have no frame").toBe("0px");
   expect(geometry.group.labels).toEqual(["Duplicate card", "Archive card", "Delete card"]);
   expect(geometry.group.beforeClose, "the group sits right before Close").toBe("dialog-close");
   expect(Math.abs(geometry.group.closeLeft - geometry.group.groupRight - geometry.spacing), `Close keeps the editor's spacing from the group: ${JSON.stringify(geometry.group)}`).toBeLessThanOrEqual(1);
-  expect(geometry.priorityWidth, "priority keeps its square touch target").toBe(44);
+  expect(geometry.priorityWidth, "priority has at least a full touch target for its word").toBeGreaterThanOrEqual(44);
   expect(geometry.assigneeWidth, "assignee has at least a full touch target for its name").toBeGreaterThanOrEqual(44);
-  // 29 Oct (item 15): assignee, status and priority share one box, which ends where Close does.
-  expect(Math.abs(geometry.closeRight - geometry.fieldsRight), `the field box ends where Close ends: ${geometry.closeRight} vs ${geometry.fieldsRight}`).toBeLessThanOrEqual(1);
+  // 29 Oct (item 15): assignee, status and priority share one row, which ends where Close does.
+  expect(Math.abs(geometry.closeRight - geometry.fieldsRight), `the row of fields ends where Close ends: ${geometry.closeRight} vs ${geometry.fieldsRight}`).toBeLessThanOrEqual(1);
   expect(geometry.closeColor, "Close is red, like Delete").toBe(geometry.deleteColor);
   expect(geometry.typeBox.detailsWidth).toBeGreaterThanOrEqual(128);
   expect(Math.abs(geometry.typeBox.left - geometry.typeBox.detailsLeft), "and lines up with them").toBeLessThanOrEqual(2);

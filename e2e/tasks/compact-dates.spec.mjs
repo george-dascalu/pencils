@@ -36,9 +36,6 @@ onDevices(["desktop", "ipad", "phone"], () => {
       expect(r.arrow.x).toBeGreaterThanOrEqual(r.from.right - 1);
       expect(r.due.x).toBeGreaterThanOrEqual(r.arrow.right - 1);
       await expect(range).toHaveCSS("display", "flex");
-      // F0.23-58: on one line the box fills the row, ending with the fields above and below it.
-      const row = await form.locator(".task-metadata-main").boundingBox();
-      expect(Math.abs(r.group.right - (row.x + row.width)), "the dates end with the row").toBeLessThanOrEqual(1);
     } else if (device === "phone") {
       expect(r.due.y, "due below start").toBeGreaterThanOrEqual(r.start.y + r.start.h - 1);
       expect(Math.abs(r.due.x - r.start.x), "lined up").toBeLessThanOrEqual(1);
@@ -53,8 +50,8 @@ onDevices(["desktop", "ipad", "phone"], () => {
       if (device !== "desktop") expect(r[key].h, `${key} keeps a 44px target`).toBeGreaterThanOrEqual(44);
     }
     const cell = await dates.boundingBox();
-    // Stacked, the box keeps to its dates; on one line it fills the row (F0.23-58). All day ends it (F0.23-57).
-    if ((await range.evaluate((el) => getComputedStyle(el).display)) === "grid") expect(r.group.w, "not stretched across the row").toBeLessThan(cell.width - r.allDay.w - 4);
+    // The group keeps to its dates, so Repeat can follow them (F0.24-11). All day ends it (F0.23-57).
+    expect(r.group.w, "not stretched across the row").toBeLessThan(cell.width - r.allDay.w - 4);
     expect(r.group.right - (r.allDay.x + r.allDay.w), "All day ends the box").toBeLessThanOrEqual(6);
     expect(r.allDay.x + r.allDay.w, "All day inside the box").toBeLessThanOrEqual(r.group.right + 1);
     // The date inputs hold their text without a wide gap after it.

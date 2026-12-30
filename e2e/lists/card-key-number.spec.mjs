@@ -39,14 +39,14 @@ onDevices(["phone", "small"], () => test("phone rows show the card number when t
   const boxes = await page.locator(".task-row .phone-task-fields").evaluateAll((els) => els.map((box) => {
     const b = box.getBoundingClientRect(), part = (s) => box.querySelector(s);
     const status = part(".phone-task-status"), date = part(".phone-due .due"), assignee = part('[data-field="assignee"]');
-    return { status: status.scrollWidth - status.clientWidth, dateCut: date.scrollWidth - date.clientWidth, dateOut: date.getBoundingClientRect().right - (b.right - 3), assignee: assignee.getBoundingClientRect().width, fontSize: getComputedStyle(date).fontSize, statusSize: getComputedStyle(status).fontSize };
+    return { status: status.scrollWidth - status.clientWidth, dateCut: date.scrollWidth - date.clientWidth, dateOut: date.getBoundingClientRect().right - b.right, assignee: assignee.getBoundingClientRect().width, fontSize: getComputedStyle(date).fontSize, statusSize: getComputedStyle(status).fontSize };
   }));
   for (const [depth, box] of boxes.entries()) {
     // Deep Tree rows and the smallest phones narrow the box towards its four 44px targets, where a
     // long status may shorten; the top rows of a phone keep it whole.
     if (device === "phone" && depth < 2) expect(box.status, `${device}: "In progress" is whole`).toBeLessThanOrEqual(0);
     expect(box.dateCut, `${device}: the date is whole`).toBeLessThanOrEqual(0);
-    expect(box.dateOut, `${device}: clear of the box's border`).toBeLessThanOrEqual(0);
+    expect(box.dateOut, `${device}: inside the group`).toBeLessThanOrEqual(0);
     expect(box.assignee, `${device}: the assignee is one 44px target, an avatar when tight`).toBeLessThanOrEqual(44.5);
     expect(box.fontSize, `${device}: the date shares the fields' text size`).toBe(box.statusSize);
   }
@@ -82,7 +82,7 @@ onDevices(["phone"], () => test("a document's card list keeps the ID clear of th
     const overlap = (a, c) => a.left < c.right && c.left < a.right && a.top < c.bottom && c.top < a.bottom;
     return { key: key.textContent, keyHit: overlap(k, b), titleHit: overlap(t, b), title: t.width, inside: b.left >= r.left - 0.5 && b.right <= r.right + 0.5, width: b.width, cut: key.scrollWidth > key.clientWidth + 1 };
   }));
-  const phoneBox = await page.evaluate(() => { const probe = document.createElement("div"); probe.style.width = "calc(var(--phone-box-width) - 44px * var(--box-date))"; document.body.append(probe); const w = probe.getBoundingClientRect().width; probe.remove(); return w; });
+  const phoneBox = await page.evaluate(() => { const probe = document.createElement("div"); probe.style.width = "calc(var(--phone-box-width) - var(--phone-date) * var(--box-date))"; document.body.append(probe); const w = probe.getBoundingClientRect().width; probe.remove(); return w; });
   for (const row of facts) {
     expect(row.keyHit, "the ID is clear of the box").toBe(false);
     expect(row.titleHit, "and so is the title").toBe(false);

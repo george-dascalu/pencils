@@ -21,7 +21,7 @@ onDevices(['desktop','ipad','phone'],()=>{
    }
   }
  });
- test('the editor puts type, ID, bookmark and title on one line @gate',async({page,device})=>{
+ test('the star in the editor\'s header marks the card @gate',async({page,device})=>{
   await page.goto(`${app.base}/#project/${app.project.id}/list`);
   await page.locator(`[data-action="task-open"][data-id="${app.card.id}"]:visible`).first().click();
   const form=page.locator('#task-form');
@@ -29,12 +29,12 @@ onDevices(['desktop','ipad','phone'],()=>{
   for(const width of device==='phone'?[390,320]:[page.viewportSize().width]){
    await page.setViewportSize({width,height:844});
    await expect.poll(async()=> (await form.boundingBox()).x + (await form.boundingBox()).width).toBeLessThanOrEqual(width);
-   const parts=await form.locator('.task-title-row').evaluate(el=>['[data-task-picker="type"]','.task-key','[data-bookmark]','[name="title"]'].map(s=>{const r=el.querySelector(s)?.getBoundingClientRect();return r?{left:r.left,right:r.right,middle:r.top+r.height/2,width:r.width}:null;}));
-   expect(parts.every(Boolean)).toBe(true);
+   const parts=await form.evaluate(el=>['[data-task-picker="type"]','.task-key','[data-bookmark]'].map(s=>{const r=el.querySelector(s).getBoundingClientRect();return {left:r.left,right:r.right,middle:r.top+r.height/2,bottom:r.bottom};}));
    for(let i=1;i<parts.length;i++) expect(parts[i].left).toBeGreaterThanOrEqual(parts[i-1].right);
    expect(Math.max(...parts.map(p=>p.middle))-Math.min(...parts.map(p=>p.middle))).toBeLessThanOrEqual(2);
-   expect(parts[3].width).toBeGreaterThanOrEqual(75);
-   expect(parts[3].right).toBeLessThanOrEqual(width);
+   const title=await form.locator('[name="title"]').boundingBox();
+   expect(title.y,'the title has its own line').toBeGreaterThanOrEqual(Math.max(...parts.map(p=>p.bottom)));
+   expect(title.x+title.width).toBeLessThanOrEqual(width);
   }
   const before=await form.locator('[data-bookmark]').getAttribute('aria-pressed');
   await form.locator('[data-bookmark]').click();

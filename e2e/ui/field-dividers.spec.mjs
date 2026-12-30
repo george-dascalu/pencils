@@ -1,10 +1,10 @@
-// Owner request, 2 November 2026: field dividers are straight vertical strokes;
-// only the surrounding group keeps rounded corners, including zoomed board cards.
+// Owner request, 30 December 2026 (F0.24-10): the fields of a group stand apart by space alone, with no
+// divider, border or shadow between them, on board cards too.
 import { test, expect, onDevices } from "../fixtures.mjs";
 import { useCustomApp } from "../helpers/custom-server.mjs";
 
 const app = useCustomApp({ server: () => ({ productionAssets: true }), seed: async (store) => {
-  const project = await store.createProject({ title: "Straight dividers", key: "LINE" });
+  const project = await store.createProject({ title: "No dividers", key: "LINE" });
   const parent = await store.createTask(project.id, { title: "Parent card", assignee: "George", priority: "high", status: "in-progress", start: "2026-11-01", due: "2026-11-05" });
   await store.createTask(project.id, { title: "Related card", assignee: "Alex", priority: "low", status: "todo", parent: parent.id, due: "2026-11-06" });
   const board = (await store.snapshot(project.id)).boards[0];
@@ -12,50 +12,39 @@ const app = useCustomApp({ server: () => ({ productionAssets: true }), seed: asy
   return { project, parent, board };
 } });
 
-async function straight(boxes, phone) {
-  const paint = await boxes.evaluateAll((boxes) => boxes.filter((box) => box.getClientRects().length).map((box) => ({
-    group: box.className,
-    radius: getComputedStyle(box).borderTopLeftRadius,
-    fields: [...box.children].filter((el, index) => index && el.getClientRects().length && !el.matches(".sr-only, [data-field-first-visible]")).map((el) => {
-      const cs = getComputedStyle(el), before = getComputedStyle(el, "::before");
-      return { field: el.className, shadow: cs.boxShadow, image: cs.backgroundImage, size: cs.backgroundSize, line: { content: before.content, width: before.width, radius: before.borderTopLeftRadius } };
+async function apart(groups) {
+  const paint = await groups.evaluateAll((groups) => groups.filter((group) => group.getClientRects().length).map((group) => ({
+    group: group.className,
+    border: getComputedStyle(group).borderTopWidth,
+    fields: [...group.children].filter((el) => el.getClientRects().length && !el.matches(".sr-only")).map((el) => {
+      const cs = getComputedStyle(el);
+      return { field: el.className, shadow: cs.boxShadow, line: cs.backgroundImage.includes("linear-gradient"), left: Math.round(el.getBoundingClientRect().left), right: Math.round(el.getBoundingClientRect().right) };
     }),
   })));
   expect(paint.length).toBeGreaterThan(0);
-  for (const box of paint) {
-    expect(parseFloat(box.radius), `${box.group}: outer corners stay rounded`).toBeGreaterThan(0);
-    for (const field of box.fields) {
-      expect(field.shadow, `${box.group}/${field.field}: no curved inset shadow`).toBe("none");
-      if (phone) continue; // Narrow phone layouts deliberately omit field dividers.
-      if (box.group.includes("row-fields")) {
-        expect(field.line.content).toBe('""');
-        expect(field.line.width).toBe("1px");
-        expect(field.line.radius).toBe("0px");
-      } else {
-        expect(field.image, `${box.group}/${field.field}: straight divider`).toContain("linear-gradient");
-        expect(field.size.split(",")[0].trim()).toMatch(/^1px /);
-      }
+  for (const { group, border, fields } of paint) {
+    expect(border, `${group}: no border`).toBe("0px");
+    for (const [index, field] of fields.entries()) {
+      expect([field.shadow, field.line], `${group}/${field.field}: no divider`).toEqual(["none", false]);
+      if (index) expect(field.left, `${group}/${field.field}: clear of the field before it`).toBeGreaterThanOrEqual(fields[index - 1].right - 1);
     }
   }
 }
 
-onDevices(["desktop", "ipad", "phone"], () => test("grouped fields use straight dividers and preserve the status arrow @gate", async ({ page, device }) => {
+onDevices(["desktop", "ipad", "phone"], () => test("grouped fields have no dividers, and a board card keeps its status dot and arrow @gate", async ({ page }) => {
   for (const view of [`board/${app.board.id}`, "list", "tree", "kanban"]) {
     await page.goto(`${app.base}/#project/${app.project.id}/${view}`);
     await expect(page.locator(".field-box:visible").first()).toBeVisible();
     for (const theme of ["light", "dark"]) {
       await page.evaluate((theme) => window.PencilsAppearance.write({ look: "paper", theme }), theme);
-      await straight(page.locator(".field-box:visible"), device === "phone");
+      await apart(page.locator(".field-box:visible"));
     }
     if (view.startsWith("board")) {
       const status = page.locator(".canvas-task-status").first();
       const style = await status.evaluate((el) => ({ image: getComputedStyle(el).backgroundImage, sizes: getComputedStyle(el).backgroundSize.split(",").map((size) => size.trim()) }));
       expect(style.image).toContain("data:image/svg+xml");
-      if (device !== "phone") {
-        expect(style.sizes).toHaveLength(2);
-        expect(style.sizes[0]).toMatch(/^1px /);
-        expect(parseFloat(style.sizes[1])).toBeGreaterThan(1);
-      }
+      expect(style.image).toContain("radial-gradient");
+      expect(style.sizes).toHaveLength(2);
       await status.click();
       await page.locator("#shared-select-menu").getByRole("option", { name: "Done", exact: true }).click();
       await expect(status).toHaveValue("done");
@@ -64,5 +53,5 @@ onDevices(["desktop", "ipad", "phone"], () => test("grouped fields use straight 
   await page.goto(`${app.base}/#project/${app.project.id}/list`);
   await page.locator(`[data-task-order-row="${app.parent.id}"] [data-action="task-open"]:visible`).first().click();
   await expect(page.locator("#task-form")).toBeVisible();
-  await straight(page.locator("#task-form .field-box:visible"), device === "phone");
+  await apart(page.locator("#task-form .field-box:visible"));
 }));

@@ -58,7 +58,7 @@ onDevices(["desktop", "phone"], () => test("bookmarks made from each bar come fi
   await page.goto(`${app.base}/#project/${project.id}/list`);
   await star(page, bar("#view-toolbar"));
   await page.locator(`[data-action=task-open][data-id="${card.id}"]:visible`).first().click();
-  await star(page, ".task-title-row");
+  await star(page, ".task-editor-header-row");
   await page.keyboard.press("Escape");
   await page.goto(`${app.base}/#project/${project.id}/documents/${doc.id}`);
   // A document's star sits before its title on phones too (F0.21-87).

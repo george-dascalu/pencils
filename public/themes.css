@@ -30,7 +30,7 @@
   --ink: #dadada;
   --muted: #a8a8a8;
   --line: #3a3a3a;
-  --green: var(--style-accent, #889eaa);
+  --green: var(--style-accent, #8fa5b1);
   --accent: #b9c9d2;
   --paper: #1e1e1e;
   --side: #161616;
@@ -64,7 +64,7 @@
   --ink: #3a2e22;
   --muted: #6b5c4b;
   --line: #e2d6c2;
-  --green: var(--style-accent, #85600f);
+  --green: var(--style-accent, #825e0e);
   --accent: #ecd9a8;
   --paper: #f3ede2;
   --side: #3a2e22;
@@ -193,21 +193,21 @@
 
 /* Monokai Pro: warm greys and one strong accent, Monokai Pro Light in light. The greys and the dark
    yellow are the palette's own. The light palette's amber (#cc7a0a) has 3.0:1 as text, so links and
-   the primary button use a brown (#8d5407), and muted text is darker than the palette's grey
+   the primary button use a brown (#824c03), and muted text is darker than the palette's grey
    (#706b6e). The soft fills sit between two palette greys, and the light --accent is a pale mix of
    the amber. In dark the primary button is the yellow, so its label is dark (--button-primary-text). */
 :root[data-look="monokai"] {
   --ink: #29242a;
   --muted: #666164;
   --line: #d3cdcc;
-  --green: var(--style-accent, #8d5407);
+  --green: var(--style-accent, #824c03);
   --accent: #e5bd8a;
   --paper: #faf4f2;
   --side: #29242a;
   --surface: #ede7e5;
   --surface-soft: #e5dfde;
   --control-border: #bfb9ba;
-  --button-primary: #8d5407;
+  --button-primary: #824c03;
   color: var(--ink);
   background: var(--paper);
 }

@@ -42,6 +42,17 @@
   background-image: none;
   padding-inline-end: 12px;
 }
+/* A select has no ::before, so its status dot is a background beside the arrow. */
+.task-dialog select[data-task-color="status"],
+#canvas .board-node.task select[data-task-color="status"] {
+  background-image: var(--task-select-arrow), radial-gradient(closest-side, var(--task-field-color) 90%, transparent);
+  background-position: right 0.5em center, left 6px center;
+  background-size: 0.85em 0.85em, 8px 8px;
+  padding-inline-start: 20px;
+  color: var(--ink-soft);
+}
+/* The editor's value starts under its name. */
+.task-dialog .field select[data-task-color="status"] { background-position: right 0.5em center, left center; border-inline-width: 0; padding-inline: 14px 0; }
 .task-dialog select[data-task-color]:focus-visible,
 .task-picker[data-task-color] .task-picker-trigger:focus-visible,
 .task-table select[data-task-color]:focus-visible {

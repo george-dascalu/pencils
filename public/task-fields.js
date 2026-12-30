@@ -1,7 +1,7 @@
 import { fieldOn } from "./card-fields.js";
 import { formatShortDay } from "./format-date.js";
 import { sourceReadOnly } from "./source-model.js";
-import { fieldBoxStyle, taskColorAttributes } from "./task-colors.js";
+import { taskColorAttributes } from "./task-colors.js";
 import { priorityOptions as priorities, priorityLabels, priorityLabel } from "./task-priority.js";
 import { repeatMarkHTML, repeatLabel } from "./task-time-fields.js";
 import { assigneeOptions, shortName } from "./teams.js";
@@ -36,7 +36,7 @@ export function taskFields({ state, esc, icon, options, statusNames }) {
   function inlineTaskFields(t, extraClass = "", dateSummary = "") {
     const priority = t.priority || "none", assignee = t.assignee || "Unassigned";
     const control = (field, name) => `name="${field}" data-row-field="${field}" data-id="${esc(t.id)}" aria-label="${name} for ${esc(t.title)}" ${sourceReadOnly(t, field) ? 'disabled title="Managed by the connected source"' : ""}`;
-    return `<div class="row-fields field-box ${esc(extraClass)}" ${fieldBoxStyle(state, priority)}><label class="row-assignee row-choice ${extraClass === 'kanban-fields' ? 'kanban-assignee' : ''}" title="${esc(assignee)}">${assigneeHTML(t)}<select ${control("assignee", "Assignee")}>${assigneeOptions(state, t.assignee, esc)}</select></label>
+    return `<div class="row-fields field-box ${esc(extraClass)}"><label class="row-assignee row-choice ${extraClass === 'kanban-fields' ? 'kanban-assignee' : ''}" title="${esc(assignee)}">${assigneeHTML(t)}<select ${control("assignee", "Assignee")}>${assigneeOptions(state, t.assignee, esc)}</select></label>
     <label class="row-status row-choice" ${taskColorAttributes(state, "status", t.status)} title="${esc(statusNames[t.status] || t.status)}"><span class="field-chip field-chip-status" aria-hidden="true">${esc(statusNames[t.status] || t.status)}</span><select ${control("status", "Status")}>${options(nextStatuses(state.config, t.status), t.status, statusNames)}</select></label>
     <label class="row-priority row-choice" ${taskColorAttributes(state, "priority", priority)} title="${esc(priorityLabel(priority))} priority"><span class="field-chip field-chip-priority priority ${esc(priority)}" aria-hidden="true">${icon(`priority-${priority}`)}</span><select ${control("priority", "Priority")}>${options(priorities, priority, priorityLabels)}</select></label>${taskDateButton(t,"row-due",dateSummary)}</div>`;
   }

@@ -35,11 +35,11 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
     expect(await fields.locator('[data-row-field], [data-row-dates]').evaluateAll(els => els.map(el => el.dataset.rowField || 'dates'))).toEqual(['assignee', 'status', 'priority', 'dates']);
     const geometry = await fields.evaluate(el => {
       const box = el.getBoundingClientRect(), parent = el.closest('.agenda-row').getBoundingClientRect();
-      return { right: box.right, parentRight: parent.right, paintedHeight: parseFloat(getComputedStyle(el, '::before').height), sizes: [...el.querySelectorAll('select, [data-row-dates]')].map(control => ({ height: control.getBoundingClientRect().height, width: control.getBoundingClientRect().width })) };
+      return { right: box.right, parentRight: parent.right, behind: getComputedStyle(el, '::before').content, sizes: [...el.querySelectorAll('select, [data-row-dates]')].map(control => ({ height: control.getBoundingClientRect().height, width: control.getBoundingClientRect().width })) };
     });
     expect(geometry.right).toBeGreaterThan(geometry.parentRight - 16);
     expect(geometry.right).toBeLessThanOrEqual(geometry.parentRight);
-    expect(geometry.paintedHeight).toBe(device === 'desktop' ? 24 : 32);
+    expect(geometry.behind, 'no box behind the fields').toBe('none');
     for (const size of geometry.sizes) {
       expect(size.height).toBeGreaterThanOrEqual(device === 'desktop' ? 32 : 44);
       expect(size.width).toBeGreaterThanOrEqual(device === 'desktop' ? 28 : 44);

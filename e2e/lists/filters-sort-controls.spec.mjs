@@ -16,14 +16,17 @@ const open = async (page, view) => {
 const filters = (page) => page.locator('[data-board-menu="filters"]');
 
 onDevices(["ipad", "desktop"], () => {
-  test("Filters and Sort are icon buttons; the Filters badge counts active filters", async ({ page }) => {
+  test("Filters and Sort show their words where there is room; the Filters badge counts active filters", async ({ page, device }) => {
     await open(page, "kanban");
     const summary = filters(page).locator("> summary"), sort = page.locator("[data-sort-menu]");
     for (const control of [summary, sort]) {
       await expect(control.locator(":scope > .icon")).toHaveCount(1);
-      expect((await control.textContent()).trim(), "no text label").toBe("");
-      const box = await control.boundingBox();
-      expect(Math.abs(box.width - box.height), "square").toBeLessThanOrEqual(1);
+      const word = control.locator(".tool-label"), box = await control.boundingBox();
+      if (device === "desktop") await expect(word).toBeVisible();
+      else {
+        await expect(word).toBeHidden();
+        expect(Math.abs(box.width - box.height), "square").toBeLessThanOrEqual(1);
+      }
     }
     await expect(summary).toHaveAttribute("aria-label", "Filters");
     await expect(page.locator("#sort")).toBeHidden();

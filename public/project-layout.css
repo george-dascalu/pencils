@@ -206,9 +206,8 @@
   .main.project-main > #view-content[data-layout-view="calendar"] .week-board { padding-bottom: var(--tabbar-clearance); box-sizing: border-box; }
   .topbar .tabs { position: fixed; inset: auto 12px calc(8px + env(safe-area-inset-bottom)); z-index: 10; display: flex; gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); }
   .topbar .tabs .view-tab-group { flex: 1 1 0; min-width: 0; padding: 0; margin: 0; }
-  .topbar .tabs .view-tab-group::after { display: none; }
   .topbar .tabs .tab { flex: 1; width: auto; min-width: 0; margin: 0; padding: 0 !important; border: 0; border-radius: 12px; }
-  .topbar .tabs .tab.active { background: var(--surface-soft); color: var(--green); }
+  .topbar .tabs .tab.active { background: var(--selected); color: var(--green); }
   .topbar .tabs .tab-search { display: flex; }
   .topbar .tabs .tabs-divider { display: block; flex: none; width: 1px; margin: 8px 2px; background: var(--line); }
   /* Your own buttons sit between the views and Search, and the views and buttons scroll sideways
@@ -257,6 +256,12 @@
   }
   .topbar .tabs .tab[aria-expanded="true"]::before { transform: translateX(-50%) translateY(-2px) rotate(225deg); }
 }
+/* With a mouse the tabs are buttons in the top bar; the open one has the look of a chosen control. */
+@media (min-width: 601px) and (pointer: fine) {
+  .topbar .tabs .tab { margin: 0; border: 0; border-radius: var(--control-radius); font-weight: 600; }
+  .topbar .tabs .tab:hover:not(.active) { background: var(--surface-soft); color: var(--ink); }
+  .topbar .tabs .tab.active { background: var(--selected); color: var(--green); }
+}
 /* Phones keep only the bar from the top bar's tools (New floats on its own); wider touch screens
    keep New in the top bar and centre a phone-sized bar (after the tablet rules below). */
 @media (max-width: 600px) {
@@ -270,7 +275,6 @@
 @media (min-width: 601px) {
   .topbar .mobile-view-switcher { display: none; }
   .topbar .breadcrumb { gap: 6px; }
-  .topbar .view-tab-group { padding-inline: 2px; margin-inline: 0; }
 }
 @media (min-width: 601px) and (max-width: 1150px) {
 }
@@ -744,9 +748,8 @@ html.table-viewport-view body {
   color: var(--ink);
 }
 .view-layout-switcher button[aria-pressed="true"] {
-  background: var(--surface-soft);
-  border-color: var(--green);
-  color: var(--ink);
+  background: var(--selected);
+  color: var(--green);
 }
 .view-layout-switcher .icon {
   width: 16px;
@@ -790,24 +793,9 @@ html.table-viewport-view body {
 .view-tab-group {
   display: flex;
   align-items: stretch;
-  gap: 4px;
+  gap: 2px;
   flex-shrink: 0;
   position: relative;
-  padding-right: 12px;
-  margin-right: 8px;
-}
-.view-tab-group:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  right: 0;
-  top: 12px;
-  bottom: 12px;
-  width: 1px;
-  background: var(--line);
-}
-.view-tab-group:last-child {
-  padding-right: 0;
-  margin-right: 0;
 }
 .overview-toolbar {
   display: flex;
@@ -852,11 +840,6 @@ html.table-viewport-view body {
   .project-overview-columns {
     grid-template-columns: 1fr;
   }
-  .view-tab-group {
-    gap: 2px;
-    padding-right: 8px;
-    margin-right: 2px;
-  }
 }
 .project-settings-page {
   max-width: 1050px;
@@ -883,10 +866,6 @@ html.table-viewport-view body {
   position: sticky;
   bottom: 0;
   background: var(--surface);
-}
-.task-key {
-  display: block;
-  margin-bottom: 10px;
 }
 .task-picker-list {
   max-height: 50dvh;
@@ -1009,7 +988,6 @@ html.table-viewport-view body {
   .topbar .phone-new-task > summary { justify-content: center; }
   .toolbar-left:has(.mobile-view-options) { grid-auto-columns: var(--control-height); }
   .mobile-view-options > summary { justify-content: center; width: var(--control-height); }
-  .list-group > .section-title, #view-content[data-layout-view="tree"] > .section-title { min-height: var(--control-height); margin-block: 6px; font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
 @media (min-width: 601px) and (max-width: 1150px) {
@@ -1215,23 +1193,21 @@ html.table-viewport-view body {
 /* Empty board thumbnail. */
 .drawing-thumb-empty { display: grid; place-items: center; aspect-ratio: 4 / 3; border-radius: 6px; background: var(--surface-soft); color: var(--muted); font-size: 12px; }
 
-/* Segmented controls share the layout switcher's active look. */
+/* One look for each chosen tab, switch and tool: the pale accent fill with accent text, no border. */
 .document-modes .icon-button[aria-pressed="true"],
-.task-pane-switcher [aria-pressed="true"],
-.task-section-tabs [aria-selected="true"],
+.task-pane-switcher [aria-pressed="true"]:is(*, :hover),
+.task-section-tabs [aria-selected="true"]:is(*, :hover),
 .pen-presets .pen-preset.active {
-  background: var(--surface-soft);
-  border-color: var(--green);
+  background: var(--selected);
+  border-color: transparent;
   color: var(--green);
   box-shadow: none;
 }
 .task-section-tabs [aria-selected="true"] .tab-count { background: var(--surface); }
 .pen-presets .pen-preset:not(.active):hover { background: var(--surface-soft); box-shadow: none; }
-.board-tools button[aria-pressed="true"] { background: var(--surface-soft); color: var(--green); }
-.board-tools button.active { background: var(--surface-soft); color: var(--green); }
-/* The chosen tool is filled in the accent colour, hovered or not (owner request T87); a button
-   whose panel is open (Search, Frames) keeps the softer fill above. */
-.board-tools :is(button[data-tool], .phone-board-category).active { background: var(--green); color: var(--surface); }
+.board-tools button:is(.active, [aria-pressed="true"]) { background: var(--selected); color: var(--green); }
+/* A button whose panel is open (Search, Frames) is softer than a chosen tool. */
+.board-tools button[aria-expanded="true"]:not([data-tool], .phone-board-category) { background: var(--surface-soft); }
 
 /* The New menu keeps its button look while open; the phone icon variant stays borderless. */
 .new-menu > summary.button.primary { justify-content: center; }
@@ -1259,15 +1235,22 @@ html.table-viewport-view body {
 #sort-button { position: relative; }
 /* Sort looks like the Filters button it follows (F0.21-92); phones keep it like View options. */
 @media (min-width: 601px) {
-  #sort-button, [data-card-ids] { border: 1px solid var(--line); border-radius: 6px; background: var(--surface, #fff); color: var(--ink); }
-  #sort-button:hover, #sort-button[aria-expanded="true"], [data-card-ids]:hover { background: var(--surface-soft, #edf1e7); border-color: var(--green); }
+  :where(#view-toolbar, .topbar-view-tools) :is(:where(#sort-button), [data-card-ids], .board-menu > summary.icon-summary) { border: 1px solid transparent; border-radius: var(--control-radius); background: transparent; color: var(--ink); }
+  :where(#view-toolbar, .topbar-view-tools) :is(:where(#sort-button):is(:hover, [aria-expanded="true"]), [data-card-ids]:hover, .board-menu > summary.icon-summary:hover, .board-menu[open] > summary.icon-summary) { background: var(--surface-soft); }
 }
-/* Card IDs stays visibly on even under the pointer, using the shared selected-tool fill. */
-button.icon-button[data-card-ids][aria-pressed="true"],
-button.icon-button[data-card-ids][aria-pressed="true"]:hover { background: var(--green); border-color: var(--green); color: var(--surface); }
+/* Card IDs stays visibly on even under the pointer, with the shared look of a chosen control. */
+button.icon-button[data-card-ids][aria-pressed="true"]:is(*, :hover) { background: var(--selected); color: var(--green); }
+/* Filters, Sort and IDs say their names where the bar has room; elsewhere they are icons. */
+.tool-label { display: none; }
+@media (min-width: 1200px) and (pointer: fine) {
+  #view-toolbar :is(#sort-button, [data-card-ids], .board-menu > summary.icon-summary:has(> .tool-label)) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto !important; flex: none !important; padding-inline: 8px !important; font-size: var(--control-font-size); }
+  #view-toolbar .tool-label { display: inline; }
+  #view-toolbar #sort-button.sort-active > .icon { translate: none; }
+  #view-toolbar :is(#sort-button > .sort-direction, .icon-summary > .filter-count) { position: static; }
+}
 #sort-button.sort-active { color: var(--green); }
 #sort-button.sort-active > .icon { translate: -3px -2px; }
-#sort-button > .sort-direction { position: absolute; right: 2px; bottom: 2px; display: flex; }
+#sort-button > .sort-direction { position: absolute; inset: auto calc((var(--control-height) - 28px) / 2) calc((var(--control-height) - 28px) / 2) auto; display: flex; }
 #sort-button > .sort-direction > .icon { width: 9px; height: 9px; stroke-width: 2.5; }
 
 /* The bookmark star sits before the title (project-layout.js starBeforeTitle). */

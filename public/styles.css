@@ -22,6 +22,10 @@
   --side-ink: color-mix(in srgb, #fff 88%, var(--side));
   --side-muted: color-mix(in srgb, #fff 70%, var(--side));
   --side-accent: color-mix(in srgb, var(--accent) 85%, var(--side));
+  /* The 2px line under a heading, the fill of a chosen tab, switch or tool, and the text of a field's value. */
+  --rule: color-mix(in srgb, var(--muted) 40%, var(--paper));
+  --selected: color-mix(in srgb, var(--green) 14%, var(--surface));
+  --ink-soft: color-mix(in srgb, var(--ink) 65%, var(--muted));
   /* Shared tokens: borders, danger text, popover shadows and radii. */
   --border: var(--line);
   --danger: #b34438;
@@ -650,17 +654,9 @@ button svg {
   padding: 17px 0 12px;
 }
 .section-title .count {
-  background: var(--surface-soft);
   color: var(--muted);
   font-size: 11px;
-  padding: 2px 6px;
-  border-radius: 4px;
-}
-.section-title .line {
-  height: 1px;
-  background: var(--line);
-  flex: 1;
-  margin-left: 8px;
+  font-weight: 400;
 }
 .status-dot {
   width: 8px;
@@ -678,23 +674,11 @@ button svg {
   align-items: center;
   gap: 13px;
   padding: 14px 15px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-bottom-width: 0;
   min-height: 61px;
 }
-.task-row:first-child {
-  border-radius: 8px 8px 0 0;
-}
-.task-row:last-child {
-  border-bottom-width: 1px;
-  border-radius: 0 0 8px 8px;
-}
-.task-row:only-child {
-  border-radius: calc(8px * var(--style-roundness, 1));
-}
-.task-row:hover {
-  background: var(--surface);
+/* Rows sit on the page, with a line between them; the heading above has its own. */
+.task-row:not(:first-child) {
+  border-top: 1px solid var(--line);
 }
 .task-title {
   padding: 0;
@@ -752,7 +736,7 @@ button svg {
   font-size: 9px;
   color: var(--muted);
   font-weight: 400;
-  font-family: ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
 }
 .priority {
   display: flex;
@@ -791,7 +775,7 @@ button svg {
   white-space: nowrap;
 }
 .due.overdue {
-  color: #a45140;
+  color: var(--danger);
 }
 .row-meta {
   display: flex;
@@ -2102,16 +2086,6 @@ input[type="search"]:not(.search input) {
   margin-bottom: 16px;
 }
 .task-title-row { display: flex; align-items: center; gap: 10px; }
-.task-title-row .task-key {
-  flex: none;
-  margin: 0;
-  max-width: 140px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--type-meta);
-  color: var(--muted);
-}
 .task-type-control,
 .task-priority-control {
   position: relative;
@@ -2202,7 +2176,6 @@ input[type="search"]:not(.search input) {
   max-width: 100%;
   border: 1px solid var(--line);
   box-shadow: none;
-  margin-bottom: 6px;
 }
 .task-rich-tools .rich-toolbar {
   display: flex;
@@ -2226,7 +2199,8 @@ input[type="search"]:not(.search input) {
   overscroll-behavior: none;
   padding: 12px;
   border: 1px solid var(--line);
-  border-radius: calc(7px * var(--style-roundness, 1));
+  border-top: 0;
+  border-radius: 0 0 calc(7px * var(--style-roundness, 1)) calc(7px * var(--style-roundness, 1));
   font-family: inherit;
   font-size: 13px;
   line-height: 1.6;

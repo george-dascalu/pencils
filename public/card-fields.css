@@ -1,7 +1,7 @@
 /* Card fields a project turned off (T23, card-fields.js) leave every surface: List and Tree rows,
    phone summaries, the card editor and date editor, Kanban and board cards, relationship rows and
    the filters. The root lists them in data-fields-off; values stay in the files. */
-:root[data-fields-off~="type"] :is(.task-row .task-type, .phone-task-meta > .icon:first-child, .kanban-card .task-type, .task-title-row > .task-identity-row, .canvas-task-type, .task-relationship-link > .icon:first-child, .task-relationship-identity > .icon:first-child, label.field:has(> #filter-type)),
+:root[data-fields-off~="type"] :is(.task-row .task-type, .phone-task-meta > .icon:first-child, .kanban-card .task-type, .task-editor-head .task-identity-row, .canvas-task-type, .task-relationship-link > .icon:first-child, .task-relationship-identity > .icon:first-child, label.field:has(> #filter-type)),
 :root[data-fields-off~="assignee"] :is(.calendar-event-assignee, .row-assignee, .phone-field[data-field="assignee"], .task-assignee-field, .kanban-assignee, .task-relationship-assignee, .canvas-task-assignee, label.field:has(> #filter-assignee), [data-relationship-sort="assignee"]),
 :root[data-fields-off~="status"] :is(.calendar-event-fields > .field-chip-status, .row-status, .phone-field[data-field="status"], #task-form .field:has(> select[name="status"]), .task-relationship-status, .canvas-task-status, label.field:has(> :is(#filter-status, #filter-completion)), [data-relationship-sort="status"]),
 :root[data-fields-off~="priority"] :is(.calendar-event-fields > .field-chip-priority, .row-priority, .phone-field[data-field="priority"], #task-form .field:has(> [data-task-picker="priority"]), .kanban-card .field-chip-priority, .task-relationship-priority, .canvas-task-priority, label.field:has(> #filter-priority), [data-relationship-sort="priority"]),
@@ -46,13 +46,16 @@
 .task-create-form[data-create-off~="assignee"][data-create-off~="status"][data-create-off~="priority"] .task-metadata-main > .task-dates { grid-column: 1 / -1; }
 /* With its field box gone, the card editor's dates take the whole row and fit one line (F0.21-93). */
 :root[data-fields-off~="assignee"][data-fields-off~="status"][data-fields-off~="priority"] .task-dialog .task-metadata-main > .task-dates { grid-column: 1 / -1; }
-/* Field boxes count only the fields they show: 1 while a field is on, 0 once it is off. On phones a
-   box is 44px per field and 40px more for the status, 216px with all four. */
+/* Field groups count only the fields they show: 1 while a field is on, 0 once it is off. On phones a
+   group is 44px per field and 60px more for the status and the date, 236px with all four; the smallest
+   phones give the card ID 20px of it. */
 /* Minimum widths in a narrow box: the status keeps room for a short word, the date its start (F0.22-3). */
 :root { --box-status-min: 44px; --box-date-min: 44px; }
 :root { --box-assignee: 1; --box-status: 1; --box-priority: 1; --box-date: 1;
-  --phone-box-min: calc(44px * (var(--box-assignee) + var(--box-status) + var(--box-priority) + var(--box-date)));
-  --phone-box-width: calc(var(--phone-box-min) + 40px * var(--box-status)); }
+  --phone-box-min: calc(44px * (var(--box-assignee) + var(--box-status) + var(--box-priority)) + var(--phone-date) * var(--box-date));
+  --phone-box-extra: 54px; --phone-date: 50px;
+  --phone-box-width: calc(var(--phone-box-min) + var(--phone-box-extra) * var(--box-status)); }
+@media (max-width: 374px) { :root { --phone-box-extra: 40px; --phone-date: 44px; } }
 :root[data-fields-off~="assignee"] { --box-assignee: 0; }
 :root[data-fields-off~="status"] { --box-status: 0; }
 :root[data-fields-off~="priority"] { --box-priority: 0; }

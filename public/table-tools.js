@@ -90,7 +90,7 @@ export function tableTools(ctx) {
   // Sort is an icon like the other views' sort, with a badge counting its sorts.
   const sortSummary = (count) => {
     const name = `Sort${count ? ` (${count} active)` : ""}`;
-    return `<summary class="icon-summary" aria-label="${name}" title="${name}">${icon("sort")}${count ? `<span class="filter-count" aria-hidden="true">${count}</span>` : ""}</summary>`;
+    return `<summary class="icon-summary" aria-label="${name}" title="${name}">${icon("sort")}<span class="tool-label" aria-hidden="true">Sort</span>${count ? `<span class="filter-count" aria-hidden="true">${count}</span>` : ""}</summary>`;
   };
   function filterHTML(f, i) {
     const field = tableFields(state.config).find((x) => x.key === f.field);

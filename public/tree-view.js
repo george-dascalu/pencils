@@ -40,7 +40,7 @@ export function taskTree({ state, icon, taskRow }) {
       .join("");
     const [glyph, name] = { normal: ["tree", "normal"], expanded: ["expand", "all expanded"], collapsed: ["shrink", "all collapsed"] }[state.treeMode];
     // No title above the tree (F0.22-24): the row holds only the Subtasks button, when there is one.
-    return `${flat ? "" : `<div class="section-title"><span class="line"></span><button type="button" class="icon-button" data-action="tree-cycle" aria-label="Subtasks: ${name}" title="Subtasks: ${name}">${icon(glyph)}</button></div>`}<div class="tree-wrapper" data-keep-scroll="tree">${html}</div>`;
+    return `${flat ? "" : `<div class="section-title"><button type="button" class="icon-button" data-action="tree-cycle" aria-label="Subtasks: ${name}" title="Subtasks: ${name}">${icon(glyph)}</button></div>`}<div class="tree-wrapper" data-keep-scroll="tree">${html}</div>`;
   }
   function frame(content) {
     let tree = content.querySelector(".tree-wrapper");

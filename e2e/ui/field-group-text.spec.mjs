@@ -23,12 +23,10 @@ onDevices(['desktop', 'ipad', 'phone'], () => test('grouped assignee, status and
       const status = page.locator('.canvas-task-status').first();
       const style = await status.evaluate(el => { const s = getComputedStyle(el); return { image: s.backgroundImage, size: s.backgroundSize, position: s.backgroundPosition, appearance: s.appearance, font: s.fontSize }; });
       expect(style.image).toContain('data:image/svg+xml');
-      if (page.viewportSize().width > 600) {
-        expect(style.image).toContain('linear-gradient');
-        const sizes = style.size.split(',').map(value => value.trim());
-        expect(sizes[0]).toMatch(/^1px /);
-        expect(parseFloat(sizes[1]), 'the arrow keeps its own size beside the thin divider').toBeGreaterThan(1);
-      } else expect(style.image).not.toContain('linear-gradient');
+      expect(style.image, 'the dot has the status colour').toContain('radial-gradient');
+      const sizes = style.size.split(',').map(value => value.trim());
+      expect(parseFloat(sizes[0]), 'the arrow keeps its own size beside the dot').toBeGreaterThan(8);
+      expect(sizes[1]).toBe('8px 8px');
       await status.click();
       await expect(page.locator('#shared-select-menu')).toBeVisible();
       await page.locator('#shared-select-menu').getByRole('option', { name: 'Done', exact: true }).click();

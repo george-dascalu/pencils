@@ -31,7 +31,7 @@ import { renderCanvasEdges } from "./canvas-lines.js";
 import { boardTaskState, unavailableTaskHTML } from "./board-task-state.js";
 import { draftTaskData, draftTaskFields } from "./draft-task.js";
 import { installSelectMenus } from "./select-menu.js";
-import { taskColorAttributes, taskFieldColor, installTaskControlColors, fieldBoxStyle } from "./task-colors.js";
+import { taskColorAttributes, taskFieldColor, installTaskControlColors } from "./task-colors.js";
 import { boardObjectDialog } from "./board-object-panel.js";
 import { boardTaskEditor } from "./board-task-editor.js";
 import { cardTrail } from "./task-trail.js";
@@ -1285,6 +1285,10 @@ function tableView(tasks) {
 const kanban = kanbanBoard({ ...rowContext, inlineTaskFields });
 
 let taskPanelController = null, restoreDialogFocus = null;
+// The row of the card in the editor has the selected look. A style rule outlives each redraw of the list.
+const openCardStyle = new CSSStyleSheet();
+document.adoptedStyleSheets = [...document.adoptedStyleSheets, openCardStyle];
+const showOpenCard = (id) => openCardStyle.replaceSync(id ? `.task-row[data-card="${CSS.escape(id)}"] { background-color: var(--selected); --muted: var(--ink-soft); }` : "");
 // Small operations open at a width sized to their content instead of the full dialog.
 const COMPACT_DIALOGS = ["board", "canvas-note", "canvas-name", "bulk-stickies", "quick-capture", "view", "keyboard-connector", "frame-link", "board-link"];
 function showDialog(html, kind, { boardPanel = false, nodeId = null } = {}) {
@@ -1390,6 +1394,7 @@ function closeDialog(force = false, { confirmDirty = true, keepDraft = false, re
   if (force) features.clearDraft();
   const closedCard = form?.dataset.id;
   cardTrail.clear();
+  showOpenCard(null);
   // Navigation guards see an accepted close immediately; only disposal waits for the fade.
   state.dialog = null;
   state.boardTaskEditor = null;
@@ -1721,7 +1726,7 @@ function taskDialog(id = null, defaults = {}, replace = false) {
   const picker = (name, title, value, choices, iconOnly = false) =>
     taskPickerHTML({ name, title, value, choices, iconOnly }, { esc, icon, state });
   const metadata = {
-    priority: `<div class="field"><span class="sr-only">Priority</span>${picker(
+    priority: `<div class="field"><span class="field-name">Priority</span>${picker(
       "priority",
       "Priority",
       t.priority,
@@ -1730,15 +1735,14 @@ function taskDialog(id = null, defaults = {}, replace = false) {
         label: priorityLabel(value),
         icon: `priority-${value}`,
       })),
-      true,
     )}</div>`,
-    status: `<label class="field"><span class="sr-only">Status</span><select name="status" aria-label="Status" ${taskColorAttributes(state, "status", t.status)}>${options(id ? nextStatuses(state.config, t.status) : statuses, t.status, statusNames)}</select></label>`,
-    assignee: `<label class="field task-assignee-field"><span class="sr-only">Assignee</span><span class="task-assignee-choice"><span data-assignee-avatar>${assigneeHTML(t)}</span><select name="assignee" aria-label="Assignee" ${taskColorAttributes(state, "assignee", t.assignee)} ${assigneeHint(state) ? 'aria-describedby="task-assignee-help"' : ""}>${assigneeOptions(state, t.assignee, esc)}</select></span></label>`,
+    status: `<label class="field"><span class="field-name">Status</span><select name="status" aria-label="Status" ${taskColorAttributes(state, "status", t.status)}>${options(id ? nextStatuses(state.config, t.status) : statuses, t.status, statusNames)}</select></label>`,
+    assignee: `<label class="field task-assignee-field"><span class="field-name">Assignee</span><span class="task-assignee-choice"><span data-assignee-avatar>${assigneeHTML(t)}</span><select name="assignee" aria-label="Assignee" ${taskColorAttributes(state, "assignee", t.assignee)} ${assigneeHint(state) ? 'aria-describedby="task-assignee-help"' : ""}>${assigneeOptions(state, t.assignee, esc)}</select></span></label>`,
   };
   // A new card has no actions, so its close button ends the title row instead of a row of its own (F0.21-93).
   const closeButton = `<button type="button" class="icon-button" data-action="dialog-close" aria-label="Close dialog">${icon("close")}</button>`;
-  const html = `<dialog class="dialog task-dialog" aria-label="Card editor"><form id="task-form" class="${id ? "task-edit-form" : "task-create-form"}" data-board="${esc(!id && ["board", "drawing"].includes(state.view) ? state.selectedBoard : "")}" data-draft-node="${esc(t.draftNode || "")}" data-id="${esc(id || "")}"${id ? "" : ` data-create-off="${esc((state.config?.create_off || []).join(" "))}"`} data-revision="${esc(t.revision || "")}">
-    <div class="dialog-head task-editor-head">${id || isDraft ? `<div class="task-editor-header-row">${id && cardTrail.peek() ? (() => { const name = `Back to ${task(cardTrail.peek())?.key || cardTrail.peek()}`; return `<button type="button" class="icon-button" data-action="task-back" aria-label="${esc(name)}" title="${esc(name)}">${icon("arrow-left")}</button>`; })() : ""}${id ? `<div class="task-editor-actions" role="group" aria-label="Card actions"><button type="button" class="icon-button danger" data-action="task-delete" data-id="${esc(id)}" aria-label="Delete card" title="Delete card">${icon("trash")}</button><button type="button" class="icon-button" data-feature="task-duplicate" aria-label="Duplicate card" title="Duplicate card">${icon("duplicate")}</button><button type="button" class="icon-button" data-feature="task-archive" aria-label="${t.archived ? "Unarchive card" : "Archive card"}" title="${t.archived ? "Unarchive card" : "Archive card"}">${icon("archive")}</button><button type="button" class="icon-button" data-feature="task-history" aria-expanded="false" aria-label="Version history" title="Version history">${icon("clock")}</button><button type="button" class="icon-button" data-feature="task-comments" aria-expanded="false" aria-label="Card comments" title="Comments">${icon("comment")}</button><button type="button" class="icon-button" data-feature="task-board" aria-pressed="false" aria-label="Card board" title="Card board">${icon("board")}</button></div>` : isDraft ? `<div class="task-editor-actions" role="group" aria-label="Draft actions"><button type="button" class="icon-button" data-feature="draft-finalise" aria-label="Finalise card" title="Finalise card">${icon("task")}</button></div>` : ""}${closeButton}</div>` : ""}<div class="task-title-row"><div class="task-identity-row">
+  // The type, the ID and the star lead the header; a new card, which has no header, shows its type beside the title.
+  const identity = `<div class="task-identity"><div class="task-identity-row">
       ${picker(
         "type",
         "Card type",
@@ -1746,9 +1750,11 @@ function taskDialog(id = null, defaults = {}, replace = false) {
         types.map((value) => ({ value, label: label(value), icon: typeIconName(state.config, value) })),
         true,
       )}
-    </div>${t.key || id ? `<span class="task-id task-key" title="${esc(t.key || id)}">${esc(t.key || id)}</span>` : isDraft ? '<span class="task-id task-key">Draft</span>' : ""}${id ? bookmarks.button("card", state.project.id, id) : ""}<input class="title-input" name="title" aria-label="Card title" value="${esc(t.title)}" placeholder="Card title" required maxlength="300" autofocus>${id || isDraft ? "" : closeButton}</div></div>
+    </div>${t.key || id ? `<span class="task-id task-key" title="${esc(t.key || id)}">${esc(t.key || id)}</span>` : isDraft ? '<span class="task-id task-key">Draft</span>' : ""}${id ? bookmarks.button("card", state.project.id, id) : ""}</div>`;
+  const html = `<dialog class="dialog task-dialog" aria-label="Card editor"><form id="task-form" class="${id ? "task-edit-form" : "task-create-form"}" data-board="${esc(!id && ["board", "drawing"].includes(state.view) ? state.selectedBoard : "")}" data-draft-node="${esc(t.draftNode || "")}" data-id="${esc(id || "")}"${id ? "" : ` data-create-off="${esc((state.config?.create_off || []).join(" "))}"`} data-revision="${esc(t.revision || "")}">
+    <div class="dialog-head task-editor-head">${id || isDraft ? `<div class="task-editor-header-row">${id && cardTrail.peek() ? (() => { const name = `Back to ${task(cardTrail.peek())?.key || cardTrail.peek()}`; return `<button type="button" class="icon-button" data-action="task-back" aria-label="${esc(name)}" title="${esc(name)}">${icon("arrow-left")}</button>`; })() : ""}${identity}${id ? `<div class="task-editor-actions" role="group" aria-label="Card actions"><button type="button" class="icon-button danger" data-action="task-delete" data-id="${esc(id)}" aria-label="Delete card" title="Delete card">${icon("trash")}</button><button type="button" class="icon-button" data-feature="task-duplicate" aria-label="Duplicate card" title="Duplicate card">${icon("duplicate")}</button><button type="button" class="icon-button" data-feature="task-archive" aria-label="${t.archived ? "Unarchive card" : "Archive card"}" title="${t.archived ? "Unarchive card" : "Archive card"}">${icon("archive")}</button><button type="button" class="icon-button" data-feature="task-history" aria-expanded="false" aria-label="Version history" title="Version history">${icon("clock")}</button><button type="button" class="icon-button" data-feature="task-comments" aria-expanded="false" aria-label="Card comments" title="Comments">${icon("comment")}</button><button type="button" class="icon-button" data-feature="task-board" aria-pressed="false" aria-label="Card board" title="Card board">${icon("board")}</button></div>` : isDraft ? `<div class="task-editor-actions" role="group" aria-label="Draft actions"><button type="button" class="icon-button" data-feature="draft-finalise" aria-label="Finalise card" title="Finalise card">${icon("task")}</button></div>` : ""}${closeButton}</div>` : ""}<div class="task-title-row">${id || isDraft ? "" : identity}<input class="title-input" name="title" aria-label="Card title" value="${esc(t.title)}" placeholder="Card title" required maxlength="300" autofocus>${id || isDraft ? "" : closeButton}</div></div>
     <div class="task-editor-content"><div class="dialog-body"><div class="form-error hidden" role="alert"></div>
-      <div class="task-metadata"><div class="task-metadata-main"><div class="task-fields field-box" ${fieldBoxStyle(state, t.priority)}>${metadata.assignee}${metadata.status}${metadata.priority}</div><div class="field task-dates"><span class="sr-only">Dates</span>${taskDateRangeHTML(t, esc, icon)}</div></div>${taskTagsHTML(state, t.tags || [], esc, icon)}</div>
+      <div class="task-metadata"><div class="task-metadata-main"><div class="task-fields field-box">${metadata.assignee}${metadata.status}${metadata.priority}</div><div class="field task-dates"><span class="field-name">Dates</span>${taskDateRangeHTML(t, esc, icon)}</div></div>${taskTagsHTML(state, t.tags || [], esc, icon)}</div>
       ${assigneeHint(state) ? `<p id="task-assignee-help" class="sr-only">${esc(assigneeHint(state))}</p>` : ""}
       ${taskDescriptionHTML(t.body, { esc, icon })}
       <input type="hidden" name="parent" value="${esc(t.parent || "")}">
@@ -1782,6 +1788,7 @@ function taskDialog(id = null, defaults = {}, replace = false) {
     state.dirty = false;
     features.dialogOpened("task");
   } else showDialog(html, "task", { boardPanel: ["board", "drawing"].includes(state.view) });
+  showOpenCard($("#task-form")?.dataset.id);
 }
 
 async function openHelp(article = "start") {

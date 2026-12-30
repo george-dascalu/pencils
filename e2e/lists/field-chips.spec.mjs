@@ -29,7 +29,6 @@ const look = (page, selector) => page.evaluate((selector) => {
   const cs = getComputedStyle(el), r = el.getBoundingClientRect();
   return { w: Math.round(r.width), h: Math.round(r.height), radius: cs.borderTopLeftRadius, border: cs.borderTopWidth, tinted: cs.backgroundColor !== "rgba(0, 0, 0, 0)", font: cs.fontSize };
 }, selector);
-const surfaceColor = (page) => page.evaluate(() => { const el = document.createElement("span"); el.style.background = "var(--surface)"; document.body.append(el); const c = getComputedStyle(el).backgroundColor; el.remove(); return c; });
 // The parent's card editor, with its four relationship rows, is the reference.
 async function reference(page) {
   await openView(page, "list", ".task-row");
@@ -52,61 +51,49 @@ const room = (page, chip, holder) => page.evaluate(([chip, holder]) => {
   const h = c.closest(holder).getBoundingClientRect(), r = c.getBoundingClientRect();
   return { top: Math.round(r.top - h.top), bottom: Math.round(h.bottom - r.bottom), holder: Math.round(h.height) };
 }, [chip, holder]);
-// Since 29 Oct (item 15) fields that appear together sit in one box that carries the fill and the
-// border; Table cells, which hold one field each, keep their own.
-function listChips(ref, list, chips, label, boxed = true) {
+function listChips(ref, list, chips, label) {
   expect(chips.assignee.h, `${label} assignee ${JSON.stringify(chips.assignee)}`).toBe(list.size);
   expect(chips.assignee.w, `${label} assignee keeps room for its name`).toBeGreaterThanOrEqual(list.size);
   expect(chips.assignee.radius, `${label} assignee is a rounded square like the status`).toBe(ref.status.radius);
   if (chips.status) {
     expect(chips.status.h, `${label} status ${JSON.stringify(chips.status)}`).toBe(list.size);
     expect(chips.status.radius, `${label} status radius`).toBe(ref.status.radius);
-    expect(chips.status.border).toBe("1px");
-    expect(chips.status.tinted, `${label} status fill`).toBe(!boxed);
+    expect(chips.status.tinted, `${label} status fill`).toBe(false);
   }
   expect(chips.priority.h, `${label} priority ${JSON.stringify(chips.priority)}`).toBe(list.size);
   expect(chips.priority.w, `${label} priority width`).toBe(list.priority);
   expect(chips.priority.radius, `${label} priority radius`).toBe(ref.priority.radius);
-  expect(chips.priority.tinted, `${label} priority fill`).toBe(!boxed);
+  expect(chips.priority.tinted, `${label} priority fill`).toBe(false);
   expect(list.size, "lists are smaller than the card editor").toBeLessThan(ref.assignee.h);
 }
 
-// Owner feedback, 28 October 2026: values differ by border and text colour only; the fill stays
-// the neutral surface in every view and theme. Since 29 Oct (item 15) assignee, status and priority
-// share one box: the box carries the fill and a border in the priority's colour, and each field
-// keeps its value's text colour.
-test("fields colour only their border and text", async ({ page }) => {
+// Owner request, 30 December 2026 (F0.24-10): the fields are plain text and marks. Nothing has a box,
+// a border or a fill; the status has a dot in its colour and the priority its icon in its colour.
+test("fields have no box, and only the status dot and the priority icon carry the value's colour", async ({ page }) => {
   await reference(page);
-  const paint = (selector, pseudo = null) => page.evaluate(([selector, pseudo]) => [...document.querySelectorAll(selector)].filter((el) => el.getClientRects().length).map((el) => { const cs = getComputedStyle(el, pseudo); return { bg: cs.backgroundColor, border: cs.borderTopColor, ink: getComputedStyle(el).color }; }), [selector, pseudo]);
+  const paint = (selector, pseudo = null) => page.evaluate(([selector, pseudo]) => [...document.querySelectorAll(selector)].filter((el) => el.getClientRects().length).map((el) => { const cs = getComputedStyle(el, pseudo); return { bg: cs.backgroundColor, border: cs.borderTopColor, width: cs.borderTopWidth, ink: cs.color, content: cs.content }; }), [selector, pseudo]);
   const clear = "rgba(0, 0, 0, 0)";
+  const plain = async (box, status, priority, label) => {
+    const boxes = await paint(box);
+    expect(boxes.length, `${label}: groups`).toBeGreaterThanOrEqual(2);
+    for (const el of boxes) expect([el.bg, el.width], `${label}: the group has no fill and no border`).toEqual([clear, "0px"]);
+    for (const pseudo of ["::before", "::after"]) for (const el of await paint(box, pseudo)) expect(el.content, `${label}: no box behind the fields`).toBe("none");
+    for (const field of [status, priority]) for (const el of await paint(field)) expect([el.bg, el.border], `${label}: ${field} has no fill and no border`).toEqual([clear, clear]);
+    expect(new Set((await paint(status)).map((el) => el.ink)).size, `${label}: status text is neutral`).toBe(1);
+    expect(new Set((await paint(status, "::before")).map((el) => el.bg)).size, `${label}: the dot has the status's colour`).toBeGreaterThan(1);
+    expect(new Set((await paint(priority)).map((el) => el.ink)).size, `${label}: the icon has the priority's colour`).toBeGreaterThan(1);
+  };
   for (const theme of ["light", "dark"]) {
     await page.evaluate((theme) => window.PencilsAppearance.write({ theme }), theme);
     // Colours may ease between themes; read them once no transition is running.
     await page.waitForFunction(() => !document.getAnimations().some((a) => a instanceof CSSTransition && a.playState === "running"));
-    const surface = await surfaceColor(page);
-    const boxes = await paint(".task-relationship-metadata.field-box", "::before"), borders = await paint(".task-relationship-metadata.field-box", "::after");
-    expect(boxes.length, `${theme}: relationship boxes`).toBeGreaterThanOrEqual(2);
-    for (const box of boxes) expect(box.bg, `${theme} relationship box fill is neutral`).toBe(surface);
-    expect(new Set(borders.map((b) => b.border)).size, `${theme} relationship box borders follow the priority ${JSON.stringify(boxes)}`).toBeGreaterThan(1);
-    for (const field of [".task-relationship-status .field-chip", ".task-relationship-priority .field-chip"]) {
-      const items = await paint(field);
-      for (const item of items) expect([item.bg, item.border], `${theme} ${field} leaves fill and border to the box`).toEqual([clear, clear]);
-      expect(new Set(items.map((i) => i.ink)).size, `${theme} ${field} text colours vary ${JSON.stringify(items)}`).toBeGreaterThan(1);
-    }
-    expect((await paint("#task-form .task-fields"))[0].bg, `${theme} card field box fill`).toBe(surface);
-    expect((await paint('#task-form select[name="status"]'))[0].bg, `${theme} card status leaves the fill to the box`).toBe(clear);
+    await plain(".task-relationship-metadata.field-box", ".task-relationship-status .field-chip", ".task-relationship-priority .field-chip", `${theme} relationships`);
+    expect((await paint("#task-form .task-fields"))[0].bg, `${theme} card fields`).toBe(clear);
+    expect((await paint('#task-form select[name="status"]'))[0].bg, `${theme} card status`).toBe(clear);
   }
   await page.evaluate(() => window.PencilsAppearance.write({ theme: "light" }));
   await openView(page, "list", ".task-row");
-  const surface = await surfaceColor(page);
-  const boxes = await paint(".task-row .row-fields", "::before"), borders = await paint(".task-row .row-fields", "::after");
-  for (const box of boxes) expect(box.bg, "row box fill is neutral").toBe(surface);
-  expect(new Set(borders.map((b) => b.border)).size, `row box borders follow the priority ${JSON.stringify(borders)}`).toBeGreaterThan(1);
-  for (const field of [".task-row .row-status .field-chip", ".task-row .row-priority .field-chip", ".task-row .row-assignee .task-assignee:not(.unassigned)"]) {
-    const items = await paint(field);
-    for (const item of items) expect([item.bg, item.border], `${field} leaves fill and border to the box`).toEqual([clear, clear]);
-    expect(new Set(items.map((i) => i.ink)).size, `${field} text colours vary`).toBeGreaterThan(1);
-  }
+  await plain(".task-row .row-fields", ".task-row .row-status .field-chip", ".task-row .row-priority .field-chip", "rows");
 });
 
 // Owner feedback, 28 October 2026: every task assignee avatar is a rounded square
@@ -133,8 +120,9 @@ onDevices(["desktop", "phone"], () => test("assignee avatars are rounded squares
 onDevices(["desktop", "ipad"], () => test("card editor keeps its full-size fields", async ({ page, device }) => {
   const ref = await reference(page);
   const control = device === "desktop" ? 32 : 44;
-  // Priority is a square like the assignee (29 Oct; it used to keep 12px for a dropdown arrow it no longer has).
-  expect([ref.assignee.h, ref.status.h, ref.priority.h, ref.priority.w]).toEqual([control, control, control, control]);
+  expect([ref.assignee.h, ref.status.h, ref.priority.h]).toEqual([control, control, control]);
+  // The priority says its word (F0.24-11), so it is wider than its icon's target.
+  expect(ref.priority.w).toBeGreaterThan(control);
 }));
 
 onDevices(["desktop", "ipad", "phone"], () => test("relationship rows use the list chips, with one status width and room around them", async ({ page, device }) => {
@@ -214,9 +202,7 @@ onDevices(["phone"], () => test("phone List and Tree summaries use the list chip
       priority: await look(page, `${meta} .phone-task-priority`),
     };
     listChips(ref, LIST.phone, chips, `${view} phone summary`);
-    const surface = await surfaceColor(page);
-    // The box is drawn behind the 44px field targets (29 Oct, item 16).
-    expect(await page.locator(`${meta} .field-box`).evaluate((el) => getComputedStyle(el, "::before").backgroundColor), "neutral fill like the other lists").toBe(surface);
+    expect(await page.locator(`${meta} .field-box`).evaluate((el) => getComputedStyle(el, "::before").content), "no box, like the other lists").toBe("none");
     await expect(page.locator(`.task-row[data-task-order-row="${app.children[0].id}"] .phone-task-meta .task-assignee`), "unassigned cards show the empty avatar like other lists").toHaveCount(1);
     const row = await page.locator(`.task-row[data-task-order-row="${app.children[1].id}"]`).boundingBox();
     expect(row.height, `rows stay compact: ${row.height}`).toBeLessThanOrEqual(76);
@@ -232,7 +218,7 @@ onDevices(["desktop", "ipad"], () => test("Table cells use the list chips with r
     assignee: await look(page, `${row} td[data-column-key="assignee"] .task-assignee`),
     status: await look(page, `${row} td[data-column-key="status"] .table-cell-value`),
     priority: await look(page, `${row} td[data-column-key="priority"] .table-cell-value`),
-  }, "table", false);
+  }, "table");
   for (const key of ["status", "priority"]) {
     const space = await room(page, `${row} td[data-column-key="${key}"] .table-cell-value`, "td");
     expect(space.top >= 4 && space.bottom >= 4, `${key} cell has room ${JSON.stringify(space)}`).toBe(true);

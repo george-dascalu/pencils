@@ -4,7 +4,7 @@ const app=useApp(async store=>{
  const task=await store.createTask(project.id,{title:'Read the full name',assignee:'George',status:'todo',priority:'high'});
  return {project,task};
 });
-onDevices(['desktop','ipad','phone'],()=>test('names use the available space and fields have subtle separators @gate',async({page,device})=>{
+onDevices(['desktop','ipad','phone'],()=>test('names use the available space and fields have no separators @gate',async({page,device})=>{
  for(const view of ['list','tree','table','kanban']) {
   await page.goto(`${app.base}/#project/${app.project.id}/${view}`);
   const name=page.locator('.main .task-assignee[data-full-name="George"]:visible').first();
@@ -15,10 +15,9 @@ onDevices(['desktop','ipad','phone'],()=>test('names use the available space and
   if(device==='desktop') await expect(name).toHaveText('George');
   if(['list','tree'].includes(view)) {
    const field=page.locator(device==='phone'?'.phone-task-fields .phone-field[data-field="status"]':'.row-fields > .row-status').first();
-   const divider=await field.evaluate(el=>({shadow:getComputedStyle(el).boxShadow,content:getComputedStyle(el,'::before').content,width:getComputedStyle(el,'::before').width}));
+   const divider=await field.evaluate(el=>({shadow:getComputedStyle(el).boxShadow,content:getComputedStyle(el,'::before').content}));
    expect(divider.shadow).toBe('none');
-   if(device!=='phone') { expect(divider.content).toBe('""');expect(divider.width).toBe('1px'); }
-   else expect(divider.content).toBe('none');
+   expect(divider.content).toBe('none');
   }
  }
  await page.screenshot({path: test.info().outputPath(`assignee-names-${device}.png`)});

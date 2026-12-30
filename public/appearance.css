@@ -351,7 +351,6 @@ body {
 }
 [data-theme="dark"]
   :is(
-    .task-row,
     .task-table,
     .task-table th,
     .task-table td,
@@ -386,7 +385,6 @@ body {
     .search,
     .filter,
     .button,
-    .icon-button,
     .board-tools,
     .board-tools button,
     .board-controls,
@@ -399,6 +397,10 @@ body {
     .canvas-inline-form
   ) {
   background-color: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+[data-theme="dark"] .icon-button {
   color: var(--ink);
   border-color: var(--line);
 }
@@ -415,12 +417,9 @@ body {
   :is(
     .button:hover,
     .icon-button:hover,
-    .task-row:hover,
     .kanban-card:hover,
     .project-card:hover,
-    .tab.active,
     .tab:hover,
-    .topbar .document-tab-open[aria-current="page"],
     .board-tools button:not(.active):hover,
     .spreadsheet .range-selected,
     .calendar-day.today,
@@ -444,7 +443,6 @@ body {
     .task-title,
     .task-name,
     .breadcrumb strong,
-    .breadcrumb .document-tab-open[aria-current="page"],
     .project-card strong,
     .dashboard-metrics strong,
     .planning-head h2,
@@ -491,7 +489,6 @@ body {
     .status,
     .status-badge,
     .type-badge,
-    .count,
     .calendar-day.muted
   ) {
   background: var(--surface-soft);
@@ -573,7 +570,6 @@ body {
   :is(
     .task-assignee,
     .tab-count,
-    .section-title .count,
     .progress
   ) {
   background: var(--surface-soft);
@@ -600,9 +596,6 @@ body {
   background: var(--surface);
   color: var(--ink);
   border-color: var(--line);
-}
-[data-theme="dark"] .kanban-column .count {
-  color: var(--muted);
 }
 .empty h2 {
   font-family: var(--app-font);

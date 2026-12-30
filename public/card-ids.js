@@ -6,7 +6,7 @@ export const cardIdsShown = (storage) => storage.get(KEY, true) !== false;
 export const cardIdsButton = (storage, icon) => {
   const shown = cardIdsShown(storage);
   // A name before the button, shown in phones' View options (one row per option there).
-  return `<label class="card-ids-control"><span class="control-label">Card IDs</span><button type="button" class="icon-button" data-card-ids aria-pressed="${shown}" aria-label="Card IDs" title="${shown ? "Hide" : "Show"} card IDs">${icon("hash")}</button></label>`;
+  return `<label class="card-ids-control"><span class="control-label">Card IDs</span><button type="button" class="icon-button" data-card-ids aria-pressed="${shown}" aria-label="Card IDs" title="${shown ? "Hide" : "Show"} card IDs">${icon("hash")}<span class="tool-label" aria-hidden="true">IDs</span></button></label>`;
 };
 export function installCardIds({ storage, renderView }) {
   const apply = () => document.documentElement.toggleAttribute("data-ids-hidden", !cardIdsShown(storage));

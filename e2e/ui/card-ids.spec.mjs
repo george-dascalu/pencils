@@ -38,8 +38,8 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
     expect(await button(page).evaluate((el, home) => !!el.closest(home), { desktop: '#view-toolbar .toolbar-left', ipad: '.topbar-view-tools', phone: '.mobile-view-options' }[device])).toBe(true);
     await expect(button(page)).toHaveAttribute('aria-pressed', 'true');
     expect(await shown(key)).toBe(true);
-    // Bordered like Sort; a filled accent background clearly marks IDs as on.
-    const filled = () => button(page).evaluate(el => { const probe = document.body.appendChild(Object.assign(document.createElement('span'), { style: 'color: var(--green)' })); const green = getComputedStyle(probe).color; probe.remove(); return getComputedStyle(el).backgroundColor === green; });
+    // Drawn like Sort; the selected look marks IDs as on.
+    const filled = () => button(page).evaluate(el => { const probe = document.body.appendChild(Object.assign(document.createElement('span'), { style: 'background: var(--selected)' })); const selected = getComputedStyle(probe).backgroundColor; probe.remove(); return getComputedStyle(el).backgroundColor === selected; });
     if (device !== 'phone') {
       const look = (l) => l.evaluate(el => { const s = getComputedStyle(el); return [s.borderTopWidth, s.borderTopStyle, s.height]; });
       expect(await look(button(page))).toEqual(await look(page.locator('#sort-button')));
@@ -69,23 +69,23 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
       const control = await reveal(button(page));
       const colours = await control.evaluate(el => {
         const probe = document.body.appendChild(document.createElement('span'));
-        probe.style.color = 'var(--green)'; const accent = getComputedStyle(probe).color;
-        probe.style.color = 'var(--surface)'; const surface = getComputedStyle(probe).color;
-        probe.remove(); return { accent, surface };
+        probe.style.cssText = 'color: var(--green); background: var(--selected)';
+        const { color: accent, backgroundColor: selected } = getComputedStyle(probe);
+        probe.remove(); return { accent, selected };
       });
       await control.hover();
       await expect(control).toHaveAttribute('aria-pressed', 'true');
-      await expect(control).toHaveCSS('background-color', colours.accent);
-      await expect(control).toHaveCSS('color', colours.surface);
+      await expect(control).toHaveCSS('background-color', colours.selected);
+      await expect(control).toHaveCSS('color', colours.accent);
       await expect(control).toHaveAttribute('title', 'Hide card IDs');
       const size = await control.evaluate(el => [el.offsetWidth, el.offsetHeight]);
       await control.click();
       await expect(control).toHaveAttribute('aria-pressed', 'false');
-      await expect(control).not.toHaveCSS('background-color', colours.accent);
+      await expect(control).not.toHaveCSS('background-color', colours.selected);
       await expect(control).toHaveAttribute('title', 'Show card IDs');
       expect(await control.evaluate(el => [el.offsetWidth, el.offsetHeight])).toEqual(size);
       await control.click();
-      await expect(control).toHaveCSS('background-color', colours.accent);
+      await expect(control).toHaveCSS('background-color', colours.selected);
     }
   });
 });

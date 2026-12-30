@@ -49,9 +49,9 @@ onDevices(["desktop", "ipad"], () => {
     await expect(page.getByRole("button", { name: "Preview shot.png", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Link a board", exact: true })).toBeHidden();
     // The chosen tab wears the selected-segment look of the editor's pane buttons; shared control height.
-    const look = await first.evaluate((el) => { const s = getComputedStyle(el), green = getComputedStyle(document.body).getPropertyValue("--green"); const probe = document.createElement("i"); probe.style.color = green; document.body.append(probe); const accent = getComputedStyle(probe).color; probe.remove(); return { color: s.color, border: s.borderTopColor, accent, height: el.getBoundingClientRect().height }; });
+    const look = await first.evaluate((el) => { const s = getComputedStyle(el), green = getComputedStyle(document.body).getPropertyValue("--green"); const probe = document.createElement("i"); probe.style.color = green; probe.style.background = "var(--selected)"; document.body.append(probe); const { color: accent, backgroundColor: selected } = getComputedStyle(probe); probe.remove(); return { color: s.color, fill: s.backgroundColor, accent, selected, height: el.getBoundingClientRect().height }; });
     expect(look.color).toBe(look.accent);
-    expect(look.border).toBe(look.accent);
+    expect(look.fill).toBe(look.selected);
     expect(look.height).toBe(device === "desktop" ? 32 : 44);
     const other = await all.nth(1).evaluate((el) => getComputedStyle(el).color);
     expect(other).not.toBe(look.accent);

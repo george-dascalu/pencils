@@ -20,7 +20,7 @@ import { documentProperties, checkTags, matchesDocument, frontmatterTags } from 
 import { makeAnchor, documentThreads, threadRoots, validComment } from "./document-comments.js";
 import { boardComments } from "./board-comments.js";
 import { sketchPad } from "./sketch-pad.js";
-import { taskColorAttributes, fieldBoxStyle } from "./task-colors.js";
+import { taskColorAttributes } from "./task-colors.js";
 import { anchoredPanel } from "./anchored-panel.js";
 import { canOpenWindows, openItemWindow } from "./item-window.js";
 import { folderTree } from "./folder-tree.js";
@@ -646,7 +646,7 @@ export function projectDocuments(ctx) {
   function taskRow(t) {
     const config = queryConfig(t), colors = { ...state, config };
     const done = (config.done || []).includes(t.status);
-    return `<div class="document-task-row"><label class="document-checkbox-target"><input type="checkbox" class="document-checkbox" ${done ? "checked" : ""} data-task-query-done="${esc(t.id)}" data-task-query-project="${esc(t.project || "")}" aria-label="Done: ${esc(t.title)}"></label><button type="button" class="document-task-open" data-task-query-open="${esc(t.id)}" data-task-query-project="${esc(t.project || "")}" aria-label="Open ${esc(t.key || t.id)}: ${esc(t.title)}">${typeIcon(icon, state.config, t.type)}<span class="document-card-key">${esc(t.key || t.id)}</span><span class="document-task-title">${esc(t.title)}</span></button><span class="document-task-fields field-box" ${fieldBoxStyle(colors, t.priority)}>${ctx.assigneeHTML(t)}<span class="field-chip field-chip-status" ${taskColorAttributes(colors, "status", t.status)}>${esc(statusLabel(config, t.status))}</span><span class="field-chip field-chip-priority" role="img" aria-label="Priority: ${esc(priorityLabel(t.priority || "none"))}" ${taskColorAttributes(colors, "priority", t.priority)}>${icon(`priority-${t.priority || "none"}`)}</span></span></div>`;
+    return `<div class="document-task-row"><label class="document-checkbox-target"><input type="checkbox" class="document-checkbox" ${done ? "checked" : ""} data-task-query-done="${esc(t.id)}" data-task-query-project="${esc(t.project || "")}" aria-label="Done: ${esc(t.title)}"></label><button type="button" class="document-task-open" data-task-query-open="${esc(t.id)}" data-task-query-project="${esc(t.project || "")}" aria-label="Open ${esc(t.key || t.id)}: ${esc(t.title)}">${typeIcon(icon, state.config, t.type)}<span class="document-card-key">${esc(t.key || t.id)}</span><span class="document-task-title">${esc(t.title)}</span></button><span class="document-task-fields field-box">${ctx.assigneeHTML(t)}<span class="field-chip field-chip-status" ${taskColorAttributes(colors, "status", t.status)}>${esc(statusLabel(config, t.status))}</span><span class="field-chip field-chip-priority" role="img" aria-label="Priority: ${esc(priorityLabel(t.priority || "none"))}" ${taskColorAttributes(colors, "priority", t.priority)}>${icon(`priority-${t.priority || "none"}`)}</span></span></div>`;
   }
   const queryTasks = () => state.project?.personal ? everywhere?.tasks || [] : state.tasks || [];
   function renderTaskQueries(root) {

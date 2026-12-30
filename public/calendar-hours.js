@@ -4,11 +4,11 @@ import { bottomBarTop } from "./popover-position.js";
 import { calendarTimeSelection, calendarTimeStep, hourlySegments, minuteTime } from './calendar-time.js';
 import { repeatLabel, repeatMarkHTML } from './task-time-fields.js';
 import { shiftDate, isWeekend } from './timeline-dates.js';
-import { taskFieldColor, taskColorAttributes, fieldBoxStyle } from './task-colors.js';
+import { taskFieldColor, taskColorAttributes } from './task-colors.js';
 
 export function calendarHoursHTML(tasks, days, { state, esc, icon, assigneeHTML, priorityHTML, statusNames, titleHTML, draft }) {
   const segments = hourlySegments(tasks, days);
-  const fields = task => `<span class="calendar-event-fields field-box" ${fieldBoxStyle(state, task.priority)}><span class="calendar-event-assignee" title="${esc(task.assignee || 'Unassigned')}">${assigneeHTML(task)}</span><span class="field-chip field-chip-status" ${taskColorAttributes(state,'status',task.status)} title="${esc(statusNames[task.status] || task.status)}">${esc(statusNames[task.status] || task.status)}</span>${priorityHTML(task)}</span>`;
+  const fields = task => `<span class="calendar-event-fields field-box"><span class="calendar-event-assignee" title="${esc(task.assignee || 'Unassigned')}">${assigneeHTML(task)}</span><span class="field-chip field-chip-status" ${taskColorAttributes(state,'status',task.status)} title="${esc(statusNames[task.status] || task.status)}">${esc(statusNames[task.status] || task.status)}</span>${priorityHTML(task)}</span>`;
   const grip = (s, end) => {
     const edge = end === 'start' ? s.task.start === s.day : s.task.due === s.day || (s.task.due_time === '00:00' && s.task.due === shiftDate(s.day, 1));
     return edge && !sourceReadOnly(s.task,"due") ? `<button type="button" class="calendar-time-resize" data-calendar-time-end="${end}" aria-label="Adjust ${end === 'start' ? 'start' : 'end'} time for ${esc(s.task.title)}" title="Drag across days to resize; Up/Down adjusts time, Left/Right changes day; click to edit dates"></button>` : '';

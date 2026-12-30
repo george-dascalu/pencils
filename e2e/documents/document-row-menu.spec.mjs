@@ -2,7 +2,7 @@
 // list's header; documents have a ⋯ menu like folders (Rename, Move to folder, Delete) that works on
 // any document, and pressing ⋯ again closes it; on touch screens a long press opens a document's
 // menu or a folder's panel, and a long press then a move drags it onto a folder; the open
-// document's tab is underlined in the top bar.
+// document's tab has the look of the open view's tab in the top bar (F0.24-10).
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { openList } from "../helpers/menu-controls.mjs";
 
@@ -91,16 +91,16 @@ onDevices(["desktop", "ipad"], () => test("pressing a folder's ⋯ again closes 
   await expect(page.getByRole("dialog", { name: "Edit folder" })).toBeHidden();
 }));
 
-test("the open document's tab is underlined in the top bar", async ({ page }) => {
+test("the open document's tab has the selected look in the top bar", async ({ page }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/documents/${app.spare.id}`);
   await page.locator("#document-form").waitFor();
   await page.goto(`${app.base}/#project/${app.project.id}/documents/${app.open.id}`);
   const tabs = page.locator(".topbar .document-tab-open");
   await expect(tabs).toHaveCount(2);
-  const line = (locator) => locator.evaluate((el) => getComputedStyle(el).borderBottomColor);
-  const [open, other] = [await line(tabs.and(page.locator("[aria-current=page]"))), await line(tabs.and(page.locator(":not([aria-current])")))];
-  expect(open, "the open tab is underlined").not.toBe(other);
-  expect(other).toBe("rgba(0, 0, 0, 0)");
+  const fill = (locator) => locator.evaluate((el) => getComputedStyle(el.parentElement).backgroundColor);
+  const view = await page.locator(".topbar .tabs .tab.active").evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(await fill(tabs.and(page.locator("[aria-current=page]"))), "the open document's tab looks like the open view's tab").toBe(view);
+  expect(await fill(tabs.and(page.locator(":not([aria-current])"))), "the other tab has no fill").toBe("rgba(0, 0, 0, 0)");
 });
 
 onDevices(["ipad"], () => {

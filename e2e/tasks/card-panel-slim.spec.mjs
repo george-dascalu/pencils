@@ -55,24 +55,20 @@ test.describe('a docked card panel', () => {
     await expect(page.locator('#shared-date-picker [data-date-phase="start"]')).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('on one line under the fields, the dates box fills the row, lined up with the fields and tags', async ({ page }) => {
-    // F0.23-58: as wide as the fields above it and the tags below, not as wide as its dates.
+  test('on one line under the fields, the dates start where the fields and tags do', async ({ page }) => {
     await open(page);
     const form = page.locator('#task-form'), range = form.locator('[data-date-range]');
     await narrow(page, 520);
     await expect(range).toHaveCSS('display', 'flex');
     const r = await box(range), fields = await box(form.locator('.task-metadata-main > .task-fields')), tags = await box(form.locator('.task-tags'));
     expect(r.y, 'under the fields').toBeGreaterThanOrEqual(fields.y + fields.height - 1);
-    for (const [name, b] of [['fields', fields], ['tags', tags]]) {
-      expect(Math.abs(r.x - b.x), `starts with the ${name}`).toBeLessThanOrEqual(1);
-      expect(Math.abs(r.x + r.width - (b.x + b.width)), `ends with the ${name}`).toBeLessThanOrEqual(1);
-    }
+    for (const [name, b] of [['fields', fields], ['tags', tags]]) expect(Math.abs(r.x + 4 - b.x), `the first date starts with the ${name}`).toBeLessThanOrEqual(1);
   });
 });
 
 // The whole ID, uncut, and the three section buttons with no dropdown.
 async function consistent(page, label) {
-  const form = page.locator('#task-form'), key = form.locator('.task-title-row > .task-key');
+  const form = page.locator('#task-form'), key = form.locator('.task-editor-header-row .task-key');
   await expect(key, `whole ID ${label}`).toHaveText(app.card.key);
   expect(await key.evaluate(el => el.scrollWidth - el.clientWidth), `ID not cut ${label}`).toBeLessThanOrEqual(0);
   await expect(form.getByRole('combobox', { name: 'Card section', exact: true }), `no dropdown ${label}`).toHaveCount(0);

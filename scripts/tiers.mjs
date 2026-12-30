@@ -317,6 +317,7 @@ export const TIERS = [
     "e2e/lists/field-box-background.spec.mjs", // view List/Tree field box
     "e2e/lists/field-box.spec.mjs", // see assignee/status/priority box in rows
     "e2e/lists/field-chips.spec.mjs", // view field chips in rows and relationships
+    "e2e/lists/flat-list.spec.mjs", // view flat rows, group headings and the toolbar's words
     "e2e/lists/filters-sort-controls.spec.mjs", // open Filters and Sort, drag Kanban card
     "e2e/lists/group-by-tag.spec.mjs", // group cards by tag and move between tag groups
     "e2e/lists/group-drag.spec.mjs", // drag a card between List groups
@@ -382,6 +383,7 @@ export const TIERS = [
     "e2e/settings/settings-back.spec.mjs", // go back from Settings
     "e2e/settings/settings-page.spec.mjs", // open and navigate the Settings page
     "e2e/settings/workflow.spec.mjs", // edit statuses and transitions
+    "e2e/tasks/card-editor-plain.spec.mjs", // edit card: header, title, fields, description
     "e2e/tasks/card-header-fields.spec.mjs", // view card editor header
     "e2e/tasks/card-panel-outside.spec.mjs", // close the card panel with a press outside it
     "e2e/tasks/card-section-tabs.spec.mjs", // switch the card's Attachments, Notes, Relationships, Documents and Boards tabs

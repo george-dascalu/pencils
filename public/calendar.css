@@ -154,8 +154,8 @@
 .planning-options > .date-field { flex: 0 1 160px; width: 160px; }
 @media (max-width: 600px) {
   .calendar-agenda .agenda-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  /* The date takes 60px here, 16px from the status: 216px with all four. */
-  .agenda-row > .agenda-fields { --agenda-assignee-width: 44px; --agenda-date-width: 60px; width: calc(var(--phone-box-width) + 16px * (var(--box-date) - var(--box-status))); max-width: 100%; }
+  /* The date takes 60px here, 16px more: as wide as the other rows' with all four. */
+  .agenda-row > .agenda-fields { --agenda-assignee-width: 44px; --agenda-date-width: 60px; width: calc(var(--phone-box-width) + (var(--agenda-date-width) - var(--phone-date)) * (var(--box-date) - var(--box-status))); max-width: 100%; }
   .agenda-fields > .row-status { flex: 1 1 0; min-width: var(--control-height); }
   .agenda-fields .row-date-summary { display: none; }
   .agenda-fields .row-date-short { display: contents; }
@@ -427,6 +427,8 @@
 /* WebKit lets the invisible native select's intrinsic text extend the card's scroll bounds. */
 .week-board-fields > .row-choice { overflow: clip; }
 .week-board-fields .field-chip-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The card's edge has the status colour already, and the name needs the room of the dot. */
+.week-board-fields .field-chip-status::before { display: none; }
 /* The row already names its value, so a card's box leaves that field out. */
 .week-board[data-rows="assignee"] .week-board-cell .week-board-fields > .row-assignee,
 .week-board[data-rows="status"] .week-board-cell .week-board-fields > .row-status,

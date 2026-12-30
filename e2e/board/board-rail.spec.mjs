@@ -29,18 +29,18 @@ test("the tool rail shows icons only, and the board's secondary text is readable
   }
 });
 
-// Owner request T87, 1 November 2026: the chosen tool is filled in the accent colour, and on phones
+// The chosen tool has the look of every open tab and pressed switch (F0.24-10; an accent fill since T87), and on phones
 // the dock's category shows the tool chosen in its row (the hand once Pan is chosen).
-const accent = (page) => page.evaluate(() => {
+const selected = (page) => page.evaluate(() => {
   const probe = document.body.appendChild(document.createElement("i"));
-  probe.style.background = "var(--green)";
+  probe.style.background = "var(--selected)";
   const colour = getComputedStyle(probe).backgroundColor;
   probe.remove();
   return colour;
 });
 const fill = (locator) => locator.evaluate((el) => getComputedStyle(el).backgroundColor);
 
-test("the chosen tool is filled in the accent colour and reads in both themes", async ({ page }) => {
+test("the chosen tool has the selected look and reads in both themes", async ({ page }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/board/${app.board.id}`);
   await page.locator(".board-empty").waitFor();
   const hand = page.locator('.board-tools button[data-tool="hand"]');
@@ -49,15 +49,15 @@ test("the chosen tool is filled in the accent colour and reads in both themes", 
   for (const theme of ["light", "dark"]) {
     await page.evaluate((theme) => window.PencilsAppearance.write({ theme }), theme);
     await page.mouse.move(0, 0);
-    expect(await fill(hand), theme).toBe(await accent(page));
+    expect(await fill(hand), theme).toBe(await selected(page));
     await hand.hover();
-    expect(await fill(hand), `${theme}: hovered`).toBe(await accent(page));
+    expect(await fill(hand), `${theme}: hovered`).toBe(await selected(page));
     expect(await contrast(hand), theme).toBeGreaterThanOrEqual(3);
   }
   const frames = page.locator('.board-tools [data-pro="outline"]');
   await frames.click();
   await expect(frames).toHaveAttribute("aria-expanded", "true");
-  expect(await fill(frames), "an open panel's button is not filled like a chosen tool").not.toBe(await accent(page));
+  expect(await fill(frames), "an open panel's button is not filled like a chosen tool").not.toBe(await selected(page));
 });
 
 onDevices(["phone"], () => test("the dock's category shows the tool chosen in its row, filled", async ({ page }) => {
@@ -72,7 +72,7 @@ onDevices(["phone"], () => test("the dock's category shows the tool chosen in it
   await choose(navigate, "hand");
   expect(await navigate.innerHTML()).toBe(await page.locator('#phone-board-navigate [data-tool="hand"]').innerHTML());
   await expect(navigate).toHaveClass(/\bactive\b/);
-  expect(await fill(navigate)).toBe(await accent(page));
+  expect(await fill(navigate)).toBe(await selected(page));
   // The pointer is the default: Navigate shows it unfilled.
   await choose(navigate, "cursor");
   expect(await navigate.innerHTML()).toBe(await page.locator('#phone-board-navigate [data-tool="cursor"]').innerHTML());

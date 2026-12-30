@@ -4,7 +4,7 @@
 // root by hand (a tag with data-card): the rows are listed with their reasons. It cannot find a tile
 // that writes neither; the card menu does not open on such a tile. It also keeps the list of the
 // modules that build a field box (assignee, status and priority in one box): the shared box is
-// `inlineTaskFields` in public/task-fields.js, and each box carries `fieldBoxStyle`.
+// `inlineTaskFields` in public/task-fields.js.
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -61,7 +61,6 @@ test("only a row writes a card's root by hand", () => {
   assert.deepEqual(writers(root, "card-tile.js"), counts(ROWS), "Draw the root of a card tile with cardTile (public/card-tile.js). A row belongs in ROWS, with the place of its done style.");
 });
 
-test("a field box comes from task-fields.js or from a module listed here, with fieldBoxStyle", () => {
+test("a field box comes from task-fields.js or from a module listed here", () => {
   assert.deepEqual(writers(className("field-box")), counts(BOXES), "Use inlineTaskFields (public/task-fields.js) for assignee, status and priority in one box.");
-  for (const [name, source] of modules) if (name !== "task-colors.js") assert.equal(count(source, /\bfieldBoxStyle\(/g), count(source, className("field-box")), `${name}: each field box carries fieldBoxStyle (public/task-colors.js)`);
 });

@@ -44,7 +44,7 @@ onDevices(["desktop", "phone"], () => test("a theme is chosen beside Light, Dark
   await expect(themes.locator("option").last()).toHaveText("Monokai Pro");
   await themes.selectOption("paper");
   await expect(page.locator("html")).toHaveAttribute("data-look", "paper");
-  expect(await token(page, "--green")).toBe("#85600f");
+  expect(await token(page, "--green")).toBe("#825e0e");
   await page.getByText("Dark", { exact: true }).click();
   expect(await token(page, "--green")).toBe("#e0b45c");
   // Style settings still win over the theme.
@@ -82,7 +82,7 @@ test("the New button wears its theme's colours, closed and open", async ({ page 
   const worn = () => button.evaluate((el) => { const style = getComputedStyle(el); return [style.backgroundColor, style.color, style.borderTopColor]; });
   const choose = (settings) => page.evaluate((value) => window.PencilsAppearance.write({ style: {}, ...value }), settings);
   await choose({ look: "monokai", theme: "light" });
-  await expect.poll(worn).toEqual(["rgb(141, 84, 7)", "rgb(255, 255, 255)", "rgb(141, 84, 7)"]);
+  await expect.poll(worn).toEqual(["rgb(130, 76, 3)", "rgb(255, 255, 255)", "rgb(130, 76, 3)"]);
   await choose({ look: "monokai", theme: "dark" });
   await expect.poll(worn).toEqual(["rgb(255, 216, 102)", "rgb(25, 24, 26)", "rgb(255, 216, 102)"]);
   await button.click();
@@ -151,8 +151,8 @@ test("the list, its bar and an open card wear the theme's colours", { tag: "@gat
   await page.goto(`${app.base}/#project/${app.project.id}/list`);
   const row = page.locator(`.task-row[data-task-row="${app.card.id}"], .task-row`).first(), bar = page.locator(".topbar"), count = page.locator(".section-title .count").first(), id = row.locator(".task-id");
   await row.waitFor();
-  const worn = async () => [await page.evaluate(() => getComputedStyle(document.body.parentElement).backgroundColor), await fill(bar), await fill(count), await ink(id)];
-  for (const [theme, colours] of [["light", ["rgb(250, 244, 242)", "rgb(237, 231, 229)", "rgb(229, 223, 222)", "rgb(102, 97, 100)"]], ["dark", ["rgb(45, 42, 46)", "rgb(34, 31, 34)", "rgb(54, 52, 56)", "rgb(193, 192, 192)"]]]) {
+  const worn = async () => [await page.evaluate(() => getComputedStyle(document.body.parentElement).backgroundColor), await fill(bar), await ink(count), await ink(id)];
+  for (const [theme, colours] of [["light", ["rgb(250, 244, 242)", "rgb(237, 231, 229)", "rgb(102, 97, 100)", "rgb(102, 97, 100)"]], ["dark", ["rgb(45, 42, 46)", "rgb(34, 31, 34)", "rgb(193, 192, 192)", "rgb(193, 192, 192)"]]]) {
     await page.evaluate((theme) => window.PencilsAppearance.write({ look: "monokai", theme, style: {} }), theme);
     await expect.poll(worn, theme).toEqual(colours);
     await expect(row, "a row has no fill of another theme").not.toHaveCSS("background-color", "rgb(255, 255, 255)");

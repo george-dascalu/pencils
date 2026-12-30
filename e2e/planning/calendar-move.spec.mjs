@@ -48,7 +48,7 @@ onDevices(['desktop','ipad','phone'],()=>test('move a timed card within a day an
   await expect(fields.locator('.task-assignee')).toHaveText('George');
   await expect(fields.locator('.field-chip-status')).toHaveText('To do');
   await expect(fields.locator('.field-chip-priority')).toHaveAttribute('title','High priority');
-  expect(await fields.evaluate(el=>getComputedStyle(el).borderTopWidth)).toBe('1px');
+  expect(await fields.evaluate(el=>getComputedStyle(el).borderTopWidth),'no box round the fields').toBe('0px');
   expect(await fields.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await page.evaluate(()=>document.documentElement.dataset.fieldsOff='assignee status priority');
   await expect(fields).toBeHidden();

@@ -94,9 +94,9 @@
 @media (pointer: coarse) {
   .document-explorer .document-link { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
 }
-/* The open document's tab is underlined, as the open view's tab is. */
-.topbar .document-tab-open { border-bottom: 2px solid transparent; }
-.topbar .document-tab-open[aria-current="page"] { color: var(--green); border-bottom-color: var(--green); }
+/* The open document's tab, with its close button, has the look of the open view's tab. */
+.topbar .document-tab:has([aria-current="page"]) { padding-inline-start: 4px; border-radius: var(--control-radius); background: var(--selected); }
+.topbar .document-tab-open[aria-current="page"] { color: var(--green); }
 .document-folder-row.active { background: var(--surface); }
 .document-folder-row [aria-expanded="false"] > .icon:first-child { transform: rotate(-90deg); }
 .document-folder-row [aria-expanded="true"] > .icon:first-child { transform: none; }
@@ -461,7 +461,7 @@ span.document-list-callout { display: block; }
      phone box width (these rows show no date), at the end of the second, so the box never covers
      the ID and the boxes line up, as in List rows (F0.21-80). */
   .document-task-row { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; }
-  .document-task-row > .document-task-fields { grid-column: 2; justify-self: end; width: calc(var(--phone-box-width) - 44px * var(--box-date)); }
+  .document-task-row > .document-task-fields { grid-column: 2; justify-self: end; width: calc(var(--phone-box-width) - var(--phone-date) * var(--box-date)); }
   .document-task-row > .document-task-fields > :is(.task-assignee, .field-chip-priority) { flex: 0 0 44px; width: 44px; }
   .document-task-row > .document-task-fields > .field-chip-status { flex: 1 1 0; min-width: 0; justify-content: center; overflow: hidden; text-overflow: ellipsis; }
 }
@@ -642,7 +642,7 @@ span.document-list-callout { display: block; }
 .document-table-surface [data-table-axis="row"][data-table-drop="after"] { box-shadow: inset 0 -3px var(--green); }
 .document-table-actions { gap: 4px; margin-top: 0; }
 .document-table-actions [aria-label="Horizontal scroll"] { margin-inline-start: auto; }
-.document-table-actions [aria-pressed="true"] { background: var(--green); color: var(--paper); }
+.document-table-actions [aria-pressed="true"] { background: var(--selected); color: var(--green); }
 .document-table-template-form, .document-table-selection-form { display: grid; gap: var(--popover-padding,8px); }
 .document-table-template-form label:not(.check-control), .document-table-selection-form label { display: grid; gap: 4px; }
 .document-table-dimensions, .document-table-selection-form { grid-template-columns: repeat(2,minmax(0,1fr)); }

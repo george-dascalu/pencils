@@ -91,13 +91,13 @@ test.describe("desktop", () => {
     await reset(page);
   });
 
-  // Owner request T40 (1 November 2026; T74): Sort is an icon menu like the other views', with a
-  // badge counting its sorts.
-  test("Sort is an icon menu with a badge counting the sorts", async ({ page }) => {
+  // Owner request T40 (1 November 2026; T74): Sort is a menu like the other views', with a badge
+  // counting its sorts; it shows its word where there is room (F0.24-10).
+  test("Sort is a menu like the other views', with a badge counting the sorts", async ({ page }) => {
     await open(page);
     const sort = page.locator('[data-board-menu="table-sorts"] > summary');
     await expect(sort).toHaveAttribute("aria-label", "Sort");
-    expect(await sort.evaluate((el) => el.innerText.trim()), "an icon, no text").toBe("");
+    expect(await sort.evaluate((el) => el.innerText.trim()), "its word beside its icon").toBe("Sort");
     await sort.click();
     await page.locator('[data-table-action="add-sort"]').click();
     await expect(sort).toHaveAttribute("aria-label", "Sort (1 active)");

@@ -97,7 +97,7 @@ test("a new card opens as a compact panel, the board stays usable, and the recov
   expect(saved.boards[0].nodes.filter((n) => n.task === task.id), "the card is placed on the board").toHaveLength(1);
 });
 
-test("linked card fields follow the shared order in one box coloured by priority, and status colours its text", async ({ page }) => {
+test("linked card fields follow the shared order in one group, with the colours of the status and the priority on their marks", async ({ page }) => {
   const { project, task } = await seedCard();
   await openBoard(page, project);
   await expect(card(page).locator(".live-card-heading")).toContainText("Compact task");
@@ -108,15 +108,16 @@ test("linked card fields follow the shared order in one box coloured by priority
     "canvas-task-priority priority high",
     "canvas-task-dates",
   ]);
-  // Status values differ by text colour; the shared box takes the priority's colour (29 Oct, item 15).
-  const status = card(page).locator(".canvas-task-status"), box = card(page).locator(".live-card-state > .field-box");
-  const ink = await status.evaluate((el) => getComputedStyle(el).color), border = await box.evaluate((el) => getComputedStyle(el).borderTopColor);
+  // The status has a dot in its colour and the priority's icon has its own (F0.24-10).
+  const status = card(page).locator(".canvas-task-status"), priority = card(page).locator(".canvas-task-priority");
+  const dot = await status.evaluate((el) => getComputedStyle(el).backgroundImage), ink = await priority.evaluate((el) => getComputedStyle(el).color);
+  expect(dot).toContain("radial-gradient");
   await card(page).locator("[data-canvas-status]").selectOption("done");
   await expect.poll(async () => (await savedTask(project, task.id)).status).toBe("done");
-  await expect(status).not.toHaveCSS("color", ink);
+  await expect(status).not.toHaveCSS("background-image", dot);
   await card(page).locator("[data-canvas-task-field=priority]").selectOption("urgent");
   await expect.poll(async () => (await savedTask(project, task.id)).priority).toBe("urgent");
-  await expect(box).not.toHaveCSS("border-top-color", border);
+  await expect(priority).not.toHaveCSS("color", ink);
 });
 
 test("Details opens the card in the side panel without moving the board, and History restores a version beside it", async ({ page }) => {

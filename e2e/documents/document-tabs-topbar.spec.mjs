@@ -28,8 +28,19 @@ onDevices(["desktop", "ipad", "ipad-portrait"], () => test("the tabs take the ti
   await expect(title).toHaveText("Beta note");
   expect(await title.evaluate((el) => el.getBoundingClientRect().width), `${device}: the title is hidden`).toBeLessThanOrEqual(1);
   const [active, other, heading] = [await tabs.locator("[aria-current=page]").evaluate(look), await tabs.locator(".document-tab-open:not([aria-current])").evaluate(look), await title.evaluate(look)];
-  // In the title's type; since T86 (owner request, 1 November 2026) its colour and an underline, like
-  // the open view's tab, mark it as the open document.
+  // In the title's type; the look of the open view's tab marks it as the open document (T86, F0.24-10).
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((theme) => window.PencilsAppearance.write({ theme }), theme);
+    const [tab, name, chosen] = await tabs.locator("[aria-current=page]").evaluate((el) => {
+      const probe = document.body.appendChild(document.createElement("i"));
+      probe.style.cssText = "color: var(--green); background: var(--selected)";
+      const { color, backgroundColor } = getComputedStyle(probe);
+      probe.remove();
+      return [getComputedStyle(el.parentElement).backgroundColor, getComputedStyle(el).color, { color, backgroundColor }];
+    });
+    expect([tab, name], `${device} ${theme}: the open tab's look`).toEqual([chosen.backgroundColor, chosen.color]);
+  }
+  await page.evaluate(() => window.PencilsAppearance.write({ theme: "light" }));
   expect([active[0], active[1], active[3]], `${device}: the open tab is in the title's type`).toEqual([heading[0], heading[1], heading[3]]);
   expect(other.slice(0, 1), `${device}: other tabs share its size`).toEqual(heading.slice(0, 1));
   expect(other[2], `${device}: other tabs are muted`).not.toBe(heading[2]);

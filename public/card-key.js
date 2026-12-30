@@ -5,7 +5,7 @@ export const fitCardKey = (full, width, measure) => (measure(full) <= width ? fu
 
 const SELECTOR = [
   ".task-row .task-id", ".phone-task-meta > span:not([class])", ".task-relationship-key", ".document-card-key",
-  ".home-task-key", ".canvas-task-key", ".task-title-row .task-key", ".task-editor-header-row .task-key", ".kanban-card .task-id",
+  ".home-task-key", ".canvas-task-key", ".task-editor-header-row .task-key", ".kanban-card .task-id",
 ].join(", ");
 
 export function installCardKeys() {
