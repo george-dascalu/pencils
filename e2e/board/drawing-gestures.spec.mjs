@@ -5,7 +5,7 @@
 // cancelled touches and the pen side button never draw; the preferences fit iPad and phone
 // screens in both themes.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
-import { openSettingsPage } from "../helpers/menu-controls.mjs";
+import { openSettingsPage, showSettingsSection } from "../helpers/menu-controls.mjs";
 
 const card = { id: "note", type: "sticky", x: 220, y: 160, w: 250, h: 180, text: "Move with fingers" };
 const app = useApp(async (store) => {
@@ -236,12 +236,13 @@ onDevices(["ipad"], () => {
     await page.locator(".pen-preferences summary").click();
     await page.locator('[data-drawing-gesture="twoFingerTap"]').selectOption("redo");
     await page.locator(".pen-preferences summary").click();
-    // Since 0.19.31 the former Personal settings are the Settings page's "You" section; its
+    // Since 0.19.31 the former Personal settings are on the Settings page (Boards & pen); its
     // "Back to project" returns to the board with the pen still chosen.
-    await openSettingsPage(page, "personal");
+    await openSettingsPage(page, "boards");
     const personal = page.locator("#settings-panel");
     await expect(personal.locator('[data-drawing-gesture="twoFingerTap"]')).toHaveValue("redo");
     await personal.locator('[data-drawing-gesture="twoFingerTap"]').selectOption("none");
+    await showSettingsSection(page, "personal");
     await page.locator('[name="personal-theme"][value="dark"]').check();
     await page.locator('[data-action="settings-close"]').click();
     await expect(page.locator(".settings-navigation")).toHaveCount(0);

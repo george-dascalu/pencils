@@ -1,9 +1,14 @@
 import { gestureSettingsHTML, installGestureSettings } from "./drawing-gestures.js";
 import { captureSettings } from "./capture-settings.js";
 import { styleSettings } from "./style-settings.js";
+import { settingGroup, settingRow, settingSwitch } from "./setting-rows.js";
+import { settingsSaveState } from "./project-settings.js";
+
+// Settings → You: what a person chose, most of it in this browser (public/appearance.js), and
+// Settings → Workspace → Backups & accounts.
 export function personalSettings(ctx) {
-  installGestureSettings();
   const { state, $, esc, toast } = ctx;
+  installGestureSettings((text) => settingsSaveState(state, text));
   const prefs = window.PencilsAppearance;
   const capture = captureSettings(ctx);
   const style = styleSettings(ctx);
@@ -13,12 +18,37 @@ export function personalSettings(ctx) {
     const main = $(".main");
     if (main) main.inert = !!state.menu;
   }
-  // The "You" section of the Settings page.
-  function html() {
+  const choose = (name, choices, value) => (at) => `<select ${at} name="personal-${name}">${choices.map(([id, text]) => `<option value="${id}" ${value === id ? "selected" : ""}>${text}</option>`).join("")}</select>`;
+  function appearance() {
     const value = prefs.read();
-    const workspace = `<fieldset class="appearance-group"><legend>Workspace</legend><div class="personal-workspace-actions"><button type="button" class="button" data-feature="recovery">Recovery &amp; backups</button>${state.session?.required && !state.session.automatic && state.session.user?.admin ? '<button type="button" class="button" data-feature="accounts">Accounts &amp; access</button>' : ""}${state.session?.required && !state.session.automatic ? '<button type="button" class="button" data-feature="logout">Sign out</button>' : ""}<label><input type="checkbox" id="show-archived-projects" ${state.showArchived ? "checked" : ""}> Archived projects</label></div></fieldset><fieldset class="appearance-group"><legend>Bottom bar</legend><p class="field-hint">Your own buttons between the views and Search in the bottom bar on phones and iPad, saved for you on every device. A long press on the bar changes them there too.</p>${ctx.bottomBar.editorHTML()}</fieldset>${ctx.searchItems.settingsHTML()}${capture.html()}`;
-    return `${state.session?.required && state.session.user ? `<p class="field-hint" data-current-user><strong>${esc(state.session.user.username)}</strong> · ${state.session.user.admin ? "Administrator" : "Member"}${state.session.automatic ? " · Automatic sign-in" : ""}</p>` : ""}<p class="field-hint">Your appearance preferences are saved in this browser, across projects. Other devices keep their own preferences.</p><fieldset class="appearance-group"><legend>Appearance</legend><div class="appearance-choice-row"><span>Colour mode</span><div class="theme-options" role="radiogroup" aria-label="Colour mode">${["light", "dark", "system"].map((theme) => `<label><input type="radio" name="personal-theme" value="${theme}" ${value.theme === theme ? "checked" : ""}><span>${theme[0].toUpperCase() + theme.slice(1)}</span></label>`).join("")}</div></div><label class="field">Theme<select name="personal-look">${prefs.looks.map(([id, name]) => `<option value="${id}" ${value.look === id ? "selected" : ""}>${name}</option>`).join("")}</select></label><label class="look-rainbow"><input type="checkbox" name="personal-rainbow" ${value.rainbow ? "checked" : ""}> Rainbow headings with Catppuccin</label></fieldset>${style.html()}<fieldset class="appearance-group"><legend>Display density</legend><label class="field">Spacing<select name="personal-density"><option value="comfortable" ${value.density === "comfortable" ? "selected" : ""}>Comfortable</option><option value="compact" ${value.density === "compact" ? "selected" : ""}>Compact</option></select></label></fieldset><fieldset class="appearance-group"><legend>Board controls</legend><label class="field">Navigation<select name="personal-navigation"><option value="mouse" ${value.navigation === "mouse" ? "selected" : ""}>Mouse: wheel to zoom</option><option value="trackpad" ${value.navigation === "trackpad" ? "selected" : ""}>Trackpad: scroll to pan, pinch to zoom</option></select></label><label><input type="checkbox" name="personal-singleKeys" ${value.singleKeys ? "checked" : ""}> Enable single-letter shortcuts</label><p class="field-hint">Tab moves between objects. After the last object, Tab leaves the board. Alt + Up/Down moves to a parent/child. Alt + Shift + arrows resizes by 10 pixels.</p></fieldset>${gestureSettingsHTML()}<fieldset class="appearance-group"><legend>Workspace font</legend><p class="field-hint">All eight fonts are included locally and work without internet.</p><div class="font-options">${prefs.fonts.map(([id, name, description]) => `<label class="font-option" style="font-family:'${name}',sans-serif"><input type="radio" name="personal-font" value="${id}" ${value.font === id ? "checked" : ""}><span><strong>${name}</strong><small>${description}</small><span class="font-sample">A little space for good work. 012345</span></span></label>`).join("")}</div></fieldset><p class="field-hint" role="status" id="appearance-saved">Changes apply immediately.</p>${workspace}`;
+    return settingGroup("", settingRow("Colour mode", `<div class="setting-segments" role="radiogroup" aria-label="Colour mode">${["light", "dark", "system"].map((theme) => `<label><input type="radio" name="personal-theme" value="${theme}" ${value.theme === theme ? "checked" : ""}><span>${theme[0].toUpperCase() + theme.slice(1)}</span></label>`).join("")}</div>`, { wide: true })
+      + settingRow("Theme", choose("look", prefs.looks, value.look))
+      + style.rows("accent")
+      + settingRow("Spacing", choose("density", [["comfortable", "Comfortable"], ["compact", "Compact"]], value.density), { hint: "Compact puts more rows on the screen." })
+      + settingRow("Workspace font", (at) => `<select ${at} name="personal-font">${prefs.fonts.map(([id, name, look]) => `<option value="${id}" data-select-font="${name}" data-select-description="${look}" ${value.font === id ? "selected" : ""}>${name}</option>`).join("")}</select>`, { hint: "All eight fonts work without the internet." }))
+      + settingGroup("Documents", style.rows("textSize", "lineWidth", "lineHeight", "documentFont", "codeFont", "headingColor", "calloutColor") + style.listCallouts())
+      + settingGroup("Corners and headings", style.rows("roundness")
+        + settingRow("Rainbow headings", (at) => settingSwitch(`${at} name="personal-rainbow" ${value.rainbow ? "checked" : ""}`), { hint: "For the Catppuccin theme." })
+        + settingRow("All style options", '<button type="button" class="button" data-style-reset-all aria-label="Reset all style options">Reset all</button>', { hint: "Sets the accent, the documents and the corners back to their defaults." }));
   }
+  function boards() {
+    const value = prefs.read();
+    return settingGroup("Move and zoom", settingRow("Navigation", choose("navigation", [["mouse", "Mouse: wheel to zoom"], ["trackpad", "Trackpad: scroll to pan, pinch to zoom"]], value.navigation), { hint: "What the wheel or the trackpad does on a board." })
+      + settingRow("Single-letter shortcuts", (at) => settingSwitch(`${at} name="personal-singleKeys" ${value.singleKeys ? "checked" : ""}`), { hint: "For example, V selects and P draws." }), { note: "Tab moves between objects. After the last object, Tab leaves the board. Alt + Up/Down moves to a parent or a child. Alt + Shift + arrows changes the size by 10 pixels." })
+      + gestureSettingsHTML();
+  }
+  const bars = () => settingGroup("Bottom bar", ctx.bottomBar.editorHTML(), { note: "Your own buttons between the views and Search on phones and iPad. They are the same on each device. A long press on the bar changes them too." })
+    + ctx.searchItems.settingsHTML()
+    + settingGroup("Projects list", settingRow("Archived projects", (at) => settingSwitch(`${at} id="show-archived-projects" ${state.showArchived ? "checked" : ""}`), { hint: "Shows them in the Projects list." }));
+  function account() {
+    const { required, user, automatic } = state.session || {};
+    return (required && user ? settingGroup("Account", `<div data-current-user>${settingRow(esc(user.username), automatic ? "" : '<button type="button" class="button" data-feature="logout">Sign out</button>', { hint: `${user.admin ? "Administrator" : "Member"}${automatic ? " · Automatic sign-in" : ""}` })}</div>`) : "")
+      + capture.html();
+  }
+  const workspace = () => settingGroup("", settingRow("Recovery and backups", '<button type="button" class="button" data-feature="recovery">Recovery &amp; backups</button>', { hint: "Unsaved edits, saved versions of the whole workspace and deleted projects." })
+    + (state.session?.required && !state.session.automatic && state.session.user?.admin ? settingRow("Accounts and access", '<button type="button" class="button" data-feature="accounts">Accounts &amp; access</button>', { hint: "Who can sign in. For administrators." }) : ""));
+  // The sections of the group You, by their ID (settings-sections.js), and Backups & accounts.
+  const sections = { personal: appearance, boards, bars, account, backups: workspace };
   document.addEventListener("change", (event) => {
     const name = event.target.name;
     if (
@@ -40,7 +70,7 @@ export function personalSettings(ctx) {
             ? event.target.checked
             : event.target.value,
       });
-      $("#appearance-saved").textContent = "Saved in this browser.";
+      settingsSaveState(state, "Saved in this browser");
     } catch {
       toast(
         "Browser storage is unavailable. Your preference could not be saved.",
@@ -50,11 +80,12 @@ export function personalSettings(ctx) {
     state.dirty = false;
   });
   window.addEventListener("pencils-appearance", render);
-  // Called once the section is on the page, for the parts loaded from the server.
-  const mounted = (host) => {
-    capture.load(host);
+  // Called once a section is on the page, for the parts loaded from the server.
+  const mounted = (host, section) => {
+    if (section === "account") capture.load(host);
+    if (section !== "bars") return;
     ctx.bottomBar.mountEditor();
     ctx.searchItems.mountSettings();
   };
-  return { render, html, mounted };
+  return { render, sections, mounted };
 }

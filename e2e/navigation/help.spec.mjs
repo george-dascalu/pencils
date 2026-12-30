@@ -129,7 +129,8 @@ for (const width of [1600, 1180, 390]) {
       await title(page, "Help & guides");
       await page.locator(".mobile-menu").click();
       await page.locator('.phone-drawer-utilities [data-action="settings"]').click();
-      await page.locator("[data-settings-form]").waitFor();
+      // A phone shows the list of the sections first (F0.24-18).
+      await page.locator(phone ? "[data-settings-list] .settings-navigation" : "[data-settings-form]").waitFor();
       await expect(page.locator(".help-page")).toHaveCount(0);
     });
   });

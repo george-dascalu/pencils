@@ -11,15 +11,15 @@ const app = useApp(async (store) => ({
 }));
 const nav = (page) => page.locator(".settings-navigation nav");
 
-onDevices(["desktop", "ipad"], () => test("one top bar button opens a full Settings page with You, Project and Organisation", async ({ page }) => {
+onDevices(["desktop", "ipad"], () => test("one top bar button opens a full Settings page with its four groups", async ({ page }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/list`);
   await expect(page.locator(".sidebar [data-action=settings]")).toHaveCount(1);
   await expect(page.locator(".topbar .avatar, .topbar [data-personal=settings]")).toHaveCount(0);
   await openSettingsPage(page);
   await expect(page.locator(".settings-navigation h1")).toHaveText("Settings");
   await expect(page.locator("dialog[open]")).toHaveCount(0);
-  for (const group of ["You", "Project", "Organisation"]) await expect(nav(page).locator(".settings-nav-group", { hasText: group })).toHaveCount(1);
-  await nav(page).getByText("Appearance & workspace").click();
+  await expect(nav(page).locator(".settings-nav-group")).toHaveText(["You", "Settings lab project", / organisation$/, "Workspace all projects"]);
+  await nav(page).getByText("Appearance", { exact: true }).click();
   await page.getByLabel("Dark").check();
   await expect.poll(() => page.evaluate(() => window.PencilsAppearance.read().theme)).toBe("dark");
   await page.getByLabel("Light").check();
@@ -38,11 +38,11 @@ test("the organisation is edited on the Settings page", async ({ page }) => {
   await settingsSaved(page);
 });
 
-test("without a project open, Settings shows You and Organisation", async ({ page }) => {
+test("without a project open, Settings shows no project section", async ({ page }) => {
   await page.goto(`${app.base}/#home`);
   await openSettingsPage(page);
   await expect(page.locator(".settings-navigation h1")).toHaveText("Settings");
-  await expect(nav(page).locator("a")).toHaveText(["Appearance & workspace", "Hotkeys", "Organisation"]);
+  await expect(nav(page).locator("a")).toHaveText(["Appearance", "Boards & pen", "Bars & lists", "Hotkeys", "Account & phone", "Details & people", "Backups & accounts", "Debug"]);
   await page.locator("[data-action=settings-close]").click();
   await expect(page.locator(".settings-navigation")).toHaveCount(0);
 });
@@ -50,7 +50,7 @@ test("without a project open, Settings shows You and Organisation", async ({ pag
 test("without a project, leaving Settings saves the organisation field being typed in", async ({ page }) => {
   await page.goto(`${app.base}/#home`);
   await openSettingsPage(page);
-  await nav(page).locator("a", { hasText: "Organisation" }).click();
+  await nav(page).locator("a", { hasText: "Details & people" }).click();
   const name = page.locator('#organisation-form [name="title"]');
   const original = await name.inputValue(), id = await page.locator("#organisation-form").getAttribute("data-id");
   await name.fill("Saved on leaving");

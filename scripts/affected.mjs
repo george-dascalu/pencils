@@ -39,7 +39,7 @@ const AREAS = {
   tasks: /^(history-pages|task-(?!timeline)|card-fields|draft-|attachment-preview|recurrence-|dependency-model|hierarchy-model)/,
   lists: /^(grid(?!-merge)|table-|kanban-|list-view|tree-view|task-fields|card-(menu|root|tile)|view-layout|project-filters|drag-feedback|task-row-editor|task-order-model|task-reorder|task-group-(order|collapse)|task-colors|card-key|slide-moves)/,
   planning: /^(drag-feedback|slide-moves|card-(menu|root|tile)|calendar|capacity|planning|project-filters|range-menu|timeline-|task-timeline|task-fields|schedule-|teams)/,
-  settings: /^(list-view|task-fields|hotkey|history-pages|project-create|project-settings|project-tags|project-calendar-feed|project-records|debug-log|personal-settings|capture-settings|style-settings|project-sources|source-model|project-automations|workflow-|teams|recovery-ui|backup-limits|type-look-settings)/,
+  settings: /^(list-view|task-fields|hotkey|history-pages|project-create|project-settings|setting-rows|settings-|project-tags|project-calendar-feed|project-records|debug-log|personal-settings|capture-settings|style-settings|project-sources|source-model|project-automations|workflow-|teams|recovery-ui|backup-limits|type-look-settings)/,
   navigation: /^(hotkey|boot-progress|help|topbar-title|bookmarks|bottom-bar|roadmap|search-items|item-window)/,
   home: /^home/,
   ui: /^(quiet-scrollbars|toolbar-scroll|assignee-name|card-key|card-ids|color-|select-menu|date-picker|date-range|confirm-popover|format-date|in-place-editing)/,

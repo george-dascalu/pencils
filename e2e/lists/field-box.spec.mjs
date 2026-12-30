@@ -1,5 +1,5 @@
 // Assignee, status, priority and the date sit in one group wherever they appear together (owner
-// requests, 29 and 30 October 2026), and each project sets its priority colours in Settings → Workflow.
+// requests, 29 and 30 October 2026), and each project sets its priority colours in Settings → Card fields.
 // Since F0.24-22 (owner request, 30 December 2026) the group has no box: the priority's icon has its colour.
 import { settingsSaved } from "../helpers/menu-controls.mjs";
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
@@ -61,8 +61,8 @@ onDevices(["phone"], () => test("phone summaries hold the fields in one plain gr
   await grouped(row(page, app.low).locator(".phone-task-meta .field-box"), [".task-assignee", ".phone-task-status", "[data-row-dates] .due"], ".phone-task-priority", LOW, "phone summary");
 }));
 
-test("each project sets its priority colours in Settings → Workflow", async ({ page }) => {
-  await page.goto(`${app.base}/#project/${app.project.id}/settings/workflow`);
+test("each project sets its priority colours in Settings → Card fields", async ({ page }) => {
+  await page.goto(`${app.base}/#project/${app.project.id}/settings/fields`);
   const picker = page.locator(".color-picker").filter({ has: page.locator('summary[aria-label="Low priority colour"]') });
   await picker.locator("summary").click();
   await picker.locator("[data-color-custom-toggle]").click();

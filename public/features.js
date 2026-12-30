@@ -279,7 +279,7 @@ export function installFeatures(ctx) {
     if (state.project?.archived)
       $(".hero")?.insertAdjacentHTML(
         "afterend",
-        '<div class="connection-banner">This project is archived. Restore it in Project settings to include it in active planning.</div>',
+        '<div class="connection-banner">This project is archived. Open it again in Settings → Archive &amp; delete to include it in active planning.</div>',
       );
     ctx.updateEdges();
   }
@@ -351,6 +351,7 @@ export function installFeatures(ctx) {
             form,
             form.dataset.id ? state.organisation : null,
             esc,
+            ctx.icon,
           )
         : kind === "project" && form
           ? projectPeopleControls(form, state, esc)
@@ -872,7 +873,7 @@ export function installFeatures(ctx) {
       ...(all || (state.project && !state.project.personal)
         ? [
             ...(cardsOn(state.project && state.config) ? [{ id: "new-task", title: "New card", run: () => taskDialog(null) }] : []),
-            ...[["workflow", "Statuses & workflow"], ["import", "Import notes"], ["templates", "Card templates"], ["quick-capture", "Quick capture"]].map(([id, title]) => ({ id, title, run: () => click(id) })),
+            ...[["workflow", "Statuses"], ["import", "Import notes"], ["templates", "Card templates"], ["quick-capture", "Quick capture"]].map(([id, title]) => ({ id, title, run: () => click(id) })),
             ...[
               "overview",
               "list",
@@ -891,8 +892,7 @@ export function installFeatures(ctx) {
             {
               id: "project-settings",
               title: "Project settings",
-              run: () =>
-                document.querySelector('[data-action="project-edit"]')?.click(),
+              run: () => settings.open("general"),
             },
           ]
         : []),
@@ -928,8 +928,9 @@ export function installFeatures(ctx) {
     const found = (text) => words.every((word) => text.toLowerCase().includes(word));
     // Bookmarks and Commands in the person's own order, without the ones they removed (search-items.js).
     const matches = searchItems.shown("commands", commands()).filter((command) => found(command.title));
+    const settingsFound = settings.searchHTML(query);
     $("#command-results").innerHTML =
-      `<p class="field-hint">Commands</p>${matches.length ? searchItems.list("commands", matches.map((command) => searchItems.row(`<button class="search-result command-result" data-feature="command-run" data-command="${esc(command.id)}">${esc(command.title)}</button>`, command, command.title)).join("")) : "<p>No matching commands.</p>"}`;
+      `${matches.length || !settingsFound ? '<p class="field-hint">Commands</p>' : ""}${matches.length ? searchItems.list("commands", matches.map((command) => searchItems.row(`<button class="search-result command-result" data-feature="command-run" data-command="${esc(command.id)}">${esc(command.title)}</button>`, command, command.title)).join("")) : settingsFound ? "" : "<p>No matching commands.</p>"}${settingsFound}`;
     // Bookmarks first, in their own list as soon as they arrive: all of them before typing, the
     // ones matching the query's plain words as you type (quotes dropped; -word, #tag and in: are
     // left to the server).
@@ -1029,6 +1030,10 @@ export function installFeatures(ctx) {
       );
       closeDialog();
       if (!state.dialog) await command?.run();
+    }
+    if (action === "setting-open") {
+      closeDialog();
+      if (!state.dialog) settings.open(el.dataset.section, "", { setting: el.dataset.setting });
     }
     if (action === "search-open") {
       closeDialog();
@@ -1186,7 +1191,7 @@ export function installFeatures(ctx) {
     // Archive asks first: the project leaves the Projects list. Bringing one back needs no question.
     if (
       action === "project-archive" &&
-      (state.project.archived || (await confirmAction({ anchor: el, title: "Archive this project?", message: `${state.project.title} leaves the Projects list. Its cards, documents and boards stay. To open it again, turn on Archived projects in Settings → You.`, confirmLabel: "Archive project" })))
+      (state.project.archived || (await confirmAction({ anchor: el, title: "Archive this project?", message: `${state.project.title} leaves the Projects list. Its cards, documents and boards stay. To open it again, turn on Archived projects in Settings → Bars & lists.`, confirmLabel: "Archive project" })))
     ) {
       const { title, archived } = state.project;
       await saveProject({ archived: !archived });
@@ -1196,7 +1201,7 @@ export function installFeatures(ctx) {
     }
     if (
       action === "project-delete" &&
-      (await confirmAction({ anchor: el, title: "Move this project to Trash?", message: `${state.project.title} and all its cards and boards move to Trash. Recover it from Settings → Recovery & backups.`, confirmLabel: "Move to Trash", danger: true }))
+      (await confirmAction({ anchor: el, title: "Move this project to Trash?", message: `${state.project.title} and all its cards and boards move to Trash. Restore it from Settings → Backups & accounts.`, confirmLabel: "Move to Trash", danger: true }))
     ) {
       await api(route(), {
         method: "DELETE",
@@ -1397,6 +1402,8 @@ export function installFeatures(ctx) {
     homeVisitCurrent: home.visitCurrent,
     settingsRender: settings.render,
     settingsOpen: settings.open,
+    settingsBack: settings.back,
+    settingsBackTo: settings.backTo,
     settingsCanLeave: settings.canLeave,
     afterRender,
     drawingReady: drawings.ready,

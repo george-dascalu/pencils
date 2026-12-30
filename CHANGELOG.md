@@ -63,7 +63,50 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - The Pencils theme keeps its look. Small grey text is a little darker, so it is easier to read.
   - Sticky notes, warnings and the code colours in a document stay the same in each theme.
 
+### Added
+- **F0.24-17** **Find a setting** is a field above the sections of Settings. Type a word, and the page shows each setting with that word in its name, its help or its choices, from all four groups.
+  - A click on a result opens the section with the setting marked. The `/` key goes to the field, the arrow keys go through the results, Enter opens the first one and Escape clears the word.
+  - Search (Ctrl/⌘ K) shows the settings too.
+
+### Changed
+- **F0.24-20** The lists in Settings have one shape: a name, what it is now, its main control, and a **⋯** menu for its other actions.
+  - **Automation**: each rule has a switch. **Edit rule**, **Preview run** and **Remove** are in its menu. Before, each rule had four buttons.
+  - **Connections**: each data source has **Sync now**, and its other actions are in its menu.
+  - **Details & people**: each person and each team is one row, which opens on its fields. The row of a person shows the short name, the hours and the teams.
+  - **Tags**: a list of 8 tags or more has a filter.
+  - **Audit log**: a heading for each day, and the time comes first.
+- **F0.24-19** **Statuses** and **Card types** are tables: one row for each status or type.
+  - The row of a status has its name, a box for completed, the default, and in words where a card can move to. Its **⋯** menu has **Move up**, **Move down** and **Remove**. When cards use the status, the menu says how many.
+  - The row of a type has its icon, its two colours and what it can be under. Before, the types were in one list and their colours in another.
+  - **Restrict status changes** shows one table of boxes for all moves, and **Rule** shows one for the parents. The diagram is there on request.
+  - The New project dialog has the same tables, so a new project can have its own icons and colours from the start.
+- **F0.24-18** On a phone, Settings opens on the list of its sections. Each line shows what is set now, for example the theme or the number of statuses. A section then has the whole screen, and the back button goes to the list. Before, the sections were in a menu above the page.
+- **F0.24-16** Settings has four groups: **You**, the open project, its organisation and the **Workspace**. The name of the project or the organisation is in the heading of its group, and beside the title of each section.
+  - **Appearance & workspace** is now four sections: **Appearance**, **Boards & pen**, **Bars & lists** and **Account & phone**. The backups and the accounts are in **Backups & accounts**, because they change all projects.
+  - **Card fields** is one table: each field has a box for the cards and a box for the New card form. Your own fields and the priority colours are below it.
+  - **People** has a switch for each person. The organisation of a project is now in **General**.
+  - **Connections** has the data sources, Import notes and the calendar feed. A link to the old Import section opens it.
+  - The command **Project settings** in Search opens the settings again.
+- **F0.24-15** Settings always shows what happened to your last change. The title and the save state stay at the top when you scroll.
+  - A failed save says why, with one button. **Try again** saves the change again. **Show the field** goes to a value that is not valid. **Load the saved values** gets what another person saved.
+  - Settings that stay in this browser also say that they are saved.
+- **F0.24-14** Each setting is a row: its name, its help below the name, and its control. All controls start on one line.
+  - The page is one column of text width, without boxes. Each group has a heading with a line below it.
+  - A setting that is on or off is a switch. **Light**, **Dark** and **System** are one control, and the font is a menu that shows each font.
+  - On touch screens, each slider and each switch is 44px high. On phones, a short control stays at the right of its name.
+  - A red line stands above **Archive or delete**.
+  - The **Reset** button of a style option shows only after you change the option.
+
 ### Fixed
+- **F0.24-13** Eight small faults in Settings are repaired.
+  - **Trash** says what a deleted item is: a card, a document or a board. It no longer shows the name of an internal file as the ID.
+  - The question before **Move project to Trash** names the real place that brings the project back.
+  - A card type in use has no active cross, and its tooltip says how many cards use the type. Before, the type went away and the save failed.
+  - A new person or team in **Organisation** no longer shows "Not saved" before it has a name.
+  - The buttons of an automation rule and of the data sources have space between them.
+  - The default of **Accent colour** is "the theme's colour". Before, it said "theme green" in each theme.
+  - An automation rule reads as a sentence, for example "When a card is due today or overdue, set Priority to Urgent."
+  - A screen reader and voice control now get the words that a hotkey button shows.
 - **F0.24-11** The server starts again when another app added a card while the server was away. At its start, the server gives such a card a number. If that was the first change of the day, the server waited for its own backup without end, and it did not come up. This was possible since version 0.14.
 - **F0.24-10** A project or organisation renamed in another window always shows. Before, when you put the caret in a field at the moment of the 30-second check, the old name stayed until the next change. Also, after a restart of the server, an open page never misses a change that came before its next question.
 

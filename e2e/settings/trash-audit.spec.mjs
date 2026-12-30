@@ -12,6 +12,8 @@ const app = useApp(async (store) => {
   const { project: personal } = await store.personalSpace(process.env.LOCAL_USER_NAME);
   const note = await store.createDocument(personal.id, { title: "Private note", body: "x" });
   await store.mutate(() => store.removeRecord(personal.id, "documents", note.id, note.revision));
+  const board = await store.createDocument(project.id, { title: "Old rota", body: "x" });
+  await store.mutate(() => store.removeRecord(project.id, "documents", board.id, board.revision));
   return { project, card, personal };
 });
 const open = async (page) => {
@@ -30,6 +32,10 @@ onDevices(["desktop", "phone"], () => test("Trash lists a deleted card with when
   const row = page.locator(".settings-record-list li", { hasText: "Deleted card" });
   await expect(row).toContainText("deleted for good on");
   await expect(row.locator(".task-id")).toHaveText(app.card.key);
+  // Only a card has an ID; a document says what it is, not its file's name in the trash.
+  const document = page.locator(".settings-record-list li", { hasText: "Old rota" });
+  await expect(document.locator(".task-id")).toHaveCount(0);
+  await expect(document.locator("p")).toHaveText(/^Document · deleted /);
   await row.getByRole("button", { name: "Restore Deleted card" }).click();
   await expect(page.locator(".settings-record-list li", { hasText: "Deleted card" })).toHaveCount(0);
   await expect.poll(async () => (await app.store.snapshot(app.project.id)).tasks.some((t) => t.id === app.card.id)).toBe(true);
@@ -38,11 +44,11 @@ onDevices(["desktop", "phone"], () => test("Trash lists a deleted card with when
   await app.store.mutate(() => app.store.deleteTask(app.project.id, card.id, card.revision));
 }));
 
-test("the personal space's Settings have You and Trash, which lists its deleted documents", async ({ page }) => {
+test("the personal space's Settings have no project sections but Trash, which lists its deleted documents", async ({ page }) => {
   await page.goto(`${app.base}/#project/${app.personal.id}/documents`);
   await page.locator("#view-content").waitFor();
   await openSettingsPage(page);
-  await expect(page.locator(".settings-navigation [data-settings-section]")).toHaveText(["Appearance & workspace", "Hotkeys", "Trash"]);
+  await expect(page.locator(".settings-navigation [data-settings-section]")).toHaveText(["Appearance", "Boards & pen", "Bars & lists", "Hotkeys", "Account & phone", "Trash", "Backups & accounts", "Debug"]);
   await showSettingsSection(page, "trash");
   await expect(page.locator(".settings-record-list li", { hasText: "Private note" })).toBeVisible();
 });
@@ -57,10 +63,10 @@ test("the audit log lists who changed what, filtered by kind and search", async 
   const rows = page.locator(".settings-record-list li");
   await expect(rows.nth(0)).toContainText("George created document Minutes");
   await expect(rows.nth(1)).toContainText("George edited card Audit me");
-  await expect(rows.nth(1).locator("p")).toContainText("status");
+  await expect(rows.nth(1).locator("small")).toContainText("status");
   await expect(rows.nth(2)).toContainText("George created card Audit me");
   await page.locator("[data-audit-kind]").selectOption("document");
-  await expect(rows).toHaveText([/Minutes/]);
+  await expect(rows).toHaveText([/Minutes/, /Old rota/]);
   await page.locator("[data-audit-kind]").selectOption("");
   await page.locator("[data-audit-search]").fill("audit me");
   await expect(rows).toHaveCount(2);

@@ -1,6 +1,6 @@
 // Local automatic sign-in (AUTH_MODE=local, README "single-user use"): local and LAN
 // connections open as George with administrator access, without a password, login form,
-// Sign out or Accounts. Settings (its "You" section) names the identity, project sources can be set up
+// Sign out or Accounts. Settings (Account & phone) names the identity, project sources can be set up
 // and are owned by George, and a fresh browser needs no cookie or storage.
 // TEST_AUTH_MODE picks another automatic mode (for example single-user).
 import { test, expect } from "../fixtures.mjs";
@@ -32,7 +32,7 @@ test("a fresh browser opens as George, the automatic administrator, with no logi
   await openList(page);
   await expect(page.locator("#login-form")).toHaveCount(0);
   await expect(page.locator('[data-feature="logout"],[data-feature="accounts"]')).toHaveCount(0);
-  await openSettings(page, "personal");
+  await openSettings(page, "account");
   await expect(page.locator("[data-current-user]")).toHaveText(/George.*Administrator.*Automatic sign-in/);
   // No password, cookie or browser storage is needed on a new local device or after a reload.
   await page.reload();
@@ -50,7 +50,7 @@ for (const width of [1440, 390]) {
       await openList(page);
       for (const theme of ["light", "dark"]) {
         await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme);
-        await openSettings(page, "personal");
+        await openSettings(page, "account");
         await expect(page.locator("[data-current-user]")).toHaveText(/George.*Administrator.*Automatic sign-in/);
         const box = await page.locator("[data-current-user]").boundingBox();
         expect(box.x).toBeGreaterThanOrEqual(0);
@@ -77,7 +77,7 @@ test.describe("phone width", () => {
     await page.locator('#source-config [name="cloudId"]').fill("fixture-site");
     await page.locator('#source-config [name="jql"]').fill("project = DEMO ORDER BY key ASC");
     await page.locator('#source-config [type="submit"]').click();
-    await page.locator('[data-source-action="authorize"]').waitFor();
+    await page.locator('[data-source-action="authorize"]').waitFor({ state: "attached" });
     expect((await app.store.snapshot(app.project.id)).project.source_owner).toBe("George");
     await expect(page.locator("#login-form")).toHaveCount(0);
   });

@@ -311,7 +311,7 @@ test.describe("signed out", () => {
   test.use({ allowErrors: [/^console: \[JavaScript Error: "Failed to load .*ServiceWorker|^TypeError: Load failed$|^\/127\.0\.0\.1:\d+\/api\/\S*\.$/] });
   test("signing out deletes the copies", gate, async ({ page }) => {
     await open(page);
-    await page.goto(`${server.base}/#project/${app.project.id}/settings/personal`);
+    await page.goto(`${server.base}/#project/${app.project.id}/settings/account`);
     await page.locator('[data-feature="logout"]').click();
     await expect(page.locator("#login-form")).toBeVisible();
     await expect.poll(() => kept(page)).toEqual([]);
@@ -347,7 +347,7 @@ test.describe("signed out", () => {
 
   test("a signed-out browser that starts without the server gets the sign-in page when the server answers", async ({ page }) => {
     await open(page);
-    await page.goto(`${server.base}/#project/${app.project.id}/settings/personal`);
+    await page.goto(`${server.base}/#project/${app.project.id}/settings/account`);
     await page.locator('[data-feature="logout"]').click();
     await expect(page.locator("#login-form")).toBeVisible();
     await server.stop();
@@ -582,7 +582,7 @@ test.describe("signed out without the server", () => {
   test.use({ allowErrors: [/^console: \[JavaScript Error: "(Failed to load .*ServiceWorker|downloadable font: download failed)|^TypeError: Load failed$|^\/127\.0\.0\.1:\d+\/api\/\S*\.$/] });
   test("signing out without the server lasts: the sign-in page, no copies, and the session ends when the server is back", gate, async ({ page }) => {
     await open(page);
-    await page.goto(`${server.base}/#project/${app.project.id}/settings/personal`);
+    await page.goto(`${server.base}/#project/${app.project.id}/settings/account`);
     await expect(page.locator('[data-feature="logout"]')).toBeVisible();
     const cookie = await ADA(page);
     await server.stop();
@@ -606,7 +606,7 @@ test.describe("signed out without the server", () => {
 
   test("the sign-in page that stays open ends the session when the server is back", async ({ page }) => {
     await open(page);
-    await page.goto(`${server.base}/#project/${app.project.id}/settings/personal`);
+    await page.goto(`${server.base}/#project/${app.project.id}/settings/account`);
     await expect(page.locator('[data-feature="logout"]')).toBeVisible();
     const cookie = await ADA(page);
     await server.stop();
@@ -619,7 +619,7 @@ test.describe("signed out without the server", () => {
 
   test("after a sign-out without the server, the Back button does not bring the app back", async ({ page }) => {
     await open(page, "#home");
-    await page.goto(`${server.base}/#project/${app.project.id}/settings/personal`);
+    await page.goto(`${server.base}/#project/${app.project.id}/settings/account`);
     await expect(page.locator('[data-feature="logout"]')).toBeVisible();
     await server.stop();
     await page.locator('[data-feature="logout"]').click();
@@ -646,7 +646,7 @@ test.describe("signed out without the server", () => {
       await field.press("Enter");
       await pending(page, "Edited before the sign-out");
     }
-    await page.goto(`${server.base}/#project/${app.project.id}/settings/personal`);
+    await page.goto(`${server.base}/#project/${app.project.id}/settings/account`);
     await page.locator('[data-feature="logout"]').click();
     await expect(page.locator("#login-form")).toBeVisible();
     server.rule = (method, path) => method === "DELETE" && path === "/api/session" ? "refuse" : null;
@@ -682,7 +682,7 @@ test.describe("signed out without the server", () => {
     await field.fill("Only in this tab");
     await field.press("Enter");
     await expect(page.locator("#save-warning-toggle")).toBeVisible();
-    await page.goto(`${server.base}/#project/${app.project.id}/settings/personal`);
+    await page.goto(`${server.base}/#project/${app.project.id}/settings/account`);
     // The browser asks, because the edit is nowhere else, and the person stays.
     page.on("dialog", (dialog) => dialog.type() === "beforeunload" ? dialog.dismiss() : dialog.accept());
     const question = page.waitForEvent("dialog");
@@ -902,7 +902,7 @@ test("when another person signs in elsewhere, a tab with an edit that waits star
 // Another tab of the same person signs out, with the server there.
 async function signOutElsewhere(page, context) {
   const other = await context.newPage();
-  await other.goto(`${server.base}/#project/${app.project.id}/settings/personal`);
+  await other.goto(`${server.base}/#project/${app.project.id}/settings/account`);
   await other.locator('[data-feature="logout"]').click();
   await expect(other.locator("#login-form")).toBeVisible();
   await other.close();
@@ -1050,7 +1050,7 @@ test("a message above Search goes back to the page when the person is signed in 
 // Another tab signs out while the server is away: the server does not hear of it, and that tab closes.
 async function signOutUnheardElsewhere(context) {
   const other = await context.newPage();
-  await other.goto(`${server.base}/#project/${app.project.id}/settings/personal`);
+  await other.goto(`${server.base}/#project/${app.project.id}/settings/account`);
   await other.locator('[data-feature="logout"]').click();
   await expect(other.locator("#login-form")).toBeVisible();
   await other.close();

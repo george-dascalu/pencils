@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { test, expect } from "../fixtures.mjs";
 import { useCustomApp } from "../helpers/custom-server.mjs";
-import { selectSettingsPage, openSettingsPage, chooseProject } from "../helpers/menu-controls.mjs";
+import { clickControl, selectSettingsPage, openSettingsPage, chooseProject } from "../helpers/menu-controls.mjs";
 import { Auth } from "../../server/auth.js";
 
 const app = useCustomApp({
@@ -43,13 +43,13 @@ test("a signed-in administrator previews an Obsidian source without changing tas
   await page.locator('[data-source-action="new"]').click();
   await page.locator('#source-config [name="name"]').fill("Notes");
   await page.locator('#source-config [type="submit"]').click();
-  await page.locator('[data-source-action="preview"]').click();
-  await expect(page.getByText("1 records. First 1 shown. No cards have been changed.")).toBeVisible();
+  await clickControl(page.locator('[data-source-action="preview"]'));
+  await expect(page.getByText("1 record. First 1 shown. No cards have been changed.")).toBeVisible();
   expect((await app.store.snapshot(app.project.id)).tasks).toHaveLength(0);
   await page.locator('[data-action="dialog-close"]').click();
   await selectSettingsPage(page, "sources");
   await page.locator('[data-source-action="sync"]').click();
-  await expect(page.getByText(/Up to date · 1 records/)).toBeVisible();
+  await expect(page.getByText(/Up to date · 1 record/)).toBeVisible();
   expect((await app.store.list()).projects[0].source_owner).toBe("owner");
 });
 

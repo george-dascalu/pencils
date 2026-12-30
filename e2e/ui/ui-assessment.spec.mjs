@@ -162,7 +162,7 @@ test.describe("Group 3: touch targets and axe (findings 13–14)", { tag: "@audi
     test("people, workflow and automation targets are at least 44px on phones", async ({ page }) => {
       const small = [];
       await page.goto(`${app.base}/#organisation/${app.project.organisation}/settings/organisation`);
-      await page.getByRole("button", { name: "Add person", exact: true }).waitFor();
+      await page.getByRole("button", { name: "Add a person", exact: true }).waitFor();
       small.push(...(await smallTargets(page)).map((x) => `people: ${x}`));
       for (const section of ["workflow", "automation"]) {
         await open(page, `settings/${section}`, "#settings-panel");
@@ -406,16 +406,13 @@ test.describe("Group 6: keyboard, copy, identity (findings 27–31)", { tag: "@a
 });
 
 test.describe("Group 7: polish and dead code (findings 32–36)", { tag: "@audit" }, () => {
-  test("types and hierarchy edits task types as chips", async ({ page }) => {
+  test("Card types edits the types as rows", async ({ page }) => {
     await open(page, "settings/hierarchy", "#settings-panel");
     await page.locator(".settings-loading").waitFor({ state: "detached" });
-    await page.locator("[data-type-chips]").waitFor();
-    await expect(page.locator(".type-chip"), "six default types").toHaveCount(6);
+    await expect(page.locator("[data-card-type]"), "six default types").toHaveCount(6);
     await page.locator("[data-type-input]").fill("Spike");
     await page.locator("[data-type-add]").click();
-    await expect(page.locator(".type-chip"), "chip added").toHaveCount(7);
-    await expect(page.locator('input[name="types"]')).toHaveValue(/spike/i);
-    await expect(page.locator('input[name="types"]')).toHaveAttribute("type", "hidden");
+    await expect(page.locator("[data-card-type]"), "row added").toHaveCount(7);
   });
   test("the board gallery has no saved-view controls and labels empty boards", async ({ page }) => {
     await open(page, "board/gallery", ".drawing-gallery");

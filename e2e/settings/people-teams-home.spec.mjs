@@ -1,4 +1,4 @@
-// Owner request, 31 October 2026: people and teams have one home, Settings → Organisation. The
+// Owner request, 31 October 2026: people and teams have one home, Settings → Details & people. The
 // sidebar has no Teams section, the old Teams and People links open that section, and Capacity's
 // empty state goes there.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
@@ -20,17 +20,17 @@ onDevices(["desktop", "phone"], () => test("the sidebar has no Teams section", a
 }));
 
 for (const kind of ["teams", "people"])
-  test(`an old ${kind} link opens Settings → Organisation`, async ({ page }) => {
+  test(`an old ${kind} link opens Settings → Details & people`, async ({ page }) => {
     await page.goto(`${app.base}/#organisation/${app.project.organisation}/${kind}`);
-    await expect(page.locator("#settings-page-title")).toHaveText("Organisation");
-    await expect(page.getByRole("button", { name: "Add person", exact: true })).toBeVisible();
+    await expect(page.locator("#settings-page-title")).toHaveText("Details & people");
+    await expect(page.getByRole("button", { name: "Add a person", exact: true })).toBeVisible();
     await expect(page).toHaveURL(/#organisation\/[^/]+\/settings\/organisation$/);
   });
 
-test("Capacity without people sends you to Settings → Organisation", async ({ page }) => {
+test("Capacity without people sends you to Settings → Details & people", async ({ page }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/capacity`);
   await page.getByRole("button", { name: "Organisation people", exact: true }).click();
-  await expect(page.locator("#settings-page-title")).toHaveText("Organisation");
+  await expect(page.locator("#settings-page-title")).toHaveText("Details & people");
 });
 
 // The draft belongs to the organisation, so its other projects offer it too; Settings save as they
@@ -39,6 +39,7 @@ test("an unsaved People edit is offered in the organisation's other projects and
   const name = page.locator('[data-person="george"] [data-person-field=name]');
   const stored = async () => (await app.store.getOrganisation(app.organisation.id)).people[0].name;
   await page.goto(`${app.base}/#project/${app.first.id}/settings/organisation`);
+  await page.locator('[data-person="george"] > summary').click();
   await name.fill("George draft");
   await expect.poll(() => page.evaluate(() => Object.keys(localStorage).some((key) => key.includes(":organisation-form:"))), "the draft is kept").toBe(true);
   await page.reload();

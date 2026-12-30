@@ -1,7 +1,8 @@
 import { focusOnOpen } from "./open-focus.js";
+import { settingGroup } from "./setting-rows.js";
 // Search's own order and removed items (owner request, 3 Nov 2026), kept for each person on the
 // server (server/search-items.js): Bookmarks and Commands are dragged into order within their own
-// list (or moved with Alt+Up/Down), and an item removed from Search waits in Settings → You.
+// list (or moved with Alt+Up/Down), and an item removed from Search waits in Settings → Bars & lists.
 export const itemKey = (item) => (item.kind ? `${item.kind}:${item.project}:${item.id}` : `command:${item.id}`);
 // The saved order first, then what it doesn't know yet, in its usual order.
 export function ordered(items, order) {
@@ -80,7 +81,7 @@ export function installSearchItems({ api, esc, icon, toast, commands, bookmarks,
         changed();
         if (focused) focusOnOpen(document.querySelector("#global-search-input"));
       }
-      toast("Removed from Search. Bring it back in Settings → You.");
+      toast("Removed from Search. Bring it back in Settings → Bars & lists.");
     } else if (restore) {
       save({ ...saved, hidden: saved.hidden.filter((key) => key !== restore.dataset.searchRestore) });
       paintRemoved();
@@ -131,7 +132,7 @@ export function installSearchItems({ api, esc, icon, toast, commands, bookmarks,
     addEventListener("pointercancel", end);
   });
 
-  // Settings → You: the removed items, each with Bring back.
+  // Settings → Bars & lists: the removed items, each with Bring back.
   let choices = null;
   const removedTitle = (key) => {
     if (key.startsWith("command:")) return commands(true).find((c) => `command:${c.id}` === key)?.title;
@@ -148,7 +149,7 @@ export function installSearchItems({ api, esc, icon, toast, commands, bookmarks,
   function paintRemoved() {
     for (const el of document.querySelectorAll(".search-removed")) el.innerHTML = removedHTML();
   }
-  const settingsHTML = () => `<fieldset class="appearance-group"><legend>Search</legend><p class="field-hint">Items you removed from Search. Drag Bookmarks and Commands in Search to change their order.</p><div class="search-removed">${removedHTML()}</div></fieldset>`;
+  const settingsHTML = () => settingGroup("Search", `<div class="search-removed">${removedHTML()}</div>`, { note: "Items you removed from Search. Drag Bookmarks and Commands in Search to change their order." });
   async function mountSettings() {
     [choices] = await Promise.all([bookmarks.list().catch(() => []), saving.then(() => load())]);
     paintRemoved();

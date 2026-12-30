@@ -35,10 +35,9 @@ onDevices(["ipad"], () => {
     await expect(select).toHaveCount(1);
   });
 
-  test("tapping a label around a select opens the app menu on touch", async ({ page }) => {
+  test("tapping the label of a select opens the app menu on touch", async ({ page }) => {
     await open(page, "settings/views", "#project-form");
-    const target = (await page.locator("#settings-section-select").count()) && (await page.locator("#settings-section-select").isVisible()) ? page.locator("label:has(> #settings-section-select)") : page.locator("#project-form label:has(> select)").first();
-    await target.tap({ position: { x: 6, y: 8 } });
+    await page.locator("#project-form label", { hasText: "Default view" }).tap({ position: { x: 6, y: 8 } });
     await menu(page).waitFor({ timeout: 3000 });
   });
 });

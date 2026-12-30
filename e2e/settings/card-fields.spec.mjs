@@ -1,5 +1,5 @@
 // Owner request (T23, 31 October 2026): a project can turn off any built-in card field in Settings →
-// Statuses & workflow → Card fields; cards always keep their ID and title. Values stay in the files.
+// Card fields; cards always keep their ID and title. Values stay in the files.
 // Fields that are off leave rows, cards, the card editor, filters, sort and Table columns, and the
 // views that need them (Kanban: status, Tree: parent, Calendar and Timeline: dates, Capacity:
 // assignee) leave the tabs.
@@ -24,11 +24,11 @@ const row = (page) => page.locator(".task-row", { hasText: "A card" });
 
 test("turning fields off in Settings hides them and the views that need them, and keeps their values", async ({ page }) => {
   const s = await seed();
-  await page.goto(url(s, "settings/workflow"));
-  const fields = page.getByRole("group", { name: "Card fields" });
-  await expect(fields.getByRole("checkbox")).toHaveCount(10);
+  await page.goto(url(s, "settings/fields"));
+  const fields = page.getByRole("table", { name: "Card fields" });
+  await expect(fields.locator('[name="card-field"]')).toHaveCount(10);
   for (const name of ["Assignee", "Status", "Priority", "Start date", "Due date", "Parent", "Notes"])
-    await fields.getByRole("checkbox", { name, exact: true }).uncheck();
+    await fields.getByRole("checkbox", { name: `${name} on cards`, exact: true }).uncheck();
   await settingsSaved(page);
   expect((await app.store.snapshot(s.project.id)).project.schema.off).toEqual(["assignee", "status", "priority", "start", "due", "parent", "notes"]);
 

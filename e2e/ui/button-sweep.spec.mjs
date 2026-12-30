@@ -130,25 +130,25 @@ test("focus stays on a control after Days, closing New project and Restrict stat
 });
 
 onDevices(["phone"], () => {
-  test("on touch, Add person and Add team leave the keyboard down", async ({ page }) => {
+  test("on touch, Add a person and Add a team leave the keyboard down", async ({ page }) => {
     await page.goto(url("list"));
     await openSettingsPage(page, "organisation");
-    for (const name of ["Add person", "Add team"]) {
+    for (const name of ["Add a person", "Add a team"]) {
       await page.getByRole("button", { name, exact: true }).tap();
       await expect(page.getByRole("button", { name, exact: true }), "focus stays on the button").toBeFocused();
       expect(await typing(page)).toBe(null);
     }
   });
 
-  test("on touch, Add type and Add field leave the keyboard down", async ({ page }) => {
+  test("on touch, Add a type and Add field leave the keyboard down", async ({ page }) => {
     await page.goto(url("list"));
     await openSettingsPage(page, "hierarchy");
-    await page.getByRole("button", { name: "Add type", exact: true }).tap();
-    await expect(page.getByRole("button", { name: "Add type", exact: true })).toBeFocused();
+    await page.getByRole("button", { name: "Add a type", exact: true }).tap();
+    await expect(page.getByRole("button", { name: "Add a type", exact: true })).toBeFocused();
     expect(await typing(page)).toBe(null);
     await showSettingsSection(page, "fields");
-    await page.getByRole("button", { name: "Add field", exact: true }).tap();
-    await expect(page.getByRole("button", { name: "Add field", exact: true })).toBeFocused();
+    await page.getByRole("button", { name: "Add a field", exact: true }).tap();
+    await expect(page.getByRole("button", { name: "Add a field", exact: true })).toBeFocused();
     expect(await typing(page)).toBe(null);
   });
 
@@ -181,7 +181,7 @@ test("Make a capture token is off at the ten-token limit", async ({ page }) => {
   await page.evaluate(async (project) => {
     for (let i = 0; i < 10; i++) await fetch("/api/capture-tokens", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ project }) });
   }, app.project.id);
-  await openSettingsPage(page, "personal");
+  await openSettingsPage(page, "account");
   const box = page.getByRole("group", { name: "Capture from your phone" });
   await expect(box.locator("[data-capture-tokens] li")).toHaveCount(10);
   await expect(box.getByRole("button", { name: "Make a capture token", exact: true })).toBeDisabled();

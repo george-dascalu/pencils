@@ -33,6 +33,7 @@ onDevices(["desktop", "phone"], () => test("assignee names adapt to their box", 
 test("a short name set in Settings → Organisation replaces the three letters and fits its box", async ({ page }) => {
   await page.goto(`${app.base}/#organisation/${app.organisation.id}/settings/organisation`);
   const row = page.locator('[data-person="george"]'), field = page.getByLabel("Short name for George", { exact: true });
+  await row.locator("summary").click();
   await expect(field, "the placeholder shows the default").toHaveAttribute("placeholder", "Geo");
   await row.locator("[data-person-field=name]").fill("Alex");
   await expect(field, "the placeholder follows the name").toHaveAttribute("placeholder", "Ale");

@@ -10,7 +10,7 @@
     ["lora", "Lora", "Literary serif"],
     ["fraunces", "Fraunces", "Characterful serif"],
   ];
-  // Style settings (Settings → You → Style, public/style-settings.js): each choice becomes a CSS
+  // Style settings (Settings → Appearance, public/style-settings.js): each choice becomes a CSS
   // custom property on the root element, and the shared styles fall back to their defaults without
   // it. "list-<name>" keys colour the list callouts.
   const styles = {

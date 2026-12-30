@@ -1,6 +1,6 @@
 // Owner request (F0.21-85, 3 November 2026): in Search, Bookmarks and Commands can be dragged into
 // any order within their own list, and items can be removed from Search, with the removed ones
-// listed in Settings → You to bring back. The order and removals are kept for the person.
+// listed in Settings → Bars & lists to bring back. The order and removals are kept for the person.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 
 const app = useApp(async (store) => {
@@ -99,7 +99,7 @@ onDevices(["desktop"], () => test("Alt+Up and Alt+Down move the focused row, and
   await expect(rows(page, "bookmarks").nth(1).locator(".search-result")).toBeFocused();
 }));
 
-onDevices(["desktop", "phone"], () => test("an item removed from Search waits in Settings → You until it is brought back", async ({ page }) => {
+onDevices(["desktop", "phone"], () => test("an item removed from Search waits in Settings → Bars & lists until it is brought back", async ({ page }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/list`);
   await open(page);
   const commands = await names(page, "commands");
@@ -113,7 +113,7 @@ onDevices(["desktop", "phone"], () => test("an item removed from Search waits in
   await expect(page.locator("#global-search-results .search-result").first()).toBeVisible();
   await expect(rows(page, "bookmarks")).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await page.goto(`${app.base}/#project/${app.project.id}/settings/personal`);
+  await page.goto(`${app.base}/#project/${app.project.id}/settings/bars`);
   const removed = page.locator(".search-removed");
   await expect(removed.locator("li")).toHaveText([/Seed list/, new RegExp(commands[0])]);
   await removed.getByRole("button", { name: "Bring back Seed list" }).click();

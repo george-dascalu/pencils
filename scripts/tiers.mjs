@@ -260,6 +260,7 @@ export const TIERS = [
     "test/project-tags.test.js", // project tag list ordering
     "test/query-model.test.js", // saved query groups, malformed fail closed
     "test/release-snapshot.test.js", // release snapshot holds right files
+    "test/settings-find.test.js", // Find a setting: ranking, and a home for each section
     "test/settings-combinations.test.js", // card field off combinations stay consistent
     "test/table-model.test.js", // Table groups, filters, sorting
     "test/task-group-order.test.js", // group order and tag groups
@@ -592,6 +593,11 @@ export const TIERS = [
     "e2e/settings/project-views.spec.mjs", // turn views off in Settings
     "e2e/settings/settings-combinations.spec.mjs", // open views with fields/views turned off
     "e2e/settings/settings-layout.spec.mjs", // settings controls alignment
+    "e2e/settings/settings-groups.spec.mjs", // the four groups of settings sections
+    "e2e/settings/structure-editor.spec.mjs", // the tables of statuses and card types
+    "e2e/settings/settings-lists.spec.mjs", // the rows of tags, rules, sources, people and changes
+    "e2e/settings/settings-find.spec.mjs", // Find a setting, on the page and in Search
+    "e2e/settings/settings-phone.spec.mjs", // the list of sections first on a phone
     "e2e/settings/settings-scroll.spec.mjs", // scroll Settings rail and page
     "e2e/settings/style-settings.spec.mjs", // change Style tokens
     "e2e/settings/themes.spec.mjs", // pick a theme

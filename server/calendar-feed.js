@@ -5,7 +5,7 @@ import { schema } from "./model.js";
 import { Problem } from "./problem.js";
 import { sourceAccess } from "./sources.js";
 
-// One secret, read-only calendar link per project, made in Settings → General. Like a capture token it
+// One secret, read-only calendar link per project, made in Settings → Connections. Like a capture token it
 // is kept only as a SHA-256 hash, shown once, and works only while its maker may open the project.
 export class CalendarFeeds extends PersonalLists {
   constructor(store, auth) {

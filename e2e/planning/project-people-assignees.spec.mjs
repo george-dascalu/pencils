@@ -19,12 +19,12 @@ test.use({ viewportSize: { width: 1440, height: 1000 } });
 test("people and teams are created in the organisation editor, and a project without people offers no assignees", { tag: "@gate" }, async ({ page }) => {
   const project = app.fresh;
   await page.goto(`${app.base}/#project/${project.id}/list`);
-  // Settings → Organisation also edits people and teams.
+  // Settings → Details & people also edits people and teams.
   await openSettingsPage(page, "organisation");
-  await page.getByRole("button", { name: "Add person", exact: true }).click();
+  await page.getByRole("button", { name: "Add a person", exact: true }).click();
   await page.getByLabel("Person name", { exact: true }).fill("Alice");
   await page.locator("[data-person-field=task_capacity]").fill("0");
-  await page.getByRole("button", { name: "Add team", exact: true }).click();
+  await page.getByRole("button", { name: "Add a team", exact: true }).click();
   await page.getByLabel("Team name", { exact: true }).fill("Design");
   await settingsSaved(page);
   const org = await app.store.getOrganisation(project.organisation);
@@ -47,7 +47,7 @@ test("adding a person to the project, with no team, makes them assignable on a n
   await page.goto(`${app.base}/#project/${project.id}/list`);
   await openSettingsPage(page);
   await selectSettingsPage(page, "teams");
-  const alice = page.getByRole("checkbox", { name: "Alice", exact: true }), people = async () => (await app.store.snapshot(project.id)).project.people;
+  const alice = page.getByRole("switch", { name: "Alice", exact: true }), people = async () => (await app.store.snapshot(project.id)).project.people;
   await alice.check();
   await settingsSaved(page);
   const org = await app.store.getOrganisation(project.organisation);

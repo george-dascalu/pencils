@@ -8,6 +8,8 @@ export function installHotkeys({ state, api, esc, icon, toast, bookmarks, comman
     return item.kind === 'view' ? `${viewLabel(item.id)} · ${item.project_title}` : `${item.title} · ${item.project_title}`;
   };
   const chordLabel = chord => chord.replace('Mod', /Mac|iPad|iPhone/.test(navigator.platform) ? '⌘' : 'Ctrl').split('+').join(' + ');
+  // The spoken name starts with the words that the button shows (WCAG 2.5.3).
+  const spoken = (text, item) => `${text}. Shortcut for ${title(item)}`;
   function targets() {
     const all = new Map(commands(true).map(c => [`command:${c.id}`, { type: 'command', id: c.id }]));
     // Keep assigned commands editable even when this project has their view turned off.
@@ -23,7 +25,8 @@ export function installHotkeys({ state, api, esc, icon, toast, bookmarks, comman
     const query = host.querySelector('[data-hotkey-search]').value.trim().toLocaleLowerCase();
     const row = item => {
       const id = key(item), name = title(item), bound = items.find(b => key(b) === id), active = recording === id;
-      return `<div class="hotkey-row"><span>${esc(name)}</span><button type="button" class="button small hotkey-binding" data-hotkey-record="${esc(id)}" aria-label="Shortcut for ${esc(name)}" aria-description="${esc(active ? "Press a shortcut, or Escape to cancel" : bound ? chordLabel(bound.chord) : "Not assigned")}" aria-pressed="${active}" ${busy ? 'disabled' : ''}>${active ? 'Press keys…' : bound ? `<kbd>${esc(chordLabel(bound.chord))}</kbd>` : 'Set hotkey'}</button><button type="button" class="icon-button" data-hotkey-remove="${esc(id)}" title="Clear shortcut" aria-label="Clear shortcut for ${esc(name)}" ${busy || !bound ? 'disabled' : ''}>${icon('close')}</button></div>`;
+      const text = active ? 'Press keys…' : bound ? chordLabel(bound.chord) : 'Set hotkey';
+      return `<div class="hotkey-row"><span>${esc(name)}</span><button type="button" class="button small hotkey-binding" data-hotkey-record="${esc(id)}" aria-label="${esc(spoken(text, item))}" aria-description="${esc(active ? "Press a shortcut, or Escape to cancel" : bound ? chordLabel(bound.chord) : "Not assigned")}" aria-pressed="${active}" ${busy ? 'disabled' : ''}>${bound && !active ? `<kbd>${esc(text)}</kbd>` : text}</button><button type="button" class="icon-button" data-hotkey-remove="${esc(id)}" title="Clear shortcut" aria-label="Clear shortcut for ${esc(name)}" ${busy || !bound ? 'disabled' : ''}>${icon('close')}</button></div>`;
     };
     const shown = targets().filter(item => title(item).toLocaleLowerCase().includes(query));
     host.querySelector('.hotkey-list').innerHTML = ready ? ['command', 'item'].map((type, i) => `<section aria-label="${i ? 'Bookmarks' : 'Commands'}"><h3>${i ? 'Bookmarks' : 'Commands'}</h3>${shown.filter(item => item.type === type).map(row).join('') || '<p class="field-hint">No matching actions.</p>'}</section>`).join('') : '<p>Loading hotkeys…</p>';
@@ -64,8 +67,9 @@ export function installHotkeys({ state, api, esc, icon, toast, bookmarks, comman
     const capture = event.target.closest?.('[data-hotkey-record]');
     if (recording && capture?.dataset.hotkeyRecord === recording) {
       if (event.key === 'Tab') {
-        const bound = items.find(b => key(b) === recording);
+        const bound = items.find(b => key(b) === recording), item = targets().find(b => key(b) === recording);
         recording = ''; message = ''; capture.textContent = bound ? chordLabel(bound.chord) : 'Set hotkey';
+        capture.setAttribute('aria-label', spoken(capture.textContent, item));
         capture.setAttribute('aria-pressed', 'false');
         document.querySelector('[data-hotkey-message]').textContent = '';
         return;

@@ -27,8 +27,9 @@ async function openSettings(page, section) {
 
 test("workflow rules connect only once enabled, and a transition can be added and removed", async ({ page }) => {
   await openSettings(page, "workflow");
-  await expect(diagram(page, "workflow").locator("[data-rule-connect]")).toBeDisabled();
+  await expect(page.locator("[data-diagram-toggle]"), "no rules, no diagram").toHaveCount(0);
   await page.locator("[data-workflow-rules]").check();
+  await page.locator("[data-diagram-toggle]").click();
   const workflow = diagram(page, "workflow");
   await workflow.locator("[data-rule-connect]").click();
   await workflow.locator("[data-rule-node=todo]").click();
@@ -45,6 +46,8 @@ test("workflow rules connect only once enabled, and a transition can be added an
 
 test("hierarchy links are edited on the diagram, the enforced mode saves, and both survive a reload", async ({ page }) => {
   await openSettings(page, "hierarchy");
+  await page.locator("[data-hierarchy-mode]").selectOption("enforced");
+  await page.locator("[data-diagram-toggle]").click();
   const hierarchy = diagram(page, "hierarchy");
   await hierarchy.locator("[data-rule-node=epic]").click();
   await hierarchy.locator("[data-rule-remove=bug]").click();
@@ -53,7 +56,6 @@ test("hierarchy links are edited on the diagram, the enforced mode saves, and bo
   await hierarchy.locator("[data-rule-node=epic]").click();
   await hierarchy.locator("[data-rule-node=bug]").click();
   expect((await schema(page)).hierarchy.children.epic).toContain("bug");
-  await page.locator("[data-hierarchy-mode]").selectOption("enforced");
   await hierarchy.locator('[data-rule-node="@root"]').click();
   await hierarchy.locator("[data-rule-remove=bug]").click();
   await settingsSaved(page);
@@ -71,6 +73,7 @@ test("hierarchy links are edited on the diagram, the enforced mode saves, and bo
 
 test("the hierarchy diagram fits desktop and phone widths in light and dark", async ({ page }) => {
   await openSettings(page, "hierarchy");
+  await page.locator("[data-diagram-toggle]").click();
   const hierarchy = diagram(page, "hierarchy");
   await hierarchy.locator("[data-rule-node=epic]").click();
   for (const width of [1440, 390]) {

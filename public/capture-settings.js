@@ -1,6 +1,8 @@
-// Settings → You → "Capture from your phone" (server/capture.js): make, copy and revoke the tokens
+// Settings → Account & phone → "Capture from your phone" (server/capture.js): make, copy and revoke the tokens
 // an iPhone Shortcut uses to send text to a project as a card tagged "inbox". A new token is shown
 // once, in this page only.
+import { settingGroup, settingRow } from "./setting-rows.js";
+
 // Tokens a person may hold at once (server/capture.js).
 const LIMIT = 10;
 
@@ -9,7 +11,11 @@ export function captureSettings({ state, api, esc, toast }) {
   const projectTitle = (id) => projects().find((p) => p.id === id)?.title || "A project you can't open";
   function html() {
     const choices = projects();
-    return `<fieldset class="appearance-group capture-settings" data-capture-settings><legend>Capture from your phone</legend><p class="field-hint">An iPhone Shortcut can send text to a project: the first line becomes a card's title, the rest its description, and #words its tags, with "inbox".</p>${choices.length ? `<div class="capture-make"><label class="field">Project<select data-capture-project>${choices.map((p) => `<option value="${esc(p.id)}" ${p.id === state.project?.id ? "selected" : ""}>${esc(p.title)}</option>`).join("")}</select></label><button type="button" class="button" data-capture-action="create">Make a capture token</button></div>` : '<p class="field-hint">Make a team project first.</p>'}<div class="capture-token" hidden><label class="field">New token, shown once<input readonly data-capture-token spellcheck="false" autocomplete="off"></label><button type="button" class="button" data-capture-action="copy">Copy</button></div><ul class="capture-tokens" data-capture-tokens aria-label="Capture tokens"><li class="field-hint">Loading…</li></ul><details class="capture-steps"><summary>Set up the Shortcut</summary><ol><li>In Shortcuts, make a shortcut that starts with <strong>Ask for Input</strong>, or turn on <strong>Show in Share Sheet</strong>.</li><li>Add <strong>Get Contents of URL</strong> with <code>${esc(location.origin)}/api/capture</code>, method <strong>POST</strong>, a header <code>Authorization</code> set to <code>Bearer</code>, a space and the token, and a JSON body with a text field <code>text</code> set to the input.</li><li>Run it, or share text to it. The card appears in the project, tagged inbox.</li></ol></details></fieldset>`;
+    return settingGroup("Capture from your phone", `${choices.length
+      ? settingRow("Project", (at) => `<select ${at} data-capture-project>${choices.map((p) => `<option value="${esc(p.id)}" ${p.id === state.project?.id ? "selected" : ""}>${esc(p.title)}</option>`).join("")}</select>`, { hint: "The project that gets the cards." })
+        + settingRow("Capture tokens", '<button type="button" class="button" data-capture-action="create">Make a capture token</button>', { hint: "The Shortcut uses a token to sign in." })
+      : '<p class="setting-note">Make a team project first.</p>'}<div class="capture-token" hidden>${settingRow("New token, shown once", (at) => `<input ${at} readonly data-capture-token spellcheck="false" autocomplete="off"><button type="button" class="button" data-capture-action="copy">Copy</button>`, { wide: true })}</div><ul class="capture-tokens" data-capture-tokens aria-label="Capture tokens"><li class="field-hint">Loading…</li></ul><details class="capture-steps"><summary>Set up the Shortcut</summary><ol><li>In Shortcuts, make a shortcut that starts with <strong>Ask for Input</strong>, or turn on <strong>Show in Share Sheet</strong>.</li><li>Add <strong>Get Contents of URL</strong> with <code>${esc(location.origin)}/api/capture</code>, method <strong>POST</strong>, a header <code>Authorization</code> set to <code>Bearer</code>, a space and the token, and a JSON body with a text field <code>text</code> set to the input.</li><li>Run it, or share text to it. The card appears in the project, tagged inbox.</li></ol></details>`,
+      { note: "An iPhone Shortcut sends text to a project and makes a card. The first line is the title, the rest is the description, and #words are the tags, with “inbox”.", className: "capture-settings", attributes: "data-capture-settings" });
   }
   async function load(host) {
     const list = host.querySelector("[data-capture-tokens]");

@@ -1,6 +1,6 @@
 // @ts-check
 /** @typedef {import("./model-types.js").ProjectConfig} ProjectConfig */
-// Built-in card fields a project can turn off (T23, Settings → Statuses & workflow → Card fields);
+// Built-in card fields a project can turn off (T23, Settings → Card fields);
 // cards always keep their ID and title. Values stay in the files: the page hides the fields
 // (card-fields.css, through the root's data-fields-off) and the views that need them. A project
 // can also turn off views and whole components (T39, Settings → Views); Overview stays.
@@ -26,7 +26,7 @@ export const viewOn = (config, view) => !config?.views_off?.includes(view) && (!
 export const cardsOn = (config) => VIEW_GROUPS.slice(0, 2).some(([, , views]) => views.some((view) => viewOn(config, view)));
 /** @param {Partial<ProjectConfig> | null | undefined} config */
 export const markFieldsOff = (config) => document.documentElement.setAttribute("data-fields-off", (config?.off || []).join(" "));
-// What the New card form shows (F0.22-75, Settings → Statuses & workflow → New card form): the title
+// What the New card form shows (F0.22-75, Settings → Card fields): the title
 // always; a project leaves the rest out through schema.create_off, which the form carries in
 // data-create-off (card-fields.css). Left out, a part keeps its default and the card editor still has it.
 export const NEW_CARD_PARTS = [

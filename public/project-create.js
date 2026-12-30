@@ -1,11 +1,9 @@
-import { DEFAULT_TASK_TYPES } from "./task-types.js";
-import { typeFieldHTML, typeChipsHTML } from "./project-settings.js";
 import { focusOnOpen } from "./open-focus.js";
 
 export function projectCreateHTML({ state, esc, icon, colorPicker, dialogHead }) {
   return `<dialog class="dialog project-create-dialog"><form id="project-form" data-edit="false" data-step="1" novalidate>
     ${dialogHead("New project")}
-    <nav class="project-steps" aria-label="Project setup"><ol>${["Details", "Card types", "Workflow"].map((name, i) => `<li><button type="button" class="button" data-project-goto="${i + 1}" ${i ? "disabled" : 'aria-current="step"'}><span>${i + 1}</span> ${name}</button></li>`).join("")}</ol></nav>
+    <nav class="project-steps" aria-label="Project setup"><ol>${["Details", "Card types", "Statuses"].map((name, i) => `<li><button type="button" class="button" data-project-goto="${i + 1}" ${i ? "disabled" : 'aria-current="step"'}><span>${i + 1}</span> ${name}</button></li>`).join("")}</ol></nav>
     <div class="dialog-body"><div class="form-error hidden" role="alert"></div>
       <section data-project-step="1" class="project-create-details" aria-labelledby="project-step-1"><h3 id="project-step-1" class="sr-only" tabindex="-1">Project details</h3>
         <label class="field">Project name<input name="title" placeholder="What are we working on?" maxlength="300" required autofocus></label>
@@ -14,8 +12,8 @@ export function projectCreateHTML({ state, esc, icon, colorPicker, dialogHead })
         <label class="field">Description<textarea name="body" rows="2" placeholder="What is this project for?"></textarea></label>
         <div class="field">Project colour${colorPicker({ label: "Project colour", value: "#66856f" })}</div>
       </section>
-      <section data-project-step="2" aria-labelledby="project-step-2" hidden><h3 id="project-step-2" tabindex="-1">Card types & hierarchy</h3>${typeFieldHTML(DEFAULT_TASK_TYPES, { esc, icon }, "Choose the kinds of cards this project uses. You can change these later in Settings.")}</section>
-      <section data-project-step="3" aria-labelledby="project-step-3" hidden><h3 id="project-step-3" tabindex="-1">Statuses & workflow</h3></section>
+      <section data-project-step="2" aria-labelledby="project-step-2" hidden><h3 id="project-step-2" tabindex="-1">Card types</h3></section>
+      <section data-project-step="3" aria-labelledby="project-step-3" hidden><h3 id="project-step-3" tabindex="-1">Statuses</h3></section>
     </div>
     <div class="dialog-foot"><button type="button" class="button" data-action="dialog-close">Cancel</button><button type="button" class="button" data-project-back hidden>Back</button><button type="submit" class="button primary">Next ${icon("arrow")}</button></div>
   </form></dialog>`;
@@ -50,7 +48,7 @@ export function projectCreateSteps(form, { icon, api }) {
   let step = 1, visited = 1;
   const body = form.querySelector(".dialog-body"), error = form.querySelector(".form-error"), submit = form.querySelector('[type="submit"]');
   keyCheck(form.elements.key, form.querySelector("[data-key-status]"), api);
-  const fieldStep = el => Number(el.closest("[data-project-step]")?.dataset.projectStep || (el.closest(".hierarchy-editor") ? 2 : 3));
+  const fieldStep = el => Number(el.closest("[data-project-step]")?.dataset.projectStep || (el.closest("[data-types-section]") ? 2 : 3));
   function show(next, focus = true) {
     step = next;
     visited = Math.max(visited, step);
@@ -79,11 +77,6 @@ export function projectCreateSteps(form, { icon, api }) {
     const invalid = [...form.elements].find(el => fieldStep(el) === at && el.willValidate && !el.checkValidity());
     if (invalid) return fail(at, invalid.validationMessage, invalid);
     if (at === 1 && !form.elements.title.value.trim()) return fail(at, "Enter a project name.", form.elements.title);
-    if (at === 2) {
-      const types = form.elements.types.value.split(",").map(t => t.trim()).filter(Boolean);
-      if (!types.length) return fail(at, "Choose at least one card type.", form.querySelector("[data-type-input]"));
-      if (types.length > 40 || types.some(t => !/^[a-zA-Z0-9_-]+$/.test(t))) return fail(at, "Use up to 40 card types with letters, numbers, hyphens or underscores.", form.querySelector("[data-type-input]"));
-    }
     if (at === 3 && !JSON.parse(form.elements.workflowSchema.value).done.length)
       return fail(at, "Choose at least one completed status.", form.querySelector("[data-status-completed]"));
     return true;
@@ -108,10 +101,5 @@ export function projectCreateSteps(form, { icon, api }) {
     }
   });
   show(1, false);
-  return () => {
-    const types = JSON.parse(form.elements.workflowSchema.value).types;
-    form.elements.types.value = types.join(", ");
-    form.querySelector("[data-type-chips]").outerHTML = typeChipsHTML(types);
-    show(1);
-  };
+  return () => show(1);
 }

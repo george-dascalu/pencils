@@ -5,7 +5,7 @@ import { Problem } from "./problem.js";
 import { sourceAccess } from "./sources.js";
 
 // Phone quick capture (owner request, 29 Oct 2026): an iOS Shortcut posts text with a token made in
-// Settings → You, and the text becomes a card in the token's project. Tokens are kept only as
+// Settings → Account & phone, and the text becomes a card in the token's project. Tokens are kept only as
 // SHA-256 hashes, act as their owner with that person's access checked on every capture, and can
 // only add cards.
 export const tokenHash = (token) => createHash("sha256").update(String(token)).digest("hex");
@@ -100,7 +100,7 @@ export class Capture {
     return this.store.mutate(async () => {
       const entry = token && (await this.tokens()).find((t) => t.hash === tokenHash(token));
       const account = entry && (await tokenOwner(this.auth, entry.username));
-      if (!account) throw new Problem(401, "Unknown capture token. Make a new one in Settings → You.");
+      if (!account) throw new Problem(401, "Unknown capture token. Make a new one in Settings → Account & phone.");
       if (typeof text !== "string" || !text.trim() || text.length > 50_000) throw new Problem(400, "Send the text to capture, up to 50,000 characters.");
       await this.project(account, entry.project);
       this.store.auditUser = account.username;

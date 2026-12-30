@@ -283,38 +283,6 @@ body:is(.task-reordering, .task-group-reordering), body:is(.task-reordering, .ta
 .task-close-notice p { margin: 0 0 10px; }
 .task-close-notice button + button { margin-inline-start: 8px; }
 
-.hierarchy-editor {
-  margin-top: 24px;
-  border-top: 1px solid var(--line);
-  padding-top: 18px;
-}
-.hierarchy-table-wrap {
-  overflow-x: auto;
-  overscroll-behavior-x: none;
-}
-.hierarchy-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-.hierarchy-table caption {
-  text-align: left;
-  padding: 8px 0;
-}
-.hierarchy-table th,
-.hierarchy-table td {
-  padding: 10px;
-  border: 1px solid var(--line);
-  text-align: center;
-}
-.hierarchy-table th:first-child {
-  text-align: left;
-}
-.hierarchy-table svg {
-  width: 16px;
-  height: 16px;
-  vertical-align: middle;
-}
 .subtask-capture select {
   max-width: 140px;
 }
@@ -1070,13 +1038,6 @@ button.task-relationship-link:not(:disabled):active, .task-relationship-option:n
   width: 14px;
   height: 14px;
 }
-.hierarchy-matrix {
-  margin: 14px 0;
-}
-.hierarchy-matrix > summary {
-  cursor: pointer;
-  padding: 8px 0;
-}
 
 .board-task-availability {
   display: inline-flex;
@@ -1195,7 +1156,6 @@ html.task-page-open,
 
 .recurrence-explanation { overflow-wrap: anywhere; }
 
-.source-card {border:1px solid var(--border);padding:16px;border-radius:12px;margin-block:12px;}
 .source-actions {display:flex;gap:8px;flex-wrap:wrap;}
 .source-capability {display:inline-flex;gap:6px;margin:8px;}
 .source-task {border:1px solid var(--border);padding:12px;margin-bottom:16px;border-radius:8px;font-size:.85rem;}

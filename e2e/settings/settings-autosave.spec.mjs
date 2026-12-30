@@ -51,7 +51,6 @@ test("a change made while a save is under way is kept and saved after it", async
 
 test("a correction made while an invalid workflow is saving is saved after the rejection @gate", async ({ page }) => {
   await page.goto(url("workflow"));
-  if (!(await page.locator("[data-status-details]").evaluate(el => el.open))) await page.locator("[data-status-details] > summary").click();
   let release, requests = 0;
   const held = new Promise((resolve) => (release = resolve));
   await page.route(url => url.pathname === `/api/projects/${app.project.id}`, async (route) => {
@@ -67,7 +66,6 @@ test("a correction made while an invalid workflow is saving is saved after the r
   await expect(page.locator("#project-form .form-error").first()).toBeHidden();
   expect(requests, "the latest correction is saved once after the failed request").toBe(2);
   await page.reload();
-  if (!(await page.locator("[data-status-details]").evaluate(el => el.open))) await page.locator("[data-status-details] > summary").click();
   await expect(page.locator('[data-workflow-status="review"] [data-status-completed]')).toBeChecked();
 });
 
@@ -81,7 +79,7 @@ test("leaving Settings saves the field being typed in", async ({ page }) => {
 });
 
 test("moving the project to another organisation asks first", async ({ page }) => {
-  await page.goto(url("teams"));
+  await page.goto(url("general"));
   const select = page.locator('#project-form [name="organisation"]');
   page.once("dialog", (dialog) => dialog.dismiss());
   await select.selectOption(app.other.id);
@@ -103,7 +101,7 @@ test("the organisation saves as it changes, with no Save button", async ({ page 
 
 test("focus stays on the next field when a save redraws the page", async ({ page }) => {
   await page.goto(url("organisation"));
-  await page.getByRole("button", { name: "Add person", exact: true }).click();
+  await page.getByRole("button", { name: "Add a person", exact: true }).click();
   await page.getByLabel("Person name", { exact: true }).fill("Alice");
   await page.keyboard.press("Tab");
   const next = await page.evaluate(() => document.activeElement.dataset.personField);
@@ -115,14 +113,14 @@ test("focus stays on the next field when a save redraws the page", async ({ page
 // Another section opened during a save would show the project from before it, and a change made
 // there would be lost or undo the save.
 test("a section opened during a save shows the project once the save has finished", async ({ page }) => {
-  await page.goto(url("workflow"));
+  await page.goto(url("fields"));
   let release;
   const held = new Promise((resolve) => (release = resolve));
   await page.route(url => url.pathname === `/api/projects/${app.project.id}`, async (route) => {
     if (route.request().method() === "PATCH") await held;
     await route.continue();
   });
-  await page.getByRole("group", { name: "Card fields" }).getByRole("checkbox", { name: "Start date", exact: true }).uncheck();
+  await page.getByRole("checkbox", { name: "Start date on cards" }).uncheck();
   await expect(status(page)).toHaveText("Saving…");
   await page.locator('nav[aria-label="Settings sections"] [data-settings-section="general"]').click();
   await expect(page.locator("#settings-panel .settings-loading")).toBeVisible();
@@ -139,7 +137,7 @@ test("a section opened during a save shows the project once the save has finishe
 
 test("a view turned off and on again is saved on", async ({ page }) => {
   await page.goto(url("views"));
-  const kanban = page.getByRole("checkbox", { name: "Kanban", exact: true });
+  const kanban = page.getByRole("switch", { name: "Kanban", exact: true });
   await kanban.uncheck();
   await expect(status(page)).toHaveText("Saved");
   await expect.poll(async () => (await saved(app.project.id)).schema.views_off ?? []).toContain("kanban");
@@ -170,7 +168,7 @@ test("a later save does not overwrite an edit made elsewhere, even one made duri
   await name.fill("Second save");
   await name.blur();
   await expect(status(page)).toHaveText("Not saved");
-  await expect(page.locator("#project-form .form-error")).toBeVisible();
+  await expect(page.locator("[data-settings-save-problem]")).not.toBeEmpty();
   expect((await saved(app.project.id)).body).toBe("Changed elsewhere");
 });
 
@@ -230,4 +228,87 @@ test("adding a card type saves once", async ({ page }) => {
   await expect(status(page)).toHaveText("Saved");
   await expect.poll(async () => (await saved(app.project.id)).schema.types).toContain("research");
   expect(saves, "one change, one save").toBe(1);
+});
+
+test("a new person or team waits for its name before the first save", async ({ page }) => {
+  await page.goto(`${app.base}/#project/${app.project.id}/settings/organisation`);
+  await page.locator("[data-add-person]").click();
+  await expect(page.locator("[data-person]").last().locator('[data-person-field="name"]')).toHaveValue("");
+  await expect(status(page)).toHaveText("");
+  await page.locator("[data-person]").last().locator('[data-person-field="name"]').fill("Ines");
+  await page.keyboard.press("Tab");
+  await expect(status(page)).toHaveText("Saved");
+  await page.locator("[data-add-team]").click();
+  await expect(status(page)).not.toHaveText("Not saved");
+  await page.locator("[data-team]").last().locator("[data-team-name]").fill("Site");
+  await page.keyboard.press("Tab");
+  await expect(status(page)).toHaveText("Saved");
+  const saved = await app.store.getOrganisation(await page.locator("#organisation-form").getAttribute("data-id"));
+  expect(saved.people.map((p) => p.name)).toContain("Ines");
+  expect(saved.teams.map((t) => t.name)).toContain("Site");
+});
+
+test("Show the field opens the row of a person that has no name", async ({ page }) => {
+  await page.goto(`${app.base}/#project/${app.project.id}/settings/organisation`);
+  await page.locator("[data-add-person]").click();
+  const row = page.locator("[data-person]").last(), name = row.locator('[data-person-field="name"]');
+  await row.locator("summary").click();
+  await expect(name).toBeHidden();
+  const live = await page.locator("[data-settings-save] [role=status]").elementHandle();
+  await page.locator('#organisation-form [name="body"]').fill("Festivals on the coast");
+  await page.keyboard.press("Tab");
+  await page.getByRole("button", { name: "Show the field" }).click();
+  await expect(name).toBeFocused();
+  await name.fill("Yuki");
+  await page.keyboard.press("Tab");
+  await expect(status(page)).toHaveText("Saved");
+  expect(await live.evaluate((el) => el.isConnected && el.textContent), "a screen reader follows one element").toBe("Saved");
+});
+
+// F0.24-15: a save that failed says why beside the title, which stays on the screen, with one button.
+test("a failed save says why, and Try again saves it", async ({ page }) => {
+  await page.goto(url("general"));
+  let fail = true;
+  await page.route((u) => u.pathname === `/api/projects/${app.project.id}`, (route) => fail && route.request().method() === "PATCH" ? route.fulfill({ status: 500, json: { error: "The vault is unavailable." } }) : route.continue());
+  const body = page.locator('#project-form [name="body"]'), save = page.locator("[data-settings-save]");
+  await body.fill("Kept until it is saved");
+  await body.blur();
+  await expect(save).toContainText("Not saved The vault is unavailable.");
+  await expect(save).toHaveClass(/failed/);
+  await expect(page.locator("#project-form .form-error"), "said once").toBeHidden();
+  fail = false;
+  await save.getByRole("button", { name: "Try again" }).click();
+  await expect(status(page)).toHaveText("Saved");
+  await expect(save.getByRole("button")).toHaveCount(0);
+  expect((await app.store.snapshot(app.project.id)).project.body).toBe("Kept until it is saved");
+});
+
+test("a value that is not valid names its field, and the button goes to it", async ({ page }) => {
+  await page.goto(url("general"));
+  const key = page.locator('#project-form [name="key"]'), save = page.locator("[data-settings-save]");
+  await key.fill("1 bad");
+  await key.blur();
+  await expect(save).toContainText("Not saved Project key: ");
+  await page.locator("#settings-page-title").click();
+  await save.getByRole("button", { name: "Show the field" }).click();
+  await expect(key).toBeFocused();
+  await key.fill("OK2");
+  await key.blur();
+  await expect(status(page)).toHaveText("Saved");
+});
+
+test("after a conflict, the button loads what the other person saved", async ({ page }) => {
+  await page.goto(url("general"));
+  const name = page.locator('#project-form [name="title"]'), save = page.locator("[data-settings-save]");
+  await name.fill("Mine");
+  const fresh = (await app.store.snapshot(app.project.id)).project;
+  await app.store.updateProject(app.project.id, { revision: fresh.revision, title: "Theirs" });
+  await name.blur();
+  await expect(status(page)).toHaveText("Not saved");
+  await save.getByRole("button", { name: "Load the saved values" }).click();
+  await expect(name).toHaveValue("Theirs");
+  await expect(status(page)).toHaveText("");
+  await name.fill("Mine after theirs");
+  await name.blur();
+  await expect(status(page)).toHaveText("Saved");
 });

@@ -4,7 +4,9 @@ const app = useApp(async store => {
   const project = await store.createProject({ title: 'Shortcut lab', key: 'HK' });
   return { project, doc: await store.createDocument(project.id, { title: 'Planning notes', body: '# Plan' }) };
 });
-const record = (page, name) => page.getByRole('button', { name: `Shortcut for ${name}`, exact: true });
+const record = (page, name) => page.locator('[data-hotkey-record]').and(page.getByRole('button', { name: new RegExp(`Shortcut for ${name}$`) }));
+// WCAG 2.5.3: the spoken name has the words that the button shows.
+const spoken = async button => expect((await button.getAttribute('aria-label')).startsWith(await button.innerText())).toBe(true);
 const list = async page => (await (await page.request.get(`${app.base}/api/hotkeys`)).json()).items;
 async function open(page) {
   await page.request.patch(`${app.base}/api/hotkeys`, { data: { items: [] } });
@@ -15,8 +17,12 @@ async function open(page) {
 onDevices(['desktop', 'phone'], () => test('personal hotkeys record commands and bookmarks, show conflicts and persist', async ({ page }) => {
   await open(page);
   const create = record(page, 'New card');
+  await spoken(create);
+  await create.click(); await spoken(create);
+  await page.keyboard.press('Tab'); await spoken(create);
   await create.click(); await page.keyboard.press('Control+Alt+n');
   await expect(create).toContainText(/(?:Ctrl|⌘) \+ Alt \+ N/);
+  await spoken(create);
   await expect.poll(() => list(page)).toHaveLength(1);
   const bookmarked = record(page, 'Planning notes · Shortcut lab');
   await bookmarked.click(); await page.keyboard.press('Control+Alt+n');

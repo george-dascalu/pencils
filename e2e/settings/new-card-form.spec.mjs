@@ -1,4 +1,4 @@
-// Owner request (F0.22-75): Settings → Statuses & workflow chooses what the New card form shows. The
+// Owner request (F0.22-75): Settings → Card fields chooses what the New card form shows. The
 // title always shows; what's left out keeps its default and can be edited once the card exists.
 import { test, expect, useApp } from "../fixtures.mjs";
 import { settingsSaved } from "../helpers/menu-controls.mjs";
@@ -19,11 +19,16 @@ const parts = (form) => ({
 });
 
 test("the New card form shows only the parts the project chose, and the card editor shows them all", async ({ page }) => {
-  await page.goto(url("settings/workflow"));
-  const group = page.getByRole("group", { name: "New card form", exact: true });
-  // A card field that's off (Tags) isn't offered.
-  await expect(group.locator("label")).toHaveText(["Card type", "Assignee", "Status", "Priority", "Dates", "Description", "Attachments", "Notes", "Relationships", "Documents", "Boards"]);
-  for (const name of ["Priority", "Description", "Notes", "Relationships"]) await group.getByRole("checkbox", { name, exact: true }).uncheck();
+  await page.goto(url("settings/fields"));
+  const table = page.getByRole("table", { name: "Card fields" }), part = (name) => table.getByRole("checkbox", { name: `${name} in New card`, exact: true });
+  // A card field that's off (Tags) can't be in the form, and comes back to it with the field.
+  await expect(part("Tags")).toBeDisabled();
+  await table.getByRole("checkbox", { name: "Tags on cards" }).check();
+  await expect(part("Tags")).toBeEnabled();
+  await table.getByRole("checkbox", { name: "Tags on cards" }).uncheck();
+  await expect(part("Tags")).toBeDisabled();
+  await expect(table.locator('[name="new-card-part"]:enabled')).toHaveCount(11);
+  for (const name of ["Priority", "Description", "Notes", "Relationships"]) await part(name).uncheck();
   await settingsSaved(page);
   await expect.poll(async () => (await schema()).create_off).toEqual(["priority", "description", "notes", "relationships"]);
 
@@ -60,9 +65,9 @@ test("the New card form shows only the parts the project chose, and the card edi
 
 test("left out of the form, the card's attachments take no dropped files and leave notes' own; nothing empty is left", async ({ page }) => {
   const project = await app.store.createProject({ title: "Slim cards", key: "SC", schema: { off: ["tags"], views_off: ["documents"], create_off: ["assignee", "status", "priority", "dates", "attachments"] } });
-  await page.goto(`${app.base}/#project/${project.id}/settings/workflow`);
+  await page.goto(`${app.base}/#project/${project.id}/settings/fields`);
   // A part whose view is off (Documents) isn't offered either.
-  await expect(page.getByRole("group", { name: "New card form", exact: true }).locator("label")).not.toContainText(["Documents"]);
+  await expect(page.getByRole("checkbox", { name: "Documents in New card" })).toBeDisabled();
   await page.goto(`${app.base}/#project/${project.id}/list`);
   await newCard(page);
   const form = page.locator("#task-form");

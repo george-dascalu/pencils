@@ -5,7 +5,7 @@
 // closes and the Settings page fits the screen.
 // Nothing is requested from outside the local server.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
-import { openSettingsPage, selectProjectView, openSidebar, chooseProject, settingsSaved } from "../helpers/menu-controls.mjs";
+import { clickControl, openSettingsPage, selectProjectView, openSidebar, chooseProject, settingsSaved } from "../helpers/menu-controls.mjs";
 import { newCard } from "../helpers/new-card.mjs";
 
 const app = useApp(async (store) => ({
@@ -34,13 +34,12 @@ async function openProject(page, project = app.project) {
   await page.locator(".topbar").waitFor();
 }
 async function setStatuses(page, names, done) {
-  if (!(await page.locator("[data-status-details]").evaluate((el) => el.open))) await page.locator("[data-status-details] > summary").click();
   const existing = await page.locator("[data-workflow-status]").evaluateAll((els) => els.map((el) => el.dataset.workflowStatus));
   for (const name of names) {
     await page.getByLabel("New status name", { exact: true }).fill(name);
     await page.locator("[data-status-add]").click();
   }
-  for (const id of existing) await page.locator(`[data-workflow-status="${id}"] [data-status-remove]`).click();
+  for (const id of existing) await clickControl(page.locator(`[data-workflow-status="${id}"] [data-status-remove]`));
   await page.locator(`[data-workflow-status="${done}"] [data-status-completed]`).check();
   await page.locator(`[data-workflow-status="${names[0]}"] [data-status-initial]`).check();
 }
@@ -65,9 +64,10 @@ test("the closed sidebar is hidden from assistive technology, and opening it lea
 test("all eight fonts load from the local server and apply to the page", async ({ page }) => {
   await openProject(page);
   await openPersonal(page);
-  await expect(page.locator('[name="personal-font"]')).toHaveCount(8);
+  const font = page.getByRole("combobox", { name: "Workspace font", exact: true });
+  await expect(font.locator("option")).toHaveCount(8);
   for (const [value, name] of await page.evaluate(() => window.PencilsAppearance.fonts)) {
-    await page.locator(`[name=personal-font][value=${value}]`).check();
+    await font.selectOption(value);
     const loaded = await page.evaluate(async (name) => {
       const fonts = await document.fonts.load(`16px "${name}"`);
       return fonts.length > 0 && fonts.every((f) => f.status === "loaded");
@@ -80,7 +80,7 @@ test("all eight fonts load from the local server and apply to the page", async (
 test("the chosen font and dark theme survive a reload", async ({ page }) => {
   await openProject(page);
   await openPersonal(page);
-  await page.locator("[name=personal-font][value=spacegrotesk]").check();
+  await page.getByRole("combobox", { name: "Workspace font", exact: true }).selectOption("spacegrotesk");
   await page.locator("[name=personal-theme][value=dark]").check();
   await expect(html(page)).toHaveAttribute("data-theme", "dark");
   await closePersonal(page);
@@ -150,7 +150,7 @@ onDevices(["phone"], () => {
     await openSettings(page, "personal");
     await expect(page.locator("#settings-page-title")).toBeVisible();
     await expect(page.locator("[name=personal-theme]").first()).toBeVisible();
-    for (const part of ["#settings-section-select", "#settings-panel"]) {
+    for (const part of [".settings-section-heading", "#settings-panel"]) {
       const box = await page.locator(part).boundingBox();
       expect(box.x, part).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width, part).toBeLessThanOrEqual(390);

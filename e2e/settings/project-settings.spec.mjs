@@ -9,9 +9,9 @@ import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "../fixtures.mjs";
 import { useCustomApp } from "../helpers/custom-server.mjs";
-import { showSettingsSection, openSettingsPage, settingsSaved } from "../helpers/menu-controls.mjs";
+import { clickControl, showSettingsSection, openSettingsPage, settingsSaved } from "../helpers/menu-controls.mjs";
 import { Auth } from "../../server/auth.js";
-import { settingsPages } from "../../public/project-settings.js";
+import { settingsPages } from "../../public/settings-sections.js";
 
 const app = useCustomApp({
   seed: async (store, app) => {
@@ -49,7 +49,7 @@ test("Project settings opens on General as a page, and saving General keeps the 
   await expect(page.locator(".project-settings-tools, dialog")).toHaveCount(0);
   await expect(page.locator(".settings-navigation a")).toHaveCount(settingsPages.length);
   await expect(page.locator(".settings-navigation").getByText("Templates", { exact: true })).toHaveCount(0);
-  await expect(page.locator(".workflow-editor"), "No workflow duplicated on General").toHaveCount(0);
+  await expect(page.locator(".structure-editor"), "No workflow duplicated on General").toHaveCount(0);
 
   const initial = (await snapshot()).project;
   await title(page).fill("Renamed project");
@@ -74,7 +74,7 @@ test("browser Back saves the field being typed in", { tag: "@gate" }, async ({ p
 test("Workflow and Hierarchy save separately without overwriting each other", async ({ page }) => {
   await open(page);
   await section(page, "workflow");
-  await expect(page.locator(".hierarchy-editor")).toBeHidden();
+  await expect(page.locator("[data-types-section]")).toHaveCount(0);
   await page.locator('[data-workflow-status="todo"] [data-status-name]').fill("Ready");
   await save(page);
   expect((await snapshot()).project.schema.status_labels.todo).toBe("Ready");
@@ -98,7 +98,7 @@ test("a custom field survives another page, Back and a reload", async ({ page })
   await save(page);
   expect((await snapshot()).project.schema.fields[0].options).toEqual(["Alpha", "Beta"]);
   await section(page, "teams");
-  await page.locator(".project-people-settings").waitFor();
+  await expect(page.locator("#settings-page-title")).toHaveText("People");
   expect((await snapshot()).project.schema.fields[0].name).toBe("Release train");
   await page.goBack();
   await atHash(page, hash("fields"));
@@ -109,14 +109,19 @@ test("a custom field survives another page, Back and a reload", async ({ page })
 test("an Obsidian source is set up on its own page, syncs, and its edit page survives a reload", async ({ page }) => {
   await open(page);
   await section(page, "sources");
+  // Its two buttons are one height, 8px apart.
+  const [add, sync] = await Promise.all(["new", "diagnostics"].map((name) => page.locator(`[data-source-action="${name}"]`).boundingBox()));
+  expect(sync.x - add.x - add.width).toBeGreaterThanOrEqual(8);
+  expect([sync.y, sync.height]).toEqual([add.y, add.height]);
   await page.locator('[data-source-action="new"]').click();
   await atHash(page, hash("sources", "new"));
   await expect(page.locator("dialog")).toHaveCount(0);
   await page.locator('#source-config [name="name"]').fill("Obsidian notes");
   await page.locator('#source-config [type="submit"]').click();
   await page.locator('[data-source-action="sync"]').click();
-  await expect(page.getByText(/Up to date · 1 records/)).toBeVisible();
-  await page.locator('[data-source-action="edit"]').click();
+  await expect(page.getByText(/Up to date · 1 record$|Up to date · 1 record ·/)).toBeVisible();
+  await expect(page.locator(".settings-source")).toContainText("Obsidian folder");
+  await clickControl(page.locator('[data-source-action="edit"]'));
   await page.locator("#source-config").waitFor();
   const editUrl = page.url();
   await page.reload();
@@ -127,9 +132,10 @@ test("an Obsidian source is set up on its own page, syncs, and its edit page sur
   await atHash(page, hash("sources"));
 });
 
-test("Import turns a local Markdown note into a task", async ({ page }) => {
-  await open(page);
-  await section(page, "import");
+test("Import notes, in Connections, turns a local Markdown note into a task", async ({ page }) => {
+  // The link from before F0.24-16 opens the section that Import notes is in now.
+  await page.goto(`${app.base}/${hash("import")}`);
+  await expect(page.locator("#settings-page-title")).toHaveText("Connections");
   await page.locator('#settings-import [name="notes"]').setInputFiles({ name: "Local note.md", mimeType: "text/markdown", buffer: Buffer.from("# Imported locally\nA note.") });
   await expect(page.getByText("1 note selected", { exact: true })).toBeVisible();
   const before = (await snapshot()).tasks.length;
@@ -145,20 +151,24 @@ test("automation rules are added, edited, enabled and applied on the page", asyn
   await page.locator('#automation-form [name="name"]').fill("Important tasks");
   await page.locator('#automation-form [name="value"]').selectOption("high");
   await page.locator("#automation-form .dialog-foot button:last-child").click();
-  await page.locator('[data-automation="preview"]').waitFor();
+  await page.getByRole("switch", { name: "Important tasks" }).waitFor();
   await expect(page.locator("dialog")).toHaveCount(0);
-  await page.locator('[data-automation="edit"]').click();
+  await clickControl(page.locator('[data-automation="edit"]'));
   await page.locator('#automation-form [name="name"]').fill("Updated rule");
   await page.locator('#automation-form [name="value"]').selectOption("urgent");
   await page.locator('#automation-form [type="submit"]').click();
-  await expect(page.getByRole("heading", { name: "Updated rule", exact: true })).toBeVisible();
+  const rule = page.getByRole("switch", { name: "Updated rule", exact: true });
+  await expect(rule).toBeVisible();
   await expect(page.locator('[data-automation="edit"]')).toHaveCount(1);
-  await page.locator('[data-automation="toggle"]').click();
-  await expect(page.getByRole("button", { name: "Disable", exact: true })).toBeVisible();
-  await page.locator('[data-automation="preview"]').click();
+  // The rule reads as a sentence.
+  await expect(rule).toHaveAccessibleDescription("When you run it, set Priority to Urgent.");
+  await expect(rule).not.toBeChecked();
+  await rule.click();
+  await expect(rule).toBeChecked();
+  await clickControl(page.locator('[data-automation="preview"]'));
   await page.locator("#automation-apply").click();
   await page.locator("dialog").waitFor({ state: "detached" });
-  await page.locator('[data-automation="preview"]').waitFor();
+  await rule.waitFor();
   const tasks = (await snapshot()).tasks.filter((t) => !t.source);
   expect(tasks.length).toBeGreaterThan(0);
   expect(tasks.filter((t) => t.priority !== "urgent")).toEqual([]);
@@ -177,8 +187,8 @@ test("a stale settings page does not overwrite a concurrent project edit", async
   const fresh = (await snapshot()).project;
   await app.store.updateProject(app.project.id, { revision: fresh.revision, body: "Changed outside this browser" });
   await title(page).blur();
-  await page.locator("#project-form .form-error:not(.hidden)").waitFor();
   await expect(page.locator("[data-settings-save-state]")).toHaveText("Not saved");
+  await expect(page.getByRole("button", { name: "Load the saved values" }), "beside the reason").toBeVisible();
   expect((await snapshot()).project.body).toBe("Changed outside this browser");
   expect((await snapshot()).project.title).toBe(fresh.title);
   await page.reload();
@@ -196,7 +206,7 @@ for (const width of [1600, 390]) {
         for (const [id] of settingsPages) {
           await section(page, id);
           await expect(page.locator("dialog"), `${id} is a page`).toHaveCount(0);
-          if (id === "workflow") await expect(page.locator(".workflow-editor")).toBeVisible();
+          if (id === "workflow") await expect(page.locator(".structure-editor")).toBeVisible();
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${id}: no horizontal page overflow at ${width}`).toBe(true);
           if (process.env.SETTINGS_A11Y === "1") {
             const result = await new AxeBuilder({ page }).include(".project-settings-layout").analyze();

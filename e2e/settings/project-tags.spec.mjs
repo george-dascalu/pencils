@@ -60,7 +60,7 @@ test("a tag written outside the app with a comma keeps its row but doesn't stop 
   await page.goto(`${app.base}/#project/${project.id}/settings/tags`);
   await expect(page.locator(".project-tag")).toHaveCount(1);
   await page.getByLabel("New tag name", { exact: true }).fill("fresh");
-  await page.getByRole("button", { name: "Add tag", exact: true }).click();
+  await page.getByRole("button", { name: "Add a tag", exact: true }).click();
   await settingsSaved(page);
   expect((await app.store.snapshot(project.id)).project.schema.tags).toEqual([{ name: "fresh" }]);
 });

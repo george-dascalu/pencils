@@ -75,7 +75,7 @@ import { setHTML } from "./morph.js";
 import { keepScroll } from "./keep-scroll.js";
 import { createMarkdown } from "./markdown.js";
 import { installFeatures } from "./features.js";
-import { settingsSaveState, settingsSettled } from "./project-settings.js";
+import { settingsSaveState, settingsSaveFailed, settingsInvalid, settingsSettled } from "./project-settings.js";
 import { itemWindow } from "./item-window.js";
 const $ = (selector, root = document) => root.querySelector(selector);
 // The sidebar opens over the content, so the swipe in from the left edge opens it.
@@ -988,6 +988,7 @@ function renderAppNow() {
   const p = state.project;
   settleFields();
   document.title = `${itemWindowTitle() || (state.helpArticle ? help.helpArticle(state.helpArticle).title + " · Help" : state.directoryPage ? label(state.directoryPage) + " · " + state.organisation?.title : p ? `${viewLabel(state.view)} · ${p.title}` : state.organisation?.title || "Workspace")} · Pencils`;
+  const settingsBack = features.settingsBackTo()?.title || (p ? "Back to project" : "Back");
   const shell = `<div class="shell">
     <button class="sidebar-overlay ${state.menu ? "visible" : ""}" data-action="menu" aria-label="Close sidebar"></button>
     <aside id="workspace-sidebar" class="sidebar ${state.menu ? "open" : ""}">
@@ -1001,7 +1002,7 @@ function renderAppNow() {
       <div class="side-footer"><span class="dot"></span>Local workspace${headerStatus.versionHTML()}</div></div>
     </aside>
     <main class="main">
-      <header class="topbar"><div class="breadcrumb"><button class="icon-button mobile-menu" data-action="menu" aria-label="Toggle sidebar" aria-controls="workspace-sidebar" aria-expanded="${state.menu}">${icon("menu")}</button>${(p ? state.view === "settings" : state.directoryPage === "settings") ? `<button type="button" class="icon-button settings-back" data-action="settings-close" aria-label="${p ? "Back to project" : "Back"}" title="${p ? "Back to project" : "Back"}">${icon("arrow-left")}</button>` : ""}<strong ${p ? 'role="heading" aria-level="1"' : ""}>${esc(p?.title || (state.helpArticle ? "Help" : state.directoryPage ? label(state.directoryPage) : "Home"))}</strong></div>${p || (!state.helpArticle && !state.directoryPage && homeProject()) ? projectNavigationHTML() : ""}<div class="top-actions">${p ? newMenuHTML(true) : ""}<div class="save-state" id="save-state">${appStatusHTML()}</div></div></header>
+      <header class="topbar"><div class="breadcrumb"><button class="icon-button mobile-menu" data-action="menu" aria-label="Toggle sidebar" aria-controls="workspace-sidebar" aria-expanded="${state.menu}">${icon("menu")}</button>${(p ? state.view === "settings" : state.directoryPage === "settings") ? `<button type="button" class="icon-button settings-back" data-action="settings-close" aria-label="${settingsBack}" title="${settingsBack}">${icon("arrow-left")}</button>` : ""}<strong ${p ? 'role="heading" aria-level="1"' : ""}>${esc(p?.title || (state.helpArticle ? "Help" : state.directoryPage ? label(state.directoryPage) : "Home"))}</strong></div>${p || (!state.helpArticle && !state.directoryPage && homeProject()) ? projectNavigationHTML() : ""}<div class="top-actions">${p ? newMenuHTML(true) : ""}<div class="save-state" id="save-state">${appStatusHTML()}</div></div></header>
       ${!state.online || offlineCopy.active ? `<div class="connection-banner" ${offlineCopy.active ? "data-copy-line" : "data-away-line"}>${offlineCopy.active ? esc(copyBanner(offlineCopy.at(p?.id), state.online, features.copyHeldHere())) : "Local server unavailable. Reconnect to its network to save changes."}</div>` : ""}
       ${state.helpArticle ? help.helpPageHTML(state.helpArticle, { esc, icon }) : state.directoryPage === "settings" ? '<div id="view-toolbar"></div><section id="view-content" class="content"></section>' : p ? projectPage() : features.homeHTML()}
     </main></div>`;
@@ -1563,7 +1564,7 @@ async function restoreNavigation(entry, stillCurrent = () => true) {
     } else {
       clearProject();
       state.organisation = organisation || state.organisation;
-      // People and teams live in Settings → Organisation, which their old pages' links open.
+      // People and teams live in Settings → Details & people, which their old pages' links open.
       const directory = ["teams", "people"].includes(destination.page);
       state.directoryPage = directory || destination.page === "settings" ? "settings" : null;
       if (state.directoryPage === "settings") {
@@ -1642,7 +1643,6 @@ const features = installFeatures({ welcomePage,
   renderView,
   refresh,
   applyBoard,
-  organisationFormHTML,
   openProject,
   openView,
   openSelectMenu: (select, anchor) => selectMenus.open(select, anchor),
@@ -1674,12 +1674,9 @@ const features = installFeatures({ welcomePage,
 });
 kanbanDrag({ state, task, patchTask, renderView, storage, toast, statusNames });
 // New organisations are created in a dialog; the current one is edited on the Settings page.
-function organisationFormHTML(organisation = state.organisation) {
-  const edit = !!organisation?.id;
-  return `<form id="organisation-form" data-id="${esc(edit ? organisation.id : "")}" data-revision="${esc(organisation.revision || "")}">${edit ? "" : dialogHead("A home for your projects")}<div class="dialog-body"><div class="form-error hidden" role="alert"></div><label class="field">Organisation name<input name="title" value="${esc(organisation.title)}" placeholder="A company, a team, or your own space" maxlength="300" required ${edit ? "" : "autofocus"}></label><label class="field">Description<textarea name="body" rows="3" placeholder="What brings these projects together?">${esc(organisation.body)}</textarea></label><div class="field">Organisation colour${colorPicker({ label: "Organisation colour", value: organisation.color })}</div><p>Each organisation has its own project list. You can switch organisations at any time.</p></div><div class="dialog-foot" ${edit ? "hidden" : ""}><button type="button" class="button" data-action="dialog-close">Cancel</button><button type="submit" class="button primary">${edit ? "Save organisation" : "Create organisation"}</button></div></form>`;
-}
+// A new organisation. Settings edits one (organisationForm in project-settings.js).
 function organisationDialog() {
-  showDialog(`<dialog class="dialog">${organisationFormHTML({ title: "", body: "", color: "#66856f" })}</dialog>`, "organisation");
+  showDialog(`<dialog class="dialog"><form id="organisation-form" data-id="">${dialogHead("A home for your projects")}<div class="dialog-body"><div class="form-error hidden" role="alert"></div><label class="field">Organisation name<input name="title" placeholder="A company, a team, or your own space" maxlength="300" required autofocus></label><label class="field">Description<textarea name="body" rows="3" placeholder="What brings these projects together?"></textarea></label><div class="field">Organisation colour${colorPicker({ label: "Organisation colour", value: "#66856f" })}</div><p>Each organisation has its own project list. You can switch organisations at any time.</p></div><div class="dialog-foot"><button type="button" class="button" data-action="dialog-close">Cancel</button><button type="submit" class="button primary">Create organisation</button></div></form></dialog>`, "organisation");
 }
 function projectDialog(edit = false) {
   if (!canNavigate()) return;
@@ -2193,6 +2190,7 @@ document.addEventListener("click", async (event) => {
         projectDialog();
         break;
       case "settings-close":
+        if (features.settingsBack()) break;
         if (!canNavigate()) return;
         state.settingsDirty = false;
         state.dirty = false;
@@ -2537,6 +2535,8 @@ document.addEventListener("submit", async (event) => {
       // An edit still to save keeps its browser draft.
       if (!id || state.settingsEdits === edits) closeDialog(true);
       applyWorkspace(await fetchWorkspace());
+      // The open project takes the save's version too, or its change event draws the page a second time.
+      if (id && state.project) await refresh(false);
       if (id) {
         form.dataset.revision = organisation.revision;
         state.settingsFailed = false;
@@ -2549,7 +2549,7 @@ document.addEventListener("submit", async (event) => {
           queueMicrotask(() => {
             if (!form.isConnected) return;
             if (form.checkValidity()) form.requestSubmit();
-            else settingsSaveState(state, "Not saved");
+            else settingsInvalid(state, form);
           });
         } else if (state.settingsTyped !== typed) {
           // Reattaching an input being typed in loses its pending native change event.
@@ -2696,8 +2696,9 @@ document.addEventListener("submit", async (event) => {
     }
   } catch (error) {
     if (form.id === "organisation-form" && form.dataset.id && form.isConnected) {
-      settingsSaveState(state, "Not saved");
+      settingsSaveFailed(state, error);
       state.settingsFailed = true;
+      return;
     }
     const output = $(".form-error", form);
     if (output) {
@@ -2973,7 +2974,7 @@ document.addEventListener("keydown", (event) => {
   }
   if (event.key === "/") {
     event.preventDefault();
-    $("#search")?.focus();
+    $("#search, #settings-find")?.focus();
   }
   if (["board", "drawing"].includes(state.view) && state.project) {
     if (event.code === "Space") {

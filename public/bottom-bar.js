@@ -1,6 +1,6 @@
 import { tabBar } from "./layout-tray.js";
 // The bottom bar's own buttons (owner request, 30 Oct 2026): each person adds commands and their
-// bookmarked cards, documents, boards and views between the views and Search, in Settings → You or
+// bookmarked cards, documents, boards and views between the views and Search, in Settings → Bars & lists or
 // in place with a long press on the bar. Phones and touch screens such as iPad only: desktop has no
 // bottom bar. They're kept for the person on the server (server/bar.js); the bar scrolls sideways
 // when they don't fit (project-layout.css).
