@@ -3,7 +3,7 @@
 // arrow; a press shows a circle at the finger. With reduced motion, as the fixtures ask for, nothing
 // moves. test/motion.test.js keeps every stylesheet on the shared times.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
-import { openSidebar } from "../helpers/menu-controls.mjs";
+import { openSidebar, reveal } from "../helpers/menu-controls.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Motion", key: "MO" });
@@ -87,8 +87,10 @@ onDevices(["desktop", "phone"], () => {
     await open(page, "list");
     const button = page.locator('.topbar .tabs [data-view="board"]');
     await button.waitFor();
-    const press = () => button.evaluate((el) => {
-      const r = el.getBoundingClientRect(), x = r.left + 10, y = r.top + 12;
+    // At 10 and 12px inside the control, in the control's own pixels (a board draws its cards smaller).
+    const press = (scale = 1) => button.evaluate((el, scale) => {
+      el.parentElement.style.scale = scale;
+      const r = el.getBoundingClientRect(), x = r.left + 10 * scale, y = r.top + 12 * scale;
       el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: x, clientY: y, button: 0, isPrimary: true }));
       const circle = el.getAnimations().find((a) => a.id === "press");
       if (!circle) return null;
@@ -97,14 +99,17 @@ onDevices(["desktop", "phone"], () => {
       const start = at(1), later = at(120);
       el.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true }));
       return { start, later, duration: circle.effect.getTiming().duration };
-    });
+    }, scale);
     const circle = await press();
-    expect(circle.start).toContain("10px 12px");
+    const place = (image) => image.match(/at ([\d.]+)px ([\d.]+)px/).slice(1).map((n) => Math.round(n));
+    expect(place(circle.start)).toEqual([10, 12]);
     // The circle's edge, the last length of the gradient.
     const edge = (image) => parseFloat(image.match(/([\d.]+)px\)?$/)[1]);
     expect(edge(circle.later)).toBeGreaterThan(edge(circle.start) + 5);
     expect(circle.duration).toBe(240);
     await expect(button, "a scroll that starts on the button takes it away").toHaveCSS("background-image", "none");
+    await expect.poll(() => button.getAttribute("style"), "nothing stays on the control").toBe(null);
+    expect(place((await press(0.5)).start), "on a control that shows at half its size").toEqual([10, 12]);
     await page.emulateMedia({ reducedMotion: "reduce" });
     expect(await press(), "reduced motion").toBe(null);
   });
@@ -142,4 +147,19 @@ test("the line through the title draws in when you mark a card done", async ({ p
   await expect.poll(() => page.evaluate(() => window.struck)).toContainEqual(["Card 1", "0.16s"]);
   // Later changes of the view draw the line at once.
   await expect(card.locator(".task-title")).toHaveCSS("animation-name", "none");
+});
+
+test("each of several cards marked done draws its line, also in the Calendar", async ({ page }) => {
+  const [, , , , one, two] = app.cards;
+  for (const card of [one, two]) await app.store.mutate(async () => app.store.updateTask(app.project.id, card.id, { revision: (await app.store.snapshot(app.project.id)).tasks.find((t) => t.id === card.id).revision, start: "2026-12-29", due: "2026-12-29", status: "done" }));
+  await page.clock.setFixedTime(new Date("2026-12-30T12:00:00"));
+  await open(page, "calendar");
+  for (const layout of ["month", "board"]) {
+    await (await reveal(page.locator("#calendar-mode"))).selectOption(layout);
+    const titles = [one, two].map((c) => page.locator(`#view-content [data-card="${c.id}"] :is(.calendar-card-title, .week-board-title)`).first());
+    for (const title of titles) await title.waitFor();
+    await page.evaluate(async (ids) => { const { strikeTitle } = await import("/motion.js"); ids.forEach(strikeTitle); }, [one.id, two.id]);
+    for (const title of titles) expect(await title.evaluate((el) => getComputedStyle(el).animationName), layout).toBe("title-strike");
+    await expect(titles[1]).toHaveCSS("animation-name", "none");
+  }
 });

@@ -5,6 +5,7 @@ export const MOTION = {
   easeEnter: "cubic-bezier(0, 0, 0.2, 1)", easeLeave: "cubic-bezier(0.4, 0, 1, 1)", easeMove: "cubic-bezier(0.4, 0, 0.2, 1)",
 };
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const strikes = new Set();
 let last, circle, struck;
 
 export function installMotion() {
@@ -23,8 +24,10 @@ export function installMotion() {
 function pressCircle(event) {
   const el = event.button === 0 && event.target.closest?.("button, summary, .button, [role=option]");
   if (!el || el.matches(":disabled, [aria-disabled=true]") || still() || getComputedStyle(el).backgroundImage !== "none") return;
-  const r = el.getBoundingClientRect(), x = event.clientX - r.left, y = event.clientY - r.top;
-  const reach = `${Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y))}px`;
+  // In the control's own pixels: a zoomed board shows its controls smaller or larger.
+  const r = el.getBoundingClientRect(), own = el.offsetWidth / r.width || 1;
+  const x = (event.clientX - r.left) * own, y = (event.clientY - r.top) * own;
+  const reach = `${Math.hypot(Math.max(x, el.offsetWidth - x), Math.max(y, el.offsetHeight - y))}px`;
   // Not in the keyframes: WebKit does not read an animated length there.
   el.style.backgroundImage = `radial-gradient(circle at ${x}px ${y}px, color-mix(in srgb, currentColor var(--press-ink), transparent) var(--press), transparent var(--press))`;
   circle = el.animate([
@@ -32,7 +35,10 @@ function pressCircle(event) {
     { "--press": reach, "--press-ink": "14%", offset: 0.7 },
     { "--press": reach, "--press-ink": "0%" },
   ], { id: "press", duration: MOTION.panel, easing: MOTION.easeEnter });
-  const clear = () => { el.style.backgroundImage = ""; };
+  const clear = () => {
+    el.style.backgroundImage = "";
+    if (!el.getAttribute("style")) el.removeAttribute("style");
+  };
   circle.finished.then(clear, clear);
 }
 
@@ -50,6 +56,8 @@ export function stepIn(el, direction) {
 // rule and not an animation of the element, as the view draws its cards again after the change.
 export function strikeTitle(id) {
   if (!struck) document.adoptedStyleSheets = [...document.adoptedStyleSheets, struck = new CSSStyleSheet()];
-  struck.replaceSync(`@media (prefers-reduced-motion: no-preference) { [data-card="${CSS.escape(id)}"] :is(.task-title, strong, span) { animation: title-strike var(--motion-menu) var(--ease-move); } }`);
-  setTimeout(() => struck.replaceSync(""), 500);
+  const draw = () => struck.replaceSync(strikes.size ? `@media (prefers-reduced-motion: no-preference) { :is(${[...strikes].map((card) => `[data-card="${CSS.escape(card)}"]`)}) :is(.task-title, .calendar-card-title, .week-board-title, strong, span) { animation: title-strike var(--motion-menu) var(--ease-move); } }` : "");
+  strikes.add(id);
+  draw();
+  setTimeout(() => { strikes.delete(id); draw(); }, 500);
 }
