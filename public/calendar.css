@@ -156,6 +156,7 @@
   .calendar-agenda .agenda-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .agenda-row > .agenda-fields { --agenda-assignee-width: 44px; --agenda-date-width: var(--phone-date); width: var(--phone-box-width); max-width: 100%; }
   .agenda-fields > .row-status { flex: 1 1 0; min-width: var(--control-height); }
+  .agenda-fields > .row-due { padding-inline: 0; }
   .agenda-fields .row-date-summary { display: none; }
   .agenda-fields .row-date-short { display: contents; }
   .agenda-row > .calendar-dates { width: var(--control-height); padding-inline: 0 !important; justify-content: center; }
