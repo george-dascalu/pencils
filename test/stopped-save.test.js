@@ -81,7 +81,7 @@ for (const adapter of [false, true]) test(`a save that stops at any write leaves
       assert.ok([...(committed ? [] : ["Dig,Plant"]), "Dig the bed,Plant the beans,Water"].includes(titles), `${place}: ${titles}`);
       if (titles === "Dig,Plant") assert.deepEqual(await Promise.all(files.map((file) => fs.readFile(file, "utf8"))), before, place);
       assert.deepEqual([await next.journal.issues(), snapshot.warnings, await fs.readdir(next.journal.root)], [[], [], []], place);
-      assert.deepEqual((await temporary()).filter((name) => !had.includes(name)), [], `${place}: a temporary file of the repair stays`);
+      assert.deepEqual((await temporary()).filter((name) => adapter || !had.includes(name)), [], `${place}: a temporary file of the repair stays`);
       if (whole) await next.createTask(project.id, { title: "After the stop" });
       await fs.rm(root, { recursive: true });
       if (!whole) await fs.cp(saved, root, { recursive: true });

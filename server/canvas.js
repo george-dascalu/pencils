@@ -279,7 +279,7 @@ export function installCanvas(Store) {
       let historyBytes = Buffer.byteLength(JSON.stringify(recent[first])) + 2;
       while (first > 0) {
         const size = Buffer.byteLength(JSON.stringify(recent[first - 1])) + 1;
-        if (historyBytes + size > 16_000_000) break;
+        if (historyBytes + size > (this.undoBytes ?? 16_000_000)) break;
         historyBytes += size;
         first--;
       }
@@ -405,7 +405,7 @@ export function installCanvas(Store) {
       const file = this.resolveFile(input.file),
         raw = await fs.readFile(file, "utf8"),
         current = await this.read(file),
-        temporary = `${file}.${randomUUID()}.tmp`;
+        temporary = this.temporary(file);
       try {
         const handle = await fs.open(temporary, "wx");
         try {

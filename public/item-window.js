@@ -13,7 +13,8 @@ export function itemWindowURL(kind, project, id, base = location) {
   return `${base.origin}${base.pathname}?${query}#project/${project}/${page}`;
 }
 
-export function itemWindow(search = location.search) {
+// In Obsidian the page has no address of its own, and its host names the item in the same form.
+export function itemWindow(search = window.pencilsHost?.window ?? location.search) {
   const query = new URLSearchParams(search), kind = query.get("window"), card = query.get("card");
   if (!KINDS.includes(kind) || (kind === "card" && !card)) return null;
   return { kind, card: kind === "card" ? card : null };

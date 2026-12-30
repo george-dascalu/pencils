@@ -191,7 +191,7 @@ export const tasksMethods = {
       for (const prepared of [parent, ...children]) {
         const data = prepared.data;
         Object.assign(data, await this.ensureTaskIdentities(project, data.id, { sweep: false }));
-        data.aliases.unshift(data.key);
+        if (data.key) data.aliases.unshift(data.key);
         written.push(
           await this.write(
             this.file(project, "tasks", data.id),
@@ -294,7 +294,7 @@ export const tasksMethods = {
     const taskBody = body(input.body ?? "");
     if (internal.prepare) return { data, body: taskBody };
     Object.assign(data, await this.ensureTaskIdentities(project, id, { sweep: false }));
-    data.aliases.unshift(data.key);
+    if (data.key) data.aliases.unshift(data.key);
     return this.write(this.file(project, "tasks", id), data, taskBody);
   },
   async updateTask(project, id, input) {
@@ -387,46 +387,8 @@ export const tasksMethods = {
           ...(Array.isArray(data.aliases) ? data.aliases : []),
         ]),
       ].slice(0, 20);
-    // Completing a recurring task creates exactly one successor for this task ID; one without dates has
-    // nothing to repeat from.
-    if (
-      data.recurrence &&
-      (data.start || data.due) &&
-      config.done.includes(data.status) &&
-      !config.done.includes(current.data.status) &&
-      !data.recurrence_next
-    ) {
-      const { items } = await this.children(project, "tasks");
-      let successor = items.find((t) => t.recurrence_source === id);
-      if (!successor) {
-        // The next card keeps the card's length in days: a month's end moves the start (31 January
-        // to 28 February), and an end counted on its own could land before it.
-        const start = data.start ? nextDate(data.start, data.recurrence) : null;
-        const days = data.start && data.due ? Math.round((Date.parse(data.due) - Date.parse(data.start)) / 86_400_000) : null;
-        const next = {
-          ...data,
-          status:
-            config.initial_status ||
-            config.statuses.find((s) => !config.done.includes(s)) ||
-            config.statuses[0],
-          due: days != null ? new Date(Date.parse(start) + days * 86_400_000).toISOString().slice(0, 10) : data.due ? nextDate(data.due, data.recurrence) : null,
-          start,
-          comments: [],
-          body: "body" in input ? input.body : current.body,
-          // The card's own request would return the card itself.
-          creation_request: undefined,
-          canvas_source: undefined,
-        };
-        const make = (card) => this.createTask(project, card, { recurrenceSource: id });
-        // A person who left the project, or a board or parent that is gone, stays on the card but
-        // is refused on a new one: the next card goes without them, so the card can become done.
-        successor = await make(next).catch((error) => {
-          if (error?.status !== 400) throw error;
-          return make({ ...next, assignee: "", assignee_id: null, boards: [], parent: null });
-        });
-      }
-      data.recurrence_next = successor.id;
-    }
+    const next = await this.nextRepeat(project, data, current.data, "body" in input ? input.body : current.body, config);
+    if (next) data.recurrence_next = next;
     const saved = await this.write(
       file,
       data,
@@ -438,6 +400,48 @@ export const tasksMethods = {
       return this.public(await this.read(file), file);
     }
     return saved;
+  },
+  // Completing a recurring task creates exactly one successor for this task ID; one without dates has
+  // nothing to repeat from. Gives the successor's ID, or undefined when this change completes none.
+  async nextRepeat(project, data, before, text, config) {
+    if (
+      !data.recurrence ||
+      !(data.start || data.due) ||
+      !config.done.includes(data.status) ||
+      config.done.includes(before.status) ||
+      data.recurrence_next
+    )
+      return undefined;
+    const { items } = await this.children(project, "tasks");
+    let successor = items.find((t) => t.recurrence_source === data.id);
+    if (!successor) {
+      // The next card keeps the card's length in days: a month's end moves the start (31 January
+      // to 28 February), and an end counted on its own could land before it.
+      const start = data.start ? nextDate(data.start, data.recurrence) : null;
+      const days = data.start && data.due ? Math.round((Date.parse(data.due) - Date.parse(data.start)) / 86_400_000) : null;
+      const next = {
+        ...data,
+        status:
+          config.initial_status ||
+          config.statuses.find((s) => !config.done.includes(s)) ||
+          config.statuses[0],
+        due: days != null ? new Date(Date.parse(start) + days * 86_400_000).toISOString().slice(0, 10) : data.due ? nextDate(data.due, data.recurrence) : null,
+        start,
+        comments: [],
+        body: text,
+        // The card's own request would return the card itself.
+        creation_request: undefined,
+        canvas_source: undefined,
+      };
+      const make = (card) => this.createTask(project, card, { recurrenceSource: data.id });
+      // A person who left the project, or a board or parent that is gone, stays on the card but
+      // is refused on a new one: the next card goes without them, so the card can become done.
+      successor = await make(next).catch((error) => {
+        if (error?.status !== 400) throw error;
+        return make({ ...next, assignee: "", assignee_id: null, boards: [], parent: null });
+      });
+    }
+    return successor.id;
   },
   async deleteTask(project, id, revision) {
     const file = this.file(project, "tasks", id),

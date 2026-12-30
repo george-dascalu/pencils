@@ -69,6 +69,7 @@ export const TIERS = [
     "test/journal.test.js", // related writes roll back together, crash recovery
     "test/stopped-save.test.js", // a save that stops at any write leaves whole notes
     "test/read-only-store.test.js", // a read-only copy changes no file
+    "test/adapter-store.test.js", // what the store does for an app such as Obsidian
     "test/markdown-links.test.js", // [[links]] to cards and documents
     "test/kanban-model.test.js", // Kanban lanes and drop changes only destination
     "test/local-auth.test.js", // local admin only for local socket peers
@@ -115,6 +116,7 @@ export const TIERS = [
     "e2e/navigation/offline-copy.spec.mjs", // open without a connection; copies go at sign-out (access)
     "e2e/board/in-place-editing.spec.mjs", // edit sticky/task/frame title in place
     "e2e/board/inline-autosave.spec.mjs", // edit text on board card/note
+    "e2e/board/board-waiting-change.spec.mjs", // a board change that waits over a restart
     "e2e/documents/comment-panels-markdown.spec.mjs", // write card descriptions and comments
     "e2e/documents/document-bar.spec.mjs", // rename a document and use its bar
     "e2e/documents/document-checkbox-touch.spec.mjs", // tick checklist boxes on iPhone/iPad

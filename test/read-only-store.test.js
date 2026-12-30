@@ -47,6 +47,18 @@ test("a read-only store refuses each change and makes no folder", async (t) => {
   assert.deepEqual(await fs.readdir(root), []);
 });
 
+test("a read-only store keeps its Trash, also the items that are older than 30 days", async (t) => {
+  const root = await folder(t), server = new Store(root), project = await server.createProject({ title: "Garden" }), card = await server.createTask(project.id, { title: "Plant the beans" });
+  await server.removeRecord(project.id, "tasks", card.id, card.revision);
+  server.close();
+  const before = await files(root), later = Date.now() + 40 * 86_400_000;
+  assert.equal(await new Store(root, { readOnly: true }).purgeTrash(later), 0);
+  assert.deepEqual(await files(root), before);
+  const writer = new Store(root);
+  assert.equal(await writer.purgeTrash(later), 1, "the item was old enough");
+  writer.close();
+});
+
 test("a store on an adapter still refuses a path outside its folder, and looks for no link", async (t) => {
   const root = await folder(t), store = new Store(root, { adapter: true }), looked = t.mock.method(fs, "lstat");
   await assert.rejects(store.safe(path.join(root, "..", "elsewhere.md")), { status: 400, message: /outside the vault/ });

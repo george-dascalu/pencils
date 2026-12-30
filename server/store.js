@@ -24,12 +24,12 @@ import { DEFAULT_ORGANISATION, idPattern, now, hash, validId, title, body, choic
 export { STATUSES, TYPES, PRIORITIES, DEFAULT_ORGANISATION } from "./values.js";
 export { Problem } from "./problem.js";
 
-function parse(text, file) {
+function parse(text, file, store) {
   // Some editors start files with a byte order mark; it isn't part of the frontmatter or JSON.
   text = text.replace(/^\uFEFF/, "");
   if (file.endsWith(".canvas") || /^\s*\{/.test(text)) {
     try {
-      const source = JSON.parse(text),
+      const source = store.canvasSource(text),
         parts = file.split(path.sep),
         index = parts.lastIndexOf("Projects");
       const name = path.basename(file, ".canvas");
@@ -133,13 +133,26 @@ export class Store {
   }
   async initialise() {
     if (this.readOnly) return;
+    await this.prepare();
+    await this.upgrade();
+  }
+  // What each device needs before it writes: the repair of a save that stopped, and the folders.
+  async prepare() {
     await fs.mkdir(this.root, { recursive: true });
     await this.journal.recover();
+    if (this.adapter) {
+      const temporary = path.dirname(this.temporary());
+      await fs.rm(temporary, { recursive: true, force: true }); // a stop can leave a file there
+      await fs.mkdir(temporary, { recursive: true });
+    }
     for (const name of ["Projects", "Organisations"]) {
       const dir = path.join(this.root, name);
       await this.safe(dir);
       await fs.mkdir(dir, { recursive: true });
     }
+  }
+  // The first organisation, the present form of older projects, and the card numbers.
+  async defaultOrganisation() {
     const defaultFile = this.organisationFile(DEFAULT_ORGANISATION);
     await this.safe(defaultFile);
     try {
@@ -159,6 +172,9 @@ export class Store {
         "A shared space for our projects.\n",
       );
     }
+  }
+  async upgrade() {
+    await this.defaultOrganisation();
     const entries = await fs.readdir(path.join(this.root, "Projects"), {
       withFileTypes: true,
     });
@@ -285,11 +301,7 @@ export class Store {
       clearTimeout(this.watchTimer);
       this.watchTimer=setTimeout(async()=>{
         const files=[...pendingFiles];pendingFiles.clear();
-        for(const file of files){
-          const expected=this.recentWrites.get(file);
-          if(expected){try{await this.safe(file);if(hash(await fs.readFile(file,"utf8"))===expected.hash){this.recentWrites.delete(file);continue;}}catch{}}
-          this.changed(file);
-        }
+        for(const file of files)if(!(await this.ownWrite(file)))this.changed(file);
       },100);this.watchTimer.unref();
     };
     // One watcher per directory: Linux recursive watchers stop reporting a file once it has
@@ -351,6 +363,23 @@ export class Store {
     clearInterval(this.watchFallback);
     this.watchFallback = null;
   }
+  // Where a save writes its new text first. In an app such as Obsidian a file beside the note would show in the list of
+  // files, and a sync program would carry it.
+  temporary(file) {
+    const name = `${randomUUID()}.tmp`;
+    return this.adapter ? path.join(this.root, ".pencils", "tmp", name) : `${file}.${name}`;
+  }
+  // True for a file that still holds what this store wrote. Each write is told one time.
+  async ownWrite(file) {
+    const expected = this.recentWrites.get(file);
+    if (!expected) return false;
+    try {
+      await this.safe(file);
+      if (hash(await fs.readFile(file, "utf8")) !== expected.hash) return false;
+    } catch { return false; }
+    this.recentWrites.delete(file);
+    return true;
+  }
   projectDir(id) {
     return path.join(this.root, "Projects", validId(id));
   }
@@ -397,7 +426,7 @@ export class Store {
       const key = `${stat.mtimeNs}:${stat.ctimeNs}:${stat.size}:${stat.ino}`;
       const cached = this.cache.get(file);
       if (cached?.key === key) return cached.record;
-      const record = parse(await fs.readFile(file, "utf8"), file);
+      const record = parse(await fs.readFile(file, "utf8"), file, this);
       this.cache.set(file, { key, record });
       if (this.cache.size > 20000)
         this.cache.delete(this.cache.keys().next().value);
@@ -424,6 +453,9 @@ export class Store {
     const { nodes, edges, operations, native, body, templates, ...value } = this.public(record, file);
     return { ...value, summary: true, nodeCount: nodes.length, strokeCount: nodes.filter(n => n.type === "draw").length };
   }
+  // The JSON Canvas document of a board in its file. A host for another app, such as Obsidian, writes it in its own way.
+  canvasSource(text) { return JSON.parse(text); }
+  canvasText(document) { return JSON.stringify(document, null, 2) + "\n"; }
   async write(file, data, markdown, existing) {
     if (this.readOnly) throw readOnly();
     await this.safe(file);
@@ -443,19 +475,15 @@ export class Store {
     }
     const canvasDocument = file.endsWith(".canvas") ? encodeCanvas(data) : null;
     const text = canvasDocument
-      ? JSON.stringify(
-          {
-            ...canvasDocument,
-            pencils: { ...canvasDocument.pencils, body: markdown },
-          },
-          null,
-          2,
-        ) + "\n"
+      ? this.canvasText({
+          ...canvasDocument,
+          pencils: { ...canvasDocument.pencils, body: markdown },
+        })
       : existing?.plain
         ? markdown
         : `---\n${ledger ?? doc.toString({ lineWidth: 0 })}---\n${markdown}`;
     let written;
-    const temporary = `${file}.${randomUUID()}.tmp`;
+    const temporary = this.temporary(file);
     try {
       const handle = await fs.open(temporary, "wx");
       try {
@@ -488,7 +516,7 @@ export class Store {
       const directory=await fs.open(path.dirname(file),"r");
       try{await directory.sync();}finally{await directory.close();}
       this.cache.delete(file);
-      written = parse(text, file);
+      written = parse(text, file, this);
       this.auditRecord(existing, written);
       this.changed(file, this.public(written, file));
     } finally {
