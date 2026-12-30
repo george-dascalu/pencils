@@ -1,0 +1,38 @@
+// The settings of the plugin. They are in data.json, so Sync gives each device the same folder.
+import { Notice, PluginSettingTab, Setting, normalizePath } from "obsidian";
+
+export const DEFAULTS = { folder: "Pencils" };
+
+// A folder of this vault that Obsidian shows and Sync carries, or null.
+export function cleanFolder(text) {
+  const path = normalizePath(text.trim());
+  return path !== "/" && !path.split("/").some((part) => part.startsWith(".")) ? path : null;
+}
+
+const lastStart = ({ ms, cards, kept, calls }) => {
+  const parts = Object.entries(calls);
+  return `Last start: ${ms} ms to the list of projects. ${cards} cards. ${kept} notes from the index. ${parts.reduce((sum, [, n]) => sum + n, 0)} file calls (${parts.map((part) => part.join(" ")).join(", ")}).`;
+};
+
+export class Settings extends PluginSettingTab {
+  constructor(plugin, pencils) { super(plugin.app, plugin); this.pencils = pencils; }
+  display() {
+    this.containerEl.empty();
+    new Setting(this.containerEl).setName("Folder").setDesc("The folder of Pencils in this vault.").addText((text) => {
+      this.field = text.setValue(this.pencils.folder).inputEl;
+      this.field.addEventListener("change", () => this.apply()); // not at each key: a change opens a new store
+    });
+    if (this.plugin.last) this.containerEl.createEl("p", { cls: "setting-item-description", text: lastStart(this.plugin.last) });
+  }
+  async apply() {
+    const folder = cleanFolder(this.field.value);
+    if (!folder) return void new Notice("Give a folder in this vault. It cannot be hidden.");
+    if (folder === this.pencils.folder) return;
+    this.plugin.settings.folder = folder;
+    await this.plugin.saveData(this.plugin.settings);
+    this.pencils.changeFolder();
+  }
+  hide() { // the window can close while the field still has the focus
+    if (this.field && cleanFolder(this.field.value)) this.apply();
+  }
+}

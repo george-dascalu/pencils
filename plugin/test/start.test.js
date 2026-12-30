@@ -49,6 +49,12 @@ test("half an index, or one of another version, is not used", async () => {
   }
 });
 
+test("the index of another folder is not used", async () => {
+  const memory = vaultOf(3), { index } = await start(memory);
+  await index.save();
+  assert.equal(await indexFile(makeStore({ adapter: memory.adapter, vault: memory.vault }, "Other"), memory.adapter, INDEX).load(), 0);
+});
+
 test("the store writes nothing into the vault", async () => {
   const memory = vaultOf(3), before = [...memory.files.keys()].join();
   await (await start(memory)).store.list();
