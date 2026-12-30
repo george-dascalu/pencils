@@ -405,7 +405,7 @@ export function installCanvas(Store) {
       const file = this.resolveFile(input.file),
         raw = await fs.readFile(file, "utf8"),
         current = await this.read(file),
-        temporary = `${file}.${randomUUID()}.tmp`;
+        temporary = this.temporary(file);
       try {
         const handle = await fs.open(temporary, "wx");
         try {

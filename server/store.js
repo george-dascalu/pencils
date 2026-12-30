@@ -133,13 +133,26 @@ export class Store {
   }
   async initialise() {
     if (this.readOnly) return;
+    await this.prepare();
+    await this.upgrade();
+  }
+  // What each device needs before it writes: the repair of a save that stopped, and the folders.
+  async prepare() {
     await fs.mkdir(this.root, { recursive: true });
     await this.journal.recover();
+    if (this.adapter) {
+      const temporary = path.dirname(this.temporary());
+      await fs.rm(temporary, { recursive: true, force: true }); // a stop can leave a file there
+      await fs.mkdir(temporary, { recursive: true });
+    }
     for (const name of ["Projects", "Organisations"]) {
       const dir = path.join(this.root, name);
       await this.safe(dir);
       await fs.mkdir(dir, { recursive: true });
     }
+  }
+  // The first organisation, the present form of older projects, and the card numbers.
+  async upgrade() {
     const defaultFile = this.organisationFile(DEFAULT_ORGANISATION);
     await this.safe(defaultFile);
     try {
@@ -285,11 +298,7 @@ export class Store {
       clearTimeout(this.watchTimer);
       this.watchTimer=setTimeout(async()=>{
         const files=[...pendingFiles];pendingFiles.clear();
-        for(const file of files){
-          const expected=this.recentWrites.get(file);
-          if(expected){try{await this.safe(file);if(hash(await fs.readFile(file,"utf8"))===expected.hash){this.recentWrites.delete(file);continue;}}catch{}}
-          this.changed(file);
-        }
+        for(const file of files)if(!(await this.ownWrite(file)))this.changed(file);
       },100);this.watchTimer.unref();
     };
     // One watcher per directory: Linux recursive watchers stop reporting a file once it has
@@ -350,6 +359,23 @@ export class Store {
     clearTimeout(this.watchTimer);
     clearInterval(this.watchFallback);
     this.watchFallback = null;
+  }
+  // Where a save writes its new text first. In an app such as Obsidian a file beside the note would show in the list of
+  // files, and a sync program would carry it.
+  temporary(file) {
+    const name = `${randomUUID()}.tmp`;
+    return this.adapter ? path.join(this.root, ".pencils", "tmp", name) : `${file}.${name}`;
+  }
+  // True for a file that still holds what this store wrote. Each write is told one time.
+  async ownWrite(file) {
+    const expected = this.recentWrites.get(file);
+    if (!expected) return false;
+    try {
+      await this.safe(file);
+      if (hash(await fs.readFile(file, "utf8")) !== expected.hash) return false;
+    } catch { return false; }
+    this.recentWrites.delete(file);
+    return true;
   }
   projectDir(id) {
     return path.join(this.root, "Projects", validId(id));
@@ -455,7 +481,7 @@ export class Store {
         ? markdown
         : `---\n${ledger ?? doc.toString({ lineWidth: 0 })}---\n${markdown}`;
     let written;
-    const temporary = `${file}.${randomUUID()}.tmp`;
+    const temporary = this.temporary(file);
     try {
       const handle = await fs.open(temporary, "wx");
       try {

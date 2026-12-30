@@ -1,6 +1,5 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
 import { hash } from './values.js';
 import { Problem } from './problem.js';
 import { checkTable, tablePreview } from '../public/document-sheet-model.js';
@@ -24,7 +23,7 @@ export async function writeDocumentTable(store, project, id, input) {
   await store.safe(file); await fs.mkdir(path.dirname(file), { recursive: true });
   try { if (await fs.readFile(file, 'utf8') === text) return { table, relative }; throw new Problem(409, 'This spreadsheet snapshot was modified outside Pencils.'); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
-  const temporary = `${file}.${randomUUID()}.tmp`;
+  const temporary = store.temporary(file);
   try {
     const handle = await fs.open(temporary, 'wx');
     try { await handle.writeFile(text); await handle.sync(); } finally { await handle.close(); }

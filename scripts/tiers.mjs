@@ -69,6 +69,7 @@ export const TIERS = [
     "test/journal.test.js", // related writes roll back together, crash recovery
     "test/stopped-save.test.js", // a save that stops at any write leaves whole notes
     "test/read-only-store.test.js", // a read-only copy changes no file
+    "test/adapter-store.test.js", // what the store does for an app such as Obsidian
     "test/markdown-links.test.js", // [[links]] to cards and documents
     "test/kanban-model.test.js", // Kanban lanes and drop changes only destination
     "test/local-auth.test.js", // local admin only for local socket peers

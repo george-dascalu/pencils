@@ -1,6 +1,5 @@
 import { APP_VERSION } from "../../public/app-version.js";
-import { DOCUMENT_CHARACTERS } from '../../public/document-performance.js';
-import { BOARD_LIMITS } from "../../public/board-limits.js";
+import { BODIES, BODY } from "./bodies.js";
 import Fastify, {
   type FastifyInstance,
   type FastifyRequest,
@@ -65,24 +64,6 @@ interface ServerOptions {
   productionAssets?: boolean;
 }
 const methods: HTTPMethods[] = ["GET", "POST", "PATCH", "DELETE"];
-const objectBody = { type: "object", additionalProperties: true };
-const documentBody = {
-  ...objectBody,
-  properties: {
-    title: { type: "string", minLength: 1, maxLength: 300 },
-    body: { type: "string", maxLength: DOCUMENT_CHARACTERS },
-    revision: { type: "string" },
-    folder: { type: ["string", "null"] },
-  },
-};
-const taskBody = {
-  ...documentBody,
-  properties: {
-    ...documentBody.properties,
-    body: { type: 'string', maxLength: 200_000 },
-    priority: { enum: ["none", "low", "medium", "high", "urgent", null] },
-  },
-};
 
 export function createServer(
   store: LegacyService,
@@ -140,7 +121,7 @@ export function createServer(
   // registration even when callers use server.listen() directly.
   let ready: Promise<unknown>;
   const app = Fastify({
-    bodyLimit: 2_000_000,
+    bodyLimit: BODY.bytes,
     exposeHeadRoutes: false,
     ajv: {
       customOptions: {
@@ -311,8 +292,7 @@ export function createServer(
     urls: string[],
     handler: Handler,
     publicRoute = false,
-    bodyLimit = 2_000_000,
-    body = objectBody,
+    { schema: body, bytes: bodyLimit } = BODY,
   ) {
     for (const url of urls)
       for (const method of methods)
@@ -352,14 +332,14 @@ export function createServer(
     ],
     workspaceRoutes,
   );
-  route(["/api/backups/upload"], workspaceRoutes, false, BACKUP_BYTES);
-  route(["/api/capture"], captureRoutes, true, 64_000);
+  route(["/api/backups/upload"], workspaceRoutes, false, { ...BODY, bytes: BACKUP_BYTES });
+  route(["/api/capture"], captureRoutes, true, { ...BODY, bytes: 64_000 });
   route(["/api/capture-tokens", "/api/capture-tokens/:project"], captureRoutes);
-  route(["/api/calendar/*"], calendarFeedRoutes, true, 1_000);
+  route(["/api/calendar/*"], calendarFeedRoutes, true, { ...BODY, bytes: 1_000 });
   route(["/api/projects/:project/calendar-feed"], calendarFeedRoutes);
   route(["/api/bookmarks"], bookmarksRoutes);
   route(["/api/home", "/api/home/embed"], homeRoutes);
-  route(["/api/visits"], homeRoutes, false, 64e3);
+  route(["/api/visits"], homeRoutes, false, { ...BODY, bytes: 64_000 });
   route(["/api/bar"], barRoutes);
   route(["/api/search-items"], searchItemsRoutes);
   route(["/api/hotkeys"], hotkeysRoutes);
@@ -374,8 +354,7 @@ export function createServer(
     ],
     documentsRoutes,
     false,
-    8_000_000,
-    documentBody,
+    BODIES.documents,
   );
   route(["/api/projects/:project/notes"], documentsRoutes);
   route(["/api/projects/:project/documents/:id/table"], documentsRoutes);
@@ -387,20 +366,19 @@ export function createServer(
     ],
     recordsRoutes,
     false,
-    2_000_000,
-    taskBody,
+    BODIES.tasks,
   );
   route(
     ["/api/projects/:project/boards", "/api/projects/:project/boards/:id"],
     recordsRoutes,
     false,
-    BOARD_LIMITS.requestBytes,
+    BODIES.boards,
   );
   route(
     ["/api/projects/:project/boards/:id/:action"],
     boardsRoutes,
     false,
-    BOARD_LIMITS.requestBytes,
+    BODIES.boards,
   );
   route(
     [
@@ -410,7 +388,7 @@ export function createServer(
     ],
     attachmentsRoutes,
     false,
-    16_000_000,
+    BODIES.attachments,
   );
   for (const kind of [
     "miro",
@@ -428,7 +406,7 @@ export function createServer(
       ],
       importsRoutes,
       false,
-      kind === "import" ? 16_000_000 : 2_000_000,
+      BODIES[kind],
     );
   app.setNotFoundHandler(async (request, reply) => {
     if (request.url.startsWith("/api/"))
