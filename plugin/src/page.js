@@ -1,0 +1,47 @@
+// The document for the frame: the body of public/index.html, one style element and one classic script.
+import APP from "../dist/page/app.txt";
+import APPEARANCE from "../dist/page/appearance.txt";
+import STYLES from "../dist/page/styles.txt";
+import BODY from "../dist/page/body.txt";
+import { frameHost } from "./frame-host.js";
+
+// The HTML parser must not see a tag inside a script. The escape is valid in strings and in regular expressions.
+const inert = (script) => script.replace(/<(?=!--|\/?script)/gi, "\\x3c");
+
+// off: names of the replacements to leave out ("storage", "route"), to see what the page does without them.
+// The frame of the page. With allow-scripts alone, Chromium sends no submit event, confirm() answers false,
+// and there is no new window and no download. The frame stays closed: allow-same-origin is not here.
+export const SANDBOX = "allow-scripts allow-forms allow-modals allow-popups allow-downloads";
+
+// In a tab Obsidian has the navigation, so the bars of Pencils go. The rest of the page keeps its place.
+const TAB_STYLE = `
+html[data-tab] :is(.topbar, .sidebar, .sidebar-overlay, .hero, .stats-strip) { display: none !important; }
+html[data-tab] { color: var(--ink); background: var(--paper); --tabbar-clearance: max(0px, var(--inset-bottom, 0px)); }
+html[data-tab] :is(.count, .kanban-column) { background: var(--surface-soft); }
+html[data-tab] * { scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent; }
+html[data-tab] .task-id { color: var(--muted); }
+html[data-tab] .main.project-main { box-sizing: border-box; padding-top: var(--inset-top, 0px); }
+html[data-tab] .canvas { --board-paper: var(--paper); --board-line: var(--line); background-color: var(--paper); }
+html[data-tab] .task-editor-page { box-sizing: border-box; padding: var(--inset-top, 0px) 0 max(0px, var(--inset-bottom, 0px)); }
+html[data-tab] .task-row:hover { background: var(--selected); }
+/* A button in Obsidian's header shows the search and the filters. A filter that is on keeps them there. */
+html[data-tab]:not([data-tools]) .main:is([data-layout-view="list"], [data-layout-view="tree"], [data-layout-view="table"], [data-layout-view="kanban"]) > #view-toolbar:not(:has(.filter-active, .filter-count, #search:not(:placeholder-shown))) { display: none; }
+/* The List runs under Obsidian's header, because the header goes when the List scrolls. */
+html[data-tab]:not([data-tools]) .main.project-main[data-layout-view="list"] { padding-top: 0; }
+html[data-tab]:not([data-tools]) .main.project-main[data-layout-view="list"] > #view-content { padding-top: var(--inset-top, 0px); }
+`;
+
+// The limits of the Pencils server, for a page that is one text: it makes no request at all. A request to the address of
+// Obsidian is refused there, and Obsidian shows an error window when the tab closes before the answer.
+const policy = (nonce) => `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; frame-src https: http:; base-uri 'none'; form-action 'none'`;
+
+export function pageDocument({ hash = "", off = [], phone = false, tab = null } = {}) {
+  const nonce = crypto.randomUUID();
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="${policy(nonce)}">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script nonce="${nonce}">${inert(`(${frameHost})(${JSON.stringify({ hash, off, phone, tab })});`)}</script>
+<script nonce="${nonce}">${inert(APPEARANCE)}</script>
+<style>${STYLES}${tab ? TAB_STYLE : ""}</style></head><body>${BODY}
+<script nonce="${nonce}">${inert(APP)}</script></body></html>`;
+}
