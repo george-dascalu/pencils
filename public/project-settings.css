@@ -257,6 +257,7 @@
   max-height: none;
   min-width: 0;
   overflow: visible;
+  background: none;
 }
 #settings-panel .dialog-foot {
   padding: 12px 0;
@@ -741,7 +742,8 @@
   .directory-head, .directory-row[data-person] > summary > span { display: none; }
   .directory .directory-row > summary { grid-template-columns: minmax(0, 1fr) 16px; }
   .structure-table :is(th, td).words { display: none; }
-  .workflow-statuses :is(th, td):not(:first-child) { width: 68px; }
+  .workflow-statuses :is(th, td):not(:first-child) { width: 64px; }
+  .workflow-statuses :is(th, td):nth-child(2) { width: 82px; }
   .type-table :is(th, td):not(:first-child) { width: 54px; }
   .structure-table :is(th, td).actions { width: calc(var(--control-height) + 4px); }
 }

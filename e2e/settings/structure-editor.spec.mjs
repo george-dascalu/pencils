@@ -159,3 +159,20 @@ test("New project over Settings has its own controls: no id is on the page two t
   const twice = await page.evaluate(() => [...document.querySelectorAll("[id]")].map((el) => el.id).filter((id, i, all) => all.indexOf(id) !== i));
   expect(twice).toEqual([]);
 });
+
+onDevices(["desktop", "ipad", "phone"], () => test("the headings of the columns stay apart, and the page has no block of another colour", { tag: "@gate" }, async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  for (const section of ["workflow", "hierarchy"]) {
+    await open(page, section);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    const heads = page.locator("#settings-panel .structure-table thead th:visible");
+    await expect(heads.first()).toBeVisible();
+    const gaps = await heads.evaluateAll((all) => all.map((th) => {
+      const range = document.createRange();
+      range.selectNodeContents(th);
+      return range.getBoundingClientRect();
+    }).filter((box) => box.width > 1).map((box, i, boxes) => (i ? box.left - boxes[i - 1].right : 99)));
+    expect(Math.min(...gaps), section).toBeGreaterThanOrEqual(6);
+    expect(await page.locator("#settings-panel .dialog-body").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+  }
+}));
