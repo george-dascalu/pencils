@@ -56,10 +56,11 @@ export function cardHead(project, task, { app, open, edit, after, fresh, details
   const day = (field, hint, before, value, time) => {
     const one = add(field, value && [before, formatShortDay(value), time].filter(Boolean).join(" "), hint);
     if (!one) return;
+    // Each digit of a typed year is a change, so a year that starts with 0 is not complete.
     // The field for a date of the device lies over the button, so each device shows its own calendar.
     const input = one.createEl("input", { attr: { type: "date", value: value || "", "data-field": field, "aria-label": label(field), max: "9999-12-31", disabled: one.disabled || null } });
     input.addEventListener("click", () => { try { input.showPicker(); } catch { /* a person can type the date */ } });
-    input.addEventListener("change", async () => { if (input.value !== (value || "") && !(await edit({ [field]: input.value || null }))) input.value = value || ""; });
+    input.addEventListener("change", async () => { if (!input.value.startsWith("0") && input.value !== (value || "") && !(await edit({ [field]: input.value || null }))) input.value = value || ""; });
     input.addEventListener("blur", after);
   };
   row.createSpan({ text: task.key, attr: { "data-field": "key" } });

@@ -2,7 +2,7 @@
 import { test, expect } from "@playwright/test";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { active, app, inTab, noFaults, note, openPlace, page, panel, phone, rows, shot, start, tabTitle, useObsidian, vault } from "./obsidian.mjs";
+import { OTHER_HOME, active, app, inTab, noFaults, note, openPlace, page, panel, phone, rows, settingsWindow, shot, start, tabTitle, useObsidian, vault } from "./obsidian.mjs";
 
 useObsidian();
 
@@ -131,8 +131,8 @@ test("Back returns to the Overview after one of its numbers opened the List", as
 
 test("this desktop becomes the home device, and it gives a number to a card from another device", async () => {
   await openList();
-  const data = async () => JSON.parse(await text(path.join(vault, ".obsidian", "plugins", "pencils", "data.json")));
-  expect((await data()).home.name).toMatch(/PC|Mac/);
+  const home = path.join(vault, "Pencils", "Home device.md");
+  await expect.poll(() => text(home).catch(() => "")).toMatch(/^device: [\da-f-]{36}\nname: ".*(PC|Mac)"$/m);
   const first = await note(await titleOf(rows().first())), other = path.join(path.dirname(first), "t-ipad0001.md");
   const taken = /^number: (\d+)$/m.exec(await text(first))[1];
   await fs.writeFile(other, (await text(first)).replace(/^id: .*$/m, "id: t-ipad0001").replace(/^title: .*$/m, "title: From the iPad").replace(/^created: .*$/m, "created: 2099-01-01T00:00:00.000Z"));
@@ -143,7 +143,25 @@ test("this desktop becomes the home device, and it gives a number to a card from
 });
 
 test.describe("another device is the home device", () => {
-  useObsidian((vault) => fs.writeFile(path.join(vault, ".obsidian", "plugins", "pencils", "data.json"), JSON.stringify({ folder: "Pencils", home: { id: "other", name: "Desk" } })));
+  useObsidian((vault) => fs.writeFile(path.join(vault, "Pencils", "Home device.md"), OTHER_HOME));
+
+  test("this desktop corrects nothing until a person chooses it in the settings", async () => {
+    const home = path.join(vault, "Pencils", "Home device.md"), file = path.join(await projectFile("tasks"), (await fs.readdir(await projectFile("tasks")))[0]);
+    await openList();
+    await fs.writeFile(file, (await text(file)).replace(/^priority: .*$/m, "priority: highlow"));
+    await expect(rows()).toHaveCount(7, { timeout: 8000 });
+    await page.waitForTimeout(6000); // longer than the wait of the home device
+    expect(await text(file)).toContain("priority: highlow");
+    expect(await text(home)).toBe(OTHER_HOME);
+    await page.evaluate(() => { window.app.setting.open(); window.app.setting.openTabById("pencils"); });
+    const settings = await settingsWindow();
+    await expect(settings.locator(".setting-item", { hasText: "Home device" }).first()).toContainText("Desk");
+    await settings.getByRole("button", { name: "Use this device" }).click();
+    await expect.poll(() => text(home)).not.toContain("Desk");
+    await fs.writeFile(home, OTHER_HOME); // the other device takes it back
+    await expect.poll(() => page.evaluate(() => window.app.plugins.plugins.pencils.store.home)).toBe(false);
+    noFaults();
+  });
 
   test("a phone writes a new card with the next number, and leaves the register to the home device", async () => {
     const register = await projectFile("identity.md"), before = await text(register);

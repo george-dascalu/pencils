@@ -10,12 +10,12 @@ const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,3})?Z$/;
 function parts(text) {
   const all = [];
   for (const line of text.split(/\r?\n/)) {
-    const name = /^([\w-]+):(?: |$)/.exec(line)?.[1];
+    const name = /^([^\s#-][^:]*):(?: |$)/.exec(line)?.[1];
     if (name || !all.length || line.startsWith("#")) all.push({ name, lines: line }); else all.at(-1).lines += `\n${line}`;
   }
   return all.map((part) => {
     if (!part.name) return part;
-    try { return { ...part, value: YAML.parse(part.lines)[part.name], good: true }; } catch { return part; }
+    try { const [[name, value]] = Object.entries(YAML.parse(part.lines)); return { ...part, name, value, good: true }; } catch { return part; } // the name can have quotes
   });
 }
 // Two lists of the same property, for example the comments of two devices, become one list.
@@ -46,9 +46,17 @@ export function mend(text, before, valid) {
   const record = { data, doc, body: match[2], raw: text, revision: hash(text.replace(/^\uFEFF/, "")) }, right = { ...data, ...repaired };
   const good = (value) => { try { valid(value); return true; } catch { return false; } };
   if (!good(right)) {
-    const changed = Object.keys({ ...before, ...right }).filter((key) => !same(before[key], right[key]));
-    const one = changed.find((key) => good({ ...right, [key]: before[key] }));
-    for (const key of one ? [one] : changed) { right[key] = before[key]; if (good(right)) break; }
+    // Each change that is correct with the last correct version stays. Two can need each other, as the two times of a card.
+    let fixed = { ...before }, left = Object.keys({ ...before, ...right }).filter((key) => !same(before[key], right[key]));
+    const add = (...keys) => {
+      const next = { ...fixed, ...Object.fromEntries(keys.map((key) => [key, right[key]]))};
+      if (!good(next)) return false;
+      fixed = next;
+      left = left.filter((key) => !keys.includes(key));
+      return true;
+    };
+    while (left.some((key) => add(key)) || left.some((key, at) => left.slice(at + 1).some((other) => add(key, other))));
+    for (const key of left) right[key] = before[key];
     if (!good(right)) return null;
   }
   for (const key of ["created", "updated"]) if (before[key] && !TIME.test(right[key])) right[key] = key === "created" ? before.created : now();

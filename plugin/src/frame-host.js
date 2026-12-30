@@ -169,8 +169,8 @@ export function frameHost({ hash, off, phone, tab }) {
   addEventListener("focus", () => send({ focus: true }));
   addEventListener("scroll", ({ target }) => { if (target.id === "view-content" && !root.hasAttribute("data-tools")) send({ scroll: target.scrollTop }); }, true);
   // The keys with Ctrl or ⌘ belong to Obsidian, but not the keys that edit a text. In a text Pencils has keys of its own,
-  // so Obsidian gets only those that Pencils leaves. A board has its search (phase 2: all its keys).
-  const text = ({ target }) => target.closest?.("input, textarea, select, [contenteditable]"), ours = (event) => text(event) || (/^f$/i.test(event.key) && document.querySelector("#canvas"));
+  // so Obsidian gets only those that Pencils leaves. A board has keys of its own too, but not Ctrl K, which is the search of the app.
+  const text = ({ target }) => target.closest?.("input, textarea, select, [contenteditable]"), ours = (event) => text(event) || (!/^k$/i.test(event.key) && document.querySelector("#canvas"));
   const pass = (event) => {
     const { key, code, ctrlKey, metaKey, shiftKey, altKey } = event;
     if (event.defaultPrevented || !(ctrlKey || metaKey) || ["Control", "Meta"].includes(key) || /^[acvxyz]$/i.test(key)) return;

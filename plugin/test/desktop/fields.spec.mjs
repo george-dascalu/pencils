@@ -24,6 +24,27 @@ const open = async (card) => { await page.evaluate((name) => window.app.workspac
 const choose = async (name, value) => { await field(name).click(); await page.locator(".menu-item", { hasText: value }).click(); };
 const panel = () => page.locator('.workspace-leaf-content[data-type="pencils-card"]'), editor = () => panel().locator("iframe[data-page]").contentFrame().locator(".task-dialog");
 
+test("two quick edits of one card are both saved", async () => {
+  await open(made.card);
+  await page.evaluate(([project, id]) => { // two menus are not as quick as this
+    const { pencils } = window.app.workspace.getLeavesOfType("pencils-projects")[0].view;
+    return Promise.all([{ status: "in-progress" }, { priority: "urgent" }].map((change) => pencils.edit(project, "tasks", id, change)));
+  }, [made.card.project, made.card.id]);
+  await expect.poll(() => text(made.card)).toMatch(/status: in-progress[^]*priority: urgent|priority: urgent[^]*status: in-progress/);
+  noFaults();
+});
+
+test("a year that a person types is saved when it is complete", async () => {
+  await open(made.card);
+  const due = head().locator('input[data-field="due"]');
+  await due.evaluate((input) => input.showPicker = () => {});
+  await due.focus();
+  await page.keyboard.type("01052027");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => text(made.card)).toMatch(/^due: "?2027-0(1-05|5-01)"?$/m);
+  noFaults();
+});
+
 test("a menu changes a field, and the store decides what the menu has", async () => {
   await open(made.card);
   await shot(page, "card-fields");

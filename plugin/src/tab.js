@@ -35,6 +35,12 @@ export const TAB_STYLE = `
 .workspace-leaf-content:is([data-type="${TAB}"], [data-type="${DETAILS}"]) iframe { border: 0; width: 100%; height: 100%; display: block; }
 `;
 
+// "This page holds the work" from the last start of Obsidian. A page would wait 12 seconds before it takes that work.
+export function dropLeases(app) {
+  const saved = app.loadLocalStorage(UNSAVED) || {};
+  app.saveLocalStorage(UNSAVED, Object.fromEntries(Object.entries(saved).filter(([key]) => !key.endsWith(":lease"))));
+}
+
 export class TabView extends ItemView {
   navigation = true;
   place = {}; // project, projectTitle, view, board, title
@@ -132,7 +138,11 @@ export class TabView extends ItemView {
       if (!Object.hasOwn(saved, key.slice(0, -6))) return;
       this.leases.add(key);
     }
-    if (typeof value === "string" && value.length < LIMIT && !(work && ["[]", "null"].includes(value))) saved[key] = value;
+    if (value?.length >= LIMIT) { // the text before it stays
+      if (work && !this.warned) new Notice("Obsidian cannot keep a copy of a change this large. Leave this tab open until Pencils saves it.");
+      return void (this.warned = true);
+    }
+    if (typeof value === "string" && !(work && ["[]", "null"].includes(value))) saved[key] = value;
     else { delete saved[key]; delete saved[`${key}:lease`]; }
     this.app.saveLocalStorage(name, saved);
   }

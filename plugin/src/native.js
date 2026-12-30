@@ -4,7 +4,7 @@ import { Keymap, MarkdownView, Notice, Platform, debounce } from "obsidian";
 import { homeDevice } from "./home.js";
 import { makeStore } from "./host.js";
 import { indexFile } from "./index-file.js";
-import { TAB_STYLE, TabView } from "./tab.js";
+import { TAB_STYLE, TabView, dropLeases } from "./tab.js";
 import { PANEL_STYLE, ProjectsView } from "./panel.js";
 import { CARD_STYLE, cardView } from "./card-view.js";
 import { findCard } from "./find-card.js";
@@ -19,7 +19,7 @@ const WAIT = 'Wait until Obsidian Sync shows "Fully synced". Then start Pencils 
 
 export function native(plugin) {
   const { app } = plugin, { workspace, vault } = app;
-  let ready, index, go, last = 0, on = true;
+  let ready, index, go, last = 0, on = true, edits = Promise.resolve();
   // The store does not open before the person starts Pencils here: until Sync is done, the folder is not whole.
   const started = new Promise((done) => { go = done; });
   if (app.loadLocalStorage(STARTED)) go();
@@ -38,7 +38,9 @@ export function native(plugin) {
       });
     },
     store: () => started.then(() => ready ||= (async () => {
-      const at = performance.now(), folder = pencils.folder, store = makeStore({ adapter: vault.adapter, vault }, folder, { home: home.here }), file = indexFile(store, vault.adapter, `${plugin.manifest.dir}/index.json`);
+      const at = performance.now(), folder = pencils.folder;
+      await home.look();
+      const store = makeStore({ adapter: vault.adapter, vault }, folder, { home: home.here, device: home.id, person: home.name }), file = indexFile(store, vault.adapter, `${plugin.manifest.dir}/index.json`);
       plugin.kept = await file.load();
       if (folder === pencils.folder) {
         plugin.store = store;
@@ -47,8 +49,8 @@ export function native(plugin) {
         store.openedAt = at;
         store.flush = flush;
         store.events.on("change", () => { if (!taking) tell(); });
-        if (!plugin.settings.home && Platform.isDesktopApp) setTimeout(() => home.claim().catch(console.error)); // after this answer, which claim() needs
-        else setTimeout(() => home.open(store).catch(console.error));
+        store.events.on("board-copy", ({ board, copy }) => new Notice(`Two devices changed the same part of the board "${board}". The version of this device is in the board "${copy}".`, 0));
+        setTimeout(() => home.open(store).catch(console.error)); // after this answer, which a claim needs
       }
       return store;
     })().catch((error) => { ready = null; throw error; })),
@@ -91,10 +93,12 @@ export function native(plugin) {
       return null;
     },
     // Changes some fields of a card or a document as they are now, with the text that a person just typed in its note.
-    async edit(project, kind, id, change) {
-      await (await this.store()).flush();
-      const now = await this.ask("GET", `/${project}/${kind}/${id}`);
-      return now && this.ask("PATCH", `/${project}/${kind}/${id}`, { ...change, revision: now.revision });
+    edit(project, kind, id, change) { // one after the other: the second of two quick edits needs the revision of the first
+      return edits = edits.catch(() => {}).then(async () => {
+        await (await this.store()).flush();
+        const now = await this.ask("GET", `/${project}/${kind}/${id}`);
+        return now && this.ask("PATCH", `/${project}/${kind}/${id}`, { ...change, revision: now.revision });
+      });
     },
     async openDetails() {
       const leaf = workspace.getLeavesOfType(DETAILS)[0] || workspace.getRightLeaf(false);
@@ -133,12 +137,20 @@ export function native(plugin) {
     for (const { view } of workspace.getLeavesOfType("markdown")) if (view instanceof MarkdownView && view.file?.path.startsWith(`${pencils.folder}/`)) await view.save();
   };
   cardView(plugin, pencils);
+  // Obsidian's own list of files opens a board in its Canvas.
+  plugin.registerEvent(workspace.on("file-menu", (menu, file) => {
+    const [, project, name] = /\/Projects\/([\w-]+)\/boards\/([^/]+)\.canvas$/.exec(file.path.startsWith(`${pencils.folder}/`) ? file.path : "") || [];
+    if (project && pencils.started()) menu.addItem((item) => item.setTitle("Open as a Pencils board").setIcon("layout-dashboard").onClick(async () => {
+      const board = (await pencils.store()).summaries.get(`/${file.path}`)?.[1].id || name, place = await pencils.place(project, "board", board);
+      if (place) await pencils.openPlace(place); else new Notice("Pencils cannot read this board.");
+    }));
+  }));
   plugin.addSettingTab(new Settings(plugin, pencils));
   plugin.onExternalSettingsChange = async () => { // data.json from Sync
     const folder = pencils.folder;
     plugin.settings = { ...DEFAULTS, ...(await plugin.loadData()) };
     if (folder !== pencils.folder) pencils.changeFolder();
-    else if (plugin.store) await home.open(plugin.store); // another device can be the home device now
+    else if (plugin.store) await home.inbox(); // it can have another project now
   };
   const save = pencils.save = debounce(() => { if (on) index?.save(); }, 5000, true); // after each answer of the store
   plugin.saveIndex = () => index?.save();
@@ -152,7 +164,12 @@ export function native(plugin) {
     const turn = ++last, store = await pencils.store();
     const all = [...files];
     files.clear();
-    for (const file of all) if (!(await store.ownWrite(`/${file}`))) { taking = true; store.changed(`/${file}`); taking = false; home.tend(); }
+    for (const file of all) if (!(await store.ownWrite(`/${file}`))) {
+      taking = true; store.changed(`/${file}`); taking = false;
+      if (file.endsWith(".canvas")) await store.mutate(() => store.settle(`/${file}`)).catch(console.error);
+      home.tend();
+    }
+    if (!home.chosen) home.tend(); // the first project of a new folder
     const projects = await pencils.projects();
     if (turn !== last) return; // a later change has its own turn
     each(TAB, (view) => view.follow(projects, store.version));
@@ -167,12 +184,14 @@ export function native(plugin) {
     for (const name of ["create", "modify", "delete", "rename"]) plugin.registerEvent(vault.on(name, (file, old) => {
       for (const path of [file.path, old]) if (watched(path) && !path.endsWith(".tmp")) { files.add(path); tell(); }
       if (file.path === home.inboxPath && pencils.started()) home.inboxLater();
+      if (file.path === home.notePath && plugin.store) home.look().then(() => home.here !== plugin.store.home && home.open(plugin.store)).catch(console.error); // another device is the home device now
     }));
     if (!workspace.getLeavesOfType(PANEL).length) workspace.getLeftLeaf(false)?.setViewState({ type: PANEL });
   });
 
   const style = document.head.createEl("style", { text: TAB_STYLE + CARD_STYLE + PANEL_STYLE });
   plugin.register(() => style.remove());
+  dropLeases(app);
   plugin.registerView(TAB, (leaf) => new TabView(leaf, pencils));
   plugin.registerView(DETAILS, (leaf) => new DetailsView(leaf, pencils));
   plugin.registerView(PANEL, (leaf) => new ProjectsView(leaf, pencils));

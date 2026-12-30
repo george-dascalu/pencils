@@ -53,6 +53,7 @@ export async function settingsWindow() {
   await expect.poll(async () => Boolean(other()) || await page.locator(".modal.mod-settings").count() > 0, { timeout: 10000 }).toBe(true);
   return other() || page;
 }
+export const OTHER_HOME = `---\ndevice: 0f0f0f0f-0000-4000-8000-000000000001\nname: "Desk"\n---\n`; // the note of another home device
 export const command = (target, id) => target.evaluate((name) => window.app.commands.executeCommandById(`pencils:${name}`), id);
 export const shot = async (target, name) => { await fs.mkdir(here + "../../dist", { recursive: true }); await target.screenshot({ path: `${here}../../dist/${name}.png` }); };
 

@@ -88,6 +88,60 @@ test("a damaged register does not stop a project, and the home device makes it a
   }
 });
 
+test("a wrong project key stops only its own project, and changes no register", async () => {
+  const B = "Pencils/Projects/p-beds0001", other = garden(), start = garden({
+    [`${B}/project.md`]: other[`${P}/project.md`].replaceAll("p-garden01", "p-beds0001").replace("key: GARD", "key: beds"),
+    [`${B}/identity.md`]: `---\nkind: task-identities\nproject: p-beds0001\nnext: 9\ntasks: {}\n---\nTask number registry.\n`,
+    [`${B}/tasks/t-bed00001.md`]: card("t-bed00001", "Sow").replaceAll("p-garden01", "p-beds0001"),
+    [`${P}/tasks/t-new00001.md`]: card("t-new00001", "From the iPad"),
+  }), memory = memoryVault(start), store = open(memory, { home: true });
+  await store.tidy(true);
+  assert.match(text(memory, "tasks/t-new00001.md"), /^number: 3$/m);
+  assert.equal(read(memory, `${B}/identity.md`), start[`${B}/identity.md`]);
+  const before = new Map(memory.files);
+  await store.tidy();
+  assert.deepEqual([...before].filter(([path, { text }]) => memory.files.get(path)?.text !== text && !path.includes("/.pencils/")).map(([path]) => path), [], "nothing starts again");
+  memory.put(`${B}/project.md`, read(memory, `${B}/project.md`).replace("key: beds", "key: BEDS")); store.changed(`/${B}/project.md`);
+  await store.tidy();
+  assert.match(read(memory, `${B}/tasks/t-bed00001.md`), /^key: BEDS-9$/m);
+});
+
+test("a stop while a damaged register is made again loses no number", async () => {
+  const start = garden(), base = memoryVault({ ...start, [`${P}/identity.md`]: start[`${P}/identity.md`].replace(/next: \d+/, "next: 9").replace("t-two00001: 2", "t-two00001: 1") }), whole = base.copy();
+  await open(whole, { home: true }).tidy(true);
+  assert.match(text(whole, "identity.md"), /next: 9\n/);
+  for (let stop = 1; stop <= whole.writes(); stop++) {
+    const memory = base.copy({ stop });
+    await open(memory, { home: true }).tidy(true).catch(() => {});
+    const last = memory.copy(), store = open(last, { home: true });
+    await store.tidy(true);
+    assert.match(text(last, "identity.md"), /next: 9\n/, `write ${stop}`);
+    assert.deepEqual(await store.journal.issues(), []);
+  }
+});
+
+test("a new project key goes to the cards of the project at once", async () => {
+  const memory = memoryVault(garden()), store = open(memory, { home: true }), { revision } = (await ask(store, "GET", "")).data.project;
+  assert.equal((await ask(store, "PATCH", "", { key: "BED", revision })).status, 200);
+  assert.deepEqual((await ask(store, "GET", "")).data.tasks.map(({ key }) => key).sort(), ["BED-1", "BED-2"]);
+});
+
+test("a new, empty folder takes its first project, on each device", async () => {
+  for (const home of [true, false]) {
+    const memory = memoryVault({}), store = open(memory, { home });
+    await store.tidy(true);
+    assert.deepEqual([...memory.files.keys()], [], "a start makes no folder");
+    const { status, body } = await dispatch(store, { method: "POST", url: "/api/projects", body: JSON.stringify({ title: "Garden", key: "GARD" }) });
+    assert.equal(status, 201, body);
+    assert.equal((await dispatch(store, { url: "/api/projects" })).status, 200);
+  }
+});
+
+test("a new card in a project without a key has no empty name for links", async () => {
+  const start = garden(), memory = memoryVault({ ...start, [`${P}/project.md`]: start[`${P}/project.md`].replace("key: GARD\n", "") }), { data } = await ask(open(memory), "POST", "/tasks", { title: "Water" });
+  assert.deepEqual(data.aliases, ["Water"]);
+});
+
 const PICTURE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 const jobs = {
   "a change of two fields": async (store, one) => ask(store, "PATCH", "/tasks/t-one00001", { title: "Dig the bed", body: "New text. ".repeat(40), revision: one.revision }),

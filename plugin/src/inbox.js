@@ -6,20 +6,23 @@ export const INBOX = "Inbox.md";
 const LINE = /^(?:[-*+] |\d+[.)] )?(?:\[ \] )?(?:(\d{4}-\d\d-\d\d[T ]\d\d:\d\d(?::\d\d)?(?:\.\d+)?(?:Z|[+-]\d\d:?\d\d)?)[ ,:–-]*)?(\S.*)$/;
 const LONGEST = 300; // of a title
 
-// A heading, a completed line and an empty line stay. An indented line is a part of the text of the card above it.
+// A heading, a completed line and an empty line stay. An indented line goes with the line above it, also after an empty line.
 export function inboxLines(text) {
   const items = [], rest = [];
-  let above = null; // the card of the line before
+  let above = null, empty = []; // the text of the card above, or the lines that stay; and the empty lines after it
   for (const line of text.split(/\r?\n/)) {
-    if (above && /^\s+\S/.test(line)) { above.more.push(line.replace(/^(\t| {1,4})/, "")); continue; }
+    if (!line.trim()) { empty.push(line); continue; }
+    if (above && /^\s/.test(line)) { above.push(...empty.splice(0), above === rest ? line : line.replace(/^(\t| {1,4})/, "")); continue; }
+    rest.push(...empty.splice(0));
     const [, time, name] = /^#+ |^\s*(?:[-*+] )?\[[xX]\]/.test(line) || !/[\p{L}\p{N}]/u.test(line) ? [] : LINE.exec(line.trim()) || [];
-    above = name ? { line, time, name, more: [] } : null;
-    if (above) items.push(above); else rest.push(line);
+    above = name ? [] : rest;
+    if (name) items.push({ line, time, name, more: above }); else rest.push(line);
   }
+  rest.push(...empty);
   return {
     cards: items.map(({ line, time, name, more }) => ({
       title: name.length > LONGEST ? `${name.slice(0, LONGEST - 1)}…` : name,
-      body: [...(name.length > LONGEST ? [name] : []), ...more].join("\n"),
+      body: [...(time ? [time] : []), ...(name.length > LONGEST ? [name] : []), ...more].join("\n"), // the time can be a date that the person needs
       // Sync can bring a line back. A line with a time is one of its kind, so it makes one card only.
       ...(time && { creation_request: `inbox-${hash(line.trim()).slice(0, 32)}` }),
     })),

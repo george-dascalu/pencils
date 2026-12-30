@@ -33,6 +33,7 @@ test("after a new title and a new person in the properties, the home device corr
     for (const folder of (await adapter.list("Pencils/Projects")).folders) for (const file of (await adapter.list(`${folder}/tasks`).catch(() => ({ files: [] }))).files)
       if (/^assignee_id: \S/m.test(await adapter.read(file))) return file;
   });
+  await expect.poll(() => page.evaluate((file) => { const { store } = window.app.plugins.plugins.pencils; return Boolean(store?.home && store.cache.has(`/${file}`)); }, file)).toBe(true); // it knows the note
   await adapter("write", file, (await adapter("read", file)).replace(/^title: .*$/m, "title: A better name").replace(/^priority: .*$/m, "priority: highlow"));
   await expect.poll(() => adapter("read", file), { timeout: 15_000 }).toMatch(/aliases:\n( +- .*\n)* +- A better name\n/);
   expect(await adapter("read", file)).not.toContain("highlow");

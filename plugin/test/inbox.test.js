@@ -15,10 +15,10 @@ const read = (memory, path) => { const data = memory.files.get(path)?.text; retu
 const cards = async (store) => JSON.parse((await dispatch(store, { url: "/api/projects/p-garden01" })).body).tasks;
 
 test("the lines of the note", () => {
-  const { cards, rest } = inboxLines(["# To sort", "", "Buy soil", "- Call Ada", "* [ ] Water the bed", "3. Weed", "- [x] Done already", "---", "2026-12-30 14:05 From the phone", "- 2026-12-30T14:05:09Z, from a shortcut", "- With a text", "\tFirst line", "  - second", "", "14 seeds"].join("\r\n"));
-  assert.deepEqual(cards.map(({ title, body }) => [title, body]), [["Buy soil", ""], ["Call Ada", ""], ["Water the bed", ""], ["Weed", ""], ["From the phone", ""], ["from a shortcut", ""], ["With a text", "First line\n- second"], ["14 seeds", ""]]);
+  const { cards, rest } = inboxLines(["# To sort", "", "Buy soil", "- Call Ada", "* [ ] Water the bed", "3. Weed", "- [x] Done already", "---", "2026-12-30 14:05 From the phone", "- 2026-12-30T14:05:09Z, from a shortcut", "- With a text", "\tFirst line", "  - second", "", "  after an empty line", "", "- [x] Done too", "  with a text", "14 seeds"].join("\r\n"));
+  assert.deepEqual(cards.map(({ title, body }) => [title, body]), [["Buy soil", ""], ["Call Ada", ""], ["Water the bed", ""], ["Weed", ""], ["From the phone", "2026-12-30 14:05"], ["from a shortcut", "2026-12-30T14:05:09Z"], ["With a text", "First line\n- second\n\nafter an empty line"], ["14 seeds", ""]]);
   assert.deepEqual(cards.map(({ creation_request }) => !!creation_request), [false, false, false, false, true, true, false, false]);
-  assert.equal(rest, "# To sort\n\n- [x] Done already\n---\n");
+  assert.equal(rest, "# To sort\n\n- [x] Done already\n---\n\n- [x] Done too\n  with a text");
   const [long] = inboxLines("a".repeat(400)).cards;
   assert.deepEqual([long.title.length, long.body.length], [300, 400]);
 });

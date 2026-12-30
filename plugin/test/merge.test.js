@@ -104,7 +104,7 @@ test("settings that both devices change do not lock the project", async () => {
   await edit(phone.store, () => ({ people: ["m-ada00001"], schema: { statuses: ["todo", "blocked", "done"], done: ["done"], types: ["task", "bug", "epic"] } }));
   await sync();
   assert.equal((await ask(phone.store, "GET", "")).data.project.people.join(), "m-ada00001");
-  assert.equal([...desk.memory.files.keys()].filter((path) => /\.pencils\/old\/\d+-project\.md$/.test(path)).length, 1, "the text before the correction");
+  assert.equal([...desk.memory.files.keys()].filter((path) => /\.pencils\/old\/\d+-p-garden01-project\.md$/.test(path)).length, 1, "the text before the correction");
   assert.equal((await ask(phone.store, "POST", "/tasks", { title: "After" })).status, 201);
 });
 
@@ -139,6 +139,44 @@ test("a change that came while Obsidian was closed, or just before it closed, ge
   const three = await start();
   await three.store.tidy(true);
   assert.equal((await cards(three.store))["t-one00001"].priority, "medium");
+});
+
+test("two wrong properties do not take a correct edit away", async () => {
+  const { desk, phone, sync } = await devices();
+  await change(desk.store, "t-one00001", { status: "in-progress", priority: "high" });
+  await change(phone.store, "t-one00001", { status: "review", priority: "low", title: "Dig the bed", due: "2027-01-05", start: "2027-01-05", start_time: "10:00", due_time: "11:00" });
+  await sync();
+  const one = (await cards(phone.store))["t-one00001"];
+  assert.deepEqual([one.title, one.due, one.start_time, one.due_time], ["Dig the bed", "2027-01-05", "10:00", "11:00"]);
+});
+
+test("an unknown person in a merged note does not stop its correction", async () => {
+  const memory = garden(), store = makeStore({ adapter: memory.adapter, vault: memory.vault }, "Pencils", { home: true }), path = at("t-one00001");
+  await cards(store);
+  memory.put(path, read(memory, path).replace("priority: medium", "priority: highlow").replace("assignee: Ada", "assignee: Eve")); store.changed(`/${path}`);
+  await store.tidy();
+  assert.equal((await cards(store))["t-one00001"].priority, "medium");
+  assert.match(read(memory, path), /^assignee: Eve$/m, "the store refuses this name, so the note keeps it");
+});
+
+test("a wrong colour of the organisation and a wrong project key get their last correct value", async () => {
+  const memory = garden(), store = makeStore({ adapter: memory.adapter, vault: memory.vault }, "Pencils", { home: true });
+  await cards(store);
+  for (const [path, from, to] of [["Pencils/Organisations/o-default.md", '"#66856f"', '"#aa1122bb3344"'], [`${P}/project.md`, "key: GARD", "key: garden beds"], [`${P}/project.md`, "organisation: o-default", "organisation: o-defaulto-other"]]) {
+    memory.put(path, read(memory, path).replace(from, to)); store.changed(`/${path}`);
+    await store.tidy();
+    assert.ok(read(memory, path).includes(from), from);
+  }
+  assert.equal(Object.keys(await cards(store)).length, 2);
+});
+
+test("a property with a space or an accent in its name stays when the one above it is wrong", async () => {
+  const memory = garden(), store = makeStore({ adapter: memory.adapter, vault: memory.vault }, "Pencils", { home: true }), path = at("t-one00001");
+  await cards(store);
+  memory.put(path, read(memory, path).replace("assignee: Ada", 'assignee: "Ada""Bob"\nReading list: Soil\nÉtat: neuf\n"Two: parts": yes')); store.changed(`/${path}`);
+  await store.tidy();
+  assert.match(read(memory, path), /Reading list: Soil\nÉtat: neuf\n"Two: parts": yes\n/);
+  assert.equal((await cards(store))["t-one00001"].assignee, "Ada");
 });
 
 test("a note that nobody can correct stays as it is", async () => {

@@ -22,7 +22,7 @@ export class Settings extends PluginSettingTab {
       this.field = text.setValue(this.pencils.folder).inputEl;
       this.field.addEventListener("change", () => this.apply()); // not at each key: a change opens a new store
     });
-    const { home } = this.pencils, chosen = this.plugin.settings.home;
+    const { home } = this.pencils, { chosen } = home;
     new Setting(this.containerEl).setName("Name of this device").setDesc("Your comments show it.")
       .addText((text) => text.setValue(home.name).onChange((value) => { home.name = value; }));
     new Setting(this.containerEl).setName("Home device")
