@@ -16,7 +16,7 @@ onDevices(["desktop", "ipad", "phone"], () => {
     await expect(row).toBeVisible();
     const box = row.locator(device === "phone" ? ".phone-task-fields" : ".row-fields");
     await expect(box).toBeVisible();
-    for (const look of ["default", "paper", "minimal", "catppuccin", "typewriter"]) {
+    for (const look of ["default", "paper", "minimal", "catppuccin", "typewriter", "monokai"]) {
       for (const theme of ["light", "dark"]) {
         await page.evaluate((settings) => window.PencilsAppearance.write(settings), { look, theme });
         const paint = await box.evaluate((el) => [...el.children].map((field) => {

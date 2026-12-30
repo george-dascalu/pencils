@@ -1,3 +1,4 @@
+import { dragCancels } from "./drag-cancel.js";
 // Reordering shares the column configuration used by Columns.
 export function tableColumnDrag({ state, renderView }, fieldName) {
   let drag = null;
@@ -199,11 +200,7 @@ export function tableColumnDrag({ state, renderView }, fieldName) {
     paint();
     finish(true);
   });
-  for (const type of ["pointercancel", "lostpointercapture"])
-    document.addEventListener(type, event => {
-      if (drag?.id === event.pointerId) finish(false);
-    });
-  window.addEventListener("blur", () => finish(false));
+  dragCancels(() => drag?.id, () => finish(false), false);
   window.addEventListener("click", event => {
     if (!suppressClick || !event.detail) return;
     suppressClick = false;
@@ -214,12 +211,6 @@ export function tableColumnDrag({ state, renderView }, fieldName) {
     if (drag) event.preventDefault();
   });
   document.addEventListener("keydown", event => {
-    if (drag && event.key === "Escape") {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      finish(false);
-      return;
-    }
     const button = event.target.closest(controlSelector);
     if (!button || state.view !== "table" || state.dialog || !event.altKey ||
         !["ArrowLeft", "ArrowRight"].includes(event.key)) return;

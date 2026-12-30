@@ -21,6 +21,7 @@ import { calendarRange, clearSchedule } from "./calendar-model.js";
 import { bottomBarTop } from "./popover-position.js";
 import { focusOnOpen } from "./open-focus.js";
 import { hierarchyError } from "./hierarchy-model.js";
+import { cardRoot } from "./card-root.js";
 
 const FIELDS = [["type", "Type"], ["assignee", "Assignee"], ["status", "Status"], ["priority", "Priority"], ["dates", "Dates"], ["tags", "Tags"]];
 const GLYPHS = { assignee: "person", status: "status", priority: "flag", dates: "calendar", tags: "tag" };
@@ -288,7 +289,7 @@ export function cardMenu(ctx) {
     if (back?.isConnected) back.focus({ preventScroll: true });
     if (!copied) throw new Error("Couldn't copy to the clipboard.");
   }
-  const cardElement = (id) => document.querySelector(["data-task-order-row", "data-drag-task", "data-calendar-card", "data-timeline-row"].map((name) => `[${name}="${CSS.escape(id)}"]`).join());
+  const cardElement = (id) => document.querySelector(`[data-card="${CSS.escape(id)}"]`);
   // Opens the menu for `ids` at `at` (a point), with focus back on `opener` when it closes.
   function open(ids, at, opener) {
     const cards = ids.map(task).filter(Boolean);
@@ -305,9 +306,7 @@ export function cardMenu(ctx) {
 }
 
 // The views' cards (List, Tree, Table, Kanban, Calendar, Timeline); boards have their own menu.
-const CARD = "[data-task-order-row], .kanban-card[data-drag-task], [data-calendar-card], [data-timeline-row]";
 const VIEWS = ["list", "tree", "table", "kanban", "calendar", "timeline"];
-const idOf = (el) => el.dataset.taskOrderRow || el.dataset.dragTask || el.dataset.calendarCard || el.dataset.timelineRow;
 
 export function installCardMenu(ctx) {
   const { state, task } = ctx;
@@ -316,7 +315,7 @@ export function installCardMenu(ctx) {
     // Another card's menu (an anchored panel) gives way to this one.
     if (!(target instanceof Element) || !state.project || !VIEWS.includes(state.view) || (state.dialog && state.dialog !== "document-panel")) return null;
     if (target.closest("#canvas, dialog, .document-panel, .select-menu, .task-dates-popover, .week-board-create")) return null;
-    const el = target.closest(CARD), id = el && idOf(el);
+    const el = cardRoot(target), id = el?.dataset.card;
     return id && task(id) ? { el, id } : null;
   }
   // Table's selected rows go together when the click is inside them (grid.js keeps the range).

@@ -129,6 +129,7 @@ export function kanbanDrag(ctx) {
       ghost = card.cloneNode(true),
       placeholder = document.createElement("div");
     ghost.removeAttribute("data-drag-task");
+    ghost.removeAttribute("data-card");
     ghost.removeAttribute("draggable");
     ghost.classList.add("kanban-drag-image", "drag-ghost");
     ghost.dataset.group = card.closest(".kanban")?.dataset.group || "none"; // hides the lanes' field, as on the card

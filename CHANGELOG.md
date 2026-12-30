@@ -5,7 +5,7 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Added
-- **F0.23-98** Pencils opens without the server. When you open or reload Pencils and the server does not answer, the page shows the last data that this browser got: a line at the top says **Offline copy from** and the time. The copy is read-only. Edits to a card, a document or a board stay in the browser and go to the server when it answers again; then the page shows the server's data and the line goes away.
+- **F0.24-5** Pencils opens without the server. When you open or reload Pencils and the server does not answer, the page shows the last data that this browser got: a line at the top says **Offline copy from** and the time. The copy is read-only. Edits to a card, a document or a board stay in the browser and go to the server when it answers again; then the page shows the server's data and the line goes away.
   - A page that already shows the server's data stays as it is when the server is slow or away. It does not change to an older copy.
   - After a restart of the server, which ends every session, an open page goes to the sign-in page by itself in less than a minute. This is true on every address. An edit that waited goes to the server after you sign in, in that tab or in another tab. A page that started while the server was away, and has nothing to show, starts again by itself when the server answers.
   - When the server refuses such an edit (for example, the card was deleted), the page still changes to the server's data, and the save warning gives the reason.
@@ -18,6 +18,46 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - A tab with an open document or table loads a new release by itself when nothing is unsent. Before, the text that the page itself put in a field counted as typed text, and the tab waited.
   - The browser deletes a copy after 7 days, and when the server says that you are signed out or have no access.
   - This needs a secure address: HTTPS or `localhost`. On an `http://` address of the local network, nothing changes. The desktop app keeps its own reconnect window.
+
+### Fixed
+- **F0.24-4** Four colours now follow the chosen theme. Before, they were fixed colours of the Pencils theme in every theme. In light themes: a button under the pointer, and today's cell in the month. In dark themes: the place where a card lands while you drag it in the month or in the week's all-day row. In cards and on boards: an unresolved link has the colour of the text around it, so it is readable on a sticky note too.
+
+## 0.24.3 — 2026-12-29
+
+### Changed
+- **F0.24-3** For the people and agents who change Pencils: one function installs what cancels a drag from a handle (`public/drag-cancel.js`): a cancelled pointer, lost capture, Escape and a window that loses focus. The drags of a card row, a group and a Table column use it. A test lists every other module that captures a pointer, with the reason for its own code. Nothing changes on the screen.
+
+## 0.24.2 — 2026-12-29
+
+### Changed
+- **F0.24-2** For the people and agents who change Pencils: one function draws the root of a card tile (`public/card-tile.js`), with the done fade and the card's ID. Kanban's card and Calendar's four tiles use it. A test finds a tile that writes its root or the done class by hand, and lists the modules that build a field box. Nothing changes on the screen.
+
+## 0.24.1 — 2026-12-29
+
+### Added
+- **F0.24-1** Monokai Pro is a new theme, in light and dark (**Settings → You → Appearance → Theme**). Dark has warm dark greys and a yellow accent. Light has warm pale greys and a brown accent, because the palette's amber is too pale for text. Text, links and buttons keep at least 4.5:1 contrast.
+
+### Fixed
+- **F0.24-1** The **New** button keeps the colours of its theme while its menu is open. Before, it took the green of the Pencils theme in Minimal, Paper, Catppuccin and Typewriter.
+
+## 0.24.0 — 2026-12-29
+
+### Fixed
+- **F0.23-100** Text that a person starts to type is no longer lost when the 30-second check for changes ends at that moment. The check tested a shorter list of reasons to wait after it loaded the project (no focused field, no save in flight). It now makes the same one call as the live updates, and a test finds a second list.
+
+## 0.23.99 — 2026-12-29
+
+### Changed
+- **F0.23-99** For the people and agents who change Pencils: one attribute, `data-card`, names the card on its tile or row in every view (`public/card-root.js`). The card menu and the fields on a row read it, not each view's own attribute. A test checks every view's cards. Nothing changes on the screen.
+
+## 0.23.98 — 2026-12-29
+
+### Changed
+- **F0.23-98** For the people and agents who change Pencils: a redraw keeps a scroller in place through one helper (`public/keep-scroll.js`). Tree, Kanban with its columns, a board's tools and the workflow editor use it, and a test lists every other module that sets `scrollTop` or `scrollLeft` or calls `scrollTo`. Nothing changes on the screen.
+
+## 0.23.97 — 2026-12-29
+
+### Added
 - **F0.23-96** Calendar and Timeline have a **Today** button. In Calendar it sits before the period arrows in every layout. Month opens with this week in view. Timeline opens at today, shows a line at today down the chart and keeps its place when it draws again.
 
 ### Changed

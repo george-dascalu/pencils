@@ -75,6 +75,7 @@ import { taskTree } from "./tree-view.js";
 import { compareTaskOrder } from "./task-order-model.js";
 import { SaveQueue } from "./sync.js";
 import { setHTML } from "./morph.js";
+import { keepScroll } from "./keep-scroll.js";
 import { createMarkdown } from "./markdown.js";
 import { installFeatures } from "./features.js";
 import { settingsSaveState, settingsSettled } from "./project-settings.js";
@@ -1207,11 +1208,9 @@ function renderViewNow(onlyContent) {
           : `<div class="toolbar"><div class="toolbar-left"><label class="search">${icon("search")}<input id="search" type="search" aria-label="Search cards" placeholder="Find a card…" value="${esc(state.search)}"></label><select id="filter-status" class="filter" aria-label="Filter by status"><option value="all">All statuses</option>${options(statuses, state.status, statusNames)}</select><select id="filter-type" class="filter" aria-label="Filter by card type"><option value="all">All types</option>${options(types, state.type)}</select>${["table", "calendar"].includes(state.view) ? "" : cardIdsButton(storage, icon)}${bookmarks.button("view", state.project.id, state.view)}</div><div class="toolbar-right"><select id="sort" class="filter" aria-label="Sort cards">${sortGroups.map(([group, values]) => [group, values.filter((value) => fieldOn(state.config, value))]).filter(([, values]) => values.length).map(([group, values]) => (group ? `<optgroup label="${group}">${options(values, state.sort, sortNames)}</optgroup>` : options(values, state.sort, sortNames))).join("")}</select></div><div class="view-controls"></div></div>`;
   }
   const content = $("#view-content");
-  const kanbanScroll = onlyContent && state.view === "kanban" ? kanban.scroll(content) : null;
-  const treeScroll = onlyContent && state.view === "tree" ? tree.scroll(content) : null;
+  // Tree, Kanban with its columns and a board's tools carry data-keep-scroll.
+  const restoreScroll = keepScroll(content);
   content.className = ["board", "drawing"].includes(state.view) ? "board-content" : "content";
-  const previousTools = content.querySelector(".board-tools");
-  const toolScroll = previousTools && previousTools.dataset.board === board()?.id ? previousTools.querySelector(".board-tools-scroll").scrollTop : 0;
   const allTasks = filteredTasks();
   state.statusTotals = Object.fromEntries(state.config.statuses.map((status) => [status, allTasks.filter((t) => t.status === status).length]));
   const page =
@@ -1227,8 +1226,7 @@ function renderViewNow(onlyContent) {
     features.canvasRender();
     features.drawingRender();
     features.timelineRender();
-    const tools = $(".board-tools-scroll");
-    if (tools) tools.scrollTop = toolScroll;
+    restoreScroll();
     taskPanelController?.position();
     return;
   }
@@ -1257,8 +1255,8 @@ function renderViewNow(onlyContent) {
   features.adaptToolbar();
   if (["overview", "table", "timeline"].includes(state.view)) return;
   features.pagination(state.view === "tree" ? page.total : allTasks.length, page.pages);
-  if (treeScroll) content.querySelector(".tree-wrapper").scrollTo(treeScroll);
-  kanban.drawn(content, kanbanScroll);
+  kanban.drawn(content);
+  if (onlyContent) restoreScroll();
 }
 function typeHTML(t) {
   return `<span class="task-type ${esc(t.type)}" title="${esc(label(t.type))}">${typeIcon(icon, state.config, t.type)}<span>${esc(label(t.type))}</span></span>${t.source?`<small class="source-badge" title="${esc(sourceLabel(t))}">${esc(t.source.provider)} · ${esc(t.source.key)}</small>`:""}`;
@@ -1835,7 +1833,7 @@ function boardToolsHTML() {
   const historyGroup = ["History", `<button type="button" data-action="board-undo" title="Undo" aria-label="Undo canvas change" ${state.history.length ? "" : "disabled"}>${icon("undo")}</button><button type="button" data-action="board-redo" title="Redo" aria-label="Redo canvas change" ${state.future.length ? "" : "disabled"}>${icon("redo")}</button>`];
   // Icons only (owner request T40, 1 Nov 2026): each group is named for screen readers.
   const group = ([name, buttons]) => `<div class="board-tool-group" role="group" aria-label="${name}">${buttons}</div>`;
-  return `<div class="board-tools" role="toolbar" aria-label="Canvas tools" aria-orientation="vertical" data-board="${esc(board().id)}"><div class="board-tools-scroll">${groups.map(group).join("")}</div><div class="board-controls">${group(historyGroup)}<details class="board-menu" data-board-menu="zoom"><summary class="icon-summary board-zoom" id="zoom-label" data-action="board-zoom" title="Zoom level: double-click to fit the board (Alt+1)" aria-keyshortcuts="Alt+1">${Math.round(state.camera.z * 100)}%</summary><div class="board-menu-panel"><button type="button" data-action="board-fit" title="Alt+1">${icon("fit")}Fit board</button><button type="button" data-action="board-actual-size" title="Ctrl / ⌘ 0">${icon("search")}100%</button><button type="button" data-board-display="minimap" aria-pressed="true" title="M">${icon("board")}Minimap</button><button type="button" data-board-display="grid" aria-pressed="true" title="G">${icon("table")}Background pattern</button></div></details></div></div>`;
+  return `<div class="board-tools" role="toolbar" aria-label="Canvas tools" aria-orientation="vertical" data-board="${esc(board().id)}"><div class="board-tools-scroll" data-keep-scroll="board-tools-${esc(board().id)}">${groups.map(group).join("")}</div><div class="board-controls">${group(historyGroup)}<details class="board-menu" data-board-menu="zoom"><summary class="icon-summary board-zoom" id="zoom-label" data-action="board-zoom" title="Zoom level: double-click to fit the board (Alt+1)" aria-keyshortcuts="Alt+1">${Math.round(state.camera.z * 100)}%</summary><div class="board-menu-panel"><button type="button" data-action="board-fit" title="Alt+1">${icon("fit")}Fit board</button><button type="button" data-action="board-actual-size" title="Ctrl / ⌘ 0">${icon("search")}100%</button><button type="button" data-board-display="minimap" aria-pressed="true" title="M">${icon("board")}Minimap</button><button type="button" data-board-display="grid" aria-pressed="true" title="G">${icon("table")}Background pattern</button></div></details></div></div>`;
 }
 function boardView() {
   const b = board();
@@ -3055,26 +3053,13 @@ setInterval(async () => {
     if (state.project) {
       const activeId = state.project.id,
         snapshot = await api(`/projects/${activeId}`, { live: true });
+      // The same list again (it had a shorter copy here, without the focused field and the saves
+      // in flight: F0.23-100): something may have started while the project loaded.
       if (
         navigation !== state.navigation ||
-        state.loading ||
         state.project?.id !== activeId ||
-        state.dialog ||
-        state.canvasEditing ||
-        state.headerMenu ||
-        state.selectionToolbarOpen ||
-        document.querySelector("#shared-select-menu") ||
-        state.settingsDirty ||
-        state.settingsSaving ||
-        document.activeElement?.closest(".documents-workspace") ||
-        state.kanbanDragging ||
-        state.timelineSelecting ||
-        state.taskReordering ||
-        state.toolDragging ||
-        state.cameraAnimating ||
-        state.boardSaves ||
-        state.boardConflict ||
-        dragging
+        features.refreshBlocked() ||
+        document.activeElement?.closest(".documents-workspace")
       )
         return;
       if (
