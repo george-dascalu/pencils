@@ -25,6 +25,9 @@ const drawing = (text) => hash(text.slice(0, text.lastIndexOf('\n"pencils":'))).
 // The file lacks a save of this device, or has one that this device did not complete.
 const apart = (one, device, saves = {}) => one?.count && (saves[device] || 0) !== one.count && !equalValue(one.fine || null, saves);
 
+// Each change of these lines of the log, with the number of its own save: a line can have changes of earlier saves.
+const partsOf = (lines) => lines.flatMap((line) => line.parts || [[line.save, line.op?.changes || []]]);
+
 // A file of this device that is always whole: a stop leaves the old one, or the new one under its second name.
 async function replace(file, text) {
   const next = `${file}.new`;
@@ -174,8 +177,10 @@ export class BoardStore extends Store {
     const added = { save, base, ...(op && op.id !== before.at(-1)?.id && { op }), ...(existing && folder !== (existing.data.folder ?? null) && { folder }) };
     // Two things are not in the log: the return of an older version, and what Obsidian's own Canvas changed. With no checksum yet, the form shows it: a server writes two spaces.
     if (existing && (back || (existing.data.sum ? existing.data.sum !== drawing(existing.raw) : existing.raw.trimEnd() !== JSON.stringify(JSON.parse(existing.raw), null, 2)))) added.gap = true;
+    const start = old || before.map((op) => ({ save: 0, base: 0, op }));
     if (this.parts) added.parts = this.parts;
-    const start = old || before.map((op) => ({ save: 0, base: 0, op })), log = start.filter(({ save }) => save <= base); // a board from a server has its changes in its file
+    else if (one.fine && equalValue(one.fine, existing?.data.saves)) added.parts = partsOf([...start.filter(({ save }) => save > base), added]); // this file needs none of them, and the next one can
+    const log = start.filter(({ save }) => save <= base); // a board from a server has its changes in its file
     this.pending.set(file, { ...earlier, log: start }); // a reader must not take this save for a complete one
     await super.write(file, { ...board, saves, without: out.length ? Object.fromEntries(out) : undefined }, markdown, existing);
     const fresh = earlier?.added || (old ? [] : log); // with no log yet, the changes that a server wrote are new lines too
@@ -216,11 +221,10 @@ export class BoardStore extends Store {
       if ((await this.read(file)).revision !== now.revision) throw Object.assign(error, { again: true }); // no conflict: Sync brought another version now
     };
     (this.canvasFiles ||= new Map()).set(`${project}/${id}`, file);
-    const old = one.old || lost.some(({ save }) => save <= (now.data.without?.[this.device] || 0));
+    // A merge has one new number. Each change keeps its own, because the next version can have some of them, or none.
+    const parts = partsOf(lost).filter(([save]) => save > seen), old = one.old || parts.some(([save]) => save <= (now.data.without?.[this.device] || 0));
     // Each change since that save is here, and another device really worked on: an older version that came back is the wish of a person.
     if (own && !old && lost.at(-1)?.save === one.count && lost.every(({ base, gap }, at) => !gap && base <= (at ? lost[at - 1].save : seen))) {
-      // A merge has one new number. Each change keeps its own, because the next version can have some of them, or none.
-      const parts = lost.flatMap((line) => line.parts || [[line.save, line.op?.changes || []]]).filter(([save]) => save > seen);
       const merge = async () => {
         const mine = decodeCanvas(own), before = applyBoardDelta(mine, parts.flatMap(([, changes]) => changes).reverse(), { guard: false, reverse: true }), moved = lost.findLast((line) => "folder" in line);
         this.parts = parts;

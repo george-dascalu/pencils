@@ -586,6 +586,36 @@ test("a merge keeps the number of each change: a version that has the first one 
   assert.deepEqual([await missing(desk.store, "From the desk"), words(await board(desk.store)).includes("A mistake"), (await boards(desk.store)).length], [[], false, 1]);
 });
 
+test("an edit that this device took back does not return after a further save here", async () => {
+  const { desk, phone } = await devices(), tablet = { memory: phone.memory.copy() }, { text } = node(await board(desk.store), "n-note");
+  await edit(phone.store, add("n-phone", "From the phone"));
+  const other = read(phone.memory);
+  await edit(desk.store, set("n-note", { text: "Wrong" }));
+  tablet.store = open(tablet.memory, mobile, "tablet"); await board(tablet.store);
+  await arrives(tablet, read(desk.memory));
+  await edit(desk.store, set("n-note", { text }));
+  await arrives(desk, other); // it has the text from before both edits, so the desk has nothing to put back
+  await edit(desk.store, add("n-desk", "From the desk"));
+  await edit(tablet.store, add("n-tablet", "From the tablet"));
+  await arrives(desk, read(tablet.memory));
+  assert.deepEqual([await missing(desk.store, "From the desk", "From the tablet"), node(await board(desk.store), "n-note").text, (await boards(desk.store)).length], [[], text, 1]);
+});
+
+test("a person takes out a change that this device merged under a new number: it does not come back into the board", async () => {
+  const { desk, phone } = await devices(), tablet = { memory: phone.memory.copy() }, old = read(desk.memory), said = [];
+  tablet.store = open(tablet.memory, mobile, "tablet"); await board(tablet.store);
+  await edit(tablet.store, add("n-tablet", "From the tablet"));
+  await edit(desk.store, add("n-bad", "A mistake"));
+  const bad = read(desk.memory);
+  await arrives(desk, read(tablet.memory));
+  phone.store = open(phone.memory, mobile, "phone"); await board(phone.store);
+  for (const text of [bad, old]) { await arrives(phone, text); await board(phone.store); }
+  await edit(phone.store, add("n-phone", "From the phone"));
+  desk.store.events.on("board-copy", (one) => said.push(one));
+  await arrives(desk, read(phone.memory));
+  assert.deepEqual([await missing(desk.store, "A mistake", "From the phone"), words(await board(desk.store)).includes("A mistake"), said.map(({ old }) => old)], [[], false, [true]]);
+});
+
 test("the first save of a board from a server or from the Canvas: what the Canvas wrote stays, and with no Canvas the changes join", async () => {
   for (const drew of [false, true]) {
     const desk = { memory: garden() }, phone = { memory: garden() };
