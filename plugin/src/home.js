@@ -24,7 +24,7 @@ export function homeDevice(plugin, pencils) {
       const { adapter } = app.vault, text = await adapter.read(home.notePath).catch(() => null), note = homeOf(text);
       home.chosen = note?.id ? note : null;
       home.free = !note && (text !== null || !(await adapter.exists(home.notePath))); // with a note that nobody can read, the person decides, or two desktops would write it in turns
-      if (note) app.saveLocalStorage(FORM, note.format); // for a note that is deleted or empty later: the files still have the newer form
+      if (note?.format) app.saveLocalStorage(FORM, note.format); // for a note that is deleted, empty or cut later: the files still have the newer form
       home.newer = (app.loadLocalStorage(FORM) || 0) > FORMAT;
     },
     async claim() {
@@ -61,7 +61,7 @@ export function homeDevice(plugin, pencils) {
     // After a change from outside. It waits until nothing changes, because Sync brings the notes one by one.
     tend: debounce(async () => {
       const store = await pencils.store();
-      if (home.free && Platform.isDesktopApp) return home.open(store);
+      if (home.free && !home.newer && Platform.isDesktopApp) return home.open(store);
       await store.tidy();
       if (store.before.size) window.setTimeout(home.tend, MINUTE); // a value that waits for the note which explains it
     }, QUIET, true),

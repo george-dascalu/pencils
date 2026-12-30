@@ -5,12 +5,13 @@ export const HOME = "Home device.md";
 export const FORMAT = 1;
 
 // Without an ID: Sync merged the note from two, or a person changed it. An empty note is no note: Obsidian empties a file
-// before it writes the text, and the app can stop between the two.
+// before it writes the text, and the app can stop between the two. Without a format: the note says nothing about the files.
 export function homeOf(text) {
   if (!text?.trim()) return null;
   const line = (key, value) => new RegExp(`^${key}: *(${value})\\s*$`, "m").exec(text)?.[1];
+  const formats = [...text.matchAll(/^format: *(\d+)\s*$/gm)].map(([, format]) => Number(format)); // Sync can join two notes
   let name = "another device";
   try { name = JSON.parse(line("name", '".*"')) || name; } catch { /* a person can change it */ }
-  return { id: line("device", "[\\da-f]{8}(?:-[\\da-f]{4}){3}-[\\da-f]{12}") || null, name, format: Math.max(1, ...[...text.matchAll(/^format: *(\d+)\s*$/gm)].map(([, format]) => Number(format))) }; // Sync can join two notes
+  return { id: line("device", "[\\da-f]{8}(?:-[\\da-f]{4}){3}-[\\da-f]{12}") || null, name, format: formats.length ? Math.max(...formats) : null };
 }
 export const homeNote = (id, name) => `---\ndevice: ${id}\nname: ${JSON.stringify(name)}\nformat: ${FORMAT}\n---\nThis device gives the cards of Pencils their numbers and corrects them. To use another one, open the settings of Pencils there. Do not delete this note.\n`;

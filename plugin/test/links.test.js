@@ -46,7 +46,8 @@ test("Today has the open cards that are due, the oldest first", () => {
 
 test("the note of the home device gives its ID, its name and the format", () => {
   const note = (id, more = "") => `---\ndevice: ${id}\nname: "Desk \\"2\\""\n${more}---\n`, id = "0f0f0f0f-0000-4000-8000-000000000001";
-  assert.deepEqual(homeOf(note(id)), { id, name: "Desk \"2\"", format: 1 });
+  assert.deepEqual(homeOf(note(id, "format: 1\n")), { id, name: "Desk \"2\"", format: 1 });
+  for (const half of [note(id), note(id, "format:"), "x"]) assert.equal(homeOf(half).format, null, "half a note says nothing about the files");
   for (const none of [null, "", "\n"]) assert.equal(homeOf(none), null, "no note, or a write that stopped");
   assert.equal(homeOf(note(id, "format: 7\n")).format, 7);
   assert.equal(homeOf(note(id, "format: 1\nformat: 12\n")).format, 12, "Sync joined the notes of an old and a new version");

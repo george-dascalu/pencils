@@ -245,7 +245,7 @@ test("a change that the store refuses leaves no trace: no second board, and noth
   assert.deepEqual([(await boards(store)).length, now.edges.length, (await ask(store, "GET", "/boards/b-plan0001/operations")).data.operations.length], [1, 0, 2]);
 });
 
-test("an older version that a person restores on the phone stays, also after the phone draws on it", async () => {
+test("an older version that a person restores on the phone stays, also after the phone draws on it, and the desk keeps its later version in a second board", async () => {
   const { desk, phone, carry } = await devices(), old = read(phone.memory);
   await edit(desk.store, add("n-wrong", "A mistake"));
   await carry(desk);
@@ -255,7 +255,12 @@ test("an older version that a person restores on the phone stays, also after the
   await edit(phone.store, add("n-phone", "From the phone"));
   await carry(phone);
   await carry(desk);
-  for (const { store, copies } of [desk, phone]) assert.deepEqual([words(await board(store)).includes("A mistake"), words(await board(store)).includes("From the phone"), (await boards(store)).length, copies], [false, true, 1, []]);
+  for (const round of [1, 2]) {
+    for (const { store } of [desk, phone]) assert.deepEqual([words(await board(store)).includes("A mistake"), words(await board(store)).includes("From the phone"), (await boards(store)).length], [false, true, 2], `${round}`);
+    await edit(phone.store, add(`n-later${round}`)); // and this does not come back
+    await carry(phone);
+  }
+  assert.deepEqual([desk.copies.map(({ old }) => old), phone.copies, (await everywhere(desk.store)).found.has("A mistake")], [[true], [], true]);
 });
 
 for (const name of ["My plan", "Plan v1.2", "План ".repeat(12)]) test(`a board with the file name "${name}" gets its changes back at the start`, async () => {
@@ -359,7 +364,7 @@ test("the first save of a device, a stop or a failed write, and then the version
   await stroke(open(whole), revision, "First");
   await edit(phone.store, add("n-phone", "From the phone"));
   let checked = 0;
-  for (let at = 1; at <= whole.writes(); at++) for (const kind of ["stop", "fail"]) {
+  for (let at = 1; at <= whole.writes(); at++) for (const [kind, call] of [["stop", "settleAll"], ["fail", "settleAll"], ["stop", "returned"]]) {
     const memory = desk.memory.copy({ [kind]: at }), first = open(memory);
     if ((await stroke(first, revision, "First").catch(() => ({}))).status !== 200) continue; // the page sends it again
     checked++;
@@ -367,7 +372,7 @@ test("the first save of a device, a stop or a failed write, and then the version
     after.put(BOARD, read(phone.memory));
     const store = kind === "stop" ? open(after) : first;
     store.changed(`/${BOARD}`);
-    await store.settleAll();
+    await store[call](`/${BOARD}`);
     const { found, count } = await everywhere(store);
     assert.deepEqual([["First", "From the phone"].filter((word) => !found.has(word)), count], [[], 1], `${kind} ${at}`);
   }
@@ -382,4 +387,250 @@ test("a device that only reads makes no folder when a board comes from outside",
   await store.settleAll();
   assert.equal(memory.writes(), 0);
   assert.deepEqual(words(await board(store)).includes("Bulbs"), true);
+});
+
+// Obsidian's own Canvas changes the file: it counts nothing.
+const canvas = (text, change) => { const all = JSON.parse(text); change(all); return JSON.stringify(all); };
+const drawn = (text, word) => canvas(text, ({ nodes }) => nodes.push({ id: "c-new", type: "text", text: word, x: 0, y: 0, width: 100, height: 50 }));
+const arrives = async ({ memory, store }, text) => { memory.put(BOARD, text); store.changed(`/${BOARD}`); await store.returned(`/${BOARD}`); };
+const missing = async (store, ...all) => { const { found } = await everywhere(store); return all.filter((word) => !found.has(word)); };
+
+test("the Canvas and then a save here, after a start with no index file or on a version of the phone: the phone's next version takes neither", async () => {
+  for (const kind of ["start", "phone", "closed"]) {
+    const { desk, phone } = await devices();
+    if (kind === "phone") { await edit(phone.store, add("n-before")); await arrives(desk, read(phone.memory)); }
+    else { await edit(desk.store, add("n-desk", "From the desk")); desk.store = open(desk.memory); }
+    if (kind !== "closed") await board(desk.store); // closed: nobody saw the board before the Canvas changed it
+    await arrives(desk, drawn(read(desk.memory), "From the Canvas"));
+    await edit(desk.store, add("n-later", "Later"));
+    await edit(phone.store, add("n-phone", "From the phone"));
+    await arrives(desk, read(phone.memory));
+    assert.deepEqual(await missing(desk.store, "From the Canvas", "Later", "From the phone"), [], kind);
+  }
+});
+
+for (const unknown of [false, true]) test(`a note that the Canvas deletes after an edit here does not stop the saves of the board${unknown ? ", also with no checksum in it" : ""}`, async () => {
+  const { desk, phone } = await devices();
+  await edit(desk.store, set("n-note", { text: "Tulips" }));
+  desk.store = open(desk.memory);
+  await board(desk.store);
+  await arrives(desk, canvas(read(desk.memory), (all) => { all.nodes = all.nodes.filter(({ id }) => id !== "n-note"); if (unknown) delete all.pencils.sum; }));
+  await edit(desk.store, add("n-later", "Later"));
+  await edit(phone.store, add("n-phone", "From the phone"));
+  await arrives(desk, read(phone.memory));
+  assert.deepEqual(await missing(desk.store, "Later", "From the phone"), []);
+  await edit(desk.store, add("n-last", "Last"));
+  assert.deepEqual(await missing(desk.store, "Last"), []);
+});
+
+test("Sync sends a save that the start then takes back: a later change does not get its number", async () => {
+  const { desk, phone } = await devices(), before = read(desk.memory), { revision } = await board(desk.store), whole = desk.memory.copy();
+  await stroke(open(whole), revision, "Withdrawn");
+  let checked = 0;
+  for (let at = 1; at <= whole.writes(); at++) {
+    const memory = desk.memory.copy({ stop: at });
+    await stroke(open(memory), revision, "Withdrawn").catch(() => {});
+    const sent = read(memory);
+    if (sent === before || !sent?.endsWith("}\n")) continue;
+    const there = { memory: phone.memory.copy() }, here = { memory: memory.copy() };
+    there.store = open(there.memory, mobile, "phone");
+    await board(there.store);
+    await arrives(there, sent);
+    await edit(there.store, add("n-phone", "From the phone"));
+    here.store = open(here.memory);
+    await here.store.settleAll();
+    await edit(here.store, add("n-answered", "Answered"));
+    await arrives(here, read(there.memory));
+    assert.deepEqual(await missing(here.store, "Answered", "From the phone"), [], String(at));
+    checked++;
+  }
+  assert.ok(checked > 3, String(checked));
+});
+
+test("a stop in a save, and then a change from outside as the first thing after the start: the save before the stop stays", async () => {
+  const { desk, phone } = await devices();
+  await edit(desk.store, add("n-desk", "From the desk"));
+  await edit(phone.store, add("n-phone", "From the phone"));
+  const { revision } = await board(desk.store), whole = desk.memory.copy();
+  await stroke(open(whole), revision, "Second");
+  for (let at = 1; at <= whole.writes(); at++) {
+    const memory = desk.memory.copy({ stop: at });
+    await stroke(open(memory), revision, "Second").catch(() => {});
+    const here = { memory: memory.copy() }; here.store = open(here.memory);
+    await arrives(here, read(phone.memory));
+    assert.deepEqual(await missing(here.store, "From the desk", "From the phone"), [], String(at));
+  }
+});
+
+for (const [name, theirs] of [["a merge", add("n-roses", "Roses")], ["a conflict", set("n-note", { text: "Roses" })]])
+  test(`Sync sends the board of ${name} that did not complete, and the phone draws on it before the repair: no saved work goes`, async () => {
+    const { desk, phone } = await devices();
+    await edit(desk.store, set("n-note", { text: "Tulips" }));
+    await edit(phone.store, theirs);
+    desk.memory.put(BOARD, read(phone.memory));
+    const before = read(desk.memory), whole = desk.memory.copy();
+    await open(whole).settleAll();
+    let checked = 0;
+    for (let at = 1; at <= whole.writes(); at++) {
+      const memory = desk.memory.copy({ stop: at });
+      await open(memory).settleAll().catch(() => {});
+      const sent = read(memory);
+      if (sent === before || !sent?.endsWith("}\n")) continue;
+      const there = { memory: phone.memory.copy() }, here = { memory: memory.copy() };
+      there.store = open(there.memory, mobile, "phone"); await board(there.store);
+      await arrives(there, sent);
+      await edit(there.store, add("n-phone", "From the phone"));
+      here.memory.put(BOARD, read(there.memory));
+      here.store = open(here.memory);
+      for (const round of [1, 2]) {
+        await here.store.settleAll();
+        assert.deepEqual([await missing(here.store, "Tulips", "Roses", "From the phone"), (await boards(here.store)).length], [[], name === "a merge" ? 1 : 2], `${at}, ${round}`);
+        here.store = open(here.memory);
+      }
+      checked++;
+    }
+    assert.ok(checked > 3, String(checked));
+  });
+
+test("the next version of the phone that comes during a merge makes no second board", async () => {
+  const { desk, phone } = await devices(), versions = [];
+  await edit(desk.store, add("n-desk", "From the desk"));
+  for (const word of ["One", "Two"]) { await edit(phone.store, add(`n-${word}`, word)); versions.push(read(phone.memory)); }
+  const whole = { memory: desk.memory.copy() };
+  whole.store = open(whole.memory); await board(whole.store);
+  const start = whole.memory.total(); await arrives(whole, versions[0]);
+  const count = whole.memory.total() - start;
+  assert.ok(count > 40, String(count));
+  for (let at = 1; at <= count; at++) {
+    const one = { memory: desk.memory.copy() }; let left = at;
+    one.store = open(one.memory); await board(one.store);
+    for (const [name, run] of Object.entries(one.memory.adapter)) one.memory.adapter[name] = (...values) => { if (!--left) one.memory.put(BOARD, versions[1]); return run(...values); };
+    await arrives(one, versions[0]).catch((error) => assert.equal(error.status, 409, error.stack));
+    one.store.changed(`/${BOARD}`); await one.store.returned(`/${BOARD}`); // Obsidian tells of the version that came
+    // If the desk wrote over that version at the same moment, the phone puts its own work back.
+    const other = { memory: phone.memory.copy() }; other.store = open(other.memory, mobile, "phone"); await board(other.store);
+    await arrives(other, read(one.memory));
+    for (const { store } of [one, other]) assert.deepEqual([await missing(store, "From the desk", "One"), (await boards(store)).length], [[], 1], String(at));
+    assert.deepEqual(await missing(other.store, "Two"), [], String(at));
+  }
+});
+
+test("the Canvas of a third device takes away a change of the desk, and the phone draws on that version: the desk keeps its change", async () => {
+  const { desk, phone } = await devices(), old = read(desk.memory);
+  await edit(desk.store, add("n-desk", "From the desk"));
+  await arrives(phone, read(desk.memory));
+  await board(phone.store);
+  await arrives(phone, drawn(old, "From the tablet"));
+  await edit(phone.store, add("n-phone", "From the phone"));
+  await arrives(desk, read(phone.memory));
+  assert.deepEqual(await missing(desk.store, "From the desk", "From the tablet", "From the phone"), []);
+  await edit(phone.store, add("n-more", "More")); // the phone did not get the answer of the desk yet
+  await arrives(desk, read(phone.memory));
+  assert.deepEqual([await missing(desk.store, "From the desk", "More"), (await boards(desk.store)).length, desk.copies.length], [[], 2, 1], "one time");
+});
+
+test("an older version that a person restores here is not lost when the phone sends its work on the later version", async () => {
+  const { desk, phone } = await devices(), old = read(desk.memory);
+  await edit(desk.store, set("n-note", { text: "A mistake" }));
+  await arrives(phone, read(desk.memory));
+  await arrives(desk, old);
+  await edit(phone.store, add("n-phone", "From the phone"));
+  await arrives(desk, read(phone.memory));
+  assert.deepEqual(await missing(desk.store, "Seeds", "A mistake", "From the phone"), []);
+});
+
+test("a change that this device took back does not return with the version of a third device", async () => {
+  const { desk, phone } = await devices(), tablet = { memory: phone.memory.copy() };
+  await edit(desk.store, add("n-wrong", "A mistake"));
+  await edit(phone.store, add("n-phone", "From the phone"));
+  tablet.store = open(tablet.memory, mobile, "tablet"); await board(tablet.store);
+  await arrives(tablet, read(desk.memory));
+  await edit(tablet.store, add("n-tablet", "From the tablet"));
+  await edit(desk.store, (nodes) => nodes.filter(({ id }) => id !== "n-wrong"));
+  await arrives(desk, read(phone.memory)); // it has no "A mistake", so the desk has nothing to put back
+  const before = desk.memory.writes();
+  await desk.store.settleAll();
+  assert.equal(desk.memory.writes(), before);
+  await arrives(desk, read(tablet.memory));
+  assert.deepEqual([await missing(desk.store, "From the tablet"), words(await board(desk.store)).includes("A mistake")], [[], false]);
+  await edit(desk.store, add("n-last", "Last"));
+});
+
+test("a merge on a version without the deleted note keeps the delete for the version that has the note", async () => {
+  const { desk, phone } = await devices(), tablet = { memory: phone.memory.copy() };
+  await edit(phone.store, add("n-phone", "From the phone")); // before the tablet, which has the same copy of the module
+  tablet.store = open(tablet.memory, mobile, "tablet"); await board(tablet.store);
+  await edit(tablet.store, add("n-wrong", "A mistake"));
+  await arrives(desk, read(tablet.memory));
+  await edit(desk.store, add("n-desk", "From the desk"));
+  await edit(desk.store, (nodes) => nodes.filter(({ id }) => id !== "n-wrong"));
+  await arrives(desk, read(phone.memory)); // the delete changes nothing here
+  assert.deepEqual(await missing(desk.store, "From the desk", "From the phone"), []);
+  await edit(tablet.store, add("n-tablet", "From the tablet"));
+  await arrives(desk, read(tablet.memory));
+  assert.deepEqual([await missing(desk.store, "From the desk", "From the tablet"), words(await board(desk.store)).includes("A mistake"), (await boards(desk.store)).length], [[], false, 1]);
+});
+
+test("a merge keeps the number of each change: a version that has the first one does not get it a second time", async () => {
+  const { desk, phone } = await devices(), tablet = { memory: phone.memory.copy() };
+  await edit(phone.store, add("n-phone", "From the phone"));
+  const other = read(phone.memory);
+  await edit(desk.store, add("n-wrong", "A mistake"));
+  tablet.store = open(tablet.memory, mobile, "tablet"); await board(tablet.store);
+  await arrives(tablet, read(desk.memory));
+  await edit(tablet.store, (nodes) => nodes.filter(({ id }) => id !== "n-wrong"));
+  await edit(desk.store, add("n-desk", "From the desk"));
+  await arrives(desk, other); // the desk puts back both of its changes
+  assert.deepEqual(await missing(desk.store, "A mistake", "From the desk", "From the phone"), []);
+  await arrives(desk, read(tablet.memory));
+  assert.deepEqual([await missing(desk.store, "From the desk"), words(await board(desk.store)).includes("A mistake"), (await boards(desk.store)).length], [[], false, 1]);
+});
+
+test("the first save of a board from a server or from the Canvas: what the Canvas wrote stays, and with no Canvas the changes join", async () => {
+  for (const drew of [false, true]) {
+    const desk = { memory: garden() }, phone = { memory: garden() };
+    if (drew) desk.memory.put(BOARD, JSON.stringify(JSON.parse(drawn(read(desk.memory), "From the Canvas")), null, "\t")); // as Obsidian writes it
+    desk.store = open(desk.memory); phone.store = open(phone.memory, mobile, "phone");
+    await edit(desk.store, add("n-desk", "From the desk"));
+    await edit(phone.store, add("n-phone", "From the phone"));
+    await arrives(desk, read(phone.memory));
+    assert.deepEqual([await missing(desk.store, "From the desk", "From the phone", ...(drew ? ["From the Canvas"] : [])), (await boards(desk.store)).length], [[], drew ? 2 : 1]);
+  }
+});
+
+test("a clock that goes back after a save that did not complete: a later delete is not lost without a word", async () => {
+  const { desk, phone } = await devices(), before = read(desk.memory), { revision } = await board(desk.store), whole = desk.memory.copy(), clock = Date.now;
+  await stroke(open(whole), revision, "Withdrawn");
+  let checked = 0;
+  for (let at = 1; at <= whole.writes(); at++) {
+    const memory = desk.memory.copy({ stop: at });
+    await stroke(open(memory), revision, "Withdrawn").catch(() => {});
+    const sent = read(memory);
+    if (sent === before || !sent?.endsWith("}\n")) continue;
+    const there = { memory: phone.memory.copy() }, here = { memory: memory.copy() };
+    there.store = open(there.memory, mobile, "phone"); await board(there.store);
+    await arrives(there, sent);
+    await edit(there.store, add("n-phone", "From the phone"));
+    here.store = open(here.memory);
+    await here.store.settleAll();
+    Date.now = () => clock() - 3_600_000;
+    try { await edit(here.store, (nodes) => nodes.filter(({ id }) => id !== "n-first")); } finally { Date.now = clock; }
+    const said = []; here.store.events.on("board-copy", (one) => said.push(one));
+    await arrives(here, read(there.memory));
+    assert.ok(said.length === 1 || !words(await board(here.store)).includes("n-first"), String(at));
+    checked++;
+  }
+  assert.ok(checked > 3, String(checked));
+});
+
+test("while a project is not readable, the files of its boards stay", async () => {
+  const { desk, phone } = await devices(), project = `${P}/project.md`, whole = read(desk.memory, project);
+  await edit(desk.store, add("n-desk", "From the desk"));
+  await edit(phone.store, add("n-phone", "From the phone"));
+  desk.memory.put(project, whole.replace("o-default", "o-later")); // its organisation did not come yet
+  await open(desk.memory).settleAll();
+  desk.memory.put(project, whole);
+  desk.store = open(desk.memory);
+  await arrives(desk, read(phone.memory));
+  assert.deepEqual(await missing(desk.store, "From the desk", "From the phone"), []);
 });

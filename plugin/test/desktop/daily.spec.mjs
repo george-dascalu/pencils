@@ -129,12 +129,13 @@ test("with files of a newer version, this device shows all and changes nothing",
   await expect(page.locator(".notice", { hasText: "Another device has a newer version of Pencils." })).toBeVisible({ timeout: 8000 });
   expect(await fs.readFile(card, "utf8")).toBe(before);
   expect(await fs.readFile(note, "utf8")).toContain("format: 2");
-  for (const lost of [() => fs.writeFile(note, ""), () => fs.rm(note)]) { // the note is gone, and the files still have the newer form
+  const half = OTHER_HOME.slice(0, OTHER_HOME.indexOf("name:"));
+  for (const [text, lost] of [[half, () => fs.writeFile(note, half)], ["", () => fs.writeFile(note, "")], ["", () => fs.rm(note)]]) { // the note is cut or gone, and the files still have the newer form
     await lost();
     await app.close(); await start();
     await expect(page.locator(".notice", { hasText: "Another device has a newer version of Pencils." })).toBeVisible({ timeout: 8000 });
     expect(await page.evaluate(() => window.app.plugins.plugins.pencils.store.readOnly)).toBe(true);
-    expect(await fs.readFile(note, "utf8").catch(() => ""), "this device does not become the home device").toBe("");
+    expect(await fs.readFile(note, "utf8").catch(() => ""), "this device does not become the home device").toBe(text);
   }
 });
 
