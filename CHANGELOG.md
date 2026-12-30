@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.24.31 — 2026-12-30
 
 ### Changed
 - **F0.24-31** Agenda, Capacity, Table and Timeline have the look of the other views.
