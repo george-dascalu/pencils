@@ -54,3 +54,23 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
     expect(list.two).toBeLessThan(list.full);
   });
 });
+
+// F0.24-10: with its dot, a status name of the standard workflow stays whole on phones, the smallest included.
+onDevices(['phone', 'small'], () => {
+  test('no status name is cut in List, Tree and Agenda on a phone', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-11-04T12:00:00'));
+    const project = await app.store.createProject({ title: `Names ${++count}`, key: `NAM${count}` });
+    const names = ['backlog', 'todo', 'in-progress', 'review', 'done'];
+    for (const status of names) await app.store.createTask(project.id, { title: status, status, priority: 'high', start: '2026-11-02', due: '2026-11-04' });
+    for (const view of ['list', 'tree', 'calendar']) {
+      await page.goto(`${app.base}/#project/${project.id}/${view}`);
+      if (view === 'calendar') {
+        await (await reveal(page.locator('#calendar-mode'))).selectOption('agenda');
+        await page.getByRole('button', { name: 'Close view options', exact: true }).click();
+      }
+      const chips = page.locator(view === 'calendar' ? '.calendar-agenda .field-chip-status:visible' : '#view-content .phone-task-fields .field-chip-status:visible');
+      await expect(chips).toHaveCount(names.length);
+      expect(await chips.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => `${el.textContent.trim()}: ${el.scrollWidth} in ${el.clientWidth}`)), view).toEqual([]);
+    }
+  });
+});

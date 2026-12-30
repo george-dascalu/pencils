@@ -154,8 +154,7 @@
 .planning-options > .date-field { flex: 0 1 160px; width: 160px; }
 @media (max-width: 600px) {
   .calendar-agenda .agenda-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  /* The date takes 60px here, 16px more: as wide as the other rows' with all four. */
-  .agenda-row > .agenda-fields { --agenda-assignee-width: 44px; --agenda-date-width: 60px; width: calc(var(--phone-box-width) + (var(--agenda-date-width) - var(--phone-date)) * (var(--box-date) - var(--box-status))); max-width: 100%; }
+  .agenda-row > .agenda-fields { --agenda-assignee-width: 44px; --agenda-date-width: var(--phone-date); width: var(--phone-box-width); max-width: 100%; }
   .agenda-fields > .row-status { flex: 1 1 0; min-width: var(--control-height); }
   .agenda-fields .row-date-summary { display: none; }
   .agenda-fields .row-date-short { display: contents; }

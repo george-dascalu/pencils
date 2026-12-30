@@ -55,7 +55,7 @@
   --phone-box-min: calc(44px * (var(--box-assignee) + var(--box-status) + var(--box-priority)) + var(--phone-date) * var(--box-date));
   --phone-box-extra: 54px; --phone-date: 50px;
   --phone-box-width: calc(var(--phone-box-min) + var(--phone-box-extra) * var(--box-status)); }
-@media (max-width: 374px) { :root { --phone-box-extra: 40px; --phone-date: 44px; } }
+@media (max-width: 374px) { :root { --phone-box-extra: 42px; --phone-date: 44px; } }
 :root[data-fields-off~="assignee"] { --box-assignee: 0; }
 :root[data-fields-off~="status"] { --box-status: 0; }
 :root[data-fields-off~="priority"] { --box-priority: 0; }
