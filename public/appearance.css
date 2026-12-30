@@ -307,6 +307,8 @@ body {
   --surface: #202c25;
   --surface-soft: #29382e;
   --control-border: #4a5c51;
+  --hl: color-mix(in srgb, #ffd866 28%, var(--paper));
+  --hl-wash: color-mix(in srgb, #ffd866 9%, var(--paper));
   --button-primary: #436a50;
   --button-primary-border: #6a9674;
   --danger: #f0a199;
@@ -422,7 +424,6 @@ body {
     .tab:hover,
     .board-tools button:not(.active):hover,
     .spreadsheet .range-selected,
-    .calendar-day.today,
     .search-result:hover
   ) {
   background: var(--surface-soft);

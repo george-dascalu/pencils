@@ -57,7 +57,7 @@ test('over a day name the landing place stays where it was, and a drop there lan
   const to = await cell(page, 'Ann', '2026-11-04').boundingBox();
   await page.mouse.move(to.x + to.width / 2, to.y + 20, { steps: 8 });
   await expect(cell(page, 'Ann', '2026-11-04').locator('.calendar-placement')).toHaveCount(1);
-  const head = await page.locator('.week-board-day-head').filter({ hasText: '4 Nov' }).boundingBox();
+  const head = await page.locator('.week-board-day-head[data-calendar-date="2026-11-04"]').boundingBox();
   await page.mouse.move(to.x + to.width / 2, head.y + head.height / 2, { steps: 4 });
   // The copy beside the pointer follows it once a frame: the pointer has been seen over the name.
   await expect.poll(async () => (await page.locator('.calendar-drag-preview').boundingBox()).y).toBeLessThan(to.y + 30);
@@ -88,7 +88,7 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
     // F0.23-59: the layout is called Planner.
     await expect(page.getByRole('table', { name: 'Planner', exact: true })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Planner', exact: true })).toBeVisible();
-    await expect(page.getByRole('columnheader', { name: 'Tue 3 Nov' })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: /^Tuesday,? 3 November$/ })).toBeVisible();
     await expect(page.getByRole('rowheader', { name: /^Ann/ })).toBeVisible();
     await expect(page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: /^Ann/ }) }).getByRole('cell').nth(1)).toContainText('Ann on Tuesday');
     // A multi-day card shows once, on its first day. The day names the date, so no card shows one (F0.22-55).
@@ -169,17 +169,18 @@ test('a status no longer in the workflow and a card without a priority keep rows
 });
 
 onDevices(['desktop', 'ipad', 'phone'], () => {
-  test('Week board rows have no count, the row names stand apart from the days, days have dividers and titles are one line @gate', async ({ page }) => {
+  test('Week board rows have no count, the row names stand apart from the days, days have dividers and titles take at most two lines @gate', async ({ page }) => {
     await open(page);
     await expect(page.locator('.week-board-row-head .count')).toHaveCount(0);
     await expect(page.locator('.week-board [data-calendar-move]')).toHaveCount(0);
     const style = (selector, prop) => page.locator(selector).first().evaluate((el, prop) => getComputedStyle(el)[prop], prop);
+    // Since F0.24-12 the names sit on the page as the days do: the first day's divider sets them apart.
     const head = await style('.week-board-row-head', 'backgroundColor');
-    expect(head).not.toBe(await style('.week-board-day-head', 'backgroundColor'));
+    expect(head).toBe(await style('.week-board-day-head', 'backgroundColor'));
     expect(await style('.week-board-corner', 'backgroundColor')).toBe(head);
     for (const selector of ['.week-board-day-head', '.week-board-cell']) expect(await style(selector, 'borderLeftWidth')).toBe('1px');
     const title = card(page, app.one.id).locator('.week-board-title');
-    expect(await title.evaluate(el => { const s = getComputedStyle(el); return [s.whiteSpace, s.textOverflow, s.overflowX]; })).toEqual(['nowrap', 'ellipsis', 'hidden']);
+    expect(await title.locator('.week-board-name').evaluate(el => { const s = getComputedStyle(el); return [s.webkitLineClamp, s.overflowX]; })).toEqual(['2', 'hidden']);
     await expect(title).toHaveAttribute('title', /Ann on Tuesday/);
   });
 

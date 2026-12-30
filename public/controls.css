@@ -4,7 +4,7 @@
    controls and keep their own dimensions. */
 :root {
   /* Weekends stand out a little on Timeline, Week and Week board (F0.21-89). */
-  --weekend-shade: color-mix(in srgb, var(--line) 80%, transparent);
+  --weekend-shade: color-mix(in srgb, var(--line) 45%, transparent);
   --control-height: 32px;
   --control-padding: 8px;
   --control-font-size: 13px;

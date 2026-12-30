@@ -42,6 +42,10 @@
   /* Popovers that hold text or fields; menus of rows use --menu-panel-padding (controls.css). */
   --popover-padding: 8px;
   --control-border: #dce0d5;
+  /* The highlighter: today's number, and a pale wash for its column (F0.24-12). */
+  --hl: color-mix(in srgb, #ffd866 58%, var(--paper));
+  --on-hl: var(--ink);
+  --hl-wash: color-mix(in srgb, #ffd866 14%, var(--paper));
   /* The primary button's fill, which themes (themes.css) change. */
   --button-primary: #3f5e48;
   --control-radius: calc(7px * var(--style-roundness, 1));

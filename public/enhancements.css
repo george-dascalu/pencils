@@ -466,9 +466,8 @@ summary:focus-visible,
   padding: 4px;
   color: var(--ink);
 }
-/* A pale mix of the theme's accent: in the Pencils theme it is the #eff5df that was fixed here. */
 .calendar-day.today {
-  background: color-mix(in srgb, var(--accent) 35%, var(--surface));
+  background: var(--hl-wash);
 }
 .calendar-day.muted {
   background: var(--surface-soft);

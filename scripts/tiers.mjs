@@ -358,6 +358,7 @@ export const TIERS = [
     "e2e/planning/timeline-selection.spec.mjs", // schedule a row on Timeline by two clicks
     "e2e/planning/timeline-viewport.spec.mjs", // use Timeline
     "e2e/planning/week-board.spec.mjs", // use Week board
+    "e2e/planning/planner-plain.spec.mjs", // read days, today and cards in the Planner
     "e2e/planning/week-board-order.spec.mjs", // order cards in a Week board cell
     "e2e/planning/week-board-row-order.spec.mjs", // order Week board rows
     "e2e/planning/week-board-daypart.spec.mjs", // group the Week board by time of day

@@ -128,19 +128,20 @@ test("buttons under the pointer and today's cell wear their theme's colours in l
   const today = page.locator(".calendar-day.today"), button = page.locator('[data-feature="calendar-today"]'), bookmark = page.locator(".icon-button.bookmark-button:visible").first();
   await today.waitFor();
   await page.evaluate(() => window.PencilsAppearance.write({ look: "monokai", theme: "light", style: {} }));
-  // A pale mix of the theme's accent: before, the pale green of the Pencils theme.
-  await expect.poll(async () => rgb(await fill(today))).toEqual([234, 216, 197]);
+  // The highlighter's wash on the theme's page (F0.24-12): before, a pale mix of the theme's accent.
+  await expect.poll(async () => rgb(await fill(today))).toEqual([251, 240, 222]);
   await button.hover();
   await expect.poll(() => fill(button)).toBe("rgb(229, 223, 222)");
   await bookmark.hover();
   await expect.poll(async () => [await fill(bookmark), await ink(bookmark)]).toEqual(["rgb(229, 223, 222)", "rgb(41, 36, 42)"]);
-  // The Pencils theme keeps today's fill, and its buttons take its own soft fill.
+  // The Pencils theme has its own page under the wash, and its buttons take its own soft fill.
   await page.evaluate(() => window.PencilsAppearance.write({ look: "default" }));
-  await expect.poll(async () => rgb(await fill(today))).toEqual([239, 245, 223]);
+  await expect.poll(async () => rgb(await fill(today))).toEqual([250, 244, 225]);
   await expect.poll(() => fill(bookmark)).toBe("rgb(241, 244, 236)");
-  for (const look of LOOKS) {
-    await page.evaluate((look) => window.PencilsAppearance.write({ look }), look);
-    await expect.poll(async () => contrast(await ink(today.locator("button").first()), await fill(today)), `the day's number in ${look}`).toBeGreaterThanOrEqual(4.5);
+  const number = today.locator(".calendar-date");
+  for (const theme of ["light", "dark"]) for (const look of LOOKS) {
+    await page.evaluate((choice) => window.PencilsAppearance.write(choice), { look, theme });
+    await expect.poll(async () => contrast(await ink(number), await fill(number)), `today's number in ${look} ${theme}`).toBeGreaterThanOrEqual(4.5);
   }
 });
 

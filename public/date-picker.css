@@ -151,9 +151,6 @@
 .calendar .calendar-day:not(.weekend) > button:first-child {
   font-weight: 700;
 }
-.calendar .calendar-day.today {
-  box-shadow: inset 0 0 0 2px var(--green);
-}
 
 /* A start/due calendar: two buttons choose the date being set; days between them are tinted. */
 .date-range-phases { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 8px; }

@@ -5,6 +5,13 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Changed
+- **F0.24-12** The Planner has the layout of the preview in the interface review.
+  - The number of each day is large, with the weekday above it. The month shows next to its first day.
+  - Today has a pale yellow mark on its number and a pale wash in its column. The same mark shows in Month, Week and Agenda. Before, the date of today had a line below it.
+  - A card in a day has no box. A thin line separates two cards. The card shows the icon of its type, and a long title has two lines.
+  - The status has its dot and its whole name. In a narrow column, the hours of a card go to a new line. Before, the name of the status was cut.
+  - Cards on the **Unscheduled** board keep their box. The colour at their left edge is gone, because the dot shows it.
+  - Weekends are a little paler, also in Week and Timeline.
 - **F0.24-11** The card editor has the layout of the preview in the interface review.
   - The type, the ID and the star are at the top left, on the line of the actions. The title has a line of its own below them, in bold, so a long title has more room.
   - **Assignee**, **Status**, **Priority** and **Dates** each show their name above a plain value. The priority shows its word next to its icon. **Repeat** is on the line of the dates where there is room.
