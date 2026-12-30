@@ -25,8 +25,10 @@ export function titleHead(title, { edit, after }) {
     line.blur();
   });
   line.addEventListener("blur", async () => {
+    await new Promise((done) => setTimeout(done)); // Obsidian 1.12 takes the focus away before Escape comes here
     const text = line.textContent.replace(/\s+/g, " ").trim();
-    if (!text || text === title || !(await edit({ title: text }))) line.textContent = title; // also a title that the store refuses
+    if (text && text !== title && await edit({ title: text })) title = text;
+    else line.textContent = title; // also for a title that the store refuses
     after();
   });
   return head;
