@@ -5,7 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { Store } from "../server/store.js";
 import { Auth } from "../server/auth.js";
-import { Sources, sourceAccess } from "../server/sources.js";
+import { Sources } from "../server/sources.js";
+import { sourceAccess } from "../server/source-access.js";
 test("source sync keeps IDs/comments/notes, exposes conflicts and retains disconnected records", async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-sources-")),
     notes = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-notes-"));

@@ -1,5 +1,5 @@
 import { Problem } from "../../problem.js";
-import { sourceAccess } from "../../sources.js";
+import { sourceAccess } from "../../source-access.js";
 import { input } from "../helpers.js";
 import { moveTree } from "../../folder-tree-moves.js";
 import { editTag } from "../../project-tags.js";

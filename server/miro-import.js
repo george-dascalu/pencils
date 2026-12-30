@@ -3,7 +3,7 @@ import path from "node:path";
 import { randomBytes, randomUUID } from "node:crypto";
 import { Problem } from "./problem.js";
 import { schema } from "./model.js";
-import { sourceAccess } from "./sources.js";
+import { sourceAccess } from "./source-access.js";
 import { convertMiro, miroBoardId, miroId } from "./miro-convert.js";
 import { encodeCanvas } from "../public/canvas-format.js";
 import { membersForProject } from "./teams.js";
