@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { schema } from "../server/model.js";
 import { typeIcon, typeIconName, TYPE_ICONS } from "../public/task-types.js";
 import { themeMatch, hexToHSV } from "../public/color-model.js";
-import { typeLookChanges } from "../public/type-look-settings.js";
+import { chooseTypeIcon, chooseTypeColor } from "../public/type-look-settings.js";
+import { movesText, underText } from "../public/workflow-editor.js";
 
 const types = ["task", "bug", "chore"];
 
@@ -80,10 +81,33 @@ test("a colour's match keeps its hue, lighter and readable for dark mode, darker
   assert.ok(lightness(themeMatch("#c8b89a", false)) < lightness("#c8b89a"));
 });
 
-test("a type's two colours are saved together once either differs from the type's own", () => {
-  const data = (entries) => ({ get: (key) => entries[key] ?? null });
-  // An epic's own colour is the same in both modes.
-  assert.deepEqual(typeLookChanges(data({ "type-color-epic": "#123abc", "type-dark-color-epic": "#958258" }), ["epic"]).type_colors_dark, { epic: "#958258" });
-  assert.deepEqual(typeLookChanges(data({ "type-color-epic": "#958258", "type-dark-color-epic": "#89a1f0" }), ["epic"]).type_colors, { epic: "#958258" });
-  assert.deepEqual(typeLookChanges(data({ "type-color-epic": "#958258", "type-dark-color-epic": "#958258" }), ["epic"]), { type_icons: undefined, type_colors: undefined, type_colors_dark: undefined });
+test("a type's icon and colours are kept only when they differ from its own", () => {
+  const model = { types: ["epic", "chore"] };
+  chooseTypeIcon(model, "epic", "leaf");
+  assert.deepEqual(model.type_icons, { epic: "leaf" });
+  chooseTypeIcon(model, "epic", "epic");
+  assert.equal("type_icons" in model, false);
+  // The first colour picks the other to match; after that each one changes alone.
+  chooseTypeColor(model, "chore", false, "#aed7dc");
+  assert.deepEqual([model.type_colors, model.type_colors_dark], [{ chore: "#aed7dc" }, { chore: themeMatch("#aed7dc", true) }]);
+  chooseTypeColor(model, "chore", false, "#d4bee5");
+  assert.deepEqual([model.type_colors, model.type_colors_dark], [{ chore: "#d4bee5" }, { chore: themeMatch("#aed7dc", true) }]);
+  // An epic's own colour is the same in both modes. Chosen again, it is not a first choice.
+  chooseTypeColor(model, "epic", true, "#958258");
+  assert.equal(model.type_colors.epic, undefined);
+  chooseTypeColor(model, "epic", true, "#89a1f0");
+  chooseTypeColor(model, "epic", false, "#958258");
+  assert.deepEqual([model.type_colors.epic, model.type_colors_dark.epic], ["#958258", "#89a1f0"], "both are kept once one differs");
+  chooseTypeColor(model, "epic", true, "#958258");
+  assert.deepEqual([model.type_colors, model.type_colors_dark], [{ chore: "#d4bee5" }, { chore: themeMatch("#aed7dc", true) }]);
+});
+
+test("a row says in words which moves and which parents a project allows", () => {
+  const model = { statuses: ["a", "b", "c", "d"], status_labels: { a: "New", b: "Open", c: "Wait", d: "Closed" }, types: ["epic", "task"] };
+  assert.equal(movesText(model, "a"), "Each status");
+  model.transitions = { a: ["b", "c", "d"], b: ["c", "a"], c: ["a"], d: [] };
+  assert.deepEqual(model.statuses.map((id) => movesText(model, id)), ["Each status", "2 statuses", "New", "No status"]);
+  assert.equal(underText(model, "task"), "Each type");
+  model.hierarchy = { mode: "enforced", roots: ["epic"], children: { epic: ["task"], task: [] } };
+  assert.deepEqual(model.types.map((type) => underText(model, type)), ["Nothing", "Epic"]);
 });

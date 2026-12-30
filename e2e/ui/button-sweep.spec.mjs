@@ -140,11 +140,11 @@ onDevices(["phone"], () => {
     }
   });
 
-  test("on touch, Add type and Add field leave the keyboard down", async ({ page }) => {
+  test("on touch, Add a type and Add field leave the keyboard down", async ({ page }) => {
     await page.goto(url("list"));
     await openSettingsPage(page, "hierarchy");
-    await page.getByRole("button", { name: "Add type", exact: true }).tap();
-    await expect(page.getByRole("button", { name: "Add type", exact: true })).toBeFocused();
+    await page.getByRole("button", { name: "Add a type", exact: true }).tap();
+    await expect(page.getByRole("button", { name: "Add a type", exact: true })).toBeFocused();
     expect(await typing(page)).toBe(null);
     await showSettingsSection(page, "fields");
     await page.getByRole("button", { name: "Add a field", exact: true }).tap();

@@ -49,7 +49,7 @@ test("Project settings opens on General as a page, and saving General keeps the 
   await expect(page.locator(".project-settings-tools, dialog")).toHaveCount(0);
   await expect(page.locator(".settings-navigation a")).toHaveCount(settingsPages.length);
   await expect(page.locator(".settings-navigation").getByText("Templates", { exact: true })).toHaveCount(0);
-  await expect(page.locator(".workflow-editor"), "No workflow duplicated on General").toHaveCount(0);
+  await expect(page.locator(".structure-editor"), "No workflow duplicated on General").toHaveCount(0);
 
   const initial = (await snapshot()).project;
   await title(page).fill("Renamed project");
@@ -206,7 +206,7 @@ for (const width of [1600, 390]) {
         for (const [id] of settingsPages) {
           await section(page, id);
           await expect(page.locator("dialog"), `${id} is a page`).toHaveCount(0);
-          if (id === "workflow") await expect(page.locator(".workflow-editor")).toBeVisible();
+          if (id === "workflow") await expect(page.locator(".structure-editor")).toBeVisible();
           expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${id}: no horizontal page overflow at ${width}`).toBe(true);
           if (process.env.SETTINGS_A11Y === "1") {
             const result = await new AxeBuilder({ page }).include(".project-settings-layout").analyze();

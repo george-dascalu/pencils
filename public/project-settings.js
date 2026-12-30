@@ -6,7 +6,6 @@ import { projectPeopleHTML, projectPeopleRows, projectPeople } from "./teams.js"
 import { tagsSettingsHTML, tagsSettings, tagRows } from "./project-tags-settings.js";
 import { priorityOptions, priorityLabel } from "./task-priority.js";
 import { taskFieldColor, priorityColors } from "./task-colors.js";
-import { installTypeLooks, typeLookChanges } from "./type-look-settings.js";
 import { projectCalendarFeed } from "./project-calendar-feed.js";
 import { projectRecords } from "./project-records.js";
 import { debugEntries, clearDebugLog } from "./debug-log.js";
@@ -15,53 +14,7 @@ import { settingGroup, settingRow, settingSwitch } from "./setting-rows.js";
 import { pagesFor, sectionFor, sectionValue, groupTitle } from "./settings-sections.js";
 import { settingEntries, findSettings, markWords, showSetting } from "./settings-find.js";
 
-// Task types are edited as chips over a hidden comma-separated field, so the
-// save flow and dirty tracking stay unchanged.
-const escapeType = (value) => String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const closeIcon = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
-// `uses` counts the cards of each type: a type in use stays, as the server keeps it too.
-export function typeChipsHTML(types, uses = {}) {
-  return `<ul class="type-chips" data-type-chips data-uses="${escapeType(JSON.stringify(uses))}" aria-labelledby="type-list-label">${types.map((t) => `<li class="type-chip"><span>${escapeType(t)}</span><button type="button" class="icon-button" data-type-remove="${escapeType(t)}" aria-label="Remove ${escapeType(t)}" ${uses[t] ? `disabled title="${uses[t] === 1 ? "1 card uses" : `${uses[t]} cards use`} this type"` : 'title="Remove"'}>${closeIcon}</button></li>`).join("")}</ul>`;
-}
-export function typeFieldHTML(types, { esc, icon }, hint = "Types in use cannot be removed.", uses = {}) {
-  return `<div class="field type-list-field"><span id="type-list-label">Card types</span><input type="hidden" name="types" value="${esc(types.join(", "))}" required>${typeChipsHTML(types, uses)}<div class="type-add"><input data-type-input data-settings-staging aria-label="New type name" placeholder="New type…" maxlength="30"><button type="button" class="button small" data-type-add>${icon("plus")}Add type</button></div><span class="field-hint">${esc(hint)}</span></div>`;
-}
-function typeList(field) {
-  return field.value.split(",").map((t) => t.trim()).filter(Boolean);
-}
-function updateTypes(field, types) {
-  field.value = types.join(", ");
-  const chips = field.closest(".type-list-field").querySelector("[data-type-chips]");
-  chips.outerHTML = typeChipsHTML(types, JSON.parse(chips.dataset.uses));
-  field.dispatchEvent(new Event("input", { bubbles: true }));
-  field.dispatchEvent(new Event("change", { bubbles: true }));
-}
-function addType(host) {
-  const input = host.querySelector("[data-type-input]"), field = host.querySelector('input[name="types"]'), add = host.querySelector("[data-type-add]");
-  const value = input.value.trim().toLowerCase().replace(/\s+/g, "-");
-  if (!value) return focusOnOpen(input, add);
-  const types = typeList(field);
-  if (!types.includes(value)) updateTypes(field, [...types, value]);
-  input.value = "";
-  focusOnOpen(input, add);
-}
-if (typeof document !== "undefined") document.addEventListener("click", (event) => {
-  const host = event.target.closest(".type-list-field");
-  if (!host) return;
-  if (event.target.closest("[data-type-add]")) addType(host);
-  const remove = event.target.closest("[data-type-remove]");
-  if (remove) {
-    const field = host.querySelector('input[name="types"]');
-    updateTypes(field, typeList(field).filter((t) => t !== remove.dataset.typeRemove));
-    focusOnOpen(host.querySelector("[data-type-input]"), host.querySelector("[data-type-add]"));
-  }
-});
-if (typeof document !== "undefined") document.addEventListener("keydown", (event) => {
-  if (event.key === "Enter" && event.target.matches("[data-type-input]")) {
-    event.preventDefault();
-    addType(event.target.closest(".type-list-field"));
-  }
-});
+const escapeText = (value) => String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 // Settings save as they change (owner request T72). A field's change saves its form, and so do the
 // editors that keep their value in a hidden field (statuses, people, teams). One save runs at a time;
@@ -114,7 +67,7 @@ export function settingsSaveState(state, text, problem = "", repair = "") {
 }
 function saveStateHTML(state) {
   const { problem = "", repair = "" } = state.settingsSaveProblem || {}, text = state.settingsSaveState || "";
-  return `<div class="settings-save${text === "Not saved" ? " failed" : ""}" data-settings-save><span role="status"><span class="settings-save-state" data-settings-save-state>${escapeType(text)}</span>${problem ? ` <span data-settings-save-problem>${escapeType(problem)}</span>` : ""}</span>${repair ? `<button type="button" class="button small" data-settings-repair="${repair}">${repairs[repair]}</button>` : ""}</div>`;
+  return `<div class="settings-save${text === "Not saved" ? " failed" : ""}" data-settings-save><span role="status"><span class="settings-save-state" data-settings-save-state>${escapeText(text)}</span>${problem ? ` <span data-settings-save-problem>${escapeText(problem)}</span>` : ""}</span>${repair ? `<button type="button" class="button small" data-settings-repair="${repair}">${repairs[repair]}</button>` : ""}</div>`;
 }
 // Why a save failed: a conflict can't be tried again as it is.
 export const settingsSaveFailed = (state, error) => settingsSaveState(state, "Not saved", error.message, error.status === 409 ? "load" : "again");
@@ -301,11 +254,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
           + settingGroup("Priority colours", priorityOptions.map((priority) => settingRow(esc(priorityLabel(priority)), colorPicker({ label: `${priorityLabel(priority)} priority colour`, value: taskFieldColor(state, "priority", priority), name: `priority-color-${priority}` }))).join("")),
         "workflow-form",
       );
-    const types =
-      section === "hierarchy"
-        ? typeFieldHTML(state.config.types, { esc, icon }, undefined, Object.fromEntries(state.config.types.map((type) => [type, state.tasks.filter((t) => t.type === type).length])))
-        : "";
-    return form(types, "workflow-form");
+    return form("", "workflow-form");
   }
   // The built-in fields: on the cards of this project, and in its New card form. Start and due date
   // share the form's Dates.
@@ -592,7 +541,6 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
       if (section === "tags") tagsSettings(f, ctx, settingsSaveState);
       if (["workflow", "hierarchy"].includes(section))
         workflowEditor(f, schema, state.tasks, ctx, { section });
-      if (section === "hierarchy") installTypeLooks(f, state.config, { esc, colorPicker });
       // A field that is off on cards has no part in the New card form.
       if (section === "fields")
         f.addEventListener("change", (event) => {
@@ -639,7 +587,6 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
           }
           if (["workflow", "hierarchy"].includes(section))
             changes = { schema: JSON.parse(data.get("workflowSchema")) };
-          if (section === "hierarchy") Object.assign(changes.schema, typeLookChanges(data, changes.schema.types));
           if (section === "tags") changes = { schema: { ...config, tags: tagRows(f) } };
           if (section === "fields") {
             const on = data.getAll("card-field"), off = CARD_FIELDS.map(([key]) => key).filter((key) => !on.includes(key));
@@ -688,6 +635,8 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
             clean();
             settingsSettled(f);
             if (valid()) {
+              // A scroll in the last frame has not been reported yet.
+              pageScroll = document.querySelector(phone.matches ? "#view-content" : ".settings-content").scrollTop;
               state.settingsKeep = true;
               renderApp();
               state.settingsKeep = false;

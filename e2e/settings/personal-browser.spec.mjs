@@ -5,7 +5,7 @@
 // closes and the Settings page fits the screen.
 // Nothing is requested from outside the local server.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
-import { openSettingsPage, selectProjectView, openSidebar, chooseProject, settingsSaved } from "../helpers/menu-controls.mjs";
+import { clickControl, openSettingsPage, selectProjectView, openSidebar, chooseProject, settingsSaved } from "../helpers/menu-controls.mjs";
 import { newCard } from "../helpers/new-card.mjs";
 
 const app = useApp(async (store) => ({
@@ -34,13 +34,12 @@ async function openProject(page, project = app.project) {
   await page.locator(".topbar").waitFor();
 }
 async function setStatuses(page, names, done) {
-  if (!(await page.locator("[data-status-details]").evaluate((el) => el.open))) await page.locator("[data-status-details] > summary").click();
   const existing = await page.locator("[data-workflow-status]").evaluateAll((els) => els.map((el) => el.dataset.workflowStatus));
   for (const name of names) {
     await page.getByLabel("New status name", { exact: true }).fill(name);
     await page.locator("[data-status-add]").click();
   }
-  for (const id of existing) await page.locator(`[data-workflow-status="${id}"] [data-status-remove]`).click();
+  for (const id of existing) await clickControl(page.locator(`[data-workflow-status="${id}"] [data-status-remove]`));
   await page.locator(`[data-workflow-status="${done}"] [data-status-completed]`).check();
   await page.locator(`[data-workflow-status="${names[0]}"] [data-status-initial]`).check();
 }

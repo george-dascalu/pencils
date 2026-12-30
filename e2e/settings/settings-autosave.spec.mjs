@@ -51,7 +51,6 @@ test("a change made while a save is under way is kept and saved after it", async
 
 test("a correction made while an invalid workflow is saving is saved after the rejection @gate", async ({ page }) => {
   await page.goto(url("workflow"));
-  if (!(await page.locator("[data-status-details]").evaluate(el => el.open))) await page.locator("[data-status-details] > summary").click();
   let release, requests = 0;
   const held = new Promise((resolve) => (release = resolve));
   await page.route(url => url.pathname === `/api/projects/${app.project.id}`, async (route) => {
@@ -67,7 +66,6 @@ test("a correction made while an invalid workflow is saving is saved after the r
   await expect(page.locator("#project-form .form-error").first()).toBeHidden();
   expect(requests, "the latest correction is saved once after the failed request").toBe(2);
   await page.reload();
-  if (!(await page.locator("[data-status-details]").evaluate(el => el.open))) await page.locator("[data-status-details] > summary").click();
   await expect(page.locator('[data-workflow-status="review"] [data-status-completed]')).toBeChecked();
 });
 

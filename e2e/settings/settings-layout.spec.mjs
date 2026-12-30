@@ -59,6 +59,21 @@ onDevices(["desktop", "ipad", "phone"], () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 
+  test("a switch that is on looks different in light and in dark @gate", async ({ page }) => {
+    for (const colorScheme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme });
+      await page.goto(`${app.base}/#project/${app.project.id}/settings/bars`);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", colorScheme);
+      const toggle = page.getByRole("switch", { name: "Archived projects" });
+      const colour = () => toggle.evaluate((el) => getComputedStyle(el).backgroundColor);
+      await toggle.uncheck();
+      expect(await colour(), `${colorScheme}: off is empty`).toBe("rgba(0, 0, 0, 0)");
+      await toggle.check();
+      const green = await toggle.evaluate((el) => { el.style.color = "var(--green)"; return getComputedStyle(el).color; });
+      expect(await colour(), `${colorScheme}: on is green`).toBe(green);
+      await toggle.uncheck();
+    }
+  });
   test("the title and the save state stay on the screen, and a dangerous action has a red line above it @gate", async ({ page }) => {
     await page.goto(`${app.base}/#project/${app.project.id}/settings/personal`);
     const title = page.locator("#settings-page-title");

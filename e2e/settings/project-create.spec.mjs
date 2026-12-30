@@ -38,32 +38,30 @@ onDevices(["desktop", "ipad", "phone"], () => test("project setup keeps details,
   await form.getByLabel("Description", { exact: true }).fill("A project with its own rules.");
   await next(form);
   await expect(form).toHaveAttribute("data-step", "2");
-  await expect(form.locator(".hierarchy-editor")).toBeVisible();
+  await expect(form.locator("[data-types-section]")).toBeVisible();
   await expect(form.locator("[data-workflow-section]")).toBeHidden();
   if (device !== "desktop") expect(await page.evaluate(() => document.activeElement.matches("input, textarea"))).toBe(false);
   await form.getByLabel("New type name", { exact: true }).fill("initiative");
-  await form.getByRole("button", { name: "Add type", exact: true }).click();
+  await form.getByRole("button", { name: "Add a type", exact: true }).click();
   await form.getByRole("button", { name: "Remove bug", exact: true }).click();
   await form.locator("[data-hierarchy-mode]").selectOption("enforced");
   await next(form);
   await expect(form).toHaveAttribute("data-step", "3");
-  await expect(form.locator(".hierarchy-editor")).toBeHidden();
+  await expect(form.locator("[data-types-section]")).toBeHidden();
   await expect(form.locator("[data-workflow-section]")).toBeVisible();
   if (device !== "desktop") expect(await page.evaluate(() => document.activeElement.matches("input, textarea"))).toBe(false);
-  await form.locator("[data-status-details] > summary").click();
   await form.getByLabel("New status name", { exact: true }).fill("Blocked");
-  await form.getByRole("button", { name: "Add status", exact: true }).click();
+  await form.getByRole("button", { name: "Add a status", exact: true }).click();
   if (device !== "desktop") expect(await page.evaluate(() => document.activeElement.matches("input, textarea"))).toBe(false);
   await form.locator('[data-workflow-status="backlog"] [data-status-name]').fill("Ideas");
   await form.locator('[data-workflow-status="review"] [data-status-initial]').check();
-  await form.locator('[data-workflow-status="todo"] [data-status-remove]').click();
+  await clickControl(form.locator('[data-workflow-status="todo"] [data-status-remove]'));
   for (const theme of ["light", "dark"]) {
     await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
     expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-    if (device !== "phone") expect(await form.locator("[data-workflow-diagram] .rule-diagram-scroll").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
   await form.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(form.locator("[data-type-chips]")).toContainText("initiative");
+  await expect(form.locator(".type-table")).toContainText("Initiative");
   await expect(form.locator("[data-hierarchy-mode]")).toHaveValue("enforced");
   await form.getByRole("button", { name: "Back", exact: true }).click();
   for (const name of ["Alice", "Bob"]) await expect(form.getByRole("checkbox", { name, exact: true })).toBeChecked();
@@ -95,7 +93,7 @@ test("project setup validates each step, resets people on organisation change an
   const form = await open(page);
   await next(form);
   await expect(form).toHaveAttribute("data-step", "1");
-  await expect(form.locator(".form-error[role=alert]")).toBeVisible();
+  await expect(form.locator(".dialog-body > .form-error[role=alert]")).toBeVisible();
   await form.locator('[name="title"]').fill("Retry project");
   await form.locator('[name="key"]').fill("1invalid");
   await next(form);
@@ -105,16 +103,13 @@ test("project setup validates each step, resets people on organisation change an
   await form.locator('[name="organisation"]').selectOption(app.other.id);
   await expect(form.locator('[name="people"]')).toHaveValue("[]");
   await next(form);
-  while (await form.locator("[data-type-remove]").count()) await form.locator("[data-type-remove]").first().click();
-  await next(form);
-  await expect(form).toHaveAttribute("data-step", "2");
-  await expect(form.locator(".form-error[role=alert]")).toContainText("at least one card type");
-  await form.getByLabel("New type name", { exact: true }).fill("task");
-  await form.getByRole("button", { name: "Add type", exact: true }).click();
+  // The last type stays.
+  while (await form.locator("[data-type-remove]:not(:disabled)").count()) await form.locator("[data-type-remove]").first().click();
+  await expect(form.locator("[data-type-remove]")).toHaveCount(1);
   await next(form);
   await page.route("**/api/projects", route => route.request().method() === "POST" ? route.fulfill({ status: 409, json: { error: "Project key already used." } }) : route.continue());
   await form.getByRole("button", { name: "Create project", exact: true }).click();
-  await expect(form.locator(".form-error[role=alert]")).toContainText("Project key already used");
+  await expect(form.locator(".dialog-body > .form-error[role=alert]")).toContainText("Project key already used");
   await expect(form.getByRole("button", { name: "Create project", exact: true })).toBeEnabled();
   await form.getByRole("button", { name: "Back", exact: true }).click();
   await form.getByRole("button", { name: "Back", exact: true }).click();
@@ -129,7 +124,7 @@ test("a project draft restores every step without creating a project", async ({ 
   await form.locator('[name="title"]').press("Enter");
   await expect(form).toHaveAttribute("data-step", "2");
   await form.getByLabel("New type name", { exact: true }).fill("research");
-  await form.getByRole("button", { name: "Add type", exact: true }).click();
+  await form.getByRole("button", { name: "Add a type", exact: true }).click();
   await next(form);
   await form.locator("[data-workflow-rules]").check();
   // Reload keeps the existing browser draft without submitting a partial project.
@@ -142,7 +137,7 @@ test("a project draft restores every step without creating a project", async ({ 
   await expect(form.locator('[name="title"]')).toHaveValue("Restored project");
   await expect(form.locator('[data-project-person="bob"]')).toBeChecked();
   await next(form);
-  await expect(form.locator("[data-type-chips]")).toContainText("research");
+  await expect(form.locator(".type-table")).toContainText("Research");
   await next(form);
   await expect(form.locator("[data-workflow-rules]")).toBeChecked();
   expect((await app.store.list(app.organisation.id)).projects).toHaveLength(before);
@@ -155,15 +150,15 @@ onDevices(["ipad", "desktop"], () => test("the Workflow step's status rows fit t
   await form.locator('[name="title"]').fill("Fitting project");
   await next(form); await next(form);
   await expect(form).toHaveAttribute("data-step", "3");
-  await form.locator("[data-status-details] > summary").click();
   const body = form.locator(".dialog-body");
   expect(await body.evaluate((el) => el.scrollWidth - el.clientWidth), "no sideways scroll").toBeLessThanOrEqual(1);
   const edge = await body.evaluate((el) => el.getBoundingClientRect().right);
-  for (const remove of await form.locator("[data-status-remove]").all()) expect((await remove.boundingBox()).x + (await remove.boundingBox()).width).toBeLessThanOrEqual(edge);
-  await form.locator('[data-workflow-status="review"] [data-status-remove]').scrollIntoViewIfNeeded();
-  const before = await body.evaluate((el) => el.scrollTop);
-  expect(before, "the status list is scrolled into view").toBeGreaterThan(100);
-  await form.locator('[data-workflow-status="review"] [data-status-remove]').click();
+  for (const more of await form.locator("[data-workflow-status] .board-menu > summary").all()) expect((await more.boundingBox()).x + (await more.boundingBox()).width).toBeLessThanOrEqual(edge);
+  // The table of moves makes the step longer than the dialog.
+  await form.locator("[data-workflow-rules]").check();
+  const before = await body.evaluate((el) => (el.scrollTop = 120, el.scrollTop));
+  expect(before, "the step scrolls").toBeGreaterThan(60);
+  await clickControl(form.locator('[data-workflow-status="review"] [data-status-remove]'));
   await expect(form.locator('[data-workflow-status="review"]')).toHaveCount(0);
   expect(Math.abs((await body.evaluate((el) => el.scrollTop)) - before), "the step stays where it was").toBeLessThan(60);
 }));
@@ -178,7 +173,7 @@ test("the project key is checked as you type and names the project using it", as
   await expect(key).toHaveAttribute("aria-invalid", "true");
   await next(form);
   await expect(form).toHaveAttribute("data-step", "1");
-  await expect(form.locator(".form-error[role=alert]")).toHaveText("REC is used by Recipes.");
+  await expect(form.locator(".dialog-body > .form-error[role=alert]")).toHaveText("REC is used by Recipes.");
   await key.fill("1x");
   await expect(status).toHaveText("Use 2–12 letters or digits, starting with a letter.");
   await key.fill("CKG");

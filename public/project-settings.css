@@ -310,7 +310,7 @@
 /* A row: the name with its help below it, and the control. Each control starts on one line. The
    fields of a form with its own Save (a rule, a data source) are the same rows. */
 .setting-row,
-#settings-panel :is(.dialog-body, details, [data-source-scope]) > .field:not(.type-list-field) {
+#settings-panel :is(.dialog-body, details, [data-source-scope]) > .field {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, var(--settings-controls));
   align-items: center;
@@ -323,7 +323,7 @@
   color: var(--ink);
   font-size: var(--type-body);
 }
-#settings-panel :is(.dialog-body, details, [data-source-scope]) > .field:not(.type-list-field) {
+#settings-panel :is(.dialog-body, details, [data-source-scope]) > .field {
   font-weight: 600;
 }
 .setting-group > .setting-row:last-child {
@@ -415,8 +415,9 @@
   min-width: 0;
   height: var(--control-height);
 }
-/* On or off. The box around the switch takes a finger. */
-.setting-switch {
+/* On or off. The box around the switch takes a finger. The dark theme colours each field
+   (appearance.css), so these rules start at the page. */
+:is(#settings-panel, .project-create-dialog) .setting-switch {
   appearance: none;
   position: relative;
   flex: none;
@@ -448,7 +449,7 @@
   background: var(--muted);
   transition: transform 120ms ease;
 }
-.setting-switch:checked {
+:is(#settings-panel, .project-create-dialog) .setting-switch:checked {
   border-color: var(--green);
   background: var(--green);
 }
@@ -578,12 +579,6 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-#settings-panel .workflow-editor {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
 /* Settings → Card fields: one row for each field, with a box for each place that shows it. */
 .setting-table { width: 100%; border-collapse: collapse; }
 .setting-table :is(th, td) { padding: 0; border-bottom: 1px solid var(--line); text-align: left; }
@@ -607,17 +602,38 @@
 .settings-field-row > :is(small, label) { grid-column: 1 / -1; color: var(--muted); font-size: var(--type-small); }
 .settings-field-row > label > textarea { display: block; width: 100%; margin-top: 4px; padding: 7px 10px; resize: vertical; }
 .setting-add { margin-top: 10px; }
-#settings-panel .hierarchy-editor {
-  border: 0;
-  padding-top: 0;
-}
-#settings-panel .workflow-editor > legend {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
+/* Statuses and Card types (workflow-editor.js), also in the New project dialog: a table of rows, then
+   a table of boxes for the rules. */
+.project-create-dialog { --settings-controls: 280px; --settings-rule: var(--rule, var(--line)); }
+:is(#settings-panel, .project-create-dialog) .structure-editor { min-width: 0; margin: 0; padding: 0; border: 0; }
+.structure-editor div > .setting-group:first-child { margin-top: 0; }
+.structure-table { table-layout: fixed; }
+.structure-table :is(th, td):not(:first-child) { width: 88px; }
+.structure-table :is(th, td).words { width: 24%; padding-inline: 8px; overflow: hidden; color: var(--muted); font-size: var(--type-small); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.structure-table :is(th, td).actions { width: calc(var(--control-height) + 4px); }
+.structure-table .actions > * { margin-left: auto; }
+.structure-table .actions summary { justify-content: center; border-color: transparent; background: none; }
+:is(#settings-panel, .project-create-dialog) .structure-table .color-picker { width: fit-content; margin-inline: auto; }
+.structure-name { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.structure-icon > .icon { display: block; width: 16px; height: 16px; }
+.structure-editor .structure-name > input { flex: 1; min-width: 0; height: var(--control-height); padding: 0 8px; border: 1px solid transparent; border-radius: var(--control-radius, 6px); background: none; font-size: var(--control-font-size); font-weight: 600; }
+.structure-editor .structure-name > input:hover { border-color: var(--line); }
+.structure-editor .structure-name > input:focus { border-color: var(--green); background: var(--surface); }
+.structure-name > .type-icon-choice { flex: none; gap: 2px; width: calc(var(--control-height) + 14px); height: var(--control-height); padding-inline: 8px 6px; border: 1px solid var(--line); border-radius: var(--control-radius, 6px); background: var(--surface); }
+.type-icon-choice .icon { width: 16px; height: 16px; }
+.type-icon-choice > .icon { width: 11px; height: 11px; color: var(--muted); }
+.structure-add { display: flex; gap: 8px; margin-top: 10px; }
+.structure-add > input { flex: 1; min-width: 0; padding-inline: 10px; }
+/* The boxes scroll sideways by themselves, and the names of the rows stay. */
+.rule-matrix-wrap { overflow-x: auto; overscroll-behavior: none; margin-top: 8px; }
+.rule-matrix { border-collapse: separate; border-spacing: 0; }
+.rule-matrix :is(td, th) { min-width: 76px; height: calc(var(--control-height) + 2px); padding: 0; border-bottom: 1px solid var(--line); border-inline-end: 1px solid var(--line); font-size: var(--type-small); font-weight: 600; }
+.rule-matrix thead :is(td, th) { padding: 6px 8px; border-inline-end-color: transparent; color: var(--muted); vertical-align: bottom; }
+.rule-matrix tr > :first-child { position: sticky; left: 0; z-index: 1; max-width: 40vw; padding-inline-end: 12px; background: var(--paper); text-align: left; overflow-wrap: break-word; }
+.project-create-dialog .rule-matrix tr > :first-child { background: var(--surface); }
+:is(#settings-panel, .project-create-dialog) .rule-matrix td > label { display: grid; place-items: center; height: 100%; min-height: calc(var(--control-height) + 2px); cursor: pointer; }
+.rule-matrix .none { background: var(--surface-soft); }
+.structure-editor .rule-diagram { margin: 10px 0 0; border-radius: var(--control-radius, 6px); }
 @media (max-width: 1050px) {
   .main > #view-content.project-settings-layout.project-settings-page {
     --settings-pad: 20px;
@@ -703,7 +719,7 @@
     text-align-last: right;
   }
   .setting-row.wide,
-  #settings-panel :is(.dialog-body, details, [data-source-scope]) > .field:not(.type-list-field) {
+  #settings-panel :is(.dialog-body, details, [data-source-scope]) > .field {
     grid-template-columns: minmax(0, 1fr);
   }
   #settings-panel .dialog-foot button {
@@ -711,12 +727,18 @@
     white-space: normal;
   }
 }
+@media (max-width: 780px) {
+  .structure-table :is(th, td).words { display: none; }
+  .workflow-statuses :is(th, td):not(:first-child) { width: 68px; }
+  .type-table :is(th, td):not(:first-child) { width: 54px; }
+  .structure-table :is(th, td).actions { width: calc(var(--control-height) + 4px); }
+}
 @media (pointer: coarse) {
   .settings-find > kbd { display: none; }
-  .setting-switch { width: 46px; height: 28px; border-radius: 14px; }
+  :is(#settings-panel, .project-create-dialog) .setting-switch { width: 46px; height: 28px; border-radius: 14px; }
   .setting-switch::after { width: 20px; height: 20px; }
   .setting-switch:checked::after { transform: translateX(18px); }
-  .setting-table input { width: 20px; height: 20px; }
+  :is(.setting-table, .rule-matrix) :is([type="checkbox"], [type="radio"]) { width: 20px; height: 20px; }
 }
 
 /* Personal shortcuts share the settings row rhythm and touch sizing. */

@@ -266,38 +266,6 @@ body:is(.task-reordering, .task-group-reordering), body:is(.task-reordering, .ta
 .task-close-notice p { margin: 0 0 10px; }
 .task-close-notice button + button { margin-inline-start: 8px; }
 
-.hierarchy-editor {
-  margin-top: 24px;
-  border-top: 1px solid var(--line);
-  padding-top: 18px;
-}
-.hierarchy-table-wrap {
-  overflow-x: auto;
-  overscroll-behavior-x: none;
-}
-.hierarchy-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-.hierarchy-table caption {
-  text-align: left;
-  padding: 8px 0;
-}
-.hierarchy-table th,
-.hierarchy-table td {
-  padding: 10px;
-  border: 1px solid var(--line);
-  text-align: center;
-}
-.hierarchy-table th:first-child {
-  text-align: left;
-}
-.hierarchy-table svg {
-  width: 16px;
-  height: 16px;
-  vertical-align: middle;
-}
 .subtask-capture select {
   max-width: 140px;
 }
@@ -1052,13 +1020,6 @@ button.task-relationship-link:not(:disabled):active, .task-relationship-option:n
 .rule-diagram-connections .icon {
   width: 14px;
   height: 14px;
-}
-.hierarchy-matrix {
-  margin: 14px 0;
-}
-.hierarchy-matrix > summary {
-  cursor: pointer;
-  padding: 8px 0;
 }
 
 .board-task-availability {

@@ -10,6 +10,11 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - Search (Ctrl/⌘ K) shows the settings too.
 
 ### Changed
+- **F0.24-19** **Statuses** and **Card types** are tables: one row for each status or type.
+  - The row of a status has its name, a box for completed, the default, and in words where a card can move to. Its **⋯** menu has **Move up**, **Move down** and **Remove**. When cards use the status, the menu says how many.
+  - The row of a type has its icon, its two colours and what it can be under. Before, the types were in one list and their colours in another.
+  - **Restrict status changes** shows one table of boxes for all moves, and **Rule** shows one for the parents. The diagram is there on request.
+  - The New project dialog has the same tables, so a new project can have its own icons and colours from the start.
 - **F0.24-18** On a phone, Settings opens on the list of its sections. Each line shows what is set now, for example the theme or the number of statuses. A section then has the whole screen, and the back button goes to the list. Before, the sections were in a menu above the page.
 - **F0.24-16** Settings has four groups: **You**, the open project, its organisation and the **Workspace**. The name of the project or the organisation is in the heading of its group, and beside the title of each section.
   - **Appearance & workspace** is now four sections: **Appearance**, **Boards & pen**, **Bars & lists** and **Account & phone**. The backups and the accounts are in **Backups & accounts**, because they change all projects.

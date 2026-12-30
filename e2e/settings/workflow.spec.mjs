@@ -3,7 +3,7 @@
 // control then offers only the allowed statuses: the card editor, new cards, Kanban drops, Table
 // and Board, and the Board shows the saved status after a reload.
 import { test, expect, useApp } from "../fixtures.mjs";
-import { selectProjectView, selectSettingsPage, openSettingsPage, chooseProject, settingsSaved } from "../helpers/menu-controls.mjs";
+import { selectProjectView, selectSettingsPage, openSettingsPage, chooseProject, settingsSaved, clickControl } from "../helpers/menu-controls.mjs";
 import { newCard } from "../helpers/new-card.mjs";
 
 const app = useApp(async (store) => {
@@ -31,13 +31,12 @@ test("the workflow editor renames, restricts and protects statuses, and saves as
   await selectSettingsPage(page, "workflow");
   await row(page, "todo").locator("[data-status-name]").fill("Ready queue");
   await page.locator("[data-workflow-rules]").check();
-  await row(page, "todo").locator("summary").click();
-  await row(page, "todo").locator("[data-status-target=done]").uncheck();
+  await page.locator('[data-status-from="todo"][data-status-target="done"]').uncheck();
   await row(page, "doing").locator("[data-status-initial]").check();
   await expect(row(page, "todo").locator("[data-status-remove]")).toBeDisabled();
   await page.getByLabel("New status name", { exact: true }).fill("On hold");
   await page.locator("[data-status-add]").click();
-  await row(page, "on-hold").locator("[data-status-remove]").click();
+  await clickControl(row(page, "on-hold").locator("[data-status-remove]"));
   await expect(row(page, "on-hold")).toHaveCount(0);
   await settingsSaved(page);
   await page.getByRole("button", { name: "Back to project", exact: true }).click();

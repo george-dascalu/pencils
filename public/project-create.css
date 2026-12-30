@@ -29,13 +29,10 @@
 .project-steps li { flex: 1; min-width: 0; }
 .project-steps .button { width: 100%; gap: 8px; white-space: nowrap; }
 .project-steps [aria-current="step"] { background: var(--surface-soft); border-color: var(--green); font-weight: 600; }
-.project-create-dialog .workflow-editor { margin: 0; padding: 0; border: 0; }
-.project-create-dialog .workflow-editor > legend { display: none; }
-.project-create-dialog .hierarchy-editor { border: 0; padding: 0; }
-.project-create-dialog :is(.team-members, .workflow-mode, .rule-diagram-toolbar, .workflow-status-main) > label { min-height: var(--control-height); }
-.project-create-dialog [data-step="1"] .workflow-editor,
+.project-create-dialog :is(.team-members, .rule-diagram-toolbar) > label { min-height: var(--control-height); }
+.project-create-dialog [data-step="1"] .structure-editor,
 .project-create-dialog [data-step="2"] [data-workflow-section],
-.project-create-dialog [data-step="3"] .hierarchy-editor { display: none; }
+.project-create-dialog [data-step="3"] [data-types-section] { display: none; }
 @media (max-width: 600px) {
   .project-create-dialog .field-row { grid-template-columns: 1fr; gap: 0; }
   .project-create-dialog .project-steps ol { gap: 4px; }
