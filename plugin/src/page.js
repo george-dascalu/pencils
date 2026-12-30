@@ -4,6 +4,7 @@ import APPEARANCE from "../dist/page/appearance.txt";
 import STYLES from "../dist/page/styles.txt";
 import BODY from "../dist/page/body.txt";
 import { frameHost } from "./frame-host.js";
+import { READ_ONLY_STYLE, readOnly } from "./read-only.js";
 
 // The HTML parser must not see a tag inside a script. The escape is valid in strings and in regular expressions.
 const inert = (script) => script.replace(/<(?=!--|\/?script)/gi, "\\x3c");
@@ -40,8 +41,8 @@ export function pageDocument({ hash = "", off = [], phone = false, tab = null } 
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${policy(nonce)}">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script nonce="${nonce}">${inert(`(${frameHost})(${JSON.stringify({ hash, off, phone, tab })});`)}</script>
+<script nonce="${nonce}">${inert(`(${frameHost})(${JSON.stringify({ hash, off, phone, tab })});${tab ? `(${readOnly})();` : ""}`)}</script>
 <script nonce="${nonce}">${inert(APPEARANCE)}</script>
-<style>${STYLES}${tab ? TAB_STYLE : ""}</style></head><body>${BODY}
+<style>${STYLES}${tab ? TAB_STYLE + READ_ONLY_STYLE : ""}</style></head><body>${BODY}
 <script nonce="${nonce}">${inert(APP)}</script></body></html>`;
 }

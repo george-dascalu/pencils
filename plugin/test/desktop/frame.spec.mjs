@@ -50,7 +50,8 @@ test("the settings of a view stay: a new tab, a moved tab and a restart", async 
 test("only short strings of the page are saved, not the appearance, and no unsent work", async () => {
   await openList();
   await rows().first().locator('select[data-row-field="status"]').evaluate((one) => { one.value = "done"; one.dispatchEvent(new Event("change", { bubbles: true })); });
-  await expect(inTab().getByText("This copy is read-only.").filter({ visible: true }).first()).toBeVisible();
+  await expect(page.locator(".notice", { hasText: "This copy is read-only." })).toBeVisible(); // the page loads again
+  await rows().first().waitFor({ timeout: 8000 });
   await storage(() => {
     localStorage.setItem("pencils:draft:x", "a draft");
     localStorage.setItem("pencils:inline:x", "a text on a board");
@@ -85,7 +86,7 @@ test("a tab has no sign-in, no presence, no offline copy and no message about a 
   await page.evaluate(() => {
     const view = window.app.workspace.activeLeaf.view, receive = view.receive.bind(view);
     window.asked = [];
-    view.receive = (message) => { if (message.url) window.asked.push(message.url); return receive(message); };
+    view.receive = (message, port) => { if (message.url) window.asked.push(message.url); return receive(message, port); };
   });
   await storage(() => dispatchEvent(new Event("focus"))); // the page asks for the version again
   await expect.poll(() => page.evaluate(() => window.asked)).toContain("/api/health");

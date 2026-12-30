@@ -78,7 +78,7 @@ export function frameHost({ hash, off, phone, tab }) {
       const id = ++count;
       waiting.set(id, ({ status, type, body }) => resolve(new Response([204, 304].includes(status) ? null : body, { status, headers: { "Content-Type": type } })));
       options.signal?.addEventListener("abort", () => { waiting.delete(id); reject(options.signal.reason); });
-      send({ id, method: options.method || "GET", url, body: options.body });
+      send({ id, method: options.method || "GET", url, body: options.body, person: navigator.userActivation.hasBeenActive }); // person: not a change that the page makes by itself
     });
   };
   // (b) A tab gets its live events from the host. Recorded answers have none.
@@ -120,7 +120,7 @@ export function frameHost({ hash, off, phone, tab }) {
   dress(tab.look);
   // A closed frame may not write the clipboard, so the host does it.
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text) => send({ copy: String(text) }) } });
-  function fromHost({ look, saved, insets, changed, press, tools, scroll }) {
+  function fromHost({ look, saved, insets, changed, tools, scroll }) {
     if (look) dress(look);
     if (saved) Object.assign(localStorage, saved);
     if (insets) for (const side of ["top", "bottom"]) root.style.setProperty(`--inset-${side}`, insets[side]);
@@ -128,7 +128,6 @@ export function frameHost({ hash, off, phone, tab }) {
       latest = { data: JSON.stringify({ version: changed }) };
       for (const stream of streams) stream.onmessage?.(latest);
     }
-    if (press) document.querySelector(press)?.click();
     if (tools && root.toggleAttribute("data-tools") && matchMedia("(pointer: fine)").matches) document.querySelector("#search")?.focus();
     if (scroll) { // the rows come later than this message
       const until = performance.now() + 5000, go = () => {
@@ -146,9 +145,9 @@ export function frameHost({ hash, off, phone, tab }) {
   }, true);
   addEventListener("focus", () => send({ focus: true }));
   addEventListener("scroll", ({ target }) => { if (target.id === "view-content" && !root.hasAttribute("data-tools")) send({ scroll: target.scrollTop }); }, true);
-  // The keys with Ctrl or ⌘ belong to Obsidian, but not the keys that edit a text. In a text and on a board Pencils has
-  // keys of its own, so Obsidian gets only those that Pencils leaves.
-  const text = ({ target }) => target.closest?.("input, textarea, select, [contenteditable]"), ours = (event) => document.querySelector("#canvas") || text(event);
+  // The keys with Ctrl or ⌘ belong to Obsidian, but not the keys that edit a text. In a text Pencils has keys of its own,
+  // so Obsidian gets only those that Pencils leaves. A board has its search (phase 2: all its keys).
+  const text = ({ target }) => target.closest?.("input, textarea, select, [contenteditable]"), ours = (event) => text(event) || (/^f$/i.test(event.key) && document.querySelector("#canvas"));
   const pass = (event) => {
     const { key, code, ctrlKey, metaKey, shiftKey, altKey } = event;
     if (event.defaultPrevented || !(ctrlKey || metaKey) || ["Control", "Meta"].includes(key) || /^[acvxyz]$/i.test(key)) return;

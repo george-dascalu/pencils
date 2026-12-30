@@ -94,22 +94,6 @@ test("a card opens as its note, beside the list, and the list follows the note",
   noFaults();
 });
 
-test("a tab refuses an edit and a new card, says so, and changes no file", async () => {
-  const title = "Sketch the project dashboard", file = await note(title), before = await fs.readFile(file, "utf8"), said = inTab().getByText("This copy is read-only.").filter({ visible: true }).first();
-  await openPlace("List");
-  await rows().first().waitFor({ timeout: 8000 });
-  await rows().filter({ hasText: title }).locator('select[data-row-field="status"]').evaluate((one) => { one.value = "done"; one.dispatchEvent(new Event("change", { bubbles: true })); });
-  await expect(said).toBeVisible();
-  await page.locator(`${active} .view-action[aria-label="New card"]`).click();
-  await inTab().locator('#task-form.task-create-form [name="title"]').fill("A card from the tab", { timeout: 5000 });
-  await inTab().locator('#task-form [type="submit"]:visible').first().click();
-  await expect(said).toBeVisible();
-  await expect(note("A card from the tab")).rejects.toThrow("No note");
-  expect(await fs.readFile(file, "utf8")).toBe(before);
-  await expect(rows()).toHaveCount(8);
-  noFaults();
-});
-
 test("the hotkeys of Obsidian work while a tab has the focus, and text keeps its own keys", async () => {
   await openPlace("List");
   await rows().first().waitFor({ timeout: 8000 });
@@ -121,31 +105,23 @@ test("the hotkeys of Obsidian work while a tab has the focus, and text keeps its
   await page.keyboard.press("Control+p");
   await expect(page.locator(".prompt")).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.locator(`${active} .view-action[aria-label="New card"]`).click();
-  const field = inTab().locator('#task-form.task-create-form [name="title"]');
-  await field.fill("one two");
-  await field.press("Control+a");
-  await page.keyboard.type("three");
-  await expect(field).toHaveValue("three");
-  await field.press("Control+Enter");
-  await expect(inTab().getByText("This copy is read-only.").filter({ visible: true }).first(), "a key that Pencils uses in a text stays with Pencils").toBeVisible();
-  await field.press("Escape");
   await page.locator(`${active} .view-action[aria-label="Search and filter"]`).click();
   const search = inTab().locator("#search");
-  await search.fill("three four");
+  await search.fill("one two");
+  await search.press("Control+a");
+  await page.keyboard.type("three four");
   await search.press("Control+Backspace");
-  await expect(search, "a key that edits a text").toHaveValue("three ");
+  await expect(search, "the keys that edit a text").toHaveValue("three ");
   expect(await search.evaluate((one) => one.dispatchEvent(new KeyboardEvent("keydown", { key: "€", code: "KeyE", ctrlKey: true, altKey: true, modifierAltGraph: true, bubbles: true, cancelable: true }))), "AltGr writes a character").toBe(true);
   await openPlace("Project canvas");
   const nodes = inTab().locator(".canvas [data-node]");
   await expect(nodes).toHaveCount(4);
   const card = inTab().locator('[data-node="n-task"]');
+  await inTab().locator('[data-tool="cursor"]').click();
   await card.click({ position: { x: 4, y: 4 } });
   await expect(card).toHaveClass(/selected/);
-  await page.keyboard.press("Control+d");
-  await expect(nodes, "and the same on a board: the page shows the copy, and no file has it (task C3 removes it)").toHaveCount(5);
   await page.keyboard.press("Control+p");
-  await expect(page.locator(".prompt"), "the other keys on a board go to Obsidian").toBeVisible();
+  await expect(page.locator(".prompt"), "a board, too").toBeVisible();
   const chosen = page.locator(".prompt .suggestion-item.is-selected"), first = await chosen.innerText();
   await page.evaluate(() => window.app.workspace.activeLeaf.view.receive({ key: { key: "ArrowDown", code: "ArrowDown" } }));
   await expect(chosen, "a frame has no keys while Obsidian has the focus").toHaveText(first.replaceAll("\n", ""));
@@ -179,12 +155,6 @@ test("on a phone the bars of Obsidian go when the list scrolls, and a card opens
   await expect.poll(async () => (await box(inTab().locator("#view-toolbar")))[0], { message: "the search is below the header" }).toBeGreaterThanOrEqual(header[1] - 8);
   await shot(page, "phone-tools");
   await filter.click();
-  await page.locator(`${active} .view-action[aria-label="New card"]`).click();
-  const title = inTab().locator('#task-form.task-create-form [name="title"]');
-  await expect.poll(async () => (await box(title))[0], { message: "the form of a new card is below the header" }).toBeGreaterThanOrEqual(header[1] - 8);
-  await shot(page, "phone-new-card");
-  await title.press("Escape");
-  await expect(title).toHaveCount(0);
   await scroll(9999);
   const last = async () => (await box(rows().last()))[1];
   await expect.poll(last, { message: "the last row is above the bar" }).toBeLessThanOrEqual((await box(page.locator(".mobile-navbar")))[0]);

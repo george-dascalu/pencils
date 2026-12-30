@@ -56,7 +56,6 @@ export class TabView extends ItemView {
     if (state?.scroll) this.send({ scroll: state.scroll });
   }
   async onOpen() {
-    this.addAction("plus", "New card", () => this.send({ press: '[data-action="task-new"]' }));
     this.tools = this.addAction("list-filter", "Search and filter", () => this.send({ tools: true }));
     this.registerEvent(this.app.workspace.on("css-change", () => this.send({ look: look() })));
   }
@@ -111,7 +110,7 @@ export class TabView extends ItemView {
     this.app.saveLocalStorage(STORED, saved);
   }
   send(message) { if (this.port) this.port.postMessage(message); else this.early?.push(message); }
-  async receive({ id, card, scroll, key, focus, copy, keep, ...request }, port) {
+  async receive({ id, card, scroll, key, focus, copy, keep, person, ...request }, port) {
     const { workspace, keymap, mobileNavbar } = this.app; // the last two are not in the published API
     if (card) return this.pencils.openCard(this.place.project, card, this.leaf);
     if (focus) return workspace.setActiveLeaf(this.leaf);
@@ -123,9 +122,16 @@ export class TabView extends ItemView {
     }
     if (scroll !== undefined) {
       this.scroller.scrollTop = scroll;
-      return mobileNavbar?.onScroll(this.scroller); // follows the setting "auto full screen"
+      return mobileNavbar?.onScroll(this.scroller, scroll); // follows the setting "auto full screen"; Obsidian 1.12 needs the second value
     }
-    port.postMessage({ id, ...(await this.pencils.store().then((store) => dispatch(store, request), ({ message }) => ({ status: 503, type: "application/json", body: JSON.stringify({ error: message }) }))) });
+    const answer = await this.pencils.store().then((store) => dispatch(store, request), ({ message }) => ({ status: 503, type: "application/json", body: JSON.stringify({ error: message }) }));
+    port.postMessage({ id, ...answer });
+    // The page shows a change before the answer. A new page shows the file again.
+    if (answer.status !== 403 || !person || port !== this.port) return;
+    new Notice(JSON.parse(answer.body).error);
+    const at = this.scroller.scrollTop;
+    this.draw();
+    if (at) this.send({ scroll: at });
   }
   // On a phone the tab has the full screen, and Obsidian's bars are above it. They do not change the insets when they go,
   // so that nothing moves during a scroll.
