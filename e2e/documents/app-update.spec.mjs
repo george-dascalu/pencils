@@ -46,6 +46,12 @@ async function hideAndCheck(page, server) {
   await expect.poll(() => server.answers).toBeGreaterThan(answers);
   await page.evaluate(() => new Promise((done) => setTimeout(done, 100))).catch(() => {});
 }
+// The page skips a check while another one is on its way (the one that hiding the tab starts), so one
+// event can get lost on a busy machine: ask until the page has reloaded.
+async function askAgain(page, server) {
+  await page.evaluate(() => window.dispatchEvent(new Event("online"))).catch(() => {}); // the reload can end this call
+  return server.loads;
+}
 // The new version is seen while the tab is visible: the line shows and nothing reloads.
 async function release(page, server) {
   server.version = NEXT;
@@ -72,8 +78,7 @@ test("a tab already hidden when the version is first seen reloads", async ({ pag
   const server = await open(page);
   await setHidden(page, true);
   server.version = NEXT;
-  await page.evaluate(() => window.dispatchEvent(new Event("online")));
-  await expect.poll(() => server.loads).toBe(2);
+  await expect.poll(() => askAgain(page, server)).toBe(2);
 });
 
 // The first draw of a project sends the visit record, and the browser keeps that write alive through
@@ -89,8 +94,7 @@ test("a visit record on its way does not hold back the reload of a hidden tab", 
   const server = await open(page);
   await setHidden(page, true);
   server.version = NEXT;
-  await page.evaluate(() => window.dispatchEvent(new Event("online")));
-  await expect.poll(() => server.loads).toBe(2);
+  await expect.poll(() => askAgain(page, server)).toBe(2);
   answer();
 });
 

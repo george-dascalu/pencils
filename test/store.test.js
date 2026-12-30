@@ -427,6 +427,20 @@ test("the changes feed sends everything again when asked from a version it can't
   assert.equal((await store.delta(project.id, store.version)).full, false);
 });
 
+// F0.24-10: the count of changes began at 0 at each start, so a page from before a restart could ask
+// from a number that the new count had passed, and got a part of the changes.
+test("after a restart the changes feed sends everything again to a page from before it", async (t) => {
+  const { root, store, project } = await workspace(t);
+  const other = await store.createProject({ title: "Other" }), since = store.version;
+  await store.close();
+  const reopened = new Store(root);
+  t.after(() => reopened.close());
+  assert.equal((await reopened.delta(project.id, since)).full, true, "before the first change");
+  await reopened.createTask(project.id, { title: "Made after the restart" });
+  for (let i = 0; i < 30; i++) await reopened.createTask(other.id, { title: `Card ${i}` });
+  assert.equal((await reopened.delta(project.id, since)).full, true, "after more changes than the last run had");
+});
+
 test('timed cards keep their hours in Markdown, updates, history and a reopened vault', async t => {
   const {root,store,project}=await workspace(t);
   const hours={start:'2026-11-02',due:'2026-11-02',start_time:'09:15',due_time:'10:45'};

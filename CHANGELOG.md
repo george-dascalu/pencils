@@ -2,6 +2,16 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Fixed
+- **F0.24-11** The server starts again when another app added a card while the server was away. At its start, the server gives such a card a number. If that was the first change of the day, the server waited for its own backup without end, and it did not come up. This was possible since version 0.14.
+- **F0.24-10** A project or organisation renamed in another window always shows. Before, when you put the caret in a field at the moment of the 30-second check, the old name stayed until the next change. Also, after a restart of the server, an open page never misses a change that came before its next question.
+
+### Changed
+- **F0.24-10** An open page asks less of the server while nothing changes. Each 30 seconds it asks what changed, and it loads the whole project only after a change, and one time in 5 minutes. Before, it loaded the whole project each time.
+- **F0.24-12** For the people and agents who change Pencils: two tests of the reload for a new release no longer fail on a busy machine. They sent one event, and the page skips it while another version check is on its way. Nothing changes in the app.
+
 ## 0.24.9 — 2026-12-30
 
 ### Fixed

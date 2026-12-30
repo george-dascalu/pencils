@@ -32,6 +32,29 @@ test("days without a backup do not use up the 7 days, and a person's backups alw
   assert.deepEqual(backupsToPrune([...Array.from({ length: 40 }, (_, n) => made(n)), { ...made(50), id: "../x" }]).includes("../x"), false);
 });
 
+// F0.24-11: the start numbers the cards that another app made while the server was away. That write
+// can be the day's first, whose backup waited for the start that waited for it: the server never came up.
+test("the server starts when the start itself makes the day's backup", async (t) => {
+  const root = await fs.mkdtemp("/tmp/pencils-backup-start-"), store = new Store(root);
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  await store.init();
+  const project = await store.createProject({ title: "Edited in another app" }), card = await store.createTask(project.id, { title: "First" });
+  store.close();
+  const file = path.join(root, card.file), text = await fs.readFile(file, "utf8");
+  await fs.writeFile(path.join(path.dirname(file), "t-outside.md"), text.replaceAll(card.id, "t-outside").replace(/^(number|key): .*\n/gm, ""));
+  await fs.rm(path.join(root, ".backups"), { recursive: true, force: true });
+  const reopened = new Store(root);
+  t.after(() => reopened.close());
+  let timer;
+  const late = new Promise((resolve) => { timer = setTimeout(resolve, 5000, "never"); });
+  assert.equal(await Promise.race([reopened.init().then(() => "started"), late]), "started");
+  clearTimeout(timer);
+  const backups = await reopened.backups();
+  assert.deepEqual(backups.map((b) => b.reason), [AUTO]);
+  await reopened.verifyBackup(backups[0].id);
+  assert.equal((await reopened.snapshot(project.id)).tasks.find((t) => t.id === "t-outside").number, card.number + 1);
+});
+
 test("a new automatic backup removes the files of the old ones, and nothing else", async (t) => {
   const root = await fs.mkdtemp("/tmp/pencils-backup-limit-"), store = new Store(root), folder = path.join(root, ".backups");
   await store.init();

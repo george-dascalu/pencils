@@ -286,8 +286,9 @@ export function installRecovery(Store) {
         { ...current, doc: doc ?? old.doc, plain: old.plain },
       );
     },
+    // Does not wait for `init()`: the start itself makes the day's backup when it numbers cards, and
+    // would wait for its own end (F0.24-11).
     async createBackup(reason = "manual") {
-      await this.init();
       const folder = path.join(this.root, ".backups");
       await this.safe(folder);
       await fs.mkdir(folder, { recursive: true });
