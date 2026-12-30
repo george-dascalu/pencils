@@ -67,6 +67,7 @@ export const TIERS = [
     "test/task-create.test.js", // a new card's parent chain and repeated create requests
     "test/installation-recovery.test.js", // stopped installation recovers accounts and data (data safety)
     "test/journal.test.js", // related writes roll back together, crash recovery
+    "test/stopped-save.test.js", // a save that stops at any write leaves whole notes
     "test/read-only-store.test.js", // a read-only copy changes no file
     "test/markdown-links.test.js", // [[links]] to cards and documents
     "test/kanban-model.test.js", // Kanban lanes and drop changes only destination

@@ -28,7 +28,7 @@ export async function writeDocumentTable(store, project, id, input) {
   try {
     const handle = await fs.open(temporary, 'wx');
     try { await handle.writeFile(text); await handle.sync(); } finally { await handle.close(); }
-    await store.journal.stage(file, text);
+    await store.journal.stage(file, text, temporary);
     // Match Store.write: the vault watcher must recognise our immutable data
     // write rather than reporting it as an external, unclassified file change.
     store.recentWrites.set(file, { hash: hash(text) });
@@ -36,7 +36,7 @@ export async function writeDocumentTable(store, project, id, input) {
     await fs.link(temporary, file);
     const directory = await fs.open(path.dirname(file), 'r');
     try { await directory.sync(); } finally { await directory.close(); }
-  } finally { await fs.rm(temporary, { force: true }); }
+  } finally { await store.journal.drop(temporary); }
   return { table, relative };
 }
 export function tableDocumentBody(table, relative, notes = '') {
