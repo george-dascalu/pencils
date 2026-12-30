@@ -473,11 +473,12 @@ function assertWritable(url, { method = "GET", queued = false } = {}) {
   if (offlineCopy.active && method !== "GET" && !queued && !/^\/session$|\/(presence|query)$/.test(url))
     throw new Error("This page is an offline copy. Reconnect to save changes.");
 }
-// Writes on their way (presence beats aside): a reload would cancel them.
+// Writes on their way: a reload would cancel them. Presence beats do not count, and neither does a
+// write that the browser keeps alive through a reload (the visit record).
 let writing = 0;
 async function api(url, options = {}) {
   assertWritable(url, options);
-  if ((options.method || "GET") === "GET" || url.endsWith("/presence")) return request(url, options);
+  if ((options.method || "GET") === "GET" || url.endsWith("/presence") || options.keepalive) return request(url, options);
   writing++;
   try {
     return await request(url, options);

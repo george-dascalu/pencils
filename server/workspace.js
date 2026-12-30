@@ -35,7 +35,8 @@ export function installWorkspace(Store) {
       const tasks = [],
         summaries = [];
       for (const project of projects.filter(allowed)) {
-        const snapshot = await this.snapshot(project.id),
+        // Home shows no board content: a summary of each board is enough, and a full board can be large.
+        const snapshot = await this.snapshot(project.id, { summaries: true }),
           config = schema(project.schema),
           map = new Map(snapshot.tasks.map((t) => [t.id, t]));
         const active = snapshot.tasks.filter((t) => !t.archived);

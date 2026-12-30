@@ -76,6 +76,24 @@ test("a tab already hidden when the version is first seen reloads", async ({ pag
   await expect.poll(() => server.loads).toBe(2);
 });
 
+// The first draw of a project sends the visit record, and the browser keeps that write alive through
+// a reload. It counted as unsent work, so the test above failed at random (8 of 300 runs): the tab
+// showed the line and reloaded one check later.
+test("a visit record on its way does not hold back the reload of a hidden tab", async ({ page }) => {
+  let answer;
+  const held = new Promise((resolve) => (answer = resolve));
+  await page.route("**/api/visits", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue().catch(() => {});
+  });
+  const server = await open(page);
+  await setHidden(page, true);
+  server.version = NEXT;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(() => server.loads).toBe(2);
+  answer();
+});
+
 test("a hidden tab with an open table and nothing unsent reloads too", async ({ page }) => {
   const table = await app.store.createDocument(app.project.id, { title: "Costs", document_type: "table" });
   const data = blankTable(table.id, "Costs");

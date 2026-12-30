@@ -210,6 +210,50 @@ test('an item opens in a window of its own that keeps the workspace guards', asy
   expect((await windows()).length).toBe(2);
 });
 
+const live = () => app.store.events.listenerCount('change');
+// Improvement report, item 18: each window holds one live-event connection, and Chromium gives one
+// server 6 connections over HTTP/1.1. A window past that number must still load, and every window
+// must still get answers (a save is a request too).
+test('seven item windows all load and hold live events, and requests still get answers', async () => {
+  await launch(); const page = await workspace();
+  // The workspace alone: a connection of the test before this one has gone by then.
+  await expect.poll(live).toBe(1);
+  const addresses = [];
+  for (let n = 1; n <= 7; n++) {
+    const card = await app.store.createTask(app.project.id, { title: `Window ${n}` });
+    const address = `${app.base}/?window=card&card=${card.id}#project/${app.project.id}/overview`;
+    addresses.push(address);
+    await page.evaluate(address => window.open(address, '_blank', 'noopener'), address);
+    await expect.poll(() => native.windows().some(win => win.url() === address)).toBe(true);
+    await expect(native.windows().find(win => win.url() === address).locator('#task-form [name=title]'), `item window ${n}`).toHaveValue(`Window ${n}`);
+  }
+  await expect.poll(live, 'each item window holds its own connection').toBe(8);
+  const answers = win => win.evaluate(() => fetch('/api/health', { signal: AbortSignal.timeout(5000) }).then(response => response.ok, () => false));
+  expect(await answers(page), 'the workspace').toBe(true);
+  expect(await answers(native.windows().find(win => win.url() === addresses.at(-1))), 'the last item window').toBe(true);
+});
+
+// The switch that lifts the limit names the server of the start. A server chosen later keeps the
+// limit until the next start, so it gets 3 item windows: more would leave no connection for a save.
+test('a server chosen after the start gets three item windows, and requests still get answers', async () => {
+  await launch('http://localhost:1');
+  const connect = await native.firstWindow();
+  await connect.getByLabel('Server address').fill(app.base);
+  await connect.getByRole('button', { name: 'Connect', exact: true }).click();
+  const page = await workspace();
+  await expect.poll(live).toBe(1);
+  const count = () => native.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter(win => win.webContents.getURL().includes('window=card')).length);
+  for (let n = 1; n <= 4; n++) {
+    const card = await app.store.createTask(app.project.id, { title: `Later ${n}` });
+    // Without noopener the page learns at once if the app refused the window.
+    const opened = await page.evaluate(address => !!window.open(address, '_blank'), `${app.base}/?window=card&card=${card.id}#project/${app.project.id}/overview`);
+    expect(opened, `item window ${n}`).toBe(n <= 3);
+  }
+  await expect.poll(count).toBe(3);
+  await expect.poll(live, 'the workspace and three item windows hold a connection each').toBe(4);
+  expect(await page.evaluate(() => fetch('/api/health', { signal: AbortSignal.timeout(5000) }).then(response => response.ok, () => false))).toBe(true);
+});
+
 test('workspace exports download through Electron without navigating away', async () => {
   await launch(); const page = await workspace(), before = page.url(), destination = path.join(profile, 'export.md');
   await native.evaluate(({ session }, destination) => {
