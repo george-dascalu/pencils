@@ -390,6 +390,9 @@ const cameraMotion = smoothZoom({
 });
 document.addEventListener("pointerdown", () => cameraMotion.cancel(), true);
 window.addEventListener("blur", () => cameraMotion.cancel());
+// The values that the view still shows after a merged save gave the page another writer's, by card.
+// The next edit in a row or a Table cell starts from them (patchTask, `shown`); a draw ends them.
+const undrawn = new Map();
 const sync = new SaveQueue({
   // Its edits carry the revision they started from, so the server merges or refuses an old one.
   api: (url, options) => api(url, { ...options, queued: true }),
@@ -404,10 +407,14 @@ const sync = new SaveQueue({
     features.taskSyncChanged();
     features.documentsSyncChanged();
   },
-  saved: (url, record) => {
+  saved: (url, record, theirs) => {
     if (!url.startsWith(`/projects/${state.project?.id}/`)) return;
-    if (url.includes("/tasks/"))
-      state.tasks = state.tasks.map((t) => (t.id === record.id ? record : t));
+    if (url.includes("/tasks/")) {
+      // A copy: the record can be the queue's own object, and patchTask changes the page's record first.
+      state.tasks = state.tasks.map((t) => (t.id === record.id ? { ...record } : t));
+      // The first value stays: it is the one that the view shows.
+      if (theirs) undrawn.set(record.id, { ...theirs, ...undrawn.get(record.id) });
+    }
     else if (url.includes("/documents/")) {
       state.documents = state.documents.map(d => d.id === record.id ? record : d);
       features.documentsSyncChanged();
@@ -852,11 +859,13 @@ function applySnapshot(snapshot) {
       const current = snapshot.boards.find(b => entry.url.endsWith(`/boards/${b.id}`));
       if (current && !current.summary) sync.hydrate(entry, current); else continue;
     }
+    // The page now shows the draft with what a merge put in it: the queue's marks end here.
+    delete entry.theirs;
     if (entry.url.startsWith(`/projects/${state.project.id}/documents/`))
       state.documents = state.documents.map(d => d.id === entry.local.id ? entry.local : d);
     if (entry.url.startsWith(`/projects/${state.project.id}/tasks/`))
       state.tasks = state.tasks.map((t) =>
-        t.id === entry.local.id ? entry.local : t,
+        t.id === entry.local.id ? { ...entry.local } : t,
       );
     if (entry.url.startsWith(`/projects/${state.project.id}/boards/`))
       state.boards = state.boards.map((b) =>
@@ -1158,6 +1167,7 @@ function renderView(onlyContent = false) {
   return keepFocus(() => renderViewNow(onlyContent));
 }
 function renderViewNow(onlyContent) {
+  undrawn.clear();
   observeKanbanLayout(null);
   navigation.schedule();
   features.homeVisitCurrent();
@@ -1650,6 +1660,7 @@ const features = installFeatures({ welcomePage,
   closeDialog,
   dialogHead,
   patchTask,
+  stillShown,
   changeBoard,
   addNode,
   saveBoard,
@@ -1804,16 +1815,32 @@ async function openHelp(article = "start") {
     $("#help-title")?.focus({ preventScroll: true });
   }
 }
-async function patchTask(id, changes, rerender = true) {
+// `shown`: what an editor of its own showed before the edit, where that is not the record's value.
+async function patchTask(id, changes, rerender = true, shown = null) {
   const t = task(id);
   if (!t) throw new Error("Card no longer exists.");
   if (changes.status && !canTransition(state.config, t.status, changes.status))
     throw new Error(transitionError(state.config, t.status, changes.status));
   const base = structuredClone(t);
   Object.assign(t, changes);
-  await sync.enqueue(route("tasks", id), base, changes);
+  await sync.enqueue(route("tasks", id), base, changes, { shown });
   if (rerender) renderApp();
   return task(id);
+}
+
+// Takes the marks of the values that an edit in the view replaces: the view then shows the edit.
+function stillShown(id, changes) {
+  const marks = undrawn.get(id) || {}, shown = {};
+  for (const [key, value] of Object.entries(changes)) {
+    if (!(key in marks)) continue;
+    if (key !== "fields") { shown[key] = marks[key]; delete marks[key]; continue; }
+    // A cell sends all custom fields and edits one of them: the marks of the others stay.
+    const old = marks.fields || {}, held = task(id).fields || {};
+    shown.fields = { ...held };
+    marks.fields = { ...old };
+    for (const field of Object.keys(value)) if (value[field] !== held[field]) { shown.fields[field] = old[field]; marks.fields[field] = value[field]; }
+  }
+  return shown;
 }
 
 function boardToolbar() {
@@ -2736,7 +2763,7 @@ document.addEventListener("change", async (event) => {
         return;
       }
       el.disabled = true;
-      await patchTask(id, patch, false);
+      await patchTask(id, patch, false, stillShown(id, patch));
       el.disabled = false;
       if (field === "status")
         el.innerHTML = options(

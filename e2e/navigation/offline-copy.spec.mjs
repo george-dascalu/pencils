@@ -149,6 +149,29 @@ test("text typed on the copy after its name was saved does not replace the text 
   expect((await saved()).body).toBe("From another device.");
 });
 
+// The same for a card: the save of the priority brings the other device's name, and the caret in the row
+// keeps the old name on screen (`undrawn` in app.js).
+test("a card name typed on the copy after its priority was saved does not replace the name of another device", gate, async ({ page }) => {
+  const card = await app.store.createTask(app.project.id, { title: "From the copy", priority: "low" });
+  const saved = async () => (await app.store.snapshot(app.project.id)).tasks.find((t) => t.id === card.id);
+  await open(page);
+  await server.stop();
+  await page.reload();
+  const title = page.locator(`[data-task-order-row="${card.id}"] [data-row-field="title"]`);
+  await page.locator(`[data-task-order-row="${card.id}"] [data-row-field="priority"]`).selectOption("urgent");
+  await pending(page, "urgent");
+  await title.click();
+  await page.keyboard.press("End");
+  await app.store.updateTask(app.project.id, card.id, { revision: (await saved()).revision, title: "From another device" });
+  await server.restart();
+  await expect.poll(async () => (await saved()).priority, { timeout: 15_000 }).toBe("urgent");
+  await expect(title, "the caret keeps the row as it is").toHaveValue("From the copy");
+  await page.keyboard.type(" and mine");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("pencils:pending:") && !key.endsWith(":lease") && localStorage.getItem(key).includes('"conflicts"')));
+  expect((await saved()).title).toBe("From another device");
+});
+
 test("an edit that the server refuses does not keep the page a copy, and the page says why", async ({ page }) => {
   const card = await app.store.createTask(app.project.id, { title: "Deleted elsewhere" });
   await open(page);

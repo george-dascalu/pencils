@@ -131,11 +131,14 @@ test('a board review that waits stays as it is when the board is edited again',a
 // Another writer's change that a save merges in: what the page showed before it, for editors that keep their own copy.
 const refuseOld=(queue,remote,requests=[])=>{queue.api=async(_url,request)=>{if(!request)return structuredClone(remote.now);requests.push(request.body);if(request.body.revision!==remote.now.revision)throw Object.assign(Error('Conflict'),{status:409});remote.now={...request.body,revision:`r${requests.length}`};return structuredClone(remote.now);};return requests;};
 test("a merge that takes another writer's value keeps what this page showed, and never stores it",async t=>{
-  const {queue,saved,notifications}=setup(t),record={...base,fields:{a:1,b:1}},remote={now:{...record,title:'Renamed elsewhere',fields:{a:1,b:2},revision:'remote'}};let theirs;
+  const {queue,saved,notifications}=setup(t),record={...base,fields:{a:1,b:1}},remote={now:{...record,title:'Renamed elsewhere',fields:{a:1,b:2},revision:'remote'}};let theirs,given;
   const changed=queue.changed;queue.changed=()=>{changed();theirs=queue.entries.get(url)?.theirs||theirs;};refuseOld(queue,remote);
+  const keep=queue.saved;queue.saved=(path,value,marks)=>{keep(path,value);given=marks;};
   await queue.enqueue(url,record,{body:'My text',fields:{a:2,b:1}});
   assert.deepEqual(saved.at(-1).record,{...record,body:'My text',title:'Renamed elsewhere',fields:{a:2,b:2},revision:'r2'});
   assert.deepEqual(theirs,{title:'Document',fields:{a:2,b:1},revision:'base'});
+  // A view that is not drawn again needs them after the save.
+  assert.deepEqual(given,theirs);
   assert.equal(JSON.stringify(notifications).includes('theirs'),false);assert.equal(queue.entries.size,0);
 });// An editor that shows `record`: it reads the saved record again for each edit, as the card and document editors do.
 const editor=(queue,saved)=>{const shown=editorShown(queue,url),changed=queue.changed;queue.changed=()=>{changed();shown.watch();};
@@ -305,6 +308,11 @@ test("an edit of an old value made while another review waits joins that review,
 // The merged record is on its way (the second request waits), and the page still shows `record`.
 const flying=(t,record,theirs)=>{const {queue,saved}=setup(t),remote={now:{...record,...theirs,revision:'remote'}},requests=refuseOld(queue,remote),retry=holding(queue,requests)(2),{edit}=editor(queue,saved);
   const first=edit({title:'Mine'},record);return {queue,saved,remote,requests,retry,edit,first};};
+test("a merged save that a newer edit follows gives the page what the merge replaced",async t=>{
+  const {queue,retry,edit,first}=flying(t,base,{body:'Their text'}),keep=queue.saved,given=[];queue.saved=(path,value,marks)=>{keep(path,value);given.push(marks?.body);};
+  await retry.started;const second=edit({title:'Mine again'},base);retry.release();await first;await second;
+  assert.deepEqual(given,['Original',undefined]);
+});
 test("'Use server edits' after an edit made while a merged save was in flight takes the other writer's text",async t=>{
   const {queue,remote,retry,edit,first}=flying(t,{...base,fields:{a:1,b:1}},{body:'Their text',fields:{a:1,b:2}});await retry.started;
   const second=edit({body:'Original and more'},base);retry.release();await first;await second;
@@ -500,6 +508,15 @@ test("an edit of old text that is stored when the page closes goes to review at 
   queue.load('me');await queue.entries.get(url).promise;
   assert.deepEqual(queue.entries.get(url).conflict?.conflicts,[{path:'body',base:'Original',local:'Original and more',remote:'Their text'}]);
   assert.deepEqual([requests.length,saved.length,remote.now.body],[0,0,'Their text']);
+});
+test("a grid's edit after a rename that waits for a review, when the page has the workbook again, adds no review of the workbook",async t=>{
+  // On the offline copy a table document has no workbook. The rename keeps that base, and then the page gets the file's record.
+  const {queue}=setup(t),remote={now:{...tableRecord,title:'Theirs',table:sheet([0,0,'Theirs']),revision:'theirs'}};keepsWorkbook(queue,remote);
+  await queue.enqueue(url,tableRecord,{title:'Mine'});const renamed={path:'title',base:'Table',local:'Mine',remote:'Theirs'};
+  assert.deepEqual(queue.entries.get(url).conflict?.conflicts,[renamed]);
+  const table=sheet([0,0,'Theirs']);await queue.enqueue(url,...tableEdit({...tableRecord,title:'Mine',table},sheet([0,0,'Theirs'],[1,1,'Mine']),table));
+  assert.deepEqual(queue.entries.get(url).conflict?.conflicts,[renamed]);
+  await queue.resolve(url,'remote');assert.deepEqual([remote.now.title,cellValues(remote.now.table),queue.entries.size],['Theirs',['0.0=Theirs','1.1=Mine'],0]);
 });
 test("a delayed save is sent at its time after the queue reads its drafts again",async t=>{
   // A new sign-in reads the stored drafts again, and the queue then holds new objects.

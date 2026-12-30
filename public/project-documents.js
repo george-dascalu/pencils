@@ -216,7 +216,7 @@ export function projectDocuments(ctx) {
         return;
       }
       form.elements.title.value = title;
-      form.elements.title.dispatchEvent(new Event("input", { bubbles: true }));
+      form.elements.title.dispatchEvent(new CustomEvent("input", { bubbles: true, detail: { shown: doc.title } }));
       closePanel(!(created && editor?.jump));
       if (created) editor?.jump?.(Infinity);
     });
@@ -332,7 +332,7 @@ export function projectDocuments(ctx) {
     const base = all().find(d => d.id === current.id) || current;
     // Only the field that changed: the other one can still hold what another writer has replaced.
     const changes = { [key]: key === "title" ? form.elements.title.value.trim() || "Untitled document" : form.elements.body.value };
-    const before = seen;
+    const before = key === "body" ? seen : event.detail?.shown;
     if (key === "body") seen = changes.body;
     // While a save waits, also an edit back to the record's value goes to the queue: the queue can hold
     // other text than the record (a save of Move or Properties gave the page the file's record).
@@ -345,8 +345,8 @@ export function projectDocuments(ctx) {
     // independent edits and preserves conflicts for the shared Recovery screen.
     // The text that the editor showed before the edit goes with it (`seen`). The page's record can hold
     // another writer's text: a merge, or a save of Move or Properties, does not draw the editor again.
-    // The queue then joins the two, or asks. A rename starts from the saved name.
-    void sync.enqueue(endpoint(project, current.id), base, changes, {delay:250, shown: key === "body" ? { body: before } : null});
+    // The queue then joins the two, or asks. A rename starts from the name that its field opened with.
+    void sync.enqueue(endpoint(project, current.id), base, changes, {delay:250, shown: before === undefined ? null : { [key]: before }});
     syncChanged();
     updateStats();
   }
@@ -858,7 +858,7 @@ export function projectDocuments(ctx) {
       if (save && title && title !== doc.title) {
         if (current?.id === id && form?.isConnected) {
           form.elements.title.value = title;
-          form.elements.title.dispatchEvent(new Event('input', { bubbles: true }));
+          form.elements.title.dispatchEvent(new CustomEvent('input', { bubbles: true, detail: { shown: doc.title } }));
         } else void renameDocument(id, title).catch(error => toast(error.message, true));
       }
       if (restoreFocus) document.querySelector(`[data-document-tab="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });

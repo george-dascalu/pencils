@@ -198,6 +198,7 @@ export const TIERS = [
     "e2e/settings/trash-audit.spec.mjs", // restore a deleted item, read audit log
     "e2e/settings/project-archive.spec.mjs", // Archive project asks first and says what it did
     "e2e/settings/workspace-journey.spec.mjs", // new card, Table, Kanban, Tree, canvas end to end
+    "e2e/tasks/stale-fields.spec.mjs", // an edit of a card field that a merged save left old (data safety)
     "e2e/tasks/create-another.spec.mjs", // create cards, failed create, Create another
     "e2e/tasks/task-all-day.spec.mjs", // toggle All day on a card
     "e2e/tasks/compact-dates.spec.mjs", // set a card's dates and times on one compact line

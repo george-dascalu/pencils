@@ -4,7 +4,7 @@ import { sourceReadOnly } from "./source-model.js";
 // List, Tree, Kanban, Agenda and the Week board use the same controls, save queue and contextual
 // date editor.
 export function taskRowEditor(ctx) {
-  const { state, task, patchTask, renderView, sync, route, toast } = ctx;
+  const { state, task, patchTask, stillShown, renderView, sync, route, toast } = ctx;
   const selector = ":is(.task-row, .kanban-card, .agenda-row, .week-board-card) [data-row-field]";
   let paintTimer,
     pointerActive = false;
@@ -82,10 +82,10 @@ export function taskRowEditor(ctx) {
     clearTimeout(paintTimer);
     paintTimer = setTimeout(() => repaint(project, view), 0);
   }
-  async function save(id, changes) {
+  async function save(id, changes, _, shown = stillShown(id, changes)) {
     const project = state.project.id,
       view = state.view;
-    const pending = patchTask(id, changes, false);
+    const pending = patchTask(id, changes, false, shown);
     schedulePaint(project, view);
     await pending;
     if (state.project?.id !== project) return;
@@ -151,6 +151,8 @@ export function taskRowEditor(ctx) {
       event.preventDefault();
       event.stopPropagation();
       input.value = task(input.dataset.id)?.title || "";
+      // The field now shows the saved name, also where a merged save had left it old.
+      stillShown(input.dataset.id, { title: input.value });
       input.setCustomValidity("");
       input.removeAttribute("aria-invalid");
       input.blur();

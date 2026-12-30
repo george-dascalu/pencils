@@ -110,6 +110,30 @@ async function holdSaves(page, doc) {
 const answered = (page, doc) => page.waitForResponse((response) => response.request().method() === "PATCH" && response.url().endsWith(doc.id));
 const nothingWaits = (page) => expect.poll(() => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("pencils:pending:") && !key.endsWith(":lease")).every((key) => localStorage[key] === "[]"))).toBe(true);
 
+test("a name typed in a Rename panel that a merged save left old goes to review", async ({ page }) => {
+  const doc = await app.store.createDocument(app.project.id, { title: "Old name", body: "Shared text." });
+  await noLiveUpdates(page);
+  await page.goto(address(doc));
+  await expect(text(page)).toContainText("Shared text.");
+  await app.store.updateDocument(app.project.id, doc.id, { revision: (await saved(doc.id)).revision, title: "Their name" });
+  const saves = await holdSaves(page, doc);
+  await text(page).click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.type(" Mine.");
+  await expect.poll(() => saves.held.length).toBe(1);
+  await page.locator('#document-form [data-document-action="tools"]').click();
+  await page.getByRole("dialog", { name: "Document tools" }).getByRole("button", { name: "Rename", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Rename document", exact: true }), name = panel.getByLabel("Document name", { exact: true });
+  await expect(name).toHaveValue("Old name");
+  saves.all();
+  await expect.poll(async () => (await saved(doc.id)).body).toBe("Shared text. Mine.");
+  await nothingWaits(page);
+  await name.fill("My name");
+  await panel.getByRole("button", { name: "Rename", exact: true }).click();
+  await expect(page.locator("[data-document-save]")).toHaveText("This document changed elsewhere. Review your pending save.");
+  expect((await saved(doc.id)).title).toBe("Their name");
+});
+
 test("text typed and taken back while a save of Properties was in flight does not stay in the file", async ({ page }) => {
   const doc = await app.store.createDocument(app.project.id, { title: "Plan with a slow save", body: "Original" });
   await page.goto(address(doc));

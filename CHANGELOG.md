@@ -6,7 +6,7 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 
 ### Fixed
 - **F0.24-9** An edit no longer replaces what another window or another person saved in the same card or document. Before, an open card or document kept its old text after a save that brought the other change, and the next key put the old text back without a sign. Now edits of different parts join. An edit of the same part goes to **Recovery & backups**, where you choose.
-  - This is true for card fields and descriptions, for the name and the text of a document, and for a document in the second pane. It is also true for an edit on the offline copy, and for an edit that waits until you sign in again.
+  - This is true for card fields and descriptions, also in a List row, a Table cell and the date editor. It is true for the name and the text of an open document, and for a document in the second pane. It is also true for an edit on the offline copy, and for an edit that waits until you sign in again.
   - In a table, an edit of one cell keeps the cells that another window changed. Only a cell that both changed goes to review.
   - Text that you type after **Move**, **Properties**, a rename or **Link mentions** does not replace text that came with that save. Text that you type and take back during such a save does not stay in the document.
   - A rename saves only the name. The Rename panel starts from the saved name.

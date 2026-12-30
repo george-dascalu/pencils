@@ -247,7 +247,8 @@ export class SaveQueue {
     // An edit of a value that a merge replaced is an edit of the value that the page showed: an
     // editor's own mark (`shown`), or this entry's, while the page waits for the merged save.
     for (const key of Object.keys(changes)) {
-      const marks = [shown, entry.theirs].find((values) => values && key in values), old = marks?.[key];
+      // A waiting save can have a base with no such value (a table with no workbook, on the offline copy): then the page's record has it.
+      const marks = [shown, entry.theirs, key in entry.base ? null : base].find((values) => values && key in values), old = marks?.[key];
       if (entry.theirs) delete entry.theirs[key];
       if (!marks) continue;
       // The edit moves onto the value that the queue holds: a part that only one of them changed stays.
@@ -400,7 +401,7 @@ export class SaveQueue {
       delete entry.delivery;
       if (generation === entry.generation) {
         this.entries.delete(entry.url);
-        this.saved(entry.url, result);
+        this.saved(entry.url, result, entry.theirs);
       } else {
         const remote = compact(result, entry.url), edited = Object.keys(entry.old || {}), from = this.from(entry, sent),
           merged = merge(from, entry.local, remote);
@@ -414,7 +415,7 @@ export class SaveQueue {
           entry.base = { ...from, revision: remote.revision };
         } else entry.base = remote;
         delete entry.operationId;
-        this.saved(entry.url, entry.local);
+        this.saved(entry.url, entry.local, entry.theirs);
         // The page now shows this record: only an editor that was open before keeps the old values.
         delete entry.theirs;
       }
