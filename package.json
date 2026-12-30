@@ -1,6 +1,6 @@
 {
   "name": "pencils",
-  "version": "0.24.31",
+  "version": "0.24.34",
   "private": true,
   "type": "module",
   "main": "desktop/main.js",

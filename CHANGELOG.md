@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.24.34 — 2026-12-30
 
 ### Fixed
 - **F0.24-34** Home shows the newest cards and counts each time that you come back to it. Before, they could stay old if you came back from the same view a second time.
