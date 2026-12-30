@@ -10,14 +10,14 @@ export function indexFile(store, adapter, file) {
   return {
     async load() {
       try {
-        const { app, notes } = JSON.parse(await adapter.read(file));
-        if (app !== version) return 0; // a new version can read a note in another way
+        const { app, root, notes } = JSON.parse(await adapter.read(file));
+        if (app !== version || root !== store.root) return 0; // a new version can read a note in another way, and the owner can choose another folder
         for (const [name, key, data, body, revision] of notes) store.cache.set(name, { key, record: { data, body, revision } });
         return notes.length;
       } catch { return 0; } // no index yet, or half a one: the notes are read
     },
     async save() {
-      const text = JSON.stringify({ app: version, notes: notes() });
+      const text = JSON.stringify({ app: version, root: store.root, notes: notes() });
       if (text === saved) return;
       await adapter.write(file, text);
       saved = text;

@@ -10,15 +10,15 @@ import { launch } from "./launch.mjs";
 const here = new URL(".", import.meta.url).pathname;
 export let scratch, vault, app, page, lines; // lines: the console of Obsidian and of the frames
 
-// prepare(vault) changes the demo vault before Obsidian opens it.
-export function useObsidian(prepare) {
+// prepare(vault) changes the demo vault before Obsidian opens it. press: false leaves the button "Start" of a new device.
+export function useObsidian(prepare, options) {
   test.beforeEach(async () => {
     scratch = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-"));
     vault = path.join(scratch, "vault");
     execFileSync("node", [here + "make-vault.mjs", vault]);
     lines = [];
     await prepare?.(vault);
-    await start();
+    await start(options);
   });
   test.afterEach(async ({}, info) => {
     if (info.status !== info.expectedStatus) console.log(lines.slice(-15).join("\n"));
@@ -27,7 +27,7 @@ export function useObsidian(prepare) {
   });
 }
 // Opens Obsidian on the vault. For a restart: `await app.close(); await start();`.
-export async function start() {
+export async function start({ press = true } = {}) {
   app = await launch(scratch, vault);
   page = app.page;
   page.on("console", (message) => lines.push(`${message.type()}: ${message.text()}${message.text().startsWith("Failed to load") ? ` ${message.location().url}` : ""}`));
@@ -38,6 +38,10 @@ export async function start() {
   await page.waitForFunction(() => window.app?.workspace?.layoutReady && window.app.plugins?.plugins?.["pencils"]);
   await page.keyboard.press("Escape");
   await page.locator(".modal-container").waitFor({ state: "detached" });
+  if (press && !(await page.evaluate(() => window.app.loadLocalStorage("pencils-ready")))) {
+    await command(page, "projects");
+    await panel().getByRole("button", { name: "Start" }).click();
+  }
 }
 export const command = (target, id) => target.evaluate((name) => window.app.commands.executeCommandById(`pencils:${name}`), id);
 export const shot = async (target, name) => { await fs.mkdir(here + "../../dist", { recursive: true }); await target.screenshot({ path: `${here}../../dist/${name}.png` }); };

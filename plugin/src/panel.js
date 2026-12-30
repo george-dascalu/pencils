@@ -12,12 +12,14 @@ export class ProjectsView extends ItemView {
   async onOpen() {
     this.registerEvent(this.app.workspace.on("active-leaf-change", () => this.mark()));
     this.registerEvent(this.app.workspace.on("layout-change", () => this.mark()));
+    if (!this.pencils.started()) return this.pencils.askStart(this.contentEl);
     this.draw(await this.pencils.projects());
   }
   draw(projects) {
     const { scrollTop } = this.contentEl;
     this.contentEl.empty();
     this.items = [];
+    if (!projects.length) return void this.contentEl.createDiv({ cls: "pane-empty", text: "This folder has no Pencils projects." });
     const root = this.contentEl.createDiv("nav-files-container").createDiv();
     for (const project of projects) {
       const item = root.createDiv("tree-item nav-folder"), head = item.createDiv("tree-item-self nav-folder-title is-clickable mod-collapsible");

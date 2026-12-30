@@ -9,7 +9,7 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAEElEQVR
 const files = async () => Object.fromEntries(await Promise.all((await fs.readdir(path.join(vault, "Pencils"), { recursive: true, withFileTypes: true })).filter((one) => one.isFile()).map((one) => path.join(one.parentPath, one.name)).sort().map(async (file) => [path.relative(vault, file), `${(await fs.stat(file)).mtimeMs}`])));
 useObsidian(async (vault) => {
   const store = new Store(path.join(vault, "Pencils")), project = (await store.list()).projects[0], { tasks, boards } = await store.snapshot(project.id);
-  const parent = tasks[0], board = boards[0];
+  const parent = tasks.find((one) => !one.parent && one.type !== "epic"), board = boards[0]; // not the demo epic: it has subtasks, and the order of the files is random
   await store.mutate(async () => {
     const child = await store.createTask(project.id, { title: "A small part", parent: parent.id });
     const { path: file } = await store.attach(project.id, { name: "dot.png", data: png.toString("base64") });

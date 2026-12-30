@@ -81,6 +81,7 @@ export class TabView extends ItemView {
     this.early = [];
     this.clear();
     this.name();
+    if (!this.pencils.started()) return this.pencils.askStart(this.contentEl);
     this.tools.toggle(FILTERED.includes(this.place.view));
     const frame = this.frame = this.contentEl.createEl("iframe", { attr: { sandbox: SANDBOX, "data-page": "pencils" } });
     frame.addEventListener("load", () => {
