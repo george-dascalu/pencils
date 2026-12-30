@@ -379,7 +379,7 @@ textarea,
    smallest phones have no room for any (F0.24-11). */
 :is(.phone-field, .document-task-row > .document-task-fields) > .field-chip-status { padding-inline: 4px !important; }
 @media (max-width: 600px) { .agenda-fields .field-chip-status { padding-inline: 4px !important; } }
-@media (max-width: 374px) { :is(.phone-field, .document-task-row > .document-task-fields, .agenda-fields > .row-status) > .field-chip-status { padding-inline: 0 !important; } }
+@media (max-width: 374px) { :is(.phone-field, .document-task-row > .document-task-fields, .agenda-fields > .row-status) > .field-chip-status { padding-inline: 0 !important; border-inline-width: 0 !important; } }
 /* The targets around the chips stay transparent and full height. */
 .row-fields > :is(.row-status, .row-priority) { padding: 0 !important; background: transparent !important; border: 0 !important; }
 .row-fields > .row-due { position: relative; }

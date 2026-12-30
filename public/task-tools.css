@@ -1433,6 +1433,8 @@ html.task-page-open,
   .task-dialog .task-fields.field-box { gap: 24px !important; }
   .task-dialog .task-fields { container-type: normal; justify-self: start; }
   .task-dialog .task-fields > .field { flex: 0 0 auto; }
+  /* The dates keep their room, so a long name gives way and shows its short form. */
+  .task-dialog .task-fields > .task-assignee-field { flex-shrink: 1; min-width: 52px; }
   .task-dialog .task-assignee-choice { width: auto; max-width: 128px; }
   .task-dialog .task-metadata-main > .task-dates { grid-column: auto; }
   .task-dialog .task-description > .task-rich-tools, .task-dialog .task-description .rich-toolbar { flex-wrap: nowrap; }

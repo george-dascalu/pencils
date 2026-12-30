@@ -3,7 +3,7 @@ import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 
 const app = useApp(async store => {
   const name = "Alexandra Montgomery";
-  const organisation = await store.createOrganisation({ title: "Adapt", people: [{ id: "alex", name, short_name: "AL" }], teams: [{ id: "team", name: "Team", members: ["alex"] }] });
+  const organisation = await store.createOrganisation({ title: "Adapt", people: [{ id: "alex", name, short_name: "AL" }, { id: "tomas", name: "Tomas Verhoeven" }], teams: [{ id: "team", name: "Team", members: ["alex", "tomas"] }] });
   const project = await store.createProject({ title: "Adaptive editor", organisation: organisation.id, teams: ["team"] });
   return { project, name };
 });
@@ -76,3 +76,16 @@ onDevices(["phone", "ipad", "desktop"], device => {
     await expect(form).toHaveCount(0);
   });
 });
+
+// F0.24-12: the assignee is as wide as the name, up to a limit, and gives way to the dates beside it.
+onDevices(["ipad", "desktop"], () => test("a name beside the dates leaves the fields room in a narrow editor", { tag: "@gate" }, async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 844 });
+  const card = await app.store.createTask(app.project.id, { title: "Call the venue", assignee: "Tomas Verhoeven", status: "in-progress", priority: "medium", start: "2026-11-02", due: "2026-11-26" });
+  await page.goto(`${app.base}/#project/${app.project.id}/list`);
+  await page.locator(`[data-action=task-open][data-id="${card.id}"]:visible`).first().click();
+  const fields = page.locator("#task-form .task-fields");
+  await expect(fields.locator(".task-assignee")).toBeVisible();
+  const [box, parts] = await fields.evaluate((el) => [el.getBoundingClientRect(), [...el.children].map((e) => e.getBoundingClientRect())].map((r) => JSON.parse(JSON.stringify(r))));
+  expect(Math.max(...parts.map((r) => r.right)), "the fields end inside their box").toBeLessThanOrEqual(box.right + 1);
+  parts.slice(1).forEach((r, i) => expect(r.left, "no field is on the one before it").toBeGreaterThanOrEqual(parts[i].right));
+}));
