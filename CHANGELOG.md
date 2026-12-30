@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## 0.24.8 — 2026-12-30
+## Unreleased
 
 ### Fixed
 - **F0.24-9** An edit no longer replaces what another window or another person saved in the same card or document. Before, an open card or document kept its old text after a save that brought the other change, and the next key put the old text back without a sign. Now edits of different parts join. An edit of the same part goes to **Recovery & backups**, where you choose.
@@ -13,6 +13,8 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - After **Link mentions**, the second pane shows the links at once.
   - After a choice in **Recovery & backups**, or after **Discard draft**, an open document shows the saved text at once.
   - **Discard draft** during a save does not remove a newer edit, and Pencils does not send the discarded draft again.
+
+## 0.24.8 — 2026-12-30
 
 ### Added
 - **F0.24-8** Pencils opens without the server. When you open or reload Pencils and the server does not answer, the page shows the last data that this browser got: a line at the top says **Offline copy from** and the time. The copy is read-only. Edits to a card, a document or a board stay in the browser and go to the server when it answers again; then the page shows the server's data and the line goes away.
