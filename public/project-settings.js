@@ -63,7 +63,15 @@ export function settingsSaveState(state, text, problem = "", repair = "") {
   state.settingsSaveState = text;
   state.settingsSaveProblem = { problem, repair };
   const box = document.querySelector("[data-settings-save]");
-  if (box) box.outerHTML = saveStateHTML(state);
+  if (!box) return;
+  const template = document.createElement("template");
+  template.innerHTML = saveStateHTML(state);
+  const now = template.content.firstElementChild;
+  // The status element stays, so that a screen reader says each change.
+  box.className = now.className;
+  box.firstElementChild.replaceChildren(...now.firstElementChild.childNodes);
+  box.querySelector(":scope > button")?.remove();
+  if (now.children[1]) box.append(now.children[1]);
 }
 function saveStateHTML(state) {
   const { problem = "", repair = "" } = state.settingsSaveProblem || {}, text = state.settingsSaveState || "";
@@ -98,6 +106,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
     pageScroll = 0,
     shown = "",
     panel = null,
+    saveBox = null,
     query = "",
     entries = null,
     found = "";
@@ -456,10 +465,12 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
     const scroller = phone.matches ? content : pane;
     if (keep) {
       document.querySelector("#settings-panel").replaceWith(panel);
+      content.querySelector("[data-settings-save]").replaceWith(saveBox);
       scroller.scrollTop = pageScroll;
       return;
     }
     const host = (panel = document.querySelector("#settings-panel"));
+    saveBox = content.querySelector("[data-settings-save]");
     // Before the form's own listeners, so a save started by this change doesn't count it as a later edit.
     host.addEventListener("input", markDirty, true);
     host.addEventListener("change", markDirty, true);
@@ -681,6 +692,8 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
   async function repair(kind) {
     const form = document.querySelector("#settings-panel form[data-autosave]");
     if (!form) return;
+    // A field in a closed row can't take the focus.
+    form.querySelector(":invalid:not(fieldset)")?.closest("details")?.setAttribute("open", "");
     if (kind !== "load") return form.reportValidity() ? form.requestSubmit() : undefined;
     // What someone else saved takes the place of the edit that couldn't be.
     clean();

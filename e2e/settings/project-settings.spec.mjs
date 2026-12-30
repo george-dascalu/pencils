@@ -74,7 +74,7 @@ test("browser Back saves the field being typed in", { tag: "@gate" }, async ({ p
 test("Workflow and Hierarchy save separately without overwriting each other", async ({ page }) => {
   await open(page);
   await section(page, "workflow");
-  await expect(page.locator(".hierarchy-editor")).toBeHidden();
+  await expect(page.locator("[data-types-section]")).toHaveCount(0);
   await page.locator('[data-workflow-status="todo"] [data-status-name]').fill("Ready");
   await save(page);
   expect((await snapshot()).project.schema.status_labels.todo).toBe("Ready");

@@ -83,7 +83,7 @@ onDevices(["ipad", "desktop"], () => {
 });
 
 onDevices(["phone"], () => test("a phone shows a section alone and scrolls it as one page", async ({ page }) => {
-  for (const start of [`#project/${app.project.id}/settings/organisation`, "#home"]) {
+  for (const start of [`#project/${app.project.id}/settings/personal`, "#home"]) {
     await page.goto(`${app.base}/${start}`);
     if (start === "#home") {
       await page.locator(".mobile-menu").click();

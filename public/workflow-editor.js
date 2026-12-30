@@ -53,17 +53,17 @@ export function workflowEditor(form, config, tasks, { esc, icon, colorPicker }, 
     const name = esc(label(id)), cards = count("status", id), last = model.statuses.length === 1;
     const why = cards ? ` · ${cards} card${cards === 1 ? " uses" : "s use"} it` : last ? " · keep one status" : "";
     const menu = settingMenu(`status-${esc(id)}`, name, icon, [["data-status-up", "up", "Move up", i === 0], ["data-status-down", "down", "Move down", i === model.statuses.length - 1], ["data-status-remove", "trash", `Remove${why}`, cards || last]]);
-    return `<tr data-workflow-status="${esc(id)}"><th scope="row"><span class="structure-name"><span class="structure-icon" style="color:${statusColor(model, id)}">${icon(model.done.includes(id) ? "check" : "status")}</span><input data-status-name value="${name}" aria-label="Status name: ${name}" maxlength="100" required></span></th>
-      <td><label><input type="checkbox" data-status-completed aria-label="${name} completes a card" ${model.done.includes(id) ? "checked" : ""}></label></td>
-      <td><label><input type="radio" name="workflow-initial" value="${esc(id)}" data-status-initial aria-label="${name} is for new cards" ${model.initial_status === id ? "checked" : ""}></label></td>
+    return `<tr data-workflow-status="${esc(id)}"><th scope="row"><span class="structure-name"><span class="structure-icon" style="color:${statusColor(model, id)}">${icon(model.done.includes(id) ? "check" : "status")}</span><input data-status-name value="${name}" maxlength="100" required></span></th>
+      <td><label><input type="checkbox" data-status-completed ${model.done.includes(id) ? "checked" : ""}></label></td>
+      <td><label><input type="radio" name="workflow-initial" value="${esc(id)}" data-status-initial ${model.initial_status === id ? "checked" : ""}></label></td>
       <td class="words" data-status-moves="${esc(id)}">${esc(movesText(model, id))}</td>
       <td class="actions">${menu}</td></tr>`;
   }
   function statusesHTML() {
     const rows = model.statuses.map((id) => [id, `<span data-status-label="${esc(id)}">${esc(label(id))}</span>`]);
     return `<div data-workflow-section>${settingGroup("", `<table class="setting-table structure-table workflow-statuses" aria-label="Statuses"><thead><tr><th scope="col">Name</th><th scope="col">Completed</th><th scope="col">Default</th><th scope="col" class="words">Can move to</th><td class="actions"></td></tr></thead><tbody>${model.statuses.map(statusRow).join("")}</tbody></table>${adder("status", "")}`, { note: note("workflow") })}${settingGroup("Allowed moves",
-      settingRow("Restrict status changes", (at) => settingSwitch(`${at} data-workflow-rules ${model.transitions ? "checked" : ""}`), { hint: "A card can only follow the moves that you allow." })
-      + (model.transitions ? matrix(rows.map(([id, text]) => [id, `From ${text}`]), rows, (from, to) => from !== to && `data-status-from="${esc(from)}" data-status-target="${esc(to)}" aria-label="${esc(label(from))} to ${esc(label(to))}" ${model.transitions[from]?.includes(to) ? "checked" : ""}`) + diagramHTML("workflow") : ""))}</div>`;
+      settingRow("Restrict status changes", (at) => settingSwitch(`${at} data-workflow-rules ${model.transitions ? "checked" : ""}`), { hint: "A card can only follow the moves that you allow.", id: `${form.id}-moves` })
+      + (model.transitions ? matrix(rows.map(([id, text]) => [id, `From ${text}`]), rows, (from, to) => from !== to && `data-status-from="${esc(from)}" data-status-target="${esc(to)}" ${model.transitions[from]?.includes(to) ? "checked" : ""}`) + diagramHTML("workflow") : ""), { id: `${form.id}-moves` })}</div>`;
   }
   function typeRow(type) {
     const name = esc(typeName(type)), cards = count("type", type), last = model.types.length === 1;
@@ -73,11 +73,17 @@ export function workflowEditor(form, config, tasks, { esc, icon, colorPicker }, 
   function typesHTML() {
     const h = hierarchyRules(model), names = model.types.map((type) => [type, esc(typeName(type))]);
     return `<div data-types-section>${settingGroup("", `<table class="setting-table structure-table type-table" aria-label="Card types"><thead><tr><th scope="col">Type</th><th scope="col">Light</th><th scope="col">Dark</th><th scope="col" class="words">Can be under</th><td class="actions"></td></tr></thead><tbody>${model.types.map(typeRow).join("")}</tbody></table>${adder("type", "data-type-input")}`, { note: note("hierarchy") })}${settingGroup("Parents and children",
-      settingRow("Rule", (at) => `<select ${at} data-hierarchy-mode><option value="free" ${h.mode === "free" ? "selected" : ""}>Free</option><option value="enforced" ${h.mode === "enforced" ? "selected" : ""}>Only as in the table</option></select>`, { hint: "Free lets each type be under each other type. A card can never be under itself.", wide: true })
-      + (h.mode === "enforced" ? matrix(names.map(([type, text]) => [type, `${text} under`]), [["", "No parent"], ...names], (child, parent) => `data-hierarchy-parent="${esc(parent)}" data-hierarchy-child="${esc(child)}" aria-label="${esc(typeName(child))} under ${parent ? esc(typeName(parent)) : "no parent"}" ${(parent ? h.children[parent] || [] : h.roots).includes(child) ? "checked" : ""}`) + diagramHTML("hierarchy") : ""))}</div>`;
+      settingRow("Rule", (at) => `<select ${at} data-hierarchy-mode><option value="free" ${h.mode === "free" ? "selected" : ""}>Free</option><option value="enforced" ${h.mode === "enforced" ? "selected" : ""}>Only as in the table</option></select>`, { hint: "Free lets each type be under each other type. A card can never be under itself.", wide: true, id: `${form.id}-parents` })
+      + (h.mode === "enforced" ? matrix(names.map(([type, text]) => [type, `${text} under`]), [["", "No parent"], ...names], (child, parent) => `data-hierarchy-parent="${esc(parent)}" data-hierarchy-child="${esc(child)}" aria-label="${esc(typeName(child))} under ${parent ? esc(typeName(parent)) : "no parent"}" ${(parent ? h.children[parent] || [] : h.roots).includes(child) ? "checked" : ""}`) + diagramHTML("hierarchy") : ""), { id: `${form.id}-parents` })}</div>`;
   }
-  // What changes in place with a name or a box, so that a field in use stays as it is.
+  // The names of the controls and the words that follow a name or a box, set in place, so that a field
+  // in use stays as it is.
   function refresh() {
+    for (const row of host.querySelectorAll("[data-workflow-status]")) {
+      const name = label(row.dataset.workflowStatus);
+      for (const [at, text] of [["[data-status-name]", `Status name: ${name}`], ["[data-status-completed]", `${name} completes a card`], ["[data-status-initial]", `${name} is for new cards`], [".board-menu > summary", `More for ${name}`]]) row.querySelector(at).setAttribute("aria-label", text);
+    }
+    for (const box of host.querySelectorAll("[data-status-target]")) box.setAttribute("aria-label", `${label(box.dataset.statusFrom)} to ${label(box.dataset.statusTarget)}`);
     for (const el of host.querySelectorAll("[data-status-label]")) el.textContent = label(el.dataset.statusLabel);
     for (const el of host.querySelectorAll("[data-status-moves]")) el.textContent = movesText(model, el.dataset.statusMoves);
     for (const el of host.querySelectorAll("[data-type-under]")) el.textContent = underText(model, el.dataset.typeUnder);
@@ -124,17 +130,17 @@ export function workflowEditor(form, config, tasks, { esc, icon, colorPicker }, 
     });
   }
   function paint() {
-    // The rebuild keeps focus on the control that had it when no other control matches it, such as
-    // Restrict status changes (a status row's buttons repeat on every row).
-    const data = host.contains(document.activeElement) && [...document.activeElement.attributes].find((a) => a.name.startsWith("data-"));
-    const had = data && `[${data.name}="${CSS.escape(data.value)}"]`;
+    // The rebuild keeps focus on the control that had it, in the row of the same status.
+    const active = host.contains(document.activeElement) && document.activeElement;
+    const data = active && [...active.attributes].find((a) => a.name.startsWith("data-"));
+    const inRow = active && active.closest("[data-workflow-status]");
+    const had = data && `${inRow ? `[data-workflow-status="${CSS.escape(inRow.dataset.workflowStatus)}"] ` : ""}[${data.name}="${CSS.escape(data.value)}"]`;
     const again = had && host.querySelectorAll(had).length === 1 && had;
     // WebKit lays the emptied editor out mid-rebuild (its diagrams come after), clamping the page or
     // dialog around it to the top: keep where each scroller was (F0.22-92).
     const restoreScroll = keepScrollAround(host);
     host.innerHTML = `<legend class="sr-only">${section === "hierarchy" ? "Card types" : section === "workflow" ? "Statuses" : "Card types and statuses"}</legend><input type="hidden" name="workflowSchema">${section === "workflow" ? "" : typesHTML()}${section === "hierarchy" ? "" : statusesHTML()}`;
-    diagrams();
-    sync();
+    refresh();
     restoreScroll();
     if (again) host.querySelector(again)?.focus({ preventScroll: true });
   }

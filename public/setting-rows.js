@@ -1,10 +1,11 @@
 // The parts every Settings section is made of (F0.24-14): a group under a heading with a line, and
 // a row with its name, a help text below the name and its control. All controls start on one line
-// (project-settings.css). A name is unique in its section, so it also names the row's control.
+// (project-settings.css). A name is unique in its section, so it also names the row's control. A
+// part that a dialog over Settings can show too gives its own `id`.
 const key = (name) => `setting-${name.toLowerCase().replace(/<[^>]*>|&[a-z]+;/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
 
-export const settingGroup = (title, body, { note = "", className = "", attributes = "" } = {}) =>
-  `<section class="setting-group${className ? ` ${className}` : ""}" ${title ? `role="group" aria-labelledby="${key(title)}-group"` : ""} ${attributes}>${title ? `<h3 id="${key(title)}-group">${title}</h3>` : ""}${note ? `<p class="setting-note">${note}</p>` : ""}${body}</section>`;
+export const settingGroup = (title, body, { note = "", className = "", attributes = "", id = key(title) } = {}) =>
+  `<section class="setting-group${className ? ` ${className}` : ""}" ${title ? `role="group" aria-labelledby="${id}-group"` : ""} ${attributes}>${title ? `<h3 id="${id}-group">${title}</h3>` : ""}${note ? `<p class="setting-note">${note}</p>` : ""}${body}</section>`;
 
 // `control` is markup, or a function that puts the attributes it gets (the id its name points to)
 // on the one field of the row. `wide` puts the control below the name on a phone.

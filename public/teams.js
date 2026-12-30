@@ -67,8 +67,8 @@ export function organisationTeams(form, organisation, esc, icon) {
   function paint() {
     host.innerHTML = `<input type="hidden" name="people"><input type="hidden" name="teams">${settingGroup("People",
       (people.length ? '<div class="directory-head" aria-hidden="true"><span>Name</span><span>Short name</span><span>Hours / week</span><span>Teams</span></div>' : "") + people.map((p) => row("person", p.id, personHead(p), personFields(p))).join("")
-      + `<button type="button" class="button setting-add" data-add-person>${icon("plus")}Add a person</button>`, { note: "People need no account. A person can be in more than one team." })}${settingGroup("Teams",
-      teams.map((t) => row("team", t.id, teamHead(t), teamFields(t))).join("") + `<button type="button" class="button setting-add" data-add-team>${icon("plus")}Add a team</button>`, { note: "In Settings → People, a team adds all its people to a project in one step." })}`;
+      + `<button type="button" class="button setting-add" data-add-person>${icon("plus")}Add a person</button>`, { note: "People need no account. A person can be in more than one team.", id: `people-${form.dataset.id}` })}${settingGroup("Teams",
+      teams.map((t) => row("team", t.id, teamHead(t), teamFields(t))).join("") + `<button type="button" class="button setting-add" data-add-team>${icon("plus")}Add a team</button>`, { note: "In Settings → People, a team adds all its people to a project in one step.", id: `teams-${form.dataset.id}` })}`;
     sync();
   }
   // What the rows say, without a rebuild: the field in use stays.

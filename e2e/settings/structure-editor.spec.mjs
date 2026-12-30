@@ -50,6 +50,9 @@ onDevices(["desktop", "ipad", "phone"], () => {
     await status(page, "doing").getByRole("textbox").fill("In work");
     await expect(status(page, "todo").locator("[data-status-moves]")).toHaveText("In work");
     await expect(page.locator(".rule-matrix thead")).toContainText("In work");
+    await expect(page.getByLabel("More for In work"), "also for a screen reader").toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "To do to In work", exact: true })).toBeVisible();
+    await expect(page.getByRole("radio", { name: "In work is for new cards" })).toBeVisible();
     // The diagram is there on request. The bottom bar comes back once the field has lost the focus.
     await page.keyboard.press("Tab");
     await expect(page.locator('[data-rule-diagram="workflow"]')).toHaveCount(0);
@@ -124,4 +127,35 @@ test("a name that a type cannot have is refused with the reason", async ({ page 
   await page.getByRole("button", { name: "Add a type" }).click();
   await expect(page.locator("[data-type-error]")).toHaveText("Use letters, numbers, hyphens or underscores.");
   await expect(page.locator("[data-card-type]")).toHaveCount(3);
+});
+
+test("a box or a default keeps the focus, so the keyboard goes on from there", async ({ page }) => {
+  await open(page, "workflow");
+  const first = status(page, "todo").getByRole("radio"), next = status(page, "doing").getByRole("radio");
+  await first.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(next).toBeChecked();
+  await expect(next).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(first).toBeFocused();
+  const completed = status(page, "doing").getByRole("checkbox");
+  await completed.focus();
+  await page.keyboard.press("Space");
+  await expect(completed).toBeFocused();
+  await page.keyboard.press("Space");
+  await settingsSaved(page);
+});
+
+test("New project over Settings has its own controls: no id is on the page two times", async ({ page }) => {
+  await open(page, "workflow");
+  await page.locator(".workflow-statuses").waitFor();
+  await clickControl(page.locator('.sidebar [data-action="project-new"]'));
+  const form = page.locator("#project-form.project-create-form, dialog #project-form");
+  await form.getByLabel("Project name", { exact: true }).fill("Bridge walk");
+  await form.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(form.getByLabel("Rule", { exact: true })).toBeVisible();
+  await form.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(form.getByRole("switch", { name: "Restrict status changes" })).toBeVisible();
+  const twice = await page.evaluate(() => [...document.querySelectorAll("[id]")].map((el) => el.id).filter((id, i, all) => all.indexOf(id) !== i));
+  expect(twice).toEqual([]);
 });

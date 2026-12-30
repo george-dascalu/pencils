@@ -39,7 +39,8 @@ const measure = (page) => page.evaluate(async () => {
   const own = (c) => { for (let a = c.parentElement; a && a !== el; a = a.parentElement) if (getComputedStyle(a).overflowY !== "visible") return false; return true; };
   // Leaves (text and controls), as a box's own bottom padding is the clearance itself. Where every
   // leaf is in a clipped box (Home's panels, the timeline), those boxes are the items.
-  const shown = (c) => own(c) && c.getClientRects().length && c.getBoundingClientRect().height > 1 && c.getBoundingClientRect().width > 1 && getComputedStyle(c).visibility !== "hidden" && !/fixed|sticky/.test(getComputedStyle(c).position);
+  // What a closed row holds keeps its boxes in some engines, but nobody sees it.
+  const shown = (c) => own(c) && c.checkVisibility() && c.getClientRects().length && c.getBoundingClientRect().height > 1 && c.getBoundingClientRect().width > 1 && getComputedStyle(c).visibility !== "hidden" && !/fixed|sticky/.test(getComputedStyle(c).position);
   const all = [...el.querySelectorAll("*")], leaves = all.filter((c) => !c.firstElementChild && shown(c));
   const items = leaves.length ? leaves : all.filter((c) => getComputedStyle(c).overflowY !== "visible" && shown(c));
   const lastItem = items.sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom)[0];
@@ -59,7 +60,7 @@ const PAGES = [
   ["timeline", (p) => `#project/${p.project.id}/timeline`, ".task-timeline"],
   ["capacity", (p) => `#project/${p.project.id}/capacity`, "#view-content[data-layout-view='capacity']"],
   ["settings", (p) => `#project/${p.project.id}/settings/organisation`, ".settings-content, #settings-panel"],
-  ["workflow settings", (p) => `#project/${p.project.id}/settings/workflow`, "#settings-panel .workflow-editor"],
+  ["appearance settings", (p) => `#project/${p.project.id}/settings/personal`, "#settings-panel .setting-row"],
   ["home", () => "#home", ".home-grid"],
   // Help (and Roadmap, the same page) has the bar only when it is opened from a project, with its button in the sidebar.
   ["help", (p) => `#project/${p.project.id}/list`, ".task-row", "Help & guides"],

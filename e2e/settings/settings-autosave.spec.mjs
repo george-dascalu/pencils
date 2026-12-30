@@ -248,6 +248,23 @@ test("a new person or team waits for its name before the first save", async ({ p
   expect(saved.teams.map((t) => t.name)).toContain("Site");
 });
 
+test("Show the field opens the row of a person that has no name", async ({ page }) => {
+  await page.goto(`${app.base}/#project/${app.project.id}/settings/organisation`);
+  await page.locator("[data-add-person]").click();
+  const row = page.locator("[data-person]").last(), name = row.locator('[data-person-field="name"]');
+  await row.locator("summary").click();
+  await expect(name).toBeHidden();
+  const live = await page.locator("[data-settings-save] [role=status]").elementHandle();
+  await page.locator('#organisation-form [name="body"]').fill("Festivals on the coast");
+  await page.keyboard.press("Tab");
+  await page.getByRole("button", { name: "Show the field" }).click();
+  await expect(name).toBeFocused();
+  await name.fill("Yuki");
+  await page.keyboard.press("Tab");
+  await expect(status(page)).toHaveText("Saved");
+  expect(await live.evaluate((el) => el.isConnected && el.textContent), "a screen reader follows one element").toBe("Saved");
+});
+
 // F0.24-15: a save that failed says why beside the title, which stays on the screen, with one button.
 test("a failed save says why, and Try again saves it", async ({ page }) => {
   await page.goto(url("general"));
