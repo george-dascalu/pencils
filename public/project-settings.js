@@ -11,6 +11,7 @@ import { projectCalendarFeed } from "./project-calendar-feed.js";
 import { projectRecords } from "./project-records.js";
 import { debugEntries, clearDebugLog } from "./debug-log.js";
 import { formatDateTime } from "./format-date.js";
+import { settingGroup, settingRow, settingSwitch } from "./setting-rows.js";
 
 export const settingsPages = [
   [
@@ -198,7 +199,7 @@ export function autosaveSettings(form, busy, state) {
   const save = (event, report) => {
     if (busy()) return;
     if (form.checkValidity()) return void form.requestSubmit();
-    settingsSaveState(state, "Not saved");
+    settingsInvalid(state, form);
     if (report && event.target.willValidate && !event.target.checkValidity()) event.target.reportValidity();
   };
   // A name typed for something not yet added (a new status or card type) isn't a setting.
@@ -222,11 +223,27 @@ export function autosaveSettings(form, busy, state) {
 export function settingsSettled(form) {
   for (const field of form.elements) if ("defaultValue" in field && !field.closest("[data-settings-staging]")) field.defaultValue = field.value;
 }
-// "Saving…", "Saved" or "Not saved" beside the page title, kept across the redraw after a save.
-export function settingsSaveState(state, text) {
+// "Saving…", "Saved" or "Not saved" beside the page title, which stays on the screen (F0.24-14), and
+// is kept across the redraw after a save. A save that failed says why, with one button: try again,
+// show the field that isn't valid yet, or load what someone else saved since (`repair`).
+const repairs = { again: "Try again", field: "Show the field", load: "Load the saved values" };
+export function settingsSaveState(state, text, problem = "", repair = "") {
   state.settingsSaveState = text;
-  const status = document.querySelector("[data-settings-save-state]");
-  if (status) status.textContent = text;
+  state.settingsSaveProblem = { problem, repair };
+  const box = document.querySelector("[data-settings-save]");
+  if (box) box.outerHTML = saveStateHTML(state);
+}
+function saveStateHTML(state) {
+  const { problem = "", repair = "" } = state.settingsSaveProblem || {}, text = state.settingsSaveState || "";
+  return `<div class="settings-save${text === "Not saved" ? " failed" : ""}" data-settings-save><span role="status"><span class="settings-save-state" data-settings-save-state>${escapeType(text)}</span>${problem ? ` <span data-settings-save-problem>${escapeType(problem)}</span>` : ""}</span>${repair ? `<button type="button" class="button small" data-settings-repair="${repair}">${repairs[repair]}</button>` : ""}</div>`;
+}
+// Why a save failed: a conflict can't be tried again as it is.
+export const settingsSaveFailed = (state, error) => settingsSaveState(state, "Not saved", error.message, error.status === 409 ? "load" : "again");
+// The first field that isn't valid yet, by its name on the page.
+export function settingsInvalid(state, form) {
+  const field = [...form.elements].find((el) => el.willValidate && !el.checkValidity());
+  const name = field && (field.labels?.[0]?.textContent.trim() || field.getAttribute("aria-label"));
+  settingsSaveState(state, "Not saved", field ? `${name ? `${name}: ` : ""}${field.validationMessage}` : "", field ? "field" : "");
 }
 
 export function projectSettings(ctx, { sources, automations, personal, organisationEditor }) {
@@ -288,6 +305,8 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
       if (!state.organisation) return false;
       clean();
       state.helpArticle = null;
+      state.settingsSaveState = "";
+      state.settingsSaveProblem = null;
       state.directoryPage = "settings";
       state.settingsSection = workspaceSections.has(section) ? section : "personal";
       state.settingsDetail = "";
@@ -300,6 +319,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
     state.helpArticle = null;
     clean();
     state.settingsSaveState = "";
+    state.settingsSaveProblem = null;
     state.settingsKeep = false;
     state.view = "settings";
     state.settingsSection = state.project.personal && !["trash", "hotkeys"].includes(section) ? "personal" : settingsPage(section)[0];
@@ -326,27 +346,39 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
   function form(body, id = "project-form") {
     return `<form id="${id}" data-settings-form data-edit="true" data-revision="${esc(state.project.revision)}"><div class="dialog-body"><div class="form-error hidden" role="alert"></div>${body}</div></form>`;
   }
-  const field = (name, title, value, extra = "") =>
-    `<label class="field">${title}<input name="${name}" value="${esc(value || "")}" ${extra}></label>`;
+  // The hidden button is what a save presses (app.js).
+  function organisation() {
+    const o = state.organisation;
+    return `<form id="organisation-form" data-id="${esc(o.id)}" data-revision="${esc(o.revision || "")}"><div class="dialog-body">${settingGroup("", settingRow("Organisation name", (at) => `<input ${at} name="title" value="${esc(o.title)}" placeholder="A company, a team, or your own space" maxlength="300" required>`, { wide: true })
+      + settingRow("Description", (at) => `<textarea ${at} name="body" rows="3" placeholder="What brings these projects together?">${esc(o.body)}</textarea>`, { wide: true })
+      + settingRow("Organisation colour", colorPicker({ label: "Organisation colour", value: o.color })))}</div><button type="submit" hidden></button></form>`;
+  }
   function general() {
     const p = state.project;
     return form(
-      `${field("title", "Project name", p.title, 'required maxlength="300"')}${field("key", "Project key", p.key, 'required pattern="[A-Za-z][A-Za-z0-9]{1,11}" maxlength="12"')}<p class="field-hint">Card IDs look like <strong data-key-example>${esc(p.key)}-1</strong>. Existing IDs remain available as aliases when the key changes.</p><label class="field">Description<textarea name="body" rows="4" placeholder="What is this project for?">${esc(p.body)}</textarea></label><div class="field-row"><div class="field">Project colour${colorPicker({ label: "Project colour", value: p.color })}</div></div>${calendarFeed.html()}`,
+      settingGroup("", settingRow("Project name", (at) => `<input ${at} name="title" value="${esc(p.title || "")}" required maxlength="300">`, { wide: true })
+        + settingRow("Project key", (at) => `<input ${at} name="key" value="${esc(p.key || "")}" required pattern="[A-Za-z][A-Za-z0-9]{1,11}" maxlength="12">`, { wide: true, hint: `Card IDs start with it: <strong data-key-example>${esc(p.key)}-1</strong>. Old IDs continue to work.` })
+        + settingRow("Description", (at) => `<textarea ${at} name="body" rows="3" placeholder="What is this project for?">${esc(p.body)}</textarea>`, { wide: true })
+        + settingRow("Project colour", colorPicker({ label: "Project colour", value: p.color })))
+        + calendarFeed.html(),
     );
   }
   function views() {
     const p = state.project;
-    return form(`<label class="field">Default view<select name="default_view">${options(["overview", "documents", "list", "tree", "table", "kanban", "board", "calendar", "timeline", "capacity"].filter((view) => viewOn({ off: state.config?.off }, view) || view === p.default_view), p.default_view === "drawing" ? "board" : p.default_view, { board: "Boards" })}</select></label>${projectViews()}`);
+    return form(`${settingGroup("", settingRow("Default view", (at) => `<select ${at} name="default_view">${options(["overview", "documents", "list", "tree", "table", "kanban", "board", "calendar", "timeline", "capacity"].filter((view) => viewOn({ off: state.config?.off }, view) || view === p.default_view), p.default_view === "drawing" ? "board" : p.default_view, { board: "Boards" })}</select>`, { hint: "The view that opens first." }))}${projectViews()}`);
   }
   // T39: the views and components this project offers; a component's box turns all its views on or off.
   function projectViews() {
     // Ticked while the view shows: a card field it needs being off hides it too (F0.22-68).
     const on = (view) => viewOn(state.config, view), names = { list: "List", tree: "Tree", table: "Table", kanban: "Kanban", calendar: "Calendar", timeline: "Timeline", capacity: "Capacity" };
-    return `<fieldset class="card-fields project-views"><legend>Views</legend><p class="field-hint">Overview is always on. Views you turn off leave the tabs and the New menu; nothing in the project is deleted.</p>${VIEW_GROUPS.map(([id, name, views]) => `<div class="project-view-group"><label><input type="checkbox" data-view-group="${id}" ${views.some(on) ? "checked" : ""} ${views.length === 1 ? `name="project-view" value="${views[0]}"` : ""}> ${name}</label>${views.length > 1 ? `<div class="card-field-list">${views.map((view) => `<label><input type="checkbox" name="project-view" value="${view}" data-group="${id}" ${on(view) ? "checked" : ""}> ${names[view]}</label>`).join("")}</div>` : ""}</div>`).join("")}</fieldset>`;
+    return settingGroup("Views", VIEW_GROUPS.map(([id, name, views]) =>
+      settingRow(name, (at) => settingSwitch(`${at} data-view-group="${id}" ${views.some(on) ? "checked" : ""} ${views.length === 1 ? `name="project-view" value="${views[0]}"` : ""}`))
+      + (views.length > 1 ? views.map((view) => settingRow(names[view], (at) => settingSwitch(`${at} name="project-view" value="${view}" data-group="${id}" ${on(view) ? "checked" : ""}`), { className: "part" })).join("") : "")).join(""), { note: "Overview is always on. A view that is off leaves the tabs and the New menu. Nothing is deleted." });
   }
   function teams() {
     return form(
-      `<label class="field">Organisation<select name="organisation" required>${state.organisations.map((o) => `<option value="${esc(o.id)}" ${o.id === state.project.organisation ? "selected" : ""}>${esc(o.title)}</option>`).join("")}</select></label><p class="field-hint">Moving organisations moves this project, its cards and boards; then choose its people from the new organisation.</p>${fieldOn(state.config, "assignee") ? `<label class="field">Auto-assign new cards<select name="default_assignee"><option value="">Nobody</option>${projectPeople(state).map((p) => `<option value="${esc(p.id)}" ${p.id === state.config?.default_assignee ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label><p class="field-hint">New cards start assigned to this person, and can still be changed.</p>` : ""}`,
+      settingGroup("", settingRow("Organisation", (at) => `<select ${at} name="organisation" required>${state.organisations.map((o) => `<option value="${esc(o.id)}" ${o.id === state.project.organisation ? "selected" : ""}>${esc(o.title)}</option>`).join("")}</select>`, { hint: "A move takes the project, its cards and its boards. Then choose its people again." })
+        + (fieldOn(state.config, "assignee") ? settingRow("Auto-assign new cards", (at) => `<select ${at} name="default_assignee"><option value="">Nobody</option>${projectPeople(state).map((p) => `<option value="${esc(p.id)}" ${p.id === state.config?.default_assignee ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select>`, { hint: "You can change it on each card." }) : "")),
     );
   }
   function customField(
@@ -373,10 +405,13 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
     return form(types, "workflow-form");
   }
   function importPage() {
-    return `<form id="settings-import" data-settings-form><div class="dialog-body"><p>Each selected Markdown file creates one card. Your original files are kept. To keep an Obsidian folder in sync, use ${link("sources", "Data sources & sync")} instead.</p><label class="field">Markdown notes<input type="file" name="notes" accept=".md,text/markdown" multiple required></label><p class="field-hint">Up to 200 files per import. Review the selection before creating cards.</p><div data-import-preview aria-live="polite"></div><div class="form-error hidden" role="alert"></div></div><div class="dialog-foot"><button type="submit" class="button primary" disabled>Import selected notes</button></div></form>`;
+    return `<form id="settings-import" data-settings-form><div class="dialog-body"><p>Each selected Markdown file creates one card. Your original files are kept. To keep an Obsidian folder in sync, use ${link("sources", "Data sources & sync")} instead.</p>${settingGroup("", settingRow("Markdown notes", (at) => `<input ${at} type="file" name="notes" accept=".md,text/markdown" multiple required>`, { wide: true, hint: "200 files at most in one import. Review the list before you make the cards." }))}<div data-import-preview aria-live="polite"></div><div class="form-error hidden" role="alert"></div></div><div class="dialog-foot"><button type="submit" class="button primary" disabled>Import selected notes</button></div></form>`;
   }
   function advanced() {
-    return `<div class="settings-page-body"><section class="settings-action-row"><div><h3>Version history</h3><p>Review saved project settings and restore an earlier version.</p></div><button class="button" data-feature="project-history">Version history</button></section><section class="settings-action-row"><div><h3>${state.project.archived ? "Restore archived project" : "Archive project"}</h3><p>Keep cards and boards while hiding the project from active planning. Restore it at any time.</p></div><button class="button" data-feature="project-archive">${state.project.archived ? "Unarchive project" : "Archive project"}</button></section><section class="settings-action-row settings-danger"><div><h3>Move project to Trash</h3><p>Moves this project and all its cards and boards to Trash. Restore it from Settings → Appearance &amp; workspace → Recovery &amp; backups.</p></div><button class="button danger" data-feature="project-delete">Move to Trash</button></section></div>`;
+    const archived = state.project.archived;
+    return `<div class="settings-page-body">${settingGroup("", settingRow("Version history", '<button type="button" class="button" data-feature="project-history">Version history</button>', { hint: "Go back to an earlier version of the project's settings." }))}${settingGroup(archived ? "Open or delete" : "Archive or delete",
+      settingRow(archived ? "Open this project again" : "Archive this project", `<button type="button" class="button" data-feature="project-archive">${archived ? "Unarchive project" : "Archive project"}</button>`, { hint: archived ? "It comes back to the Projects list." : "It leaves the Projects list. You can open it again at any time." })
+      + settingRow("Move this project to Trash", '<button type="button" class="button danger" data-feature="project-delete">Move to Trash</button>', { hint: "Its cards and boards go with it. Restore it from Settings → Appearance &amp; workspace → Recovery &amp; backups." }), { className: "danger" })}</div>`;
   }
   // Settings → Debug (owner request T96): what failed, newest first. This browser's list is for
   // everyone; the server's (failed requests, errors and warnings) is for administrators.
@@ -389,12 +424,12 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
     const browser = debugEntries();
     const errors = Object.values(data?.errors || {}).reduce((a, b) => a + b, 0);
     const summary = data
-      ? `<div class="settings-health-summary"><section><strong>${Math.floor(data.uptime_seconds / 60)} min</strong><span>Server uptime</span></section><section><strong>${errors}</strong><span>HTTP errors since restart</span></section><section><strong>${data.journal_conflicts?.length || 0}</strong><span>File recovery conflicts</span></section></div>`
+      ? settingGroup("Server", settingRow("Server uptime", `${Math.floor(data.uptime_seconds / 60)} min`) + settingRow("HTTP errors since restart", String(errors)) + settingRow("File recovery conflicts", String(data.journal_conflicts?.length || 0)))
       : "";
     const server = data
-      ? `<section class="settings-debug-group"><h3>Server: failed requests</h3>${data.failures.length ? `<ol class="settings-record-list" data-debug-server aria-label="Server's failed requests">${data.failures.map((f) => failureRow(`${f.method} ${f.path} · ${f.status}`, f.at, f.message)).join("")}</ol>` : '<p class="field-hint">No failed requests since the server started.</p>'}</section><section class="settings-debug-group"><h3>Server: errors and warnings</h3>${data.log.length ? `<ol class="settings-record-list" data-debug-log aria-label="Server errors and warnings">${data.log.map((l) => failureRow(l.level === "warn" ? "Warning" : "Error", l.at, l.message)).join("")}</ol>` : '<p class="field-hint">No errors or warnings since the server started.</p>'}</section><section class="settings-action-row settings-debug-group"><div><h3>Search index</h3><p>Rebuild if search results do not match the files in your vault. This does not change your cards or boards.</p></div><button class="button" data-settings-rebuild>Rebuild search index</button></section><p role="status" data-diagnostics-result></p><details><summary>Technical details</summary><pre class="source-description">${esc(JSON.stringify(data, null, 2))}</pre></details>`
+      ? `<section class="settings-debug-group"><h3>Server: failed requests</h3>${data.failures.length ? `<ol class="settings-record-list" data-debug-server aria-label="Server's failed requests">${data.failures.map((f) => failureRow(`${f.method} ${f.path} · ${f.status}`, f.at, f.message)).join("")}</ol>` : '<p class="field-hint">No failed requests since the server started.</p>'}</section><section class="settings-debug-group"><h3>Server: errors and warnings</h3>${data.log.length ? `<ol class="settings-record-list" data-debug-log aria-label="Server errors and warnings">${data.log.map((l) => failureRow(l.level === "warn" ? "Warning" : "Error", l.at, l.message)).join("")}</ol>` : '<p class="field-hint">No errors or warnings since the server started.</p>'}</section>${settingGroup("", settingRow("Search index", '<button type="button" class="button" data-settings-rebuild>Rebuild search index</button>', { hint: "Rebuild it if Search does not find a file. Your cards and boards do not change." }))}<p role="status" data-diagnostics-result></p><details><summary>Technical details</summary><pre class="source-description">${esc(JSON.stringify(data, null, 2))}</pre></details>`
       : '<p class="field-hint settings-debug-group">The server’s failed requests and log are for administrators.</p>';
-    host.innerHTML = `<div class="settings-page-body">${summary}<section class="settings-debug-group"><div class="settings-debug-head"><h3>This browser</h3><button type="button" class="button small" data-debug-copy>${icon("duplicate")}Copy</button><button type="button" class="button small" data-debug-clear aria-label="Clear this browser's list">${icon("trash")}Clear</button></div>${browser.length ? `<ol class="settings-record-list" data-debug-browser aria-label="This browser's failures">${browser.map(browserRow).join("")}</ol>` : ""}<p class="field-hint" data-debug-browser-empty ${browser.length ? "hidden" : ""}>Nothing has failed in this browser this session.</p></section>${server}</div>`;
+    host.innerHTML = `<div class="settings-page-body"><section class="settings-debug-group"><div class="settings-debug-head"><h3>This browser</h3><button type="button" class="button small" data-debug-copy>${icon("duplicate")}Copy</button><button type="button" class="button small" data-debug-clear aria-label="Clear this browser's list">${icon("trash")}Clear</button></div>${browser.length ? `<ol class="settings-record-list" data-debug-browser aria-label="This browser's failures">${browser.map(browserRow).join("")}</ol>` : ""}<p class="field-hint" data-debug-browser-empty ${browser.length ? "hidden" : ""}>Nothing has failed in this browser this session.</p></section>${summary}${server}</div>`;
     host.querySelector("[data-debug-clear]").onclick = () => {
       clearDebugLog();
       host.querySelector("[data-debug-browser]")?.remove();
@@ -477,7 +512,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
       })
       .join(
         "",
-      )}</nav><label class="field settings-mobile-nav">Settings section<select id="settings-section-select">${pages.map(([id, name]) => `<option value="${id}" ${id === section ? "selected" : ""}>${name}</option>`).join("")}</select></label></aside><section class="settings-content"><header class="settings-section-heading">${detail ? `${link(section, "← Back to " + title)}` : ""}<h2 id="settings-page-title" tabindex="-1">${esc(title)}</h2><span class="settings-save-state" role="status" data-settings-save-state>${esc(state.settingsSaveState || "")}</span><p>${description}</p></header><div id="settings-panel" aria-live="polite"><p class="settings-loading" role="status">Loading ${esc(title.toLowerCase())}…</p></div></section>`;
+      )}</nav><label class="field settings-mobile-nav">Settings section<select id="settings-section-select">${pages.map(([id, name]) => `<option value="${id}" ${id === section ? "selected" : ""}>${name}</option>`).join("")}</select></label></aside><section class="settings-content"><header class="settings-section-heading">${detail ? `${link(section, "← Back to " + title)}` : ""}<h2 id="settings-page-title" tabindex="-1">${esc(title)}</h2>${saveStateHTML(state)}</header><p class="settings-description">${description}</p><div id="settings-panel" aria-live="polite"><p class="settings-loading" role="status">Loading ${esc(title.toLowerCase())}…</p></div></section>`;
     // The rail is rebuilt with the page: keep where it was scrolled to, with the open section in view.
     const rail = content.querySelector(".settings-navigation");
     rail.scrollTop = railScroll;
@@ -511,7 +546,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
         return;
       }
       if (section === "organisation") {
-        host.innerHTML = ctx.organisationFormHTML();
+        host.innerHTML = organisation();
         // People and teams are edited here, their one home.
         const organisationForm = host.querySelector("form");
         organisationEditor(organisationForm);
@@ -586,7 +621,9 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
       if (section === "hierarchy") installTypeLooks(f, state.config, { esc, colorPicker });
       // Assignee, status and priority share one box whose border takes the priority's colour.
       if (section === "workflow")
-        f.querySelector(".dialog-body").insertAdjacentHTML("beforeend", `<fieldset class="card-fields"><legend>Card fields</legend><p class="field-hint">Cards always show their ID and title. Turn off the fields this project doesn't use: their values stay in the files, and views that need a field that's off leave the tabs.</p><div class="card-field-list">${CARD_FIELDS.map(([key, name]) => `<label><input type="checkbox" name="card-field" value="${key}" ${fieldOn(schema, key) ? "checked" : ""}> ${name}</label>`).join("")}</div></fieldset><fieldset class="card-fields new-card-parts"><legend>New card form</legend><p class="field-hint">What the New card form shows, besides the title. A part left out keeps its default, and the card can still be edited once it's created.</p><div class="card-field-list">${NEW_CARD_PARTS.filter(([key]) => newCardPartOffered(schema, key)).map(([key, name]) => `<label><input type="checkbox" name="new-card-part" value="${key}" ${schema.create_off?.includes(key) ? "" : "checked"}> ${name}</label>`).join("")}</div></fieldset><fieldset class="priority-colors"><legend>Priority colours</legend><p class="field-hint">A card's assignee, status and priority share one box with a border in its priority's colour.</p><div class="priority-color-list">${priorityOptions.map((priority) => `<div class="field">${esc(priorityLabel(priority))}${colorPicker({ label: `${priorityLabel(priority)} priority colour`, value: taskFieldColor(state, "priority", priority), name: `priority-color-${priority}` })}</div>`).join("")}</div></fieldset>`);
+        f.querySelector(".dialog-body").insertAdjacentHTML("beforeend", settingGroup("Card fields", `<div class="card-field-list">${CARD_FIELDS.map(([key, name]) => `<label><input type="checkbox" name="card-field" value="${key}" ${fieldOn(schema, key) ? "checked" : ""}> ${name}</label>`).join("")}</div>`, { note: "Cards always show their ID and title. Turn off the fields that this project does not use. Their values stay in the files. A view that needs a field that is off leaves the tabs." })
+          + settingGroup("New card form", `<div class="card-field-list">${NEW_CARD_PARTS.filter(([key]) => newCardPartOffered(schema, key)).map(([key, name]) => `<label><input type="checkbox" name="new-card-part" value="${key}" ${schema.create_off?.includes(key) ? "" : "checked"}> ${name}</label>`).join("")}</div>`, { note: "What the New card form shows below the title. A part that is off keeps its default. You can edit it on the card later." })
+          + settingGroup("Priority colours", priorityOptions.map((priority) => settingRow(esc(priorityLabel(priority)), colorPicker({ label: `${priorityLabel(priority)} priority colour`, value: taskFieldColor(state, "priority", priority), name: `priority-color-${priority}` }))).join("")));
       if (section !== "import") autosaveSettings(f, () => state.settingsSaving, state);
       f.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -717,10 +754,9 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
           }
         } catch (e) {
           if (!submit && f.isConnected) {
-            settingsSaveState(state, "Not saved");
+            settingsSaveFailed(state, e);
             state.settingsFailed = true;
-          }
-          if (f.isConnected) {
+          } else if (f.isConnected) {
             error.textContent = e.message;
             error.classList.remove("hidden");
           } else toast(e.message, true);
@@ -732,7 +768,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
           else if (f.isConnected && state.settingsEdits !== edits) queueMicrotask(() => {
             if (!f.isConnected) return;
             if (f.checkValidity()) f.requestSubmit();
-            else settingsSaveState(state, "Not saved");
+            else settingsInvalid(state, f);
           });
         }
       });
@@ -742,6 +778,17 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
     } finally {
       if (scroller.isConnected) scroller.scrollTop = pageScroll;
     }
+  }
+  // The button beside "Not saved".
+  async function repair(kind) {
+    const form = document.querySelector("#settings-panel form[data-autosave]");
+    if (!form) return;
+    if (kind !== "load") return form.reportValidity() ? form.requestSubmit() : undefined;
+    // What someone else saved takes the place of the edit that couldn't be.
+    clean();
+    settingsSaveState(state, "");
+    await refresh(false);
+    renderApp();
   }
   document.addEventListener("click", async (event) => {
     const nav = event.target.closest("[data-settings-section]");
@@ -756,6 +803,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
     if (!target?.closest(".project-settings-layout")) return;
     if (target.hasAttribute("data-settings-parent")) open(page()[0]);
     if (target.hasAttribute("data-settings-retry")) void render();
+    if (target.hasAttribute("data-settings-repair")) await repair(target.dataset.settingsRepair);
     if (target.hasAttribute("data-settings-add-field")) {
       document
         .querySelector("[data-settings-fields]")

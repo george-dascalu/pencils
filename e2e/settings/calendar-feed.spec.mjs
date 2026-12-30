@@ -25,7 +25,7 @@ onDevices(["desktop", "phone"], () => test("a calendar link is made, copied, rep
   expect(await (await request.get(link)).text()).toContain("SUMMARY:Dentist");
 
   // The name is left of its controls, or above them on phones, inside the page.
-  const [box, controls] = await row.evaluate((el) => [el, el.lastElementChild].map((e) => e.getBoundingClientRect().toJSON()));
+  const [box, controls] = await row.locator(".setting-row").first().evaluate((el) => [el, el.lastElementChild].map((e) => e.getBoundingClientRect().toJSON()));
   if (device === "phone") expect(controls.top).toBeGreaterThan(box.top + 8);
   else expect(controls.left).toBeGreaterThan(box.left + box.width / 2);
   expect(controls.right).toBeLessThanOrEqual(box.right + 1);

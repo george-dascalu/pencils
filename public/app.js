@@ -78,7 +78,7 @@ import { setHTML } from "./morph.js";
 import { keepScroll } from "./keep-scroll.js";
 import { createMarkdown } from "./markdown.js";
 import { installFeatures } from "./features.js";
-import { settingsSaveState, settingsSettled } from "./project-settings.js";
+import { settingsSaveState, settingsSaveFailed, settingsInvalid, settingsSettled } from "./project-settings.js";
 import { itemWindow } from "./item-window.js";
 const $ = (selector, root = document) => root.querySelector(selector);
 // The sidebar opens over the content, so the swipe in from the left edge opens it.
@@ -1647,7 +1647,6 @@ const features = installFeatures({ welcomePage,
   renderView,
   refresh,
   applyBoard,
-  organisationFormHTML,
   openProject,
   openView,
   openSelectMenu: (select, anchor) => selectMenus.open(select, anchor),
@@ -1679,12 +1678,9 @@ const features = installFeatures({ welcomePage,
 });
 kanbanDrag({ state, task, patchTask, renderView, storage, toast, statusNames });
 // New organisations are created in a dialog; the current one is edited on the Settings page.
-function organisationFormHTML(organisation = state.organisation) {
-  const edit = !!organisation?.id;
-  return `<form id="organisation-form" data-id="${esc(edit ? organisation.id : "")}" data-revision="${esc(organisation.revision || "")}">${edit ? "" : dialogHead("A home for your projects")}<div class="dialog-body"><div class="form-error hidden" role="alert"></div><label class="field">Organisation name<input name="title" value="${esc(organisation.title)}" placeholder="A company, a team, or your own space" maxlength="300" required ${edit ? "" : "autofocus"}></label><label class="field">Description<textarea name="body" rows="3" placeholder="What brings these projects together?">${esc(organisation.body)}</textarea></label><div class="field">Organisation colour${colorPicker({ label: "Organisation colour", value: organisation.color })}</div><p>Each organisation has its own project list. You can switch organisations at any time.</p></div><div class="dialog-foot" ${edit ? "hidden" : ""}><button type="button" class="button" data-action="dialog-close">Cancel</button><button type="submit" class="button primary">${edit ? "Save organisation" : "Create organisation"}</button></div></form>`;
-}
+// A new organisation. Settings edits one (organisationForm in project-settings.js).
 function organisationDialog() {
-  showDialog(`<dialog class="dialog">${organisationFormHTML({ title: "", body: "", color: "#66856f" })}</dialog>`, "organisation");
+  showDialog(`<dialog class="dialog"><form id="organisation-form" data-id="">${dialogHead("A home for your projects")}<div class="dialog-body"><div class="form-error hidden" role="alert"></div><label class="field">Organisation name<input name="title" placeholder="A company, a team, or your own space" maxlength="300" required autofocus></label><label class="field">Description<textarea name="body" rows="3" placeholder="What brings these projects together?"></textarea></label><div class="field">Organisation colour${colorPicker({ label: "Organisation colour", value: "#66856f" })}</div><p>Each organisation has its own project list. You can switch organisations at any time.</p></div><div class="dialog-foot"><button type="button" class="button" data-action="dialog-close">Cancel</button><button type="submit" class="button primary">Create organisation</button></div></form></dialog>`, "organisation");
 }
 function projectDialog(edit = false) {
   if (!canNavigate()) return;
@@ -2550,7 +2546,7 @@ document.addEventListener("submit", async (event) => {
           queueMicrotask(() => {
             if (!form.isConnected) return;
             if (form.checkValidity()) form.requestSubmit();
-            else settingsSaveState(state, "Not saved");
+            else settingsInvalid(state, form);
           });
         } else if (state.settingsTyped !== typed) {
           // Reattaching an input being typed in loses its pending native change event.
@@ -2697,8 +2693,9 @@ document.addEventListener("submit", async (event) => {
     }
   } catch (error) {
     if (form.id === "organisation-form" && form.dataset.id && form.isConnected) {
-      settingsSaveState(state, "Not saved");
+      settingsSaveFailed(state, error);
       state.settingsFailed = true;
+      return;
     }
     const output = $(".form-error", form);
     if (output) {

@@ -65,9 +65,10 @@ test("the closed sidebar is hidden from assistive technology, and opening it lea
 test("all eight fonts load from the local server and apply to the page", async ({ page }) => {
   await openProject(page);
   await openPersonal(page);
-  await expect(page.locator('[name="personal-font"]')).toHaveCount(8);
+  const font = page.getByRole("combobox", { name: "Workspace font", exact: true });
+  await expect(font.locator("option")).toHaveCount(8);
   for (const [value, name] of await page.evaluate(() => window.PencilsAppearance.fonts)) {
-    await page.locator(`[name=personal-font][value=${value}]`).check();
+    await font.selectOption(value);
     const loaded = await page.evaluate(async (name) => {
       const fonts = await document.fonts.load(`16px "${name}"`);
       return fonts.length > 0 && fonts.every((f) => f.status === "loaded");
@@ -80,7 +81,7 @@ test("all eight fonts load from the local server and apply to the page", async (
 test("the chosen font and dark theme survive a reload", async ({ page }) => {
   await openProject(page);
   await openPersonal(page);
-  await page.locator("[name=personal-font][value=spacegrotesk]").check();
+  await page.getByRole("combobox", { name: "Workspace font", exact: true }).selectOption("spacegrotesk");
   await page.locator("[name=personal-theme][value=dark]").check();
   await expect(html(page)).toHaveAttribute("data-theme", "dark");
   await closePersonal(page);

@@ -45,7 +45,7 @@ onDevices(["desktop", "phone"], () => test("a theme is chosen beside Light, Dark
   await themes.selectOption("paper");
   await expect(page.locator("html")).toHaveAttribute("data-look", "paper");
   expect(await token(page, "--green")).toBe("#85600f");
-  await page.getByText("Dark", { exact: true }).click();
+  await page.getByRole("radio", { name: "Dark", exact: true }).check();
   expect(await token(page, "--green")).toBe("#e0b45c");
   // Style settings still win over the theme.
   await page.evaluate(() => window.PencilsAppearance.write({ style: { accent: "#123456" } }));

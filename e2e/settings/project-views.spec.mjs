@@ -26,12 +26,12 @@ test("Settings → Views turns views and components off, and they leave the tabs
   const project = await seed();
   await page.goto(url(project, "settings/views"));
   const views = page.getByRole("group", { name: "Views", exact: true });
-  await views.getByRole("checkbox", { name: "Boards", exact: true }).uncheck();
-  await views.getByRole("checkbox", { name: "Calendar", exact: true }).uncheck();
+  await views.getByRole("switch", { name: "Boards", exact: true }).uncheck();
+  await views.getByRole("switch", { name: "Calendar", exact: true }).uncheck();
   // A component's checkbox turns all its views off at once.
-  await views.getByRole("checkbox", { name: "Tasks", exact: true }).uncheck();
-  for (const name of ["List", "Tree", "Table", "Kanban"]) await expect(views.getByRole("checkbox", { name, exact: true })).not.toBeChecked();
-  await expect(views.getByRole("checkbox", { name: "Planning", exact: true }), "Planning keeps Timeline and Capacity").toBeChecked();
+  await views.getByRole("switch", { name: "Tasks", exact: true }).uncheck();
+  for (const name of ["List", "Tree", "Table", "Kanban"]) await expect(views.getByRole("switch", { name, exact: true })).not.toBeChecked();
+  await expect(views.getByRole("switch", { name: "Planning", exact: true }), "Planning keeps Timeline and Capacity").toBeChecked();
   await expect(page.locator('#project-form [name="default_view"]'), "the default view leaves List as it goes").toHaveValue("overview");
   await settingsSaved(page);
   const saved = (await app.store.snapshot(project.id)).project;
@@ -52,7 +52,7 @@ test("Settings → Views turns views and components off, and they leave the tabs
 
   // Turning a view back on brings it back.
   await page.goto(url(project, "settings/views"));
-  await page.getByRole("group", { name: "Views", exact: true }).getByRole("checkbox", { name: "Boards", exact: true }).check();
+  await page.getByRole("group", { name: "Views", exact: true }).getByRole("switch", { name: "Boards", exact: true }).check();
   await settingsSaved(page);
   await page.goto(url(project, "overview"));
   await expect(tab(page, "board")).toHaveCount(1);
@@ -81,10 +81,10 @@ onDevices(["desktop", "phone"], () => test("Views has its own project category, 
   await expect(page.locator(".project-views")).toHaveCount(0);
   await showSettingsSection(page,"views");
   await expect(page.locator("#settings-page-title")).toHaveText("Views");
-  for(const name of ["Timeline","Capacity","Boards"]) await page.getByRole("checkbox",{name,exact:true}).uncheck();
+  for(const name of ["Timeline","Capacity","Boards"]) await page.getByRole("switch",{name,exact:true}).uncheck();
   await settingsSaved(page);
   await page.reload();
-  for(const name of ["Timeline","Capacity","Boards"]) await expect(page.getByRole("checkbox",{name,exact:true})).not.toBeChecked();
+  for(const name of ["Timeline","Capacity","Boards"]) await expect(page.getByRole("switch",{name,exact:true})).not.toBeChecked();
   await page.goto(url(project,"calendar"));
   await expect(tab(page,"planning")).toHaveAttribute("aria-current","page");
   await tab(page,"planning").click();
@@ -113,7 +113,7 @@ onDevices(["desktop", "ipad", "phone"], () => test("a single remaining layout op
     }
   }
   await page.goto(url(project, "settings/views"));
-  for (const name of ["Table", "Timeline"]) await page.getByRole("checkbox", { name, exact: true }).check();
+  for (const name of ["Table", "Timeline"]) await page.getByRole("switch", { name, exact: true }).check();
   await settingsSaved(page);
   for (const [area, view, choice] of [["tasks", "list", "Table"], ["planning", "calendar", "Timeline"]]) {
     await page.goto(url(project, view));
@@ -134,10 +134,10 @@ test("ticking a view whose card field is off turns the field on, and the view's 
   await app.store.createTask(project.id, { title: "Plan the week" });
   await page.goto(url(project, "settings/views"));
   const views = page.getByRole("group", { name: "Views", exact: true });
-  const tree = views.getByRole("checkbox", { name: "Tree", exact: true });
+  const tree = views.getByRole("switch", { name: "Tree", exact: true });
   await expect(tree).not.toBeChecked();
   // Another view's change keeps Tree out of the views turned off, so Parent coming back brings it.
-  await views.getByRole("checkbox", { name: "Boards", exact: true }).uncheck();
+  await views.getByRole("switch", { name: "Boards", exact: true }).uncheck();
   await settingsSaved(page);
   expect((await app.store.snapshot(project.id)).project.schema.views_off).toEqual(["board"]);
   await tree.check();
@@ -155,7 +155,7 @@ test("turning a component off turns off its view that a card field hides, so the
   const project = await app.store.createProject({ title: "No parent group", key: "NOPARG", schema: { off: ["parent"] } });
   await page.goto(url(project, "settings/views"));
   const views = page.getByRole("group", { name: "Views", exact: true });
-  await views.getByRole("checkbox", { name: "Tasks", exact: true }).uncheck();
+  await views.getByRole("switch", { name: "Tasks", exact: true }).uncheck();
   await settingsSaved(page);
   expect((await app.store.snapshot(project.id)).project.schema.views_off).toEqual(["list", "tree", "table", "kanban"]);
 });

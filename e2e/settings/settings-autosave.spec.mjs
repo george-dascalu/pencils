@@ -139,7 +139,7 @@ test("a section opened during a save shows the project once the save has finishe
 
 test("a view turned off and on again is saved on", async ({ page }) => {
   await page.goto(url("views"));
-  const kanban = page.getByRole("checkbox", { name: "Kanban", exact: true });
+  const kanban = page.getByRole("switch", { name: "Kanban", exact: true });
   await kanban.uncheck();
   await expect(status(page)).toHaveText("Saved");
   await expect.poll(async () => (await saved(app.project.id)).schema.views_off ?? []).toContain("kanban");
@@ -170,7 +170,7 @@ test("a later save does not overwrite an edit made elsewhere, even one made duri
   await name.fill("Second save");
   await name.blur();
   await expect(status(page)).toHaveText("Not saved");
-  await expect(page.locator("#project-form .form-error")).toBeVisible();
+  await expect(page.locator("[data-settings-save-problem]")).not.toBeEmpty();
   expect((await saved(app.project.id)).body).toBe("Changed elsewhere");
 });
 
@@ -248,4 +248,52 @@ test("a new person or team waits for its name before the first save", async ({ p
   const saved = await app.store.getOrganisation(await page.locator("#organisation-form").getAttribute("data-id"));
   expect(saved.people.map((p) => p.name)).toContain("Ines");
   expect(saved.teams.map((t) => t.name)).toContain("Site");
+});
+
+// F0.24-15: a save that failed says why beside the title, which stays on the screen, with one button.
+test("a failed save says why, and Try again saves it", async ({ page }) => {
+  await page.goto(url("general"));
+  let fail = true;
+  await page.route((u) => u.pathname === `/api/projects/${app.project.id}`, (route) => fail && route.request().method() === "PATCH" ? route.fulfill({ status: 500, json: { error: "The vault is unavailable." } }) : route.continue());
+  const body = page.locator('#project-form [name="body"]'), save = page.locator("[data-settings-save]");
+  await body.fill("Kept until it is saved");
+  await body.blur();
+  await expect(save).toContainText("Not saved The vault is unavailable.");
+  await expect(save).toHaveClass(/failed/);
+  await expect(page.locator("#project-form .form-error"), "said once").toBeHidden();
+  fail = false;
+  await save.getByRole("button", { name: "Try again" }).click();
+  await expect(status(page)).toHaveText("Saved");
+  await expect(save.getByRole("button")).toHaveCount(0);
+  expect((await app.store.snapshot(app.project.id)).project.body).toBe("Kept until it is saved");
+});
+
+test("a value that is not valid names its field, and the button goes to it", async ({ page }) => {
+  await page.goto(url("general"));
+  const key = page.locator('#project-form [name="key"]'), save = page.locator("[data-settings-save]");
+  await key.fill("1 bad");
+  await key.blur();
+  await expect(save).toContainText("Not saved Project key: ");
+  await page.locator("#settings-page-title").click();
+  await save.getByRole("button", { name: "Show the field" }).click();
+  await expect(key).toBeFocused();
+  await key.fill("OK2");
+  await key.blur();
+  await expect(status(page)).toHaveText("Saved");
+});
+
+test("after a conflict, the button loads what the other person saved", async ({ page }) => {
+  await page.goto(url("general"));
+  const name = page.locator('#project-form [name="title"]'), save = page.locator("[data-settings-save]");
+  await name.fill("Mine");
+  const fresh = (await app.store.snapshot(app.project.id)).project;
+  await app.store.updateProject(app.project.id, { revision: fresh.revision, title: "Theirs" });
+  await name.blur();
+  await expect(status(page)).toHaveText("Not saved");
+  await save.getByRole("button", { name: "Load the saved values" }).click();
+  await expect(name).toHaveValue("Theirs");
+  await expect(status(page)).toHaveText("");
+  await name.fill("Mine after theirs");
+  await name.blur();
+  await expect(status(page)).toHaveText("Saved");
 });

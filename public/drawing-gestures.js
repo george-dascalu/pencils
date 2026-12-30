@@ -1,3 +1,5 @@
+import { settingGroup, settingRow } from "./setting-rows.js";
+
 export const gestureDefaults = {
   doubleTap: "toggle-eraser",
   twoFingerTap: "undo",
@@ -27,32 +29,16 @@ export function readGestures() {
     return { ...gestureDefaults };
   }
 }
+// In Settings → You as rows; in the board's pen preferences (compact) as fields with their own message.
 export function gestureSettingsHTML({ compact = false } = {}) {
   const prefs = readGestures();
-  return `<fieldset class="appearance-group drawing-gesture-settings"><legend>Board gestures</legend>
-    ${compact ? "" : '<p class="field-hint">Pencil draws. Drag empty space with one finger to pan; tap or drag an object to select or move it. Pinch with two fingers to zoom.</p>'}
-    ${[
-      ["doubleTap", "Double-tap canvas"],
-      ["twoFingerTap", "Two-finger tap"],
-      ["penButton", "Pen side button (supported pens)"],
-    ]
-      .map(
-        ([key, title]) =>
-        `<label class="field">${title}<select data-drawing-gesture="${key}" aria-label="${title}">${Object.entries(
-            gestureActions,
-          )
-            .map(
-              ([action, name]) =>
-                `<option value="${action}" ${prefs[key] === action ? "selected" : ""}>${name}</option>`,
-            )
-            .join("")}</select></label>`,
-      )
-      .join("")}
-    ${compact ? "" : '<p class="field-hint">Apple Pencil barrel taps are unavailable in this browser app. The side-button shortcut works only with pens that send a button event. Use a canvas gesture or the pen/eraser buttons with Apple Pencil.</p>'}
-    <small data-gesture-save role="status" ${compact ? 'class="sr-only"' : ""}>${compact ? "" : "Changes apply immediately on this browser."}</small>
-  </fieldset>`;
+  const choices = (key) => Object.entries(gestureActions).map(([action, name]) => `<option value="${action}" ${prefs[key] === action ? "selected" : ""}>${name}</option>`).join("");
+  const fields = [["doubleTap", "Double-tap canvas"], ["twoFingerTap", "Two-finger tap"], ["penButton", "Pen side button (supported pens)"]];
+  if (!compact) return settingGroup("Board gestures", fields.map(([key, title]) => settingRow(title, (at) => `<select ${at} data-drawing-gesture="${key}">${choices(key)}</select>`, key === "penButton" ? { hint: "Only for pens that send a button event. Apple Pencil taps do not reach a browser app." } : {})).join(""), { note: "Pencil draws. Drag empty space with one finger to pan; tap or drag an object to select or move it. Pinch with two fingers to zoom." });
+  return `<fieldset class="appearance-group drawing-gesture-settings"><legend>Board gestures</legend>${fields.map(([key, title]) => `<label class="field">${title}<select data-drawing-gesture="${key}" aria-label="${title}">${choices(key)}</select></label>`).join("")}<small data-gesture-save role="status" class="sr-only"></small></fieldset>`;
 }
-export function installGestureSettings() {
+// `saved` reports a change made on the Settings page; the pen preferences have their own message.
+export function installGestureSettings(saved) {
   const syncFields = () => {
     const prefs = readGestures();
     for (const field of document.querySelectorAll("[data-drawing-gesture]"))
@@ -69,17 +55,14 @@ export function installGestureSettings() {
       ...readGestures(),
       [key]: event.target.value,
     });
-    const status = event.target
-      .closest(".drawing-gesture-settings")
-      ?.querySelector("[data-gesture-save]");
+    const status = event.target.closest(".drawing-gesture-settings")?.querySelector("[data-gesture-save]");
+    const say = (text) => (status ? (status.textContent = text) : saved(text));
     try {
       localStorage.setItem("pencils:drawing-gestures", JSON.stringify(prefs));
       syncFields();
-      if (status) status.textContent = "Saved in this browser.";
+      say("Saved in this browser");
     } catch {
-      if (status)
-        status.textContent =
-          "Browser storage unavailable; this change could not be saved.";
+      say("Not saved: this browser's storage is not available");
     }
   });
 }

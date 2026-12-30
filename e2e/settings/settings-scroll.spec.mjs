@@ -93,7 +93,9 @@ onDevices(["phone"], () => test("phones stack the sections above the page and sc
     expect(await pane(page).evaluate((el) => getComputedStyle(el).overflowY), start).toBe("visible");
     const scroller = page.locator("#view-content");
     await scroller.evaluate((el) => (el.scrollTop = el.scrollHeight));
-    await expect.poll(() => top(page.locator("#settings-page-title")), `${start}: the stacked page scrolls`).toBeLessThan(0);
+    await expect.poll(() => top(page.locator(".settings-description")), `${start}: the stacked page scrolls`).toBeLessThan(0);
+    // The title, with what happened to the last change, stays (F0.24-15).
+    await expect(page.locator("#settings-page-title")).toBeInViewport();
   }
 }));
 

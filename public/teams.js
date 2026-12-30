@@ -151,7 +151,7 @@ export function projectPeopleControls(form, state, esc) {
   let selected = form.dataset.edit === "true" ? projectPeople(state).map((p) => p.id) : [];
   const host = document.createElement("fieldset");
   host.className = "project-team-settings project-people-settings";
-  form.querySelector('[name="organisation"]').closest("label").after(host);
+  form.querySelector('[name="organisation"]').closest(".setting-group, label").after(host);
   function paint() {
     const org = state.organisations.find((o) => o.id === form.elements.organisation.value);
     const people = org?.people || [], teams = (org?.teams || []).filter((t) => t.members.length);

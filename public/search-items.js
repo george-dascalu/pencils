@@ -1,4 +1,5 @@
 import { focusOnOpen } from "./open-focus.js";
+import { settingGroup } from "./setting-rows.js";
 // Search's own order and removed items (owner request, 3 Nov 2026), kept for each person on the
 // server (server/search-items.js): Bookmarks and Commands are dragged into order within their own
 // list (or moved with Alt+Up/Down), and an item removed from Search waits in Settings → You.
@@ -139,7 +140,7 @@ export function installSearchItems({ api, esc, icon, toast, commands, bookmarks,
   function paintRemoved() {
     for (const el of document.querySelectorAll(".search-removed")) el.innerHTML = removedHTML();
   }
-  const settingsHTML = () => `<fieldset class="appearance-group"><legend>Search</legend><p class="field-hint">Items you removed from Search. Drag Bookmarks and Commands in Search to change their order.</p><div class="search-removed">${removedHTML()}</div></fieldset>`;
+  const settingsHTML = () => settingGroup("Search", `<div class="search-removed">${removedHTML()}</div>`, { note: "Items you removed from Search. Drag Bookmarks and Commands in Search to change their order." });
   async function mountSettings() {
     [choices] = await Promise.all([bookmarks.list().catch(() => []), saving.then(() => load())]);
     paintRemoved();

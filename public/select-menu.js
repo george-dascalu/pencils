@@ -121,7 +121,9 @@ export function installSelectMenus({ esc, icon, taskColor = () => "" }) {
         const colorField =
           source.closest("[data-task-color]")?.dataset.taskColor || field;
         const color = taskColor(colorField, option.value);
-        const text = `<span class="select-option-label${sample ? ' sr-only' : ''}">${esc(option.label)}</span>`;
+        // A font's name shows in that font.
+        const font = option.dataset.selectFont ? ` style="font-family:'${esc(option.dataset.selectFont)}',sans-serif"` : '';
+        const text = `<span class="select-option-label${sample ? ' sr-only' : ''}"${font}>${esc(option.label)}</span>`;
         const copy = option.dataset.selectDescription ? `<span class="select-option-copy">${text}<small class="select-option-description">${esc(option.dataset.selectDescription)}</small></span>` : text;
         return `${heading}<button type="button" role="option" tabindex="-1" ${color ? `data-task-color="${esc(colorField)}" style="--task-field-color:${color}"` : ""} data-select-index="${index}" aria-selected="${option.selected}" title="${esc([option.label,option.dataset.selectDescription].filter(Boolean).join(' — '))}" ${option.disabled || parent.disabled ? "disabled" : ""}>${color && colorField !== "priority" ? '<span class="task-color-dot" aria-hidden="true"></span>' : ""}${sample || (symbol ? icon(symbol) : "")}${copy}${icon("check")}</button>`;
       })

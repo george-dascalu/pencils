@@ -1,4 +1,4 @@
-// Owner request, 29 October 2026 (like Obsidian's Style Settings): Settings → You → Style changes
+// Owner request, 29 October 2026 (like Obsidian's Style Settings): Settings → You → Appearance changes
 // fixed CSS tokens (accent, document text, fonts, corners, heading and callout colours), shows
 // each default, resets one or all, and keeps the choices in this browser.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
@@ -19,17 +19,20 @@ async function openStyle(page) {
   await page.goto(`${app.base}/#project/${app.project.id}/list`);
   await page.locator('.main[data-layout-view="list"]').waitFor();
   await openSettingsPage(page, "personal");
-  return page.getByRole("group", { name: "Style" });
+  return page.locator("#settings-panel");
 }
 
 onDevices(["desktop", "phone"], () => test("style options change the documents and the workspace, and reset", async ({ page }) => {
   const style = await openStyle(page);
   const size = style.getByRole("slider", { name: "Document text size" });
-  await expect(style.getByText("Default: 15px")).toBeVisible();
+  await expect(style.locator('[data-style-row="textSize"]')).toContainText("Default: 15px");
+  // Reset shows once an option has a value of its own.
+  await expect(style.getByRole("button", { name: "Reset document text size", exact: true })).toBeHidden();
   // The accent's default is the chosen theme's own colour, which is not green in every theme.
   await expect(style.getByText("theme green")).toHaveCount(0);
-  await expect(style.locator(".style-option", { hasText: "Accent colour" })).toContainText("Default: the theme's colour");
+  await expect(style.locator('[data-style-row="accent"]')).toContainText("Default: the theme's colour");
   await size.fill("19");
+  await expect(style.getByRole("button", { name: "Reset document text size", exact: true })).toBeVisible();
   await style.getByRole("slider", { name: "Corner roundness" }).fill("0");
   await style.getByRole("combobox", { name: "Document font" }).selectOption({ label: "Lora" });
   // The shared colour picker: open the accent's palette and choose a swatch.

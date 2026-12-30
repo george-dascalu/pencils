@@ -4,10 +4,20 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 
 ## Unreleased
 
+### Changed
+- **F0.24-15** Settings always shows what happened to your last change. The title and the save state stay at the top when you scroll.
+  - A failed save says why, with one button. **Try again** saves the change again. **Show the field** goes to a value that is not valid. **Load the saved values** gets what another person saved.
+  - Settings that stay in this browser also say that they are saved.
+- **F0.24-14** Each setting is a row: its name, its help below the name, and its control. All controls start on one line.
+  - The page is one column of text width, without boxes. Each group has a heading with a line below it.
+  - A setting that is on or off is a switch. **Light**, **Dark** and **System** are one control, and the font is a menu that shows each font.
+  - On touch screens, each slider and each switch is 44px high. On phones, a short control stays at the right of its name.
+  - A red line stands above **Archive or delete**.
+  - The **Reset** button of a style option shows only after you change the option.
+
 ### Fixed
-- **F0.24-13** Nine small faults in Settings are repaired.
+- **F0.24-13** Eight small faults in Settings are repaired.
   - **Trash** says what a deleted item is: a card, a document or a board. It no longer shows the name of an internal file as the ID.
-  - In dark mode, the panel of a section has round corners again.
   - The question before **Move project to Trash** names the real place that brings the project back.
   - A card type in use has no active cross, and its tooltip says how many cards use the type. Before, the type went away and the save failed.
   - A new person or team in **Organisation** no longer shows "Not saved" before it has a name.

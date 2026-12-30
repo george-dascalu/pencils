@@ -1,6 +1,6 @@
-/* Project settings share one navigation rail and one page surface. The rail and the page
-   scroll on their own, so neither moves the other (the rail is taller than an iPad screen);
-   narrow screens stack them and scroll the window instead. */
+/* Settings (F0.24-14): the list of sections and one column of rows. The two scroll on their own,
+   so neither moves the other (the list is taller than an iPad screen); narrow screens stack them
+   and scroll the page instead. */
 .main:not(.project-warning):has(> #view-content.project-settings-layout) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -8,60 +8,59 @@
   height: 100dvh;
 }
 .main > #view-content.project-settings-layout.project-settings-page {
-  --settings-pad: 28px;
+  --settings-pad: 32px;
+  --settings-rule: var(--rule, var(--line));
+  --settings-controls: 280px;
   display: grid;
-  grid-template-columns: 228px minmax(0, 1fr);
-  gap: 32px;
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: 0 var(--settings-pad);
+  grid-template-columns: 240px minmax(0, 1fr);
+  max-width: none;
+  margin: 0;
+  padding: 0;
   overflow: hidden;
 }
 .project-settings-layout > :is(.settings-navigation, .settings-content) {
   overflow-y: auto;
   overscroll-behavior: none;
-  padding-block: var(--settings-pad);
   /* Each column runs under the bottom bar on touch screens and scrolls its end clear of it. */
   padding-bottom: calc(var(--settings-pad) + var(--tabbar-clearance, 0px));
 }
 .settings-navigation {
   min-width: 0;
+  padding: 16px 12px 0;
+  border-right: 1px solid var(--line);
 }
 .settings-navigation h1 {
-  margin: 0;
+  margin: 0 8px;
   font-size: var(--type-title);
 }
 .settings-navigation > p {
   color: var(--muted);
-  margin: 7px 0 18px;
+  margin: 4px 8px 12px;
   overflow-wrap: anywhere;
 }
 .settings-navigation nav {
   display: flex;
   flex-direction: column;
-  gap: 3px;
 }
 .settings-nav-group {
-  margin: 17px 10px 6px;
-  font-size: 11px;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  margin: 12px 8px 2px;
+  font-size: var(--type-small);
+  font-weight: 600;
   color: var(--muted);
 }
 .settings-navigation nav a {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 42px;
-  padding: 9px 11px;
+  gap: 9px;
+  padding-inline: 8px;
   color: var(--ink);
-  border-radius: 7px;
+  border-radius: var(--control-radius, 6px);
   text-decoration: none;
-  font-size: 13px;
+  font-size: var(--type-body);
 }
 .settings-navigation nav a .icon {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
 }
 .settings-navigation nav a:is(:hover, :focus-visible) {
@@ -71,124 +70,330 @@
   box-shadow: inset 0 0 0 1px var(--green);
 }
 .settings-navigation nav a[aria-current="page"] {
-  background: var(--surface-soft);
-  box-shadow: inset 3px 0 var(--green);
-  font-weight: 650;
+  background: var(--selected, var(--surface-soft));
+  font-weight: 700;
 }
 .settings-content {
   min-width: 0;
+  padding: 0 var(--settings-pad);
 }
-/* The title shares its row with the save status; the rest of the heading runs below. */
+/* One column, so each line is easy to read and the controls stay near their names. */
+.settings-content > * {
+  max-width: 760px;
+}
+/* The title and what happened to the last change stay on the screen. */
 .settings-section-heading {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 12px;
-  align-items: baseline;
-  margin-bottom: 16px;
-}
-.settings-section-heading > :not(h2, .settings-save-state) {
-  grid-column: 1 / -1;
-}
-.settings-save-state {
-  color: var(--muted);
-  font-size: var(--type-small);
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 14px 0 9px;
+  border-bottom: 2px solid var(--settings-rule);
+  background: var(--paper);
 }
 .settings-section-heading h2 {
-  font-size: var(--type-section);
-  margin: 0 0 8px;
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: var(--type-title);
+  line-height: 1.4;
 }
 .settings-section-heading h2:focus {
   outline: none;
 }
-.settings-section-heading p {
-  color: var(--muted);
-  margin: 0;
-  line-height: 1.6;
-}
 .settings-section-heading > a {
-  margin-bottom: 18px;
+  flex: 0 0 auto;
+}
+.settings-save {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--type-small);
+}
+.settings-save.failed {
+  padding: 2px 2px 2px 10px;
+  border-radius: var(--control-radius, 6px);
+  background: color-mix(in srgb, var(--danger) 14%, var(--paper));
+  color: var(--ink);
+  font-size: var(--type-body);
+}
+.settings-save:not(.failed):empty {
+  display: none;
+}
+.settings-save.failed > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.settings-save.failed .settings-save-state {
+  font-weight: 700;
+}
+.settings-save > .button {
+  flex: none;
+}
+.settings-description {
+  margin: 10px 0 0;
+  color: var(--muted);
+  line-height: 1.5;
 }
 #settings-panel {
   min-width: 0;
+  font-size: var(--type-body);
 }
-#settings-panel > :is(form, .dialog-body, .settings-page-body) {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  min-width: 0;
+/* The column is the page: no box around it. */
+#settings-panel > form {
+  background: none;
+  border: 0;
+  border-radius: 0;
 }
 #settings-panel :is(.dialog-body, .settings-page-body) {
-  padding: 16px 24px;
+  padding: 8px 0 0;
   max-height: none;
-}
-/* The panel has the fill: one on the part inside it would cover the round corners. */
-#settings-panel > form > .dialog-body {
-  background: none;
-}
-#settings-panel .dialog-body {
+  min-width: 0;
   overflow: visible;
 }
 #settings-panel .dialog-foot {
-  padding: 16px 24px;
+  padding: 12px 0;
   z-index: 3;
-  border-radius: 0 0 12px 12px;
   gap: 10px;
+  background: var(--paper);
 }
-#settings-panel .field {
-  margin-block: 0 16px;
+#settings-panel [hidden] {
+  display: none !important;
+}
+
+/* A group: its heading with a line below it, then its rows. */
+.setting-group {
   min-width: 0;
+  margin: 22px 0 0;
 }
-/* Every setting's name reads at body size, in rows and above text areas alike. */
-:is(#settings-panel .dialog-body > .field, #settings-panel .dialog-body > .field-row > .field) {
-  font-size: 13px;
+#settings-panel :is(.dialog-body, .settings-page-body) > .setting-group:first-of-type {
+  margin-top: 0;
+}
+:is(.setting-group > h3, #settings-panel :is(fieldset > legend, .settings-debug-group > h3, .settings-debug-head > h3, .organisation-teams h3, .hotkey-list h3)) {
+  margin: 0;
+  font-size: var(--type-section);
+  line-height: 1.4;
+  font-weight: 700;
   color: var(--ink);
 }
-/* Like Obsidian, a setting with a one-line control is one row: its name on the left, the
-   control on the right, with a divider between rows. Text areas, lists and editors keep the
-   full width, and phones (below) stack the name above the control. */
-@media (min-width: 781px) {
-  #settings-panel .dialog-body > .field-row {
-    display: block;
-  }
-  :is(#settings-panel .dialog-body > .field, #settings-panel .dialog-body > .field-row > .field, #settings-panel .appearance-group:not(.style-settings) .field):has(> :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]), select, .color-picker, .settings-buttons)) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
-    align-items: center;
-    column-gap: 24px;
-    margin: 0;
-    padding-block: 8px;
-    border-bottom: 1px solid var(--line);
-  }
-  :is(#settings-panel .dialog-body > .field, #settings-panel .dialog-body > .field-row > .field, #settings-panel .appearance-group:not(.style-settings) .field) > :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]), select, .color-picker, .settings-buttons) {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  :is(#settings-panel .dialog-body > .field, #settings-panel .dialog-body > .field-row > .field, #settings-panel .appearance-group:not(.style-settings) .field) > .color-picker {
-    justify-self: end;
-  }
-  /* In You, each of these is a row of its own. */
-  #settings-panel .bar-editor-add {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
-  #settings-panel .capture-make > .field {
-    flex: 1 1 100%;
-  }
-  /* A hint after a row belongs to it: the divider moves below the hint. */
-  #settings-panel .dialog-body > .field:has(+ .field-hint) {
-    border-bottom: 0;
-  }
-  #settings-panel .dialog-body > .field + .field-hint {
-    margin: 0;
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--line);
-  }
+#settings-panel fieldset {
+  min-width: 0;
+  margin: 22px 0 0;
+  padding: 0;
+  border: 0;
 }
-#settings-panel .field input,
-#settings-panel .field select,
-#settings-panel .field textarea {
+#settings-panel fieldset > legend {
+  padding: 0;
+}
+.setting-group > h3 {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--settings-rule);
+}
+#settings-panel .setting-group.danger > h3 {
+  border-bottom: 2px solid var(--danger);
+  color: var(--danger);
+}
+#settings-panel :is(.setting-note, .field-hint) {
+  margin: 8px 0 4px;
+  color: var(--muted);
+  font-size: var(--type-small);
+  font-weight: 400;
+  line-height: 1.5;
+}
+/* A row: the name with its help below it, and the control. Each control starts on one line. The
+   fields of a form with its own Save (a rule, a data source) are the same rows. */
+.setting-row,
+#settings-panel :is(.dialog-body, details, [data-source-scope]) > .field:not(.type-list-field) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, var(--settings-controls));
+  align-items: center;
+  gap: 4px 24px;
+  min-width: 0;
+  min-height: calc(var(--control-height) + 12px);
+  margin: 0;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-size: var(--type-body);
+}
+#settings-panel :is(.dialog-body, details, [data-source-scope]) > .field:not(.type-list-field) {
+  font-weight: 600;
+}
+.setting-group > .setting-row:last-child {
+  border-bottom: 0;
+}
+.setting-name {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.setting-name > label {
+  display: block;
+}
+.setting-name > small {
+  display: block;
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: var(--type-small);
+  font-weight: 400;
+  line-height: 1.4;
+}
+.setting-row.part > .setting-name {
+  padding-inline-start: 20px;
+  font-weight: 400;
+}
+.setting-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.setting-control > :is(select, textarea, .style-range, .setting-segments, .settings-buttons, input:not([type="checkbox"], [type="radio"])) {
+  flex: 1 1 0;
   width: 100%;
   min-width: 0;
+}
+:is(.setting-control, #settings-panel .field) > textarea {
+  min-height: calc(var(--control-height) * 2);
+  padding: 7px 10px;
+  resize: vertical;
+}
+#settings-panel :is(input, select, textarea) {
+  color: var(--ink);
+}
+#settings-panel .setting-control > :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea) {
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius, 6px);
+  background-color: var(--surface);
+  font-size: var(--control-font-size);
+}
+#settings-panel .setting-control > input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]) {
+  padding-inline: 10px;
+}
+/* The Reset of an option shows once the option has a value of its own. Beside a slider it keeps its
+   place, so the slider does not move while a person drags it. */
+.setting-row[data-default] .style-range + [data-style-reset] {
+  visibility: hidden;
+}
+.setting-row[data-default] :not(.style-range) + [data-style-reset] {
+  display: none;
+}
+[data-style-reset] {
+  flex: none;
+}
+.style-list-callouts > summary {
+  gap: 6px;
+  min-height: calc(var(--control-height) + 12px);
+  font-weight: 600;
+}
+.style-list-callouts > summary > .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.style-list-callouts[open] > summary > .icon {
+  transform: rotate(180deg);
+}
+.style-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.style-range > output {
+  min-width: 5ch;
+  font-variant-numeric: tabular-nums;
+}
+#settings-panel input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  height: var(--control-height);
+}
+/* On or off. The box around the switch takes a finger. */
+.setting-switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  border: 2px solid var(--muted);
+  border-radius: 10px;
+  background: transparent;
+  cursor: pointer;
+}
+.setting-switch::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, var(--control-height));
+  height: var(--control-height);
+  transform: translate(-50%, -50%);
+}
+.setting-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 120ms ease;
+}
+.setting-switch:checked {
+  border-color: var(--green);
+  background: var(--green);
+}
+.setting-switch:checked::after {
+  background: var(--paper);
+  transform: translateX(16px);
+}
+.setting-switch:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .setting-switch::after { transition: none; }
+}
+/* One of two or three choices, all of them on the screen. */
+.setting-segments {
+  display: flex;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius, 6px);
+  overflow: hidden;
+}
+#settings-panel .setting-segments > label {
+  flex: 1;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: calc(var(--control-height) - 2px);
+  padding-inline: 8px;
+  cursor: pointer;
+}
+.setting-segments > label + label {
+  border-left: 1px solid var(--line);
+}
+.setting-segments > label:has(:checked) {
+  background: var(--selected, var(--surface-soft));
+  font-weight: 700;
+}
+.setting-segments > label:has(:focus-visible) {
+  box-shadow: inset 0 0 0 2px var(--green);
+}
+.setting-segments input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
 }
 #settings-panel :is(.color-picker, .color-picker input) {
   width: auto;
@@ -201,57 +406,32 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-@media (min-width: 781px) {
-  .settings-buttons {
-    justify-content: flex-end;
-  }
-}
-.settings-field-row {
-  border-bottom: 1px solid var(--line);
-  padding: 0 0 20px;
-  margin-bottom: 24px;
-}
-.settings-field-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-.settings-field-row [hidden],
-#settings-panel [hidden] {
-  display: none !important;
-}
+/* Lists: Trash, Audit log and Debug. Rows as in a group, the action at the end. */
 .settings-action-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding: 12px 0;
+  padding: 8px 0;
   border-bottom: 1px solid var(--line);
-}
-.settings-action-row:first-child {
-  padding-top: 0;
-}
-.settings-action-row:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
 }
 .settings-action-row > div {
   min-width: 0;
 }
 .settings-action-row h3 {
-  margin: 0 0 8px;
-  font-size: 16px;
+  margin: 0 0 2px;
+  font-size: var(--type-body);
+  overflow-wrap: anywhere;
 }
 .settings-action-row p {
   margin: 0;
   color: var(--muted);
-  line-height: 1.6;
+  font-size: var(--type-small);
+  line-height: 1.5;
 }
 .settings-action-row button {
   flex-shrink: 0;
 }
-/* Trash and Audit log (project-records.js): rows of the shared action row, as a list. */
 .settings-record-list {
   margin: 0;
   padding: 0;
@@ -262,7 +442,6 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  font-size: var(--type-body, 14px);
 }
 .settings-record-list h3 > .icon {
   flex: none;
@@ -272,51 +451,19 @@
 .settings-debug-group {
   margin-top: 20px;
 }
-.settings-debug-group > h3 {
-  margin: 0 0 8px;
-  font-size: 16px;
-}
 .settings-debug-head {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.settings-debug-head h3 {
+.settings-debug-head > h3 {
   margin: 0 auto 0 0;
-  font-size: 16px;
 }
 .settings-record-filters {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
   margin-bottom: 12px;
-}
-.settings-danger h3 {
-  color: #a2473c;
-}
-[data-theme="dark"] .settings-danger h3 {
-  color: #ffb5a5;
-}
-.settings-health-summary {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  padding-bottom: 24px;
-}
-.settings-health-summary section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  background: var(--surface-soft);
-  border-radius: 8px;
-  padding: 16px;
-}
-.settings-health-summary strong {
-  font-size: 24px;
-}
-.settings-health-summary span {
-  font-size: 12px;
-  color: var(--muted);
 }
 #settings-panel :is(.source-description, pre) {
   white-space: pre-wrap;
@@ -334,16 +481,16 @@
   border: 0;
   min-width: 0;
 }
-#settings-panel .priority-colors { min-width: 0; margin: 24px 0 0; padding: 0; border: 0; }
-#settings-panel .priority-colors > legend { padding: 0; font-weight: 600; }
-.priority-color-list { display: flex; flex-wrap: wrap; gap: 12px 24px; }
-.priority-color-list > .field { display: flex; align-items: center; gap: 8px; margin: 0; }
-#settings-panel .card-fields { min-width: 0; margin: 24px 0 0; padding: 0; border: 0; }
-#settings-panel .card-fields > legend { padding: 0; font-weight: 600; }
-.card-field-list { display: flex; flex-wrap: wrap; gap: 4px 24px; }
-/* Each component on a row: its own box, then its views. */
-.project-view-group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; padding: 4px 0; border-bottom: 1px solid var(--line); }
-.project-view-group > label { min-width: 120px; font-weight: 600; }
+.card-field-list { display: flex; flex-wrap: wrap; gap: 4px 24px; padding-block: 8px; }
+.card-field-list > label { display: flex; align-items: center; gap: 6px; min-height: var(--control-height); }
+/* Editors from other modules lose their boxes here: the column is the page. */
+#settings-panel :is(.organisation-teams fieldset, .source-card) { margin: 0; padding: 12px 0; border: 0; border-radius: 0; }
+#settings-panel :is(.organisation-teams fieldset, .source-card) { border-bottom: 1px solid var(--line); }
+#settings-panel :is(.source-card h3, .source-card p) { margin: 0 0 4px; font-size: var(--type-body); }
+#settings-panel .organisation-teams h3 { margin-top: 22px; }
+.settings-field-row { padding-block: 8px; border-bottom: 1px solid var(--line); }
+.settings-field-row .field { margin-bottom: 8px; }
+.settings-field-meta { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 #settings-panel .hierarchy-editor {
   border: 0;
   padding-top: 0;
@@ -360,46 +507,57 @@
 }
 @media (max-width: 1050px) {
   .main > #view-content.project-settings-layout.project-settings-page {
-    grid-template-columns: 200px minmax(0, 1fr);
-    gap: 20px;
     --settings-pad: 20px;
-  }
-  .settings-action-row {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 14px;
+    --settings-controls: 250px;
+    grid-template-columns: 200px minmax(0, 1fr);
   }
 }
 @media (max-width: 780px) {
   /* Phones keep the shell's fixed height and scroll the stacked page inside it. */
   .main > #view-content.project-settings-layout.project-settings-page {
     display: block;
-    padding: 16px 16px calc(16px + var(--tabbar-clearance, 0px));
+    padding: 0 16px calc(16px + var(--tabbar-clearance, 0px));
     overflow: auto;
     overscroll-behavior: none;
   }
   .project-settings-layout > :is(.settings-navigation, .settings-content) {
     overflow: visible;
-    padding-block: 0;
+    padding: 0;
+    border: 0;
   }
   .settings-navigation {
-    margin-bottom: 24px;
+    padding-top: 16px;
+  }
+  .settings-navigation :is(h1, p) {
+    margin-inline: 0;
   }
   .settings-navigation nav {
     display: none;
   }
   .settings-mobile-nav {
     display: flex;
-    margin-top: 16px;
   }
-  #settings-panel :is(.dialog-body, .settings-page-body) {
-    padding: 16px;
+  /* A short control (a switch, a colour, a button, a choice) stays at the right of its name; a text,
+     a slider or a long choice goes below it. */
+  .setting-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 14px;
+    min-height: 56px;
   }
-  #settings-panel .dialog-foot {
-    padding: 12px 16px;
+  .setting-row:not(.wide) > .setting-control {
+    max-width: 52vw;
+    justify-content: flex-end;
   }
-  #settings-panel .field-row,
-  .settings-health-summary {
+  #settings-panel .setting-row:not(.wide) > .setting-control > select {
+    flex: 0 1 auto;
+    width: auto;
+    field-sizing: content;
+    border-color: transparent;
+    background-color: transparent;
+    text-align-last: right;
+  }
+  .setting-row.wide,
+  #settings-panel :is(.dialog-body, details, [data-source-scope]) > .field:not(.type-list-field) {
     grid-template-columns: minmax(0, 1fr);
   }
   #settings-panel .dialog-foot button {
@@ -407,8 +565,11 @@
     white-space: normal;
   }
 }
-
-
+@media (pointer: coarse) {
+  .setting-switch { width: 46px; height: 28px; border-radius: 14px; }
+  .setting-switch::after { width: 20px; height: 20px; }
+  .setting-switch:checked::after { transform: translateX(18px); }
+}
 
 /* Personal shortcuts share the settings row rhythm and touch sizing. */
 .hotkey-tools { display: flex; align-items: end; gap: 8px; }

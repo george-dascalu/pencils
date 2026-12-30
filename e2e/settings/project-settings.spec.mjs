@@ -186,8 +186,8 @@ test("a stale settings page does not overwrite a concurrent project edit", async
   const fresh = (await snapshot()).project;
   await app.store.updateProject(app.project.id, { revision: fresh.revision, body: "Changed outside this browser" });
   await title(page).blur();
-  await page.locator("#project-form .form-error:not(.hidden)").waitFor();
   await expect(page.locator("[data-settings-save-state]")).toHaveText("Not saved");
+  await expect(page.getByRole("button", { name: "Load the saved values" }), "beside the reason").toBeVisible();
   expect((await snapshot()).project.body).toBe("Changed outside this browser");
   expect((await snapshot()).project.title).toBe(fresh.title);
   await page.reload();
