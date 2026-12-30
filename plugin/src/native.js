@@ -92,9 +92,10 @@ export function native(plugin) {
     plugin.settings = { ...DEFAULTS, ...(await plugin.loadData()) };
     if (folder !== pencils.folder) pencils.changeFolder();
   };
-  const save = debounce(() => index?.save(), 5000, true);
+  let on = true;
+  const save = debounce(() => { if (on) index?.save(); }, 5000, true);
   plugin.saveIndex = () => index?.save();
-  plugin.register(() => { index?.save(); });
+  plugin.register(() => { on = false; }); // the folder of the plugin can be gone then. A lost index costs only time
   for (const name of ["create", "modify", "delete", "rename"]) plugin.registerEvent(vault.on(name, save));
 
   // A change from Obsidian's editor, from Sync or from a tab: the store reads the files again, and each tab asks for them.
@@ -127,6 +128,6 @@ export function native(plugin) {
     await workspace.revealLeaf(leaf);
   };
   plugin.addCommand({ id: "projects", name: "Show the projects", callback: reveal });
-  plugin.addCommand({ id: "find-card", name: "Find a card", callback: () => findCard(app, pencils) });
+  plugin.addCommand({ id: "find-card", name: "Find a card", callback: () => (pencils.started() ? findCard(app, pencils) : reveal()) }); // the panel has the button "Start"
   plugin.addRibbonIcon("pencil", "Pencils projects", reveal);
 }

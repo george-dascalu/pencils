@@ -85,6 +85,22 @@ test("two cards that look the same keep their own subtasks, and a deleted subtas
   await expect(foot).toContainText("Subtasks 0 of 1");
   await expect(foot.getByText("Plant")).toHaveCount(0);
 });
+test("a plugin that goes off while it opens writes no index later", async () => {
+  await page.evaluate(async () => {
+    const { plugins, commands, vault: { adapter } } = window.app, { read } = adapter, gate = () => { let open; const wait = new Promise((done) => { open = done; }); return { open, wait }; }, asked = gate(), answer = gate();
+    await plugins.disablePlugin("pencils");
+    adapter.read = async function (file, ...rest) { if (file.endsWith("index.json")) { asked.open(); await answer.wait; } return read.call(this, file, ...rest); };
+    await plugins.enablePlugin("pencils");
+    commands.executeCommandById("pencils:projects");
+    await asked.wait;
+    await plugins.disablePlugin("pencils");
+    await adapter.remove(".obsidian/plugins/pencils/index.json").catch(() => {}); // the start before this one can have written it
+    adapter.read = read;
+    answer.open();
+  });
+  await page.waitForTimeout(5500); // there is no state to wait for: nothing must happen
+  await expect(fs.access(path.join(vault, ".obsidian", "plugins", "pencils", "index.json"))).rejects.toThrow("ENOENT");
+});
 test("the second start reads no card again", async () => {
   await openPlace("List");
   await inTab().locator(".task-row").first().waitFor({ timeout: 10000 });

@@ -1,4 +1,5 @@
 // What Pencils adds to the note of a card: the title and the fields above the text, and the subtasks below it. Read-only.
+// The note of a document gets only its title.
 import { setIcon } from "obsidian";
 import { fieldOn } from "../../public/card-fields.js";
 import { taskFieldColor } from "../../public/task-colors.js";
@@ -9,9 +10,14 @@ import { schema } from "../../server/model.js";
 
 const label = (value) => value.charAt(0).toUpperCase() + value.slice(1).replaceAll("-", " ");
 
+export function titleHead(title) {
+  const head = createDiv({ cls: "pencils-head", attr: { contenteditable: "false" } });
+  head.createEl("h1", { text: title });
+  return head;
+}
+
 export function cardHead(project, task, open) {
-  const config = schema(project.project.schema), state = { config }, head = createDiv({ cls: "pencils-head", attr: { contenteditable: "false" } });
-  head.createEl("h1", { text: task.title });
+  const config = schema(project.project.schema), state = { config }, head = titleHead(task.title);
   const row = head.createDiv("pencils-fields"), add = (field, text, color) => {
     if (!text || !fieldOn(config, field)) return;
     const one = row.createSpan({ text, attr: { "data-field": field, "aria-label": label(field) } });

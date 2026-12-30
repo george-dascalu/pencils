@@ -12,7 +12,9 @@ test.describe("a new device", () => {
   useObsidian(null, { press: false });
 
   test("the plugin reads no note before the person starts it, and asks only once", async () => {
-    await command(page, "projects");
+    await page.evaluate(() => window.app.workspace.leftSplit.collapse());
+    await command(page, "find-card");
+    await expect(panel(), "the command shows the button too").toBeVisible();
     await expect(panel()).toContainText(WAIT);
     await openTab();
     await expect(page.locator(`${active} .view-content`)).toContainText(WAIT);

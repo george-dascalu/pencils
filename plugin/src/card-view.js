@@ -1,6 +1,7 @@
 // A card as its note: Pencils adds its fields and its subtasks to Obsidian's own editor, and takes them away again.
+// A document has the same form, with its title only.
 import { MarkdownView } from "obsidian";
-import { cardHead, cardFoot } from "./card-note.js";
+import { cardFoot, cardHead, titleHead } from "./card-note.js";
 
 // The title has the place of the file name, and the fields have the place of Obsidian's list of properties.
 export const CARD_STYLE = `
@@ -15,27 +16,33 @@ export const CARD_STYLE = `
 
 export function cardView(plugin, pencils) {
   const { workspace, metadataCache } = plugin.app;
-  const card = pencils.card = (file) => {
+  const record = (file, kinds = ["task", "document"]) => {
     const fields = file?.path.startsWith(`${pencils.folder}/`) && metadataCache.getFileCache(file)?.frontmatter;
-    return fields?.kind === "task" ? fields : null;
+    return kinds.includes(fields?.kind) ? fields : null;
   };
-  // The file of a card has its ID as its name. Its tab shows the title.
+  pencils.card = (file) => record(file, ["task"]);
+  // The file has the ID as its name. Its tab shows the title.
   const own = MarkdownView.prototype.getDisplayText;
-  MarkdownView.prototype.getDisplayText = function () { return card(this.file)?.title ?? own.call(this); };
+  MarkdownView.prototype.getDisplayText = function () { return record(this.file)?.title ?? own.call(this); };
   const dress = async () => {
     for (const leaf of workspace.getLeavesOfType("markdown")) if (leaf.view instanceof MarkdownView) {
-      const { view } = leaf, fields = card(view.file);
+      const { view } = leaf, fields = record(view.file);
       view.containerEl.toggleClass("pencils-card", Boolean(fields));
       leaf.updateHeader(); // not in the published API
       if (!fields) { undress(view); continue; }
-      const project = await (await pencils.store()).snapshot(fields.project, { summaries: true }).catch(() => null), task = project?.tasks.find(({ id }) => id === fields.id);
-      if (off || !task || card(view.file)?.id !== task.id) continue; // the note can change while the store answers
-      const open = (id) => pencils.openCard(fields.project, id, leaf, true);
-      for (const [name, before, make] of [["head", ".metadata-container", cardHead], ["foot", null, cardFoot]]) for (const place of view.containerEl.querySelectorAll(name === "head" ? ".cm-sizer, .markdown-preview-sizer > .mod-header" : ".cm-sizer, .markdown-preview-sizer > .mod-footer")) {
-        const old = place.querySelector(`:scope > .pencils-${name}`), now = make(project, task, open);
-        if (old?.outerHTML === now.outerHTML) continue;
+      let head = () => titleHead(fields.title), foot = () => null;
+      if (fields.kind === "task") {
+        const project = await (await pencils.store()).snapshot(fields.project, { summaries: true }).catch(() => null), task = project?.tasks.find(({ id }) => id === fields.id);
+        if (off || !task || record(view.file)?.id !== task.id) continue; // the note can change while the store answers
+        const open = (id) => pencils.openCard(fields.project, id, leaf, true);
+        head = () => cardHead(project, task, open);
+        foot = () => cardFoot(project, task, open);
+      }
+      for (const [name, before, make] of [["head", ".metadata-container", head], ["foot", null, foot]]) for (const place of view.containerEl.querySelectorAll(name === "head" ? ".cm-sizer, .markdown-preview-sizer > .mod-header" : ".cm-sizer, .markdown-preview-sizer > .mod-footer")) {
+        const old = place.querySelector(`:scope > .pencils-${name}`), now = make();
+        if (old?.outerHTML === now?.outerHTML) continue;
         old?.remove();
-        place.insertBefore(now, before && place.querySelector(`:scope > ${before}`));
+        if (now) place.insertBefore(now, before && place.querySelector(`:scope > ${before}`));
       }
     }
   };

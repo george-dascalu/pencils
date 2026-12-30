@@ -111,9 +111,23 @@ export class TabView extends ItemView {
     this.app.saveLocalStorage(STORED, saved);
   }
   send(message) { if (this.port) this.port.postMessage(message); else this.early?.push(message); }
-  async receive({ id, card, scroll, key, focus, copy, keep, person, ...request }, port) {
+  // The page went to another place by itself, for example from a number on Overview to its cards. The tab follows it.
+  async went(hash) {
+    const [, project, view, board] = hash.split("/"), to = { project, view, board };
+    if (samePlace(to, this.place)) return;
+    const place = (await this.pencils.projects()).flatMap(({ places }) => places).find((one) => samePlace(one, to));
+    if (!place) return this.draw(); // a page that Obsidian does not have, as the settings
+    this.place = place;
+    this.tools.toggle(FILTERED.includes(view));
+    this.name();
+    this.app.workspace.trigger("layout-change"); // the panel marks it
+    this.app.workspace.requestSaveLayout();
+  }
+  async receive({ id, card, document, project = this.place.project, went, scroll, key, focus, copy, keep, person, ...request }, port) {
     const { workspace, keymap, mobileNavbar } = this.app; // the last two are not in the published API
-    if (card) return this.pencils.openCard(this.place.project, card, this.leaf);
+    if (card) return this.pencils.openCard(project, card, this.leaf);
+    if (document) return this.pencils.openDocument({ project, document });
+    if (went) return port === this.port && this.went(went);
     if (focus) return workspace.setActiveLeaf(this.leaf);
     if (copy !== undefined) return navigator.clipboard.writeText(copy).catch(() => new Notice("Obsidian could not copy this."));
     if (keep) return this.keep(keep);

@@ -89,7 +89,11 @@ export function frameHost({ hash, off, phone, tab }) {
   // resolves against the address of Obsidian and is refused. The same place, written in full, is permitted.
   if (!off.includes("route")) for (const name of ["pushState", "replaceState"]) {
     const original = history[name].bind(history);
-    history[name] = (state, title, url) => original(state, title, url == null ? url : "about:srcdoc" + (/#.*/.exec(url)?.[0] ?? ""));
+    history[name] = (state, title, url) => {
+      const place = url == null ? "" : /#.*/.exec(url)?.[0] ?? "";
+      original(state, title, url == null ? url : "about:srcdoc" + place);
+      if (tab && name === "pushState") send({ went: place }); // the page went to another view by itself
+    };
     if (name === "replaceState" && hash) history.replaceState(null, "", hash);
   }
   // (d) A closed frame has no storage. These two last as long as the frame, and the host keeps a copy of the
@@ -139,7 +143,14 @@ export function frameHost({ hash, off, phone, tab }) {
     }
   }
   window.pencilsHost = { openCard: (card) => send({ card }) }; // public/app.js calls it where the page opens a card
-  addEventListener("click", ({ target }) => { // another page in this frame would get the files of the vault
+  addEventListener("click", (event) => {
+    const { target } = event, note = target.closest?.('[data-action="note-open"], [data-feature="global-open"]');
+    if (note) { // a link in a text, or a card in Capacity: it can be a document, or in another project
+      const { kind, id, project } = note.dataset;
+      event.stopImmediatePropagation();
+      return send({ [kind === "document" ? "document" : "card"]: id, project });
+    }
+    // Another page in this frame would get the files of the vault.
     const link = target.closest?.("a[href]:not([download])");
     if (link && !link.getAttribute("href").startsWith("#")) link.target = "_blank";
   }, true);
