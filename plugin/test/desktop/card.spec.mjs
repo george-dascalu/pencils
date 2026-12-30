@@ -96,3 +96,64 @@ test("1,300 cards: the first start and the second", async () => {
     if (turn === "first") await app.close();
   }
 });
+
+const openNote = async (file) => {
+  await openPlace("List"); // the plugin is ready
+  await page.evaluate((name) => window.app.workspace.getLeaf("tab").openFile(window.app.vault.getAbstractFileByPath(name), { active: true }), `Pencils/${file}`);
+  return page.locator(`${active} .pencils-card`);
+};
+
+test("a field that the project turned off does not show on its cards", async () => {
+  const file = path.join(vault, "Pencils", "Projects", made.parent.project, "project.md"), text = await fs.readFile(file, "utf8");
+  expect(text).toMatch(/^schema:\n/m);
+  await fs.writeFile(file, text.replace(/^schema:\n/m, "schema:\n  off:\n    - priority\n"));
+  await fs.writeFile(path.join(vault, "Pencils", made.parent.file), (await fs.readFile(path.join(vault, "Pencils", made.parent.file), "utf8")).replace(/^priority: .*$/m, "priority: urgent"));
+  const head = (await openNote(made.parent.file)).locator(".cm-sizer > .pencils-head");
+  await expect(head.locator('[data-field="status"]')).toHaveCount(1);
+  await expect(head.locator('[data-field="priority"]')).toHaveCount(0);
+});
+
+test("a change of a field keeps the cursor, the scroll position and the typed text", async () => {
+  await fs.appendFile(path.join(vault, "Pencils", made.parent.file), Array.from({ length: 200 }, (_, n) => `\nLine ${n} of a long text.\n`).join(""));
+  const note = await openNote(made.parent.file), head = note.locator(".cm-sizer > .pencils-head");
+  await expect(head).toHaveCount(1);
+  await page.evaluate(() => {
+    const { editor } = window.app.workspace.activeEditor, line = editor.getValue().split("\n").indexOf("Line 100 of a long text.");
+    editor.focus();
+    editor.setCursor({ line, ch: 9 });
+    editor.scrollIntoView({ from: { line, ch: 9 }, to: { line, ch: 9 } }, true);
+  });
+  await page.waitForTimeout(300); // the editor measures the lines that it now draws
+  await page.keyboard.type("TYPED ");
+  const where = () => page.evaluate(() => ({ cursor: window.app.workspace.activeEditor.editor.getCursor(), top: document.querySelector(".workspace-leaf.mod-active .cm-scroller").scrollTop }));
+  const before = await where();
+  expect(before.top).toBeGreaterThan(1000);
+  await page.evaluate(() => window.app.fileManager.processFrontMatter(window.app.workspace.getActiveFile(), (fields) => { fields.priority = "urgent"; fields.assignee = "Somebody With A Long Name"; }));
+  await expect(head).toContainText("Urgent");
+  await page.waitForTimeout(500); // the editor takes the new file, and saves
+  const after = await where();
+  expect(after.cursor).toEqual(before.cursor);
+  expect(Math.abs(after.top - before.top)).toBeLessThan(5);
+  await expect.poll(() => fs.readFile(path.join(vault, "Pencils", made.parent.file), "utf8")).toContain("Line 100 TYPED of a long text.");
+  expect(await fs.readFile(path.join(vault, "Pencils", made.parent.file), "utf8")).toContain("priority: urgent");
+});
+
+test("Obsidian's commands for properties show no list on a card, and still do on a note", async () => {
+  const card = await openNote(made.parent.file), run = (id) => page.evaluate((name) => window.app.commands.executeCommandById(name), id);
+  await expect(card.locator(".cm-sizer > .pencils-head")).toHaveCount(1);
+  expect(await run("markdown:add-metadata-property")).toBe(true);
+  await page.waitForTimeout(400);
+  await expect(card.locator(".metadata-container:visible")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.evaluate(async () => { await window.app.workspace.getLeaf("tab").openFile(await window.app.vault.create("Plain.md", "---\na: 1\n---\nText\n"), { active: true }); });
+  await run("markdown:add-metadata-property");
+  await expect(page.locator(`${active} .metadata-container`)).toBeVisible();
+});
+
+test("source mode shows the fields of a card as text, below the head", async () => {
+  const note = await openNote(made.parent.file);
+  await page.evaluate(() => { const leaf = window.app.workspace.getMostRecentLeaf(), state = leaf.getViewState(); return leaf.setViewState({ ...state, state: { ...state.state, mode: "source", source: true } }); });
+  await expect(note.locator(".markdown-source-view:not(.is-live-preview) .cm-content")).toContainText("kind: task");
+  await expect(note.locator(".cm-sizer > .pencils-head h1")).toBeVisible();
+  await shot(page, "card-note-source");
+});
