@@ -70,6 +70,7 @@ export function installIdentity(Store) {
     // the ones missing from it made each new card slower in a big project (F0.22-51). Otherwise, and
     // when a project is opened (its snapshot), every card is numbered and repaired first.
     async ensureTaskIdentities(project, reserveId, { sweep = true } = {}) {
+      if (this.readOnly) return null;
       return this.identityLock(async () => {
         const drift = this.drift;
         const file = this.file(project, "project");

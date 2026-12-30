@@ -189,7 +189,7 @@ export function installRecovery(Store) {
           if (error.code !== "ENOENT" && !(error instanceof SyntaxError)) throw error;
           row = summary(await this.read(path.join(folder, name)));
           // Rebuildable summaries also cover versions saved before pagination existed.
-          await fs.writeFile(metadata, JSON.stringify(row));
+          if (!this.readOnly) await fs.writeFile(metadata, JSON.stringify(row));
         }
         rows.push({ ...row, revision: name.slice(0, -3) });
       }

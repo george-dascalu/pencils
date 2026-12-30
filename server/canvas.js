@@ -107,6 +107,7 @@ export function installCanvas(Store) {
   const originalCreate = Store.prototype.createBoard;
   Object.assign(Store.prototype, {
     async migrateBoards(project) {
+      if (this.readOnly) return;
       const dir = path.join(this.projectDir(project), "boards");
       await this.safe(dir);
       let entries;
