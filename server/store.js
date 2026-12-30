@@ -93,9 +93,15 @@ function parse(text, file) {
   return { data, doc, body: match[2], revision: hash(text), raw: text };
 }
 
+const readOnly = () => new Problem(403, "This copy is read-only.");
+
 export class Store {
-  constructor(root) {
+  // For another host than the server. `readOnly` changes no file. `adapter` is for the files of an app such as Obsidian:
+  // they have no symbolic links, no other process writes them, and a stop can leave a part of a file that a save replaces.
+  constructor(root, { readOnly = false, adapter = false } = {}) {
     this.root = path.resolve(root);
+    this.readOnly = readOnly;
+    this.adapter = adapter;
     this.queue = Promise.resolve();
     this.initialising = null;
     this.cache = new Map();
@@ -126,6 +132,7 @@ export class Store {
     return this.initialising;
   }
   async initialise() {
+    if (this.readOnly) return;
     await fs.mkdir(this.root, { recursive: true });
     await this.journal.recover();
     for (const name of ["Projects", "Organisations"]) {
@@ -183,6 +190,7 @@ export class Store {
   }
   // Serialize app writers; file revisions also detect edits from Obsidian/other clients.
   mutate(fn, { user = "System", action } = {}) {
+    if (this.readOnly) return Promise.reject(readOnly());
     const next = this.queue.then(async () => {
       await this.init();
       await this.journal.start({ scoped: true });
@@ -360,7 +368,6 @@ export class Store {
   }
   async safe(file) {
     // Never follow a vault symlink outside the mounted vault.
-    const root = await fs.realpath(this.root);
     const relative = path.relative(this.root, file);
     if (
       relative === ".." ||
@@ -368,7 +375,8 @@ export class Store {
       path.isAbsolute(relative)
     )
       throw new Problem(400, "Path is outside the vault.");
-    let current = root;
+    if (this.adapter) return;
+    let current = await fs.realpath(this.root);
     for (const part of relative.split(path.sep)) {
       current = path.join(current, part);
       try {
@@ -417,6 +425,7 @@ export class Store {
     return { ...value, summary: true, nodeCount: nodes.length, strokeCount: nodes.filter(n => n.type === "draw").length };
   }
   async write(file, data, markdown, existing) {
+    if (this.readOnly) throw readOnly();
     await this.safe(file);
     await fs.mkdir(path.dirname(file), { recursive: true });
     // The card number register in its usual form is written without the YAML library (F0.22-51).
