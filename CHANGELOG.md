@@ -63,6 +63,8 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - The Pencils theme keeps its look. Small grey text is a little darker, so it is easier to read.
   - Sticky notes, warnings and the code colours in a document stay the same in each theme.
 
+## 0.24.20 — 2026-12-30
+
 ### Added
 - **F0.24-17** **Find a setting** is a field above the sections of Settings. Type a word, and the page shows each setting with that word in its name, its help or its choices, from all four groups.
   - A click on a result opens the section with the setting marked. The `/` key goes to the field, the arrow keys go through the results, Enter opens the first one and Escape clears the word.
