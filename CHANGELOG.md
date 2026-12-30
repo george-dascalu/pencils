@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.24.8 — 2026-12-30
 
 ### Fixed
 - **F0.24-9** An edit no longer replaces what another window or another person saved in the same card or document. Before, an open card or document kept its old text after a save that brought the other change, and the next key put the old text back without a sign. Now edits of different parts join. An edit of the same part goes to **Recovery & backups**, where you choose.
