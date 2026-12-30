@@ -71,7 +71,7 @@
 .home-task-type > .icon, .home-task-priority > .icon { width: 16px; height: 16px; }
 .home-task > .home-task-key { flex: none; min-width: calc(var(--key-length) * 1ch + 8px); font-size: var(--type-meta); color: var(--muted); font-variant-numeric: tabular-nums; }
 .home-task > :is(.home-task-status, .home-task-due) { flex: 0 0 56px; font-size: var(--type-small); color: var(--ink-soft); }
-.home-task > .home-task-status { flex-basis: calc(var(--status-length) * 1ch + 16px); }
+.home-task > .home-task-status { flex-basis: min(var(--status-length) * 1ch + 16px, 35%); }
 .home-task-status::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-end: 6px; border-radius: 50%; background: var(--task-field-color, var(--muted)); }
 .home-task > .home-task-priority { flex: 0 0 24px; display: flex; color: color-mix(in srgb, var(--task-field-color, var(--muted)) 72%, var(--ink)); }
 .home-count { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-inline-start: 4px; font-size: var(--type-meta); color: var(--muted); }

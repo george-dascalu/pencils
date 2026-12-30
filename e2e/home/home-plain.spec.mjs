@@ -92,6 +92,15 @@ test("a long status name of the project is whole in a wide row", async ({ page }
   const status = panel(page, "tasks").locator(".home-task-status");
   await expect(status).toHaveText("Waits for the supplier");
   expect(await status.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  // The longest name that a project can have leaves the card's name its room.
+  const again = (await app.store.snapshot(project.id)).project;
+  await app.store.updateProject(project.id, { revision: again.revision, schema: { ...again.schema, status_labels: { todo: "Waits ".repeat(16).trim() } } });
+  await page.setViewportSize({ width: 720, height: 800 });
+  await page.reload();
+  await expect(status).toHaveText(/^(Waits ?){16}$/);
+  const row = panel(page, "tasks").locator(".home-task", { hasText: "Order the lights" }), title = row.locator(".home-task-title");
+  expect(await title.evaluate((el) => el.scrollWidth - el.clientWidth), "the card's name is whole").toBeLessThanOrEqual(0);
+  expect(await row.evaluate((el) => el.scrollWidth - el.clientWidth), "nothing goes past the row").toBeLessThanOrEqual(0);
 });
 
 onDevices(["phone"], () => test("on a phone a panel is as high as its content", async ({ page }) => {

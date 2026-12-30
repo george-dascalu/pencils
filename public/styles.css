@@ -700,7 +700,7 @@ button svg {
    card does not fade (F0.24-20): its fields stay as clear as those of an open card. On the wash of a
    coloured tile the plain grey has less than 4.5:1 in some themes. */
 .card-done { --done-ink: var(--muted); }
-.card-done[data-task-color] { --done-ink: var(--ink-soft); }
+.card-done:is([data-task-color], .calendar-timed-card) { --done-ink: var(--ink-soft); }
 .card-done :is(.kanban-card .task-title, .live-card-heading .task-title, .calendar-task > .calendar-card-title, .calendar-card-title > strong, .week-board-title, .agenda-task > span:last-child, .timeline-bar-text) { color: var(--done-ink); text-decoration: line-through; }
 .task-type {
   display: inline-flex;

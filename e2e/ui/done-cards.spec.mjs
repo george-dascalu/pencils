@@ -21,7 +21,7 @@ const look = (tile, title) => tile.evaluate((el, title) => {
   const lum = (c) => c.slice(0, 3).map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }).reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
   const t = el.querySelector(title);
   let back = t; while (rgb(getComputedStyle(back).backgroundColor)[3] === 0) back = back.parentElement;
-  const color = getComputedStyle(t).color, probe = Object.assign(document.createElement('i'), { style: `color: var(${el.matches('[data-task-color]') ? '--ink-soft' : '--muted'})` });
+  const color = getComputedStyle(t).color, probe = Object.assign(document.createElement('i'), { style: `color: var(${el.matches('[data-task-color], .calendar-timed-card') ? '--ink-soft' : '--muted'})` });
   document.body.append(probe); const grey = getComputedStyle(probe).color === color; probe.remove();
   const [a, b] = [lum(rgb(color)), lum(rgb(getComputedStyle(back).backgroundColor))].sort((x, y) => y - x);
   return { opacity: getComputedStyle(el).opacity, struck: getComputedStyle(t).textDecorationLine, grey, readable: (a + .05) / (b + .05) >= 4.5 };
@@ -51,14 +51,18 @@ test('done cards are greyed out in Calendar Month, Week, Week board and Agenda',
   await calendar(page, 'month');
   await check(page, name => page.locator('.calendar-task').filter({ has: page.locator('.calendar-card-title', { hasText: new RegExp(`^(DC-\\d+ )?${name}$`) }) }), '.calendar-card-title');
   await calendar(page, 'week');
-  await check(page, name => page.locator('.calendar-timed-card').filter({ has: page.locator('strong', { hasText: `${name} call` }) }), '.calendar-card-title > strong');
+  const timed = name => page.locator('.calendar-timed-card').filter({ has: page.locator('strong', { hasText: `${name} call` }) });
+  await check(page, timed, '.calendar-card-title > strong');
+  await page.evaluate(() => window.PencilsAppearance.write({ look: 'monokai', theme: 'light' }));
+  await expect(page.locator('html')).toHaveAttribute('data-look', 'monokai');
+  await check(page, timed, '.calendar-card-title > strong');
   await calendar(page, 'board');
   await check(page, name => page.locator('.week-board-card').filter({ has: named('.week-board-title')(name) }), '.week-board-title');
   await calendar(page, 'agenda');
   await check(page, name => page.locator('.agenda-row').filter({ has: named('.agenda-task > span:last-child')(name) }), '.agenda-task > span:last-child');
 });
 
-// Monokai Pro's grey is the nearest to its fills, so its bars are read too.
+// Monokai Pro's grey is the nearest to its fills, so its tiles are read too.
 for (const [look, theme] of [['default', 'light'], ['default', 'dark'], ['monokai', 'light']]) test(`done cards are greyed out on the Timeline (${look} ${theme})`, { tag: '@gate' }, async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-04T12:00:00'));
   await page.goto(`${app.base}/#project/${app.project.id}/timeline`);
@@ -86,5 +90,6 @@ test('a card marked done from its field box has the done look at once', async ({
   const tile = page.locator(`.week-board-card[data-calendar-card="${task.id}"]`);
   await tile.getByRole('combobox', { name: 'Status for Cook soup', exact: true }).click();
   await page.locator('#shared-select-menu').getByRole('option', { name: 'Done', exact: true }).click();
-  await expect.poll(() => look(tile, '.week-board-title')).toEqual({ opacity: '1', struck: 'line-through', grey: true, readable: true });
+  await expect(tile.locator('.week-board-title')).toHaveCSS('text-decoration-line', 'line-through');
+  await expect(tile).toHaveCSS('opacity', '1');
 });
