@@ -64,7 +64,7 @@ test.describe("phone width", () => {
     await (await reveal(page.locator("#calendar-mode"))).selectOption("agenda");
     await expect(page.locator(".calendar-agenda")).toHaveCount(1);
     await page.keyboard.press("Escape");
-    await expect(page.locator("[data-calendar-unscheduled]")).toHaveAttribute("aria-label", "Unscheduled cards (1)");
+    await expect(page.locator("[data-calendar-unscheduled]")).toHaveAttribute("aria-label", "Cards with no date: 1");
     await page.locator("[data-calendar-unscheduled]").click();
     await expect(page.locator(".calendar-unscheduled [data-calendar-card]")).toHaveCount(1);
     await expect(page.locator(".calendar-unscheduled")).toContainText("Parent context");

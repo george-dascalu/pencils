@@ -145,7 +145,7 @@ async function everyViewSharesTheHeader(page, size) {
       const unscheduledLabel = view === "calendar" ? await unscheduled.getAttribute("aria-label") : null;
       await (await reveal(page.locator("#filter-priority"))).selectOption("urgent");
       await page.waitForFunction((rows) => !document.querySelector(rows), rows);
-      if (view === "calendar") await expect(unscheduled).toHaveAttribute("aria-label", "Unscheduled cards (0)");
+      if (view === "calendar") await expect(unscheduled).toHaveAttribute("aria-label", "Cards with no date: 0");
       await expect(page.locator(".view-footnote,.table-result-summary")).toHaveCount(0);
       await expect(page.locator("[data-board-menu=filters] > summary")).toHaveAttribute("aria-label", "Filters (1 active)");
       await page.keyboard.press("Escape");

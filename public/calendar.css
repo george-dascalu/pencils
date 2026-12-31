@@ -201,13 +201,21 @@
 }
 @media (max-width: 600px) {
   /* Below the menu button, the row has the whole width of the screen. */
-  .main[data-layout-view="calendar"] #view-toolbar .view-controls { flex: none; width: calc(100% + var(--control-height) + 8px); margin-inline: calc(-8px - var(--control-height)) 0; justify-content: center; }
+  .main[data-layout-view="calendar"] #view-toolbar .view-controls { flex: none; width: 100%; margin-inline: 0; justify-content: center; }
+  /* A tab of Obsidian (data-tab) has no menu button, so there the row starts at the page's edge. */
+  html:not([data-tab]) .main[data-layout-view="calendar"] #view-toolbar .view-controls { width: calc(100% + var(--control-height) + 8px); margin-inline: calc(-8px - var(--control-height)) 0; }
   .main[data-layout-view="calendar"] #view-toolbar .planning-head { width: 100%; }
 }
 /* Phones: Today, then the arrows around the period. */
 @media (max-width: 600px) {
   .planning-period:has(> [data-feature="calendar-today"]) { grid-template-columns: auto var(--control-height) minmax(0, 1fr) var(--control-height); }
+  /* A square icon button with today's number. */
+  .calendar-today { width: var(--control-height); min-width: var(--control-height); justify-content: center; padding: 0; }
+  .calendar-today > .today-word { display: none; }
+  .calendar-today > .today-icon { width: 24px; height: 24px; }
 }
+@media (min-width: 601px) { .calendar-today > .today-icon { display: none; } }
+.today-icon > text { fill: currentColor; stroke: none; font-size: 9px; font-weight: 700; text-anchor: middle; }
 @media (min-width: 601px) {
   .main[data-layout-view="calendar"] #view-toolbar > .toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
   .main[data-layout-view="calendar"] #view-toolbar .toolbar-left { grid-area: 1 / 1; flex-wrap: nowrap; }

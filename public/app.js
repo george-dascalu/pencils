@@ -165,6 +165,7 @@ const paths = {
   list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
   tree: "M4 3v14h5M4 7h5M13 5h8v4h-8zM13 15h8v4h-8z",
   calendar: "M4 5h16v16H4zM8 3v4M16 3v4M4 10h16M8 14h2M14 14h2M8 18h2",
+  "calendar-minus": "M16 19h6M16 2v4M21 15V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8M3 10h18M8 2v4",
   sun: "M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5",
   // Days shown in Calendar (F0.23-54): a calendar with as many day columns.
   "days-1": "M4 5h16v16H4zM8 3v4M16 3v4M4 10h16M8 13h8v5H8z",

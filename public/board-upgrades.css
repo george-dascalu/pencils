@@ -118,7 +118,7 @@
 @media (max-width: 600px) {
   /* A phone leaves the space to the bars. The title then has two lines, without the ID. */
   .task-timeline { --timeline-label: 130px; }
-  .task-timeline[data-list="full"] :is(.timeline-key-full, .timeline-list-edge, .timeline-date-action:not(.timeline-schedule)) { display: none; } /* the menu of a card has its dates too */
+  .task-timeline[data-list="full"] :is(.timeline-key-full, .timeline-list-edge, .timeline-date-action, .timeline-schedule-hint) { display: none; } /* a tap in the row and the card menu set dates */
   .task-timeline[data-list="full"] .timeline-task-open { display: flex; align-items: center; gap: 4px; padding: 0 2px 0 8px; }
   .task-timeline[data-list="full"] .timeline-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 18px; overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
 }
@@ -199,9 +199,10 @@
   border-top: 7px solid var(--green);
 }
 /* Today down the rows: under the bars (2) and the card list (3). */
+.timeline-rows { position: relative; }
 .timeline-today-line {
   position: absolute;
-  top: 60px;
+  top: 0;
   bottom: 0;
   z-index: 1;
   width: 2px;

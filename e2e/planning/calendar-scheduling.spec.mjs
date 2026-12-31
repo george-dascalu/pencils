@@ -184,7 +184,7 @@ test("Unscheduled leaves out done cards", async ({ page }) => {
   await app.store.createTask(project.id, { title: "Finished without dates", status: "done" });
   await openMonth(page, { project });
   const button = page.locator("[data-calendar-unscheduled]");
-  await expect(button).toHaveAccessibleName("Unscheduled cards (1)");
+  await expect(button).toHaveAccessibleName("Cards with no date: 1");
   await button.click();
   await expect(page.locator(".calendar-unscheduled")).toContainText("Still to plan");
   await expect(page.locator(".calendar-unscheduled")).not.toContainText("Finished without dates");
