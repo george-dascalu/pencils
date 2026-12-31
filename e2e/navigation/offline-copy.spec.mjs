@@ -60,6 +60,10 @@ async function open(page, address = `#project/${app.project.id}/list`) {
   await page.waitForFunction(() => navigator.serviceWorker.controller);
   await expect.poll(() => kept(page)).toEqual(expect.arrayContaining(["/api/session", "/api/projects", "/api/organisations", ...(address === "#home" ? ["/api/home"] : [`/api/projects/${app.project.id}`])]));
   await expect.poll(async () => (await kept(page, FILES)).filter((name) => /^\/$|^\/assets\/(app|styles)-/.test(name)).length).toBe(3);
+  // The page shows before its view has loaded, and the worker keeps a file after the page has it.
+  await expect(page.getByText("Opening view…")).toHaveCount(0);
+  const used = () => page.evaluate(() => performance.getEntriesByType("resource").map((entry) => new URL(entry.name).pathname).filter((name) => name.startsWith("/assets/")));
+  await expect.poll(async () => { const files = await kept(page, FILES); return (await used()).filter((name) => !files.includes(name)); }, "each file that the page used has a copy").toEqual([]);
 }
 
 onDevices(["desktop", "phone"], () => {
@@ -75,6 +79,39 @@ onDevices(["desktop", "phone"], () => {
     await expect(row(page)).toBeVisible();
     await expect(line(page)).toHaveCount(0);
   });
+});
+
+// On the first visit the worker does not see what the page asked for before it, so the page sends a list.
+test("a view opens without the server although a file of it came after the worker, on the first visit", gate, async ({ page }) => {
+  const doc = await app.store.createDocument(app.project.id, { title: "Tickets", body: "Two seats." });
+  let late;
+  server.rule = (method, url) => /^\/assets\/chunk-/.test(url) && server.asked.some((one) => one.includes(`/api/projects/${app.project.id}`)) && (late ||= url) === url ? "slow" : null;
+  await open(page, `#project/${app.project.id}/documents/${doc.id}`);
+  expect(late, "a file of the view came late").toBeTruthy();
+  await server.stop();
+  await page.reload();
+  await expect(page.getByRole("textbox", { name: "Document content", exact: true })).toContainText("Two seats.");
+});
+
+// A reload with Shift gives a page that no worker controls until the next load.
+test("a page that was loaded past the worker asks the server once for each answer", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Needs the DevTools protocol");
+  await open(page);
+  const before = server.asked.length, devtools = await page.context().newCDPSession(page);
+  await Promise.all([page.waitForEvent("load"), devtools.send("Page.reload", { ignoreCache: true })]);
+  await expect(row(page)).toBeVisible();
+  await expect.poll(() => server.asked.slice(before).filter((one) => one === "GET /").length, "the page, and the worker with the page's list").toBe(2);
+  expect(await page.evaluate(() => navigator.serviceWorker.ready.then(() => navigator.serviceWorker.controller))).toBe(null);
+  // This list comes after the app's own one, so the worker gets the marker after all that the app sent.
+  await page.evaluate(async () => {
+    const { active } = await navigator.serviceWorker.ready;
+    new PerformanceObserver((list) => {
+      if (list.getEntries().some((entry) => entry.name.endsWith("?once"))) active.postMessage({ keep: [`${location.origin}/api/hotkeys?marker`] });
+    }).observe({ type: "resource" });
+    await (await fetch("/api/bookmarks?once")).text();
+  });
+  await expect.poll(() => server.asked).toContain("GET /api/hotkeys?marker");
+  expect(server.asked.filter((one) => one === "GET /api/bookmarks?once")).toHaveLength(1);
 });
 
 test("a card edited on the offline copy waits, then saves, and the page is live again", gate, async ({ page }) => {

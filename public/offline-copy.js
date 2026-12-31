@@ -36,12 +36,25 @@ export const offlineCopy = {
 export function keepOfflineCopy() {
   if (!supported() || desktop()) return;
   const first = !navigator.serviceWorker.controller;
-  navigator.serviceWorker.register("/drawing-worker.js").catch(() => {});
+  const registered = navigator.serviceWorker.register("/drawing-worker.js");
+  registered.catch(() => {});
+  if (!first) return;
   // A page that loaded without the worker sends it what it used, or the copy starts at the next load.
-  // The page itself goes first: a new release's page clears the old files.
-  if (first)
-    navigator.serviceWorker.ready.then(({ active }) =>
-      active.postMessage({ keep: [location.origin + location.pathname, ...performance.getEntriesByType("resource").map((entry) => entry.name)] }));
+  // The page itself goes first: a new release's page clears the old files. What the page asked for
+  // before the worker took it can arrive after that list, so it follows. The 100 ms are for Firefox,
+  // where files that start just after the takeover still pass the worker.
+  let until = Infinity;
+  navigator.serviceWorker.addEventListener("controllerchange", () => { until = performance.now() + 100; }, { once: true });
+  // After a reload with Shift, a worker from before takes the page only at its next load.
+  registered.then(({ active }) => { if (active?.state === "activated" && !navigator.serviceWorker.controller) until = 0; }, () => {});
+  navigator.serviceWorker.ready.then(({ active }) => {
+    const send = (addresses) => active.postMessage({ keep: addresses });
+    send([location.origin + location.pathname, ...performance.getEntriesByType("resource").map((entry) => entry.name)]);
+    new PerformanceObserver((list) => {
+      const late = list.getEntries().filter((entry) => entry.startTime < until).map((entry) => entry.name);
+      if (late.length) send(late);
+    }).observe({ type: "resource" });
+  });
 }
 export async function forgetOfflineCopies() {
   if (supported()) await caches.delete(COPIES).catch(() => {});
