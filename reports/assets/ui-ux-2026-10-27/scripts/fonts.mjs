@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 const require = createRequire("/run/media/george/Work/Projects/pencils/package.json");
 const { chromium } = require("playwright");
-const BASE = "http://127.0.0.1:3911", P = "p-10508786", BOARD = "b-05ca0354";
+const BASE = "http://127.0.0.1:3911", { P, BOARD } = process.env;
 const pages = [["list", `#project/${P}/list`, ".task-row"], ["table", `#project/${P}/table`, ".spreadsheet"], ["kanban", `#project/${P}/kanban`, ".kanban"], ["board", `#project/${P}/board/${BOARD}`, "#canvas"], ["timeline", `#project/${P}/timeline`, ".task-timeline"], ["documents", `#project/${P}/documents`, ".documents-workspace"], ["overview", `#project/${P}/overview`, ".project-overview"]];
 const browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--touch-events=enabled", "--blink-settings=primaryPointerType=2,availablePointerTypes=2,primaryHoverType=1,availableHoverTypes=1"] });
 for (const [name, vp] of [["phone", { width: 390, height: 844 }], ["ipad", { width: 820, height: 1180 }]]) {

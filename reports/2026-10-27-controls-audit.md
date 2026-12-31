@@ -4,7 +4,7 @@ Working tree at package version 0.19.0 (after the UI/UX assessment fixes of the 
 
 ## Method
 
-- **Measured.** A Playwright probe (`reports/assets/ui-ux-2026-10-27/scripts/probe-controls.mjs`, tallies in `controls-tallies.txt`) rendered 16 pages and 6 opened panels at 1440 px desktop and 390 px phone and recorded, for every visible control, its height, padding, radius, font, border, background, icon size and accessible name. Variants were tallied per family.
+- **Measured.** A Playwright probe (`reports/assets/ui-ux-2026-10-27/scripts/probe-controls.mjs`) rendered 16 pages and 6 opened panels at 1440 px desktop and 390 px phone and recorded, for every visible control, its height, padding, radius, font, border, background, icon size and accessible name. Variants were tallied per family.
 - **Reviewed.** A read-only source pass over `public/*.js` and `public/*.css` traced each family's CSS sources, hover/active/focus/disabled rules, keyboard handling, ARIA state attributes and the controls used for the same intent in different views. Claims below marked (source) come from that pass; claims marked (measured) come from the probe.
 
 ## What is consistent already
@@ -98,7 +98,7 @@ Seven segmented controls, seven active treatments (source): project tabs use a 2
 
 - `.field` bottom margins are 17, 11, 5, 20, 12 or 0 px; label gaps 7, 4 or 3 px (source).
 - Dialog footer padding is 17/25, 12/18, 16/24, 12/16 or 10/12 px with gaps of 8, 9 or 10 px (source).
-- Toolbar gaps: project toolbars use the 4 px token, table view tools 6–7 px, grid tools 6–8 px, feature toolbar 8 px, canvas extra tools 5 px, document toolbars 2 px (source; measured container gaps in `controls-tallies.txt`).
+- Toolbar gaps: project toolbars use the 4 px token, table view tools 6–7 px, grid tools 6–8 px, feature toolbar 8 px, canvas extra tools 5 px, document toolbars 2 px (source; measured container gaps).
 - Icon-to-label gap is 4, 5, 6, 7, 8, 9 or 12 px depending on the control (source).
 
 ## Prioritised list
@@ -144,4 +144,5 @@ Regression checks: `node test/ui-controls.mjs` (16 checks). Items 1, 2, 4, 5 (se
 
 ## Artifacts
 
-- `reports/assets/ui-ux-2026-10-27/scripts/probe-controls.mjs` renders the pages and writes `controls.json`; `controls-tallies.txt` holds the per-family variant tallies, icon sizes, unlabeled icon buttons, layout container spacing and badge variants for desktop and phone.
+- `reports/assets/ui-ux-2026-10-27/scripts/probe-controls.mjs` renders the pages and writes `controls.json`.
+- The tally file was removed on 31 December 2026 because it came from a copy of the live vault.

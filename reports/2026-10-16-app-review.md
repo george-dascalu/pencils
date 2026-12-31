@@ -23,7 +23,7 @@ I inspected the frontend, backend, task model, persistence, authentication, reco
 | Automated unit and model suite | **135 passed, 0 failed** | Does not establish complete UI or security coverage |
 | JavaScript syntax checks | Passed | Does not establish runtime correctness |
 | Shared project layout browser test | Passed across all nine views at 1440×900 and 390×844 | Chromium viewport simulation, not physical mobile or tablet testing |
-| Temporary 205-task fixture | Confirmed Timeline and paged Kanban visibility issues below | Synthetic data, not a diagnosis of your actual Argus records |
+| Temporary 205-task fixture | Confirmed Timeline and paged Kanban visibility issues below | Synthetic data, not a diagnosis of the records of your work projects |
 | Existing 3,001-task performance script | Cold snapshot 2,722 ms; cached 285 ms; payload 1,419 KiB; external edit detected | One local run; measures the script's snapshot path, not end-to-end interaction latency |
 | Integration research | Official API and product documentation reviewed | No authenticated Jira or Microsoft tenant calls |
 | Drawing research | Existing code plus browser/native documentation | No Apple Pencil latency or palm-rejection measurement |

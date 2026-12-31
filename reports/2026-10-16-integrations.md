@@ -6,7 +6,7 @@ Research date: 16 October 2026. Baseline: Pencils 0.14.45 working tree. This is 
 
 Let a Pencils project contain several **data sources**, each with its own scope, credentials, permissions and sync policy. Start with a combined read view, then enable specific write operations. A task should retain its source identity; showing it on a board must not silently create a second authoritative task.
 
-For Argus 2.1, a useful configuration would be:
+For a work project, a useful configuration would be:
 
 | Source | Selected data | Initial mode | Where edits belong |
 | --- | --- | --- | --- |

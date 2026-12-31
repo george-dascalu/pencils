@@ -9,7 +9,7 @@ const BASE = process.env.BASE || "http://127.0.0.1:3911";
 const OUT = "/tmp/claude-1000/-run-media-george-Work-Projects-pencils/1e825100-4d44-4c67-890a-176a51b6353a/scratchpad";
 const SHOTS = path.join(OUT, "shots");
 await fs.mkdir(SHOTS, { recursive: true });
-const P = "p-10508786", ORG = "o-default", BOARD = "b-05ca0354", BIG = "p-8be9c02b";
+const { P, BOARD, BIG } = process.env, ORG = "o-default";
 const ONLY_CTX = process.env.CTX?.split(",");
 const REPORT = process.env.REPORT || "audit.json";
 const ONLY_PAGE = process.env.PAGES?.split(",");
