@@ -3,7 +3,6 @@
 // settings still apply on top, and Typewriter brings the bundled iA Writer fonts.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { openSettingsPage } from "../helpers/menu-controls.mjs";
-import { cardSection, chooseCardSection } from "../helpers/card-panes.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Themed", key: "TH" });
@@ -96,26 +95,6 @@ test("the New button wears its theme's colours, closed and open", async ({ page 
   await expect.poll(worn).toEqual(["rgb(67, 106, 80)", "rgb(242, 248, 237)", "rgb(106, 150, 116)"]);
   await expect(page.locator(".topbar .new-menu[open]").first(), "the menu stayed open through the themes").toBeVisible();
 });
-
-// A card's New note button draws its fill as a ::before, so the dark themes' hover rule changes
-// only its label: to the pale accent, which Monokai Pro's yellow fill would hide.
-test("the New note button keeps a readable label under the pointer in dark", async ({ page }) => {
-  await page.goto(`${app.base}/#project/${app.project.id}/list`);
-  await page.locator(`[data-action="task-open"][data-id="${app.card.id}"]:visible`).first().click();
-  await expect(page.locator("#task-form")).toBeVisible();
-  await chooseCardSection(page, "Notes");
-  const button = cardSection(page, "Notes").getByRole("button", { name: "New note", exact: true });
-  const label = () => button.evaluate((el) => getComputedStyle(el).color);
-  await page.evaluate(() => window.PencilsAppearance.write({ look: "monokai", theme: "dark", style: {} }));
-  await expect.poll(label).toBe("rgb(25, 24, 26)");
-  await button.hover();
-  await expect.poll(() => button.evaluate((el) => el.matches(":hover"))).toBe(true);
-  await expect.poll(label).toBe("rgb(25, 24, 26)");
-  // The other dark themes keep the pale accent there, as before.
-  await page.evaluate(() => window.PencilsAppearance.write({ look: "default" }));
-  await expect.poll(label).toBe("rgb(189, 217, 144)");
-});
-
 
 // Owner request, 29 December 2026: four colours were fixed to colours of the Pencils theme in
 // every theme. Three come from the theme's tokens: a button under the pointer and today's cell in

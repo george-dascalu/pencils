@@ -223,9 +223,9 @@ test("PEN-7 a card links to documents and the document lists its cards", async (
 });
 
 // ----- Owner feedback on the phone card page (27 Oct, after 0.19.3) -----
-// 29 Oct: the More menu became a group of icons before a red Close, and the type button a square.
+// 29 Oct: the More menu became a group of icons before Close, and the type button a square.
 // PEN-5: the section buttons are 44px targets before Close and switch the sections.
-onDevices(["phone"], () => test("phone card page: section buttons aligned with the type icon, no status caret, actions grouped before a red Close", async ({ page }) => {
+onDevices(["phone"], () => test("phone card page: section buttons aligned with the type icon, no status caret, actions grouped before a muted Close", async ({ page }) => {
   await open(page, "list", ".task-row");
   await openTask(page, app.tasks[0].id);
   await expect(page.locator(".task-pane-switcher .pane-label:visible"), "pane buttons carry no text").toHaveCount(0);
@@ -271,7 +271,7 @@ onDevices(["phone"], () => test("phone card page: section buttons aligned with t
   expect(geometry.assigneeWidth, "assignee has at least a full touch target for its name").toBeGreaterThanOrEqual(44);
   // 29 Oct (item 15): assignee, status and priority share one row, which ends where Close does.
   expect(Math.abs(geometry.closeRight - geometry.fieldsRight), `the row of fields ends where Close ends: ${geometry.closeRight} vs ${geometry.fieldsRight}`).toBeLessThanOrEqual(1);
-  expect(geometry.closeColor, "Close is red, like Delete").toBe(geometry.deleteColor);
+  expect(geometry.closeColor, "Close is grey: red means delete").not.toBe(geometry.deleteColor);
   expect(geometry.typeBox.detailsWidth).toBeGreaterThanOrEqual(128);
   expect(Math.abs(geometry.typeBox.left - geometry.typeBox.detailsLeft), "and lines up with them").toBeLessThanOrEqual(2);
   for (const pane of ["history", "comments", "details"]) await chooseCardPane(page, pane);

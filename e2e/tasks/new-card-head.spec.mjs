@@ -18,6 +18,14 @@ const openNew = async (page, project) => {
   await page.locator("#task-form.task-create-form").waitFor();
 };
 
+const tone = (page, name) => page.evaluate((name) => {
+  const probe = document.body.appendChild(document.createElement("span"));
+  probe.style.color = `var(${name})`;
+  const color = getComputedStyle(probe).color;
+  probe.remove();
+  return color;
+}, name);
+
 for (const which of ["full", "bare"]) test(`a new card's close button sits right of the title with nothing above it, and its dates fit one line (${which === "full" ? "all fields" : "assignee, status and priority off"})`, async ({ page }) => {
   await openNew(page, app[which]);
   const dialog = page.locator(".task-dialog"), title = page.locator("#task-form [name=title]"), close = dialog.locator('[data-action="dialog-close"]');
@@ -29,14 +37,8 @@ for (const which of ["full", "bare"]) test(`a new card's close button sits right
   expect(d.x + d.width - (c.x + c.width), "at the dialog's right edge").toBeLessThanOrEqual(16);
   expect(Math.abs(c.y + c.height / 2 - (t.y + t.height / 2)), "level with the title").toBeLessThanOrEqual(2);
   expect(t.y - d.y, "the title starts the popup").toBeLessThanOrEqual(16);
-  const danger = await page.evaluate(() => {
-    const probe = document.body.appendChild(document.createElement("span"));
-    probe.style.color = "var(--danger, #b64132)";
-    const color = getComputedStyle(probe).color;
-    probe.remove();
-    return color;
-  });
-  expect(await close.evaluate((el) => getComputedStyle(el).color), "red, as in every card editor").toBe(danger);
+  // Red means delete: Close is the muted grey of the other icon buttons, in every dialog.
+  expect(await close.evaluate((el) => getComputedStyle(el).color), "muted grey").toBe(await tone(page, "--muted"));
   const [start, due] = [await page.locator("#task-form [name=start]").boundingBox(), await page.locator("#task-form [name=due]").boundingBox()];
   expect(Math.abs(start.y - due.y), "dates on one line").toBeLessThanOrEqual(1);
   expect(due.x, "due after start").toBeGreaterThan(start.x + start.width);
@@ -51,6 +53,24 @@ test("an existing card keeps its actions row, with close at its end", async ({ p
   const row = page.locator(".task-dialog .task-editor-header-row");
   await expect(row).toBeVisible();
   await expect(row.locator(':scope > [data-action="dialog-close"]')).toBeVisible();
+  const colour = (locator) => locator.evaluate((el) => getComputedStyle(el).color);
+  const muted = await tone(page, "--muted");
+  expect(await colour(row.locator(':scope > [data-action="dialog-close"]')), "muted grey").toBe(muted);
+  expect(await colour(row.locator('[data-action="task-delete"]')), "Delete stays red").toBe(await tone(page, "--danger"));
+  await row.locator(':scope > [data-action="dialog-close"]').click();
+});
+
+// Owner request (31 December 2026): no message after a new card; the card itself shows the save.
+test("a new card shows with no message, and a screen reader is told", async ({ page }) => {
+  await openNew(page, app.full);
+  await page.locator("#task-form [name=title]").fill("Quietly made");
+  await page.locator("#task-form").getByRole("button", { name: "Create card", exact: true }).click();
+  await expect(page.locator(".task-row", { hasText: "Quietly made" })).toBeVisible();
+  const said = page.locator("#toasts .sr-only");
+  await expect(said).toHaveText("Card created.");
+  await expect(page.locator("#toasts .toast")).toHaveCount(0);
+  const box = await said.boundingBox();
+  expect(box.width * box.height, "nothing to see").toBeLessThanOrEqual(1);
 });
 
 // Review of the iPhone screens, 31 December 2026: Create card was at the end of a form longer than the screen.

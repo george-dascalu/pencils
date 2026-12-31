@@ -12,8 +12,8 @@ export function taskNotes(ctx, form) {
   const host = document.createElement('section');
   host.className = 'task-notes'; host.setAttribute('aria-label', 'Notes');
   const action = (name, glyph, label, extra = '') => `<button type="button" class="icon-button ${extra}" data-note-action="${name}" aria-label="${label}" title="${label}">${icon(glyph)}</button>`;
-  // New sits in the middle of the bar, like the top bar's New; Attach files follows Edit (F0.22-28).
-  host.innerHTML = `<header class="task-notes-heading"><h3>Notes</h3><button type="button" class="button primary task-note-new" data-note-action="add" aria-label="New note" title="New note">${icon('plus')}New</button><div role="group" aria-label="Note actions">${action('edit', 'pencil', 'Edit note')}${action('attach', 'paperclip', 'Attach files to note')}${action('delete', 'trash', 'Delete note', 'danger')}</div></header><div class="task-note-slot"></div><nav class="task-notes-navigation" aria-label="Browse notes">${action('previous', 'chevron-left', 'Previous note')}<output aria-live="polite" aria-atomic="true"></output>${action('next', 'chevron-right', 'Next note')}</nav>`;
+  // New is a plain + at the end of the bar, as in the other sections; Attach files follows Edit (F0.22-28).
+  host.innerHTML = `<header class="task-notes-heading"><h3>Notes</h3><div role="group" aria-label="Note actions">${action('edit', 'pencil', 'Edit note')}${action('attach', 'paperclip', 'Attach files to note')}${action('delete', 'trash', 'Delete note', 'danger')}</div>${action('add', 'plus', 'New note')}</header><div class="task-note-slot"></div><nav class="task-notes-navigation" aria-label="Browse notes">${action('previous', 'chevron-left', 'Previous note')}<output aria-live="polite" aria-atomic="true"></output>${action('next', 'chevron-right', 'Next note')}</nav>`;
   form.querySelector('.task-description').after(host);
   const slot = host.querySelector('.task-note-slot'), nav = host.querySelector('nav'), count = host.querySelector('output');
   let notes = JSON.parse(source.value || '[]') || [], index = 0, editing = false, editor = null, files = null, disposed = false, swiping = null;

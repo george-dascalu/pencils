@@ -13,6 +13,19 @@ const title = (page) => page.locator("#settings-page-title");
 const back = (page, name) => page.getByRole("button", { name, exact: true });
 
 onDevices(["phone"], () => {
+  // Owner request (31 December 2026): the menu took half the width from the help of Organisation.
+  test("Organisation's menu goes below its help text at full width, and short controls stay at the right", async ({ page }) => {
+    await page.goto(url("general"));
+    const row = page.locator(".setting-row", { has: page.locator('select[name="organisation"]') });
+    const [name, control, whole] = await Promise.all([row.locator(".setting-name"), row.locator(".setting-control"), row].map((l) => l.boundingBox()));
+    expect(control.y, "below the text").toBeGreaterThanOrEqual(name.y + name.height);
+    expect(Math.abs(control.width - whole.width), "full width").toBeLessThanOrEqual(1);
+    expect(Math.abs(name.width - whole.width), "the help has the width").toBeLessThanOrEqual(1);
+    const colour = page.locator(".setting-row", { hasText: "Project colour" });
+    const [label, swatch] = await Promise.all([colour.locator(".setting-name"), colour.locator(".setting-control")].map((l) => l.boundingBox()));
+    expect(swatch.x, "a short control stays at the right").toBeGreaterThan(label.x + label.width - 1);
+  });
+
   test("Settings opens on the list, a section has the screen, and Back goes to the list, then to the project", async ({ page }) => {
     await page.goto(`${app.base}/#project/${app.project.id}/list`);
     await openSettingsPage(page);

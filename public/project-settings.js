@@ -223,7 +223,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
         + settingRow("Project key", (at) => `<input ${at} name="key" value="${esc(p.key || "")}" required pattern="[A-Za-z][A-Za-z0-9]{1,11}" maxlength="12">`, { wide: true, hint: `Card IDs start with it: <strong data-key-example>${esc(p.key)}-1</strong>. Old IDs continue to work.` })
         + settingRow("Description", (at) => `<textarea ${at} name="body" rows="3" placeholder="What is this project for?">${esc(p.body)}</textarea>`, { wide: true })
         + settingRow("Project colour", colorPicker({ label: "Project colour", value: p.color }))
-        + settingRow("Organisation", (at) => `<select ${at} name="organisation" required>${state.organisations.map((o) => `<option value="${esc(o.id)}" ${o.id === p.organisation ? "selected" : ""}>${esc(o.title)}</option>`).join("")}</select>`, { hint: "A move takes the project, its cards and its boards. Then choose its people again." })),
+        + settingRow("Organisation", (at) => `<select ${at} name="organisation" required>${state.organisations.map((o) => `<option value="${esc(o.id)}" ${o.id === p.organisation ? "selected" : ""}>${esc(o.title)}</option>`).join("")}</select>`, { wide: true, hint: "A move takes the project, its cards and its boards. Then choose its people again." })),
     );
   }
   function views() {
@@ -266,14 +266,14 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
     return form("", "workflow-form");
   }
   // The built-in fields: on the cards of this project, and in its New card form. Start and due date
-  // share the form's Dates.
+  // share the form's Dates, so their two boxes are one setting.
   function builtInFields() {
     const c = state.config, parts = new Map(NEW_CARD_PARTS);
     const none = '<span aria-label="No choice here">–</span>';
     const card = (key, name) => key ? `<label><input type="checkbox" name="card-field" value="${key}" aria-label="${name} on cards" ${fieldOn(c, key) ? "checked" : ""}></label>` : none;
-    const part = (key, name) => key ? `<label><input type="checkbox" name="new-card-part" value="${key}" aria-label="${name} in New card" ${c.create_off?.includes(key) ? "" : "checked"} ${newCardPartOffered(c, key) ? "" : "disabled"}></label>` : none;
+    const part = (key, name, note = "") => key ? `<label><input type="checkbox" name="new-card-part" value="${key}" aria-label="${name} in New card" ${note && `title="${note}"`} ${c.create_off?.includes(key) ? "" : "checked"} ${newCardPartOffered(c, key) ? "" : "disabled"}></label>` : none;
     const rows = [
-      ...CARD_FIELDS.map(([key, name]) => [name, card(key, name), key === "start" ? `<td rowspan="2">${part("dates", "Dates")}</td>` : key === "due" ? "" : `<td>${part(parts.has(key) && key, name)}</td>`]),
+      ...CARD_FIELDS.map(([key, name]) => [name, card(key, name), `<td>${["start", "due"].includes(key) ? part("dates", name, "Start date and Due date change together.") : part(parts.has(key) && key, name)}</td>`]),
       ...NEW_CARD_PARTS.filter(([key]) => key !== "dates" && !CARD_FIELDS.some(([field]) => field === key)).map(([key, name]) => [name, none, `<td>${part(key, name)}</td>`]),
     ];
     return settingGroup("", `<table class="setting-table" aria-label="Card fields"><thead><tr><th scope="col">Field</th><th scope="col">On cards</th><th scope="col">In New card</th></tr></thead><tbody>${rows.map(([name, onCards, inForm]) => `<tr><th scope="row">${name}</th><td>${onCards}</td>${inForm}</tr>`).join("")}</tbody></table>`,
@@ -558,6 +558,8 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
       // A field that is off on cards has no part in the New card form.
       if (section === "fields")
         f.addEventListener("change", (event) => {
+          if (event.target.value === "dates" && event.target.name === "new-card-part")
+            for (const box of f.querySelectorAll('[name="new-card-part"][value="dates"]')) box.checked = event.target.checked;
           if (event.target.name !== "card-field") return;
           const off = [...f.querySelectorAll('[name="card-field"]:not(:checked)')].map((box) => box.value);
           for (const box of f.querySelectorAll('[name="new-card-part"]')) box.disabled = !newCardPartOffered({ ...state.config, off }, box.value);

@@ -1,6 +1,6 @@
 // Owner request (F0.22-75): Settings → Card fields chooses what the New card form shows. The
 // title always shows; what's left out keeps its default and can be edited once the card exists.
-import { test, expect, useApp } from "../fixtures.mjs";
+import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { settingsSaved } from "../helpers/menu-controls.mjs";
 import { newCard } from "../helpers/new-card.mjs";
 import { chooseCardSection } from "../helpers/card-panes.mjs";
@@ -27,7 +27,7 @@ test("the New card form shows only the parts the project chose, and the card edi
   await expect(part("Tags")).toBeEnabled();
   await table.getByRole("checkbox", { name: "Tags on cards" }).uncheck();
   await expect(part("Tags")).toBeDisabled();
-  await expect(table.locator('[name="new-card-part"]:enabled')).toHaveCount(11);
+  await expect(table.locator('[name="new-card-part"]:enabled')).toHaveCount(12);
   for (const name of ["Priority", "Description", "Notes", "Relationships"]) await part(name).uncheck();
   await settingsSaved(page);
   await expect.poll(async () => (await schema()).create_off).toEqual(["priority", "description", "notes", "relationships"]);
@@ -90,3 +90,27 @@ test("left out of the form, the card's attachments take no dropped files and lea
   await expect(form.locator(".task-description > .task-attachment-status")).not.toHaveText(/Attaching|attached/);
   await expect(form.locator(".task-description .task-attachment-list > li")).toHaveCount(0);
 });
+
+// Owner request (31 December 2026): one box between the Start date and Due date rows looked wrong.
+onDevices(["desktop", "ipad", "phone"], () => test("Start date and Due date each show a box, and the two change together", async ({ page }) => {
+  const project = await app.store.createProject({ title: "Dates", key: `D${Math.random().toString(36).slice(2, 6)}` });
+  await page.goto(`${app.base}/#project/${project.id}/settings/fields`);
+  const table = page.getByRole("table", { name: "Card fields" });
+  const start = table.getByRole("checkbox", { name: "Start date in New card", exact: true }), due = table.getByRole("checkbox", { name: "Due date in New card", exact: true });
+  await expect(table.locator("td[rowspan]")).toHaveCount(0);
+  for (const [name, box] of [["Start date", start], ["Due date", due]]) {
+    await expect(box).toBeChecked();
+    await expect(box, "says that the two go together").toHaveAccessibleDescription(/Start date and Due date/);
+    const row = await table.locator("tr", { has: page.getByRole("rowheader", { name, exact: true }) }).boundingBox(), at = await box.boundingBox();
+    expect(at.y >= row.y && at.y + at.height <= row.y + row.height, `${name}: the box is in its row`).toBe(true);
+  }
+  const off = async () => (await app.store.snapshot(project.id)).project.schema.create_off;
+  await due.uncheck();
+  await expect(start).not.toBeChecked();
+  await settingsSaved(page);
+  await expect.poll(off).toEqual(["dates"]);
+  await start.check();
+  await expect(due).toBeChecked();
+  await settingsSaved(page);
+  await expect.poll(off).toBeUndefined();
+}));

@@ -424,11 +424,6 @@ body {
   background: var(--surface-soft);
   color: var(--accent);
 }
-/* A card's New note button draws its fill as a ::before (task-tools.css), over the fill above. A
-   theme with a light primary button keeps the label's own colour there. */
-[data-theme="dark"] .button.primary.task-note-new:hover {
-  color: var(--button-primary-text, var(--accent));
-}
 [data-theme="dark"]
   :is(
     .hero h1,

@@ -58,37 +58,19 @@ test('paging keeps the note being edited, or read, as it was (F0.22-27)', async 
   await expect(notes.locator('.inline-preview')).toHaveText('Note A');
   await expect(rich(page)).toBeHidden();
 });
-onDevices(['desktop', 'small'], () => test('the notes bar puts a small New beside its title, and Attach files after Edit adds files to the note (F0.22-28, F0.22-32)', async ({page, device}) => {
+onDevices(['desktop', 'small'], () => test('the notes bar ends with a plain + for a new note, as the other sections do, and Attach files after Edit adds files to the note (F0.22-28)', async ({page, device}) => {
   const card = await app.store.createTask(app.project.id, {title: 'Notes bar', notes: [{id: 'n-bar', body: 'Bar note'}]});
   await open(page, card); const notes = section(page), bar = notes.locator('.task-notes-heading');
   const add = notes.getByRole('button', {name: 'New note', exact: true});
-  await expect(add).toHaveText('New');
-  await expect(add).toHaveClass(/\bprimary\b/);
-  const [b, a] = [await bar.boundingBox(), await add.boundingBox()];
-  const [title, group] = [await notes.locator('.task-notes-heading h3').boundingBox(), await notes.locator('.task-notes-heading [role=group]').boundingBox()];
-  if (device === 'desktop') {
-    // In the card's tabs (F0.23-10) the Notes tab names the section: its heading is left to screen readers, and
-    // the tabs start the bar with New after them (F0.23-23).
-    expect(title.width, 'heading out of sight').toBeLessThanOrEqual(1);
-    const tabs = await bar.getByRole('tablist').boundingBox();
-    expect(Math.abs(tabs.x - b.x), 'the tabs start the bar').toBeLessThan(2);
-    expect(a.x, 'New follows the tabs').toBeGreaterThanOrEqual(tabs.x + tabs.width);
-  } else {
-    // Right after the title (F0.22-32), with the actions at the bar's end.
-    expect(a.x, 'New clears the title').toBeGreaterThanOrEqual(title.x + title.width - 1);
-    const text = await notes.locator('.task-notes-heading h3').evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().right; });
-    expect(a.x, 'New sits beside the title\'s text').toBeLessThanOrEqual(text + 12);
-  }
-  expect(a.x + a.width, 'New clears the actions').toBeLessThanOrEqual(group.x + 1);
-  expect(Math.abs(group.x + group.width - (b.x + b.width)), 'the actions end the bar').toBeLessThan(2);
-  // Drawn at the list chip's height inside its full-height target, so touch keeps 44px.
-  const size = await add.evaluate((el) => ({ fill: parseFloat(getComputedStyle(el, '::before').height), chip: parseFloat(getComputedStyle(el).getPropertyValue('--list-field-height')),
-    target: el.getBoundingClientRect().height, own: getComputedStyle(el).backgroundColor, paint: getComputedStyle(el, '::before').backgroundColor }));
-  expect(size.fill, 'a list chip tall').toBe(size.chip);
-  expect(size.fill, 'smaller than its target').toBeLessThan(size.target);
-  expect(size.target, 'the full control height').toBeGreaterThanOrEqual(device === 'small' ? 44 : 32);
-  expect(size.own, 'only the chip is filled').toBe('rgba(0, 0, 0, 0)');
-  expect(size.paint, 'in the primary colour').not.toBe('rgba(0, 0, 0, 0)');
+  await expect(add).toHaveText('');
+  await expect(add).toHaveAttribute('title', 'New note');
+  await expect(add).toHaveClass(/\bicon-button\b/);
+  await expect(add).not.toHaveClass(/\bprimary\b/);
+  await expect(add).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  const [b, a, group] = [await bar.boundingBox(), await add.boundingBox(), await bar.locator('[role=group]').boundingBox()];
+  expect(Math.abs(a.x + a.width - (b.x + b.width)), '+ ends the bar').toBeLessThan(2);
+  expect(group.x + group.width, 'after the note actions').toBeLessThanOrEqual(a.x + 1);
+  expect(a.height, 'the full control height').toBeGreaterThanOrEqual(device === 'small' ? 44 : 32);
   expect(await notes.locator('.task-notes-heading [role=group] button:visible').evaluateAll(els => els.every(el => el.getBoundingClientRect().left >= el.parentElement.getBoundingClientRect().left - 1)), 'no action spills out of its group').toBe(true);
   expect(await notes.locator('.task-notes-heading [role=group] button:visible').evaluateAll(els => els.map(el => el.getAttribute('aria-label'))))
     .toEqual(['Edit note', 'Attach files to note', 'Delete note']);
