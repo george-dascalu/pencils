@@ -14,6 +14,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { command, deploy, projectRoot, pruneReleaseImages } from "./deploy.mjs";
 import { affected, changedFiles, describe, gitChanges, runAffected } from "./affected.mjs";
+import { publicText } from "./public-text.mjs";
 import { roadmap, recordedTime } from "../public/roadmap.js";
 
 const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/;
@@ -195,6 +196,7 @@ async function main() {
   const added = [...new Set([...git("ls-files", "-o", "--exclude-standard", "-z").split("\0"), ...git("diff", "--cached", "--name-only", "--diff-filter=A", "-z", "HEAD").split("\0")])].filter(Boolean);
   const secrets = secretFiles(added);
   if (secrets.length) throw new Error(`These new files look like secrets and would be committed and pushed: ${secrets.join(", ")}. Ignore or remove them first.`);
+  publicText(projectRoot);
   const url = process.env.PENCILS_URL || "http://127.0.0.1:3000";
   // A release that went live and then failed must not run again: it would retag the rollback image to the live one.
   const running = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(5000) }).then((r) => r.json(), () => null);

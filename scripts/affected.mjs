@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 import { command, projectRoot } from "./deploy.mjs";
 import { TIERS } from "./tiers.mjs";
 
-const NONE = [/\.md$/, /^test\//, /^plugin\//, /^reports\//, /^artifacts\//, /^\.claude\//, /^scripts\/(release|deploy|affected|mutants|tiers)\.mjs$/];
+const NONE = [/\.md$/, /^test\//, /^plugin\//, /^reports\//, /^artifacts\//, /^\.claude\//, /^scripts\/(release|deploy|affected|mutants|tiers|public-text)\.mjs$/, /^scripts\/pre-push$/];
 const SHARED = [
   /^public\/(app|features|navigation|project-layout|sync|save-state|open-focus|editable-controls|overflow-title|app-status|app-version|appearance|layout-width|popover-position|popup-motion|motion|deferred-controller|uuid|layout-tray|morph|unsent-work|offline-copy|drawing-worker|keep-scroll)\.js$/,
   /^public\/(controls|styles|appearance|enhancements|project-layout|fonts|themes)\.css$/,

@@ -75,6 +75,7 @@ Some rules reach other areas:
 - Audits, which report findings instead of guarding a change (such as `ui-assessment`), are tagged `@audit` and run only with `--project=audit`.
 - Every browser spec and unit test file has a tier in `scripts/tiers.mjs`: 1 critical, 2 important, 3 peripheral, from how often people use what it guards against what a failure costs, with saved data, access and security always 1. Give a new file one (`test/tiers.test.js` checks). `node scripts/tiers.mjs [1] [2] [3]` runs the tiers named in that order (all by default), each its unit tests then its browser tests in Chromium (`IOS=1` adds WebKit, `HEAVY=1` the scale tests; like `npm run e2e` it leaves out the Docker check and audits), stopping after a tier that fails.
 - Two reports show where tests are thin: `npm run e2e:coverage` (how much of each `public/` module the browser tests run, and the modules no page loads) and `npm run test:mutants` (small faults put into the journal, store, model and write access, or the modules named, that no unit test notices). Run the mutants after changing a data or access rule and cover what survives, unless the fault can't change behaviour.
+- The repository is public. Audits, screenshots and tests use a seeded vault, never the live vault or a copy of it. Pictures and raw results stay out of the repository (use the scratchpad or an artifact). `scripts/public-text.mjs` checks this at each push and release.
 
 ## Deployment
 

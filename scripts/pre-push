@@ -1,0 +1,12 @@
+#!/bin/sh
+# Stops a push that would publish evidence files or vault titles (scripts/public-text.mjs).
+# scripts/postinstall.mjs copies this file to .git/hooks/pre-push.
+# The script of the main checkout covers worktrees on older branches too.
+main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+[ -f "$main/scripts/public-text.mjs" ] || exit 0
+# Git gives one line for each ref. A deletion has a commit of only zeros.
+shas=
+while read -r _ sha _; do
+  case $sha in *[!0]*) shas="$shas $sha" ;; esac
+done
+[ -z "$shas" ] || exec node "$main/scripts/public-text.mjs" $shas

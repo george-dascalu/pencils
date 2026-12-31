@@ -75,6 +75,7 @@ export const TIERS = [
     "test/local-auth.test.js", // local admin only for local socket peers
     "test/model.test.js", // server validation of settings, task fields
     "test/organisations.test.js", // org init, migration preserves files
+    "test/public-text.test.js", // vault titles and audit results stay out of the public repository (security)
     "test/project-key.test.js", // a taken project key names its project only to people who can open it
     "test/personal-space.test.js", // personal space opens only for owner
     "test/record-index.test.js", // search index per project and deltas
