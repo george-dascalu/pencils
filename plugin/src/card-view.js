@@ -1,6 +1,6 @@
 // A card as its note: Pencils adds its fields and its subtasks to Obsidian's own editor, and takes them away again.
 // A document has the same form, with its title only.
-import { MarkdownView } from "obsidian";
+import { MarkdownView, getFrontMatterInfo } from "obsidian";
 import { cardFoot, cardHead, titleHead, warningHead } from "./card-note.js";
 
 // The title has the place of the file name, and the fields have the place of Obsidian's list of properties.
@@ -12,7 +12,7 @@ body:not(.is-phone) .pencils-card .view-header-title-container::before { content
 body:not(.is-phone) .pencils-card .view-header-title-container::after { display: block; content: attr(data-name); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pencils-card .metadata-container { display: none !important; }
 .pencils-head h1 { margin: 0; font-size: var(--inline-title-size); font-weight: var(--inline-title-weight); line-height: var(--inline-title-line-height); }
-.pencils-head .pencils-fields { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-2-1) var(--size-4-1); margin: var(--size-4-2) 0 var(--size-4-4); color: var(--text-muted); font-size: var(--font-ui-small); }
+.pencils-head .pencils-fields { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-2-1) var(--size-4-1); margin: var(--size-4-2) calc(-1 * var(--size-4-1)) var(--size-4-4); color: var(--text-muted); font-size: var(--font-ui-small); } /* the text of a field starts at the edge of the title */
 .pencils-fields button { position: relative; height: auto; padding: var(--size-2-1) var(--size-4-1); color: var(--text-muted); font: inherit; }
 .pencils-fields button.is-empty { color: var(--text-faint); }
 .pencils-fields > :is([data-field="key"], [data-field="parent"]) { padding: var(--size-2-1) var(--size-4-1); }
@@ -21,16 +21,23 @@ body.is-mobile .pencils-fields button { min-height: var(--input-height); }
 .pencils-warning { margin: var(--size-4-2) 0 var(--size-4-4); padding: var(--size-4-2) var(--size-4-3); border-radius: var(--radius-s); background: rgba(var(--color-orange-rgb), 0.15); font-size: var(--font-ui-small); }
 .pencils-ask { display: flex; gap: var(--size-4-2); }
 .pencils-ask input { flex: 1; }
-.pencils-fields [data-color]::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-end: var(--size-4-1); border-radius: 50%; background: var(--pencils-color); }
+.pencils-mark { display: inline-block; margin-inline-end: var(--size-4-1); color: var(--pencils-color); }
+.pencils-mark:empty { width: 8px; height: 8px; border-radius: 50%; background: var(--pencils-color); }
+.menu .pencils-mark { width: 14px; margin-inline-end: var(--size-4-2); text-align: center; }
+.menu .pencils-mark:empty { width: 8px; margin-inline: 3px calc(var(--size-4-2) + 3px); }
+.pencils-mark svg { width: 14px; height: 14px; vertical-align: -2px; }
+.pencils-blank .is-live-preview .cm-content > .cm-line:not(.cm-line ~ .cm-line)::before { content: "Write a description"; float: left; height: 0; color: var(--text-faint); pointer-events: none; }
 .pencils-foot { margin: var(--size-4-6) 0 var(--view-bottom-spacing, 0px); border-top: 1px solid var(--background-modifier-border); font-size: var(--font-ui-small); }
 /* Obsidian keeps half a screen free below the text, for the scroll. Here that space comes after the subtasks. */
 .cm-sizer:has(> .pencils-foot) > .cm-contentContainer { flex-grow: 0; }
 .pencils-card .cm-sizer:has(> .pencils-foot) > .cm-contentContainer > .cm-content { min-height: calc(4em * var(--line-height-normal)); padding-bottom: 0 !important; }
 .cm-sizer:not(.has-backlinks) > .pencils-foot { margin-bottom: max(var(--view-bottom-spacing, 0px), var(--editor-bottom-space, 50vh)); }
-.pencils-foot .tree-item-self { align-items: center; min-height: var(--input-height); }
-.pencils-foot [role="checkbox"] { height: auto; padding: var(--size-2-1); margin-inline-end: var(--size-4-1); }
+/* The heading, the circles and the plus start at the edge of the text. The colour under the pointer goes past it. */
+.pencils-foot .tree-item-self { align-items: center; min-height: var(--input-height); margin-inline: calc(-1 * var(--size-4-2)); padding-inline: var(--size-4-2); }
+.pencils-foot :is([role="checkbox"], .pencils-plus) { display: flex; flex: none; height: auto; padding: var(--size-2-1); margin-inline: calc(-1 * var(--size-2-1)) var(--size-4-1); --icon-size: var(--icon-s); color: var(--icon-color); }
+.pencils-foot .pencils-plus { color: var(--text-faint); }
 .pencils-foot [aria-checked="true"] + .tree-item-inner { color: var(--text-muted); text-decoration: line-through; }
-.pencils-foot .pencils-add { width: 100%; border: none; background: none; box-shadow: none; }
+.pencils-foot .pencils-add { width: 100%; padding: 0; border: none; background: none; box-shadow: none; font-size: inherit; }
 `;
 
 export function cardView(plugin, pencils) {
@@ -87,6 +94,7 @@ export function cardView(plugin, pencils) {
       }
       for (const sizer of view.containerEl.querySelectorAll(".markdown-preview-sizer")) footLater(sizer, view);
       writeBelow(view.containerEl.querySelector(".cm-sizer"), view);
+      blank(view);
     }
   };
   pencils.dress = dress;
@@ -102,6 +110,12 @@ export function cardView(plugin, pencils) {
     waits.add(sizer); wait.observe(sizer, { childList: true });
     view.register(() => wait.disconnect());
   };
+  // A card with no text says that a person can write there.
+  const blank = (view) => {
+    const text = view.editor.getValue();
+    view.containerEl.toggleClass("pencils-blank", view.containerEl.hasClass("pencils-card") && Boolean(pencils.card(view.file)) && !text.slice(getFrontMatterInfo(text).contentStart).trim());
+  };
+  plugin.registerEvent(workspace.on("editor-change", (_, view) => { if (dressed.has(view)) blank(view); }));
   // The free space is below the subtasks, so it is not a part of the text. A press there writes at the end, as in each note.
   const below = new WeakSet();
   const writeBelow = (sizer, view) => {
@@ -118,7 +132,7 @@ export function cardView(plugin, pencils) {
     const { view } = leaf;
     dressed.delete(view);
     leaf.updateHeader();
-    view.containerEl.removeClass("pencils-card");
+    view.containerEl.removeClasses(["pencils-card", "pencils-blank"]);
     if (keep) return;
     view.containerEl.querySelectorAll(".pencils-head, .pencils-foot").forEach((one) => one.remove());
   };

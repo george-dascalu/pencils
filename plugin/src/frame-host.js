@@ -122,6 +122,25 @@ export function frameHost({ hash, off, phone, tab }) {
     let open = false;
     new MutationObserver(() => { const now = Boolean(document.querySelector("dialog")); if (open && !now) send({ closed: true }); open = now; }).observe(root, { childList: true, subtree: true });
   }
+  else if (tab.kind === "card") { // the buttons that manage the card are lines of a menu of Obsidian, with their names
+    new MutationObserver(() => {
+      const row = document.querySelector(".task-editor-header-row");
+      if (!row || row.querySelector("[data-host=more]")) return;
+      const more = document.createElement("button");
+      Object.assign(more, { type: "button", className: "icon-button", title: "More actions", innerHTML: '<svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>' });
+      more.dataset.host = "more";
+      more.setAttribute("aria-label", "More actions");
+      more.setAttribute("aria-haspopup", "menu");
+      more.addEventListener("click", () => {
+        const { right, bottom } = more.getBoundingClientRect();
+        send({ more: { x: right, y: bottom, actions: [...row.querySelectorAll(".task-secondary-actions > button")].map((one) => ({ name: one.getAttribute("aria-label"), press: one.dataset.feature || one.dataset.action })) } });
+      });
+      row.append(more);
+    }).observe(root, { childList: true, subtree: true });
+  } else { // the form of a new card has the full page on a phone, so the header has its name
+    let open = false;
+    new MutationObserver(() => { const now = Boolean(document.querySelector("dialog .task-create-form")); if (open !== now) send({ form: (open = now) ? "New card" : null }); }).observe(root, { childList: true, subtree: true });
+  }
   const dress = ({ theme, vars }) => {
     for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
     localStorage.setItem("pencils:appearance", JSON.stringify({ theme }));
@@ -133,7 +152,7 @@ export function frameHost({ hash, off, phone, tab }) {
   function fromHost({ look, saved, insets, changed, tools, sort, scroll, press }) {
     if (press) { // a button of Obsidian that does the work of one in the page, also of one that is not on the screen
       const until = performance.now() + 5000, go = () => {
-        const button = document.querySelector(`[data-action="${press}"]`);
+        const button = document.querySelector(press);
         if (button) button.click(); else if (performance.now() < until) requestAnimationFrame(go);
       };
       go();

@@ -213,14 +213,14 @@ export function native(plugin) {
   };
   workspace.onLayoutReady(drawer);
   for (const name of ["file-open", "layout-change"]) plugin.registerEvent(workspace.on(name, drawer));
-  // Obsidian's own list of files opens a board in its Canvas. On a phone, the menu of a card opens its details.
+  // Obsidian's own list of files opens a board in its Canvas. On a phone, the menu of a card opens its details: "pane" is its first part.
   plugin.registerEvent(workspace.on("file-menu", (menu, file) => {
     const [, project, name] = /\/Projects\/([\w-]+)\/boards\/([^/]+)\.canvas$/.exec(file.path.startsWith(`${pencils.folder}/`) ? file.path : "") || [];
     if (project && pencils.started()) menu.addItem((item) => item.setTitle("Open as a Pencils board").setIcon("layout-dashboard").onClick(async () => {
       const board = (await pencils.store()).summaries.get(`/${file.path}`)?.[1].id || name, place = await pencils.place(project, "board", board);
       if (place) await pencils.openPlace(place); else new Notice("Pencils cannot read this board.");
     }));
-    if (pencils.inDrawer() && pencils.started() && pencils.card(file)) menu.addItem((item) => item.setSection("open").setTitle("Card details").setIcon("panel-right").onClick(() => pencils.openDetails()));
+    if (pencils.inDrawer() && pencils.started() && pencils.card(file)) menu.addItem((item) => item.setSection("pane").setTitle("Card details").setIcon("panel-right").onClick(() => pencils.openDetails()));
   }));
   plugin.addSettingTab(new Settings(plugin, pencils));
   plugin.onExternalSettingsChange = async () => { // data.json from Sync

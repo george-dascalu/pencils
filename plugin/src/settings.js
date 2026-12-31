@@ -1,4 +1,5 @@
 // The settings of the plugin. They are in data.json, so Sync gives each device the same folder.
+import { version } from "../../package.json";
 import { Notice, PluginSettingTab, Setting, normalizePath } from "obsidian";
 
 export const DEFAULTS = { folder: "Pencils" };
@@ -9,9 +10,9 @@ export function cleanFolder(text) {
   return path !== "/" && !path.split("/").some((part) => part.startsWith(".")) ? path : null;
 }
 
-const lastStart = ({ ms, cards, kept, calls }) => {
+const report = ({ ms, cards, kept, calls }) => {
   const parts = Object.entries(calls);
-  return `Last start: ${ms} ms to the list of projects. ${cards} cards. ${kept} notes from the index. ${parts.reduce((sum, [, n]) => sum + n, 0)} file calls (${parts.map((part) => part.join(" ")).join(", ")}).`;
+  return `Pencils ${version}. Last start: ${ms} ms to the list of projects. ${cards} cards. ${kept} notes from the index. ${parts.reduce((sum, [, n]) => sum + n, 0)} file calls (${parts.map((part) => part.join(" ")).join(", ")}).`;
 };
 
 export class Settings extends PluginSettingTab {
@@ -40,7 +41,12 @@ export class Settings extends PluginSettingTab {
         await home.inbox();
       });
     });
-    if (this.plugin.last) this.containerEl.createEl("p", { cls: "setting-item-description", text: lastStart(this.plugin.last) });
+    const { last } = this.plugin;
+    if (last) new Setting(this.containerEl).setDesc(`Last start: ${(last.ms / 1000).toFixed(1)} s, ${last.cards} cards.`)
+      .addButton((button) => button.setButtonText("Copy for a report").onClick(async () => {
+        await this.containerEl.win.navigator.clipboard.writeText(report(last)); // the settings can be in a window of their own
+        button.setButtonText("Copied");
+      }));
   }
   async apply() {
     const folder = cleanFolder(this.field.value);

@@ -315,7 +315,7 @@ export function drawingView(ctx) {
             .filter((t) => !t.archived)
             .map(
               (t) =>
-                `<label class="source-capability"><input type="checkbox" name="task" value="${esc(t.id)}" ${(b.settings.linked_tasks || []).includes(t.id) ? "checked" : ""}>${esc(t.key)} · ${esc(t.title)}</label>`,
+                `<label class="source-capability"><input type="checkbox" name="task" value="${esc(t.id)}" ${(b.settings?.linked_tasks || []).includes(t.id) ? "checked" : ""}>${esc(t.key)} · ${esc(t.title)}</label>`,
             )
             .join(
               "",
@@ -327,7 +327,7 @@ export function drawingView(ctx) {
           e.preventDefault();
           e.stopImmediatePropagation();
           const tasks = new FormData(form).getAll("task");
-          ctx.changeBoard((b) => (b.settings.linked_tasks = tasks));
+          ctx.changeBoard((b) => ((b.settings ||= {}).linked_tasks = tasks));
           closeDialog(true);
         });
         return;

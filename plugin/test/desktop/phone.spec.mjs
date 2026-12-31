@@ -76,6 +76,35 @@ test("on a phone the actions of the panel are above the projects, and the form o
   noFaults();
 });
 
+// Owner's review, 31 December 2026: the form of a new card had the header of the List.
+test("on a phone the header has the name of the form of a new card, and the List again after it", async () => {
+  await phone();
+  await openPlace("List");
+  await rows().first().waitFor({ timeout: 8000 });
+  const header = page.locator(`${active} .view-header-title`), tools = page.locator(`${active} .view-action:is([aria-label="Search and filter"], [aria-label="New card"])`);
+  await page.locator(`${active} .view-action[aria-label="New card"]`).click();
+  await expect(inTab().locator("#task-form")).toBeVisible();
+  await expect(header).toHaveText("New card");
+  for (const one of await tools.all()) await expect(one).toBeHidden();
+  await inTab().locator('#task-form [data-action="dialog-close"]').click();
+  await expect(header).toHaveText("List");
+  for (const one of await tools.all()) await expect(one).toBeVisible();
+  noFaults();
+});
+
+test("on a phone the word Settings is one time above the list of the settings", async () => {
+  await phone();
+  await openPlace("List");
+  await page.evaluate(() => { const { view } = window.app.workspace.activeLeaf; return view.pencils.openSettings(view.place.project); });
+  await page.locator(`${active} .view-action[aria-label="All settings"]`).click();
+  const find = inTab().locator("#settings-find");
+  await expect(find).toBeVisible({ timeout: 8000 });
+  await expect(page.locator(`${active} .view-header-title`)).toHaveText("Settings");
+  expect(await inTab().locator(".settings-navigation h1").evaluate((one) => one.getBoundingClientRect().height)).toBeLessThanOrEqual(1);
+  expect((await box(find)).y, "the search is directly below the header").toBeLessThan(130);
+  noFaults();
+});
+
 test("on a phone the search starts at the left edge, below the header", async () => {
   await phone();
   await openPlace("List");

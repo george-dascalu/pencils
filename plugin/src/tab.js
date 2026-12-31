@@ -8,6 +8,15 @@ import { DETAILS, TAB, iconOf, samePlace } from "./views.js";
 
 const FILTERED = ["list", "tree", "table", "kanban"]; // page.js hides their search, filters and sort until the button shows them
 const NO_MENU = ["settings", "new"]; // Obsidian opens no menu that has no lines
+// The actions of a board, in place of the menu in its page. Obsidian has its own windows and stars, one person needs no
+// session, and the board is a file of this vault already, so there are no copies for it.
+const BOARD = [
+  ["session", "Present", "maximize", '[data-pro="present"]'],
+  ["history", "Activity", "activity", '[data-pro="activity"]'], ["history", "History", "history", '[data-feature="canvas-history"]'],
+  ["board", "Rename", "pencil", '[data-action="board-rename"]'], ["board", "Move to folder", "folder", '[data-board-action="move"]'],
+  ["cards", "Copy board link", "link", '[data-drawing-action="link"]'], ["cards", "Link cards", "square-check", '[data-drawing-action="link-task"]'], ["cards", "Connections", "spline", '[data-pro="connections"]'],
+  ["export", "Export SVG", "download", '[data-feature="canvas-svg"]'], ["export", "Export PNG", "download", '[data-feature="canvas-png"]'],
+];
 const NO_CARD = ["board", "settings", "new"]; // a board has its own tools for a card
 
 // The settings of the page stay on this device, and so does work that has no save yet: the next tab saves it, or shows it
@@ -50,7 +59,7 @@ export class TabView extends ItemView {
   scroller = { scrollTop: 0 }; // stands for the scroller in the frame, for Obsidian's full screen
   constructor(leaf, pencils) { super(leaf); this.pencils = pencils; }
   getViewType() { return TAB; }
-  getDisplayText() { return this.place.title || "Pencils"; }
+  getDisplayText() { return this.form && Platform.isPhone ? this.form : this.place.title || "Pencils"; } // on a phone the form of a new card has the full page
   getIcon() { return iconOf(this.place); }
   getState() { return { ...super.getState(), ...this.place }; }
   async setState({ project, projectTitle, view, board, title }, result) {
@@ -71,7 +80,7 @@ export class TabView extends ItemView {
   async onOpen() {
     this.tools = this.addAction("list-filter", "Search and filter", () => this.send({ tools: true }));
     this.add = this.addAction("plus", "New card", () => this.newCard());
-    this.all = this.addAction("list", "All settings", () => this.send({ press: "settings" }));
+    this.all = this.addAction("list", "All settings", () => this.send({ press: '[data-action="settings"]' }));
     this.registerEvent(this.app.workspace.on("css-change", () => this.send({ look: look() })));
   }
   name() {
@@ -81,8 +90,9 @@ export class TabView extends ItemView {
   }
   // What the header has for this place.
   dress() {
-    this.tools.toggle(FILTERED.includes(this.place.view));
-    this.add.toggle(!NO_CARD.includes(this.place.view));
+    const page = !(this.form && Platform.isPhone);
+    this.tools.toggle(page && FILTERED.includes(this.place.view));
+    this.add.toggle(page && !NO_CARD.includes(this.place.view));
     this.all.toggle(this.place.view === "settings" && this.frame?.clientWidth <= 780); // a narrow page shows one section, without the list
     this.moreOptionsButtonEl?.toggle(!NO_MENU.includes(this.place.view)); // not in the published API
     this.name();
@@ -95,14 +105,18 @@ export class TabView extends ItemView {
       add("view", "Search and filter", "list-filter", () => this.send({ tools: true }));
       add("view", "Sort", "arrow-up-down", () => this.send({ sort: true }));
     }
+    if (this.place.view === "board") {
+      for (const [section, title, icon, press] of BOARD) add(section, title, icon, () => this.send({ press: `[data-board-menu="tools"] ${press}` }));
+    }
     if (!NO_MENU.includes(this.place.view)) add("project", "Settings of the project", "settings", () => this.pencils.openSettings(this.place.project));
+    if (this.place.view === "board") menu.addItem((item) => item.setSection("delete").setTitle("Delete board").setIcon("trash-2").setWarning(true).onClick(() => this.send({ press: '[data-board-menu="tools"] [data-feature="canvas-delete"]' }))); // the last line
   }
   get takesCards() { return !["overview", ...NO_CARD].includes(this.place.view); }
-  newCard() { this.send({ press: "task-new" }); }
+  newCard() { this.send({ press: '[data-action="task-new"]' }); }
   clear() {
     for (const lease of this.leases) this.keep([lease, null]); // this page is gone, so the next one can save its work
     this.watch?.disconnect();
-    this.frame = this.port = this.next = null;
+    this.frame = this.port = this.next = this.form = null;
     this.contentEl.empty();
   }
   // After a change of the files: a new name shows, and the page does not put another board in the place of one that is gone.
@@ -134,7 +148,7 @@ export class TabView extends ItemView {
       for (const message of this.early.splice(0)) port1.postMessage(message);
     });
     frame.srcdoc = pageDocument({ hash: this.address(), tab: { look: look(), saved: this.saved(), kind: this.kind, card: this.place.card } });
-    if (this.kind === "new") this.send({ press: "project-new" });
+    if (this.kind === "new") this.send({ press: '[data-action="project-new"]' });
     this.watch = new ResizeObserver(() => { this.sendInsets(); this.dress(); });
     this.watch.observe(frame);
   }
@@ -174,7 +188,7 @@ export class TabView extends ItemView {
     this.arrived = true; // Obsidian keeps the place before, so that Back returns to it
     try { await this.leaf.setViewState({ type: TAB, state: place }); } finally { this.arrived = false; }
   }
-  async receive({ id, card, document, project = this.place.project, went, scroll, key, focus, copy, keep, save, file, closed, ...request }, port) {
+  async receive({ id, card, document, project = this.place.project, went, scroll, key, focus, copy, keep, save, file, closed, form, more, ...request }, port) {
     const { workspace, keymap, mobileNavbar } = this.app; // the last two are not in the published API
     if (card) return this.openCard(project, card);
     if (document) return this.pencils.openDocument({ project, document });
@@ -184,6 +198,8 @@ export class TabView extends ItemView {
     if (file) return this.pencils.openAttachment(file);
     if (copy !== undefined) return navigator.clipboard.writeText(shared(copy, this.app.vault.getName())).catch(() => new Notice("Obsidian could not copy this."));
     if (keep) return this.keep(keep);
+    if (form !== undefined) { this.form = form; return this.dress(); }
+    if (more) return this.more(more);
     if (closed) return void (this.made || this.leaf.detach());
     if (key) { // as Obsidian's own web viewer does, but only while a person types in this frame
       if ((key.ctrlKey || key.metaKey) && this.frame?.ownerDocument.activeElement === this.frame) keymap.onKeyEvent(new KeyboardEvent("keydown", key));

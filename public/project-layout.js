@@ -70,7 +70,7 @@ export function projectLayout(ctx) {
     boardAppearance();
     if (!narrow.matches || state.view === "documents") starBeforeTitle();
     // Desktop boards use the header's spare right side; touch keeps its existing toolbar.
-    if (state.view === "board" && !tabBar.matches && $("#canvas")) {
+    if (state.view === "board" && !tabBar.matches && !window.pencilsHost && $("#canvas")) { // a tab of Obsidian has no header of its own
       moveTo($("#view-toolbar > .board-toolbar"), el => $(".topbar .top-actions").append(el));
       $("#view-toolbar")?.setAttribute("data-empty", "");
     }
@@ -209,7 +209,7 @@ export function projectLayout(ctx) {
   function boardAppearance() {
     const button = $("#expanded-board-settings"), tools = $('.board-toolbar > [data-board-menu="tools"]');
     if (!button) return;
-    if (!tabBar.matches && !$("#canvas.board-expanded") && tools) tools.before(button);
+    if (!tabBar.matches && !window.pencilsHost && !$("#canvas.board-expanded") && tools) tools.before(button);
     else if (!button.closest(".phone-board-row")) $(".board-controls")?.append(button);
   }
   // Moves a control, leaving a marker for restoreToolbar to put it back.

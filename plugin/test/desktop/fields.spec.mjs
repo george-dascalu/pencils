@@ -62,6 +62,59 @@ test("a menu changes a field, and the store decides what the menu has", async ()
   noFaults();
 });
 
+// Owner's review, 31 December 2026: three dots had three meanings, and the choices had no colour.
+test("the status has a dot, the priority has its arrow and the person has no mark, on the card and in the menus", async () => {
+  await open(made.card);
+  await choose("assignee", "Ada");
+  await choose("priority", "High");
+  const color = (one) => one.evaluate((mark) => getComputedStyle(mark)[mark.firstChild ? "color" : "backgroundColor"]), mark = (name) => field(name).locator(".pencils-mark");
+  await expect(mark("priority").locator("svg")).toHaveClass(/lucide-arrow-up/);
+  await expect(mark("status")).toHaveCSS("border-radius", "50%");
+  await expect(mark("assignee")).toHaveCount(0);
+  const now = await color(mark("status")), high = await color(mark("priority"));
+  await field("status").click();
+  const items = page.locator(".menu-item:not([data-section=close])");
+  await expect(items.locator(".pencils-mark")).toHaveCount(await items.count());
+  expect(await color(items.filter({ hasText: "To do" }).locator(".pencils-mark")), "the same colour as on the card").toBe(now);
+  await page.keyboard.press("Escape");
+  await field("priority").click();
+  expect(await color(items.filter({ hasText: "High" }).locator(".pencils-mark"))).toBe(high);
+  noFaults();
+});
+
+test("the fields, the subtasks and the text start at one edge", async () => {
+  await open(made.card);
+  await foot().locator(".pencils-add").click();
+  await page.keyboard.type("Fork");
+  await page.keyboard.press("Enter");
+  await expect(foot().getByRole("checkbox")).toBeVisible();
+  const lefts = await note().first().evaluate((one) => {
+    const of = (name) => { const range = document.createRange(), el = one.querySelector(`.cm-sizer ${name}`); range.selectNodeContents(el); return (el.matches("svg, input") ? el : range).getBoundingClientRect().left; };
+    return { text: of(".cm-line"), title: of("h1"), key: of("[data-field=key]"), heading: of(".pencils-foot > :first-child"), circle: of("[role=checkbox] svg"), plus: of(".pencils-new svg"), subtask: of("[data-id] .tree-item-inner"), add: of(".pencils-add") };
+  });
+  for (const name of ["title", "key", "heading", "circle", "plus"]) expect(Math.abs(lefts[name] - lefts.text), `${name} ${JSON.stringify(lefts)}`).toBeLessThanOrEqual(1.5);
+  expect(Math.abs(lefts.add - lefts.subtask), JSON.stringify(lefts)).toBeLessThanOrEqual(1.5);
+  noFaults();
+});
+
+test("a card with no text says that a person can write there, until the first letter", async () => {
+  await open(made.other);
+  const hint = () => note().locator(".cm-content .cm-line").first().evaluate((line) => getComputedStyle(line, "::before").content);
+  expect(await hint()).toBe('"Write a description"');
+  await note().locator(".cm-content").click();
+  expect(await hint(), "it stays while the cursor waits").toBe('"Write a description"');
+  await page.keyboard.type("W");
+  await expect.poll(hint).toBe("none");
+  await page.keyboard.press("Backspace");
+  await expect.poll(hint).toBe('"Write a description"');
+  await page.keyboard.type("Water it.");
+  await expect.poll(() => text(made.other)).toMatch(/---\n\s*Water it\./);
+  expect(await text(made.other)).not.toContain("Write a description");
+  await open(made.card);
+  expect(await hint()).toBe("none");
+  noFaults();
+});
+
 test("a new tag, and a tag that goes away", async () => {
   await open(made.card);
   await choose("tags", "New tag…");
@@ -165,6 +218,25 @@ test("the panel has the rest of the card: a comment, and it follows the card of 
   noFaults();
 });
 
+// Owner's review, 31 December 2026: two rows of icons came before the first content.
+for (const kind of ["the desktop", "a phone"]) test(`on ${kind} the details have one row: the parts at the left, and a menu with names at the right`, async () => {
+  if (kind === "a phone") await phone(); else await page.setViewportSize({ width: 1500, height: 900 });
+  await open(made.card);
+  await page.evaluate(() => window.app.commands.executeCommandById("pencils:card-details"));
+  const row = editor().locator(".task-editor-header-row"), more = row.getByRole("button", { name: "More actions" });
+  await expect(more).toBeVisible({ timeout: 8000 });
+  await expect(row.getByRole("button", { name: "Delete card" })).toBeHidden();
+  const place = await row.evaluate((one) => { const box = (name) => one.querySelector(name).getBoundingClientRect(), all = one.getBoundingClientRect(), [first, last] = [box("[data-editor-pane]"), box("[data-host=more]")]; return { level: Math.abs(first.top - last.top), left: first.left - all.left, right: all.right - last.right, height: all.height }; });
+  expect(place.level).toBeLessThanOrEqual(1);
+  expect(Math.max(place.left, place.right)).toBeLessThanOrEqual(16);
+  expect(place.height).toBeLessThan(kind === "a phone" ? 64 : 48);
+  await more.click();
+  await expect(page.locator(".menu-item:not([data-section=close])")).toHaveText(["Duplicate card", "Archive card", "Delete card"]);
+  await page.locator(".menu-item", { hasText: "Archive card" }).click();
+  await expect.poll(() => text(made.card)).toContain("archived: true");
+  noFaults();
+});
+
 test("a wrong property shows its reason, stays as it is, and goes away with a correct one", async () => {
   await open(made.card);
   const right = await text(made.card), wrong = right.replace(/^priority: .*$/m, "priority: soon");
@@ -240,6 +312,8 @@ test("on a phone the right drawer has the details while a card is open, and then
   await open(made.card);
   await expect(field("details")).toHaveCount(0);
   await page.locator(`${active} [aria-label="More options"]`).click(); // a swipe opens the drawer too, but nothing shows that
+  const lines = await page.locator(".menu-item").allTextContents();
+  expect(lines.indexOf("Card details"), "with the first lines, above the ones for the file").toBeLessThan(lines.indexOf("Reading view"));
   await page.locator(".menu-item", { hasText: "Card details" }).click();
   await expect(editor()).toBeVisible({ timeout: 8000 });
   await page.waitForTimeout(600); // the drawer moves

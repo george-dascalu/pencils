@@ -83,7 +83,11 @@ test.describe("the folder", () => {
     expect(await data()).toBe("Work/Pencils");
     await field().fill("Work/Pencils");
     await field().blur(); // Tab does not move the focus in the headless second window
-    await expect(settings()).toContainText(/Last start: \d+ ms to the list of projects\. \d+ cards\. 0 notes from the index\. \d+ file calls \(/);
+    await expect(settings()).toContainText(/Last start: \d+\.\d s, \d+ cards\./);
+    await expect(settings(), "this part is for a report").not.toContainText("file calls");
+    await other.evaluate(() => { navigator.clipboard.writeText = async (text) => { window.copied = text; }; });
+    await settings().getByRole("button", { name: "Copy for a report" }).click();
+    await expect.poll(() => other.evaluate(() => window.copied)).toMatch(/^Pencils \d+\.\d+\.\d+\. Last start: \d+ ms to the list of projects\. \d+ cards\. 0 notes from the index\. \d+ file calls \(/);
     await shot(other, "settings");
     await close();
     await expect(inTab().locator("#toasts")).toBeEmpty();

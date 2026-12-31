@@ -2,7 +2,7 @@
 import { test, expect } from "@playwright/test";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { active, app, inTab, noFaults, openPlace, page, panel, shot, start, useObsidian, vault } from "./obsidian.mjs";
+import { active, app, inTab, noFaults, openPlace, page, panel, phone, shot, start, tabTitle, useObsidian, vault } from "./obsidian.mjs";
 
 useObsidian();
 
@@ -105,5 +105,36 @@ test("Obsidian's Canvas shows the card of a board, and its file menu opens the b
   await page.locator(`${active} .view-action[aria-label="More options"]`).click();
   await page.locator(".menu-item", { hasText: "Open as a Pencils board" }).click();
   await expect(page.locator(`${active} iframe[data-page]`)).toBeVisible();
+  noFaults();
+});
+
+// Owner's review, 31 December 2026: a row for three small things, and two menus one above the other.
+for (const [kind, ...size] of [["the desktop"], ["a phone", "is-phone"], ["an iPad", "is-tablet", 1180, 820]]) test(`on ${kind} the menu of the header has the actions of a board, and no row is above the board`, async () => {
+  if (size.length) await phone(...size);
+  await open();
+  const more = page.locator(`${active} .view-actions [aria-label="More options"]`), item = (text) => page.locator(".menu-item", { hasText: text });
+  const bar = inTab().locator(".board-toolbar"), top = () => inTab().locator("#canvas").evaluate((one) => one.getBoundingClientRect().top - document.querySelector(".main").getBoundingClientRect().top - parseFloat(getComputedStyle(document.querySelector(".main")).paddingTop));
+  await expect(bar).toBeHidden();
+  await expect.poll(top, "the board starts below the header").toBeLessThanOrEqual(1);
+  await more.click();
+  for (const text of ["Present", "Activity", "History", "Rename", "Move to folder", "Copy board link", "Link cards", "Connections", "Export SVG", "Export PNG", "Delete board", "Settings of the project"]) await expect(item(text), text).toHaveCount(1);
+  expect((await page.locator(".menu-item").allTextContents()).at(-1), "away from the other actions").toBe("Delete board");
+  await item("Move to folder").click();
+  const box = inTab().locator(".document-panel", { hasText: "Move board" });
+  await expect(box).toBeInViewport({ ratio: 1 });
+  const [panelBox, tab] = [await box.boundingBox(), await page.locator(`${active} iframe[data-page]`).boundingBox()];
+  expect(tab.x + tab.width - panelBox.x - panelBox.width, "below the menu that opened it").toBeLessThan(20);
+  await inTab().locator(":root").press("Escape");
+  await more.click();
+  await item("Link cards").click(); // also for a board that has no settings yet
+  await inTab().locator('#drawing-links [name="task"]').first().check();
+  await inTab().getByRole("button", { name: "Save links" }).click();
+  await expect.poll(async () => (await text()).includes("linked_tasks")).toBe(true);
+  await more.click();
+  await item("Rename").click();
+  await inTab().getByLabel("Board name").fill("The garden");
+  await inTab().getByRole("button", { name: "Save name" }).click();
+  await expect(tabTitle()).toHaveText("The garden");
+  if (kind !== "a phone") await expect(inTab().locator(".board-controls #expanded-board-settings"), "one home for the look of the board").toBeVisible();
   noFaults();
 });

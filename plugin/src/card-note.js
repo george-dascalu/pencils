@@ -12,7 +12,17 @@ import { initialStatus, nextStatuses, statusLabel } from "../../public/workflow-
 import { schema } from "../../server/model.js";
 import { membersForProject } from "../../server/teams.js";
 
+const ARROWS = { urgent: "chevrons-up", high: "arrow-up", medium: "equal", low: "arrow-down", none: "chevrons-down" }; // as the List shows the priority
 const label = (value) => value.charAt(0).toUpperCase() + value.slice(1).replaceAll("-", " ");
+
+// The colour of a status or a priority, before its name.
+const marked = (one, state, field, value) => {
+  const mark = createSpan("pencils-mark");
+  mark.style.setProperty("--pencils-color", taskFieldColor(state, field, value));
+  if (field === "priority") setIcon(mark, ARROWS[value] || ARROWS.none);
+  one.prepend(mark);
+  return one;
+};
 
 // edit: saves a change of this note. after: draws the fields again.
 export function titleHead(title, { edit, after }) {
@@ -42,11 +52,11 @@ export function warningHead(text) {
 
 export function cardHead(project, task, { app, open, edit, after, fresh, details }) {
   const config = schema(project.project.schema), state = { config }, head = titleHead(task.title, { edit, after }), row = head.createDiv("pencils-fields");
-  const add = (field, text, hint, color = null) => {
+  const add = (field, text, hint, value) => {
     if (!fieldOn(config, field)) return null;
     const one = row.createEl("button", { cls: "clickable-icon", text: text || hint, attr: { type: "button", "data-field": field, "aria-label": label(field), disabled: sourceReadOnly(task, field) || null } });
     if (!text) one.addClass("is-empty");
-    else if (color) { one.dataset.color = ""; one.style.setProperty("--pencils-color", color); }
+    else if (value) marked(one, state, field, value);
     return one;
   };
   const list = (field, ...rest) => add(field, ...rest)?.addEventListener("click", async (event) => {
@@ -65,9 +75,9 @@ export function cardHead(project, task, { app, open, edit, after, fresh, details
   };
   row.createSpan({ text: task.key, attr: { "data-field": "key" } });
   list("type", label(task.type), "Type");
-  list("status", statusLabel(config, task.status), "Status", taskFieldColor(state, "status", task.status));
-  list("priority", task.priority !== "none" && priorityLabel(task.priority), "Priority", taskFieldColor(state, "priority", task.priority));
-  list("assignee", task.assignee, "Person", taskFieldColor(state, "assignee", task.assignee));
+  list("status", statusLabel(config, task.status), "Status", task.status);
+  list("priority", task.priority !== "none" && priorityLabel(task.priority), "Priority", task.priority);
+  list("assignee", task.assignee, "Person");
   day("start", "Start", "From", task.start, task.start_time);
   day("due", "Due", "Due", task.due, task.due_time);
   list("tags", task.tags?.map((tag) => `#${tag}`).join(" "), "Tags");
@@ -83,11 +93,13 @@ export function cardHead(project, task, { app, open, edit, after, fresh, details
 
 function fieldMenu(app, field, { project, task, organisation }, edit) {
   const config = schema(project.project.schema), menu = new Menu(), people = membersForProject(project.project, organisation);
+  menu.setUseNativeMenu(false); // the menu of the device shows no colour
   const one = (text, on, change) => menu.addItem((item) => item.setTitle(text).setChecked(on).onClick(() => edit(change)));
+  const colored = (text, value) => { const title = createFragment(); title.append(text); return marked(title, { config }, field, value); };
   const ask = (text, hint, change) => menu.addItem((item) => item.setTitle(text).setIcon("plus").onClick(() => new Ask(app, hint, (value) => edit(change(value))).open()));
   if (field === "type") for (const type of config.types) one(label(type), type === task.type, { type });
-  if (field === "status") for (const status of nextStatuses(config, task.status)) one(statusLabel(config, status), status === task.status, { status });
-  if (field === "priority") for (const priority of priorityOptions) one(priorityLabel(priority), priority === task.priority, { priority });
+  if (field === "status") for (const status of nextStatuses(config, task.status)) one(colored(statusLabel(config, status), status), status === task.status, { status });
+  if (field === "priority") for (const priority of priorityOptions) one(colored(priorityLabel(priority), priority), priority === task.priority, { priority });
   if (field === "assignee") {
     one("Nobody", !task.assignee, { assignee: "", assignee_id: null });
     for (const { id, name } of people) one(name, id === task.assignee_id, { assignee: name, assignee_id: id });
@@ -132,7 +144,9 @@ export function cardFoot(project, task, { open, make, change }) {
     line.addEventListener("click", () => open(one.id));
   }
   if (!type) return foot;
-  const input = foot.createEl("input", { cls: "pencils-add", attr: { type: "text", placeholder: "Add a subtask", "aria-label": "Add a subtask", "data-field": "subtask", enterkeyhint: "done", maxlength: "300" } });
+  const last = foot.createDiv({ cls: "tree-item-self pencils-new" });
+  setIcon(last.createSpan("pencils-plus"), "plus");
+  const input = last.createEl("input", { cls: "pencils-add", attr: { type: "text", placeholder: "Add a subtask", "aria-label": "Add a subtask", "data-field": "subtask", enterkeyhint: "done", maxlength: "300" } });
   input.addEventListener("keydown", async (event) => {
     if (event.key !== "Enter" || event.isComposing) return;
     event.preventDefault();

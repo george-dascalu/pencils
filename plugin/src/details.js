@@ -1,8 +1,10 @@
 // The panel "Card details", at the side of the note of a card: what the note does not show, as the comments, the
 // relationships and the own fields. It is the card editor of Pencils, so it has all its rules.
-import { Platform } from "obsidian";
+import { Menu, Platform } from "obsidian";
 import { TabView, look } from "./tab.js";
 import { DETAILS } from "./views.js";
+
+const ICONS = { "task-duplicate": "copy", "task-archive": "archive", "task-delete": "trash-2" };
 
 export class DetailsView extends TabView {
   place = {};
@@ -39,6 +41,11 @@ export class DetailsView extends TabView {
   follow(projects, version) {
     if (this.place.card && !this.app.vault.getAbstractFileByPath(`${this.pencils.folder}/Projects/${this.place.project}/tasks/${this.place.card}.md`)) { this.shown = ""; this.place = {}; return this.empty(); }
     if (this.frame) this.send({ changed: version }); else this.show();
+  }
+  more({ x, y, actions }) { // the buttons of the page that manage the card, with their names
+    const { left, top } = this.frame.getBoundingClientRect(), menu = new Menu();
+    for (const { name, press } of actions) menu.addItem((item) => item.setTitle(name).setIcon(ICONS[press]).setWarning(press === "task-delete").onClick(() => this.send({ press: `:is([data-feature="${press}"], [data-action="${press}"])` })));
+    menu.showAtPosition({ x: left + x, y: top + y, left: true }, this.frame.ownerDocument);
   }
   openCard(project, card) { // in the place of the note, not of this panel
     if (Platform.isPhone) this.app.workspace.rightSplit.collapse();

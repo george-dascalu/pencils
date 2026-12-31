@@ -27,14 +27,20 @@ html[data-tab] .task-editor-page > form { --inset-top: 0px; --inset-bottom: 0px;
 html[data-tab] .task-row:hover { background: var(--selected); }
 /* The space at the left was for the menu button of Pencils, which a tab does not have. */
 html[data-tab] .main.project-main:not(.project-warning) > #view-toolbar { margin-inline-start: 8px; }
+/* The menu of the header has the actions of a board. The row stays for two versions that a person must compare. Its place stays, because
+   a panel opens beside the button that has its action. */
+html[data-tab] .main[data-layout-view="board"] > #view-toolbar:not(:has([data-feature="recovery"])) { position: absolute; top: var(--inset-top, 0px); inset-inline-end: 8px; height: 0; min-height: 0; margin: 0; padding: 0; border: 0; overflow: hidden; visibility: hidden; }
+html[data-tab] .toast:not(.error) { border: 1px solid var(--line); background: var(--surface-soft); color: var(--ink); }
 /* A button in Obsidian's header shows the search and the filters. A filter that is on keeps them there. */
 html[data-tab]:not([data-tools]) .main:is([data-layout-view="list"], [data-layout-view="tree"], [data-layout-view="table"], [data-layout-view="kanban"]) > #view-toolbar:not(:has(.filter-active, .filter-count, #search:not(:placeholder-shown))) { display: none; }
 /* Settings: Obsidian has the look, the keys, the files and their versions. Nothing here makes cards by itself or writes a log. */
 html[data-tab] .setting-row:has([data-feature="project-history"]),
 html[data-tab] :is([data-settings-section="personal"], [data-settings-section="bars"], [data-settings-section="hotkeys"], [data-settings-section="account"], [data-settings-section="automation"], [data-settings-section="sources"], [data-settings-section="audit"], [data-settings-section="backups"], [data-settings-section="diagnostics"]) { display: none !important; }
+/* A page that shows only the list of the settings has the word in Obsidian's header. */
+@media (max-width: 780px) { html[data-tab] .settings-navigation h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); } }
 /* The panel "Card details": the note has the title, the text, the person, the status, the priority and the tags. */
 html[data-tab="card"] { --paper: var(--side) !important; --surface: var(--side) !important; }
-html[data-tab="card"] :is([data-feature="task-history"], .task-identity, .task-title-row, .task-description, .task-fields, .task-tags, .task-editor-head [data-action="dialog-close"]) { display: none !important; }
+html[data-tab="card"] :is([data-feature="task-history"], .task-identity, .task-title-row, .task-description, .task-fields, .task-tags, .task-secondary-actions, .task-editor-head [data-action="dialog-close"]) { display: none !important; }
 /* A new project has only its form in the tab. */
 html[data-tab="new"] #app { visibility: hidden; }
 /* On a phone the form is the page, between Obsidian's header, which has its name, and Obsidian's bar. */
