@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.24.50 — 2026-12-31
 
 ### Fixed
 - **F0.24-50** The first page that you open on a device now also opens without a connection. Before, a spreadsheet or a document could show "This view could not load" there, until you loaded Pencils one more time.
