@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.24.57 — 2026-12-31
 
 ### Changed
 - **F0.24-57** In Obsidian, a board and a card use the header and the menus better.
