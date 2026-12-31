@@ -238,8 +238,9 @@ test("on a phone the right drawer has the details while a card is open, and then
   const before = await shown();
   expect(before).not.toBe("pencils-card");
   await open(made.card);
-  await expect(field("details"), "Obsidian's own button is the way in").toHaveCount(0);
-  await toggle(true);
+  await expect(field("details")).toHaveCount(0);
+  await page.locator(`${active} [aria-label="More options"]`).click(); // a swipe opens the drawer too, but nothing shows that
+  await page.locator(".menu-item", { hasText: "Card details" }).click();
   await expect(editor()).toBeVisible({ timeout: 8000 });
   await page.waitForTimeout(600); // the drawer moves
   await shot(page, "phone-details");
