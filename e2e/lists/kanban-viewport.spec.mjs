@@ -103,7 +103,7 @@ test("clicking a card opens it, and dragging it to Done saves the status", gate,
 
 test("columns scroll on their own under a fixed status header, and Back restores the position", gate, async ({ page }) => {
   await open(page, app.long);
-  await page.waitForFunction(() => history.state?.kind === "pencils-navigation-v1");
+  await page.waitForFunction(() => history.state?.scroll);
   await column(page, "todo").locator(".kanban-card").nth(29).waitFor();
   await fits(page);
   const head = column(page, "todo").locator(".column-header");

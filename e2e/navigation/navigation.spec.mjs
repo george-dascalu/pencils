@@ -174,6 +174,65 @@ test("the latest destination wins when a second Back arrives during a project re
   await page.unroute(secondProject);
 });
 
+// The start reads the address, then loads its project. This runs `change` while that load waits.
+async function duringStart(page, load, change) {
+  const projectData = (url) => url.pathname === `/api/projects/${app.project.id}`;
+  let answer;
+  const held = new Promise((resolve) => (answer = resolve));
+  await page.route(projectData, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const asked = page.waitForRequest((req) => projectData(new URL(req.url())));
+  await load();
+  await asked;
+  await change();
+  answer();
+}
+
+test("an address that comes during the start opens, and Back returns to the first one", { tag: "@gate" }, async ({ page }) => {
+  await duringStart(
+    page,
+    () => page.goto(`${app.base}/${projectRoute("list")}`),
+    () => page.evaluate((hash) => (location.hash = hash), projectRoute("kanban")),
+  );
+  await at(page, projectRoute("kanban"));
+  await back(page, projectRoute("list"));
+  // The history keeps its order: a Forward that an open card refuses comes back to the list.
+  await page.locator(`[data-action=task-open][data-id="${app.blocked.id}"]`).first().click();
+  const title = page.locator("#task-form [name=title]"), name = await title.inputValue();
+  await title.fill("");
+  await page.goForward();
+  await page.getByText("Finish saving this card before leaving it.", { exact: true }).waitFor();
+  await at(page, projectRoute("list"));
+  await title.fill(name);
+  await forward(page, projectRoute("kanban"));
+});
+
+test("Back during the start opens the page before, and Forward returns", { tag: "@gate" }, async ({ page }) => {
+  await start(page, projectRoute("list"));
+  await view(page, "kanban");
+  await duringStart(
+    page,
+    () => reload(page),
+    async () => {
+      await page.evaluate(() => history.back());
+      await page.waitForFunction((hash) => location.hash === hash, projectRoute("list"));
+    },
+  );
+  await at(page, projectRoute("list"));
+  await forward(page, projectRoute("kanban"));
+});
+
+test("an address that Pencils cannot read keeps the first page during the start", { tag: "@gate" }, async ({ page }) => {
+  await duringStart(
+    page,
+    () => page.goto(`${app.base}/${projectRoute("list")}`),
+    () => page.evaluate((hash) => (location.hash = hash), projectRoute("nothing")),
+  );
+  await at(page, projectRoute("list"));
+});
+
 test("a missing destination keeps the current page and Forward history", { tag: "@gate" }, async ({ page }) => {
   const { project, second } = app;
   await start(page);

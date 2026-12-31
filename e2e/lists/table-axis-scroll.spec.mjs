@@ -18,7 +18,7 @@ async function open(page) {
   await page.goto(`${app.base}/#project/${app.project.id}/table`);
   await page.locator(".spreadsheet tbody tr").nth(20).waitFor();
   // Navigation restores the saved scroll position one frame after it records the entry.
-  await page.waitForFunction(() => history.state?.kind === "pencils-navigation-v1");
+  await page.waitForFunction(() => history.state?.scroll);
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   // Start away from the edges so both axes can move either way.
   await area(page).evaluate((el) => { el.scrollTop = 300; el.scrollLeft = 120; });

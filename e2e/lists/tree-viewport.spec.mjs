@@ -43,7 +43,7 @@ const area = (page) => page.locator("#view-content > .tree-wrapper");
 const toggle = (page, id) => page.locator(`.tree-toggle[data-id="${id}"]`);
 async function open(page, project = app.project) {
   await page.goto(`${app.base}/#project/${project.id}/tree`);
-  await page.waitForFunction(() => history.state?.kind === "pencils-navigation-v1");
+  await page.waitForFunction(() => history.state?.scroll);
   await area(page).waitFor();
 }
 async function fits(page) {

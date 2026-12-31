@@ -97,6 +97,7 @@ export function browserNavigation({ capture, restore, onError }) {
     pending = null,
     active = null,
     initialEntry = null,
+    initialHash = null,
     bouncing = false;
   const stored = () => {
     const entry = history.state;
@@ -258,6 +259,7 @@ export function browserNavigation({ capture, restore, onError }) {
   );
   return {
     initial() {
+      initialHash = location.hash;
       initialEntry = stored();
       if (
         !initialEntry &&
@@ -271,13 +273,18 @@ export function browserNavigation({ capture, restore, onError }) {
             initialEntry = cached;
         } catch {}
       }
-      return (
-        initialEntry || (readLocation() ? { route: readLocation() } : null)
-      );
+      const route = readLocation();
+      if (!initialEntry && route)
+        initialEntry = { route, kind: marker, index: 0, url: location.hash };
+      // Marked now, the first entry keeps its order when a newer address comes before start().
+      if (initialEntry) history.replaceState(initialEntry, "");
+      return initialEntry;
     },
     start() {
       if (started) return;
-      const previous = stored() || initialEntry;
+      // The address can change while the first page loads. That newer place opens next.
+      const moved = initialHash !== null && location.hash !== initialHash;
+      const previous = (!moved && stored()) || initialEntry;
       const next = capture();
       current = {
         ...next,
@@ -288,7 +295,8 @@ export function browserNavigation({ capture, restore, onError }) {
       };
       started = true;
       history.scrollRestoration = "manual";
-      write(current);
+      if (moved) onLocationChange();
+      else write(current);
     },
     schedule,
   };
