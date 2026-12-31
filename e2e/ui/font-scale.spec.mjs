@@ -169,7 +169,7 @@ onDevices(["phone"], () => test("phone table: the key opens the card, no separat
   const k = await key.boundingBox(), t = await title.boundingBox();
   expect(k.height, `key keeps a 44px target: ${k.height}`).toBeGreaterThanOrEqual(44);
   expect(Math.abs(k.y + k.height / 2 - (t.y + t.height / 2)), "key sits on the title line").toBeLessThanOrEqual(2);
-  expect(t.width, `title has room: ${t.width}`).toBeGreaterThanOrEqual(220);
+  expect(t.width, `title has room: ${t.width}`).toBeGreaterThanOrEqual(190); // the column is 60%, so the next one shows
   expect((await row.boundingBox()).height, "one-line phone rows").toBeLessThanOrEqual(56);
   await key.click();
   await page.locator(`#task-form[data-id="${app.tasks[1].id}"]`).waitFor();

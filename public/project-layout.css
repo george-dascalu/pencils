@@ -1036,11 +1036,12 @@ html.table-viewport-view body {
   .mobile-view-options-panel :is(.planning-options, .timeline-options) > label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .mobile-view-options-panel :is(.planning-options, .timeline-options) select { min-width: 0; max-width: 70%; }
   .mobile-view-options-panel .field-hint { margin: 0; }
-  .task-table.spreadsheet { --table-open-slot: 0px; --table-phone-title-width: max(150px, calc(100vw - var(--table-selection-width) - 18px)); }
+  .task-table.spreadsheet { --table-phone-title-width: max(150px, 60vw); }
   /* The key opens the card from the title line, so phones need no separate open button. */
   .spreadsheet .phone-table-key { display: inline-flex; align-items: center; order: -1; flex: none; height: var(--control-height); margin: 0; padding: 0 2px 0 8px; border: 0; background: none; color: var(--muted); font-family: ui-monospace, monospace; font-size: var(--type-meta); cursor: pointer; }
   .spreadsheet .phone-table-key:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
-  .spreadsheet .task-row-actions > .table-open { display: none; }
+  /* The title is the first cell on a phone, so it drops the look of the handle cell. */
+  .task-table.spreadsheet :is(th, td)[data-column-key="title"] { padding: 0; text-align: start; }
   .spreadsheet [data-column-key="title"] input { font-weight: 500; }
   .spreadsheet [data-column-key="title"] .table-column-grip,
   .spreadsheet [data-column-key="title"] [data-resize-column] { display: none; }

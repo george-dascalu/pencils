@@ -65,7 +65,7 @@ onDevices(["phone"], () => test("phones reach Bulk edit for the visible or match
   await page.goto(`${app.base}/#project/${app.project.id}/table`);
   await expect(page.locator(`td[data-cell="3,0"]`)).toBeAttached();
   await expect(page.locator('.spreadsheet input[type="checkbox"]')).toHaveCount(0);
-  await fitsRowActions(page);
+  await expect(page.locator(".task-row-controls"), "a phone has no handle column").toHaveCount(0);
   await page.locator(".mobile-view-options > summary").click();
   await page.locator('[data-board-menu="table-bulk"] > summary').click();
   await expect(page.locator("#bulk-scope")).toHaveValue("page");

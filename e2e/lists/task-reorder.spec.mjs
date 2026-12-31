@@ -218,13 +218,14 @@ test.describe("desktop", () => {
 });
 
 onDevices(["phone"], () => {
-  for (const view of ["table", "list", "tree"]) {
+  // A phone Table has no handle column (owner request, 31 December 2026).
+  for (const view of ["list", "tree"]) {
     test(`${view}: the 44px touch handle drags a row below the next without page overflow`, async ({ page }) => {
       await page.goto(`${app.base}/#project/${app.project.id}/${view}`);
       await handle(page, app.a.id).waitFor();
       const mobileIds = await ids(page);
       const rootIds = [app.a.id, app.b.id, app.c.id, app.d.id];
-      const roots = ["tree", "table"].includes(view) ? mobileIds.filter((id) => rootIds.includes(id)) : mobileIds;
+      const roots = view === "tree" ? mobileIds.filter((id) => rootIds.includes(id)) : mobileIds;
       const [first, second] = roots;
       await handle(page, first).scrollIntoViewIfNeeded();
       const fromBox = await handle(page, first).boundingBox(), toBox = await row(page, second).boundingBox();

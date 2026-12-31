@@ -141,8 +141,10 @@ test("the line through the title draws in when you mark a card done", async ({ p
     window.struck = [];
     document.addEventListener("animationstart", (e) => { if (e.animationName === "title-strike") window.struck.push([e.target.textContent.trim(), getComputedStyle(e.target).animationDuration]); });
   });
-  await card.locator('[data-row-field="status"], [data-card-field="status"]').first().click();
-  await page.locator("#shared-select-menu").getByRole("option", { name: "Done", exact: true }).click();
+  // A Kanban card has no status field: its menu has one.
+  await card.locator(".task-title").click({ button: "right" });
+  await page.locator('[data-card-field="status"]').click();
+  await page.locator('[data-card-set="status"][data-value="done"], [data-card-set="done"]').first().click();
   await expect(card).toHaveClass(/card-done/);
   await expect.poll(() => page.evaluate(() => window.struck)).toContainEqual(["Card 1", "0.16s"]);
   // Later changes of the view draw the line at once.

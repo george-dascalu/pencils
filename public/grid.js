@@ -147,7 +147,7 @@ export function grid(ctx) {
     return template.content.textContent.replace(/\s+/g, " ").trim();
   }
   const tableWidth = () =>
-    `calc(var(--table-selection-width, 94px) + ${columns.map(column => phone.matches && column.key === "title" ? "var(--table-phone-title-width)" : `${column.width || 160}px`).join(" + ") || "0px"})`;
+    `calc(${phone.matches ? "0px" : "var(--table-selection-width, 94px)"} + ${columns.map(column => phone.matches && column.key === "title" ? "var(--table-phone-title-width)" : `${column.width || 160}px`).join(" + ") || "0px"})`;
   function columnsMenu() {
     return `<details class="board-menu table-columns-menu" data-board-menu="table-columns" ${state.headerMenu === "table-columns" ? "open" : ""}><summary>Columns<svg class="icon menu-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg></summary><div class="board-menu-panel table-columns-panel" data-menu-keep-open><header><strong>Table columns</strong><button type="button" class="icon-button" data-feature="columns-close" aria-label="Close table columns">${ctx.icon("close")}</button></header><div id="column-list">${state.tableColumns.map((c, i) => `<div class="column-setting" data-column-setting="${esc(c.key)}"><label><input type="checkbox" data-column-visible="${esc(c.key)}" ${c.visible !== false ? "checked" : ""}><span>${esc(fieldName(c.key))}</span></label><button type="button" class="icon-button" data-feature="column-up" data-index="${i}" aria-label="Move ${esc(fieldName(c.key))} up" title="Move up" ${i === 0 ? "disabled" : ""}>${ctx.icon("priority-high")}</button><button type="button" class="icon-button" data-feature="column-down" data-index="${i}" aria-label="Move ${esc(fieldName(c.key))} down" title="Move down" ${i === state.tableColumns.length - 1 ? "disabled" : ""}>${ctx.icon("down")}</button></div>`).join("")}</div><small>Changes apply immediately. Drag headers to reorder, or their edges to resize. Alt + ← / → moves a focused header.</small><footer class="table-columns-footer"><button type="button" class="button small" data-feature="table-export">${ctx.icon("download")}Export matching CSV</button></footer></div></details>`;
   }
@@ -246,6 +246,8 @@ export function grid(ctx) {
         return select(options(["false", "true"], String(value || false)), label(String(value || false)));
       return `<input ${attrs} type="${["start", "due"].includes(key) || field?.type === "date" ? "date" : key === "estimate" || field?.type === "number" ? "number" : "text"}" value="${esc(Array.isArray(value) ? value.join(", ") : (value ?? ""))}" ${key === "title" ? 'maxlength="300" required' : key === "start" && t.due ? `max="${esc(t.due)}"` : key === "due" && t.start ? `min="${esc(t.start)}"` : ""}>`;
     };
+    // Phones have no column for the handle and the open button, so the title has the width.
+    const lead = phone.matches ? 0 : 1;
     let previous = [],
       body = "";
     for (const t of tasks) {
@@ -260,7 +262,7 @@ export function grid(ctx) {
         ) {
           const collapsed = state.tableCollapsed?.has(group),
             key = preferences.groups[level];
-          body += `<tr class="table-group-row"><td colspan="${columns.length + 1}"><button type="button" data-table-action="group-toggle" data-group="${esc(group)}" aria-expanded="${!collapsed}" style="padding-left:${12 + level * 20}px">${ctx.icon("chevron")}<span class="table-group-field">${esc(fieldName(key))}</span><strong>${esc(tools.display(key, path[level]))}</strong><span class="count">${result.counts.get(group)} cards</span><span class="table-group-summary">${result.summaries.get(group).estimate} h · ${result.summaries.get(group).done}/${result.counts.get(group)} complete${result.summaries.get(group).unestimated ? ` · ${result.summaries.get(group).unestimated} unestimated` : ""}</span></button></td></tr>`;
+          body += `<tr class="table-group-row"><td colspan="${columns.length + lead}"><button type="button" data-table-action="group-toggle" data-group="${esc(group)}" aria-expanded="${!collapsed}" style="padding-left:${12 + level * 20}px">${ctx.icon("chevron")}<span class="table-group-field">${esc(fieldName(key))}</span><strong>${esc(tools.display(key, path[level]))}</strong><span class="count">${result.counts.get(group)} cards</span><span class="table-group-summary">${result.summaries.get(group).estimate} h · ${result.summaries.get(group).done}/${result.counts.get(group)} complete${result.summaries.get(group).unestimated ? ` · ${result.summaries.get(group).unestimated} unestimated` : ""}</span></button></td></tr>`;
         }
         if (state.tableCollapsed?.has(group)) hidden = true;
       }
@@ -268,7 +270,8 @@ export function grid(ctx) {
       if (hidden) continue;
       const r = rowIds.length;
       rowIds.push(t.id);
-      body += `<tr data-table-task="${esc(t.id)}" data-task-order-row="${esc(t.id)}" data-card="${esc(t.id)}" data-task-order-group="${esc(JSON.stringify(path))}"><td class="task-row-controls"><div class="task-row-actions">${taskReorderHandle(t, esc)}<button class="table-open" data-action="task-open" data-id="${t.id}" aria-label="Open ${esc(t.title)}" title="Open card details">${ctx.icon("external")}</button></div></td>${columns.map((c, k) => `<td role="gridcell" tabindex="${r === 0 && k === 0 ? 0 : -1}" data-cell="${r},${k}" data-column-key="${esc(c.key)}" style="--pin-offset:${c.pinOffset}px">${preferences.outline && c.key === "title" && t.parent ? `<small class="table-parent-context" style="padding-left:${Math.min(12,result.depths.get(t.id)||0)*12}px">↳ ${esc(parents.get(t.parent)?.key || t.parent)}${!result.depths.get(t.id)?" · parent outside this group or filter":""}</small>`:""}${c.key === "title" ? `<div class="table-title-line">${cell(t, c.key)}<button type="button" class="phone-table-key" tabindex="-1" data-action="task-open" data-id="${esc(t.id)}" aria-label="Open ${esc(t.key || t.id)}: ${esc(t.title)}" title="Open card">${esc(t.key || "")}</button></div>` : cell(t, c.key)}</td>`).join("")}</tr>`;
+      const parent = preferences.outline && t.parent ? `<small class="table-parent-context" style="padding-inline-start:${Math.min(12,result.depths.get(t.id)||0)*12+8}px">↳ ${esc(parents.get(t.parent)?.key || t.parent)}${!result.depths.get(t.id)?" · parent outside this group or filter":""}</small>` : "";
+      body += `<tr data-table-task="${esc(t.id)}" data-task-order-row="${esc(t.id)}" data-card="${esc(t.id)}" data-task-order-group="${esc(JSON.stringify(path))}">${phone.matches ? "" : `<td class="task-row-controls"><div class="task-row-actions">${taskReorderHandle(t, esc)}<button class="table-open" data-action="task-open" data-id="${t.id}" aria-label="Open ${esc(t.title)}" title="Open card details">${ctx.icon("external")}</button></div></td>`}${columns.map((c, k) => `<td role="gridcell" tabindex="${r === 0 && k === 0 ? 0 : -1}" data-cell="${r},${k}" data-column-key="${esc(c.key)}" style="--pin-offset:${c.pinOffset}px">${c.key === "title" ? `<div class="table-title-line">${cell(t, c.key)}<button type="button" class="phone-table-key" tabindex="-1" data-action="task-open" data-id="${esc(t.id)}" aria-label="Open ${esc(t.key || t.id)}: ${esc(t.title)}" title="Open card">${esc(t.key || "")}</button></div>${parent}` : cell(t, c.key)}</td>`).join("")}</tr>`;
     }
     // With no cards and no filter there is nothing to blame: say so as List does.
     const filtered = !!(state.search?.trim() || state.status !== "all" || state.type !== "all" || preferences.query
@@ -276,7 +279,7 @@ export function grid(ctx) {
     const empty = !state.tasks.length && !filtered;
     const controls = `${tools.html()}<div class="grid-tools">${columnsMenu()}<span id="grid-selection-count" class="sr-only" role="status"></span>${bulkMenu()}</div>`;
     if (empty) return { controls, html: `<div class="empty">${ctx.icon("leaf")}<h2>Create your first card</h2><p>Choose New → Card to add your first card.</p></div>` };
-    return { controls, html: `<div class="table-scroll" data-keep-scroll="table"><table class="task-table spreadsheet" style="width:${tableWidth()}" role="grid" aria-label="Cards spreadsheet"><colgroup><col style="width:var(--table-selection-width)">${columns.map((c) => `<col data-table-col="${esc(c.key)}" style="width:${phone.matches && c.key === "title" ? "var(--table-phone-title-width)" : `${c.width || 160}px`}">`).join("")}</colgroup><thead><tr><th><span class="sr-only">Row actions</span></th>${columns
+    return { controls, html: `<div class="table-scroll" data-keep-scroll="table"><table class="task-table spreadsheet" style="width:${tableWidth()}" role="grid" aria-label="Cards spreadsheet"><colgroup>${phone.matches ? "" : '<col style="width:var(--table-selection-width)">'}${columns.map((c) => `<col data-table-col="${esc(c.key)}" style="width:${phone.matches && c.key === "title" ? "var(--table-phone-title-width)" : `${c.width || 160}px`}">`).join("")}</colgroup><thead><tr>${phone.matches ? "" : '<th><span class="sr-only">Row actions</span></th>'}${columns
       .map((c) => {
         const sort = preferences.sorts.findIndex((s) => s.field === c.key),
           active = preferences.filters.some(
@@ -302,7 +305,7 @@ export function grid(ctx) {
       })
       .join(
         "",
-      )}</tr></thead><tbody>${body || `<tr><td colspan="${columns.length + 1}"><div class="table-no-results">No cards match these filters. <button class="button soft" data-table-action="clear-filters">Clear column filters</button><button class="button small" data-action="filters-reset">Clear all filters</button></div></td></tr>`}</tbody></table></div><span class="sr-only" data-table-reorder-status role="status" aria-live="polite"></span>${pages > 1 ? `<div class="pagination"><button class="button small" data-feature="page-prev" ${!state.page ? "disabled" : ""}>← Previous</button><span>Page ${state.page + 1} of ${pages}</span><button class="button small" data-feature="page-next" ${state.page + 1 >= pages ? "disabled" : ""}>Next →</button></div>` : ""}` };
+      )}</tr></thead><tbody>${body || `<tr><td colspan="${columns.length + lead}"><div class="table-no-results">No cards match these filters. <button class="button soft" data-table-action="clear-filters">Clear column filters</button><button class="button small" data-action="filters-reset">Clear all filters</button></div></td></tr>`}</tbody></table></div><span class="sr-only" data-table-reorder-status role="status" aria-live="polite"></span>${pages > 1 ? `<div class="pagination"><button class="button small" data-feature="page-prev" ${!state.page ? "disabled" : ""}>← Previous</button><span>Page ${state.page + 1} of ${pages}</span><button class="button small" data-feature="page-next" ${state.page + 1 >= pages ? "disabled" : ""}>Next →</button></div>` : ""}` };
   }
   function paint() {
     if (!anchor || !focus) return;
@@ -634,7 +637,7 @@ export function grid(ctx) {
     state.tableColumns = cols;
     const index = columns.findIndex((c) => c.key === resize.key);
     if (index >= 0) columns[index].width = width;
-    const col = $$(".spreadsheet col")[index + 1];
+    const col = $(`.spreadsheet col[data-table-col="${CSS.escape(resize.key)}"]`);
     if (col) col.style.width = `${width}px`;
     const table = $(".spreadsheet");
     if (table) table.style.width = tableWidth();

@@ -190,6 +190,8 @@ export function projectLayout(ctx) {
     moveTo(toolbar.querySelector(":scope > .card-ids-control"), (el) => tools.append(el));
     const tableSort = toolbar.querySelector(':scope > [data-board-menu="table-sorts"]');
     if (tableSort) tools.append(tableSort);
+    // Tree's one control goes with them: a row for it alone would take its height from the tree.
+    moveTo($("#view-toolbar .view-controls > .tree-cycle-control"), (el) => tools.append(el));
     moveTo(toolbar.querySelector(":scope > .active-filters"), (el) => tools.append(el));
     const row = $("#view-toolbar");
     row?.toggleAttribute("data-empty", ![...row.querySelectorAll(".toolbar > * > *")].some((el) => el.getClientRects().length));

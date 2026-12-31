@@ -97,7 +97,10 @@ test("the tree fills the window at desktop and phone width with sparse, collapse
     await toggle(page, app.parent.id).click();
     await expect(area(page).locator(".tree-row")).toHaveCount(1);
     await fits(page);
+    // Phones keep the button in View options.
+    if (width < 600) await page.locator(".mobile-view-options > summary").click();
     await page.locator('[data-action="tree-cycle"]').click();
+    if (width < 600) await page.locator(".mobile-view-options > summary").click();
     await expect(area(page).locator(".tree-row")).toHaveCount(2);
     await page.locator("#search").fill("Nothing matches");
     await area(page).locator(".empty").waitFor();

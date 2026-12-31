@@ -3,9 +3,10 @@
 import { Idiomorph } from "/vendor/idiomorph.js";
 
 // What scripts add after drawing stays: the scroll arrows of control rows (toolbar-scroll.js), the
-// attributes that tie them to their row, and Kanban's column width (kanban-layout.js), whose
-// removal would restyle every card.
-const ownAttribute = (name, node) => name === "data-scroll-controls" || (name === "id" && node.id.startsWith("toolbar-scroll-")) || (name === "style" && node.classList.contains("kanban"));
+// attributes that tie them to their row, Kanban's column width (kanban-layout.js), whose removal
+// would restyle every card, and a Tree ID hidden for lack of room (card-key.js).
+const ownAttribute = (name, node) => name === "data-scroll-controls" || (name === "id" && node.id.startsWith("toolbar-scroll-")) || (name === "style" && node.classList.contains("kanban")) ||
+  name === "data-key-hidden";
 // A card ID or name fitted to its room (card-key.js, assignee-name.js) keeps its fitted text while
 // what it was drawn from is the same; patching it back would show it in full for a frame.
 const fitAttributes = (el) => [...el.attributes].filter(({ name }) => name !== "data-key-full" && name !== "data-key-title" && !(name === "title" && "keyTitle" in el.dataset)).map(({ name, value }) => `${name}=${value}`).sort().join("\n");

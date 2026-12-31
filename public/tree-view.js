@@ -39,8 +39,9 @@ export function taskTree({ state, icon, taskRow }) {
       .map((t) => walk(t, 0))
       .join("");
     const [glyph, name] = { normal: ["tree", "normal"], expanded: ["expand", "all expanded"], collapsed: ["shrink", "all collapsed"] }[state.treeMode];
-    // No title above the tree (F0.22-24): the row holds only the Subtasks button, when there is one.
-    return `${flat ? "" : `<div class="section-title"><button type="button" class="icon-button" data-action="tree-cycle" aria-label="Subtasks: ${name}" title="Subtasks: ${name}">${icon(glyph)}</button></div>`}<div class="tree-wrapper" data-keep-scroll="tree">${html}</div>`;
+    // A tree with nothing to expand has no button. Phones list it in View options, with its name.
+    const controls = flat ? "" : `<div class="tree-cycle-control" data-phone-options><span class="control-label">Subtasks</span><button type="button" class="icon-button" data-action="tree-cycle" aria-label="Subtasks: ${name}" title="Subtasks: ${name}">${icon(glyph)}</button></div>`;
+    return { controls, html: `<div class="tree-wrapper" data-keep-scroll="tree">${html}</div>` };
   }
   function frame(content) {
     let tree = content.querySelector(".tree-wrapper");

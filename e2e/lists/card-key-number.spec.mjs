@@ -26,16 +26,16 @@ function checkKeys(list, label) {
 }
 
 onDevices(["phone", "small"], () => test("phone rows show the card number when the ID would be cut, and their field boxes fit the status and date", async ({ page, device }) => {
-  await page.goto(`${app.base}/#project/${app.project.id}/tree`);
+  await page.goto(`${app.base}/#project/${app.project.id}/list`);
   const meta = page.locator(".task-row .phone-task-meta > span:not([class])");
   await expect(meta).toHaveCount(4);
-  // Deep Tree rows on the smallest phones leave the key a sliver; the top rows keep its number whole.
   // Keys are fitted in the frame after they are laid out.
-  const top = device === "small" ? 1 : 2;
-  await expect.poll(async () => (await keys(meta)).slice(0, top).every((key) => !key.cut)).toBe(true);
-  const list = await keys(meta);
-  checkKeys(list.slice(0, top), device);
-  expect(list.some((key) => key.text !== key.full), `${device}: the deepest rows show only the number`).toBe(true);
+  await expect.poll(async () => (await keys(meta)).every((key) => !key.cut && key.text !== key.full)).toBe(true);
+  checkKeys(await keys(meta), device);
+  // A Tree row has a toggle and no space for a number: it shows the whole ID or nothing.
+  await page.goto(`${app.base}/#project/${app.project.id}/tree`);
+  await expect(page.locator(".tree-row")).toHaveCount(4);
+  await expect.poll(async () => (await meta.evaluateAll((els) => els.every((el) => getComputedStyle(el).visibility === "hidden" || el.clientWidth === 0)))).toBe(true);
   const boxes = await page.locator(".task-row .phone-task-fields").evaluateAll((els) => els.map((box) => {
     const b = box.getBoundingClientRect(), part = (s) => box.querySelector(s);
     const status = part(".phone-task-status"), date = part(".phone-due .due"), assignee = part('[data-field="assignee"]');

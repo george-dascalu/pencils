@@ -60,10 +60,10 @@ body .drag-ghost.drag-ghost.invalid { opacity: .5; }
   top: 0;
   left: 0;
   z-index: 1000;
-  /* 5px wider than the card on each side (kanban-drag.js), so the content keeps its width inside the box. */
-  padding-inline: 8px;
-  border: 1px solid var(--line);
-  border-radius: calc(7px * var(--style-roundness, 1));
+}
+/* The box is the card's own; the column's space above it does not belong to the copy. */
+.kanban-card.kanban-drag-image {
+  margin: 0;
 }
 /* The native drag image of a mouse drag has no shadow or see-through, which Safari paints black. */
 body .drag-ghost.kanban-drag-image:not(.kanban-touch-lift) { box-shadow: none; opacity: 1; }
@@ -81,6 +81,7 @@ body .drag-ghost.kanban-drag-image:not(.kanban-touch-lift) { box-shadow: none; o
   }
 }
 .kanban-drop-placeholder {
+  margin-top: 8px;
   border: 2px dashed var(--green);
   border-radius: 8px;
   background: var(--surface-soft);

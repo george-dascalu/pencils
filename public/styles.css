@@ -994,13 +994,18 @@ button svg {
   width: 14px;
   height: 14px;
 }
-/* A card is an entry on the page, with a line between two (F0.24-25); a dragged card leaves none behind. */
+/* A card looks like a thing that a person can move: its own surface, a thin border (for a theme whose
+   surface is the page colour) and 8px to what is above and below. Its text stays 12px from the column. */
 .kanban-card {
-  padding: 8px 12px 6px;
+  margin-top: 8px;
+  padding: 7px 11px 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
   cursor: grab;
 }
-.kanban-card:not(.kanban-drag-source) ~ .kanban-card {
-  border-top: 1px solid var(--line);
+.kanban-card ~ :is(.add-row, [data-kanban-more]) {
+  margin-top: 8px;
 }
 .kanban-card:active {
   cursor: grabbing;

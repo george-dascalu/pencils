@@ -150,6 +150,7 @@ export const TIERS = [
     "e2e/navigation/many-windows.spec.mjs", // a seventh tab or window still loads and saves
     "e2e/lists/kanban-cards.spec.mjs", // view Kanban cards and add a card
     "e2e/lists/kanban-plain.spec.mjs", // read columns and cards in Kanban
+    "e2e/lists/device-review-lists.spec.mjs", // Table, Tree and Kanban layout on phones and iPads
     "e2e/lists/live-redraw.spec.mjs", // see others' changes without losing your place
     "e2e/lists/table-parent-options.spec.mjs", // choose a parent in Table
     "e2e/lists/kanban-drag-steady.spec.mjs", // drag a Kanban card between columns
@@ -187,6 +188,7 @@ export const TIERS = [
     "e2e/planning/calendar-month-touch.spec.mjs", // a finger's swipe on a Month bar never changes saved dates
     "e2e/planning/timeline-touch.spec.mjs", // a finger's swipe on a Timeline bar never changes saved dates
     "e2e/planning/today-button.spec.mjs", // Today in Calendar and Timeline, and both open at today
+    "e2e/planning/device-review-planning.spec.mjs", // Calendar and Timeline layout on phones
     "e2e/planning/capacity-measure.spec.mjs", // Capacity opens on the measure that can show who is over
     "e2e/planning/calendar-resize-dense.spec.mjs", // narrow touch targets select the intended endpoint
     "e2e/planning/calendar-resize-targets.spec.mjs", // touching events retain their own resize endpoints

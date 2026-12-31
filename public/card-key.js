@@ -1,5 +1,6 @@
 // A card ID that would be cut short shows only its number (F0.21-80), wherever a key is drawn; the
-// full ID stays in data-key-full and the tooltip.
+// full ID stays in data-key-full and the tooltip. A phone Tree row has no space for a number after
+// its toggle, so it shows the whole ID or nothing.
 export const cardKeyNumber = (key) => /^.+-(\d+)$/.exec(key)?.[1] ?? key;
 export const fitCardKey = (full, width, measure) => (measure(full) <= width ? full : cardKeyNumber(full));
 
@@ -7,6 +8,7 @@ const SELECTOR = [
   ".task-row .task-id", ".phone-task-meta > span:not([class])", ".task-relationship-key", ".document-card-key",
   ".home-task-key", ".canvas-task-key", ".task-editor-header-row .task-key", ".kanban-card .task-id",
 ].join(", ");
+const WHOLE = ".tree-row .phone-task-meta > span";
 
 export function installCardKeys() {
   const keys = new Set(), pen = document.createElement("canvas").getContext("2d");
@@ -15,13 +17,16 @@ export function installCardKeys() {
   function update(entries) {
     const plan = [];
     for (const { target: el, contentRect } of entries) {
-      if (!el.isConnected || contentRect.width <= 0) continue;
+      const whole = el.matches(WHOLE);
+      if (!el.isConnected || (contentRect.width <= 0 && !whole)) continue;
       // The kept ID counts only while the key still shows its number: a redraw may write a new key.
       const kept = el.dataset.keyFull, full = kept && el.textContent === cardKeyNumber(kept) ? kept : el.textContent;
-      if (cardKeyNumber(full) === full) continue;
+      if (cardKeyNumber(full) === full && !whole) continue;
       const style = getComputedStyle(el), spacing = parseFloat(style.letterSpacing) || 0;
       pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-      plan.push([el, full, fitCardKey(full, contentRect.width + 0.25, (text) => pen.measureText(text).width + Math.max(0, Array.from(text).length - 1) * spacing)]);
+      const measure = (text) => pen.measureText(text).width + Math.max(0, Array.from(text).length - 1) * spacing, width = contentRect.width + 0.25;
+      if (whole) el.toggleAttribute("data-key-hidden", measure(full) > width);
+      else plan.push([el, full, fitCardKey(full, width, measure)]);
     }
     for (const [el, full, text] of plan) {
       if (text !== full) {
@@ -75,7 +80,7 @@ export function installCardKeys() {
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
-      for (const el of keys) if (el.dataset.keyFull) { el.textContent = el.dataset.keyFull; resize.unobserve(el); resize.observe(el); }
+      for (const el of keys) if (el.dataset.keyFull || el.matches(WHOLE)) { el.textContent = el.dataset.keyFull || el.textContent; resize.unobserve(el); resize.observe(el); }
     });
   };
   addEventListener("resize", refit);
