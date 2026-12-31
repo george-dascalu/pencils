@@ -2,6 +2,27 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Changed
+- **F0.24-57** In Obsidian, a board and a card use the header and the menus better.
+  - The ⋮ menu of a board has its actions: Present, Activity, History, Rename, Move to folder, Copy board link, Link cards, Connections, Export and Delete board. The row above the board is gone, so the board has more space.
+  - On a card, the status keeps its dot, the priority has an arrow, and the person has no mark. The lists of the status and the priority show the same marks. All parts of the page start at one left edge, and an empty card shows "Write a description".
+  - "Card details" is at the top of the ⋯ menu on a phone. The panel "Card details" has one row at its top, with a menu for Duplicate, Archive and Delete.
+  - While you make a card on a phone, the header shows "New card".
+  - The settings of the plugin show the last start in one short line, with a button "Copy for a report".
+- **F0.24-56** In Settings → Card fields, "Start date" and "Due date" each have a box under "In New card". The two boxes change together. On a phone, the menu for the organisation is below its text.
+- **F0.24-55** After you save a new card, no message covers the page: the card shows that it is saved. In the card editor, ✕ is grey, because red is for Delete. "New note" is a plain + as in the other sections.
+- **F0.24-54** On a phone, a board opens with its first frame across the width of the screen. A board with no frame shows all its objects. The next time, the board opens where you left it.
+- **F0.24-53** On a phone, "Today" in the Calendar is a small button with the number of the day. The button for cards with no date has a calendar with a minus, and not a clock. In the Timeline on a phone, a card with no dates shows its title only: tap in its row to set the dates.
+- **F0.24-52** On a phone, the Table shows the title and the next column at the same time. In the Table on all devices, the name of the parent is below the title. The Tree on a phone shows a card ID in full or not at all, and its Subtasks button is in the tools with the other controls.
+- **F0.24-51** Kanban cards look like cards: each card has its own background and a border, with space to the next one. A card does not repeat the status of its column. To change the status, drag the card, or use its menu.
+
+### Fixed
+- **F0.24-57** In Obsidian, you can read the messages in the light theme. Before, the text was white on white.
+- **F0.24-54** "Link cards" works on a board that has no settings yet. Before, it showed an error.
+- **F0.24-53** In Obsidian on an iPhone, "Today" in the Calendar is in view again. Before, it was outside the screen. In the Timeline, the line of today ends at the last card.
+
 ## 0.24.50 — 2026-12-31
 
 ### Fixed
