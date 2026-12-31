@@ -235,3 +235,19 @@ test("an answer goes to the page that asked, also when the tab has a new page", 
   });
   expect(answers).toEqual({ old: [1], now: [] });
 });
+
+// On an iPhone each drawer is a window of its own, so the panel "Card details" is always in this state there.
+test("a view and the card details also work in a window of their own", async () => {
+  await openPlace("List");
+  await expect(rows()).toHaveCount(8, { timeout: 8000 });
+  await page.setViewportSize({ width: 1000, height: 300 }); // lower than the second window
+  const inWindow = async (open) => { const opened = page.context().waitForEvent("page"); await page.evaluate(open); return (await opened).frameLocator("iframe[data-page]"); };
+  const list = await inWindow(() => { window.app.workspace.moveLeafToPopout(window.app.workspace.getMostRecentLeaf()); });
+  await expect(list.locator(".task-row[data-task-order-row]")).toHaveCount(8, { timeout: 8000 });
+  const inset = () => list.locator("body").evaluate((body) => { const one = body.appendChild(document.createElement("i")); one.style.cssText = "position:fixed;height:var(--inset-bottom)"; const { height } = getComputedStyle(one); one.remove(); return height; });
+  expect(await inset(), "the space at the bottom comes from the window of the view").toBe("0px");
+  await page.evaluate((file) => window.app.workspace.getLeaf("tab").openFile(window.app.vault.getAbstractFileByPath(file)), path.relative(vault, await note("Map the first user journey")));
+  const details = await inWindow(() => { window.app.workspace.openPopoutLeaf().setViewState({ type: "pencils-card", active: true }); });
+  await expect(details.getByRole("tab", { name: "Relationships" })).toBeVisible({ timeout: 8000 });
+  noFaults();
+});

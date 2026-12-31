@@ -6,7 +6,9 @@ export function frameHost({ hash, off, phone, tab }) {
   const waiting = new Map(), early = [];
   const send = (message) => (port ? port.postMessage(message) : early.push(message));
   addEventListener("message", (event) => {
-    if (!event.data?.pencilsPort || port || event.source !== parent) return; // a page in this frame, such as a video on a board, can send a message too
+    // The plugin runs in the main window. That is the opener of a tab in its own window and of each drawer on an iPhone.
+    const host = event.source && [parent, parent.opener].includes(event.source);
+    if (!event.data?.pencilsPort || port || !host) return; // a page in this frame, such as a video on a board, can send a message too
     port = event.ports[0];
     port.onmessage = ({ data }) => {
       if (data.measure) return measure();

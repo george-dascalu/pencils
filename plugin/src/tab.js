@@ -195,7 +195,7 @@ export class TabView extends ItemView {
   measure() {
     const style = getComputedStyle(this.contentEl), size = (name) => style.getPropertyValue(name).trim() || "0px";
     if (Platform.isPhone) return { top: size("--view-top-spacing"), bottom: `max(0px, ${size("--view-bottom-spacing")})` }; // below zero while the keyboard is open
-    const under = window.innerHeight - this.frame.getBoundingClientRect().bottom;
+    const under = this.frame.ownerDocument.defaultView.innerHeight - this.frame.getBoundingClientRect().bottom; // a tab can be in a window of its own
     return { top: "0px", bottom: `max(0px, ${size("--safe-area-inset-bottom")} - ${under}px)` };
   }
 }
