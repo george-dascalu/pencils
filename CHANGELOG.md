@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.24.43 — 2026-12-31
 
 ### Fixed
 - **F0.24-43** If you open another address, or press Back, while Pencils still starts, Pencils opens that page. Before, it went back to the first address. Back and Forward then go to the correct pages.
