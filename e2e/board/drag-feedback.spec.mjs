@@ -212,8 +212,8 @@ test.describe("Kanban cards", () => {
 });
 
 // Owner request, 30 October 2026: on phones a dragged Kanban card showed a dark frame. The drag
-// image is a copy of the card that looks like it: the same text sizes. Since F0.24-25 a card has no box
-// in its column, and the copy has one, with a light border.
+// image is a copy of the card that looks like it: the same text sizes and, since
+// F0.24-51, the same box with a light border.
 onDevices(["phone", "desktop"], () => test("a dragged Kanban card's image looks like the card", async ({ page, device }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/kanban`);
   const card = page.locator("[data-drag-task]").first();
@@ -232,7 +232,7 @@ onDevices(["phone", "desktop"], () => test("a dragged Kanban card's image looks 
   });
   expect(look.image, `${device}: a drag image`).toBeTruthy();
   expect([look.image.border, look.image.width], `${device}: a light border, not a dark frame`).toEqual([look.line, "1px"]);
-  expect([look.card.width, look.card.radius, look.image.radius], `${device}: only the copy has a box`).toEqual(["0px", "0px", "7px"]);
+  expect([look.image.width, look.image.radius, look.image.border], `${device}: the copy has the box of the card`).toEqual([look.card.width, look.card.radius, look.card.border]);
   expect(look.image.title, `${device}: the card's text size`).toBe(look.card.title);
   expect(look.image.overflow, `${device}: no scrolling inside the image`).toBe(look.card.overflow);
   expect(look.inPage, `${device}: made in the page, so its styles apply`).toBe(true);
