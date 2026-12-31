@@ -7,7 +7,7 @@ const note = (id, x, y, w = 300, h = 200) => ({ id, type: "sticky", text: id, x,
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Fit", key: "FI" });
   const board = async (title) => (await store.createBoard(project.id, { title })).id;
-  const framed = await board("Framed"), loose = await board("Loose"), tiny = await board("Tiny"), empty = await board("Empty");
+  const framed = await board("Framed"), loose = await board("Loose"), tiny = await board("Tiny"), empty = await board("Empty"), wide = await board("Wide");
   await seedBoard(store, project.id, {
     nodes: [
       { id: "second", type: "frame", text: "Second", x: 2000, y: 100, w: 400, h: 300 },
@@ -18,7 +18,8 @@ const app = useApp(async (store) => {
   }, framed);
   await seedBoard(store, project.id, { nodes: [note("a", -200, 100), note("b", 900, 500)] }, loose);
   await seedBoard(store, project.id, { nodes: [note("c", 500, 500, 160, 120)] }, tiny);
-  return { project, framed, loose, tiny, empty };
+  await seedBoard(store, project.id, { nodes: [note("near", 100, 100), note("far", 9000, 100)] }, wide);
+  return { project, framed, loose, tiny, empty, wide };
 });
 const open = async (page, id, more = "") => {
   await page.goto(`${app.base}/#project/${app.project.id}/board/${id}${more}`);
@@ -52,6 +53,10 @@ onDevices(["phone", "small"], () => {
     expect(await canvasZoom(page)).toBe(1);
     await expect(page.locator('[data-node="c"]')).toBeInViewport({ ratio: 1 });
     await open(page, app.empty);
+    expect(await canvasZoom(page)).toBeCloseTo(0.85, 5);
+  });
+  test("a board with no frame that is too wide opens at its usual place, not as a small picture", async ({ page }) => {
+    await open(page, app.wide);
     expect(await canvasZoom(page)).toBeCloseTo(0.85, 5);
   });
   test("a saved camera stays as it is", async ({ page }) => {

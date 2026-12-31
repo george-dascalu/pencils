@@ -1939,7 +1939,7 @@ function loadCamera() {
   }
   state.connectFrom = null;
 }
-// The first frame, else all objects, across the width; never above 100%. An empty board keeps its camera.
+// The first frame, else all objects, across the width; never above 100%. An empty or very wide board keeps its camera.
 function fitFirstFrame() {
   const b = board(),
     canvas = $("#canvas");
@@ -1950,6 +1950,7 @@ function fitFirstFrame() {
   if (!nodes.length) return;
   const { x, y, w } = bounds(nodes);
   const z = Math.max(0.001, Math.min(1, (canvas.clientWidth - 32) / w));
+  if (!frame && z < 0.15) return; // a note is then less than 30px wide
   state.camera = { z, x: (canvas.clientWidth - w * z) / 2 - x * z, y: 16 - y * z };
 }
 function zoom(multiplier, px, py) {
