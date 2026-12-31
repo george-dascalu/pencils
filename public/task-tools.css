@@ -1521,7 +1521,7 @@ html.task-page-open,
   .phone-task-priority { color: var(--task-color-ink, var(--muted)); }
   .phone-task-meta .task-assignee { font-size: var(--type-initials); flex-shrink: 0; }
   .phone-task-status { overflow: hidden; text-overflow: ellipsis; }
-  .phone-task-meta > [data-key-hidden] { visibility: hidden; }
+  .phone-task-meta > [data-key-hidden] { opacity: 0; } /* a screen reader still reads the ID */
   /* The date has one width, so the priority lines up down the list; a date with its year wraps
      onto two lines. */
   .phone-task-meta .due { font-size: 10px; line-height: 1.15; white-space: normal; text-align: center; }

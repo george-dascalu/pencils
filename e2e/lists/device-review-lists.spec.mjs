@@ -52,7 +52,7 @@ onDevices(["desktop", "ipad", "phone"], () => test("a Table names the parent bel
 
 // What a person sees of each ID: nothing, or all of it.
 const ids = (page) => page.locator(".tree-row .phone-task-meta > span:not([class])").evaluateAll((els) => els.map((el) => ({
-  text: el.textContent, hidden: getComputedStyle(el).visibility === "hidden" || el.clientWidth === 0, cut: el.scrollWidth > el.clientWidth,
+  text: el.textContent, hidden: getComputedStyle(el).opacity === "0" || el.clientWidth === 0, cut: el.scrollWidth > el.clientWidth,
 })));
 onDevices(["phone", "small"], () => test("a phone Tree shows a whole card ID or none", async ({ page, device }) => {
   await page.setViewportSize({ width: device === "phone" ? 393 : 320, height: 700 });
@@ -66,6 +66,7 @@ onDevices(["phone", "small"], () => test("a phone Tree shows a whole card ID or 
   // A redraw keeps a hidden ID hidden.
   await open(page, "tree");
   await expect.poll(async () => (await ids(page))[3]?.hidden).toBe(true);
+  expect(await page.locator(".tree-row").nth(3).ariaSnapshot(), "a screen reader still reads it").toMatch(/HARBOR-\d{3}/);
   await page.locator(`.tree-toggle[data-id="${app.chain[2].id}"]`).click();
   await expect(page.locator(".tree-row")).toHaveCount(3);
   expect((await ids(page)).filter((id) => !id.hidden && id.cut)).toEqual([]);

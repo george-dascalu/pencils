@@ -105,6 +105,7 @@ export class TabView extends ItemView {
       add("view", "Search and filter", "list-filter", () => this.send({ tools: true }));
       add("view", "Sort", "arrow-up-down", () => this.send({ sort: true }));
     }
+    if (this.place.view === "tree") add("view", "Open or close all subtasks", "list-tree", () => this.send({ press: '[data-action="tree-cycle"]' }));
     if (this.place.view === "board") {
       for (const [section, title, icon, press] of BOARD) add(section, title, icon, () => this.send({ press: `[data-board-menu="tools"] ${press}` }));
     }

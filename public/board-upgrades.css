@@ -118,7 +118,8 @@
 @media (max-width: 600px) {
   /* A phone leaves the space to the bars. The title then has two lines, without the ID. */
   .task-timeline { --timeline-label: 130px; }
-  .task-timeline[data-list="full"] :is(.timeline-key-full, .timeline-list-edge, .timeline-date-action, .timeline-schedule-hint) { display: none; } /* a tap in the row and the card menu set dates */
+  .task-timeline[data-list="full"] :is(.timeline-key-full, .timeline-list-edge, .timeline-date-action),
+  .task-timeline:not([data-list="hidden"]) .timeline-schedule-hint { display: none; } /* a tap in the row and the card menu set dates */
   .task-timeline[data-list="full"] .timeline-task-open { display: flex; align-items: center; gap: 4px; padding: 0 2px 0 8px; }
   .task-timeline[data-list="full"] .timeline-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 18px; overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
 }

@@ -329,6 +329,13 @@ test("the menu of a tab has the actions of its view, and a page without actions 
   await more.click();
   await item("Sort").click();
   await expect(inTab().locator('[data-board-menu="table-sorts"]')).toHaveAttribute("open", "");
+  await openPlace("Tree");
+  const cards = inTab().locator(".tree-row");
+  await cards.first().waitFor({ timeout: 8000 });
+  const all = await cards.count();
+  await more.click();
+  await item("Open or close all subtasks").click();
+  await expect.poll(() => cards.count(), "the tools of the Tree wait behind Search and filter, but this is one tap away").toBeLessThan(all);
   await openPlace("Calendar");
   await inTab().locator("#view-content > *").first().waitFor({ timeout: 8000 });
   await more.click();

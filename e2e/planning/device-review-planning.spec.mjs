@@ -74,6 +74,13 @@ onDevices(["phone"], () => test("a phone Timeline gives an undated card its colu
   await expect(row.locator(".timeline-schedule")).toBeHidden();
   const [label, title] = [await rect(row.locator(".timeline-task-label")), await rect(row.locator(".timeline-title"))];
   expect(title.width, "the title has the column").toBeGreaterThan(label.width * 0.7);
+  // The hint is also away when the list has only the numbers.
+  await page.evaluate(() => localStorage.setItem("pencils:timeline-list", '"number"'));
+  await page.reload();
+  await expect(row.locator(".timeline-key-number")).toBeVisible();
+  await expect(row.locator(".timeline-schedule-hint")).toBeHidden();
+  await page.evaluate(() => localStorage.removeItem("pencils:timeline-list"));
+  await page.reload();
   // The card menu has Dates.
   await row.locator(".timeline-title").dispatchEvent("contextmenu");
   await page.locator('[data-card-action="dates"]').click();
@@ -102,7 +109,6 @@ onDevices(["desktop", "phone"], () => test("the line of today ends at the last r
     if (group !== "none") await page.locator("[data-timeline-group]").first().selectOption(group, { force: true });
     const note = `${project.key} ${group}`;
     await expect(page.locator(".timeline-today-line"), note).toBeVisible();
-    await expect.poll(async () => { const e = await ends(page); return Math.abs(e.line - e.row); }, note).toBeLessThanOrEqual(1);
-    expect((await ends(page)).height, note).toBeGreaterThan(30);
+    await expect.poll(async () => { const e = await ends(page); return e.height > 30 && Math.abs(e.line - e.row) <= 1; }, note).toBe(true);
   }
 }));
