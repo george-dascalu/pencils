@@ -194,9 +194,77 @@ test("on a phone the fields and the subtasks fit, and a menu changes a field", a
   await note().locator(".cm-scroller").evaluate((one) => { one.scrollTop = 0; });
   await choose("priority", "High");
   await expect(field("priority")).toHaveText("High");
-  await field("details").click();
+  noFaults();
+});
+
+for (const kind of ["the desktop", "a phone"]) test(`on ${kind} the subtasks come directly after the text, with the space for a scroll below them`, async () => {
+  if (kind === "a phone") await phone();
+  await open(made.card);
+  const line = note().locator(".cm-line", { hasText: "The last line." }), box = async (one) => { const { y, height } = await one.boundingBox(); return { y, end: y + height }; };
+  await expect.poll(async () => (await box(foot())).y - (await box(line)).end).toBeLessThan(60);
+  if (kind === "a phone") expect((await box(foot())).end, "above the bar, with no scroll").toBeLessThan((await box(page.locator(".mobile-navbar"))).y);
+  await shot(page, kind === "a phone" ? "phone-subtasks" : "card-text");
+  const free = await note().locator(".cm-scroller").evaluate((one) => (one.scrollHeight + one.getBoundingClientRect().top - one.scrollTop - one.querySelector(".pencils-foot").getBoundingClientRect().bottom) / one.clientHeight);
+  expect(free, "the last line can move to the middle of the screen").toBeGreaterThan(0.4);
+  // A press in that space writes at the end of the text, as in each note of Obsidian.
+  const last = await foot().boundingBox();
+  await page.mouse.click(last.x + 60, last.y + last.height + 60);
+  await page.keyboard.type(" And more.");
+  await expect.poll(() => text(made.card)).toMatch(/The last line\.\s+And more\./);
+  // A card with no text: a press below the fields starts it.
+  await open(made.other);
+  const { x, y, height } = await head().boundingBox();
+  await page.mouse.click(x + 60, y + height + 70);
+  await page.keyboard.type("Water it.");
+  await expect.poll(() => text(made.other)).toContain("Water it.");
+  noFaults();
+});
+
+test("with the backlinks in the note, they come directly after the subtasks", async () => {
+  await open(made.card);
+  await page.evaluate(() => { const { leaf } = window.app.workspace.getMostRecentLeaf().view, state = leaf.getViewState(); state.state.backlinks = true; return leaf.setViewState(state); });
+  const links = note().locator(".cm-sizer > .embedded-backlinks"), top = async (one) => (await one.boundingBox()).y;
+  await expect(links).toBeVisible();
+  test.skip(!await note().locator(".cm-sizer.has-backlinks").count(), "Obsidian 1.12 puts them above the subtasks");
+  await expect.poll(async () => await top(links) - await top(foot())).toBeLessThan(120);
+  expect(await top(links)).toBeGreaterThan(await top(foot()));
+  noFaults();
+});
+
+test("on a phone the right drawer has the details while a card is open, and then the panel from before", async () => {
+  await phone();
+  const drawer = page.locator(".workspace-drawer.mod-right"), shown = () => page.evaluate(() => { const { rightSplit } = window.app.workspace; return rightSplit.children[rightSplit.currentTab].getViewState().type; });
+  const toggle = async (open) => { await page.evaluate(() => window.app.commands.executeCommandById("app:toggle-right-sidebar")); await expect(drawer).toBeVisible({ visible: open }); };
+  const before = await shown();
+  expect(before).not.toBe("pencils-card");
+  await open(made.card);
+  await expect(field("details"), "Obsidian's own button is the way in").toHaveCount(0);
+  await toggle(true);
   await expect(editor()).toBeVisible({ timeout: 8000 });
   await page.waitForTimeout(600); // the drawer moves
   await shot(page, "phone-details");
+  await toggle(false);
+  await open(made.other);
+  await toggle(true);
+  await expect(editor().locator("#task-form")).toHaveAttribute("data-id", made.other.id, { timeout: 8000 });
+  await toggle(false);
+  await openPlace("List");
+  await expect.poll(shown).toBe(before);
+  // The panel that a person chooses stays, also for the next card.
+  await page.evaluate(() => { const { workspace } = window.app; workspace.setActiveLeaf(workspace.getLeavesOfType("markdown")[0], { focus: true }); });
+  await expect.poll(shown).toBe("pencils-card");
+  await page.evaluate(() => { const { rightSplit } = window.app.workspace; rightSplit.selectTab(rightSplit.children.find((leaf) => leaf.getViewState().type === "outline")); });
+  await open(made.card);
+  await page.waitForTimeout(400);
+  expect(await shown()).toBe("outline");
+  // A restart with the details as the chosen panel: away from the cards, the drawer has another one.
+  await page.evaluate(() => { const { rightSplit } = window.app.workspace; rightSplit.selectTab(rightSplit.children.find((leaf) => leaf.getViewState().type === "pencils-card")); });
+  await page.waitForTimeout(2500); // Obsidian saves its layout
+  await page.reload();
+  await page.waitForFunction(() => window.app?.workspace?.layoutReady && window.app.plugins?.plugins?.["pencils"]);
+  await expect(head().locator("h1")).toHaveText("Dig the bed");
+  expect(await shown()).toBe("pencils-card");
+  await openPlace("List");
+  await expect.poll(shown).not.toBe("pencils-card");
   noFaults();
 });

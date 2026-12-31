@@ -113,6 +113,8 @@ export function native(plugin) {
       await leaf.setViewState({ type: DETAILS, active: true });
       await workspace.revealLeaf(leaf);
     },
+    // A phone does not show the name of an icon. There the right drawer of Obsidian has the details of an open card.
+    inDrawer: () => Platform.isPhone && typeof workspace.rightSplit.selectTab === "function", // not in the published API
     async place(project, view, board) { return placeAt(await this.projects(), { project, view, board }); },
     async openSettings(project) { await this.openPlace(await this.place(project, "settings")); },
     newProject() { return this.openPlace({ project: "new", projectTitle: "Pencils", view: "new", title: "New project" }); },
@@ -181,6 +183,24 @@ export function native(plugin) {
     for (const { view } of workspace.getLeavesOfType("markdown")) if (view instanceof MarkdownView && view.file?.path.startsWith(`${pencils.folder}/`)) await view.save();
   };
   cardView(plugin, pencils);
+  let onCard = false, before; // before: the panel that the drawer had. The choice of a person stays until the last card closes
+  const drawer = async () => {
+    const { rightSplit } = workspace, card = Boolean(pencils.card(workspace.getMostRecentLeaf()?.view.file)), now = () => rightSplit.children[rightSplit.currentTab];
+    if (!pencils.inDrawer() || !pencils.started() || card === onCard) return;
+    onCard = card;
+    const details = workspace.getLeavesOfType(DETAILS)[0];
+    if (!card) {
+      const others = rightSplit.children.filter((leaf) => leaf !== details); // after a restart, "before" can be the details too
+      if (details && now() === details && others.length) rightSplit.selectTab(others.includes(before) ? before : others[0]);
+      return;
+    }
+    before = now();
+    const leaf = details || workspace.getRightLeaf(false);
+    await leaf.setViewState({ type: DETAILS });
+    if (onCard) rightSplit.selectTab(leaf);
+  };
+  workspace.onLayoutReady(drawer);
+  for (const name of ["file-open", "layout-change"]) plugin.registerEvent(workspace.on(name, drawer));
   // Obsidian's own list of files opens a board in its Canvas.
   plugin.registerEvent(workspace.on("file-menu", (menu, file) => {
     const [, project, name] = /\/Projects\/([\w-]+)\/boards\/([^/]+)\.canvas$/.exec(file.path.startsWith(`${pencils.folder}/`) ? file.path : "") || [];

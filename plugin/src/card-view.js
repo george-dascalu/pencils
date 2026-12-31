@@ -19,6 +19,10 @@ body.is-mobile .pencils-fields button { min-height: var(--input-height); }
 .pencils-ask input { flex: 1; }
 .pencils-fields [data-color]::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-end: var(--size-4-1); border-radius: 50%; background: var(--pencils-color); }
 .pencils-foot { margin: var(--size-4-6) 0 var(--view-bottom-spacing, 0px); border-top: 1px solid var(--background-modifier-border); font-size: var(--font-ui-small); }
+/* Obsidian keeps half a screen free below the text, for the scroll. Here that space comes after the subtasks. */
+.cm-sizer:has(> .pencils-foot) > .cm-contentContainer { flex-grow: 0; }
+.pencils-card .cm-sizer:has(> .pencils-foot) > .cm-contentContainer > .cm-content { min-height: calc(4em * var(--line-height-normal)); padding-bottom: 0 !important; }
+.cm-sizer:not(.has-backlinks) > .pencils-foot { margin-bottom: max(var(--view-bottom-spacing, 0px), var(--editor-bottom-space, 50vh)); }
 .pencils-foot .tree-item-self { align-items: center; min-height: var(--input-height); }
 .pencils-foot [role="checkbox"] { height: auto; padding: var(--size-2-1); margin-inline-end: var(--size-4-1); }
 .pencils-foot [aria-checked="true"] + .tree-item-inner { color: var(--text-muted); text-decoration: line-through; }
@@ -58,7 +62,7 @@ export function cardView(plugin, pencils) {
           const now = await load(), task = now?.tasks.find(mine);
           return task && { project: now, task, organisation: await store.getOrganisation(now.project.organisation) };
         };
-        head = () => cardHead(project, item, { app, open, edit, after, fresh, details: () => pencils.openDetails() });
+        head = () => cardHead(project, item, { app, open, edit, after, fresh, details: pencils.inDrawer() ? null : () => pencils.openDetails() });
         foot = () => cardFoot(project, item, { open, make: (card) => pencils.ask("POST", `/${id}/tasks`, card), change: (card, change) => pencils.edit(id, "tasks", card, change) });
       }
       if (wrong) undress(leaf, true); // Obsidian shows its name and its properties, which are the way to correct it
@@ -77,6 +81,7 @@ export function cardView(plugin, pencils) {
         if (used) now?.querySelector(`[data-field="${used.dataset.field}"]`)?.focus();
       }
       for (const sizer of view.containerEl.querySelectorAll(".markdown-preview-sizer")) footLater(sizer, view);
+      writeBelow(view.containerEl.querySelector(".cm-sizer"), view);
     }
   };
   pencils.dress = dress;
@@ -91,6 +96,18 @@ export function cardView(plugin, pencils) {
     });
     waits.add(sizer); wait.observe(sizer, { childList: true });
     view.register(() => wait.disconnect());
+  };
+  // The free space is below the subtasks, so it is not a part of the text. A press there writes at the end, as in each note.
+  const below = new WeakSet();
+  const writeBelow = (sizer, view) => {
+    if (!sizer || below.has(sizer)) return;
+    below.add(sizer);
+    view.registerDomEvent(sizer, "click", ({ target }) => {
+      if (target !== sizer || !sizer.querySelector(":scope > .pencils-foot")) return;
+      const { editor } = view, line = editor.lastLine();
+      editor.focus();
+      editor.setCursor({ line, ch: editor.getLine(line).length });
+    });
   };
   const undress = (leaf, keep = false) => {
     const { view } = leaf;

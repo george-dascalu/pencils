@@ -73,9 +73,11 @@ export function cardHead(project, task, { app, open, edit, after, fresh, details
   list("tags", task.tags?.map((tag) => `#${tag}`).join(" "), "Tags");
   const parent = project.tasks.find(({ id }) => id === task.parent);
   if (parent && fieldOn(config, "parent")) row.createEl("a", { text: `↑ ${parent.title}`, attr: { "data-field": "parent", "data-id": parent.id } }).addEventListener("click", () => open(parent.id));
-  const more = row.createEl("button", { cls: "clickable-icon", attr: { type: "button", "data-field": "details", "aria-label": "Card details" } });
-  setIcon(more, "panel-right");
-  more.addEventListener("click", details);
+  if (details) {
+    const more = row.createEl("button", { cls: "clickable-icon", attr: { type: "button", "data-field": "details", "aria-label": "Card details" } });
+    setIcon(more, "panel-right");
+    more.addEventListener("click", details);
+  }
   return head;
 }
 
@@ -112,9 +114,10 @@ class Ask extends Modal { // one line of text
 }
 
 export function cardFoot(project, task, { open, make, change }) {
-  const config = schema(project.project.schema), foot = createDiv({ cls: "pencils-foot", attr: { contenteditable: "false" } }), all = project.tasks.filter(({ parent, archived }) => parent === task.id && !archived);
+  const config = schema(project.project.schema), all = project.tasks.filter(({ parent, archived }) => parent === task.id && !archived);
   const isDone = ({ status }) => config.done.includes(status), type = fieldOn(config, "parent") && childType(config, task.type);
-  foot.toggle(all.length > 0 || Boolean(type));
+  if (!all.length && !type) return null;
+  const foot = createDiv({ cls: "pencils-foot", attr: { contenteditable: "false" } });
   if (all.length) foot.createDiv({ cls: "tree-item-self", text: `Subtasks ${all.filter(isDone).length} of ${all.length}` });
   for (const one of all) {
     const line = foot.createDiv({ cls: "tree-item-self is-clickable", attr: { "data-id": one.id } }); // card-view.js compares the HTML: two cards can have subtasks with the same titles
