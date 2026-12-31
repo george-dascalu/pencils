@@ -1,0 +1,194 @@
+// Runs first in the frame. It gives the page what a closed frame does not have. page.js puts the text
+// of this function in the document, so it uses nothing from outside itself.
+export function frameHost({ hash, off, phone, tab }) {
+  // (a) Each call to /api/ goes to the host through the message port. Calls wait until the port comes.
+  let port, count = 0;
+  const waiting = new Map(), early = [];
+  const send = (message) => (port ? port.postMessage(message) : early.push(message));
+  addEventListener("message", (event) => {
+    if (!event.data?.pencilsPort || port || event.source !== parent) return; // a page in this frame, such as a video on a board, can send a message too
+    port = event.ports[0];
+    port.onmessage = ({ data }) => {
+      if (data.measure) return measure();
+      if (tab && !data.id) return fromHost(data);
+      if ("bottom" in data) return document.documentElement.style.setProperty("--inset-bottom", `${data.bottom}px`);
+      waiting.get(data.id)?.(data);
+      waiting.delete(data.id);
+    };
+    for (const message of early.splice(0)) port.postMessage(message);
+  });
+  // What a closed frame says about the insets of the device. The page does not use them: build.mjs replaces env().
+  const measure = () => {
+    const test = document.body.appendChild(document.createElement("div"));
+    test.style.cssText = "position:fixed;visibility:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)";
+    const { paddingTop, paddingRight, paddingBottom, paddingLeft } = getComputedStyle(test);
+    test.remove();
+    send({ insets: [paddingTop, paddingRight, paddingBottom, paddingLeft].map(parseFloat).join(" ") });
+  };
+  // The place of "Install Pencils" in the bar gives Obsidian's bars back. Any other work in the page hides them.
+  // After the click, because the page moves when the bars go.
+  if (phone && !off.includes("fit")) {
+    addEventListener("click", (event) => {
+      const button = event.target.closest?.(".tab-install");
+      if (button) event.stopImmediatePropagation();
+      setTimeout(() => send({ bars: button ? "change" : "hide" }));
+    }, true);
+    new MutationObserver(() => { // the page draws its bar again and again
+      document.documentElement.toggleAttribute("data-installable", true);
+      const button = document.querySelector(".tab-install");
+      if (!button || button.dataset.host) return;
+      button.dataset.host = "obsidian";
+      button.title = "Show Obsidian";
+      button.setAttribute("aria-label", "Show Obsidian");
+      button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/></svg>';
+      ground();
+    }).observe(document.documentElement, { childList: true, subtree: true });
+    // The space of the clock is not in the frame. It gets the colour that the page has at its top.
+    const ground = () => {
+      for (let one = document.elementFromPoint(innerWidth / 2, 1); one; one = one.parentElement) {
+        const { backgroundColor } = getComputedStyle(one);
+        if (backgroundColor.startsWith("rgb(")) return send({ ground: backgroundColor });
+      }
+    };
+    new MutationObserver(ground).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-look"] });
+  }
+  // A closed frame makes no request, so a picture with an address of the server gets its bytes from the host.
+  const pictures = new Map();
+  const picture = (url) => {
+    if (!pictures.has(url)) pictures.set(url, fetch(url).then(async (answer) => (answer.ok ? URL.createObjectURL(await answer.blob()) : Promise.reject(new Error(url)))).catch((error) => { pictures.delete(url); throw error; }));
+    return pictures.get(url);
+  };
+  const fill = (image) => {
+    const url = image.getAttribute("src");
+    if (url?.startsWith("/api/")) picture(url).then((own) => { if (image.getAttribute("src") === url) image.src = own; }, () => {});
+  };
+  new MutationObserver((changes) => {
+    for (const { target, addedNodes } of changes) {
+      if (target.nodeName === "IMG") fill(target);
+      for (const node of addedNodes) if (node.nodeType === 1) for (const image of node.nodeName === "IMG" ? [node] : node.getElementsByTagName("img")) fill(image);
+    }
+  }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
+  const direct = window.fetch.bind(window);
+  window.fetch = (input, options = {}) => {
+    const url = String(input?.url ?? input);
+    if (!url.startsWith("/api/")) return direct(input, options);
+    // One person uses a tab. A board asks who is here again only after an answer, so it gets none.
+    if (tab && url.endsWith("/presence")) return new Promise(() => {});
+    return new Promise((resolve, reject) => {
+      const id = ++count;
+      waiting.set(id, ({ status, type, body }) => resolve(new Response([204, 304].includes(status) ? null : body, { status, headers: { "Content-Type": type } })));
+      options.signal?.addEventListener("abort", () => { waiting.delete(id); reject(options.signal.reason); });
+      send({ id, method: options.method || "GET", url, body: options.body });
+    });
+  };
+  // (b) A tab gets its live events from the host. Recorded answers have none.
+  const streams = new Set();
+  let latest; // the page closes its stream in the background, and a new stream starts with the last version
+  window.EventSource = class { readyState = 1; constructor() { streams.add(this); setTimeout(() => latest && this.onmessage?.(latest)); } close() { this.readyState = 2; streams.delete(this); } };
+  // (c) The address of a frame from text is about:srcdoc. The page writes "srcdoc#project/…", which
+  // resolves against the address of Obsidian and is refused. The same place, written in full, is permitted.
+  if (!off.includes("route")) for (const name of ["pushState", "replaceState"]) {
+    const original = history[name].bind(history);
+    history[name] = (state, title, url) => {
+      const place = url == null ? "" : /#.*/.exec(url)?.[0] ?? "";
+      original(state, title, url == null ? url : "about:srcdoc" + place);
+      if (tab && name === "pushState") send({ went: place }); // the page went to another view by itself
+    };
+    if (name === "replaceState" && hash) history.replaceState(null, "", hash);
+  }
+  // (d) A closed frame has no storage. These two last as long as the frame, and the host keeps a copy of the
+  // local one. Each item is a property of the object, because sync.js reads Object.keys(localStorage).
+  if (!off.includes("storage")) for (const name of ["localStorage", "sessionStorage"]) {
+    const keep = name === "localStorage" ? (key, value) => send({ keep: [String(key), value] }) : () => {};
+    class Items {
+      getItem(key) { return Object.hasOwn(this, key) ? this[key] : null; }
+      setItem(key, value) { this[key] = String(value); keep(key, this[key]); }
+      removeItem(key) { delete this[key]; keep(key, null); }
+      clear() { for (const key of Object.keys(this)) this.removeItem(key); }
+      key(index) { return Object.keys(this)[index] ?? null; }
+      get length() { return Object.keys(this).length; }
+    }
+    const items = new Items();
+    if (name === "localStorage") Object.assign(items, tab?.saved);
+    Object.defineProperty(window, name, { configurable: true, value: items });
+  }
+  if (!tab) return;
+  // (e) A tab: Obsidian has the navigation, the colours and the bars.
+  const root = document.documentElement;
+  root.dataset.tab = tab.kind || "";
+  if (tab.kind === "new") { // the person closed the form
+    let open = false;
+    new MutationObserver(() => { const now = Boolean(document.querySelector("dialog")); if (open && !now) send({ closed: true }); open = now; }).observe(root, { childList: true, subtree: true });
+  }
+  const dress = ({ theme, vars }) => {
+    for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
+    localStorage.setItem("pencils:appearance", JSON.stringify({ theme }));
+    window.PencilsAppearance?.apply(); // appearance.js runs after this script and reads the storage itself
+  };
+  dress(tab.look);
+  // A closed frame may not write the clipboard, so the host does it.
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text) => send({ copy: String(text) }) } });
+  function fromHost({ look, saved, insets, changed, tools, scroll, press }) {
+    if (press) { // a button of Obsidian that does the work of one in the page, also of one that is not on the screen
+      const until = performance.now() + 5000, go = () => {
+        const button = document.querySelector(`[data-action="${press}"]`);
+        if (button) button.click(); else if (performance.now() < until) requestAnimationFrame(go);
+      };
+      go();
+    }
+    if (look) dress(look);
+    if (saved) Object.assign(localStorage, saved);
+    if (insets) for (const side of ["top", "bottom"]) root.style.setProperty(`--inset-${side}`, insets[side]);
+    if (changed !== undefined) {
+      latest = { data: JSON.stringify({ version: changed }) };
+      for (const stream of streams) stream.onmessage?.(latest);
+    }
+    if (tools && root.toggleAttribute("data-tools") && matchMedia("(pointer: fine)").matches) document.querySelector("#search")?.focus();
+    if (scroll) { // the rows come later than this message
+      const until = performance.now() + 5000, go = () => {
+        const one = document.querySelector("#view-content");
+        if (one) one.scrollTop = scroll;
+        if (Math.abs((one?.scrollTop ?? 0) - scroll) > 1 && performance.now() < until) requestAnimationFrame(go);
+      };
+      go();
+    }
+  }
+  // public/app.js calls openCard where the page opens a card. The panel "Card details" is the editor of one card.
+  window.pencilsHost = { ...(tab.card && { window: `?window=card&card=${tab.card}` }), openCard: (card) => (card === tab.card ? false : send({ card })) };
+  // A download: the host has the files. The page makes most of them as a blob and presses a link that is not in the document.
+  const blobs = new Map(), make = URL.createObjectURL.bind(URL), drop = URL.revokeObjectURL.bind(URL), realClick = HTMLAnchorElement.prototype.click;
+  URL.createObjectURL = (blob) => { const url = make(blob); blobs.set(url, blob); return url; };
+  URL.revokeObjectURL = (url) => { blobs.delete(url); drop(url); };
+  const save = async (link) => {
+    const url = link.getAttribute("href"), blob = blobs.get(url);
+    if (blob) send({ save: [link.download || "file", await blob.arrayBuffer()] }); else send({ file: url });
+  };
+  HTMLAnchorElement.prototype.click = function () { if (this.hasAttribute("download")) save(this); else realClick.call(this); };
+  addEventListener("click", (event) => {
+    const { target } = event, file = target.closest?.("a[download]"), note = target.closest?.('[data-action="note-open"], [data-feature="global-open"]');
+    if (note) { // a link in a text, or a card in Capacity: it can be a document, or in another project
+      const { kind, id, project } = note.dataset;
+      event.stopImmediatePropagation();
+      return send({ [kind === "document" ? "document" : "card"]: id, project });
+    }
+    if (file) { event.preventDefault(); return void save(file); }
+    // Another page in this frame would get the files of the vault.
+    const link = target.closest?.("a[href]");
+    if (link && !link.getAttribute("href").startsWith("#")) link.target = "_blank";
+  }, true);
+  addEventListener("focus", () => send({ focus: true }));
+  addEventListener("scroll", ({ target }) => { if (target.id === "view-content" && !root.hasAttribute("data-tools")) send({ scroll: target.scrollTop }); }, true);
+  // The keys with Ctrl or ⌘ belong to Obsidian, but not the keys that edit a text. In a text Pencils has keys of its own,
+  // so Obsidian gets only those that Pencils leaves. A board has keys of its own too, but not Ctrl K, which is the search of the app.
+  const text = ({ target }) => target.closest?.("input, textarea, select, [contenteditable]"), ours = (event) => text(event) || (!/^k$/i.test(event.key) && document.querySelector("#canvas"));
+  const pass = (event) => {
+    const { key, code, ctrlKey, metaKey, shiftKey, altKey } = event;
+    if (event.defaultPrevented || !(ctrlKey || metaKey) || ["Control", "Meta"].includes(key) || /^[acvxyz]$/i.test(key)) return;
+    if (event.getModifierState("AltGraph") || (text(event) && /^(Backspace|Delete|Arrow.*|Home|End)$/.test(key))) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    send({ key: { key, code, ctrlKey, metaKey, shiftKey, altKey } });
+  };
+  addEventListener("keydown", (event) => { if (!ours(event)) pass(event); }, true);
+  addEventListener("keydown", (event) => { if (ours(event)) pass(event); });
+}

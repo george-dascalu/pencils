@@ -1,0 +1,65 @@
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import nodeFs from "node:fs/promises";
+import { statSync, readdirSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { cases } from "./fs-cases.js";
+import { vaultFs } from "../src/vault-fs.js";
+import * as shimPath from "../src/shims/path.js";
+
+const root = await nodeFs.realpath(await nodeFs.mkdtemp(path.join(os.tmpdir(), "pencils-cases-")));
+after(() => nodeFs.rm(root, { recursive: true, force: true }));
+for (const name of ["node", "shim", "tree"]) await nodeFs.mkdir(path.join(root, name));
+
+// Obsidian's DataAdapter in the strict reading of its documentation: rename and copy refuse a target
+// that exists, mkdir makes one level, append needs a file, and an error has no code.
+function fakeAdapter(base) {
+  const at = (file) => path.join(base, file);
+  const plain = (work) => work.catch((error) => { throw new Error(`adapter: ${error.message}`); });
+  const exists = (file) => nodeFs.access(at(file)).then(() => true, () => false);
+  const free = async (file) => { if (await exists(file)) throw new Error("Destination file already exists!"); };
+  return {
+    exists,
+    stat: (file) => nodeFs.stat(at(file)).then((s) => ({ type: s.isDirectory() ? "folder" : "file", ctime: Math.round(s.birthtimeMs), mtime: Math.round(s.mtimeMs), size: s.size }), () => null),
+    list: (file) => plain(nodeFs.readdir(at(file), { withFileTypes: true }).then((entries) => ({
+      files: entries.filter((e) => e.isFile()).map((e) => path.join(file, e.name)), folders: entries.filter((e) => e.isDirectory()).map((e) => path.join(file, e.name)),
+    }))),
+    read: (file) => plain(nodeFs.readFile(at(file), "utf8")),
+    readBinary: (file) => plain(nodeFs.readFile(at(file)).then((b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.length))),
+    write: (file, text) => { assert.equal(typeof text, "string"); return plain(nodeFs.writeFile(at(file), text)); },
+    writeBinary: (file, data) => { assert.ok(data instanceof ArrayBuffer); return plain(nodeFs.writeFile(at(file), new Uint8Array(data))); },
+    append: async (file, text) => { if (!await exists(file)) throw new Error("no file"); return plain(nodeFs.appendFile(at(file), text)); },
+    mkdir: (file) => plain(nodeFs.mkdir(at(file))),
+    rmdir: (file, recursive) => plain(recursive ? nodeFs.rm(at(file), { recursive: true }) : nodeFs.rmdir(at(file))),
+    remove: (file) => plain(nodeFs.unlink(at(file))),
+    rename: async (from, to) => { await free(to); return plain(nodeFs.rename(at(from), at(to))); },
+    copy: async (from, to) => { await free(to); return plain(nodeFs.copyFile(at(from), at(to))); },
+  };
+}
+
+// Obsidian's list of the files that are not hidden. This one is never late.
+function fakeTree(base) {
+  const node = (file) => {
+    const s = statSync(path.join(base, file), { throwIfNoEntry: false });
+    if (!s) return null;
+    return s.isDirectory()
+      ? { path: file, get children() { return readdirSync(path.join(base, file)).filter((name) => !name.startsWith(".")).map((name) => node(path.join(file, name))); } }
+      : { path: file, stat: { ctime: Math.round(s.birthtimeMs), mtime: Math.round(s.mtimeMs), size: s.size } };
+  };
+  return { getAbstractFileByPath: node, getRoot: () => node("") };
+}
+
+for (const { name, run } of cases(nodeFs, path.join(root, "node"))) test(`node: ${name}`, run);
+for (const { name, run } of cases(vaultFs(fakeAdapter(path.join(root, "shim"))), "/cases")) test(`shim: ${name}`, run);
+for (const { name, run } of cases(vaultFs(fakeAdapter(path.join(root, "tree")), fakeTree(path.join(root, "tree"))), "/cases")) test(`shim with the list of Obsidian: ${name}`, run);
+
+test("the path shim gives what node:path gives", () => {
+  process.chdir("/"); // the shim's current folder is the root of the vault
+  const values = ["/", "/a/b.md", "a/b/", "../x", "/a/../../b", "a//b/./c", ".hidden", "x.tar.gz", "", "/a/b/", "Pencils"];
+  for (const a of values) {
+    for (const name of ["normalize", "resolve", "dirname", "basename", "extname", "isAbsolute"]) assert.equal(shimPath[name](a), path.posix[name](a), `${name}(${JSON.stringify(a)})`);
+    for (const b of values) for (const name of ["join", "resolve", "relative"]) assert.equal(shimPath[name](a, b), path.posix[name](a, b), `${name}(${JSON.stringify(a)}, ${JSON.stringify(b)})`);
+  }
+  assert.equal(shimPath.basename("/a/b.canvas", ".canvas"), "b");
+});

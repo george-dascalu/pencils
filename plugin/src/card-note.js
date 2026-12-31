@@ -1,0 +1,142 @@
+// What Pencils adds to the note of a card: the title and the fields above the text, and the subtasks below it. Each one
+// changes in its place. The rest of the card is in the panel "Card details". The note of a document gets only its title.
+import { Menu, Modal, setIcon } from "obsidian";
+import { fieldOn } from "../../public/card-fields.js";
+import { childType } from "../../public/hierarchy-model.js";
+import { projectTags } from "../../public/project-tags.js";
+import { sourceReadOnly } from "../../public/source-model.js";
+import { taskFieldColor } from "../../public/task-colors.js";
+import { priorityLabel, priorityOptions } from "../../public/task-priority.js";
+import { formatShortDay } from "../../public/format-date.js";
+import { initialStatus, nextStatuses, statusLabel } from "../../public/workflow-model.js";
+import { schema } from "../../server/model.js";
+import { membersForProject } from "../../server/teams.js";
+
+const label = (value) => value.charAt(0).toUpperCase() + value.slice(1).replaceAll("-", " ");
+
+// edit: saves a change of this note. after: draws the fields again.
+export function titleHead(title, { edit, after }) {
+  const head = createDiv({ cls: "pencils-head", attr: { contenteditable: "false" } });
+  const line = head.createEl("h1", { text: title, attr: { contenteditable: "plaintext-only", spellcheck: "false", role: "textbox", "aria-label": "Title", "data-field": "title" } });
+  line.addEventListener("keydown", (event) => {
+    if (event.isComposing || !["Enter", "Escape"].includes(event.key)) return;
+    event.preventDefault();
+    if (event.key === "Escape") line.textContent = title;
+    line.blur();
+  });
+  line.addEventListener("blur", async () => {
+    await new Promise((done) => setTimeout(done)); // Obsidian 1.12 takes the focus away before Escape comes here
+    const text = line.textContent.replace(/\s+/g, " ").trim();
+    if (text && text !== title && await edit({ title: text })) title = text;
+    else line.textContent = title; // also for a title that the store refuses
+    after();
+  });
+  return head;
+}
+
+export function warningHead(text) {
+  const head = createDiv({ cls: "pencils-head", attr: { contenteditable: "false" } });
+  head.createDiv({ cls: "pencils-warning", text });
+  return head;
+}
+
+export function cardHead(project, task, { app, open, edit, after, fresh, details }) {
+  const config = schema(project.project.schema), state = { config }, head = titleHead(task.title, { edit, after }), row = head.createDiv("pencils-fields");
+  const add = (field, text, hint, color = null) => {
+    if (!fieldOn(config, field)) return null;
+    const one = row.createEl("button", { cls: "clickable-icon", text: text || hint, attr: { type: "button", "data-field": field, "aria-label": label(field), disabled: sourceReadOnly(task, field) || null } });
+    if (!text) one.addClass("is-empty");
+    else if (color) { one.dataset.color = ""; one.style.setProperty("--pencils-color", color); }
+    return one;
+  };
+  const list = (field, ...rest) => add(field, ...rest)?.addEventListener("click", async (event) => {
+    const at = event.currentTarget.getBoundingClientRect(), now = await fresh();
+    if (now) fieldMenu(app, field, now, edit).showAtPosition({ x: at.left, y: at.bottom });
+  });
+  const day = (field, hint, before, value, time) => {
+    const one = add(field, value && [before, formatShortDay(value), time].filter(Boolean).join(" "), hint);
+    if (!one) return;
+    // Each digit of a typed year is a change, so a year that starts with 0 is not complete.
+    // The field for a date of the device lies over the button, so each device shows its own calendar.
+    const input = one.createEl("input", { attr: { type: "date", value: value || "", "data-field": field, "aria-label": label(field), max: "9999-12-31", disabled: one.disabled || null } });
+    input.addEventListener("click", () => { try { input.showPicker(); } catch { /* a person can type the date */ } });
+    input.addEventListener("change", async () => { if (!input.value.startsWith("0") && input.value !== (value || "") && !(await edit({ [field]: input.value || null }))) input.value = value || ""; });
+    input.addEventListener("blur", after);
+  };
+  row.createSpan({ text: task.key, attr: { "data-field": "key" } });
+  list("type", label(task.type), "Type");
+  list("status", statusLabel(config, task.status), "Status", taskFieldColor(state, "status", task.status));
+  list("priority", task.priority !== "none" && priorityLabel(task.priority), "Priority", taskFieldColor(state, "priority", task.priority));
+  list("assignee", task.assignee, "Person", taskFieldColor(state, "assignee", task.assignee));
+  day("start", "Start", "From", task.start, task.start_time);
+  day("due", "Due", "Due", task.due, task.due_time);
+  list("tags", task.tags?.map((tag) => `#${tag}`).join(" "), "Tags");
+  const parent = project.tasks.find(({ id }) => id === task.parent);
+  if (parent && fieldOn(config, "parent")) row.createEl("a", { text: `↑ ${parent.title}`, attr: { "data-field": "parent", "data-id": parent.id } }).addEventListener("click", () => open(parent.id));
+  const more = row.createEl("button", { cls: "clickable-icon", attr: { type: "button", "data-field": "details", "aria-label": "Card details" } });
+  setIcon(more, "panel-right");
+  more.addEventListener("click", details);
+  return head;
+}
+
+function fieldMenu(app, field, { project, task, organisation }, edit) {
+  const config = schema(project.project.schema), menu = new Menu(), people = membersForProject(project.project, organisation);
+  const one = (text, on, change) => menu.addItem((item) => item.setTitle(text).setChecked(on).onClick(() => edit(change)));
+  const ask = (text, hint, change) => menu.addItem((item) => item.setTitle(text).setIcon("plus").onClick(() => new Ask(app, hint, (value) => edit(change(value))).open()));
+  if (field === "type") for (const type of config.types) one(label(type), type === task.type, { type });
+  if (field === "status") for (const status of nextStatuses(config, task.status)) one(statusLabel(config, status), status === task.status, { status });
+  if (field === "priority") for (const priority of priorityOptions) one(priorityLabel(priority), priority === task.priority, { priority });
+  if (field === "assignee") {
+    one("Nobody", !task.assignee, { assignee: "", assignee_id: null });
+    for (const { id, name } of people) one(name, id === task.assignee_id, { assignee: name, assignee_id: id });
+    if (!organisation.people?.length && !organisation.teams?.length) ask("A name…", "Person", (name) => ({ assignee: name, assignee_id: null }));
+  }
+  if (field === "tags") {
+    const own = task.tags || [];
+    for (const tag of new Set([...own, ...projectTags(config, project.tasks).map(({ name }) => name)])) one(`#${tag}`, own.includes(tag), { tags: own.includes(tag) ? own.filter((other) => other !== tag) : [...own, tag] });
+    menu.addSeparator();
+    ask("New tag…", "Tag", (text) => ({ tags: [...new Set([...own, text.replace(/^#/, "")])] }));
+  }
+  return menu;
+}
+
+class Ask extends Modal { // one line of text
+  constructor(app, hint, done) { super(app); Object.assign(this, { hint, done }); }
+  onOpen() {
+    this.setTitle(this.hint);
+    const form = this.contentEl.createEl("form", "pencils-ask"), input = form.createEl("input", { attr: { type: "text", "aria-label": this.hint, enterkeyhint: "done" } });
+    form.createEl("button", { cls: "mod-cta", text: "Add", attr: { type: "submit" } });
+    form.addEventListener("submit", (event) => { event.preventDefault(); this.close(); if (input.value.trim()) this.done(input.value.trim()); });
+    input.focus();
+  }
+}
+
+export function cardFoot(project, task, { open, make, change }) {
+  const config = schema(project.project.schema), foot = createDiv({ cls: "pencils-foot", attr: { contenteditable: "false" } }), all = project.tasks.filter(({ parent, archived }) => parent === task.id && !archived);
+  const isDone = ({ status }) => config.done.includes(status), type = fieldOn(config, "parent") && childType(config, task.type);
+  foot.toggle(all.length > 0 || Boolean(type));
+  if (all.length) foot.createDiv({ cls: "tree-item-self", text: `Subtasks ${all.filter(isDone).length} of ${all.length}` });
+  for (const one of all) {
+    const line = foot.createDiv({ cls: "tree-item-self is-clickable", attr: { "data-id": one.id } }); // card-view.js compares the HTML: two cards can have subtasks with the same titles
+    const mark = line.createEl("button", { cls: "clickable-icon", attr: { type: "button", role: "checkbox", "aria-checked": String(isDone(one)), "aria-label": "Done", "data-field": `done-${one.id}` } });
+    setIcon(mark, isDone(one) ? "circle-check" : "circle");
+    mark.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const allowed = nextStatuses(config, one.status); // the store gives the reason if the workflow has no way
+      change(one.id, { status: isDone(one) ? initialStatus(config) : config.done.find((status) => allowed.includes(status)) || config.done[0] });
+    });
+    line.createDiv({ cls: "tree-item-inner", text: one.title });
+    line.addEventListener("click", () => open(one.id));
+  }
+  if (!type) return foot;
+  const input = foot.createEl("input", { cls: "pencils-add", attr: { type: "text", placeholder: "Add a subtask", "aria-label": "Add a subtask", "data-field": "subtask", enterkeyhint: "done", maxlength: "300" } });
+  input.addEventListener("keydown", async (event) => {
+    if (event.key !== "Enter" || event.isComposing) return;
+    event.preventDefault();
+    const title = input.value.trim();
+    if (!title) return;
+    input.value = "";
+    if (!(await make({ title, type, parent: task.id }))) input.value = title;
+  });
+  return foot;
+}

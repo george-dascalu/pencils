@@ -1,0 +1,8 @@
+{
+  "id": "pencils",
+  "name": "Pencils",
+  "minAppVersion": "1.12.7",
+  "description": "Projects, boards and cards in this vault.",
+  "author": "Pencils",
+  "isDesktopOnly": false
+}
