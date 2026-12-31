@@ -42,6 +42,7 @@ onDevices(["phone"], () => test("a phone Table has no handle column, and its nex
 onDevices(["desktop", "ipad", "phone"], () => test("a Table names the parent below the title @gate", async ({ page }) => {
   await open(page, "table");
   const row = page.locator(`tr[data-card="${app.chain[1].id}"]`), parent = row.locator(".table-parent-context");
+  expect(await parent.evaluate((el) => getComputedStyle(el).paddingBottom), "space above the line of the row").toBe("6px");
   await expect(parent).toContainText(app.chain[0].key);
   const [name, title, cell] = [await rect(parent), await rect(row.locator('[data-column-key="title"] input')), await rect(row.locator('[data-column-key="title"]'))];
   expect(name.top, "below the title").toBeGreaterThanOrEqual(title.bottom - 1);
