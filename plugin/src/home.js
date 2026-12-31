@@ -21,7 +21,10 @@ export function homeDevice(plugin, pencils) {
     get here() { return home.chosen?.id === id && !home.newer; },
     get notePath() { return `${pencils.folder}/${HOME}`; },
     async look() {
-      const { adapter } = app.vault, text = await adapter.read(home.notePath).catch(() => null), note = homeOf(text);
+      const { adapter } = app.vault, read = () => adapter.read(home.notePath).catch(() => null);
+      let text = await read();
+      if (text === "") { await new Promise((done) => setTimeout(done, 1000)); text = await read(); } // a file is empty for a moment while another program writes it
+      const note = homeOf(text);
       home.chosen = note?.id ? note : null;
       home.free = !note && (text !== null || !(await adapter.exists(home.notePath))); // with a note that nobody can read, the person decides, or two desktops would write it in turns
       if (note?.format) app.saveLocalStorage(FORM, note.format); // for a note that is deleted, empty or cut later: the files still have the newer form

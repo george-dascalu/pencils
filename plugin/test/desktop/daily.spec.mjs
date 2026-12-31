@@ -111,6 +111,19 @@ test("a download is a file of the vault, and an attachment opens in Obsidian", a
   noFaults();
 });
 
+test("this device does not take the home note while another writer has it empty", async () => {
+  await place("list");
+  const note = path.join(vault, "Pencils", "Home device.md"), read = () => fs.readFile(note, "utf8").catch(() => "");
+  await expect.poll(read).toContain("format: 1");
+  await fs.writeFile(note, ""); // a file is empty for a moment while a program writes it
+  await page.waitForTimeout(500);
+  expect(await read()).toBe("");
+  await fs.writeFile(note, OTHER_HOME);
+  await expect.poll(() => page.evaluate(() => window.app.plugins.plugins.pencils.store.home)).toBe(false);
+  await page.waitForTimeout(1200); // longer than the wait of the plugin
+  expect(await read()).toBe(OTHER_HOME);
+});
+
 test("with files of a newer version, this device shows all and changes nothing", async () => {
   await place("list");
   await rows().first().waitFor({ timeout: 8000 });
@@ -125,14 +138,14 @@ test("with files of a newer version, this device shows all and changes nothing",
   await page.locator('.pencils-card button[data-field="priority"]').click();
   await page.locator(".menu-item", { hasText: "Urgent" }).click();
   await expect(page.locator(".notice", { hasText: "read-only" })).toBeVisible();
-  await app.close(); await start(); // also from the start
+  await app.close(); await start(); await place("list"); // also from the start. A view opens the data, and Obsidian can lose the open tabs in a fast stop
   await expect(page.locator(".notice", { hasText: "Another device has a newer version of Pencils." })).toBeVisible({ timeout: 8000 });
   expect(await fs.readFile(card, "utf8")).toBe(before);
   expect(await fs.readFile(note, "utf8")).toContain("format: 2");
   const half = OTHER_HOME.slice(0, OTHER_HOME.indexOf("name:"));
   for (const [text, lost] of [[half, () => fs.writeFile(note, half)], ["", () => fs.writeFile(note, "")], ["", () => fs.rm(note)]]) { // the note is cut or gone, and the files still have the newer form
     await lost();
-    await app.close(); await start();
+    await app.close(); await start(); await place("list");
     await expect(page.locator(".notice", { hasText: "Another device has a newer version of Pencils." })).toBeVisible({ timeout: 8000 });
     expect(await page.evaluate(() => window.app.plugins.plugins.pencils.store.readOnly)).toBe(true);
     expect(await fs.readFile(note, "utf8").catch(() => ""), "this device does not become the home device").toBe(text);
