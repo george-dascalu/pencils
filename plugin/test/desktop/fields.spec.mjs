@@ -313,7 +313,10 @@ test("on a phone the right drawer has the details while a card is open, and then
   await expect(field("details")).toHaveCount(0);
   await page.locator(`${active} [aria-label="More options"]`).click(); // a swipe opens the drawer too, but nothing shows that
   const lines = await page.locator(".menu-item").allTextContents();
-  expect(lines.indexOf("Card details"), "with the first lines, above the ones for the file").toBeLessThan(lines.indexOf("Reading view"));
+  const at = lines.indexOf("Card details"), rename = lines.findIndex((line) => line.startsWith("Rename"));
+  expect(at, "at the top, below the lines of the page").toBeGreaterThan(-1);
+  expect(at).toBeLessThan(3);
+  expect(at, "above the lines of the file").toBeLessThan(rename);
   await page.locator(".menu-item", { hasText: "Card details" }).click();
   await expect(editor()).toBeVisible({ timeout: 8000 });
   await page.waitForTimeout(600); // the drawer moves

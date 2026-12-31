@@ -220,7 +220,10 @@ export function native(plugin) {
       const board = (await pencils.store()).summaries.get(`/${file.path}`)?.[1].id || name, place = await pencils.place(project, "board", board);
       if (place) await pencils.openPlace(place); else new Notice("Pencils cannot read this board.");
     }));
-    if (pencils.inDrawer() && pencils.started() && pencils.card(file)) menu.addItem((item) => item.setSection("pane").setTitle("Card details").setIcon("panel-right").onClick(() => pencils.openDetails()));
+    if (pencils.inDrawer() && pencils.started() && pencils.card(file)) {
+      menu.sections?.splice(menu.sections.indexOf("quick") + 1, 0, "pencils"); // not in the API of Obsidian: without it, the line is the last one
+      menu.addItem((item) => item.setSection("pencils").setTitle("Card details").setIcon("panel-right").onClick(() => pencils.openDetails()));
+    }
   }));
   plugin.addSettingTab(new Settings(plugin, pencils));
   plugin.onExternalSettingsChange = async () => { // data.json from Sync
