@@ -61,7 +61,8 @@ onDevices(["desktop", "phone"], () => test("the card's toggle is a round arrow a
   await expect(port).toBeVisible();
   const clear = await toggle.evaluate((el, hit) => {
     const box = el.getBoundingClientRect(), zoom = box.height / el.offsetHeight, p = el.parentElement.querySelector(".port-bottom").getBoundingClientRect();
-    return (p.top - (box.top + box.height / 2 + Math.max(box.height, hit * zoom) / 2)) / zoom;
+    // To a hundredth: on a phone the board opens at the zoom that fits its first frame, and WebKit then gives 1.99997 for 2.
+    return Math.round((p.top - (box.top + box.height / 2 + Math.max(box.height, hit * zoom) / 2)) / zoom * 100) / 100;
   }, hit);
   expect(clear, "the connection point is clear below the toggle").toBeGreaterThanOrEqual(2);
   const expanded = await toggle.getAttribute("aria-expanded");

@@ -2,6 +2,11 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Fixed
+- **F0.24-58** The browser test for the button at the bottom of a board card rounds the distance that it measures. On a phone, a board now opens at the zoom that fits its first frame, and Safari's engine then gives 1.99997 and not 2. You see no difference in Pencils.
+
 ## 0.24.57 — 2026-12-31
 
 ### Changed
