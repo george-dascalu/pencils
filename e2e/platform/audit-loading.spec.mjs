@@ -21,6 +21,8 @@ onDevices(["desktop", "phone", "ipad"], () => {
     const snapshots = await Promise.all(responses);
     expect(snapshots.length).toBeGreaterThan(0);
     expect(snapshots.every(s => s.boards.every(b => b.summary && !b.nodes))).toBe(true);
+    // A saved camera: a phone would otherwise fit 1,000 notes to its width, as an overview.
+    await page.evaluate((id) => localStorage.setItem(`pencils:camera:${id}`, JSON.stringify({ x: 15, y: 0, z: 0.85 })), app.boards[0].id);
     await page.goto(`${app.base}/#project/${app.project.id}/board/${app.boards[0].id}`);
     await expect(page.locator('#canvas [data-node="n0"]')).toBeVisible();
     const opened = (await Promise.all(responses)).find(s => s.boards.some(b => b.nodes?.length));

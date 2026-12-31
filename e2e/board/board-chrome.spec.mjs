@@ -3,6 +3,7 @@
 // fit), and one toggle takes the board full screen. Who is here sits in the board bar (0.20.83).
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { clickControl, selectProjectView } from "../helpers/menu-controls.mjs";
+import { presetCamera } from "../helpers/board-canvas.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Board chrome" });
@@ -22,6 +23,8 @@ const app = useApp(async (store) => {
 });
 const box = (page, selector) => page.locator(selector).first().evaluate((el) => el.getBoundingClientRect().toJSON());
 async function openBoard(page) {
+  // A saved camera: a phone would otherwise fit the board to its width (board-first-fit.spec.mjs).
+  await presetCamera(page, app.board.id, { x: 15, y: 0, z: 0.85 });
   await page.goto(`${app.base}/#project/${app.project.id}/board/${app.board.id}`);
   await expect(page.locator("#zoom-label")).toHaveText("85%");
 }

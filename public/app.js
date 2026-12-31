@@ -47,7 +47,8 @@ import {
 import { assigneeOptions, assigneeHint, projectPeople } from "./teams.js";
 import { taskTagsHTML, installTaskTags } from "./task-tags.js";
 import { taskPickerHTML } from "./task-modal.js";
-import { updateFrameMembership } from "./frame-model.js";
+import { updateFrameMembership, orderedFrames } from "./frame-model.js";
+import { bounds } from "./canvas-geometry.js";
 import { taskDescriptionHTML } from "./task-description.js";
 import { textAlignment } from "./text-alignment.js";
 import { nodeMinimum, visualNodeType, isTaskNote } from "./node-layout.js";
@@ -1247,6 +1248,7 @@ function renderViewNow(onlyContent) {
   features.viewToolbar();
   if (["board", "drawing"].includes(state.view)) {
     content.innerHTML = boardView();
+    if (state.firstFit && state.firstFit === board()?.id) fitFirstFrame();
     updateCamera();
     features.canvasRender();
     features.drawingRender();
@@ -1575,6 +1577,8 @@ async function restoreNavigation(entry, stillCurrent = () => true) {
         state.selectedEdges?.clear();
         storage.set(`board:${state.project.id}`, state.selectedBoard);
         loadCamera();
+        // A link to a frame keeps its own view.
+        if (destination.frame) state.firstFit = null;
       }
       if (!state.helpArticle) storage.set(`view:${state.project.id}`, state.view);
     } else {
@@ -1918,7 +1922,10 @@ function updateCamera(animated = false, { persist = true, navigating = false } =
   features.canvasCamera({ navigating });
 }
 function loadCamera() {
-  const saved = storage.get(`camera:${state.selectedBoard}`, storage.get(`drawing-camera:${state.selectedBoard}`, { x: 15, y: 0, z: 0.85 }));
+  const kept = storage.get(`camera:${state.selectedBoard}`, storage.get(`drawing-camera:${state.selectedBoard}`, null));
+  // A phone's first look at a board is fitted when its canvas has a width (fitFirstFrame).
+  state.firstFit = !kept && matchMedia("(max-width: 600px)").matches ? state.selectedBoard : null;
+  const saved = kept || { x: 15, y: 0, z: 0.85 };
   state.camera =
     [saved.x, saved.y, saved.z].every(Number.isFinite) &&
     saved.z >= 0.001 &&
@@ -1931,6 +1938,19 @@ function loadCamera() {
     state.selectedEdges?.clear();
   }
   state.connectFrom = null;
+}
+// The first frame, else all objects, across the width; never above 100%. An empty board keeps its camera.
+function fitFirstFrame() {
+  const b = board(),
+    canvas = $("#canvas");
+  if (!canvas?.clientWidth || b.summary) return;
+  state.firstFit = null;
+  const frame = orderedFrames(b)[0];
+  const nodes = frame ? [frame] : b.nodes.filter((n) => !n.layerHidden);
+  if (!nodes.length) return;
+  const { x, y, w } = bounds(nodes);
+  const z = Math.max(0.001, Math.min(1, (canvas.clientWidth - 32) / w));
+  state.camera = { z, x: (canvas.clientWidth - w * z) / 2 - x * z, y: 16 - y * z };
 }
 function zoom(multiplier, px, py) {
   const canvas = $("#canvas");
@@ -2672,7 +2692,12 @@ document.addEventListener("submit", async (event) => {
         if (wasPanel) state.boardTaskPanel = true;
         await refresh();
       }
-      if (!id) toast("One good idea, written down.");
+      // The card shows the save. Focus goes back to New, so only a screen reader needs the words.
+      if (!id) {
+        const said = Object.assign(document.createElement("span"), { className: "sr-only", textContent: "Card created." });
+        $("#toasts").append(said);
+        setTimeout(() => said.remove(), 3500);
+      }
     } else if (form.id === "node-form") {
       for (const key of ["x", "y", "w", "h"]) data[key] = Number(data[key]);
       const minimum = nodeMinimum(

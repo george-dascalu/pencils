@@ -4,6 +4,7 @@
 // kept inside the board on desktop and phone, and a dark surface in dark mode.
 import { test, expect, useApp } from "../fixtures.mjs";
 import { clickControl, openBoardSearch, openSettingsPage } from "../helpers/menu-controls.mjs";
+import { presetCamera } from "../helpers/board-canvas.mjs";
 
 const nodes = (a, b, extra = {}) => [
   { id: "note", type: "sticky", text: "First idea", x: 80, y: 150, w: 240, h: 200, color: "#f5e7a2" },
@@ -28,6 +29,8 @@ async function resetBoard(extra) {
   await app.store.updateBoard(app.project.id, board.id, { revision: board.revision, nodes: nodes(app.a.id, app.b.id, extra), edges: [] });
 }
 async function openBoard(page) {
+  // A saved camera: a phone would otherwise fit the board to its width (board-first-fit.spec.mjs).
+  await presetCamera(page, (await current()).id, { x: 15, y: 0, z: 0.85 });
   await page.goto(`${app.base}/#project/${app.project.id}/board`);
   await page.locator('[data-node="note"]').waitFor();
 }

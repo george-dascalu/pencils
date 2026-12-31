@@ -2,6 +2,7 @@
 // owner/status filters shown on the toggle, dismissal (Escape, Close, outside), phone and
 // dark layouts, and no interference from background refreshes. Searching never edits the board.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
+import { presetCamera } from "../helpers/board-canvas.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Search board" });
@@ -18,6 +19,8 @@ const app = useApp(async (store) => {
 });
 
 const openBoard = async (page) => {
+  // A saved camera: a phone would otherwise fit the board to its width (board-first-fit.spec.mjs).
+  await presetCamera(page, app.before.boards[0].id, { x: 15, y: 0, z: 0.85 });
   await page.goto(`${app.base}/#project/${app.project.id}/board`);
   await page.locator('[data-node="task"]').waitFor();
 };

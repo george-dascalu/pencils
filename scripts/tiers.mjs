@@ -503,6 +503,7 @@ export const TIERS = [
     "e2e/board/board-card-polish.spec.mjs", // read cards and relationship arrows
     "e2e/board/board-detail-motion.spec.mjs", // zoom and see detail fade
     "e2e/board/board-rail.spec.mjs", // see the tool rail
+    "e2e/board/board-first-fit.spec.mjs", // a board opens readable on a phone
     "e2e/board/board-settings.spec.mjs", // change board appearance
     "e2e/board/board-sweep-fixes.spec.mjs", // use board tools after UI sweep
     "e2e/board/board-task-state-fit.spec.mjs", // placeholder cards fit their text (split by tier)
