@@ -46,7 +46,8 @@ export function keepOfflineCopy() {
   let until = Infinity;
   navigator.serviceWorker.addEventListener("controllerchange", () => { until = performance.now() + 100; }, { once: true });
   // After a reload with Shift, a worker from before takes the page only at its next load.
-  registered.then(({ active }) => { if (active?.state === "activated" && !navigator.serviceWorker.controller) until = 0; }, () => {});
+  // (A browser that blocks workers can answer without a registration.)
+  registered.then((worker) => { if (worker?.active?.state === "activated" && !navigator.serviceWorker.controller) until = 0; }, () => {});
   navigator.serviceWorker.ready.then(({ active }) => {
     const send = (addresses) => active.postMessage({ keep: addresses });
     send([location.origin + location.pathname, ...performance.getEntriesByType("resource").map((entry) => entry.name)]);
