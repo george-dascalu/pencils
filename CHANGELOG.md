@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.24.49 — 2026-12-31
 
 ### Changed
 - **F0.24-49** In Obsidian, the pages of Pencils use the parts of Obsidian better, on iPhone, iPad and desktop.
