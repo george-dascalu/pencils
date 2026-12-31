@@ -34,7 +34,7 @@ const OWN = {
   "document-inline-table.js": [1, "the row and column handles of a table in a document: touch only, after a hold"],
   "home.js": [1, "Home's tiles: an interrupted move keeps its last layout and saves it"],
   "ink-capture.js": [1, "pen input for a sketch: the listeners sit on its canvas and end with it"],
-  "task-timeline.js": [3, "Timeline's bar and link drags, on the chart: touch starts after a hold, and they have a cancel of their own"],
+  "task-timeline.js": [4, "Timeline's bar and link drags, on the chart: touch starts after a hold, and they have a cancel of their own. The width of the card list: a resizer"],
 };
 
 function listeners() {

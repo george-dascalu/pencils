@@ -6,7 +6,8 @@ import { pageDocument, SANDBOX } from "./page.js";
 import { placeAt } from "./places.js";
 import { DETAILS, TAB, iconOf, samePlace } from "./views.js";
 
-const FILTERED = ["list", "tree", "table", "kanban"]; // page.js hides their search and filters until the button shows them
+const FILTERED = ["list", "tree", "table", "kanban"]; // page.js hides their search, filters and sort until the button shows them
+const NO_MENU = ["settings", "new"]; // Obsidian opens no menu that has no lines
 const NO_CARD = ["board", "settings", "new"]; // a board has its own tools for a card
 
 // The settings of the page stay on this device, and so does work that has no save yet: the next tab saves it, or shows it
@@ -60,6 +61,7 @@ export class TabView extends ItemView {
       result.history = true;
     }
     await super.setState({}, result);
+    if (this.app.workspace.layoutReady) this.app.workspace.trigger("layout-change"); // the panel marks the new place
   }
   getEphemeralState() { return { ...super.getEphemeralState(), scroll: this.scroller.scrollTop }; }
   setEphemeralState(state) {
@@ -82,8 +84,20 @@ export class TabView extends ItemView {
     this.tools.toggle(FILTERED.includes(this.place.view));
     this.add.toggle(!NO_CARD.includes(this.place.view));
     this.all.toggle(this.place.view === "settings" && this.frame?.clientWidth <= 780); // a narrow page shows one section, without the list
+    this.moreOptionsButtonEl?.toggle(!NO_MENU.includes(this.place.view)); // not in the published API
     this.name();
   }
+  onPaneMenu(menu, source) {
+    super.onPaneMenu(menu, source);
+    if (source !== "more-options") return;
+    const add = (section, title, icon, run) => menu.addItem((item) => item.setSection(section).setTitle(title).setIcon(icon).onClick(run));
+    if (FILTERED.includes(this.place.view)) {
+      add("view", "Search and filter", "list-filter", () => this.send({ tools: true }));
+      add("view", "Sort", "arrow-up-down", () => this.send({ sort: true }));
+    }
+    if (!NO_MENU.includes(this.place.view)) add("project", "Settings of the project", "settings", () => this.pencils.openSettings(this.place.project));
+  }
+  get takesCards() { return !["overview", ...NO_CARD].includes(this.place.view); }
   newCard() { this.send({ press: "task-new" }); }
   clear() {
     for (const lease of this.leases) this.keep([lease, null]); // this page is gone, so the next one can save its work
@@ -159,7 +173,6 @@ export class TabView extends ItemView {
     if (!place) return this.draw(); // a page that Obsidian does not have
     this.arrived = true; // Obsidian keeps the place before, so that Back returns to it
     try { await this.leaf.setViewState({ type: TAB, state: place }); } finally { this.arrived = false; }
-    this.app.workspace.trigger("layout-change"); // the panel marks it
   }
   async receive({ id, card, document, project = this.place.project, went, scroll, key, focus, copy, keep, save, file, closed, ...request }, port) {
     const { workspace, keymap, mobileNavbar } = this.app; // the last two are not in the published API

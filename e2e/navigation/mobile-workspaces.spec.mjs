@@ -81,7 +81,7 @@ onDevices(["phone"], () => {
     await page.locator(".calendar").waitFor();
   });
 
-  test("Timeline options set weekends and range, and a tap opens the dates", async ({ page }) => {
+  test("Timeline options set weekends and range, and the card menu opens the dates", async ({ page }) => {
     await goto(page, "timeline");
     await options(page);
     await setWeekends(page, false);
@@ -92,7 +92,8 @@ onDevices(["phone"], () => {
     await page.getByRole("button", { name: "Show dates", exact: true }).click();
     await expect(page.locator(".task-timeline")).toHaveAttribute("data-range-start", "2026-10-01");
     await closeOptions(page);
-    await page.locator("[data-task-dates]").first().tap();
+    await page.locator(".timeline-row .timeline-task-open").first().press("Shift+F10"); // a long press does the same
+    await page.getByRole("dialog", { name: "Card actions" }).getByRole("button", { name: /^Dates/ }).tap();
     await page.getByRole("dialog", { name: /dates/i }).waitFor();
     await page.keyboard.press("Escape");
   });

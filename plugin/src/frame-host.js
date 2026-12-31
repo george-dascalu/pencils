@@ -130,7 +130,7 @@ export function frameHost({ hash, off, phone, tab }) {
   dress(tab.look);
   // A closed frame may not write the clipboard, so the host does it.
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text) => send({ copy: String(text) }) } });
-  function fromHost({ look, saved, insets, changed, tools, scroll, press }) {
+  function fromHost({ look, saved, insets, changed, tools, sort, scroll, press }) {
     if (press) { // a button of Obsidian that does the work of one in the page, also of one that is not on the screen
       const until = performance.now() + 5000, go = () => {
         const button = document.querySelector(`[data-action="${press}"]`);
@@ -146,6 +146,11 @@ export function frameHost({ hash, off, phone, tab }) {
       for (const stream of streams) stream.onmessage?.(latest);
     }
     if (tools && root.toggleAttribute("data-tools") && matchMedia("(pointer: fine)").matches) document.querySelector("#search")?.focus();
+    if (sort) { // on a phone, the sort of a Table is inside View options
+      root.toggleAttribute("data-tools", true);
+      const button = document.querySelector('#view-toolbar :is(#sort-button, [data-board-menu="table-sorts"] > summary)');
+      (button?.closest(".mobile-view-options:not([open])")?.querySelector("summary") || button)?.click();
+    }
     if (scroll) { // the rows come later than this message
       const until = performance.now() + 5000, go = () => {
         const one = document.querySelector("#view-content");

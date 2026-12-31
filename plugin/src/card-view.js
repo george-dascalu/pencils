@@ -6,6 +6,10 @@ import { cardFoot, cardHead, titleHead, warningHead } from "./card-note.js";
 // The title has the place of the file name, and the fields have the place of Obsidian's list of properties.
 export const CARD_STYLE = `
 .pencils-card :is(.view-header-title-parent, .inline-title) { display: none; }
+/* The header has the project and the card, not the name of the file. A press there cannot give the file another name. */
+body:not(.is-phone) .pencils-card .view-header-title { display: none; }
+body:not(.is-phone) .pencils-card .view-header-title-container::before { content: attr(data-place); color: var(--text-muted); white-space: nowrap; }
+body:not(.is-phone) .pencils-card .view-header-title-container::after { display: block; content: attr(data-name); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pencils-card .metadata-container { display: none !important; }
 .pencils-head h1 { margin: 0; font-size: var(--inline-title-size); font-weight: var(--inline-title-weight); line-height: var(--inline-title-line-height); }
 .pencils-head .pencils-fields { display: flex; flex-wrap: wrap; align-items: center; gap: var(--size-2-1) var(--size-4-1); margin: var(--size-4-2) 0 var(--size-4-4); color: var(--text-muted); font-size: var(--font-ui-small); }
@@ -70,6 +74,7 @@ export function cardView(plugin, pencils) {
         dressed.set(view, { path: file.path, title: item.title });
         leaf.updateHeader(); // not in the published API
         view.containerEl.addClass("pencils-card");
+        Object.assign(view.containerEl.querySelector(".view-header-title-container")?.dataset || {}, { place: `${project.project.title} /`, name: item.key || item.title });
       }
       for (const [name, before, make] of [["head", ".metadata-container", head], ["foot", null, foot]]) for (const place of view.containerEl.querySelectorAll(name === "head" ? ".cm-sizer, .markdown-preview-sizer > .mod-header" : ".cm-sizer, .markdown-preview-sizer > .mod-footer")) {
         const old = place.querySelector(`:scope > .pencils-${name}`), now = make();

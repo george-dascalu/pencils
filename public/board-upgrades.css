@@ -114,13 +114,20 @@
   overscroll-behavior: none;
 }
 /* The card list (F0.21-86): in full, as card numbers only, or hidden, so the timeline has the room. */
-.task-timeline { --timeline-label: 240px; }
+.task-timeline { --timeline-label: var(--timeline-list-width, 240px); }
+@media (max-width: 600px) {
+  /* A phone leaves the space to the bars. The title then has two lines, without the ID. */
+  .task-timeline { --timeline-label: 130px; }
+  .task-timeline[data-list="full"] :is(.timeline-key-full, .timeline-list-edge, .timeline-date-action:not(.timeline-schedule)) { display: none; } /* the menu of a card has its dates too */
+  .task-timeline[data-list="full"] .timeline-task-open { display: flex; align-items: center; gap: 4px; padding: 0 2px 0 8px; }
+  .task-timeline[data-list="full"] .timeline-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 18px; overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
+}
 .task-timeline[data-list="number"] { --timeline-label: 56px; }
 .task-timeline[data-list="hidden"] { --timeline-label: 0px; }
 .task-timeline[data-list="hidden"] .timeline-task-label,
 .timeline-key-number,
 .timeline-head-number,
-.task-timeline[data-list="number"] :is(.timeline-key-full, .timeline-title, .timeline-head-full, .timeline-date-action) { display: none; }
+.task-timeline[data-list="number"] :is(.timeline-key-full, .timeline-title, .timeline-head-full, .timeline-date-action, .timeline-list-edge) { display: none; }
 .task-timeline[data-list="number"] :is(.timeline-key-number, .timeline-head-number) { display: inline; }
 /* With no list, an unscheduled row names its card in its track. */
 .timeline-hint-card { display: none; }
@@ -225,6 +232,11 @@
   align-items: center;
   background: var(--surface);
 }
+/* The edge of the card list. A drag changes its width. */
+.timeline-list-edge { position: absolute; inset: 0 0 0 auto; width: 12px; cursor: col-resize; touch-action: none; }
+.timeline-list-edge::after { content: ""; position: absolute; inset: 14px 3px 14px auto; width: 3px; border-radius: 2px; background: var(--control-border); }
+.timeline-list-edge:is(:hover, :active, :focus-visible)::after { background: var(--green); }
+@media (pointer: coarse) { .timeline-list-edge { width: 44px; } }
 .task-timeline .timeline-row {
   display: flex;
   height: 44px;

@@ -65,6 +65,17 @@ onDevices(["phone"], () => test("on phones a field's choices replace the menu, w
   await expect.poll(async () => (await saved(app.second)).status).toBe("in-progress");
 }));
 
+// The card list of Timeline has no room for a date button on phones, so this menu is the way to the dates.
+onDevices(["phone"], () => test("a long press on a card in Timeline opens its menu, which has its dates", async ({ page }) => {
+  const dated = await app.store.createTask(app.project.id, { title: "Dated card", due: new Date().toISOString().slice(0, 10) });
+  await page.goto(`${app.base}/#project/${app.project.id}/timeline`);
+  const name = page.locator(`[data-timeline-row="${dated.id}"] .timeline-task-open`);
+  await name.waitFor();
+  await longPress(page, await page.context().newCDPSession(page), name);
+  await menu(page).getByRole("button", { name: /^Dates/ }).tap();
+  await expect(page.locator("#task-dates-popover")).toBeVisible();
+}));
+
 // UX review, 29 December 2026: the menu opened below the finger with only the room left there, so
 // Duplicate, Archive and Delete were below its edge with no sign of more rows. A menu at the
 // pointer now slides up to show whole, and still ends above the bottom bar.

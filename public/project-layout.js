@@ -120,7 +120,7 @@ export function projectLayout(ctx) {
       const footer = filters?.querySelector(":scope > .menu-footer");
       if (filters) for (const option of document.querySelectorAll("#view-toolbar .view-controls [data-filters-option]")) moveTo(option, (el) => (footer ? footer.before(el) : filters.append(el)));
       trayLayouts();
-      if (tabBar.matches && taskViews.includes(state.view)) topBarTools(toolbar, sortButton);
+      if (tabBar.matches && taskViews.includes(state.view) && !window.pencilsHost) topBarTools(toolbar, sortButton); // a tab of Obsidian has no top bar
       afterFilters(toolbar);
       return;
     }

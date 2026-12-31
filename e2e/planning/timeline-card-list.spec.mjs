@@ -30,9 +30,11 @@ onDevices(["desktop", "ipad-portrait", "phone"], () => test("the card list shows
     await expect(page.locator('#view-toolbar [data-board-menu="filters"] [data-timeline-list]')).toHaveCount(1);
   }
   const shown = () => label(page).locator(".timeline-task-open").evaluate((el) => el.innerText.trim());
-  expect(await shown()).toBe("TL-1 Sketch the dashboard");
+  // A phone leaves the space to the bars, and has the title on two lines there (31 December 2026).
+  expect(await shown()).toBe(device === "phone" ? "Sketch the dashboard" : "TL-1 Sketch the dashboard");
   const full = await label(page).boundingBox();
-  expect(full.width).toBeGreaterThanOrEqual(200);
+  expect(full.width).toBe(device === "phone" ? 130 : 240);
+  if (device === "phone") expect(await label(page).locator(".timeline-title").evaluate((el) => [el.scrollHeight > el.clientHeight + 2, el.clientHeight])).toEqual([false, 36]);
 
   // Numbers: the card's number only, still named in full for screen readers, in a narrow column.
   await choose(page, "number");
@@ -73,4 +75,34 @@ onDevices(["desktop", "ipad-portrait", "phone"], () => test("the card list shows
   await expect(label(page)).toBeHidden();
   await choose(page, "full");
   await expect(label(page)).toBeVisible();
+}));
+
+// Owner request, 31 December 2026: the names were cut, so a person makes the list as wide as they need.
+onDevices(["desktop", "ipad-portrait"], () => test("a drag of the list's edge changes its width, which the browser keeps", async ({ page, device }) => {
+  await page.goto(`${app.base}/#project/${app.project.id}/timeline`);
+  await page.locator(".timeline-row").first().waitFor();
+  const edge = page.getByRole("separator", { name: "Width of the card list" }), width = async () => Math.round((await label(page).boundingBox()).width);
+  const box = await edge.boundingBox(), start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  if (device !== "desktop") expect(box.width, "a finger can hold it").toBeGreaterThanOrEqual(44);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 90, start.y + 5, { steps: 5 });
+  expect(await width(), "it follows the pointer").toBe(330);
+  await page.mouse.up();
+  await expect(edge).toHaveAttribute("aria-valuenow", "330");
+  const rows = await page.evaluate(() => [".timeline-header > .timeline-task-label", ".timeline-dependencies", ".timeline-track"].map((s, i) => { const r = document.querySelector(s).getBoundingClientRect(); return Math.round(i ? r.left : r.right); }));
+  expect(Math.max(...rows) - Math.min(...rows), `the header, the arrows and the bars follow: ${rows}`).toBeLessThanOrEqual(1);
+  await edge.press("ArrowLeft");
+  expect(await width()).toBe(314);
+  await page.mouse.move(start.x + 74, start.y);
+  await page.mouse.down();
+  await page.mouse.move(2, start.y, { steps: 5 });
+  await page.mouse.up();
+  expect(await width(), "it keeps space for a name").toBe(130);
+  await edge.press("ArrowRight");
+  await page.reload();
+  await page.locator(".timeline-row").first().waitFor();
+  expect(await width(), "remembered").toBe(146);
+  await choose(page, "number");
+  await expect(edge, "numbers have one width").toBeHidden();
 }));

@@ -45,6 +45,8 @@
   margin-bottom: -8px;
   border-color: var(--line);
 }
+.calendar-more { position: relative; z-index: 1; justify-self: stretch; min-width: 0; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font-size: var(--type-small); text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.calendar-more:hover { color: var(--green); background: var(--surface-soft); }
 .calendar-day > button:first-child {
   min-height: var(--control-height);
   min-width: var(--control-height);

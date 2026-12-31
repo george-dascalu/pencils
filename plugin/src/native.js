@@ -1,4 +1,4 @@
-// "Obsidian navigates": the projects are a panel in Obsidian's sidebar, each view and board is its own tab, and a
+// "Obsidian navigates": the projects are a panel in Obsidian's sidebar, each view and board is a tab, and a
 // card opens as its note. Pencils draws only what is in a tab, with the colours and the font of Obsidian.
 import { Keymap, MarkdownView, Notice, Platform, debounce } from "obsidian";
 import { homeDevice } from "./home.js";
@@ -76,21 +76,27 @@ export function native(plugin) {
       return this.known = all; // the settings need them at once
     },
     // A document is a note, so Obsidian opens it, as from its own list of files.
-    async openDocument({ project, document }, event) {
+    async openDocument({ project, document }, event, mod = Keymap.isModEvent(event)) {
       const file = vault.getAbstractFileByPath((await this.store()).file(project, "documents", document).slice(1));
       if (!file) return void new Notice("The note of this document is not here.");
       if (Platform.isPhone) workspace.leftSplit.collapse();
-      await workspace.getLeaf(Keymap.isModEvent(event)).openFile(file, { active: true });
+      await workspace.getLeaf(mod).openFile(file, { active: true });
     },
-    async openPlace(place, event) {
-      if (place.document) return this.openDocument(place, event);
-      const mod = Keymap.isModEvent(event), open = !mod && workspace.getLeavesOfType(TAB).find((leaf) => samePlace(leaf.getViewState().state, place));
+    // A card beside its List keeps its place, so then the List's tab is the one in use.
+    besideCard() {
+      const note = workspace.getMostRecentLeaf();
+      if (Platform.isPhone || !this.card(note?.view.file)) return;
+      return workspace.getLeavesOfType(TAB).filter((one) => one.parent !== note.parent && !one.getViewState().pinned).sort((a, b) => b.activeTime - a.activeTime)[0]; // the time is not in the published API
+    },
+    async openPlace(place, event, mod = Keymap.isModEvent(event)) {
+      if (place.document) return this.openDocument(place, event, mod);
+      const open = !mod && workspace.getLeavesOfType(TAB).find((leaf) => samePlace(leaf.getViewState().state, place));
       if (Platform.isPhone) workspace.leftSplit.collapse();
       if (open) {
         workspace.setActiveLeaf(open, { focus: true });
         return open.loadIfDeferred(); // a tab from the last start has no view before a person looks at it
       }
-      const recent = workspace.getMostRecentLeaf(), leaf = !mod && recent?.view.getViewType() === "empty" ? recent : workspace.getLeaf(mod || "tab");
+      const leaf = mod ? workspace.getLeaf(mod) : this.besideCard() || workspace.getLeaf(false);
       await leaf.setViewState({ type: TAB, state: place, active: true });
     },
     // A request as a tab makes it. The person sees why the store refuses one.
@@ -117,8 +123,14 @@ export function native(plugin) {
     inDrawer: () => Platform.isPhone && typeof workspace.rightSplit.selectTab === "function", // not in the published API
     async place(project, view, board) { return placeAt(await this.projects(), { project, view, board }); },
     async openSettings(project) { await this.openPlace(await this.place(project, "settings")); },
-    newProject() { return this.openPlace({ project: "new", projectTitle: "Pencils", view: "new", title: "New project" }); },
-    async newCard(project) { // in the first view of the project that shows cards
+    newProject() { return this.openPlace({ project: "new", projectTitle: "Pencils", view: "new", title: "New project" }, null, "tab"); }, // this tab closes with its form
+    async newCard(project) { // in the open view, or in the first view of the project that shows cards
+      const { view } = this.besideCard() || workspace.getMostRecentLeaf() || {};
+      if (view instanceof TabView && view.place.project === project && view.takesCards) {
+        if (Platform.isPhone) workspace.leftSplit.collapse();
+        workspace.setActiveLeaf(view.leaf, { focus: true });
+        return view.newCard();
+      }
       const { places } = (await this.projects()).find(({ id }) => id === project), place = places.find(({ view }) => !["overview", "board", "documents"].includes(view)) || places[0];
       await this.openPlace(place);
       workspace.getActiveViewOfType(TabView)?.newCard();

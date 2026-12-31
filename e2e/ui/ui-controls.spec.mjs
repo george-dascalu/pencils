@@ -132,8 +132,9 @@ onDevices(["desktop", "phone"], (device) => test("a tap or click on a date field
   }
   // A tap on the date popover's field opens the calendar too, and focuses nothing. Its fields have no
   // visible labels since F0.23-11 (compact-dates.spec.mjs).
-  await open(page, "timeline", "[data-task-dates]");
-  await page.locator("[data-task-dates]:visible").first().tap();
+  await open(page, "timeline", ".timeline-row .timeline-task-open");
+  await page.locator(".timeline-row .timeline-task-open").first().press("Shift+F10");
+  await page.getByRole("dialog", { name: "Card actions" }).getByRole("button", { name: /^Dates/ }).tap();
   const field = page.locator("#task-dates-popover").getByLabel("Start date", { exact: true });
   await field.waitFor();
   await page.evaluate(() => (window.__dateFocus = 0));

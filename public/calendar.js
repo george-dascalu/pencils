@@ -208,12 +208,38 @@ export function calendarView(ctx) {
       return `<div class="week-board-row${allDay ? " week-board-all-day" : ""}" role="row"${allDay ? "" : ` data-week-board-value="${esc(row)}"`}><div class="week-board-row-head" role="rowheader"${field === "none" ? "" : ` aria-label="${esc(name(row))}"`}>${field === "none" ? '<span class="sr-only">All cards</span>' : `${allDay ? "" : groupReorderHandle(row, name(row), esc)}<span>${esc(name(row))}</span>`}</div>${days.map(day => `<div class="week-board-cell${day === localDate() ? " today" : ""}${isWeekend(day) ? " weekend" : ""}" role="cell" data-calendar-date="${day}" data-week-board-value="${esc(row)}">${inTimeOrder((byDay.get(day) || []).filter(t => inRow(t, row)), day).map(t => card(t, { cell: true })).join("")}${create.html(day, field, row, field === "none" ? "" : name(row))}</div>`).join("")}</div>`;
     }).join("")}</div></div>${backlog}`;
   }
-  const weekHTML = (week, draft) => `<div class="calendar-week ${mode === "week" ? "calendar-all-day" : ""}" data-week="${week.days[0]}" style="--calendar-lanes:${mode === "week" && !week.segments.length ? 0 : week.lanes}">${mode === "month" ? `<span class="calendar-week-number" title="Week ${isoWeek(week.days[0])}" aria-label="Week ${isoWeek(week.days[0])}">${isoWeek(week.days[0])}</span>` : ""}${week.days.map((day, i) => `<div class="calendar-day ${isWeekend(day) ? "weekend" : ""} ${day === localDate() ? "today" : ""} ${mode === "month" && (Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7))) % 2 ? "month-alt" : ""}" data-calendar-date="${day}" style="grid-column:${i + 1};grid-row:1 / span ${week.lanes + 1}"><button type="button" data-feature="date-task" data-date="${day}"${draft?.day === day ? ' data-drafting' : ''} aria-label="Add card on ${day}">${mode === "week" ? `${esc(format(day, { weekday: "short", day: undefined, month: undefined }))} ` : ""}<span class="calendar-date">${Number(day.slice(-2))}</span>${mode === "month" && day.endsWith("-01") ? ` ${esc(format(day, { day: undefined }))}` : ""}</button></div>`).join("")}${week.segments.map(s => {
+  // A week in Month shows four rows of cards, and then each day says how many more it has. A fifth row
+  // takes no more space than that, so it shows. `openWeeks` has the weeks that show all their cards, each
+  // with the day that opened it. `dropped` is the last card a person moved: its week opens to show it.
+  const MONTH_ROWS = 4, openWeeks = new Map();
+  let dropped = null;
+  const tall = week => mode === "month" && week.lanes > MONTH_ROWS + 1;
+  const cut = week => tall(week) && !openWeeks.has(week.days[0]);
+  const weekRows = week => cut(week) ? MONTH_ROWS + 1 : week.lanes + (tall(week) ? 1 : 0);
+  function moreHTML(week) {
+    if (!tall(week)) return "";
+    if (!cut(week)) return `<button type="button" class="calendar-more" data-calendar-more aria-expanded="true" style="grid-column:1 / -1;grid-row:${week.lanes + 2}">Show less</button>`;
+    return week.days.map((day, i) => {
+      const hidden = week.segments.filter(s => s.lane >= MONTH_ROWS && s.from <= i && i <= s.to).map(s => s.task.id), count = hidden.length;
+      return count ? `<button type="button" class="calendar-more" data-calendar-more="${day}" data-cards="${esc(hidden.join(" "))}" aria-expanded="false" aria-label="Show ${count} more ${count === 1 ? "card" : "cards"} on ${esc(format(day, { weekday: "long", month: "long" }))}" style="grid-column:${i + 1};grid-row:${MONTH_ROWS + 2}">+${count} more</button>` : "";
+    }).join("");
+  }
+  document.addEventListener("click", e => {
+    const more = e.target.closest("[data-calendar-more]"), el = more?.closest(".calendar-week"), start = el?.dataset.week, day = openWeeks.get(start);
+    const week = el && calendarWeeks(shownTasks, anchor, weekends, span).find(w => w.days[0] === start);
+    if (!week) return;
+    dropped = null;
+    if (!openWeeks.delete(start)) openWeeks.set(start, more.dataset.calendarMore);
+    el.outerHTML = weekHTML(week);
+    const now = document.querySelector(`.calendar-week[data-week="${start}"]`);
+    (now.querySelector(`[data-calendar-more="${day}"]`) || now.querySelector("[data-calendar-more]")).focus({ preventScroll: true });
+  });
+  const weekHTML = (week, draft) => `<div class="calendar-week ${mode === "week" ? "calendar-all-day" : ""}" data-week="${week.days[0]}" style="--calendar-lanes:${mode === "week" && !week.segments.length ? 0 : weekRows(week)}">${mode === "month" ? `<span class="calendar-week-number" title="Week ${isoWeek(week.days[0])}" aria-label="Week ${isoWeek(week.days[0])}">${isoWeek(week.days[0])}</span>` : ""}${week.days.map((day, i) => `<div class="calendar-day ${isWeekend(day) ? "weekend" : ""} ${day === localDate() ? "today" : ""} ${mode === "month" && (Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7))) % 2 ? "month-alt" : ""}" data-calendar-date="${day}" style="grid-column:${i + 1};grid-row:1 / span ${week.lanes + 1}"><button type="button" data-feature="date-task" data-date="${day}"${draft?.day === day ? ' data-drafting' : ''} aria-label="Add card on ${day}">${mode === "week" ? `${esc(format(day, { weekday: "short", day: undefined, month: undefined }))} ` : ""}<span class="calendar-date">${Number(day.slice(-2))}</span>${mode === "month" && day.endsWith("-01") ? ` ${esc(format(day, { day: undefined }))}` : ""}</button></div>`).join("")}${(cut(week) ? week.segments.filter(s => s.lane < MONTH_ROWS) : week.segments).map(s => {
       const t = s.task;
       if (t === draft?.task) return draft.html(`grid-column:${s.from + 1};grid-row:${s.lane + 2}`);
       const handle = (end, show) => show && !sourceReadOnly(t,"due") ? `<button type="button" class="calendar-resize" data-calendar-end="${end}" aria-label="Adjust ${end === "start" ? "start" : "end"} date for ${esc(t.title)}" title="Drag to adjust ${end === "start" ? "start" : "end"} date; arrow keys change by one day"><span aria-hidden="true"></span></button>` : "";
       return cardTile(state.config, t, "div", `calendar-task`, `data-calendar-card="${esc(t.id)}" data-id="${esc(t.id)}"${t.id === lifted ? " data-calendar-lifted" : ""} data-task-color="status" style="--task-field-color:${taskFieldColor(state, "status", t.status)};grid-column:${s.from + 1} / ${s.to + 2};grid-row:${s.lane + 2}" title="${esc(title(t))} · ${s.range.start} – ${s.range.end}${sourceReadOnly(t,"due") ? ' · Dates managed by source' : ' · Drag to move'}"`, `${handle("start", s.resizeStart)}<button type="button" class="calendar-card-title" data-action="task-open" data-id="${esc(t.id)}" aria-label="Open ${esc([title(t), repeatLabel(t)].filter(Boolean).join(", "))}">${repeatMarkHTML(t, esc, icon)}${titleHTML(t)}</button>${handle("due", s.resizeEnd)}`);
-    }).join("")}</div>`;
+    }).join("")}${moreHTML(week)}</div>`;
   // The heading opens the shared date picker; choosing a day shows the period holding it.
   const periodHeading = heading => mode === "agenda" ? `<h2>${esc(heading)}</h2>` : `<h2 class="date-field period-field">${esc(heading)}<input type="date" class="period-date" value="${anchor}" aria-label="${esc(heading)}" required hidden><button type="button" class="date-picker-trigger" data-date-picker aria-label="Choose date" title="Choose date" aria-haspopup="dialog" aria-expanded="false"></button></h2>`;
   function render(tasks) {
@@ -257,6 +283,8 @@ export function calendarView(ctx) {
     const draft = create.weekDraft(mode === "week" ? shownDays() : []);
     const scheduled = draft ? [...tasks, draft.task] : tasks;
     const weeks = calendarWeeks(mode === "week" ? scheduled.filter(t => !timedCard(t)) : tasks, anchor, weekends, mode === "week" ? { days: shownDays() } : mode === "month" ? span : undefined);
+    const landed = dropped && weeks.find(week => week.days.includes(dropped.day));
+    if (landed && cut(landed) && landed.segments.some(s => s.task.id === dropped.id && s.lane >= MONTH_ROWS)) openWeeks.set(landed.days[0], dropped.day);
     // The opening scroll is no fling, so weeks it needs load at once.
     if (mode === "month") unplaced = keep || null;
     if (mode === "month") queueMicrotask(() => { unplaced = undefined; if (!(keep && scrollToWeek(keep))) { scrollToWeek({ week: pinned || monthStartWeek() }); showTodayWeek(); } const sc = monthScroll(); if (sc) monthExtend(sc); });
@@ -370,11 +398,14 @@ export function calendarView(ctx) {
     const c = cell.getBoundingClientRect(), mid = c.left + c.width / 2;
     const cards = [...week.querySelectorAll(".calendar-task[data-calendar-card]")].map(el => [el, el.getBoundingClientRect()])
       .filter(([el, r]) => el.dataset.calendarCard !== d.task.id && r.left <= mid && r.right >= mid).sort((a, b) => a[1].top - b[1].top);
-    const before = cards.find(([, r]) => y < r.top + r.height / 2)?.[0].dataset.calendarCard ?? null;
+    // The cards that a short week leaves out come after the ones in view.
+    const hidden = week.querySelector(`[data-calendar-more="${day}"]`)?.dataset.cards.split(" ").filter(id => id !== d.task.id) || [];
+    const before = cards.find(([, r]) => y < r.top + r.height / 2)?.[0].dataset.calendarCard ?? hidden[0] ?? null;
     // A day with no other card, or the card's own place, leaves the order (and the view's sort) as it is.
     const top = week.contains(d.card) && JSON.stringify(calendarRange({ ...d.task, ...d.next })) === JSON.stringify(calendarRange(d.task)) ? d.card.getBoundingClientRect().top : null;
-    const own = top === null ? undefined : cards.find(([, r]) => r.top > top)?.[0].dataset.calendarCard ?? null;
-    d.cell = cell; d.slot = cards.length && before !== own ? { ids: cards.map(([el]) => el.dataset.calendarCard), before } : null;
+    const own = top === null ? undefined : cards.find(([, r]) => r.top > top)?.[0].dataset.calendarCard ?? hidden[0] ?? null;
+    const shown = cards.map(([el]) => el.dataset.calendarCard);
+    d.cell = cell; d.slot = cards.length && before !== own ? { ids: [...shown, ...hidden], before, last: shown.at(-1) } : null;
   }
   function cellOrder(d) {
     const { ids, before } = d.slot, at = before ? ids.indexOf(before) : ids.length;
@@ -412,8 +443,8 @@ export function calendarView(ctx) {
       // A line marks a Month card's place among the day's cards (F0.23-55); the bar shows only a new date.
       if (mode === 'month' && d.slot?.ids.length) {
         const week = d.cell.closest('.calendar-week'), w = week.getBoundingClientRect(), c = d.cell.getBoundingClientRect();
-        const at = id => week.querySelector(`.calendar-task[data-calendar-card="${CSS.escape(id)}"]`).getBoundingClientRect();
-        const top = d.slot.before ? at(d.slot.before).top - 2 : at(d.slot.ids.at(-1)).bottom + 2;
+        const at = id => week.querySelector(`.calendar-task[data-calendar-card="${CSS.escape(id)}"]`)?.getBoundingClientRect();
+        const top = (at(d.slot.before)?.top ?? at(d.slot.last).bottom + 4) - 2;
         const line = Object.assign(document.createElement('div'), { className: 'calendar-drop-line calendar-placement' });
         line.setAttribute('aria-hidden', 'true');
         Object.assign(line.style, { left: `${c.left - w.left + 4}px`, width: `${c.width - 8}px`, top: `${top - w.top - 1}px` });
@@ -422,9 +453,9 @@ export function calendarView(ctx) {
       if (mode === 'month' && JSON.stringify(calendarRange(next)) === JSON.stringify(calendarRange(d.task))) return;
       calendarWeeks(mode === 'week' ? items.filter(t => !timedCard(t)) : items, anchor, weekends, mode === 'week' ? { days: shownDays() } : span).forEach((week, i) => {
         const s = week.segments.find(s => s.task.id === next.id); if (!s) return;
-        const el = weeks[i], lanes = el.style.getPropertyValue('--calendar-lanes');
-        d.weekLanes.push([el, lanes]); el.style.setProperty('--calendar-lanes', Math.max(Number(lanes), s.lane + 1));
-        const bar = add(el, 'calendar-task'); bar.style.gridColumn = `${s.from + 1} / ${s.to + 2}`; bar.style.gridRow = s.lane + 2;
+        const el = weeks[i], lanes = el.style.getPropertyValue('--calendar-lanes'), lane = el.querySelector('[data-calendar-more][data-cards]') ? Math.min(s.lane, MONTH_ROWS) : s.lane;
+        d.weekLanes.push([el, lanes]); el.style.setProperty('--calendar-lanes', Math.max(Number(lanes), lane + 1));
+        const bar = add(el, 'calendar-task'); bar.style.gridColumn = `${s.from + 1} / ${s.to + 2}`; bar.style.gridRow = lane + 2;
       });
     } else if (mode === 'board' && d.next.backlog) {
       const board = document.querySelector('.week-board-backlog-canvas'), { x, y } = d.next.backlog;
@@ -586,6 +617,7 @@ export function calendarView(ctx) {
     // The layer once, on the drop, rather than on every frame of the drag.
     if (changes?.backlog) changes.backlog = { ...changes.backlog, z: topLayer(d.task.id) };
     const ranks = changes && d.slot ? cellOrder(d) : [];
+    if (changes && d.cell && mode === "month") dropped = { id: d.task.id, day: d.cell.dataset.calendarDate };
     // The board shows the manual order from now on, as Kanban does after a move, even when the
     // ranks already give the order the card was dropped in.
     const resort = !!(changes && d.slot) && (state.sort !== "order" || state.sortDir !== 1);

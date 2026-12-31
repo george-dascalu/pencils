@@ -591,7 +591,7 @@ html.table-viewport-view body {
   position: sticky;
   top: 0;
   z-index: 1;
-  padding: 4px;
+  padding: 4px 4px 4px 12px;
   background: var(--paper);
   border-bottom: 2px solid color-mix(in srgb, var(--task-field-color, var(--muted)) 38%, var(--paper));
 }
@@ -633,7 +633,7 @@ html.table-viewport-view body {
 #view-content > .kanban-swimlanes .column-header {
   position: static;
 }
-.kanban-column > .add-row { padding-inline: 4px; }
+.kanban-column > .add-row { padding-inline: 12px; }
 .kanban-lane + .kanban-lane { border-top: 1px solid var(--line); }
 .kanban-lane-heading {
   margin: 0;

@@ -1,6 +1,6 @@
 // The phone and the iPad, in the emulation of Obsidian. A real device is the owner's check (task D2).
 import { test, expect } from "@playwright/test";
-import { active, fingers, inTab, noFaults, openPlace, page, phone, rows, shot, useObsidian } from "./obsidian.mjs";
+import { active, command, fingers, inTab, noFaults, openPlace, page, panel, phone, rows, shot, useObsidian } from "./obsidian.mjs";
 
 useObsidian();
 const box = async (one) => { const { x, y, width, height } = await one.boundingBox(); return { x, y, width, height, bottom: y + height }; };
@@ -58,4 +58,29 @@ test("a page that loads while the bars of Obsidian are away gets the same insets
   await expect(inTab().locator(":root:not([data-old])")).toBeAttached();
   await rows().first().waitFor({ timeout: 8000 });
   expect(await inset()).toBe(before);
+});
+
+test("on a phone the actions of the panel are above the projects, and the form of a project is between the bars", async () => {
+  await phone();
+  await command(page, "projects");
+  const action = panel().getByRole("button", { name: "New project" }), [first, top] = [await box(panel().locator(".nav-folder-title").first()), await box(action)];
+  expect(top.bottom).toBeLessThanOrEqual(first.y);
+  await action.click();
+  const form = inTab().locator("#project-form"), next = form.locator('.dialog-foot [type="submit"]');
+  await next.waitFor({ timeout: 8000 });
+  const [above, below] = await inTab().locator(":root").evaluate((root) => ["top", "bottom"].map((side) => { const one = document.body.appendChild(document.createElement("div")); one.style.height = `var(--inset-${side})`; const { height } = one.getBoundingClientRect(); one.remove(); return height; }));
+  expect(above).toBeGreaterThan(40);
+  expect((await box(form.locator(".project-steps"))).y, "the steps are below the header of Obsidian").toBeGreaterThanOrEqual(above);
+  expect((await box(next)).bottom, "Next is above the bar of Obsidian").toBeLessThanOrEqual(844 - below);
+  await shot(page, "phone-new-project");
+  noFaults();
+});
+
+test("on a phone the search starts at the left edge, below the header", async () => {
+  await phone();
+  await openPlace("List");
+  await rows().first().waitFor({ timeout: 8000 });
+  await page.locator(`${active} .view-action[aria-label="Search and filter"]`).click();
+  expect((await box(inTab().locator("#view-toolbar .search"))).x).toBeLessThanOrEqual(12);
+  noFaults();
 });

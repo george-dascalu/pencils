@@ -36,6 +36,9 @@ function shownRange(choice) {
   const { from, to } = agendaQuickRange(choice.quick, localDate());
   return { start: from, end: to };
 }
+// The width of the full card list, which a person changes at its edge and this browser keeps.
+const LIST_MIN = 130, LIST_MAX = 480;
+let listWidth = 240;
 export function timelineHTML(
   tasks,
   ctx,
@@ -89,10 +92,10 @@ export function timelineHTML(
       : "";
   // The project Timeline shows its options in the toolbar row; a board's Timeline keeps them inside.
   const head = `<div class="planning-head" data-timeline-options="${esc(scope)}" ${scope === "project" ? "data-phone-options" : ""}><div class="timeline-options"><label data-filters-option><span class="control-label">Group by</span> <select data-timeline-group="${esc(scope)}" aria-label="Group by">${groups.map(([value, name]) => `<option value="${value}" ${group === value ? "selected" : ""}>${name}</option>`).join("")}</select></label><label data-filters-option><span class="control-label">Card list</span> <select data-timeline-list="${esc(scope)}" aria-label="Card list">${[["full", "Full list"], ["number", "Card numbers"], ["hidden", "List hidden"]].map(([value, name]) => `<option value="${value}" ${list === value ? "selected" : ""}>${name}</option>`).join("")}</select></label><button type="button" class="button small" data-timeline-today>Today</button><button type="button" class="button small range-trigger" data-timeline-range aria-haspopup="dialog" aria-expanded="false" aria-label="Timeline range: ${esc(timelineRangeName(requestedRange, range))}" title="Timeline range">${rangeLabelHTML(timelineRangeName(requestedRange, range), ctx)}</button><label class="check-control"><input type="checkbox" data-timeline-weekends data-weekends-toggle ${showWeekends ? "checked" : ""}>Show weekends</label></div><span class="timeline-hint" role="status">${range && axis.end(max) === 0 ? "No weekdays in this range. Show weekends or change the range." : "Choose a row to set its start and end dates. Drag bars to move or resize."}</span></div>`;
-  const section = (options) => `<section class="task-timeline" data-timeline="${esc(scope)}" data-list="${esc(list)}" data-min="${min}" data-unit="${unit}" data-scale="${scale}" data-weekends="${showWeekends}" data-range-start="${range?.start || ""}" data-range-end="${range?.end || ""}" data-range-choice="${range && requestedRange.quick ? esc(requestedRange.quick) : ""}" data-auto-end="${axis.dateAt(width - 1)}" style="--timeline-unit:${unit}px;--timeline-step:${step * unit}px;--timeline-week:${7 * unit}px;--timeline-work:${5 * unit}px">
+  const section = (options) => `<section class="task-timeline" data-timeline="${esc(scope)}" data-list="${esc(list)}" data-min="${min}" data-unit="${unit}" data-scale="${scale}" data-weekends="${showWeekends}" data-range-start="${range?.start || ""}" data-range-end="${range?.end || ""}" data-range-choice="${range && requestedRange.quick ? esc(requestedRange.quick) : ""}" data-auto-end="${axis.dateAt(width - 1)}" style="--timeline-list-width:${listWidth}px;--timeline-unit:${unit}px;--timeline-step:${step * unit}px;--timeline-week:${7 * unit}px;--timeline-work:${5 * unit}px">
     ${options}${pager}
     <div class="timeline-scroll" tabindex="0" role="region" aria-label="Project timeline"><div class="timeline-sheet" style="width:${tasks.length ? `calc(${width}px + var(--timeline-label))` : "100%"}">
-      <div class="timeline-header"><span class="timeline-task-label"><span class="timeline-head-full">Card</span><span class="timeline-head-number">#</span></span><div class="timeline-ruler"></div></div>
+      <div class="timeline-header"><span class="timeline-task-label"><span class="timeline-head-full">Card</span><span class="timeline-head-number">#</span><span class="timeline-list-edge" data-timeline-list-edge role="separator" tabindex="0" aria-orientation="vertical" aria-label="Width of the card list" aria-valuemin="${LIST_MIN}" aria-valuemax="${LIST_MAX}" aria-valuenow="${listWidth}" title="Drag, or press Left and Right, to change the width"></span></span><div class="timeline-ruler"></div></div>
       <svg class="timeline-dependencies" height="${dated.length * 44}" style="left:var(--timeline-label);top:60px" role="img" aria-label="Card dependencies"></svg>
       <span class="timeline-today-line" aria-hidden="true" hidden></span>
       ${groupedRows(dated, (t) => `<div class="timeline-row" data-timeline-row="${esc(t.id)}" data-card="${esc(t.id)}">${taskLabel(t)}<div class="timeline-track" data-schedule-target tabindex="0" role="group" aria-label="Choose start and end dates for ${esc(t.title)}" title="Choose a start, then an end" ${sourceReadOnly(t,"due") ? 'aria-disabled="true"' : ""}><div tabindex="0" role="slider" aria-label="Schedule ${esc(t.title)}" aria-valuetext="${esc(t.start || t.due)} to ${esc(t.due || t.start)}" class="timeline-bar ${t.milestone ? "milestone" : ""} ${config.done?.includes(t.status) ? "card-done" : ""} ${!showWeekends && axis.end(t.due || t.start) === x(t.start || t.due) ? "weekend-only" : ""} ${linkEdges(x(t.start || t.due), Math.max(12, axis.end(t.due || t.start) - x(t.start || t.due)), width)}" data-timeline-task="${esc(t.id)}" title="${esc(t.start || t.due)} to ${esc(t.due || t.start)} · Select to edit dates · Alt+arrows moves by a ${showWeekends ? "day" : "weekday"}" data-task-color="status" style="--task-field-color:${taskFieldColor(ctx.state, "status", t.status)};left:${x(t.start || t.due)}px;width:${Math.max(12, axis.end(t.due || t.start) - x(t.start || t.due))}px"><span data-date-end="start" role="separator" aria-label="Resize start date"></span><span class="timeline-bar-text">${esc(t.title)}</span><span data-date-end="due" role="separator" aria-label="Resize due date"></span>${linkDots}</div><span class="timeline-outside" hidden>Outside range</span><button class="milestone-toggle" data-milestone="${esc(t.id)}" aria-pressed="${!!t.milestone}" title="Toggle milestone">◇</button></div></div>`)}
@@ -327,6 +330,40 @@ export function timelineInteractions(ctx, onOption) {
     e.preventDefault();
     e.stopImmediatePropagation();
   };
+  listWidth = ctx.storage.get("timeline-list-width", listWidth);
+  let edge = null;
+  function setListWidth(value) {
+    listWidth = Math.round(Math.min(LIST_MAX, Math.max(LIST_MIN, value)));
+    for (const root of document.querySelectorAll(".task-timeline")) {
+      root.style.setProperty("--timeline-list-width", `${listWidth}px`);
+      root.querySelector("[data-timeline-list-edge]").setAttribute("aria-valuenow", listWidth);
+    }
+  }
+  const keepListWidth = () => ctx.storage.set("timeline-list-width", listWidth);
+  document.addEventListener("pointerdown", (e) => {
+    const el = e.button === 0 && e.target.closest("[data-timeline-list-edge]");
+    if (!el) return;
+    stop(e);
+    el.setPointerCapture(e.pointerId);
+    edge = { pointer: e.pointerId, x: e.clientX, width: listWidth, zoom: el.closest(".board-node") ? state.camera.z : 1 };
+  }, true);
+  document.addEventListener("pointermove", (e) => {
+    if (edge?.pointer !== e.pointerId) return;
+    stop(e);
+    setListWidth(edge.width + (e.clientX - edge.x) / edge.zoom);
+  }, true);
+  for (const type of ["pointerup", "pointercancel"]) document.addEventListener(type, (e) => {
+    if (edge?.pointer !== e.pointerId) return;
+    edge = null;
+    keepListWidth();
+  }, true);
+  document.addEventListener("keydown", (e) => {
+    const step = e.target.closest?.("[data-timeline-list-edge]") && { ArrowLeft: -16, ArrowRight: 16 }[e.key];
+    if (!step) return;
+    stop(e);
+    setListWidth(listWidth + step * (e.shiftKey ? 4 : 1));
+    keepListWidth();
+  }, true);
   document.addEventListener(
     "pointerdown",
     (e) => {

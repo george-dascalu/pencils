@@ -7,6 +7,9 @@ import { PANEL, iconOf, samePlace } from "./views.js";
 export const PANEL_STYLE = `
 .pencils-more { margin-inline-start: auto; padding: 0 var(--size-4-1); }
 body:not(.is-mobile) .nav-folder-title:not(:hover, :focus-within) > .pencils-more { opacity: 0; }
+/* On a phone, Obsidian puts these two buttons at the bottom of a panel. There, iOS draws its own bar on top of them. */
+.is-phone .workspace-leaf-content[data-type="${PANEL}"] .nav-buttons-container { position: static; }
+.is-phone .workspace-leaf-content[data-type="${PANEL}"] .nav-buttons-container::after { display: none !important; }
 `;
 
 export class ProjectsView extends ItemView {
@@ -104,7 +107,14 @@ export class ProjectsView extends ItemView {
     row.addEventListener("click", open);
     return row;
   }
-  row(list, place) { this.items.push([place, this.line(list, iconOf(place), place.title, "", (event) => this.pencils.openPlace(place, event))]); }
+  row(list, place) {
+    const row = this.line(list, iconOf(place), place.title, "", (event) => this.pencils.openPlace(place, event));
+    row.addEventListener("contextmenu", (event) => { // also a long press
+      event.preventDefault();
+      new Menu().addItem((item) => item.setTitle("Open in new tab").setIcon("file-plus").onClick(() => this.pencils.openPlace(place, null, "tab"))).showAtMouseEvent(event);
+    });
+    this.items.push([place, row]);
+  }
   mark() {
     const view = this.app.workspace.getMostRecentLeaf()?.view, path = view?.file?.path;
     const open = (place) => (place.document

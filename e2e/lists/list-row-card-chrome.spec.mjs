@@ -68,21 +68,48 @@ test("Tree rows use a narrow toggle", async ({ page }) => {
   }
 });
 
-// Rows wrap at 900px and below; since the sidebar opens over the content (0.20.24), that is iPad
-// portrait rather than landscape.
-onDevices(["ipad-portrait"], () => test("two-line rows start the second line flush left and keep 44px targets", async ({ page }) => {
-  for (const view of ["list", "tree"]) {
+// Owner request, 31 December 2026: a row is one line on an iPad in portrait too. Only a narrower
+// window (half of an iPad) has a second line, and that starts below the title.
+onDevices(["ipad-portrait"], () => test("a row is one line in portrait, and half a screen puts the fields below the title", async ({ page }) => {
+  for (const [width, lines] of [[820, 1], [678, 2]]) for (const view of ["list", "tree"]) {
+    await page.setViewportSize({ width, height: 1180 });
     await open(page, view);
-    const row = await lead(page, app.tasks[1].id);
-    const first = view === "list" ? row.handle : row.toggle;
-    if (view === "list") expect(row.toggle, "no toggle slot in List").toBeNull();
-    expect(row.assignee.top, `${view}: fields sit on the second line ${JSON.stringify(row)}`).toBeGreaterThan(first.top + 20);
-    expect(Math.abs(row.assignee.left - first.left), `${view}: second line starts flush left ${JSON.stringify(row)}`).toBeLessThanOrEqual(1);
-    for (const part of [row.handle, view === "tree" ? row.toggle : row.handle]) expect(part.width >= 44 && part.height >= 44, `${view}: touch targets ${JSON.stringify(row)}`).toBe(true);
+    for (const id of [app.tasks[1].id, ...(view === "tree" ? [app.child.id] : [])]) {
+      const row = await taskRow(page, id).evaluate((el) => {
+        const box = (s) => { const { left, top, right, bottom, width, height } = el.querySelector(s).getBoundingClientRect(); return { left, top, right, bottom, width, height }; };
+        return { title: box(".row-title"), fields: box(".row-fields"), handle: box(".task-reorder-handle"), id: box(".task-id"), row: el.getBoundingClientRect().toJSON(), over: el.scrollWidth - el.clientWidth };
+      }), text = `${view} ${width}: ${JSON.stringify(row)}`;
+      expect(row.handle.width >= 44 && row.handle.height >= 44, text).toBe(true);
+      expect(row.fields.right, text).toBeLessThanOrEqual(row.row.right + 1);
+      expect(row.over, text).toBeLessThanOrEqual(0);
+      expect(row.title.width, `space for the title, ${text}`).toBeGreaterThan(200);
+      if (lines === 1) {
+        expect(row.fields.left, text).toBeGreaterThanOrEqual(row.title.right);
+        expect(row.row.height, text).toBeLessThan(60);
+      } else {
+        expect(row.fields.top, text).toBeGreaterThanOrEqual(row.title.bottom - 1);
+        expect(Math.abs(row.fields.left - row.title.left), text).toBeLessThanOrEqual(1);
+        expect(Math.abs(row.id.top - row.title.top), "the ID is beside the title").toBeLessThan(12);
+      }
+    }
+    expect(await page.locator("#view-content").evaluate((el) => el.scrollWidth - el.clientWidth), "nothing scrolls sideways").toBeLessThanOrEqual(0);
   }
 }));
 
-onDevices(["narrow"], () => test("in a narrow window the two-line row keeps every control visible without overlap", async ({ page }) => {
+onDevices(["phone"], () => test("a group starts with its arrow and name, and has its handle at the right as the rows do", async ({ page }) => {
+  await open(page, "list");
+  const parts = await page.locator(".list-group > .section-title").first().evaluate((el) => {
+    const icon = (s) => el.querySelector(`${s} > .icon`).getBoundingClientRect(), row = el.parentElement.querySelector(".task-row");
+    const dot = el.querySelector(".status-dot").getBoundingClientRect(), left = el.getBoundingClientRect().left;
+    return { arrow: icon(".list-group-toggle").left - left, name: dot.left - left, handle: icon(".task-reorder-handle").left, rowHandle: row.querySelector(".task-reorder-handle > .icon").getBoundingClientRect().left, targets: [".list-group-toggle", ".task-reorder-handle"].map((s) => el.querySelector(s).getBoundingClientRect().width) };
+  });
+  expect(parts.arrow, JSON.stringify(parts)).toBeLessThanOrEqual(10);
+  expect(parts.name, JSON.stringify(parts)).toBeLessThanOrEqual(36);
+  expect(Math.abs(parts.handle - parts.rowHandle), JSON.stringify(parts)).toBeLessThanOrEqual(4);
+  for (const width of parts.targets) expect(width).toBeGreaterThanOrEqual(44);
+}));
+
+onDevices(["narrow"], () => test("in a narrow window the row keeps every control visible without overlap", async ({ page }) => {
   await open(page, "list");
   const row = taskRow(page, app.tasks[1].id);
   const boxes = await row.evaluate((el) => [...el.children].filter((c) => c.getClientRects().length && getComputedStyle(c).display !== "none").map((c) => ({ name: ["task-reorder-handle", "tree-toggle", "tree-toggle-spacer", "check-button", "row-open", "task-type", "task-id", "row-title", "row-fields", "row-due", "phone-task-open"].find((n) => c.classList.contains(n)) || c.className, ...c.getBoundingClientRect().toJSON() })));

@@ -29,7 +29,7 @@ test("the second start reads no card and no board again, also when a tab read th
 test("a tab from the last start follows what changed meanwhile", async () => {
   await openPlace("List");
   await expect(rows()).toHaveCount(8, { timeout: 8000 });
-  await openPlace("Project canvas");
+  await panel().getByText("Project canvas", { exact: true }).click({ modifiers: ["ControlOrMeta"] }); // in a tab of its own
   await expect(inTab().locator(".canvas [data-node]").first()).toBeVisible({ timeout: 8000 });
   await page.evaluate(() => window.app.workspace.saveLayout());
   await app.close();

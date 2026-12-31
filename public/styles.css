@@ -956,7 +956,7 @@ button svg {
 }
 .kanban {
   --kanban-min-column-width: 225px;
-  --kanban-gap: 17px;
+  --kanban-gap: 8px; /* the cards have their own space at the left and at the right */
   display: flex;
   gap: var(--kanban-gap);
   overflow-x: auto;
@@ -996,7 +996,7 @@ button svg {
 }
 /* A card is an entry on the page, with a line between two (F0.24-25); a dragged card leaves none behind. */
 .kanban-card {
-  padding: 8px 4px 6px;
+  padding: 8px 12px 6px;
   cursor: grab;
 }
 .kanban-card:not(.kanban-drag-source) ~ .kanban-card {
@@ -1033,8 +1033,7 @@ button svg {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 12px;
-  /* The fields start and end where the column does. */
-  margin: 6px -4px 0;
+  margin-top: 6px;
 }
 .card-bottom .priority {
   flex-shrink: 0;

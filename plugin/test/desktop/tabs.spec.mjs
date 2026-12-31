@@ -5,7 +5,7 @@ import { active, app, inTab, note, noFaults, openPlace, page, panel, phone, rows
 
 useObsidian();
 
-test("each view and board opens in its own tab, without the bars of Pencils", async () => {
+test("a view opens in a tab without the bars of Pencils", async () => {
   await openPlace("List");
   await expect(rows()).toHaveCount(8, { timeout: 8000 });
   await expect(tabTitle()).toHaveText("List");
@@ -29,7 +29,7 @@ test("each view and board opens in its own tab, without the bars of Pencils", as
 });
 
 for (const views of [{ Tree: ".tree-wrapper", Table: ".table-scroll", Kanban: ".kanban-card", "Project canvas": ".canvas [data-node]" }, { Calendar: ".calendar-agenda", Timeline: "[data-timeline]", Capacity: "#view-content > *" }])
-  test(`a tab for each view: ${Object.keys(views).join(", ")}`, async () => {
+  test(`the tab in use shows each view: ${Object.keys(views).join(", ")}`, async () => {
     for (const [name, content] of Object.entries(views)) {
       await openPlace(name);
       await expect(tabTitle()).toHaveText(name);
@@ -38,7 +38,10 @@ for (const views of [{ Tree: ".tree-wrapper", Table: ".table-scroll", Kanban: ".
       await expect(panel().locator(".is-active"), "the panel shows the open place").toHaveText(name);
       await shot(page, `tab-${name.toLowerCase().replace(" ", "-")}`);
     }
-    await expect(page.locator("iframe[data-page]")).toHaveCount(Object.keys(views).length);
+    await expect(page.locator("iframe[data-page]"), "as a note, a view opens in the tab in use").toHaveCount(1);
+    await expect(panel().locator(".nav-file-title.is-active"), "the panel marks the view that the tab shows").toHaveText(Object.keys(views).at(-1));
+    await page.locator(`${active} .view-header-nav-buttons [aria-label^="Navigate back"]`).click();
+    await expect(tabTitle(), "Back goes to the view before").toHaveText(Object.keys(views).at(-2));
     await expect(inTab().locator("#toasts")).toBeEmpty();
     if (views["Project canvas"]) { // a card on a board opens as its note too
       await openPlace("Project canvas");
@@ -249,5 +252,89 @@ test("a view and the card details also work in a window of their own", async () 
   await page.evaluate((file) => window.app.workspace.getLeaf("tab").openFile(window.app.vault.getAbstractFileByPath(file)), path.relative(vault, await note("Map the first user journey")));
   const details = await inWindow(() => { window.app.workspace.openPopoutLeaf().setViewState({ type: "pencils-card", active: true }); });
   await expect(details.getByRole("tab", { name: "Relationships" })).toBeVisible({ timeout: 8000 });
+  noFaults();
+});
+
+const menuOf = async (name) => { await panel().getByText(name, { exact: true }).click({ button: "right" }); };
+test("the menu of a view in the panel opens it in a new tab, and a card keeps its place beside the List", async () => {
+  await openPlace("List");
+  await rows().first().waitFor({ timeout: 8000 });
+  await menuOf("Kanban");
+  await page.locator(".menu-item", { hasText: "Open in new tab" }).click();
+  await expect(tabTitle()).toHaveText("Kanban");
+  await expect(page.locator("iframe[data-page]")).toHaveCount(2);
+  await openPlace("List"); // it is open, so its tab comes to the front
+  await inTab().locator('.task-row [data-action="task-open"]:visible').first().click();
+  await expect(page.locator(`${active} .pencils-card`)).toBeVisible();
+  await openPlace("Table");
+  await expect(tabTitle()).toHaveText("Table");
+  await expect(page.locator(".pencils-card .cm-sizer > .pencils-head h1"), "the card stays").toBeVisible();
+  await expect(page.locator("iframe[data-page]")).toHaveCount(2);
+  noFaults();
+});
+
+test("New card with a card beside Kanban opens in Kanban, and a card without a view beside it gives its tab", async () => {
+  const card = () => inTab().locator('.kanban-card [data-action="task-open"]:visible').first();
+  await openPlace("Kanban");
+  await card().click();
+  await expect(page.locator(`${active} .pencils-card`)).toBeVisible();
+  await panel().getByRole("button", { name: "Menu of A little more possibility" }).click();
+  await page.locator(".menu-item", { hasText: "New card" }).click();
+  await expect(tabTitle()).toHaveText("Kanban");
+  await expect(inTab().locator('#task-form [name="title"]')).toBeVisible();
+  await expect(page.locator(".pencils-card .cm-sizer > .pencils-head h1"), "the card stays").toBeVisible();
+});
+
+test("a card that took the place of a view gives its tab to the next view", async () => {
+  await openPlace("List");
+  await menuOf("Kanban");
+  await page.locator(".menu-item", { hasText: "Open in new tab" }).click();
+  await expect(tabTitle()).toHaveText("Kanban");
+  await page.evaluate(() => { // the card of a note list, in the tab in use
+    const file = window.app.vault.getMarkdownFiles().find((one) => one.path.includes("/tasks/"));
+    return window.app.workspace.getLeaf(false).openFile(file, { active: true });
+  });
+  await expect(page.locator(`${active} .pencils-card`)).toBeVisible();
+  await openPlace("Table");
+  await expect(tabTitle()).toHaveText("Table");
+  const kinds = await page.evaluate(() => window.app.workspace.getLeavesOfType("markdown").length);
+  expect(kinds, "the card gave its tab").toBe(0);
+  expect(await page.evaluate(() => window.app.workspace.getLeavesOfType("pencils-tab").map((leaf) => leaf.getViewState().state.view).sort())).toEqual(["list", "table"]);
+  noFaults();
+});
+
+test("New card from the panel stays in the view that is open", async () => {
+  await openPlace("Kanban");
+  await inTab().locator(".kanban-card").first().waitFor({ timeout: 8000 });
+  await panel().getByRole("button", { name: "Menu of A little more possibility" }).click();
+  await page.locator(".menu-item", { hasText: "New card" }).click();
+  await expect(inTab().locator('#task-form [name="title"]')).toBeVisible();
+  await expect(tabTitle()).toHaveText("Kanban");
+  noFaults();
+});
+
+test("the menu of a tab has the actions of its view, and a page without actions has no menu", async () => {
+  const more = page.locator(`${active} .view-actions [aria-label="More options"]`), item = (text) => page.locator(".menu-item", { hasText: text });
+  await openPlace("List");
+  await rows().first().waitFor({ timeout: 8000 });
+  await more.click();
+  await item("Search and filter").click();
+  await expect(inTab().locator("#search")).toBeVisible();
+  await more.click();
+  await item("Sort").click();
+  await expect(inTab().getByRole("option", { name: "Priority" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await openPlace("Table");
+  await inTab().locator(".table-scroll").waitFor({ timeout: 8000 });
+  await more.click();
+  await item("Sort").click();
+  await expect(inTab().locator('[data-board-menu="table-sorts"]')).toHaveAttribute("open", "");
+  await openPlace("Calendar");
+  await inTab().locator("#view-content > *").first().waitFor({ timeout: 8000 });
+  await more.click();
+  await expect(item("Sort"), "the Calendar has no sort").toHaveCount(0);
+  await item("Settings of the project").click();
+  await expect(tabTitle()).toHaveText("Settings");
+  await expect(more).toBeHidden();
   noFaults();
 });

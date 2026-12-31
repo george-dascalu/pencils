@@ -11,6 +11,7 @@ const here = new URL(".", import.meta.url).pathname;
 export let scratch, vault, app, page, lines; // lines: the console of Obsidian and of the frames
 
 // prepare(vault) changes the demo vault before Obsidian opens it. press: false leaves the button "Start" of a new device.
+// touch: true is a touch screen.
 export function useObsidian(prepare, options) {
   test.beforeEach(async () => {
     scratch = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-"));
@@ -27,8 +28,8 @@ export function useObsidian(prepare, options) {
   });
 }
 // Opens Obsidian on the vault. For a restart: `await app.close(); await start();`.
-export async function start({ press = true } = {}) {
-  app = await launch(scratch, vault);
+export async function start({ press = true, touch } = {}) {
+  app = await launch(scratch, vault, { touch });
   page = app.page;
   page.on("console", (message) => lines.push(`${message.type()}: ${message.text()}${message.text().startsWith("Failed to load") ? ` ${message.location().url}` : ""}`));
   page.on("pageerror", (error) => lines.push(`uncaught: ${error.stack || JSON.stringify([error.name, error.message, String(error)])}`));
@@ -78,7 +79,7 @@ export async function fingers() {
 }
 
 // "Obsidian navigates" (the owner's choice, 30 December 2026): the projects are a panel in Obsidian's sidebar, each
-// view and board is its own tab without the bars of Pencils, and a card opens as its note.
+// view and board is a tab without the bars of Pencils, and a card opens as its note.
 export const active = ".workspace-leaf.mod-active", panel = () => page.locator('.workspace-leaf-content[data-type="pencils-projects"]');
 export const inTab = () => page.frameLocator(`${active} iframe[data-page]`), rows = () => inTab().locator(".task-row[data-task-order-row]");
 export const tabTitle = () => page.locator(`.workspace-tab-header.is-active.mod-active .workspace-tab-header-inner-title`);

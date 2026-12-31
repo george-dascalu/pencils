@@ -181,6 +181,7 @@ export const TIERS = [
     "e2e/planning/calendar-week-header.spec.mjs", // compact day headers retain all-day creation and drops
     "e2e/planning/calendar-days.spec.mjs", // choose how many days Week and Week board show
     "e2e/planning/calendar-month-order.spec.mjs", // reorder cards within a Month day
+    "e2e/planning/calendar-month-more.spec.mjs", // a busy week shows four rows, and a card dropped there keeps its place
     "e2e/planning/calendar-move.spec.mjs", // move a timed card on the calendar
     "e2e/planning/calendar-month-touch.spec.mjs", // a finger's swipe on a Month bar never changes saved dates
     "e2e/planning/timeline-touch.spec.mjs", // a finger's swipe on a Timeline bar never changes saved dates

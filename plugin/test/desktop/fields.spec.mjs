@@ -252,7 +252,7 @@ test("on a phone the right drawer has the details while a card is open, and then
   await openPlace("List");
   await expect.poll(shown).toBe(before);
   // The panel that a person chooses stays, also for the next card.
-  await page.evaluate(() => { const { workspace } = window.app; workspace.setActiveLeaf(workspace.getLeavesOfType("markdown")[0], { focus: true }); });
+  await open(made.other);
   await expect.poll(shown).toBe("pencils-card");
   await page.evaluate(() => { const { rightSplit } = window.app.workspace; rightSplit.selectTab(rightSplit.children.find((leaf) => leaf.getViewState().type === "outline")); });
   await open(made.card);

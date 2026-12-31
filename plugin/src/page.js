@@ -23,7 +23,10 @@ html[data-tab] .task-id { color: var(--muted); }
 html[data-tab] .main.project-main { box-sizing: border-box; padding-top: var(--inset-top, 0px); }
 html[data-tab] .canvas { --board-paper: var(--paper); --board-line: var(--line); background-color: var(--paper); }
 html[data-tab] .task-editor-page { box-sizing: border-box; padding: var(--inset-top, 0px) 0 max(0px, var(--inset-bottom, 0px)); }
+html[data-tab] .task-editor-page > form { --inset-top: 0px; --inset-bottom: 0px; } /* the page has this space */
 html[data-tab] .task-row:hover { background: var(--selected); }
+/* The space at the left was for the menu button of Pencils, which a tab does not have. */
+html[data-tab] .main.project-main:not(.project-warning) > #view-toolbar { margin-inline-start: 8px; }
 /* A button in Obsidian's header shows the search and the filters. A filter that is on keeps them there. */
 html[data-tab]:not([data-tools]) .main:is([data-layout-view="list"], [data-layout-view="tree"], [data-layout-view="table"], [data-layout-view="kanban"]) > #view-toolbar:not(:has(.filter-active, .filter-count, #search:not(:placeholder-shown))) { display: none; }
 /* Settings: Obsidian has the look, the keys, the files and their versions. Nothing here makes cards by itself or writes a log. */
@@ -34,6 +37,11 @@ html[data-tab="card"] { --paper: var(--side) !important; --surface: var(--side) 
 html[data-tab="card"] :is([data-feature="task-history"], .task-identity, .task-title-row, .task-description, .task-fields, .task-tags, .task-editor-head [data-action="dialog-close"]) { display: none !important; }
 /* A new project has only its form in the tab. */
 html[data-tab="new"] #app { visibility: hidden; }
+/* On a phone the form is the page, between Obsidian's header, which has its name, and Obsidian's bar. */
+@media (max-width: 600px) {
+  html[data-tab="new"] .project-create-dialog { box-sizing: border-box; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: var(--inset-top, 0px) 0 max(0px, var(--inset-bottom, 0px)); border: 0; border-radius: 0; }
+  html[data-tab="new"] .project-create-dialog .dialog-head { display: none; }
+}
 /* The List runs under Obsidian's header, because the header goes when the List scrolls. */
 html[data-tab]:not([data-tools]) .main.project-main[data-layout-view="list"] { padding-top: 0; }
 html[data-tab]:not([data-tools]) .main.project-main[data-layout-view="list"] > #view-content { padding-top: var(--inset-top, 0px); }

@@ -1,7 +1,7 @@
 // Owner request (F0.21-93, 4 November 2026, desktop screenshot): the new card popup has its close
 // button at the right of the title, with no empty row above the title, and its dates on one line,
 // also when the project turns assignee, status and priority off.
-import { test, expect, useApp } from "../fixtures.mjs";
+import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { newCard } from "../helpers/new-card.mjs";
 
 const app = useApp(async (store) => {
@@ -52,3 +52,19 @@ test("an existing card keeps its actions row, with close at its end", async ({ p
   await expect(row).toBeVisible();
   await expect(row.locator(':scope > [data-action="dialog-close"]')).toBeVisible();
 });
+
+// Review of the iPhone screens, 31 December 2026: Create card was at the end of a form longer than the screen.
+onDevices(["phone", "small"], () => test("a phone keeps Create card in view at the bottom of the form @gate", async ({ page }) => {
+  await openNew(page, app.full);
+  const form = page.locator("#task-form"), create = form.getByRole("button", { name: "Create card", exact: true });
+  const long = await form.evaluate((el) => el.scrollHeight - el.clientHeight);
+  expect(long, "the form is longer than the screen").toBeGreaterThan(40);
+  await expect(create).toBeInViewport({ ratio: 1 });
+  await form.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  await expect(create).toBeInViewport({ ratio: 1 });
+  const [last, foot] = await form.evaluate((el) => [el.querySelector(".task-editor-content").getBoundingClientRect().bottom, el.querySelector(".dialog-foot").getBoundingClientRect().top]);
+  expect(last, "it covers nothing at the end of the form").toBeLessThanOrEqual(foot + 1);
+  await form.locator('[name="title"]').fill("Made from the bottom");
+  await create.click();
+  await expect(page.locator("#task-form")).toHaveCount(0);
+}));

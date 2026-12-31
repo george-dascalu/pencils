@@ -182,7 +182,11 @@ for (const width of [1500, 390]) {
       await openTimeline(page, seed);
       for (const theme of ["light", "dark"]) {
         await page.evaluate((value) => (document.documentElement.dataset.theme = value), theme);
-        await trigger(page, seed.work).tap();
+        if (width > 600) await trigger(page, seed.work).tap();
+        else { // a phone has no date button there
+          await page.locator(`[data-timeline-row="${seed.work.id}"] .timeline-task-open`).press("Shift+F10");
+          await page.getByRole("dialog", { name: "Card actions" }).getByRole("button", { name: /^Dates/ }).tap();
+        }
         await panel(page).waitFor();
         await within(page, panel(page));
         await panel(page).locator('[name="start"]').tap();

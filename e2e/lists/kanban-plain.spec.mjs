@@ -27,7 +27,19 @@ const box = (locator) => locator.evaluateAll((els) => els.map((el) => {
   const cs = getComputedStyle(el);
   return { fill: cs.backgroundColor, sides: [cs.borderLeftWidth, cs.borderRightWidth, cs.borderBottomWidth], top: cs.borderTopWidth, radius: cs.borderTopLeftRadius, shadow: cs.boxShadow };
 }));
+async function showsWhole(page) {
+  for (const part of [".field-chip-status", ".row-due > .due"]) {
+    const texts = page.locator(`.kanban-card ${part}`);
+    await expect(texts).toHaveCount(3);
+    expect(await texts.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => `${el.textContent.trim()}: ${el.scrollWidth} in ${el.clientWidth}`)), part).toEqual([]);
+  }
+}
 const plain = (top) => ({ fill: NONE, sides: ["0px", "0px", "0px"], top, radius: "0px", shadow: "none" });
+
+onDevices(["ipad-portrait"], () => test("a status name and a date show whole on a Kanban card in portrait @gate", async ({ page }) => {
+  await open(page);
+  await showsWhole(page);
+}));
 
 onDevices(["desktop", "ipad", "phone"], () => {
   test("a column is a heading with a line in its status's colour, and its cards are entries @gate", async ({ page }) => {
@@ -45,15 +57,23 @@ onDevices(["desktop", "ipad", "phone"], () => {
     }
   });
 
-  test("a status name and a date show whole on a Kanban card @gate", async ({ page }) => {
+  test("a status name and a date show whole on a Kanban card @gate", async ({ page, device }) => {
     await open(page);
-    for (const part of [".field-chip-status", ".row-due > .due"]) {
-      const texts = page.locator(`.kanban-card ${part}`);
-      await expect(texts).toHaveCount(3);
-      expect(await texts.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => `${el.textContent.trim()}: ${el.scrollWidth} in ${el.clientWidth}`)), part).toEqual([]);
-    }
+    await showsWhole(page);
+    if (device === "ipad") expect(await page.locator(".kanban").evaluate((el) => [...el.children].map((one) => one.getBoundingClientRect()).filter(({ left, right }) => left >= 0 && right <= innerWidth).length), "columns in view").toBe(4);
     const starts = await page.locator('.kanban-column[data-drop-status="in-progress"] .row-priority').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
     expect(starts[1], "the marks of two cards line up").toBe(starts[0]);
+  });
+
+  // Owner request, 31 December 2026: the text touched the edges of the card.
+  test("all content of a card, and the heading of its column, has 12px at the left and at the right @gate", async ({ page }) => {
+    await open(page);
+    const column = page.locator('.kanban-column[data-drop-status="in-progress"]');
+    const edges = await column.evaluate((el) => {
+      const { left, right } = el.getBoundingClientRect(), one = (s, side) => el.querySelector(s).getBoundingClientRect()[side];
+      return { icon: one(".kanban-card .task-type", "left") - left, fields: one(".kanban-card .card-bottom", "left") - left, dot: one(".column-header > .status-dot", "left") - left, title: right - one(".kanban-card .task-title", "right"), date: right - one(".kanban-card .card-bottom", "right") };
+    });
+    for (const [part, space] of Object.entries(edges)) expect(Math.abs(space - 12), `${part}: ${space}`).toBeLessThanOrEqual(1);
   });
 
   test("swimlanes have the same headings and entries, with a line between two lanes @gate", async ({ page }) => {

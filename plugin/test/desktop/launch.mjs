@@ -5,7 +5,8 @@ import { chromium } from "@playwright/test";
 
 // OBSIDIAN_ASAR: optional path of an Obsidian app file to run in place of the packaged version. The file is
 // only read: a copy goes into the throw-away profile.
-export async function launch(scratch, vault, { asar = process.env.OBSIDIAN_ASAR } = {}) {
+// touch: the pages see a finger and no mouse, as on an iPhone and an iPad.
+export async function launch(scratch, vault, { asar = process.env.OBSIDIAN_ASAR, touch = false } = {}) {
   const home = path.join(scratch, "home"), profile = path.join(home, ".config", "obsidian");
   await fs.mkdir(profile, { recursive: true });
   if (asar) await fs.copyFile(asar, path.join(profile, path.basename(asar)));
@@ -19,6 +20,7 @@ export async function launch(scratch, vault, { asar = process.env.OBSIDIAN_ASAR 
   const child = spawn("/usr/bin/obsidian", [
     "--ozone-platform=headless", "--ozone-override-screen-size=1280,900", "--disable-gpu",
     "--remote-debugging-port=0", `--user-data-dir=${profile}`,
+    ...(touch ? ["--touch-events=enabled", "--blink-settings=primaryPointerType=2,availablePointerTypes=2,primaryHoverType=1,availableHoverTypes=1"] : []),
   ], { env, stdio: ["ignore", "ignore", "pipe"] });
   process.once("exit", () => child.kill()); // a run that stops in the middle of a test leaves no Obsidian open
   child.stderr.on("data", (chunk) => { if (/FATAL|Check failed/.test(chunk)) console.log(`Obsidian crashed: ${chunk}`); }); // a crash looks like a slow test

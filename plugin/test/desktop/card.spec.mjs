@@ -34,6 +34,15 @@ test("a card note has its fields above the text and its subtasks below it, and n
   const note = page.locator(`${active} .pencils-card, .pencils-card`).first(), head = note.locator(".cm-sizer > .pencils-head"), foot = note.locator(".cm-sizer > .pencils-foot");
   await expect(head.locator("h1")).toHaveText(made.parent.title);
   await expect(head).toContainText(made.parent.key);
+  const place = note.locator(".view-header-title-container"); // the file has no name that a person knows
+  await expect(place).toHaveAttribute("data-place", "A little more possibility /");
+  await expect(place).toHaveAttribute("data-name", made.parent.key);
+  await expect(place.locator(".view-header-title")).toBeHidden();
+  for (const kind of ["", "is-mobile"]) { // Obsidian hides the end of this part on an iPad
+    if (kind) await page.evaluate((name) => document.body.addClass(name), kind);
+    expect(await place.evaluate((one) => ["::before", "::after"].map((part) => getComputedStyle(one, part).display)), kind).toEqual(["block", "block"]);
+  }
+  await page.evaluate(() => document.body.removeClass("is-mobile"));
   await expect(foot).toContainText("Subtasks 0 of 1");
   await expect(note.locator(".cm-sizer > .metadata-container")).toBeHidden();
   await shot(page, "card-note");

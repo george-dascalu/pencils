@@ -53,6 +53,9 @@ export const repeatLabel = task => (task.start || task.due) && validRepeat(task.
 
 export function installTaskTimes(form) {
   const { start, due, start_time: from, due_time: to } = form.elements;
+  const empty = () => { for (const date of [start, due]) date.toggleAttribute('data-empty', !date.value); };
+  for (const type of ['input', 'change']) form.addEventListener(type, empty);
+  empty();
   const allDay = form.querySelector('[data-task-allday]');
   if (!allDay) return installRepeat(form);
   const preview = !!form.querySelector('[data-all-day-hours]');

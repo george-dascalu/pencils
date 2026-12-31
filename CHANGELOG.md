@@ -2,6 +2,24 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Changed
+- **F0.24-49** In Obsidian, the pages of Pencils use the parts of Obsidian better, on iPhone, iPad and desktop.
+  - A view opens in the tab that you use, as a note does. To keep the tab, hold a place in the panel (or click it with the right button), and then choose "Open in new tab".
+  - The ⋮ menu of a view has "Search and filter", "Sort" and "Settings of the project". Before, it was empty.
+  - The header of a card shows its project and its number.
+  - The panel marks the view that the tab shows.
+- **F0.24-48** Kanban cards have more space at the left and right edges of a column.
+- **F0.24-47** In a new card on a phone or iPad, "Create card" stays in view while you scroll. Empty dates show "Start" and "Due".
+- **F0.24-46** To see more of the titles in the Timeline on desktop and iPad, drag the edge of the card list, or use the arrow keys. On phones, the title has two lines, and the chart has more space. There, hold a card and choose "Dates" to change its dates.
+- **F0.24-45** A week in the Month calendar shows four rows of cards at most. Press "+3 more" (or another number) to see all cards of the week, and "Show less" to close it.
+- **F0.24-44** Rows in List and Tree are one line on an iPad in portrait. On a phone, a group starts with its arrow, and its handle is at the right.
+
+### Fixed
+- **F0.24-49** In Obsidian on an iPad, "Search and filter" opens the tools of List, Tree, Table and Kanban. Before, the button did nothing.
+  - On a phone, the New project form is a full page that you can close, and the buttons of the panel no longer cover its first lines.
+
 ## 0.24.43 — 2026-12-31
 
 ### Fixed

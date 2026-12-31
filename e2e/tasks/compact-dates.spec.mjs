@@ -3,6 +3,7 @@
 // one line where there is room, no labelled row of times (the names stay for screen readers), and
 // fields as wide as what they hold; touch keeps 44px targets.
 import { test, expect, useApp, onDevices } from "../fixtures.mjs";
+import { newCard } from "../helpers/new-card.mjs";
 
 const app = useApp(async (store) => ({ project: await store.createProject({ title: "Compact dates" }) }));
 const seed = () => app.store.createTask(app.project.id, { title: "Timed card", start: "2026-11-11", due: "2026-11-13", start_time: "09:00", due_time: "17:30" });
@@ -128,3 +129,25 @@ onDevices(["desktop", "ipad"], () => {
     expect(fit.gap, `box ends with its last field ${JSON.stringify(fit)}`).toBeLessThanOrEqual(2);
   });
 });
+
+// iOS shows nothing in an empty date field (review of the iPhone screens, 31 December 2026).
+onDevices(["phone", "ipad"], () => test("an empty date says which one it is, until it has a date", async ({ page, browserName }) => {
+  await page.goto(`${app.base}/#project/${app.project.id}/list`);
+  await newCard(page);
+  const form = page.locator("#task-form"), start = form.locator('[name="start"]'), due = form.locator('[name="due"]');
+  const hint = (input) => input.evaluate((el) => { const { content, color } = getComputedStyle(el.parentElement, "::before"); return content === "none" ? "" : [JSON.parse(content), color].join(" "); });
+  const grey = await form.evaluate(() => { const probe = document.body.appendChild(document.createElement("i")); probe.style.color = "var(--muted)"; const { color } = getComputedStyle(probe); probe.remove(); return color; });
+  await expect.poll(() => hint(start)).toBe(`Start ${grey}`);
+  expect(await hint(due)).toBe(`Due ${grey}`);
+  for (const input of [start, due]) expect((await input.boundingBox()).width).toBeGreaterThanOrEqual(44);
+  await due.evaluate((el) => { el.disabled = true; });
+  expect(await hint(due), "also a date that a source locks").toMatch(/^Due /);
+  await due.evaluate((el) => { el.disabled = false; });
+  if (browserName === "chromium") { // the date fields of WebKit on Linux take no typing
+    await due.focus();
+    await page.keyboard.press("1");
+    await expect.poll(() => hint(due), "a date that a keyboard types shows").toBe("");
+  }
+  await start.fill("2026-11-11");
+  expect(await hint(start)).toBe("");
+}));

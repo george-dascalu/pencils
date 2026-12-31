@@ -143,12 +143,14 @@ onDevices(["desktop", "phone"], () => test("Timeline groups its scheduled rows b
   await expect.poll(bands).toEqual(expected(s));
   // A card shown twice opens its date editor beside the copy that was chosen.
   const second = page.locator(`[data-timeline-row="${s.both.id}"]`).nth(1).locator("[data-task-dates]");
-  await second.click();
-  const editor = page.locator("#task-dates-popover");
-  await expect(editor).toBeVisible();
-  const [anchor, panel] = [await second.boundingBox(), await editor.boundingBox()];
-  if (device === "desktop") expect(Math.abs(panel.y - (anchor.y + anchor.height)) < 40 || Math.abs(panel.y + panel.height - anchor.y) < 40, "beside the chosen copy").toBe(true);
-  await page.keyboard.press("Escape");
+  if (device === "desktop") {
+    await second.click();
+    const editor = page.locator("#task-dates-popover");
+    await expect(editor).toBeVisible();
+    const [anchor, panel] = [await second.boundingBox(), await editor.boundingBox()];
+    expect(Math.abs(panel.y - (anchor.y + anchor.height)) < 40 || Math.abs(panel.y + panel.height - anchor.y) < 40, "beside the chosen copy").toBe(true);
+    await page.keyboard.press("Escape");
+  } else await expect(second, "a phone has Dates in the card menu").toBeHidden();
   await page.reload();
   await expect.poll(bands, "remembered").toEqual(expected(s));
   await choose(page, "[data-timeline-group]", "status");
