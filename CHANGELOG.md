@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## 0.24.73 — 2027-01-01
+## Unreleased
 
 ### Changed
 - **F0.24-74** The card editor shows its fields as one list, and nothing moves when you change the width of the card.
