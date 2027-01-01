@@ -1,5 +1,6 @@
 import { queryEditor } from "./query-editor.js";
 import { priorityOptions, priorityLabel } from "./task-priority.js";
+import { projectName } from "./leaves.js";
 import {
   tableFields,
   offeredFields,
@@ -35,6 +36,7 @@ export function tableTools(ctx) {
       return state.tasks.find((t) => t.id === v)?.title || v;
     if (key === "status") return ctx.statusNames[v] || v;
     if (key === "priority") return priorityLabel(v);
+    if (key === "project") return projectName(state.config, v) || v;
     if (key === "type") return ctx.label(v);
     const custom = state.config.fields.find((f) => `fields.${f.id}` === key);
     if (custom?.type === "checkbox") return v === "true" ? "Yes" : "No";

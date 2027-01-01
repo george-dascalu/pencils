@@ -81,6 +81,7 @@ export const TIERS = [
     "test/record-index.test.js", // search index per project and deltas
     "test/release.test.js", // release versions, rollover, changelog checks
     "test/route-access.test.js", // every API route refuses people without access
+    "test/leaves.test.js", // a Leaf shows only the cards that a person can open, and changes only the card's own project
     "test/save-state.test.js", // save warnings and conflict labels
     "test/search-query.test.js", // search query parsing and typo distance
     "test/search.test.js", // search ranks cards, documents, boards
@@ -148,6 +149,7 @@ export const TIERS = [
     "e2e/lists/card-menu.spec.mjs", // change card fields, copy, duplicate, archive, delete from the right-click menu
     "e2e/navigation/item-window.spec.mjs", // open a card, document or board in its own desktop window
     "e2e/navigation/many-windows.spec.mjs", // a seventh tab or window still loads and saves
+    "e2e/lists/leaves.spec.mjs", // one view over several projects; a change goes to the card's own project (saved data)
     "e2e/lists/kanban-cards.spec.mjs", // view Kanban cards and add a card
     "e2e/lists/kanban-plain.spec.mjs", // read columns and cards in Kanban
     "e2e/lists/device-review-lists.spec.mjs", // Table, Tree and Kanban layout on phones and iPads
@@ -257,6 +259,7 @@ export const TIERS = [
     "test/folder-order.test.js", // folder and item ordering
     "test/frame-model.test.js", // frame selection and nesting
     "test/hierarchy.test.js", // card types and subtask validation
+    "test/leaf-page.test.js", // the page of a Leaf uses the rules of each card's own project
     "test/image-retention.test.js", // keeps three Docker images after release
     "test/node-layout.test.js", // board object resize limits
     "test/popup-motion.test.js", // popup exit motion

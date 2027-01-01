@@ -1,6 +1,6 @@
 import { installAssigneeNames } from "./assignee-name.js";
 import { esc } from "./escape.js";
-import { filterTasks, sortGroups, sortNames } from "./task-filter.js";
+import { filterTasks, sortGroups, sortNames, sortOffered } from "./task-filter.js";
 import { installCardKeys } from "./card-key.js";
 import { cardIdsButton, installCardIds } from "./card-ids.js";
 import { calendarFilterDefaults } from "./calendar-create-model.js";
@@ -45,6 +45,8 @@ import {
   transitionError,
 } from "./workflow-model.js";
 import { assigneeOptions, assigneeHint, projectPeople } from "./teams.js";
+import { configOf, home, newCardProject, noCards } from "./leaves.js";
+import { leafDialog } from "./leaf-settings.js";
 import { taskTagsHTML, installTaskTags } from "./task-tags.js";
 import { taskPickerHTML } from "./task-modal.js";
 import { updateFrameMembership, orderedFrames } from "./frame-model.js";
@@ -416,10 +418,10 @@ const sync = new SaveQueue({
     features.documentsSyncChanged();
   },
   saved: (url, record, theirs) => {
-    if (!url.startsWith(`/projects/${state.project?.id}/`)) return;
+    if (!state.project || !(url.startsWith(`/projects/${state.project.id}/`) || url === route("tasks", record.id))) return;
     if (url.includes("/tasks/")) {
       // A copy: the record can be the queue's own object, and patchTask changes the page's record first.
-      state.tasks = state.tasks.map((t) => (t.id === record.id ? { ...record } : t));
+      state.tasks = state.tasks.map((t) => (t.id === record.id ? { ...record, ...(state.wells && { order: undefined }) } : t));
       // The first value stays: it is the one that the view shows.
       if (theirs) undrawn.set(record.id, { ...theirs, ...undrawn.get(record.id) });
     }
@@ -568,8 +570,9 @@ async function request(url, options) {
   }
   return data;
 }
+// A card has its address in its own project, also in a Leaf.
 function route(kind = "", id = "") {
-  return `/projects/${state.project.id}${kind ? `/${kind}` : ""}${id ? `/${id}` : ""}`;
+  return `/projects/${(kind === "tasks" && id && task(id)?.project) || state.project.id}${kind ? `/${kind}` : ""}${id ? `/${id}` : ""}`;
 }
 function board() {
   const selected = state.boards.find((b) => b.id === state.selectedBoard);
@@ -624,12 +627,14 @@ function signature(snapshot) {
     (snapshot.documents || []).map(d => d.revision).sort(),
     snapshot.warnings,
     snapshot.taskAvailability,
+    snapshot.wells,
+    snapshot.unavailable,
   ]);
 }
-function organisationProjects(id = state.organisation?.id) {
+function organisationProjects(id = state.organisation?.id, leaves = false) {
   return state.projects.filter(
     (project) =>
-      project.organisation === id && (!project.archived || state.showArchived),
+      project.organisation === id && !!project.leaf === leaves && (!project.archived || state.showArchived),
   );
 }
 async function fetchWorkspace(options) {
@@ -672,7 +677,7 @@ function clearProject() {
   }
   state.directoryPage = null;
   state.settingsDirty = false;
-  state.project = null;
+  state.project = state.wells = null;
   state.tasks = [];
   state.boards = [];
   state.warnings = [];
@@ -754,6 +759,8 @@ function settleFields() {
     viewOff(state.view);
     state.view = viewOn(config, "list") ? "list" : "overview";
   }
+  // Manual order is that of one project.
+  if (state.wells && state.sort === "order") state.sort = "created";
 }
 function setLoading(value) {
   state.loading = value;
@@ -789,7 +796,7 @@ async function refresh(render = true, shouldApply = () => true, { quiet = false 
       state.signature=signature(state);
       return;
     }
-    if(!delta.full){snapshot={version:delta.version,project:state.project,tasks:[...state.tasks],boards:[...state.boards],documents:[...(state.documents || [])],warnings:state.warnings,taskAvailability:state.taskAvailability,progress:state.progress};for(const record of delta.records){if(record.kind==="project")snapshot.project=record.value;else{const list=snapshot[record.kind],index=list.findIndex(v=>v.id===record.value.id);if(index<0)list.push(record.value);else list[index]=record.value;}}}
+    if(!delta.full){snapshot={version:delta.version,project:state.project,tasks:[...state.tasks],boards:[...state.boards],documents:[...(state.documents || [])],warnings:state.warnings,taskAvailability:state.taskAvailability,progress:state.progress,wells:state.wells,unavailable:state.unavailable};for(const record of delta.records){if(record.kind==="project")snapshot.project=record.value;else{const list=snapshot[record.kind],index=list.findIndex(v=>v.id===record.value.id);if(index<0)list.push(record.value);else list[index]=record.value;}}}
   }
   if(!snapshot){workspace=await fetchWorkspace({live:true});snapshot=projectId?await api(`/projects/${projectId}`,{live:true}):null;}
   // A user may start editing or placing an object while these requests are in flight.
@@ -845,9 +852,11 @@ function applySnapshot(snapshot) {
   }
   state.snapshotVersion=snapshot.version;
   // A project moved to another organisation reopens there.
-  if (state.project?.id === snapshot.project.id && state.project.organisation !== snapshot.project.organisation)
+  if (state.project?.id === snapshot.project.id && !snapshot.wells && state.project.organisation !== snapshot.project.organisation)
     storage.set(`project:${snapshot.project.organisation}`, snapshot.project.id);
   state.project = snapshot.project;
+  state.wells = snapshot.wells || null;
+  state.unavailable = snapshot.unavailable;
   state.projects = state.projects.map(p=>p.id===snapshot.project.id?{...p,...snapshot.project}:p);
   state.config = snapshot.project.schema || {
     statuses: ["backlog", "todo", "in-progress", "review", "done"],
@@ -875,7 +884,7 @@ function applySnapshot(snapshot) {
     delete entry.theirs;
     if (entry.url.startsWith(`/projects/${state.project.id}/documents/`))
       state.documents = state.documents.map(d => d.id === entry.local.id ? entry.local : d);
-    if (entry.url.startsWith(`/projects/${state.project.id}/tasks/`))
+    if (entry.url === route("tasks", entry.local.id))
       state.tasks = state.tasks.map((t) =>
         t.id === entry.local.id ? { ...entry.local } : t,
       );
@@ -920,7 +929,7 @@ function activateProject(snapshot) {
   loadCamera();
   storage.set("project", id);
   if (snapshot.project.personal) return;
-  storage.set(`project:${snapshot.project.organisation}`, id);
+  if (!snapshot.wells) storage.set(`project:${snapshot.project.organisation}`, id);
   storage.set("organisation", snapshot.project.organisation);
 }
 async function openProject(id) {
@@ -973,13 +982,18 @@ function homeProject() {
   const listed = organisationProjects();
   return listed.find((project) => project.id === storage.get(`project:${state.organisation?.id}`, null)) || listed[0] || null;
 }
-const chosenProjectId = () => (state.project && !state.project.personal ? state.project.id : homeProject()?.id) || "";
+const chosenProjectId = () => (state.project && !state.project.personal && !state.wells ? state.project.id : homeProject()?.id) || "";
 function projectSelectHTML(p) {
   // An archived project stays listed while it is open.
-  const listed = organisationProjects(), projects = p && !p.personal && !listed.some((project) => project.id === p.id) ? [...listed, p] : listed;
+  const listed = organisationProjects(), projects = p && !p.personal && !p.leaf && !listed.some((project) => project.id === p.id) ? [...listed, p] : listed;
   const chosen = projects.some((project) => project.id === p?.id) ? p.id : homeProject()?.id;
   const placeholder = projects.length ? "" : '<option value="" selected disabled>No projects yet</option>';
   return `<select id="project-select" aria-label="Open project" ${projects.length ? "" : "disabled"}>${placeholder}${projects.map((project) => `<option value="${esc(project.id)}" ${project.id === chosen ? "selected" : ""}>${esc(project.title)}</option>`).join("")}</select>`;
+}
+// The saved views over several projects. No Leaf is chosen while another page is open.
+function leafSelectHTML(p) {
+  const listed = organisationProjects(undefined, true), leaves = p?.leaf && !listed.some((leaf) => leaf.id === p.id) ? [...listed, p] : listed;
+  return `<select id="leaf-select" aria-label="Open Leaf" ${leaves.length ? "" : "disabled"}>${p?.leaf ? "" : `<option value="" selected disabled>${leaves.length ? "Choose a Leaf" : "No Leaves yet"}</option>`}${leaves.map((leaf) => `<option value="${esc(leaf.id)}" ${leaf.id === p?.id ? "selected" : ""}>${esc(leaf.title)}</option>`).join("")}</select>`;
 }
 function renderApp() {
   keepFocus(renderAppNow);
@@ -1009,6 +1023,7 @@ function renderAppNow() {
       <nav class="personal-links" aria-label="Personal"><button class="directory-link ${!p && !state.helpArticle && !state.directoryPage ? "active" : ""}" data-action="home" ${!p && !state.helpArticle && !state.directoryPage ? 'aria-current="page"' : ""}>${icon("home")}<span>Home</span></button><button class="directory-link ${p?.personal ? "active" : ""}" data-action="personal-open" ${p?.personal ? 'aria-current="page"' : ""}>${icon("person")}<span>Personal</span></button><button class="directory-link" data-action="today">${icon("calendar")}<span>Today</span></button></nav>
       <section class="sidebar-switch organisation-switch" aria-label="Organisation"><div class="side-label">ORGANISATION<button data-action="organisation-new" aria-label="New organisation" title="New organisation">${icon("plus")}</button></div><div class="sidebar-choice"><select id="organisation-select" aria-label="Switch organisation">${state.organisations.map((o) => `<option value="${esc(o.id)}" ${o.id === state.organisation?.id ? "selected" : ""}>${esc(o.title)}</option>`).join("")}</select></div></section>
       <section class="sidebar-switch project-switch" aria-label="Projects"><div class="side-label">PROJECTS<button data-action="project-new" aria-label="New project" title="New project">${icon("plus")}</button></div><div class="sidebar-choice">${projectSelectHTML(p)}</div></section>
+      <section class="sidebar-switch leaf-switch" aria-label="Leaves"><div class="side-label">LEAVES<button data-action="leaf-new" aria-label="New Leaf" title="New Leaf: one view over several projects">${icon("plus")}</button></div><div class="sidebar-choice">${leafSelectHTML(p)}</div></section>
       <div class="phone-drawer-utilities" role="group" aria-label="Settings, roadmap and help" style="--tiles:3"><button class="button" data-action="settings" aria-label="Settings" ${(p ? state.view === "settings" : state.directoryPage === "settings") ? 'aria-current="page"' : ""}>${icon("settings")}<span>Settings</span></button><button class="button" data-action="help-article" data-id="roadmap" aria-label="Roadmap" ${state.helpArticle === "roadmap" ? 'aria-current="page"' : ""}>${icon("flag")}<span>Roadmap</span></button><button class="button" data-action="help" aria-label="Help & guides" ${state.helpArticle && state.helpArticle !== "roadmap" ? 'aria-current="page"' : ""}>${icon("help")}<span>Help</span></button></div>
       <div class="side-bottom">
       <div class="side-footer"><span class="dot"></span>Local workspace${headerStatus.versionHTML()}</div></div>
@@ -1073,11 +1088,11 @@ function safeColor(value) {
   return /^#[0-9a-f]{6}$/i.test(value) ? value : "#66856f";
 }
 function welcomePage(panel) {
-  const projects = organisationProjects();
+  const projects = [...organisationProjects(), ...organisationProjects(undefined, true)];
   if (projects.length)
     return `${warningsHTML(state.globalWarnings)}<div class="project-grid">${projects.map((project) => {
       const description = String(project.body || "").split("\n").find((line) => line.trim());
-      return `<button class="project-card" id="home-row-${esc(panel)}-${esc(project.id)}" data-action="project-open" data-id="${esc(project.id)}"><span class="project-mark" style="background:${safeColor(project.color)}"></span><span class="project-card-copy"><strong>${esc(project.title)}</strong>${description ? `<small>${esc(description)}</small>` : ""}</span>${icon("arrow")}</button>`;
+      return `<button class="project-card" id="home-row-${esc(panel)}-${esc(project.id)}" data-action="project-open" data-id="${esc(project.id)}"><span class="project-mark" style="background:${safeColor(project.color)}"></span><span class="project-card-copy"><strong>${esc(project.title)}</strong>${description ? `<small>${esc(description)}</small>` : ""}</span>${icon(project.leaf ? "leaf" : "arrow")}</button>`;
     }).join("")}</div>`;
   return `${warningsHTML(state.globalWarnings)}<div class="home-projects-empty"><p>Bring your projects, plans, and scattered ideas together. An open canvas for your work, with Markdown at its heart.</p><div class="welcome-actions"><button class="button primary" data-action="project-new">${icon("plus")}Create a project</button><button class="button" data-action="demo">Explore an example ${icon("arrow")}</button></div></div>`;
 }
@@ -1096,7 +1111,7 @@ function newMenuHTML(phone = false) {
   const config = state.project && state.config;
   // A personal space holds documents only; a project offers what its views show (T39).
   const items = state.project?.personal ? documents : [
-    cardsOn(config) && `<button type="button" data-action="task-new">${icon("task")}Card</button>`,
+    cardsOn(config) && (!state.wells || newCardProject(state)) && `<button type="button" data-action="task-new">${icon("task")}Card</button>`,
     viewOn(config, "documents") && documents,
     viewOn(config, "board") && `<button type="button" data-action="board-new">${icon("board")}Board</button>`,
     `<button type="button" data-action="personal-document">${icon("person")}Personal document</button>`,
@@ -1168,9 +1183,10 @@ function projectPage() {
     metric = features.progress(),
     done = metric.done,
     progress = metric.percent;
-  return `<section class="hero"><div><div class="eyebrow project-kicker"><span class="project-mark" style="background:${safeColor(state.project.color)}"></span>PROJECT WORKSPACE</div><h1>${esc(state.project.title)}</h1>${description ? `<p>${esc(description)}</p>` : ""}</div></section>
+  return `<section class="hero"><div><div class="eyebrow project-kicker"><span class="project-mark" style="background:${safeColor(state.project.color)}"></span>${state.wells ? "LEAF" : "PROJECT WORKSPACE"}</div><h1>${esc(state.project.title)}</h1>${description ? `<p>${esc(description)}</p>` : ""}</div></section>
     <div class="stats-strip"><span class="stat">${icon("task")}<strong>${total}</strong> cards</span><span class="stat-divider"></span><span class="stat"><span class="progress"><span style="width:${progress}%"></span></span><strong>${progress}%</strong> complete</span><span class="stat-divider"></span><span class="stat">${icon("check")}<strong>${done}</strong> done</span><span class="stat">${icon("file")}Markdown workspace</span></div>
     ${warningsHTML([...state.globalWarnings, ...state.warnings])}
+    ${state.unavailable ? `<p class="connection-banner">${state.unavailable} ${state.unavailable === 1 ? "Well of this Leaf is" : "Wells of this Leaf are"} not shown: you cannot open ${state.unavailable === 1 ? "it, or it is" : "them, or they are"} in Trash.</p>` : ""}
 
     ${lists.html()}<div id="view-toolbar"></div><section id="view-content"></section>`;
 }
@@ -1186,6 +1202,7 @@ function renderViewNow(onlyContent) {
   navigation.schedule();
   features.homeVisitCurrent();
   updateViewLayout(state);
+  app.toggleAttribute("data-leaf", !!state.wells);
   if (
     state.boardTaskEditor &&
     state.selectedBoard !== state.boardTaskEditor.board
@@ -1230,7 +1247,7 @@ function renderViewNow(onlyContent) {
         ? boardToolbar()
         : state.view === "overview"
           ? ""
-          : `<div class="toolbar"><div class="toolbar-left"><label class="search">${icon("search")}<input id="search" type="search" aria-label="Search cards" placeholder="Find a card…" value="${esc(state.search)}"></label><select id="filter-status" class="filter" aria-label="Filter by status"><option value="all">All statuses</option>${options(statuses, state.status, statusNames)}</select><select id="filter-type" class="filter" aria-label="Filter by card type"><option value="all">All types</option>${options(types, state.type)}</select>${["table", "calendar"].includes(state.view) ? "" : cardIdsButton(storage, icon)}${bookmarks.button("view", state.project.id, state.view)}</div><div class="toolbar-right"><select id="sort" class="filter" aria-label="Sort cards">${sortGroups.map(([group, values]) => [group, values.filter((value) => fieldOn(state.config, value))]).filter(([, values]) => values.length).map(([group, values]) => (group ? `<optgroup label="${group}">${options(values, state.sort, sortNames)}</optgroup>` : options(values, state.sort, sortNames))).join("")}</select></div><div class="view-controls"></div></div>`;
+          : `<div class="toolbar"><div class="toolbar-left"><label class="search">${icon("search")}<input id="search" type="search" aria-label="Search cards" placeholder="Find a card…" value="${esc(state.search)}"></label><select id="filter-status" class="filter" aria-label="Filter by status"><option value="all">All statuses</option>${options(statuses, state.status, statusNames)}</select><select id="filter-type" class="filter" aria-label="Filter by card type"><option value="all">All types</option>${options(types, state.type)}</select>${["table", "calendar"].includes(state.view) ? "" : cardIdsButton(storage, icon)}${bookmarks.button("view", state.project.id, state.view)}</div><div class="toolbar-right"><select id="sort" class="filter" aria-label="Sort cards">${sortGroups.map(([group, values]) => [group, values.filter((value) => sortOffered(value, state.config))]).filter(([, values]) => values.length).map(([group, values]) => (group ? `<optgroup label="${group}">${options(values, state.sort, sortNames)}</optgroup>` : options(values, state.sort, sortNames))).join("")}</select></div><div class="view-controls"></div></div>`;
   }
   const content = $("#view-content");
   // Tree, Table, Kanban with its columns, Month, Agenda, Capacity's table and a board's tools carry
@@ -1271,7 +1288,7 @@ function renderViewNow(onlyContent) {
   const view =
     !tasks.length &&
     !["kanban", "overview", "capacity", "table", "timeline", "calendar"].includes(state.view)
-      ? `<div class="empty">${icon("leaf")}<h2>${state.tasks.length ? "No matching cards" : "Create your first card"}</h2><p>${state.tasks.length ? "No cards match the current filters. Archived cards are hidden unless Include archived is selected." : ["list", "tree"].includes(state.view) ? "Choose New → Card to add your first card." : "Add your first card, then make the plan your own."}</p>${state.tasks.length ? '<button class="button soft" data-action="filters-reset">Clear filters</button>' : ["list", "tree"].includes(state.view) ? "" : '<button class="button soft" data-action="task-new">${icon("plus")}Add a card</button>'}</div>`
+      ? `<div class="empty">${icon("leaf")}<h2>${state.tasks.length ? "No matching cards" : noCards(state)?.[0] || "Create your first card"}</h2><p>${state.tasks.length ? "No cards match the current filters. Archived cards are hidden unless Include archived is selected." : noCards(state)?.[1] || (["list", "tree"].includes(state.view) ? "Choose New → Card to add your first card." : "Add your first card, then make the plan your own.")}</p>${state.tasks.length ? '<button class="button soft" data-action="filters-reset">Clear filters</button>' : ["list", "tree"].includes(state.view) ? "" : '<button class="button soft" data-action="task-new">${icon("plus")}Add a card</button>'}</div>`
       : renderers[state.view](tasks);
   setHTML(content, view.html ?? view, morphPage());
   const controls = $(".view-controls");
@@ -1294,7 +1311,7 @@ const { assigneeHTML, priorityHTML, dueHTML, taskDateButton, inlineTaskFields } 
 const { taskRow, listView } = listRows({ ...rowContext, assigneeHTML, taskDateButton, inlineTaskFields });
 const tree = taskTree({ state, icon, taskRow });
 function parentOptions(current, exclude) {
-  return `<option value="">No parent</option>${state.tasks
+  return `<option value="">No parent</option>${home(state, task(exclude)).tasks
     .filter((t) => t.id !== exclude)
     .map(
       (t) =>
@@ -1721,33 +1738,44 @@ function draftTaskDialog(nodeId = "new") {
 
 let trailBusy = false;
 function taskDialog(id = null, defaults = {}, replace = false) {
-  if (id && window.pencilsHost && window.pencilsHost.openCard(id) !== false) return; // in Obsidian a card opens as its note
+  if (id && window.pencilsHost && window.pencilsHost.openCard(id, task(id)?.project) !== false) return; // in Obsidian a card opens as its note
   finishPopupExits();
   // "follow": opened from inside the editor, so Back can return to the card it replaces (F0.21-98).
   const from = replace === "follow" ? $("#task-form")?.dataset.id : null;
   if (!replace && !$(".task-dialog")) cardTrail.clear();
-  if (id && state.project) features.homeVisit("card", state.project.id, id);
+  if (id && state.project) features.homeVisit("card", task(id)?.project || state.project.id, id);
   if (!id && state.boardTaskEditor && !$("#task-form")?.dataset.id) {
     focusOnOpen($("#task-form [name=title]"), $('.task-dialog [data-action="dialog-close"]'));
     return;
   }
+  const project = !id && state.wells ? newCardProject(state, defaults) : undefined;
+  if (project === "") return toast("This Leaf has no project that takes your new cards. Choose one in Settings → Wells.", true);
+  // The rules and the people of the card's own project.
+  const own = home(state, id ? task(id) : { project }), { types, statuses } = own.config;
   const t = id
     ? task(id)
     : {
         title: "",
         body: "",
         type: types.includes("task") ? "task" : types[0],
-        status: initialStatus(state.config),
+        status: initialStatus(own.config),
         priority: defaultPriority,
         parent: null,
         // The project's auto-assignee (F0.22-25), while they are in the project.
-        assignee: (fieldOn(state.config, "assignee") && projectPeople(state).find((p) => p.id === state.config.default_assignee)?.name) || "",
+        assignee: (fieldOn(own.config, "assignee") && projectPeople(own).find((p) => p.id === own.config.default_assignee)?.name) || "",
         due: "",
         tags: [],
         ...(state.view === "calendar" && storage.get("calendar-mode") === "board" ? calendarFilterDefaults(state) : {}),
         ...defaults,
+        ...(project && { project }),
       };
   if (!t) return;
+  // The choices of the page can be those of another project.
+  if (project) {
+    if (!statuses.includes(t.status)) t.status = initialStatus(own.config);
+    if (!types.includes(t.type)) t.type = types.includes("task") ? "task" : types[0];
+    if (!projectPeople(own).some((person) => person.name === t.assignee)) t.assignee = "";
+  }
   if (from && id && from !== id) cardTrail.push(from);
   const isDraft = !!t.draftNode;
   state.dialogTask = t;
@@ -1764,8 +1792,8 @@ function taskDialog(id = null, defaults = {}, replace = false) {
         icon: `priority-${value}`,
       })),
     )}</div>`,
-    status: `<label class="field"><span class="field-name">Status</span><select name="status" aria-label="Status" ${taskColorAttributes(state, "status", t.status)}>${options(id ? nextStatuses(state.config, t.status) : statuses, t.status, statusNames)}</select></label>`,
-    assignee: `<label class="field task-assignee-field"><span class="field-name">Assignee</span><span class="task-assignee-choice"><span data-assignee-avatar>${assigneeHTML(t)}</span><select name="assignee" aria-label="Assignee" ${taskColorAttributes(state, "assignee", t.assignee)} ${assigneeHint(state) ? 'aria-describedby="task-assignee-help"' : ""}>${assigneeOptions(state, t.assignee, esc)}</select></span></label>`,
+    status: `<label class="field"><span class="field-name">Status</span><select name="status" aria-label="Status" ${taskColorAttributes(state, "status", t.status)}>${options(id ? nextStatuses(own.config, t.status) : statuses, t.status, statusNames)}</select></label>`,
+    assignee: `<label class="field task-assignee-field"><span class="field-name">Assignee</span><span class="task-assignee-choice"><span data-assignee-avatar>${assigneeHTML(t)}</span><select name="assignee" aria-label="Assignee" ${taskColorAttributes(state, "assignee", t.assignee)} ${assigneeHint(own) ? 'aria-describedby="task-assignee-help"' : ""}>${assigneeOptions(own, t.assignee, esc)}</select></span></label>`,
   };
   // A new card has no actions, so its close button ends the title row instead of a row of its own (F0.21-93).
   const closeButton = `<button type="button" class="icon-button" data-action="dialog-close" aria-label="Close dialog">${icon("close")}</button>`;
@@ -1778,15 +1806,15 @@ function taskDialog(id = null, defaults = {}, replace = false) {
         types.map((value) => ({ value, label: label(value), icon: typeIconName(state.config, value) })),
         true,
       )}
-    </div>${t.key || id ? `<span class="task-id task-key" title="${esc(t.key || id)}">${esc(t.key || id)}</span>` : isDraft ? '<span class="task-id task-key">Draft</span>' : ""}${id ? bookmarks.button("card", state.project.id, id) : ""}</div>`;
-  const html = `<dialog class="dialog task-dialog" aria-label="Card editor"><form id="task-form" class="${id ? "task-edit-form" : "task-create-form"}" data-board="${esc(!id && ["board", "drawing"].includes(state.view) ? state.selectedBoard : "")}" data-draft-node="${esc(t.draftNode || "")}" data-id="${esc(id || "")}"${id ? "" : ` data-create-off="${esc((state.config?.create_off || []).join(" "))}"`} data-revision="${esc(t.revision || "")}">
+    </div>${t.key || id ? `<span class="task-id task-key" title="${esc(t.key || id)}">${esc(t.key || id)}</span>` : isDraft ? '<span class="task-id task-key">Draft</span>' : ""}${id ? bookmarks.button("card", t.project || state.project.id, id) : ""}${id && own !== state ? `<button type="button" class="button small task-project" data-action="project-open" data-id="${esc(t.project)}" title="Open the project of this card">${esc(own.project.title)}</button>` : ""}</div>`;
+  const html = `<dialog class="dialog task-dialog" aria-label="Card editor"><form id="task-form" class="${id ? "task-edit-form" : "task-create-form"}" data-board="${esc(!id && ["board", "drawing"].includes(state.view) ? state.selectedBoard : "")}" data-draft-node="${esc(t.draftNode || "")}" data-id="${esc(id || "")}"${id ? "" : ` data-create-off="${esc((own.config?.create_off || []).join(" "))}"`} data-revision="${esc(t.revision || "")}">
     <div class="dialog-head task-editor-head">${id || isDraft ? `<div class="task-editor-header-row">${id && cardTrail.peek() ? (() => { const name = `Back to ${task(cardTrail.peek())?.key || cardTrail.peek()}`; return `<button type="button" class="icon-button" data-action="task-back" aria-label="${esc(name)}" title="${esc(name)}">${icon("arrow-left")}</button>`; })() : ""}${identity}${id ? `<div class="task-editor-actions" role="group" aria-label="Card actions"><button type="button" class="icon-button danger" data-action="task-delete" data-id="${esc(id)}" aria-label="Delete card" title="Delete card">${icon("trash")}</button><button type="button" class="icon-button" data-feature="task-duplicate" aria-label="Duplicate card" title="Duplicate card">${icon("duplicate")}</button><button type="button" class="icon-button" data-feature="task-archive" aria-label="${t.archived ? "Unarchive card" : "Archive card"}" title="${t.archived ? "Unarchive card" : "Archive card"}">${icon("archive")}</button><button type="button" class="icon-button" data-feature="task-history" aria-expanded="false" aria-label="Version history" title="Version history">${icon("clock")}</button><button type="button" class="icon-button" data-feature="task-comments" aria-expanded="false" aria-label="Card comments" title="Comments">${icon("comment")}</button><button type="button" class="icon-button" data-feature="task-board" aria-pressed="false" aria-label="Card board" title="Card board">${icon("board")}</button></div>` : isDraft ? `<div class="task-editor-actions" role="group" aria-label="Draft actions"><button type="button" class="icon-button" data-feature="draft-finalise" aria-label="Finalise card" title="Finalise card">${icon("task")}</button></div>` : ""}${closeButton}</div>` : ""}<div class="task-title-row">${id || isDraft ? "" : identity}<input class="title-input" name="title" aria-label="Card title" value="${esc(t.title)}" placeholder="Card title" required maxlength="300" autofocus>${id || isDraft ? "" : closeButton}</div></div>
     <div class="task-editor-content"><div class="dialog-body"><div class="form-error hidden" role="alert"></div>
-      <div class="task-metadata"><div class="task-metadata-main"><div class="task-fields field-box">${metadata.assignee}${metadata.status}${metadata.priority}</div><div class="field task-dates"><span class="field-name">Dates</span>${taskDateRangeHTML(t, esc, icon)}</div></div>${taskTagsHTML(state, t.tags || [], esc, icon)}</div>
-      ${assigneeHint(state) ? `<p id="task-assignee-help" class="sr-only">${esc(assigneeHint(state))}</p>` : ""}
+      <div class="task-metadata"><div class="task-metadata-main"><div class="task-fields field-box">${project ? `<label class="field task-project-field"><span class="field-name">Project</span><select name="project" aria-label="Project">${state.wells.filter((well) => well.write).map((well) => `<option value="${esc(well.id)}" ${well.id === project ? "selected" : ""}>${esc(well.title)}</option>`).join("")}</select></label>` : ""}${metadata.assignee}${metadata.status}${metadata.priority}</div><div class="field task-dates"><span class="field-name">Dates</span>${taskDateRangeHTML(t, esc, icon)}</div></div>${taskTagsHTML(state, t.tags || [], esc, icon)}</div>
+      ${assigneeHint(own) ? `<p id="task-assignee-help" class="sr-only">${esc(assigneeHint(own))}</p>` : ""}
       ${taskDescriptionHTML(t.body, { esc, icon })}
       <input type="hidden" name="parent" value="${esc(t.parent || "")}">
-      <select name="dependencies" multiple hidden>${[...new Set([...(t.dependencies || []), ...state.tasks.filter(task => task.id !== id).map(task => task.id)])].map(dependency => `<option value="${esc(dependency)}" ${(t.dependencies || []).includes(dependency) ? "selected" : ""}>${esc(dependency)}</option>`).join("")}</select>
+      <select name="dependencies" multiple hidden>${[...new Set([...(t.dependencies || []), ...own.tasks.filter(task => task.id !== id).map(task => task.id)])].map(dependency => `<option value="${esc(dependency)}" ${(t.dependencies || []).includes(dependency) ? "selected" : ""}>${esc(dependency)}</option>`).join("")}</select>
       <input type="hidden" name="tags" value="${esc(JSON.stringify(t.tags || []))}">
       <input type="hidden" name="pendingSubtasks" value="${esc(JSON.stringify(t.subtasks || []))}"><input type="hidden" name="creation_request" value="${id ? "" : randomUUID()}">
       ${(t.related_records || []).map(record => `<input type="hidden" name="related_records" value="${esc(record)}">`).join("")}
@@ -1819,6 +1847,19 @@ function taskDialog(id = null, defaults = {}, replace = false) {
   showOpenCard($("#task-form")?.dataset.id);
 }
 
+// Another project for a new card of a Leaf: the form is drawn again with its statuses, types and people.
+function changeCardProject(select) {
+  const { form } = select, data = { ...Object.fromEntries(new FormData(form)), ...features.taskData(form) }, { value } = select;
+  // Files and other cards belong to the project that the form had.
+  if (/attachments\/a-/.test(data.body + JSON.stringify(data.notes)) || data.parent || data.dependencies.length || data.related_records.length) {
+    select.value = state.dialogTask.project;
+    return toast("This card has files or relations in the first project. Remove them, and then choose another project.", true);
+  }
+  taskDialog(null, { ...data, project: value, createAnother: data.createAnother === "on" }, true);
+  state.dirty = true;
+  $("#task-form [name=project]")?.focus({ preventScroll: true });
+}
+
 async function openHelp(article = "start") {
   const id = (await loadHelp()).helpArticle(article).id;
   if (state.helpArticle === id) return;
@@ -1834,9 +1875,10 @@ async function openHelp(article = "start") {
 async function patchTask(id, changes, rerender = true, shown = null) {
   const t = task(id);
   if (!t) throw new Error("Card no longer exists.");
-  if (changes.status && !canTransition(state.config, t.status, changes.status))
-    throw new Error(transitionError(state.config, t.status, changes.status));
-  const done = (status) => state.config.done.includes(status);
+  const config = configOf(state.config, t);
+  if (changes.status && !canTransition(config, t.status, changes.status))
+    throw new Error(transitionError(config, t.status, changes.status));
+  const done = (status) => config.done.includes(status);
   if (changes.status && done(changes.status) && !done(t.status)) strikeTitle(id);
   const base = structuredClone(t);
   Object.assign(t, changes);
@@ -2227,6 +2269,9 @@ document.addEventListener("click", async (event) => {
         break;
       case "project-new":
         projectDialog();
+        break;
+      case "leaf-new":
+        if (canNavigate()) leafDialog({ state, esc, icon, api, safeColor, showDialog, closeDialog, dialogHead, refresh, openProject });
         break;
       case "settings-close":
         if (features.settingsBack()) break;
@@ -2679,6 +2724,7 @@ document.addEventListener("submit", async (event) => {
         await refresh();
         closeDialog(true);
         taskDialog(null, {
+          project: data.project,
           type: data.type,
           parent: data.parent,
           status: data.status,
@@ -2776,6 +2822,11 @@ document.addEventListener("change", async (event) => {
       if (state.menu) setSidebarOpen(false);
       if (!(await openProject(el.value))) el.value = chosenProjectId();
     }
+    if (el.id === "leaf-select") {
+      if (state.menu) setSidebarOpen(false);
+      if (!(await openProject(el.value))) el.value = state.wells ? state.project.id : "";
+    }
+    if (el.name === "project" && el.form?.id === "task-form") changeCardProject(el);
     if (el.id === "filter-status") {
       state.status = el.value;
       state.page = 0;
@@ -2811,7 +2862,7 @@ document.addEventListener("change", async (event) => {
       el.disabled = false;
       if (field === "status")
         el.innerHTML = options(
-          nextStatuses(state.config, task(id).status),
+          nextStatuses(configOf(state.config, task(id)), task(id).status),
           task(id).status,
           statusNames,
         );

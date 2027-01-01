@@ -1,0 +1,7 @@
+/* A Leaf: one view over several projects (leaves.js, leaf-settings.js). */
+.leaf-dialog { --settings-controls: 172px; }
+.leaf-dialog .dialog-body > .field { margin-bottom: 16px; }
+.well-row .project-mark { display: inline-block; margin-inline-end: 4px; vertical-align: -1px; }
+/* The order of a card belongs to its project. In a grouped List the handle moves a card to another group. */
+#app[data-leaf] :is(.spreadsheet, .tree-row) .task-reorder-handle { visibility: hidden; }
+.task-project { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

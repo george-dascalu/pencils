@@ -1,5 +1,6 @@
 import { canTransition, transitionError } from "./workflow-model.js";
 import { hierarchyError } from "./hierarchy-model.js";
+import { configOf } from "./leaves.js";
 const dateValid = (value) =>
   !value ||
   (/^\d{4}-\d{2}-\d{2}$/.test(value) &&
@@ -11,9 +12,9 @@ export function preparePaste(
   text,
   targets,
   mapping,
-  config,
+  all,
   allTasks,
-  allowedPeople = null,
+  peopleOf = () => null, // the names that a card can have, or null for any name
 ) {
   const rows = text
     .replace(/\r/g, "")
@@ -32,16 +33,20 @@ export function preparePaste(
       errors.push(`Row ${r + 1}: add enough card rows before pasting.`);
       continue;
     }
-    const patch = {};
+    const patch = {}, config = configOf(all, task), allowedPeople = peopleOf(task);
     for (let c = 0; c < rows[r].length; c++) {
       const key = mapping[c],
         text = rows[r][c],
         field = config.fields.find((f) => `fields.${f.id}` === key);
+      if (key?.startsWith("fields.") && !field) {
+        fieldError(r, key, "the project of this card does not have this field.");
+        continue;
+      }
       if (key === "body") {
         fieldError(r, "Description", "Open the card editor to edit its description.");
         continue;
       }
-      if (!key || ["key", "created", "updated"].includes(key)) {
+      if (!key || ["key", "project", "created", "updated"].includes(key)) {
         fieldError(r, key || `column ${c + 1}`, "choose an editable column.");
         continue;
       }
@@ -137,7 +142,7 @@ export function preparePaste(
       }
       seen.add(parent);
       const ancestor = projected.get(parent);
-      if (!ancestor) {
+      if (!ancestor || ancestor.project !== task.project) {
         errors.push(
           `${task.key || task.title}: parent must be a card ID in this project.`,
         );
@@ -148,7 +153,7 @@ export function preparePaste(
   }
   for (const task of projected.values()) {
     if (!patches.has(task.id) && !patches.has(task.parent)) continue;
-    const error = hierarchyError(config, task, projected.get(task.parent));
+    const error = hierarchyError(all, task, projected.get(task.parent));
     if (error) errors.push(error);
   }
   return { rows, patches, errors };

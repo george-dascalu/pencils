@@ -6,6 +6,7 @@ import { priorityLabel } from './task-priority.js';
 import { inGroup } from './task-group-order.js';
 import { bottomBarTop } from './popover-position.js';
 import { MOTION } from "./motion.js";
+import { projectName } from "./leaves.js";
 
 export function taskReorderHandle(t, esc) {
   return `<button type="button" class="task-reorder-handle" data-task-reorder="${esc(t.id)}" aria-label="Reorder ${esc(t.title)}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" title="Drag to reorder. Alt + Up/Down moves this card." ><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01"/></svg></button>`;
@@ -18,7 +19,7 @@ export function taskReorder(ctx, tableTools) {
   const rowSelector = "#view-content [data-task-order-row]";
   const rows = () => [...document.querySelectorAll(rowSelector)];
   const groupedList = () => state.view === 'list' && state.groupBy !== 'none';
-  const groupLabel = (field, value) => field === 'status' ? statusLabel(state.config, value) : field === 'priority' ? priorityLabel(value) : field === 'tags' ? value || 'No tag' : value ? ctx.label(value) : 'Unassigned';
+  const groupLabel = (field, value) => field === 'status' ? statusLabel(state.config, value) : field === 'priority' ? priorityLabel(value) : field === 'tags' ? value || 'No tag' : field === 'project' ? projectName(state.config, value) : value ? ctx.label(value) : 'Unassigned';
   const clearDropTargets = () => document.querySelectorAll('.task-group-drop-target').forEach(el => el.classList.remove('task-group-drop-target'));
   const hierarchy = () => state.view === "tree" || (state.view === "table" && tableTools.preferences().outline);
   const siblings = (a, b) => !hierarchy() || (task(a)?.parent || null) === (task(b)?.parent || null);
@@ -96,7 +97,8 @@ export function taskReorder(ctx, tableTools) {
     const scope = changesGroup
       ? ctx.filteredTasks().filter(t => t.id === id || inGroup(t, destinationGroup.field, destinationGroup.value)).map(t => t.id)
       : orderedScope(id, crossGroup, group(source));
-    const changes = target ? reorderTasks(state.tasks, scope, id, target, after) : [];
+    const changes = target && !state.wells ? reorderTasks(state.tasks, scope, id, target, after) : [];
+    if (state.wells && !Object.keys(fieldChanges).length) { toast("A Leaf has no manual order: the order of a card belongs to its project."); return; }
     if (!changes.length && !Object.keys(fieldChanges).length) return;
     const updates = new Map(changes.map(({id,order}) => [id,{order}]));
     if (Object.keys(fieldChanges).length) updates.set(id,{...updates.get(id),...fieldChanges});
@@ -104,9 +106,11 @@ export function taskReorder(ctx, tableTools) {
     const scroll = scroller(), position = { top: scroll.scrollTop, left: scroll.scrollLeft };
     const before = new Map(all.map(r => [r.dataset.taskOrderRow, r.getBoundingClientRect().top]));
     if (from != null) before.set(id, from);
-    state.sort = "order";
-    state.sortDir = 1;
-    storage.set(`sort:${project}`, "order");
+    if (!state.wells) {
+      state.sort = "order";
+      state.sortDir = 1;
+      storage.set(`sort:${project}`, "order");
+    }
     if (state.view === "table") {
       tableTools.preferences().sorts = [];
       if (crossGroup) tableTools.preferences().groups = [];

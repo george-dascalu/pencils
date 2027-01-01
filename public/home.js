@@ -45,7 +45,7 @@ export function installHome(ctx) {
   let filled = new Map(), draws = 0;
   const panelsUI = anchoredPanel(ctx);
   const me = () => state.session?.user?.name || state.session?.user?.username || "";
-  const projects = () => state.projects.filter((p) => p.organisation === state.organisation?.id && !p.archived && !p.personal);
+  const projects = () => state.projects.filter((p) => p.organisation === state.organisation?.id && !p.archived && !p.personal && !p.leaf);
   // A panel with no project of its own reads the project Home shows: the one chosen last, or else the first (homeProject in app.js).
   const projectOf = (settings) => projects().find((p) => p.id === settings.project) || projects().find((p) => p.id === ctx.storage.get(`project:${state.organisation?.id}`, null)) || projects()[0] || null;
   const newId = () => `p-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;

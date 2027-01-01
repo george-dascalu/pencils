@@ -1,14 +1,16 @@
 import { fieldOn } from "./card-fields.js";
 import { projectTags } from "./project-tags.js";
+import { projectName } from "./leaves.js";
 import { validQuery, compileQuery } from "./query-model.js";
 // Shared table rules: no task mutations, stable ordering, and empty values last.
 export const tableFieldKeys =
-  /^(key|created|updated|title|body|type|status|priority|parent|assignee|start|due|estimate|tags|fields\.[a-zA-Z][a-zA-Z0-9_-]*)$/;
+  /^(key|project|created|updated|title|body|type|status|priority|parent|assignee|start|due|estimate|tags|fields\.[a-zA-Z][a-zA-Z0-9_-]*)$/;
 export function tableFields(config) {
   return [
     ["type", "Type", "options"],
     ["key", "ID", "text"],
     ["title", "Title", "text"],
+    ...(config.homes ? [["project", "Project", "options"]] : []),
     ["assignee", "Assignee", "options"],
     ["status", "Status", "options"],
     ["priority", "Priority", "options"],
@@ -156,7 +158,9 @@ export function compareTableValues(a, b, key, dir, config, tasks) {
     key === "parent"
       ? (tasks instanceof Map ? tasks.get(v) : tasks.find((t) => t.id === v))
           ?.title || v
-      : valueKey(v);
+      : key === "project"
+        ? projectName(config, v)
+        : valueKey(v);
   return (
     dir *
     (order && order.includes(a) && order.includes(b)

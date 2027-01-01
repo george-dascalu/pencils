@@ -22,6 +22,7 @@ import { bottomBarTop } from "./popover-position.js";
 import { focusOnOpen } from "./open-focus.js";
 import { hierarchyError } from "./hierarchy-model.js";
 import { cardRoot } from "./card-root.js";
+import { configOf, home } from "./leaves.js";
 
 const FIELDS = [["type", "Type"], ["assignee", "Assignee"], ["status", "Status"], ["priority", "Priority"], ["dates", "Dates"], ["tags", "Tags"]];
 const GLYPHS = { assignee: "person", status: "status", priority: "flag", dates: "calendar", tags: "tag" };
@@ -38,6 +39,8 @@ export function cardMenu(ctx) {
   let sub = null;
   const config = () => state.config;
   const same = (cards, read) => cards.every((t) => read(t) === read(cards[0]));
+  // The choices are those of the cards' project. Cards of several projects have the choices of the Leaf.
+  const own = (cards) => (same(cards, (t) => t.project) ? home(state, cards[0]) : state);
   const dateText = (t) => [t.start, t.due].filter(Boolean).map(formatDay).filter((d, i, all) => all.indexOf(d) === i).join(" – ");
   function value(field, cards) {
     const t = cards[0], mixed = (read) => !same(cards, read);
@@ -52,7 +55,7 @@ export function cardMenu(ctx) {
   const item = (attrs, inner, extra = "") => `<button type="button" class="document-panel-item${extra}" ${attrs}>${inner}</button>`;
   function fieldRow(field, name, cards) {
     const locked = cards.some((t) => sourceReadOnly(t, field === "dates" ? "due" : field));
-    const glyph = field === "type" ? (same(cards, (c) => c.type) ? typeIcon(icon, config(), cards[0].type) : icon("task")) : icon(GLYPHS[field]);
+    const glyph = field === "type" ? (same(cards, (c) => c.type) ? typeIcon(icon, own(cards).config, cards[0].type) : icon("task")) : icon(GLYPHS[field]);
     // Dates opens the card's date editor; the others open their choices.
     const attrs = field === "dates" ? 'data-card-action="dates" aria-haspopup="dialog"' : `data-card-field="${field}" aria-haspopup="true" aria-expanded="false"`;
     const row = item(`${attrs}${locked ? " disabled" : ""}`, `${glyph}<span class="card-menu-name">${name}</span><span class="card-menu-value">${value(field, cards)}</span>${field === "dates" ? "" : icon("chevron-right")}`, " card-menu-field");
@@ -76,21 +79,21 @@ export function cardMenu(ctx) {
     return item(`data-card-set="${field}" data-value="${esc(val)}"${current ? ' aria-current="true"' : ""}${enabled ? "" : " disabled"}`, `${inner}${tick(current)}`, " card-menu-choice");
   }
   function people(cards, filter = "") {
-    const query = filter.trim().toLowerCase(), list = projectPeople(state).filter((p) => !query || p.name.toLowerCase().includes(query));
-    return `${query ? "" : choice("assignee", "", `${icon("person")}<span>Unassigned</span>`, cards)}${list.map((p) => choice("assignee", p.name, `<span class="card-menu-avatar" ${taskColorAttributes(state, "assignee", p.name)} aria-hidden="true">${esc(shortName(state, p.name))}</span><span>${esc(p.name)}</span>`, cards)).join("")}${list.length || !query ? "" : '<p class="card-menu-empty">No one matches.</p>'}`;
+    const query = filter.trim().toLowerCase(), list = projectPeople(own(cards)).filter((p) => !query || p.name.toLowerCase().includes(query));
+    return `${query ? "" : choice("assignee", "", `${icon("person")}<span>Unassigned</span>`, cards)}${list.map((p) => choice("assignee", p.name, `<span class="card-menu-avatar" ${taskColorAttributes(state, "assignee", p.name)} aria-hidden="true">${esc(shortName(state, p.name))}</span><span>${esc(p.name)}</span>`, cards, cards.every((t) => projectPeople(home(state, t)).some((one) => one.name === p.name)))).join("")}${list.length || !query ? "" : '<p class="card-menu-empty">No one matches.</p>'}`;
   }
   function choicesHTML(field, cards) {
-    const c = config();
+    const c = own(cards).config;
     // Only types the placement rules allow under the card's parent and over its children.
     const fits = (t, type) => {
       const next = { ...t, type };
-      return !hierarchyError(c, next, (t.parent && task(t.parent)) || null) && !state.tasks.some((child) => child.parent === t.id && hierarchyError(c, child, next));
+      return configOf(c, t).types.includes(type) && !hierarchyError(c, next, (t.parent && task(t.parent)) || null) && !state.tasks.some((child) => child.parent === t.id && hierarchyError(c, child, next));
     };
     if (field === "type") return c.types.map((type) => choice("type", type, `${typeIcon(icon, c, type)}<span>${esc(label(type))}</span>`, cards, cards.every((t) => t.type === type || fits(t, type)))).join("");
-    if (field === "status") return c.statuses.map((s) => choice("status", s, `${taskColorDot(state, "status", s)}<span>${esc(statusLabel(c, s))}</span>`, cards, cards.every((t) => canTransition(c, t.status, s)))).join("");
+    if (field === "status") return c.statuses.map((s) => choice("status", s, `${taskColorDot(state, "status", s)}<span>${esc(statusLabel(c, s))}</span>`, cards, cards.every((t) => canTransition(configOf(c, t), t.status, s)))).join("");
     if (field === "priority") return priorityOptions.map((p) => choice("priority", p, `<span class="card-menu-glyph" ${taskColorAttributes(state, "priority", p)}>${icon(`priority-${p}`)}</span><span>${esc(priorityLabel(p))}</span>`, cards)).join("");
     if (field === "assignee") return `<input type="search" class="card-menu-search" data-card-search aria-label="Filter people" placeholder="Filter people" autocomplete="off"><div class="card-menu-people">${people(cards)}</div>`;
-    return projectTags(c, state.tasks).map(({ name }) => {
+    return projectTags(c, own(cards).tasks).map(({ name }) => {
       const on = cards.filter((t) => (t.tags || []).includes(name)).length;
       return `<label class="document-panel-item check-control card-menu-choice"><input type="checkbox" data-card-tag="${esc(name)}" ${on === cards.length ? "checked" : ""} ${on && on < cards.length ? "data-mixed" : ""}><span class="card-menu-swatch" style="--tag-color:${tagColor(c, name)}" aria-hidden="true"></span><span>${esc(name)}</span></label>`;
     }).join("") || '<p class="card-menu-empty">No tags yet. Add them in Settings → Tags.</p>';
@@ -239,7 +242,7 @@ export function cardMenu(ctx) {
     const one = cards.length === 1, t = cards[0], count = `${cards.length} cards`;
     try {
       if (action === "open") return taskDialog(t.id);
-      if (action === "new-window") return openItemWindow("card", state.project.id, t.id);
+      if (action === "new-window") return openItemWindow("card", t.project || state.project.id, t.id);
       // Beside the card, or the card drawn again in its place.
       if (action === "dates") return dates.open(t.id, () => (opener?.isConnected ? opener : cardElement(t.id)));
       if (action === "unschedule" && one && calendarRange(t) && !sourceReadOnly(t, "due")) return change(cards, clearSchedule);

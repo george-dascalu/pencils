@@ -6,6 +6,7 @@ import { priorityOptions as priorities, priorityLabels, priorityLabel } from "./
 import { repeatMarkHTML, repeatLabel } from "./task-time-fields.js";
 import { assigneeOptions, shortName } from "./teams.js";
 import { nextStatuses } from "./workflow-model.js";
+import { configOf, home } from "./leaves.js";
 // A card's assignee, status, priority and date. Other areas get these through the ctx of
 // features.js, not by import, so scripts/affected.mjs lists this file in each area that draws them.
 export function taskFields({ state, esc, icon, options, statusNames }) {
@@ -21,7 +22,7 @@ export function taskFields({ state, esc, icon, options, statusNames }) {
     const today = new Date(),
       local = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
     return t.due
-      ? `<span class="due ${t.due < local && !state.config.done.includes(t.status) ? "overdue" : ""}">${esc(text)}</span>`
+      ? `<span class="due ${t.due < local && !configOf(state.config, t).done.includes(t.status) ? "overdue" : ""}">${esc(text)}</span>`
       : "";
   }
   function taskDateButton(t, className, summary = "") {
@@ -36,8 +37,8 @@ export function taskFields({ state, esc, icon, options, statusNames }) {
   function inlineTaskFields(t, extraClass = "", dateSummary = "") {
     const priority = t.priority || "none", assignee = t.assignee || "Unassigned";
     const control = (field, name) => `name="${field}" data-row-field="${field}" data-id="${esc(t.id)}" aria-label="${name} for ${esc(t.title)}" ${sourceReadOnly(t, field) ? 'disabled title="Managed by the connected source"' : ""}`;
-    return `<div class="row-fields field-box ${esc(extraClass)}"><label class="row-assignee row-choice ${extraClass === 'kanban-fields' ? 'kanban-assignee' : ''}" title="${esc(assignee)}">${assigneeHTML(t)}<select ${control("assignee", "Assignee")}>${assigneeOptions(state, t.assignee, esc)}</select></label>
-    ${extraClass === "kanban-fields" ? "" : `<label class="row-status row-choice" ${taskColorAttributes(state, "status", t.status)} title="${esc(statusNames[t.status] || t.status)}"><span class="field-chip field-chip-status" aria-hidden="true">${esc(statusNames[t.status] || t.status)}</span><select ${control("status", "Status")}>${options(nextStatuses(state.config, t.status), t.status, statusNames)}</select></label>`}
+    return `<div class="row-fields field-box ${esc(extraClass)}"><label class="row-assignee row-choice ${extraClass === 'kanban-fields' ? 'kanban-assignee' : ''}" title="${esc(assignee)}">${assigneeHTML(t)}<select ${control("assignee", "Assignee")}>${assigneeOptions(home(state, t), t.assignee, esc)}</select></label>
+    ${extraClass === "kanban-fields" ? "" : `<label class="row-status row-choice" ${taskColorAttributes(state, "status", t.status)} title="${esc(statusNames[t.status] || t.status)}"><span class="field-chip field-chip-status" aria-hidden="true">${esc(statusNames[t.status] || t.status)}</span><select ${control("status", "Status")}>${options(nextStatuses(configOf(state.config, t), t.status), t.status, statusNames)}</select></label>`}
     <label class="row-priority row-choice" ${taskColorAttributes(state, "priority", priority)} title="${esc(priorityLabel(priority))} priority"><span class="field-chip field-chip-priority priority ${esc(priority)}" aria-hidden="true">${icon(`priority-${priority}`)}</span><select ${control("priority", "Priority")}>${options(priorities, priority, priorityLabels)}</select></label>${taskDateButton(t,"row-due",dateSummary)}</div>`;
   }
   return { assigneeHTML, priorityHTML, dueHTML, taskDateButton, inlineTaskFields };

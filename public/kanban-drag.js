@@ -187,15 +187,18 @@ export function kanbanDrag(ctx) {
     ordered.push(...hidden);
     column.insertBefore(card, placeholder);
     clean();
-    state.sort = "order";
-    state.sortDir = 1;
-    storage.set(`sort:${state.project.id}`, "order");
+    // In a Leaf only the fields change: the order of a card belongs to its project.
+    if (!state.wells) {
+      state.sort = "order";
+      state.sortDir = 1;
+      storage.set(`sort:${state.project.id}`, "order");
+    }
     try {
       // patchTask updates local state before awaiting its persistent save queue.
       const saving = Promise.all(
         ordered.flatMap((key, order) => {
           const t = task(key);
-          const patch = { ...(t?.order !== order ? { order } : {}), ...(key === id ? changes : {}) };
+          const patch = { ...(!state.wells && t?.order !== order ? { order } : {}), ...(key === id ? changes : {}) };
           return t && Object.keys(patch).length ? [patchTask(key, patch, false)] : [];
         }),
       );
@@ -324,7 +327,7 @@ export function kanbanDrag(ctx) {
     (e) => {
       if (drag && e.key === "Escape") clean();
       const card = e.target.closest("[data-drag-task]");
-      if (!card || state.view !== "kanban" || !e.altKey || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
+      if (!card || state.view !== "kanban" || state.wells || !e.altKey || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       const ids = [...card.parentElement.querySelectorAll("[data-drag-task]")].map(el => el.dataset.dragTask);

@@ -31,6 +31,7 @@ import { promisify } from "node:util";
 import { brotliCompress, gzip, constants } from "node:zlib";
 import { BACKUP_BYTES } from "../../public/backup-limits.js";
 import { authorizeWrite } from "./access.js";
+import { leafRequest, newCard } from "../leaves.js";
 import { displayName } from "./helpers.js";
 import { mime } from "./helpers.js";
 import type {
@@ -275,13 +276,15 @@ export function createServer(
       };
       if (resource === "projects" && project) {
         const record = await store.read(store.file(project, "project"));
+        // A new card of a Leaf goes to another project: leafRequest asks for the right to change that one.
         auth.require(
           user,
           record.data.organisation,
-          ctx.write && parts[5] !== "presence" && kind !== "query",
+          ctx.write && parts[5] !== "presence" && kind !== "query" && !(record.data.leaf && newCard(ctx)),
         );
         if (!sourceAccess(user, record.data))
           throw new Problem(403, "This project contains private source data.");
+        if (record.data.leaf && (await leafRequest(ctx, record))) return reply;
       }
       await handler(ctx);
       // SSE and streamed redirects deliberately use the raw response.

@@ -8,6 +8,7 @@ import { documentFolders, documentFolder } from "./document-folders.js";
 import { hierarchyError } from "../public/hierarchy-model.js";
 import { directory, projectPeople, membersForProject } from "./teams.js";
 import { installIdentity } from "./identity.js";
+import { leaf, leafViews } from "./leaves.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -738,7 +739,7 @@ export class Store {
     return { items, warnings };
   }
   async snapshot(id, options = {}) {
-    if (options.summaries) return this.readSnapshot(id, options);
+    if (options.summaries || options.cards) return this.readSnapshot(id, options);
     const requiredVersion = this.version;
     const existing = this.snapshots.get(id);
     if (existing) {
@@ -759,11 +760,8 @@ export class Store {
     const file = this.file(id, "project");
     const project = this.public(await this.read(file), file);
     const organisation = await this.getOrganisation(project.organisation);
-    const [tasks, boards, documents] = await Promise.all([
-      this.children(id, "tasks"),
-      this.children(id, "boards", options),
-      this.children(id, "documents"),
-    ]);
+    const [tasks, boards, documents] = await Promise.all(["tasks", "boards", "documents"].map((kind) =>
+      options.cards && kind !== "tasks" ? { items: [], warnings: [] } : this.children(id, kind, kind === "boards" ? options : {})));
     const warnings = [...tasks.warnings, ...boards.warnings, ...documents.warnings];
     for (const task of tasks.items) {
       const person = (organisation.people || []).find(p => p.id === task.assignee_id);
@@ -833,7 +831,7 @@ export class Store {
       {
         id,
         kind: "project",
-        key: await this.projectKey(input.key, input.title),
+        ...(input.leaf ? { leaf: leaf(input.leaf) } : { key: await this.projectKey(input.key, input.title) }),
         organisation: organisation.id,
         people: projectPeople(input.people, organisation, input.teams),
         teams: [],
@@ -842,14 +840,14 @@ export class Store {
         created: now(),
         updated: now(),
         default_view: personal ? "documents" : "list",
-        schema: schema(input.schema),
+        schema: input.leaf ? leafViews(input.schema) : schema(input.schema),
         views: [],
         templates: [],
         ...(personal ? { personal } : {}),
       },
       body(input.body ?? ""),
     );
-    if (!personal) await this.createBoard(id, { title: "Project canvas" });
+    if (!personal && !input.leaf) await this.createBoard(id, { title: "Project canvas" });
     return project;
   }
   // The account's personal space (an organisation from personalOrganisation and one
@@ -867,7 +865,11 @@ export class Store {
     this.checkRevision(current, input.revision);
     const data = { ...current.data, updated: now() };
     if ("title" in input) data.title = title(input.title);
-    if ("key" in input) {
+    if ("leaf" in input) {
+      if (!current.data.leaf) throw new Problem(400, "A project cannot become a Leaf. Make a new Leaf.");
+      data.leaf = leaf(input.leaf);
+    }
+    if ("key" in input && !data.leaf) {
       data.key = await this.projectKey(input.key, data.title, id);
       if (data.key !== current.data.key)
         data.previous_keys = [
@@ -924,7 +926,7 @@ export class Store {
       data.archived = input.archived;
     }
     if ("schema" in input) {
-      data.schema = schema(input.schema);
+      data.schema = data.leaf ? leafViews(input.schema) : schema(input.schema);
       const { items, warnings } = await this.children(id, "tasks");
       if (warnings.length)
         throw new Problem(

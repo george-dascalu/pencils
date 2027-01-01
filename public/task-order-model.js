@@ -4,13 +4,15 @@ import { sourceReadOnly } from './source-model.js';
 import { fieldOn } from './card-fields.js';
 import { priorityOptions } from './task-priority.js';
 import { tagMove } from './task-group-order.js';
+import { configOf } from './leaves.js';
 
 // A List group represents a field value; changing groups never edits other fields. A tag group
 // (F0.21-91) swaps the tag the card came from (`from`) for the group's.
-export function groupedTaskPatch(config, tasks, id, field, value, from = '') {
-  const card = tasks.find(task => task.id === id);
+export function groupedTaskPatch(all, tasks, id, field, value, from = '') {
+  const card = tasks.find(task => task.id === id), config = configOf(all, card);
   if (!card) throw new Error('Card no longer exists.');
-  if (!['status', 'assignee', 'priority', 'type', 'tags'].includes(field) || typeof value !== 'string')
+  if (field === 'project' && value !== card.project) throw new Error('A card stays in its project.');
+  if (!['status', 'assignee', 'priority', 'type', 'tags', 'project'].includes(field) || typeof value !== 'string')
     throw new Error('Invalid group value.');
   if (!fieldOn(config, field)) throw new Error('This grouping field is turned off.');
   if (field === 'tags') { const tags = tagMove(card, from, value); return tags ? { tags } : {}; }

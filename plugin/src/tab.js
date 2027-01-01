@@ -64,8 +64,9 @@ export class TabView extends ItemView {
   getState() { return { ...super.getState(), ...this.place }; }
   async setState({ project, projectTitle, view, board, title }, result) {
     if (project && JSON.stringify([project, view, board]) !== JSON.stringify([this.place.project, this.place.view, this.place.board])) {
+      const { kind } = this;
       this.place = { project, projectTitle, view, board, title };
-      if (this.arrived) this.dress(); // the page is there already
+      if (this.arrived && kind === this.kind) this.dress(); // the page is there already. The page of a form shows nothing else
       else { this.draw(); this.pencils.check(); }
       result.history = true;
     }
@@ -109,7 +110,7 @@ export class TabView extends ItemView {
     if (this.place.view === "board") {
       for (const [section, title, icon, press] of BOARD) add(section, title, icon, () => this.send({ press: `[data-board-menu="tools"] ${press}` }));
     }
-    if (!NO_MENU.includes(this.place.view)) add("project", "Settings of the project", "settings", () => this.pencils.openSettings(this.place.project));
+    if (!NO_MENU.includes(this.place.view)) add("project", this.pencils.known?.find(({ id }) => id === this.place.project)?.leaf ? "Settings of the Leaf" : "Settings of the project", "settings", () => this.pencils.openSettings(this.place.project));
     if (this.place.view === "board") menu.addItem((item) => item.setSection("delete").setTitle("Delete board").setIcon("trash-2").setWarning(true).onClick(() => this.send({ press: '[data-board-menu="tools"] [data-feature="canvas-delete"]' }))); // the last line
   }
   get takesCards() { return !["overview", ...NO_CARD].includes(this.place.view); }
@@ -149,7 +150,7 @@ export class TabView extends ItemView {
       for (const message of this.early.splice(0)) port1.postMessage(message);
     });
     frame.srcdoc = pageDocument({ hash: this.address(), tab: { look: look(), saved: this.saved(), kind: this.kind, card: this.place.card } });
-    if (this.kind === "new") this.send({ press: '[data-action="project-new"]' });
+    if (this.kind === "new") this.send({ press: `[data-action="${this.place.project === "new-leaf" ? "leaf-new" : "project-new"}"]` });
     this.watch = new ResizeObserver(() => { this.sendInsets(); this.dress(); });
     this.watch.observe(frame);
   }

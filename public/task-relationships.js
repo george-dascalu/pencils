@@ -353,7 +353,7 @@ export function taskRelationshipsEditor(ctx, form, { flush, changed }) {
           body: { title, type: childType(state.config, own().type), parent: id, creation_request: creation.id },
         });
         creation = null;
-        if (!state.tasks.some((task) => task.id === created.id)) state.tasks.push(created);
+        if (!state.tasks.some((task) => task.id === created.id)) state.tasks = [...state.tasks, created];
         if (!active()) return;
         changed(created.id);
         say("Child card created.");

@@ -16,6 +16,7 @@ import { preparePaste } from "./table-paste.js";
 import { assigneeOptions, projectPeople } from "./teams.js";
 import { taskColorAttributes, refreshTaskControlColors } from "./task-colors.js";
 import { taskAttachmentContent } from "./task-attachment-model.js";
+import { configOf, home, noCards, projectName } from "./leaves.js";
 export function grid(ctx) {
   const {
     state,
@@ -40,7 +41,7 @@ export function grid(ctx) {
     if (editing) editing.addEventListener("blur", () => requestAnimationFrame(() => state.view === "table" && renderView(true)), { once: true });
     else renderView(true);
   });
-  const standard = ["type", "key", "title", "assignee", "status", "priority", "start", "due", "body", "parent", "estimate", "tags"];
+  const standard = ["type", "key", "title", "project", "assignee", "status", "priority", "start", "due", "body", "parent", "estimate", "tags"];
   let cells = [],
     anchor = null,
     focus = null,
@@ -74,9 +75,9 @@ export function grid(ctx) {
   }
   const bulkAllowed=ids=>{if(ids.length>500) {toast("Narrow the filters to 500 cards or fewer before a bulk update.",true);return false;}return ids.length>0;};
   const fieldValue = (t, key) =>
-    key.startsWith("fields.") ? t.fields?.[key.slice(7)] : t[key];
+    key.startsWith("fields.") ? t.fields?.[key.slice(7)] : key === "project" ? projectName(state.config, t.project) : t[key];
   const fields = () => [
-    ...standard.filter((key) => fieldOn(state.config, key)),
+    ...standard.filter((key) => (key === "project" ? state.wells : fieldOn(state.config, key))),
     ...(state.config?.fields || []).map((f) => `fields.${f.id}`),
   ];
   const fieldName = (key) =>
@@ -166,7 +167,7 @@ export function grid(ctx) {
   // Every card is a Parent choice, so a row holds only its own parent until its menu is used
   // (F0.22-44): a page of 100 rows of a 3,000-card project drew 300,000 options.
   function parentOptions(id, value, all) {
-    const choices = all ? state.tasks.filter((x) => x.id !== id) : state.tasks.filter((x) => x.id === value);
+    const choices = all ? home(state, task(id)).tasks.filter((x) => x.id !== id) : state.tasks.filter((x) => x.id === value);
     return `<option value="">No parent</option>${choices.map((x) => `<option value="${esc(x.id)}" ${x.id === value ? "selected" : ""}>${esc(x.title)}</option>`).join("")}`;
   }
   function fillParents(event) {
@@ -204,18 +205,18 @@ export function grid(ctx) {
     cells = [];
     anchor = null;
     focus = null;
-    const custom = (key) =>
-      state.config.fields.find((f) => `fields.${f.id}` === key);
+    const custom = (key, config = state.config) =>
+      config.fields.find((f) => `fields.${f.id}` === key);
     const cell = (t, key) => {
-      const field = custom(key),
+      const config = configOf(state.config, t), field = custom(key, config),
         value = fieldValue(t, key),
         attrs = `tabindex="-1" data-task-field="${esc(key)}" data-id="${esc(t.id)}" aria-label="${esc(fieldName(key))} for ${esc(t.title)}"`;
       const select = (choices, text, extra = "") => `<span class="table-cell-select" ${taskColorAttributes(state, key, value)} title="${esc(text)}"><select ${attrs} ${extra} ${taskColorAttributes(state, key, value)}>${choices}</select><span class="table-cell-value" aria-hidden="true">${selectValue(key, value, text)}</span><span class="table-cell-chevron" aria-hidden="true">${ctx.icon("chevron")}</span></span>`;
       const values =
         key === "type"
-          ? state.config.types
+          ? config.types
           : key === "status"
-            ? nextStatuses(state.config, t.status)
+            ? nextStatuses(config, t.status)
             : key === "priority"
               ? priorityOptions
               : field?.type === "select"
@@ -230,14 +231,16 @@ export function grid(ctx) {
       }
       if (key === "key")
         return `<span class="task-id">${esc(t.key || "")}</span>`;
+      if (key === "project" || (key.startsWith("fields.") && !field))
+        return `<span class="table-cell-readonly" ${field || key === "project" ? "" : 'title="The project of this card does not have this field."'}>${esc(value ?? "")}</span>`;
       if (key === "body") {
         const preview = descriptionText(value);
         return `<button type="button" class="table-description ${preview ? "" : "is-empty"}" tabindex="-1" data-action="task-open" data-id="${esc(t.id)}" aria-label="Edit description for ${esc(t.title)}" title="${esc(preview || "Add a description…")}">${esc(preview.slice(0, 500) || "Add a description…")}</button>`;
       }
       if (key === "assignee")
-        return select(assigneeOptions(state, value, esc), value || "Unassigned");
+        return select(assigneeOptions(home(state, t), value, esc), value || "Unassigned");
       if (key === "type")
-        return select(values.map(type => `<option value="${esc(type)}" data-icon="${esc(typeIconName(state.config, type))}" ${type === value ? "selected" : ""}>${esc(label(type))}</option>`).join(""), label(value));
+        return select(values.map(type => `<option value="${esc(type)}" data-icon="${esc(typeIconName(config, type))}" ${type === value ? "selected" : ""}>${esc(label(type))}</option>`).join(""), label(value));
       if (values)
         return select(options(values, value, key === "status" ? ctx.statusNames : key === "priority" ? priorityLabels : undefined), key === "status" ? ctx.statusNames[value] || label(value) : key === "priority" ? priorityLabel(value) : label(value || values[0] || ""));
       if (key === "parent")
@@ -278,7 +281,7 @@ export function grid(ctx) {
       || preferences.filters.some(activeTableFilter) || Object.values(state.extraFilters || {}).some((v) => v?.length || v === true || Object.values(v || {}).some(Boolean)));
     const empty = !state.tasks.length && !filtered;
     const controls = `${tools.html()}<div class="grid-tools">${columnsMenu()}<span id="grid-selection-count" class="sr-only" role="status"></span>${bulkMenu()}</div>`;
-    if (empty) return { controls, html: `<div class="empty">${ctx.icon("leaf")}<h2>Create your first card</h2><p>Choose New → Card to add your first card.</p></div>` };
+    if (empty) return { controls, html: `<div class="empty">${ctx.icon("leaf")}<h2>${noCards(state)?.[0] || "Create your first card"}</h2><p>${noCards(state)?.[1] || "Choose New → Card to add your first card."}</p></div>` };
     return { controls, html: `<div class="table-scroll" data-keep-scroll="table"><table class="task-table spreadsheet" style="width:${tableWidth()}" role="grid" aria-label="Cards spreadsheet"><colgroup>${phone.matches ? "" : '<col style="width:var(--table-selection-width)">'}${columns.map((c) => `<col data-table-col="${esc(c.key)}" style="width:${phone.matches && c.key === "title" ? "var(--table-phone-title-width)" : `${c.width || 160}px`}">`).join("")}</colgroup><thead><tr>${phone.matches ? "" : '<th><span class="sr-only">Row actions</span></th>'}${columns
       .map((c) => {
         const sort = preferences.sorts.findIndex((s) => s.field === c.key),
@@ -460,9 +463,10 @@ export function grid(ctx) {
         state.config,
         state.tasks,
         // As the server: free-text names only while the organisation has nobody set up.
-        state.organisation?.people?.length || state.organisation?.teams?.length
-          ? projectPeople(state).map((p) => p.name)
-          : null,
+        (card) => {
+          const own = home(state, card);
+          return own.organisation?.people?.length || own.organisation?.teams?.length ? projectPeople(own).map((p) => p.name) : null;
+        },
       );
     const preview = () => {
       plan = build();
@@ -471,7 +475,7 @@ export function grid(ctx) {
           { length: count },
           (_, i) =>
             `<label>Clipboard column ${i + 1}<select data-paste-map="${i}"><option value="">Choose column</option>${columns
-              .filter((c) => c.key !== "key")
+              .filter((c) => !["key", "project"].includes(c.key))
               .map(
                 (c) =>
                   `<option value="${esc(c.key)}" ${map[i] === c.key ? "selected" : ""}>${esc(fieldName(c.key))}</option>`,
@@ -656,9 +660,9 @@ export function grid(ctx) {
       const ids=bulkIds();if(!bulkAllowed(ids)) {el.value="";return;}
       const blocked = ids
         .map(task)
-        .find((t) => t && !canTransition(state.config, t.status, el.value));
+        .find((t) => t && !canTransition(configOf(state.config, t), t.status, el.value));
       if (blocked) {
-        toast(transitionError(state.config, blocked.status, el.value), true);
+        toast(transitionError(configOf(state.config, blocked), blocked.status, el.value), true);
         el.value = "";
         return;
       }

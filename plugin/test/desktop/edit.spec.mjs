@@ -103,6 +103,7 @@ test("a new project has its form in a tab, and the tab goes to its List", async 
   for (let step = 0; step < 3; step++) await form.locator('[type="submit"], [data-project-next]').locator("visible=true").first().click();
   await expect(tabTitle()).toHaveText("List", { timeout: 8000 });
   await expect(panel().locator(".nav-folder-title", { hasText: "Orchard" })).toBeVisible();
+  await expect(inTab().getByRole("heading", { name: "Create your first card" })).toBeVisible({ timeout: 8000 });
   // Without a project, a closed form closes its tab.
   await panel().getByRole("button", { name: "New project" }).click();
   const tabs = await page.locator("iframe[data-page]").count();

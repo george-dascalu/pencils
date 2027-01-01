@@ -24,6 +24,7 @@ import { boardComments } from "./board-comments.js";
 import { workflowEditor } from "./workflow-editor.js";
 import { projectCreateSteps } from "./project-create.js";
 import { organisationTeams, projectPeopleControls, projectPeople } from "./teams.js";
+import { cardContext, configOf, projectName } from "./leaves.js";
 import { taskModalControls } from "./task-modal.js";
 import { projectTags } from "./project-tags.js";
 import { containPanelScroll } from "./scroll-gestures.js";
@@ -147,7 +148,7 @@ export function installFeatures(ctx) {
     const active = state.tasks.filter((t) => !t.archived),
       parents = new Set(active.map((t) => t.parent)),
       leaves = active.filter((t) => !parents.has(t.id)),
-      done = leaves.filter((t) => config().done.includes(t.status)),
+      done = leaves.filter((t) => configOf(config(), t).done.includes(t.status)),
       weight = (t) => (t.estimate > 0 ? t.estimate : 1);
     return {
       done: done.length,
@@ -180,7 +181,8 @@ export function installFeatures(ctx) {
       const control = ['select','checkbox'].includes(field.type) ? `<select ${attrs}>${choices.map(([key,name])=>`<option value="${esc(key)}" ${String(value) === key ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select>` : `<input ${attrs} type="${field.type === 'number' || field.type === 'date' ? field.type : 'text'}" ${field.type === 'number' ? 'step="any"' : ''} value="${esc(value)}" placeholder="${field.type === 'text' ? 'Contains…' : 'Any value'}">`;
       return `<label class="field">${esc(field.name)}${control}</label>`;
     }).join('');
-    return people + tagPicker + priority + custom;
+    const project = state.wells ? `<label class="field">Project<select id="filter-project" aria-label="Filter by project"><option value="">Any project</option>${state.wells.map((well) => `<option value="${esc(well.id)}" ${well.id === f.project ? "selected" : ""}>${esc(well.title)}</option>`).join("")}</select></label>` : "";
+    return project + people + tagPicker + priority + custom;
   }
   async function saveProject(changes) {
     const fresh = await api(route());
@@ -194,7 +196,7 @@ export function installFeatures(ctx) {
   // Group by's select, with the toggle that reverses its groups beside it.
   function groupByField() {
     const reversed = groupPreference(storage, state.project.id, state.groupBy || "status").dir === -1;
-    return `<div class="field group-by-field"><label for="group-by">Group by</label><span class="group-by-control"><select id="group-by">${options(["status", "type", "assignee", "priority", "tags", "none"].filter((field) => fieldOn(state.config, field)), state.groupBy || "status", { status: "Status", type: "Type", assignee: "Assignee", priority: "Priority", tags: "Tag", none: "No grouping" })}</select><button type="button" id="group-direction" class="icon-button group-direction" data-feature="group-direction" data-menu-keep-open aria-pressed="${reversed}" aria-label="Reverse group order" title="${reversed ? "Groups reversed · click to restore" : "Reverse group order"}" ${state.groupBy === "none" ? "disabled" : ""}>${icon("sort")}</button></span></div>`;
+    return `<div class="field group-by-field"><label for="group-by">Group by</label><span class="group-by-control"><select id="group-by">${options(["status", "type", "assignee", "priority", "tags", ...(state.wells ? ["project"] : []), "none"].filter((field) => fieldOn(state.config, field)), state.groupBy || "status", { project: "Project", status: "Status", type: "Type", assignee: "Assignee", priority: "Priority", tags: "Tag", none: "No grouping" })}</select><button type="button" id="group-direction" class="icon-button group-direction" data-feature="group-direction" data-menu-keep-open aria-pressed="${reversed}" aria-label="Reverse group order" title="${reversed ? "Groups reversed · click to restore" : "Reverse group order"}" ${state.groupBy === "none" ? "disabled" : ""}>${icon("sort")}</button></span></div>`;
   }
   function viewToolbar() {
     $(".advanced-filters")?.remove();
@@ -215,7 +217,7 @@ export function installFeatures(ctx) {
     }
     $(".kanban-group-control")?.remove();
     if (state.view === "kanban") {
-      $(".toolbar-right")?.insertAdjacentHTML("afterbegin", `<label class="kanban-group-control">Swimlanes<select id="kanban-group" class="filter" aria-label="Kanban swimlanes">${options(kanbanGroups.filter((field) => fieldOn(state.config, field)), kanbanGroup(state.kanbanGroupBy), { none: "None", assignee: "Assignee", priority: "Priority", type: "Card type", tags: "Tag" })}</select></label>`);
+      $(".toolbar-right")?.insertAdjacentHTML("afterbegin", `<label class="kanban-group-control">Swimlanes<select id="kanban-group" class="filter" aria-label="Kanban swimlanes">${options(kanbanGroups.filter((field) => (field === "project" ? state.wells : fieldOn(state.config, field))), kanbanGroup(state.kanbanGroupBy), { project: "Project", none: "None", assignee: "Assignee", priority: "Priority", type: "Card type", tags: "Tag" })}</select></label>`);
     }
     layout.projectHeader();
   }
@@ -345,6 +347,7 @@ export function installFeatures(ctx) {
     const form = pageForm || $("dialog form");
     activeDraft = null;
     reloadWorkflow = null;
+    let own = ctx; // for a card: the rules, the cards and the files of its own project (leaves.js)
     reloadTeams =
       kind === "organisation" && form
         ? organisationTeams(
@@ -360,13 +363,14 @@ export function installFeatures(ctx) {
       formBases.set(form, structuredClone(state.organisation));
     if (kind === "task" && form) {
       const t = task(form.dataset.id) || state.dialogTask || {};
+      own = cardContext(ctx, t);
       formBases.set(form, structuredClone(t));
       installTaskTimes(form);
       sources.decorateTask(form,t);
-      const description = taskDescription(form, ctx.markdown, ctx.icon, state.project.id);
+      const description = taskDescription(form, own.markdown, ctx.icon, own.state.project.id);
       taskEditor = {...description, flush() { description.flush(); notesEditor?.flush(); }, reload() { description.reload(); notesEditor?.reload(); }};
-      attachments = taskAttachments(ctx, form, taskEditor);
-      taskModal = taskModalControls(ctx, form, async (version) => {
+      attachments = taskAttachments(own, form, taskEditor);
+      taskModal = taskModalControls(own, form, async (version) => {
         if (
           !(await confirmAction({ title: "Restore this version?", message: "Your current edits are saved in history first.", confirmLabel: "Restore" }))
         )
@@ -438,7 +442,7 @@ export function installFeatures(ctx) {
       });
       const trigger = form.querySelector('[data-feature="task-comments"]');
       taskComments = boardComments(
-        ctx,
+        own,
         () => state.session?.user?.username || "Workspace",
         (prefix) => `${prefix}-${randomUUID()}`,
         {
@@ -462,7 +466,7 @@ export function installFeatures(ctx) {
       );
     }
     if (kind === "task" && form && !form.dataset.draftNode) {
-      relationships = taskRelationshipsEditor(ctx, form, {
+      relationships = taskRelationshipsEditor(own, form, {
         flush: () => (form.dataset.id ? autosave?.flush() || Promise.resolve(false) : Promise.resolve(true)),
         changed: (id) => {
           if (["board", "drawing"].includes(state.view)) canvas.taskSaved(id);
@@ -476,7 +480,7 @@ export function installFeatures(ctx) {
         flush: () => (form.dataset.id ? autosave?.flush() || Promise.resolve(false) : Promise.resolve(true)),
       });
     }
-    if (kind === 'task' && form && fieldOn(state.config, 'notes')) notesEditor = taskNotes(ctx, form);
+    if (kind === 'task' && form && fieldOn(own.state.config, 'notes')) notesEditor = taskNotes(own, form);
     if (kind === 'task' && form) sectionTabs = taskSectionTabs(form, ctx.storage);
     if (kind === "project" && form) {
       const c =
@@ -1191,17 +1195,17 @@ export function installFeatures(ctx) {
     // Archive asks first: the project leaves the Projects list. Bringing one back needs no question.
     if (
       action === "project-archive" &&
-      (state.project.archived || (await confirmAction({ anchor: el, title: "Archive this project?", message: `${state.project.title} leaves the Projects list. Its cards, documents and boards stay. To open it again, turn on Archived projects in Settings → Bars & lists.`, confirmLabel: "Archive project" })))
+      (state.project.archived || (await confirmAction({ anchor: el, title: `Archive this ${state.wells ? "Leaf" : "project"}?`, message: `${state.project.title} leaves the ${state.wells ? "Leaves list. Its cards stay in their projects." : "Projects list. Its cards, documents and boards stay."} To open it again, turn on Archived projects in Settings → Bars & lists.`, confirmLabel: "Archive project" })))
     ) {
       const { title, archived } = state.project;
       await saveProject({ archived: !archived });
       closeDialog(true);
       await refresh();
-      toast(archived ? `${title} is back in the Projects list.` : `${title} is archived.`);
+      toast(archived ? `${title} is back in the list.` : `${title} is archived.`);
     }
     if (
       action === "project-delete" &&
-      (await confirmAction({ anchor: el, title: "Move this project to Trash?", message: `${state.project.title} and all its cards and boards move to Trash. Restore it from Settings → Backups & accounts.`, confirmLabel: "Move to Trash", danger: true }))
+      (await confirmAction({ anchor: el, title: `Move this ${state.wells ? "Leaf" : "project"} to Trash?`, message: `${state.wells ? `${state.project.title} moves to Trash. Its cards stay in their projects.` : `${state.project.title} and all its cards and boards move to Trash.`} Restore it from Settings → Backups & accounts.`, confirmLabel: "Move to Trash", danger: true }))
     ) {
       await api(route(), {
         method: "DELETE",
@@ -1285,6 +1289,7 @@ export function installFeatures(ctx) {
     if (
       [
         "filter-assignee",
+        "filter-project",
         "filter-tag",
         "filter-priority",
         "filter-due",
@@ -1503,7 +1508,7 @@ export function installFeatures(ctx) {
       for (const t of tasks) for (const name of key === "tags" ? tagGroups(t) : [value(t)]) groups.get(name)?.push(t);
       return [...groups]
         .map(([name, items]) => {
-          const title = key === "priority" ? priorityLabel(name) : key === "tags" ? name || "No tag" : label(name || 'Unassigned');
+          const title = key === "priority" ? priorityLabel(name) : key === "project" ? projectName(state.config, name) : key === "tags" ? name || "No tag" : label(name || 'Unassigned');
           return `<section class="${items.length ? 'list-group' : 'list-group-empty'}" ${items.length ? '' : 'hidden'} ${key === 'none' ? '' : `data-task-drop-field="${esc(key)}" data-task-drop-value="${esc(name)}" ${listGroupState(ctx, key, name)}`}><h2 class="section-title" ${groupHeadingLabel(title, items.length, esc)}>${key === "none" ? "" : groupReorderHandle(name, title, esc) + listGroupToggle(ctx, key, name, title)}${esc(title)}<span class="count">${items.length}</span></h2>${items.map((t) => row(t, null, false, false, name)).join("")}</section>`;
         })
         .join("");

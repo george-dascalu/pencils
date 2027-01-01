@@ -3,13 +3,17 @@
 // project's filters, in the chosen sort (moved out of app.js, frontend analysis item 4).
 import { priorityOptions } from "./task-priority.js";
 import { fieldOn } from "./card-fields.js";
+import { projectName } from "./leaves.js";
 /** @typedef {Record<string, any>} Card */
 
-// The Sort menu: Manual order, then the sorts grouped by what they compare.
+// The Sort menu: Manual order, then the sorts grouped by what they compare. In a Leaf a card has no place of its own,
+// because its order belongs to its project; only a Leaf has more than one project.
 /** @type {[string, string[]][]} */
-export const sortGroups = [["", ["order"]], ["Card", ["key", "title", "parent", "assignee"]], ["Progress", ["status", "priority"]], ["Dates", ["due", "created"]]];
+export const sortGroups = [["", ["order"]], ["Card", ["key", "title", "project", "parent", "assignee"]], ["Progress", ["status", "priority"]], ["Dates", ["due", "created"]]];
 /** @type {Record<string, string>} */
-export const sortNames = { order: "Manual order", key: "Card ID", title: "Title A–Z", parent: "Parent", assignee: "Assignee", status: "Status", priority: "Priority", due: "Due date", created: "Date created" };
+export const sortNames = { order: "Manual order", key: "Card ID", title: "Title A–Z", project: "Project", parent: "Parent", assignee: "Assignee", status: "Status", priority: "Priority", due: "Due date", created: "Date created" };
+/** @param {string} value @param {any} config */
+export const sortOffered = (value, config) => (value === "order" ? !config?.homes : value === "project" ? !!config?.homes : fieldOn(config, value));
 // Text in natural order (PEN-9 before PEN-10), with empty values last.
 /** @param {unknown} a @param {unknown} b */
 export const byText = (a, b) => Number(!a) - Number(!b) || String(a || "").localeCompare(String(b || ""), undefined, { numeric: true });
@@ -28,6 +32,7 @@ export function filterTasks(tasks, { search = "", status = "all", type = "all", 
     let result;
     if (sort === "order") result = (a.order || 0) - (b.order || 0);
     else if (parentKeys) result = byText(parentKeys.get(a.parent), parentKeys.get(b.parent));
+    else if (sort === "project") result = byText(projectName(config, a.project), projectName(config, b.project));
     else if (sort === "key" || sort === "assignee") result = byText(a[sort], b[sort]);
     else if (sort === "priority") result = priorityOptions.indexOf(a.priority) - priorityOptions.indexOf(b.priority);
     else if (sort === "status") result = statuses.indexOf(a.status) - statuses.indexOf(b.status);

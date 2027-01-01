@@ -180,7 +180,7 @@ export function frameHost({ hash, off, phone, tab }) {
     }
   }
   // public/app.js calls openCard where the page opens a card. The panel "Card details" is the editor of one card.
-  window.pencilsHost = { ...(tab.card && { window: `?window=card&card=${tab.card}` }), openCard: (card) => (card === tab.card ? false : send({ card })) };
+  window.pencilsHost = { ...(tab.card && { window: `?window=card&card=${tab.card}` }), openCard: (card, project) => (card === tab.card ? false : send({ card, project })) };
   // A download: the host has the files. The page makes most of them as a blob and presses a link that is not in the document.
   const blobs = new Map(), make = URL.createObjectURL.bind(URL), drop = URL.revokeObjectURL.bind(URL), realClick = HTMLAnchorElement.prototype.click;
   URL.createObjectURL = (blob) => { const url = make(blob); blobs.set(url, blob); return url; };

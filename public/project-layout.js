@@ -357,7 +357,7 @@ export function projectLayout(ctx) {
     if (!toolbar.querySelector('[data-board-menu="filters"]')) return [];
     const fields = [
       ["filter-status", "Status", "all", "status"], ["filter-type", "Type", "all", "type"],
-      ["filter-assignee", "Assignee", "", "assignee"], ["filter-priority", "Priority", "", "priority"], ["filter-tag", "Tags", "", "tags"],
+      ["filter-project", "Project", ""], ["filter-assignee", "Assignee", "", "assignee"], ["filter-priority", "Priority", "", "priority"], ["filter-tag", "Tags", "", "tags"],
       ["filter-due", "Deadline", "", "due"], ["filter-completion", "Completion", "", "status"],
       ["filter-blocked", "Blocked", false], ["filter-archived", "Include archived", false],
       ["capacity-scope", "Scope", "project"], ["capacity-team", "Team", ""],

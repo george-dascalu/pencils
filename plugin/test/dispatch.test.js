@@ -81,3 +81,28 @@ test("each write of a tab has the answer of the server, and leaves the same note
   const notes = async (root) => (await Promise.all((await fs.readdir(root, { recursive: true })).filter((name) => /^(Projects|Organisations)\/.*\.(md|canvas)$/.test(name)).map(async (name) => plain(`${name}\n${await fs.readFile(path.join(root, name), "utf8")}`)))).sort();
   assert.deepEqual(await notes(roots[1]), await notes(roots[0]));
 });
+
+test("a Leaf of a tab has the answers of the server, and a new card goes to its project", async (t) => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-dispatch-")), roots = ["there", "here"].map((name) => path.join(base, name)), first = new Store(roots[0]);
+  const garden = await first.createProject({ title: "Garden" }), house = await first.createProject({ title: "House" });
+  const beans = await first.createTask(garden.id, { title: "Plant" }), leaf = await first.createProject({ title: "My week", leaf: { wells: [{ project: garden.id, show: "open" }, { project: house.id, show: "all" }], new_cards: house.id } });
+  await fs.cp(roots[0], roots[1], { recursive: true });
+  const server = createServer(new Store(roots[0])), store = new Store(roots[1], { adapter: true });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  t.after(async () => { await new Promise((done) => server.close(done)); await fs.rm(base, { recursive: true, force: true }); });
+  const address = `http://127.0.0.1:${server.address().port}/api/projects/${leaf.id}`;
+  const both = async (method, url, body) => {
+    const there = await fetch(address + url, { method, ...(body && { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }) }), here = await dispatch(store, { method, url: `/api/projects/${leaf.id}${url}`, body: body && JSON.stringify(body) });
+    assert.equal(here.status, there.status, `${method} ${url}`);
+    return [JSON.parse(here.body), await there.json()];
+  };
+  const same = ({ version, ...rest }) => rest, [here, there] = await both("GET", "");
+  assert.deepEqual(same(here), same(there));
+  assert.deepEqual([here.tasks.map(({ title }) => title), here.wells.map(({ title }) => title)], [["Plant"], ["Garden", "House"]]);
+  const [refused] = await both("GET", `/tasks/${beans.id}`);
+  assert.match(refused.error, /A Leaf shows the cards of other projects/);
+  const [made] = await both("POST", "/tasks", { title: "Paint" });
+  assert.equal(made.project, house.id);
+  const [delta] = await both("GET", `/delta?since=${here.version}`);
+  assert.deepEqual(delta.records.map(({ value }) => value.title), ["Paint"]);
+});

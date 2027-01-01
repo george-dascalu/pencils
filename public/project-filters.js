@@ -1,11 +1,13 @@
 import { fieldOn } from './card-fields.js';
 import { localDate } from './task-visibility.js';
+import { configOf } from './leaves.js';
 
 // Prefix new exact choices so older saved free-text assignee filters retain their meaning.
 export const assigneeFilterValue = name => name == null ? '@unassigned' : `@person:${name}`;
 export function matchesProjectFilters(task, filters = {}, {config = {}, today = localDate(), taskById = () => null} = {}) {
-  const on = field => fieldOn(config, field), done = (config.done || ['done']).includes(task.status);
+  const on = field => fieldOn(config, field), isDone = card => (configOf(config, card).done || ['done']).includes(card?.status), done = isDone(task);
   if (task.archived && !filters.archived) return false;
+  if (config.homes && filters.project && task.project !== filters.project) return false;
   if (on('status') && filters.completion && (filters.completion === 'done' ? !done : done)) return false;
   if (on('assignee') && filters.assignee) {
     const choice = filters.assignee, value = task.assignee || '';
@@ -22,7 +24,7 @@ export function matchesProjectFilters(task, filters = {}, {config = {}, today = 
     const soon = new Date(Date.parse(today) + 7 * 86400000).toISOString().slice(0, 10);
     if (!(filters.due === 'overdue' && task.due && task.due < today && !done || filters.due === 'week' && task.due && task.due >= today && task.due <= soon && !done || filters.due === 'none' && !task.due)) return false;
   }
-  if (filters.blocked && !(task.dependencies || []).some(id => !(config.done || ['done']).includes(taskById(id)?.status))) return false;
+  if (filters.blocked && !(task.dependencies || []).some(id => !isDone(taskById(id)))) return false;
   for (const field of config.fields || []) {
     const choice = filters.fields?.[field.id];
     if (choice == null || choice === '') continue;

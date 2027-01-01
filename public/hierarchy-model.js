@@ -1,4 +1,5 @@
 // @ts-check
+import { configOf } from "./leaves.js";
 /** @typedef {import("./model-types.js").ProjectConfig} ProjectConfig */
 /** @param {ProjectConfig} config @returns {import("./model-types.js").Hierarchy} */
 export function hierarchyRules(config) {
@@ -27,7 +28,7 @@ export function canParent(config, childType, parentType = null) {
 }
 /** @param {ProjectConfig} config @param {{ type: string, title: string }} task @param {{ type: string } | null} [parent] */
 export function hierarchyError(config, task, parent) {
-  if (canParent(config, task.type, parent?.type ?? null)) return "";
+  if (canParent(configOf(config, task), task.type, parent?.type ?? null)) return "";
   return parent
     ? `Cards Hierarchies: ${parent.type} cannot parent ${task.type} (${task.title}).`
     : `Cards Hierarchies: ${task.type} requires an allowed parent (${task.title}).`;

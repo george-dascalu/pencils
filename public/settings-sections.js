@@ -26,11 +26,19 @@ export const settingsPages = [
   ["backups", "Backups & accounts", "upload", "workspace", "Saved versions of all projects, and who can sign in."],
   ["diagnostics", "Debug", "activity", "workspace", "What failed, newest first. Give this list to the person who helps you."],
 ];
+// A Leaf has no workflow, people or tags of its own: its cards have those of their projects.
+const leafPages = [
+  ["general", "General", "settings", "project", "The name, the colour and the organisation of this Leaf."],
+  ["wells", "Wells", "link", "project", "The projects that this Leaf shows."],
+  ["views", "Views", "overview", "project", "The views that this Leaf shows."],
+  ["audit", "Audit log", "clock", "project", "Who changed these settings in the last 365 days. The changes of a card are in the log of its project."],
+  ["advanced", "Archive & delete", "archive", "project", "Earlier versions of these settings, and the end of the Leaf."],
+];
 // Links from before F0.24-16 to a section that is now part of another one.
 const moved = { import: "sources" };
 // Without a project, only the groups that need none; a personal space has no project settings but
 // its Trash, and no organisation.
-export const pagesFor = (project) => settingsPages.filter(([id, , , group]) => (project?.personal ? group === "you" || group === "workspace" || id === "trash" : project || group !== "project"));
+export const pagesFor = (project) => project?.leaf ? settingsPages.flatMap((page) => (page[3] !== "project" ? [page] : page[0] === "general" ? leafPages : [])) : settingsPages.filter(([id, , , group]) => (project?.personal ? group === "you" || group === "workspace" || id === "trash" : project || group !== "project"));
 // The section a link names, where it is offered; else the first one.
 export const sectionFor = (id, project) => {
   const pages = pagesFor(project);
@@ -47,6 +55,7 @@ export function sectionValue(id, state, looks) {
     account: () => state.session?.user?.username || "",
     general: () => project.key,
     teams: () => count(projectPeople(state), "person", "people"),
+    wells: () => count(state.wells, "project"),
     workflow: () => count(config.statuses, "status", "statuses"),
     hierarchy: () => count(config.types, "type"),
     fields: () => count(config.fields, "own field"),
@@ -57,7 +66,7 @@ export function sectionValue(id, state, looks) {
 }
 // What a group is called: the names of the project and the organisation say what a change reaches.
 export function groupTitle(group, state) {
-  if (group === "project") return [state.project?.title || "", state.project?.personal ? "" : "project"];
+  if (group === "project") return [state.project?.title || "", state.project?.personal ? "" : state.project?.leaf ? "Leaf" : "project"];
   if (group === "organisation") return [state.organisation?.title || "", "organisation"];
   return group === "you" ? ["You", ""] : ["Workspace", "all projects"];
 }

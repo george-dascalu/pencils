@@ -3,6 +3,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { Problem } from "../../problem.js";
 import { sourceAccess } from "../../source-access.js";
+import { leafFollows } from "../../leaves.js";
 import { BACKUP_BYTES } from "../../../public/backup-limits.js";
 import { input } from "../helpers.js";
 import type { RequestContext, Input } from "../contracts.js";
@@ -99,14 +100,22 @@ export async function workspaceRoutes(ctx: RequestContext): Promise<unknown> {
         return false;
       }
     };
+    const follows = async (id: string) => {
+      try {
+        return await leafFollows({ ...ctx, user: current }, await store.read(store.file(subscription, "project")), id);
+      } catch {
+        return false;
+      }
+    };
     const changed = async (version: number, change: { project?: string } = {}) => {
-      if (subscription && change.project && change.project !== subscription)
+      // A Leaf follows the projects that it shows (its Wells).
+      if (subscription && change.project && change.project !== subscription && !(await follows(change.project)))
         return;
       if (!subscription && change.project && !(await opens(change.project)))
         return;
       if (res.writableEnded) return;
       res.write(
-        `data: ${JSON.stringify({ version, project: change.project || null })}\n\n`,
+        `data: ${JSON.stringify({ version, project: (change.project && subscription) || change.project || null })}\n\n`,
       );
     };
     changed(store.version);

@@ -102,6 +102,9 @@ async function dropLostProjects(cache, body) {
     known.push(/^\/api\/projects\/([\w-]+)$/.exec(new URL(url).pathname)?.[1]);
   const lost = known.filter((id) => id && !listed.has(id));
   if (!lost.length) return;
+  // The copy of a Leaf holds cards of its projects.
+  for (const { id, leaf } of before ? (await (await cache.match("/api/projects")).json()).projects || [] : [])
+    if (leaf?.wells.some((well) => lost.includes(well.project))) lost.push(id);
   for (const name of [...ACROSS, ...lost.map((id) => `projects/${id}`)])
     await cache.delete(`/api/${name}`);
 }

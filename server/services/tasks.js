@@ -13,6 +13,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { Problem } from "../problem.js";
 import { schema, validateExtras, nextDate } from "../model.js";
+import { holdsCards } from "../leaves.js";
 import {
   PRIORITIES,
   idPattern,
@@ -232,6 +233,7 @@ export const tasksMethods = {
     if (!internal.prepare && input.subtasks !== undefined)
       return this.createTaskBundle(project, input, internal);
     const projectData = (await this.read(this.file(project, "project"))).data;
+    holdsCards(projectData);
     const config = schema(projectData.schema);
     // Cards people make in the app (internal.assign) start with the project's auto-assignee
     // (F0.22-25) when they name nobody, while that person is still in the project and the

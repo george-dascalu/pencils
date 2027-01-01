@@ -21,7 +21,7 @@ export function naturalGroups(key, tasks, config, people = []) {
   if (key === "status") return [...new Set([...config.statuses, ...tasks.map(value)])];
   if (key === "tags") return [...projectTags(config, tasks).map((tag) => tag.name), ""];
   if (key === "assignee") return [...new Set([...people, ...tasks.map(value)].filter(Boolean))].sort((a, b) => a.localeCompare(b)).concat("");
-  return [...new Set([...(key === "type" ? config.types : key === "priority" ? priorityOptions : []), ...tasks.map(value)])];
+  return [...new Set([...(key === "type" ? config.types : key === "priority" ? priorityOptions : key === "project" ? Object.keys(config.homes || {}) : []), ...tasks.map(value)])];
 }
 
 // List groups follow their natural order (workflow, types, priority, people A to Z), or the order a

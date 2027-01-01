@@ -4,7 +4,17 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 
 ## Unreleased
 
+### Added
+- **F0.24-59** A **Leaf** shows the cards of several projects in one view. Each project in it is a **Well** (a data well).
+  - Press + beside "Leaves" in the sidebar, give the Leaf a name, and choose its projects. For each one, choose open cards or all cards.
+  - A Leaf has Overview, List, Tree, Table, Kanban, Calendar, Timeline and Capacity. You can filter, group and sort by project.
+  - Each card stays in its project. A change goes there, with the statuses, the people and the fields of that project. Each project keeps its own columns in Kanban; equal statuses share a column.
+  - A new card has a field "Project". In Settings → Wells you choose the project that it starts with.
+  - You see only the cards of the projects that you can open. If you delete a Leaf, no card is deleted.
+  - In Obsidian, the panel has a button "New Leaf", and the Leaves are below the projects.
+
 ### Fixed
+- **F0.24-60** In Obsidian, the tab of a new project shows its List. Before, the tab stayed empty until you opened another view.
 - **F0.24-58** The browser test for the button at the bottom of a board card rounds the distance that it measures. On a phone, a board now opens at the zoom that fits its first frame, and Safari's engine then gives 1.99997 and not 2. You see no difference in Pencils.
 
 ## 0.24.57 — 2026-12-31

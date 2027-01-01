@@ -1,5 +1,6 @@
 import { Problem } from "../../problem.js";
 import { sourceAccess } from "../../source-access.js";
+import { chosenWells } from "../../leaves.js";
 import { input } from "../helpers.js";
 import { moveTree } from "../../folder-tree-moves.js";
 import { editTag } from "../../project-tags.js";
@@ -59,6 +60,7 @@ export async function projectsRoutes(ctx: RequestContext): Promise<unknown> {
     if (method === "POST") {
       const data = await input(req);
       auth.require(user, data.organisation || "o-default", true);
+      if (data.leaf) data.leaf = await chosenWells(ctx, data.leaf);
       return json(201, await named(() => mutate(() => store.createProject(data))));
     }
   }
@@ -88,6 +90,7 @@ export async function projectsRoutes(ctx: RequestContext): Promise<unknown> {
       if ("tree_move" in data) return json(200, await mutate(() => moveTree(store, project, data)));
       if ("tag_edit" in data) return json(200, await mutate(() => editTag(store, project, data)));
       if (data.organisation) auth.require(user, data.organisation, true);
+      if (data.leaf) data.leaf = await chosenWells(ctx, data.leaf, (await store.read(store.file(project, "project"))).data.leaf);
       return json(200, await named(() => mutate(() => store.updateProject(project, data))));
     }
     if (method === "DELETE")

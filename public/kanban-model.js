@@ -1,9 +1,10 @@
 import { sourceReadOnly } from "./source-model.js";
 import { hierarchyError } from "./hierarchy-model.js";
 import { canTransition, transitionError } from "./workflow-model.js";
+import { configOf } from "./leaves.js";
 import { naturalGroups, tagGroups, tagMove } from "./task-group-order.js";
 
-export const kanbanGroups = ["none", "assignee", "priority", "type", "tags"];
+export const kanbanGroups = ["none", "assignee", "priority", "type", "tags", "project"]; // project: in a Leaf
 export const kanbanGroup = (value) =>
   kanbanGroups.includes(value) ? value : "none";
 export const laneValue = (task, field) =>
@@ -37,7 +38,9 @@ export function kanbanLanes(tasks, field, config) {
       ? ["urgent", "high", "medium", "low", "none"]
       : field === "type"
         ? config.types
-        : null;
+        : field === "project"
+          ? Object.keys(config.homes || {})
+          : null;
   return [...groups].sort(([a], [b]) =>
     order
       ? order.indexOf(a) - order.indexOf(b)
@@ -60,8 +63,10 @@ export function kanbanDropChanges(task, status, field = "none", value = "", from
   return changes;
 }
 
-export function kanbanDropError(config, task, changes, tasks) {
+export function kanbanDropError(all, task, changes, tasks) {
   if (!task) return "This card is no longer available.";
+  if (changes.project) return "A card stays in its project.";
+  const config = configOf(all, task);
   if (Object.keys(changes).some(field => sourceReadOnly(task, field)))
     return "Change this card in its source, then sync.";
   if (changes.status && !canTransition(config, task.status, changes.status))

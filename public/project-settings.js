@@ -11,6 +11,7 @@ import { projectRecords } from "./project-records.js";
 import { debugEntries, clearDebugLog } from "./debug-log.js";
 import { formatDateTime } from "./format-date.js";
 import { settingGroup, settingRow, settingSwitch } from "./setting-rows.js";
+import { wellsSettings, wellsTarget, wellsChanges } from "./leaf-settings.js";
 import { pagesFor, sectionFor, sectionValue, groupTitle } from "./settings-sections.js";
 import { settingEntries, findSettings, markWords, showSetting } from "./settings-find.js";
 
@@ -217,24 +218,24 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
       + settingRow("Organisation colour", colorPicker({ label: "Organisation colour", value: o.color })))}</div><button type="submit" hidden></button></form>`;
   }
   function general() {
-    const p = state.project;
+    const p = state.project, name = p.leaf ? "Leaf" : "Project";
     return form(
-      settingGroup("", settingRow("Project name", (at) => `<input ${at} name="title" value="${esc(p.title || "")}" required maxlength="300">`, { wide: true })
-        + settingRow("Project key", (at) => `<input ${at} name="key" value="${esc(p.key || "")}" required pattern="[A-Za-z][A-Za-z0-9]{1,11}" maxlength="12">`, { wide: true, hint: `Card IDs start with it: <strong data-key-example>${esc(p.key)}-1</strong>. Old IDs continue to work.` })
-        + settingRow("Description", (at) => `<textarea ${at} name="body" rows="3" placeholder="What is this project for?">${esc(p.body)}</textarea>`, { wide: true })
-        + settingRow("Project colour", colorPicker({ label: "Project colour", value: p.color }))
-        + settingRow("Organisation", (at) => `<select ${at} name="organisation" required>${state.organisations.map((o) => `<option value="${esc(o.id)}" ${o.id === p.organisation ? "selected" : ""}>${esc(o.title)}</option>`).join("")}</select>`, { wide: true, hint: "A move takes the project, its cards and its boards. Then choose its people again." })),
+      settingGroup("", settingRow(`${name} name`, (at) => `<input ${at} name="title" value="${esc(p.title || "")}" required maxlength="300">`, { wide: true })
+        + (p.leaf ? "" : settingRow("Project key", (at) => `<input ${at} name="key" value="${esc(p.key || "")}" required pattern="[A-Za-z][A-Za-z0-9]{1,11}" maxlength="12">`, { wide: true, hint: `Card IDs start with it: <strong data-key-example>${esc(p.key)}-1</strong>. Old IDs continue to work.` }))
+        + settingRow("Description", (at) => `<textarea ${at} name="body" rows="3" placeholder="What is this ${p.leaf ? "Leaf" : "project"} for?">${esc(p.body)}</textarea>`, { wide: true })
+        + settingRow(`${name} colour`, colorPicker({ label: `${name} colour`, value: p.color }))
+        + settingRow("Organisation", (at) => `<select ${at} name="organisation" required>${state.organisations.map((o) => `<option value="${esc(o.id)}" ${o.id === p.organisation ? "selected" : ""}>${esc(o.title)}</option>`).join("")}</select>`, { wide: true, hint: p.leaf ? "The people of this organisation can open the Leaf. Each person sees only the cards of the projects that they can open." : "A move takes the project, its cards and its boards. Then choose its people again." })),
     );
   }
   function views() {
     const p = state.project;
-    return form(`${settingGroup("", settingRow("Default view", (at) => `<select ${at} name="default_view">${options(["overview", "documents", "list", "tree", "table", "kanban", "board", "calendar", "timeline", "capacity"].filter((view) => viewOn({ off: state.config?.off }, view) || view === p.default_view), p.default_view === "drawing" ? "board" : p.default_view, { board: "Boards" })}</select>`, { hint: "The view that opens first." }))}${projectViews()}`);
+    return form(`${settingGroup("", settingRow("Default view", (at) => `<select ${at} name="default_view">${options(["overview", "documents", "list", "tree", "table", "kanban", "board", "calendar", "timeline", "capacity"].filter((view) => viewOn({ off: state.config?.off }, view) && !(p.leaf && ["documents", "board"].includes(view)) || view === p.default_view), p.default_view === "drawing" ? "board" : p.default_view, { board: "Boards" })}</select>`, { hint: "The view that opens first." }))}${projectViews()}`);
   }
   // T39: the views and components this project offers; a component's box turns all its views on or off.
   function projectViews() {
     // Ticked while the view shows: a card field it needs being off hides it too (F0.22-68).
     const on = (view) => viewOn(state.config, view), names = { list: "List", tree: "Tree", table: "Table", kanban: "Kanban", calendar: "Calendar", timeline: "Timeline", capacity: "Capacity" };
-    return settingGroup("Views", VIEW_GROUPS.map(([id, name, views]) =>
+    return settingGroup("Views", VIEW_GROUPS.filter(([id]) => !state.project.leaf || !["documents", "boards"].includes(id)).map(([id, name, views]) =>
       settingRow(name, (at) => settingSwitch(`${at} data-view-group="${id}" ${views.some(on) ? "checked" : ""} ${views.length === 1 ? `name="project-view" value="${views[0]}"` : ""}`))
       + (views.length > 1 ? views.map((view) => settingRow(names[view], (at) => settingSwitch(`${at} name="project-view" value="${view}" data-group="${id}" ${on(view) ? "checked" : ""}`), { className: "part" })).join("") : "")).join(""), { note: "Overview is always on. A view that is off leaves the tabs and the New menu. Nothing is deleted." });
   }
@@ -316,10 +317,10 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
     });
   }
   function advanced() {
-    const archived = state.project.archived;
-    return `<div class="settings-page-body">${settingGroup("", settingRow("Version history", '<button type="button" class="button" data-feature="project-history">Version history</button>', { hint: "Go back to an earlier version of the project's settings." }))}${settingGroup(archived ? "Open or delete" : "Archive or delete",
-      settingRow(archived ? "Open this project again" : "Archive this project", `<button type="button" class="button" data-feature="project-archive">${archived ? "Unarchive project" : "Archive project"}</button>`, { hint: archived ? "It comes back to the Projects list." : "It leaves the Projects list. You can open it again at any time." })
-      + settingRow("Move this project to Trash", '<button type="button" class="button danger" data-feature="project-delete">Move to Trash</button>', { hint: "Its cards and boards go with it. Restore it from Settings → Backups &amp; accounts." }), { className: "danger" })}</div>`;
+    const { archived, leaf } = state.project, thing = leaf ? "Leaf" : "project";
+    return `<div class="settings-page-body">${settingGroup("", settingRow("Version history", '<button type="button" class="button" data-feature="project-history">Version history</button>', { hint: `Go back to an earlier version of the ${thing}'s settings.` }))}${settingGroup(archived ? "Open or delete" : "Archive or delete",
+      settingRow(archived ? `Open this ${thing} again` : `Archive this ${thing}`, `<button type="button" class="button" data-feature="project-archive">${archived ? "Unarchive" : "Archive"} ${thing}</button>`, { hint: archived ? `It comes back to the ${leaf ? "Leaves" : "Projects"} list.` : `It leaves the ${leaf ? "Leaves" : "Projects"} list. You can open it again at any time.` })
+      + settingRow(`Move this ${thing} to Trash`, '<button type="button" class="button danger" data-feature="project-delete">Move to Trash</button>', { hint: `${leaf ? "The cards stay in their projects." : "Its cards and boards go with it."} Restore it from Settings → Backups &amp; accounts.` }), { className: "danger" })}</div>`;
   }
   // Settings → Debug (owner request T96): what failed, newest first. This browser's list is for
   // everyone; the server's (failed requests, errors and warnings) is for administrators.
@@ -392,6 +393,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
   // The markup of a section that is ready before its page is open, for the page and for Find a setting.
   const markup = {
     organisation, general, views, teams, advanced,
+    wells: () => form(wellsSettings(ctx)),
     tags: () => form(tagsSettingsHTML(ctx)),
     workflow: () => structure("workflow"), hierarchy: () => structure("hierarchy"), fields: () => structure("fields"),
     sources: () => `<div class="settings-page-body">${settingGroup("Data sources", '<div data-settings-part><p class="setting-note" role="status">Loading data sources…</p></div>')}${importPage()}${calendarFeed.html()}</div>`,
@@ -542,12 +544,13 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
         defaults();
       }
       if (section === "teams") projectPeopleRows(f, state);
+      if (section === "wells") wellsTarget(f);
       if (section === "general") {
         // Moving to another organisation moves the cards and boards too: ask before it saves. Its
         // people belong to the old organisation, so they are chosen again there.
         f.addEventListener("change", (event) => {
           const select = f.elements.organisation;
-          if (select.value === state.project.organisation || confirm(`Move this project to ${select.selectedOptions[0].text}? Its cards and boards move with it, and you then choose its people there.`)) return;
+          if (state.project.leaf || select.value === state.project.organisation || confirm(`Move this project to ${select.selectedOptions[0].text}? Its cards and boards move with it, and you then choose its people there.`)) return;
           event.stopImmediatePropagation();
           select.value = state.project.organisation;
         }, true);
@@ -594,6 +597,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
             if (off.join() !== (config.views_off || []).join() || fields.length !== (config.off || []).length)
               changes.schema = { ...config, views_off: off.length ? off : undefined, off: fields.length ? fields : undefined };
           }
+          if (section === "wells") changes = wellsChanges(f);
           if (section === "teams") {
             changes = { people: JSON.parse(data.get("people")) };
             // A person who leaves the project gets no new cards.

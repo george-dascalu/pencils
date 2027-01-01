@@ -12,6 +12,7 @@ import { calendarRange, clearSchedule, calendarDateChange, calendarWeeks, isoWee
 import { naturalGroups, inGroup, groupPreference, orderGroups, groupReorderHandle, weekBoardGroups } from "./task-group-order.js";
 import { groupedTaskPatch, orderTasks } from "./task-order-model.js";
 import { projectPeople } from "./teams.js";
+import { configOf } from "./leaves.js";
 import { fieldOn } from "./card-fields.js";
 import { cardIdsButton } from "./card-ids.js";
 import { priorityLabel } from "./task-priority.js";
@@ -49,7 +50,7 @@ export function calendarView(ctx) {
   let weekends = dayCount !== 5, undated = [], shownTasks = [];
   // The Week board's Unscheduled board (F0.22-54) holds every card with no dates that isn't done.
   // Cards without a place there flow in turn by when they were made, so the view's sort doesn't move them.
-  const backlogCards = () => state.tasks.filter(t => !calendarRange(t) && !t.archived && !state.config.done.includes(t.status)).sort((a, b) => String(a.created ?? "").localeCompare(String(b.created ?? "")) || a.id.localeCompare(b.id));
+  const backlogCards = () => state.tasks.filter(t => !calendarRange(t) && !t.archived && !isDone(t)).sort((a, b) => String(a.created ?? "").localeCompare(String(b.created ?? "")) || a.id.localeCompare(b.id));
   const backlogKeys = 'aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown"';
   // A card moved on the board goes above the others; one already on top stays at its layer.
   const topLayer = id => nextLayer(state.tasks.filter(t => t.id !== id));
@@ -129,7 +130,7 @@ export function calendarView(ctx) {
   const title = t => `${t.key ? `${t.key} ` : ""}${t.title}`;
   // The key apart, so the Card IDs button can hide it (F0.22-61).
   const titleHTML = t => `${t.key ? `<span class="card-key">${esc(t.key)}</span> ` : ""}${esc(t.title)}`;
-  const isDone = t => state.config.done.includes(t.status);
+  const isDone = t => configOf(state.config, t).done.includes(t.status);
   function dateButton(t) {
     return `<button type="button" class="button small calendar-dates" data-calendar-dates="${esc(t.id)}" aria-label="Edit dates for ${esc(t.title)}" aria-haspopup="dialog" aria-expanded="false">${icon("calendar")}<span>${esc(rangeLabel(t))}</span></button>`;
   }
@@ -382,6 +383,10 @@ export function calendarView(ctx) {
   // The Week board cell a drop lands in and its place there, read with the landing place where it is
   // shown: hit-testing again once it's taken out would find the cell below and chase it there.
   function boardSlot(d, x, y) {
+    placeInCell(d, x, y);
+    if (state.wells) d.slot = null; // a Leaf has no manual order
+  }
+  function placeInCell(d, x, y) {
     if (mode === "month") return monthSlot(d, x, y);
     if (mode !== "board") return;
     const cell = d.next && !d.next.backlog && document.elementFromPoint(x, y)?.closest(".week-board-cell");

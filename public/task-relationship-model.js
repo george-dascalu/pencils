@@ -60,6 +60,8 @@ export function relationshipChanges(
     throw Error("This card is no longer available.");
   if (id === targetId && !remove)
     throw Error("A card cannot be related to itself.");
+  if (target?.project && current.project && target.project !== current.project && !remove)
+    throw Error("Both cards must be in the same project.");
   const listChange = (owner, field, value) => ({
     id: owner.id,
     changes: {

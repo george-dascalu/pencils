@@ -124,6 +124,7 @@ export function native(plugin) {
     async place(project, view, board) { return placeAt(await this.projects(), { project, view, board }); },
     async openSettings(project) { await this.openPlace(await this.place(project, "settings")); },
     newProject() { return this.openPlace({ project: "new", projectTitle: "Pencils", view: "new", title: "New project" }, null, "tab"); }, // this tab closes with its form
+    newLeaf() { return this.openPlace({ project: "new-leaf", projectTitle: "Pencils", view: "new", title: "New Leaf" }, null, "tab"); },
     async newCard(project) { // in the open view, or in the first view of the project that shows cards
       const { view } = this.besideCard() || workspace.getMostRecentLeaf() || {};
       if (view instanceof TabView && view.place.project === project && view.takesCards) {
@@ -294,6 +295,7 @@ export function native(plugin) {
   } });
   const begin = (work) => () => (pencils.started() ? work() : reveal()); // the panel has the button "Start"
   plugin.addCommand({ id: "new-card", name: "New card", callback: begin(() => pencils.askNewCard()) });
+  plugin.addCommand({ id: "new-leaf", name: "New Leaf", callback: begin(() => pencils.newLeaf()) });
   plugin.addCommand({ id: "open", name: "Open a view, a board or a document", callback: begin(() => pencils.openAny()) });
   plugin.registerObsidianProtocolHandler("pencils", ({ action, vault, ...link }) => begin(() => pencils.openLink(link))());
   plugin.addCommand({ id: "find-card", name: "Find a card", callback: begin(() => pencils.findCard()) });

@@ -1,3 +1,4 @@
+import { holdsCards } from "../leaves.js";
 import { documentFolder } from "../document-folders.js";
 import { randomUUID } from "node:crypto";
 import { Problem } from "../problem.js";
@@ -43,6 +44,7 @@ export const documentsMethods = {
   },
   async createDocument(project, input) {
     const parent = await this.read(this.file(project, "project"));
+    holdsCards(parent.data);
     const id = `d-${randomUUID()}`;
     if (input.document_type !== undefined && !['markdown', 'table'].includes(input.document_type)) throw new Problem(400, 'Unknown document type.');
     const table = input.document_type === 'table' ? await writeDocumentTable(this, project, id, blankTable(id, title(input.title ?? 'Untitled table'))) : null;

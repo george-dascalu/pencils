@@ -122,3 +122,13 @@ test("the worker keeps app files and the answers a start needs, and leaves every
   assert.equal(treatment("/", "HEAD"), "");
   assert.equal(treatment("https://elsewhere.test/app.js"), "");
 });
+
+test("the copy of a Leaf goes when one of its projects is lost, because it holds the cards of that project", async () => {
+  const list = (...projects) => JSON.stringify({ projects }), garden = { id: "p-garden" }, house = { id: "p-house" };
+  const week = { id: "p-week", leaf: { wells: [{ project: "p-garden" }, { project: "p-house" }] } }, plants = { id: "p-plants", leaf: { wells: [{ project: "p-garden" }] } };
+  const worker = startWorker({ stored: { "/api/projects": new Response(list(garden, house, week, plants), { headers: copyFrom(1).headers }), ...Object.fromEntries(["p-garden", "p-house", "p-week", "p-plants"].map((id) => [`/api/projects/${id}`, copyFrom(1)])) }, fetch: async () => json(list(garden, week, plants)) });
+  const asked = ask(worker, "/api/projects");
+  await asked.answer;
+  await asked.kept();
+  assert.deepEqual([...worker.api.keys()].sort(), ["/api/projects", "/api/projects/p-garden", "/api/projects/p-plants"]);
+});
