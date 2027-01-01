@@ -1,4 +1,4 @@
-// A link follows the file that it names when this file gets another name (F0.24-85).
+// A link follows the file that it names when this file gets another name (F0.24-86).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";

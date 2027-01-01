@@ -1,4 +1,4 @@
-// A new file gets its title as its name, and the name follows a new title (F0.24-85). names.test.js has the files that a person names.
+// A new file gets its title as its name, and the name follows a new title (F0.24-86). names.test.js has the files that a person names.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
@@ -235,7 +235,7 @@ test("a store that gives no names leaves the ID as the name, and a store that gi
   assert.ok(at);
 });
 
-// A vault from before F0.24-85: each file has its ID as the name, and nothing says that Pencils gave it.
+// A vault from before F0.24-86: each file has its ID as the name, and nothing says that Pencils gave it.
 async function oldVault(t) {
   const made = await vault(t), { store, root, make, card, at } = made;
   store.givesNames = false;
