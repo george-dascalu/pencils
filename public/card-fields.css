@@ -22,6 +22,11 @@
 :root[data-fields-off~="assignee"][data-fields-off~="status"][data-fields-off~="priority"] :is(#task-form .task-fields:not(:has(> .task-project-field)), .task-relationship-metadata, .calendar-event-fields) {
   display: none !important;
 }
+/* A card of a type without a status: its place stays empty where the fields are columns, and is gone on a tile and in the form. */
+:is(.row-status, .task-relationship-status, .document-task-fields .field-chip-status, .home-task-status)[data-no-status],
+.phone-field:has(> [data-no-status]) { visibility: hidden; }
+:is(.calendar-event-fields > .field-chip-status, .canvas-task-status, .document-card-title ~ .field-chip-status)[data-no-status],
+#task-form[data-no-status] .field:has(> select[name="status"]) { display: none !important; }
 /* The parts a project leaves out of the New card form (F0.22-75, card-fields.js); the card editor keeps them. */
 .task-create-form[data-create-off~="type"] [data-task-picker="type"],
 .task-create-form[data-create-off~="assignee"] .task-assignee-field,

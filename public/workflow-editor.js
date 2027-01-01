@@ -5,7 +5,7 @@ import { ruleDiagram } from "./rule-diagram.js";
 import { typeIcon, typeIconName } from "./task-types.js";
 import { typeName, typeIconHTML, typeColorHTML, chooseTypeIcon, chooseTypeColor, forgetTypeLook } from "./type-look-settings.js";
 import { hierarchyRules } from "./hierarchy-model.js";
-import { initialStatus, statusLabel, statusColor } from "./workflow-model.js";
+import { hasStatus, initialStatus, statusLabel, statusColor } from "./workflow-model.js";
 import { settingGroup, settingMenu, settingRow, settingSwitch } from "./setting-rows.js";
 import { settingsPages } from "./settings-sections.js";
 import { focusOnOpen } from "./open-focus.js";
@@ -68,11 +68,11 @@ export function workflowEditor(form, config, tasks, { esc, icon, colorPicker }, 
   function typeRow(type) {
     const name = esc(typeName(type)), cards = count("type", type), last = model.types.length === 1;
     const why = cards ? `${cards === 1 ? "1 card uses" : `${cards} cards use`} this type` : last ? "Keep one type" : "Remove";
-    return `<tr data-card-type="${esc(type)}"><th scope="row"><span class="structure-name">${typeIconHTML(model, type, { esc, icon })}<span>${name}</span></span></th><td>${typeColorHTML(model, type, false, { colorPicker })}</td><td>${typeColorHTML(model, type, true, { colorPicker })}</td><td class="words" data-type-under="${esc(type)}">${esc(underText(model, type))}</td><td class="actions"><button type="button" class="icon-button" data-type-remove="${esc(type)}" aria-label="Remove ${esc(typeName(type).toLowerCase())}" title="${why}" ${cards || last ? "disabled" : ""}>${icon("trash")}</button></td></tr>`;
+    return `<tr data-card-type="${esc(type)}"><th scope="row"><span class="structure-name">${typeIconHTML(model, type, { esc, icon })}<span>${name}</span></span></th><td>${typeColorHTML(model, type, false, { colorPicker })}</td><td>${typeColorHTML(model, type, true, { colorPicker })}</td><td><label><input type="checkbox" data-type-status="${esc(type)}" aria-label="${name} cards have a status" ${hasStatus(model, type) ? "checked" : ""}></label></td><td class="words" data-type-under="${esc(type)}">${esc(underText(model, type))}</td><td class="actions"><button type="button" class="icon-button" data-type-remove="${esc(type)}" aria-label="Remove ${esc(typeName(type).toLowerCase())}" title="${why}" ${cards || last ? "disabled" : ""}>${icon("trash")}</button></td></tr>`;
   }
   function typesHTML() {
     const h = hierarchyRules(model), names = model.types.map((type) => [type, esc(typeName(type))]);
-    return `<div data-types-section>${settingGroup("", `<table class="setting-table structure-table type-table" aria-label="Card types"><thead><tr><th scope="col">Type</th><th scope="col">Light</th><th scope="col">Dark</th><th scope="col" class="words">Can be under</th><td class="actions"></td></tr></thead><tbody>${model.types.map(typeRow).join("")}</tbody></table>${adder("type", "data-type-input")}`, { note: note("hierarchy") })}${settingGroup("Parents and children",
+    return `<div data-types-section>${settingGroup("", `<table class="setting-table structure-table type-table" aria-label="Card types"><thead><tr><th scope="col">Type</th><th scope="col">Light</th><th scope="col">Dark</th><th scope="col">Status</th><th scope="col" class="words">Can be under</th><td class="actions"></td></tr></thead><tbody>${model.types.map(typeRow).join("")}</tbody></table>${adder("type", "data-type-input")}`, { note: note("hierarchy") })}${settingGroup("Parents and children",
       settingRow("Rule", (at) => `<select ${at} data-hierarchy-mode><option value="free" ${h.mode === "free" ? "selected" : ""}>Free</option><option value="enforced" ${h.mode === "enforced" ? "selected" : ""}>Only as in the table</option></select>`, { hint: "Free lets each type be under each other type. A card can never be under itself.", wide: true, id: `${form.id}-parents` })
       + (h.mode === "enforced" ? matrix(names.map(([type, text]) => [type, `${text} under`]), [["", "No parent"], ...names], (child, parent) => `data-hierarchy-parent="${esc(parent)}" data-hierarchy-child="${esc(child)}" aria-label="${esc(typeName(child))} under ${parent ? esc(typeName(parent)) : "no parent"}" ${(parent ? h.children[parent] || [] : h.roots).includes(child) ? "checked" : ""}`) + diagramHTML("hierarchy") : ""), { id: `${form.id}-parents` })}</div>`;
   }
@@ -169,6 +169,10 @@ export function workflowEditor(form, config, tasks, { esc, icon, colorPicker }, 
       refresh();
       return changed();
     }
+    if (el.dataset.typeStatus) {
+      model.types_no_status = toggled(model.types_no_status || [], el.dataset.typeStatus);
+      return changed();
+    }
     if (coloured || el.dataset.typeIcon) {
       const type = coloured || el.dataset.typeIcon, row = el.closest("[data-card-type]");
       if (coloured) chooseTypeColor(model, type, !!dark, el.value);
@@ -222,6 +226,7 @@ export function workflowEditor(form, config, tasks, { esc, icon, colorPicker }, 
     const { mode, roots, children } = hierarchyRules(model), without = (list) => list.filter((t) => t !== type);
     model.types = without(model.types);
     model.hierarchy = { mode, roots: without(roots), children: Object.fromEntries(model.types.map((t) => [t, without(children[t] || [])])) };
+    model.types_no_status = model.types_no_status?.filter((t) => t !== type);
     forgetTypeLook(model, type);
   }
   host.addEventListener("click", (e) => {

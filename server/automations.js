@@ -1,4 +1,5 @@
 import path from "node:path";
+import { isOpen } from "../public/workflow-model.js";
 import { randomUUID } from "node:crypto";
 import { Problem } from "./problem.js";
 const date = () => new Date().toISOString().slice(0, 10);
@@ -93,7 +94,8 @@ export class Automations {
               (!rule.from || trigger.from === rule.from) &&
               (!rule.to || t.status === rule.to))) &&
           (rule.trigger !== "due" ||
-            (t.due && t.due <= date() && !done.includes(t.status))),
+            (t.due && t.due <= date() && isOpen({ done }, t))) &&
+          (rule.field !== "status" || t.status), // a type without a status takes none
       )
       .map((t) => ({
         id: t.id,

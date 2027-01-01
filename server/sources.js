@@ -622,8 +622,11 @@ export class Sources {
       for (const remote of preview.records) {
         const id = `t-${hash(`${s.id}:${remote.id}`).slice(0, 24)}`,
           old = byId.get(id),
+          file = this.store.file(project, "tasks", id),
+          record = old && await this.store.read(file),
           previous = s.records[remote.id],
-          local = old || remote.values,
+          // The file, as the list leaves out the status that a type without one keeps there.
+          local = record?.data || remote.values,
           merged = mergeSource(
             previous?.base || remote.values,
             local,
@@ -647,8 +650,6 @@ export class Sources {
           ...(old?.source?.local_fields?.length ? { local_fields: old.source.local_fields } : {}),
         };
         if (old) {
-          const file = this.store.file(project, "tasks", id),
-            record = await this.store.read(file);
           await this.store.write(
             file,
             { ...record.data, ...merged.values, source, updated: now() },

@@ -23,7 +23,10 @@ import { attachmentPreview } from "./attachment-preview.js";
 import { assigneeOptions, assigneeHint, projectPeople, shortName } from "./teams.js";
 import {
   nextStatuses,
+  hasStatus,
   initialStatus,
+  isDone,
+  isOpen,
   statusLabel,
   canTransition,
 } from "./workflow-model.js";
@@ -351,14 +354,14 @@ export function canvasPro(ctx, basic) {
       ? `Projects/${state.project.id}/tasks/${n.task}.md`
       : n.file;
   function taskFlags(t) {
-    const done = state.config.done.includes(t.status),
+    const open = isOpen(state.config, t),
       today = new Date().toISOString().slice(0, 10);
     return {
-      overdue: !!t.due && t.due < today && !done,
+      overdue: !!t.due && t.due < today && open,
       blocked:
-        !done &&
+        open &&
         (t.dependencies || []).some(
-          (id) => !state.config.done.includes(task(id)?.status),
+          (id) => !task(id) || isOpen(state.config, task(id)),
         ),
     };
   }
@@ -387,7 +390,7 @@ export function canvasPro(ctx, basic) {
             : t.due &&
               t.due >= today &&
               t.due <= soon &&
-              !state.config.done.includes(t.status))) &&
+              !isDone(state.config, t))) &&
       (!query.search ||
         `${t.key || ""} ${(t.aliases || []).join(" ")} ${t.title} ${t.body} ${t.tags?.join(" ")}`
           .toLowerCase()
@@ -438,7 +441,7 @@ export function canvasPro(ctx, basic) {
               .map(
                 (f) =>
                   `<td>${
-                    f === "status"
+                    f === "status" && t.status
                       ? `<select data-canvas-status="${esc(t.id)}" ${sourceReadOnly(t,"status")?"disabled":""} aria-label="Card status">${nextStatuses(
                           state.config,
                           t.status,
@@ -578,7 +581,7 @@ export function canvasPro(ctx, basic) {
       );
       el.classList.toggle("draft-task", n.type === "draft");
       // Cleared too when the element is reused for a card that's gone or a draft.
-      el.classList.toggle("card-done", n.type === "task" && !isTaskNote(n) && state.config.done.includes(byTask.get(n.task)?.status));
+      el.classList.toggle("card-done", n.type === "task" && !isTaskNote(n) && isDone(state.config, byTask.get(n.task)));
       el.classList.toggle("task-card-expanded", n.taskCollapsed === false);
       if (n.type === "draft") {
         const d = draftTaskData(n),
@@ -2371,8 +2374,8 @@ export function canvasPro(ctx, basic) {
       }
       if(n.type==="draft" && el.dataset.reviewed!=="true"){
         const d=draftTaskData(n),parent=task(d.parent),signature=JSON.stringify(d);
-        const errors=[!d.title?.trim()?"A title is required.":"",!state.config.types.includes(d.type)?"Choose a current card type.":"",!state.config.statuses.includes(d.status)?"Choose a current status.":"",d.parent&&!parent?"The parent card is unavailable.":"",hierarchyError(state.config,d,parent),...(d.subtasks || []).map(child=>hierarchyError(state.config,child,d))].filter(Boolean);
-        showDialog(`<dialog class="board-comments board-object-panel draft-review-panel" aria-label="Review draft card"><div class="board-comments-head"><strong>Review draft card</strong><button type="button" class="icon-button" data-action="dialog-close" aria-label="Close review">${icon("close")}</button></div><div class="dialog-body"><p><strong>${esc(d.title)}</strong></p><p>Project: ${esc(state.project.title)}</p><p>Type: ${esc(d.type)} · Status: ${esc(statusLabel(state.config,d.status))}</p><p>Parent: ${esc(parent?.title || "No parent")} · ${(d.subtasks || []).length} subtasks</p><p>Your card position, connections and comments stay in place.</p><div class="form-error ${errors.length ? "" : "hidden"}" role="alert">${errors.map(esc).join(" ")}</div></div><div class="dialog-foot"><button type="button" class="button" data-pro="draft-edit" data-id="${esc(n.id)}">Edit draft</button><button type="button" class="button primary" id="draft-finalise-confirm" ${errors.length?"disabled":""}>Finalise card</button></div></dialog>`,"draft-review",{nodeId:n.id});
+        const errors=[!d.title?.trim()?"A title is required.":"",!state.config.types.includes(d.type)?"Choose a current card type.":"",hasStatus(state.config,d.type)&&!state.config.statuses.includes(d.status)?"Choose a current status.":"",d.parent&&!parent?"The parent card is unavailable.":"",hierarchyError(state.config,d,parent),...(d.subtasks || []).map(child=>hierarchyError(state.config,child,d))].filter(Boolean);
+        showDialog(`<dialog class="board-comments board-object-panel draft-review-panel" aria-label="Review draft card"><div class="board-comments-head"><strong>Review draft card</strong><button type="button" class="icon-button" data-action="dialog-close" aria-label="Close review">${icon("close")}</button></div><div class="dialog-body"><p><strong>${esc(d.title)}</strong></p><p>Project: ${esc(state.project.title)}</p><p>Type: ${esc(d.type)} · Status: ${esc(statusLabel(state.config,hasStatus(state.config,d.type)?d.status:""))}</p><p>Parent: ${esc(parent?.title || "No parent")} · ${(d.subtasks || []).length} subtasks</p><p>Your card position, connections and comments stay in place.</p><div class="form-error ${errors.length ? "" : "hidden"}" role="alert">${errors.map(esc).join(" ")}</div></div><div class="dialog-foot"><button type="button" class="button" data-pro="draft-edit" data-id="${esc(n.id)}">Edit draft</button><button type="button" class="button primary" id="draft-finalise-confirm" ${errors.length?"disabled":""}>Finalise card</button></div></dialog>`,"draft-review",{nodeId:n.id});
         document.querySelector('#draft-finalise-confirm').onclick=async()=>{const current=board()?.nodes.find(v=>v.id===n.id);if(!current||JSON.stringify(draftTaskData(current))!==signature){const error=document.querySelector('.draft-review-panel .form-error');error.classList.remove("hidden");error.textContent="The draft changed. Close this preview and review it again.";return;}closeDialog(true);try{await click("convert",{dataset:{id:n.id,reviewed:"true"}});}catch(error){toast(error.message,true);}};
         return;
       }

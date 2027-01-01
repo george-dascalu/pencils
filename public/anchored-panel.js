@@ -17,7 +17,7 @@ document.addEventListener("click", (event) => {
 document.addEventListener("pointerdown", (event) => { down = event.target; }, true);
 
 export function anchoredPanel({ state, esc, icon }) {
-  let panel = null, opener = null, dismissed = null;
+  let panel = null, opener = null, dismissed = null, under = null; // under: the dialog that was open below the panel
   function close(focus = false) {
     if (!panel) return;
     if (opener?.hasAttribute("aria-expanded")) opener.setAttribute("aria-expanded", "false");
@@ -25,7 +25,7 @@ export function anchoredPanel({ state, esc, icon }) {
     const closing = panel;
     panel = null;
     closePopup(closing, () => closing.remove());
-    if (state.dialog === "document-panel") state.dialog = null;
+    if (state.dialog === "document-panel") state.dialog = under;
     if (focus && opener?.isConnected) opener.focus({ preventScroll: true });
   }
   // A menu (Document tools, Insert) is a list of rows like the board's menus: no header, 4px padding.
@@ -46,7 +46,7 @@ export function anchoredPanel({ state, esc, icon }) {
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-label", title);
     panel.innerHTML = menu ? html : `<header><h2>${esc(title)}</h2><button type="button" class="icon-button" data-document-panel-close aria-label="Close ${esc(title)}">${icon("close")}</button></header>${html}`;
-    document.body.append(panel); panel.showPopover(); state.dialog = "document-panel";
+    document.body.append(panel); panel.showPopover(); under = state.dialog === "task" ? "task" : null; state.dialog = "document-panel";
     const position = () => panel && positionPopover(panel, at || button.getBoundingClientRect(), { width, maxHeight: Math.min(at ? 640 : 560, innerHeight - 24), over: !!at });
     position();
     const lifecycle = new AbortController();
@@ -64,7 +64,7 @@ export function anchoredPanel({ state, esc, icon }) {
       closePopup(openedPanel, () => openedPanel.remove());
       if (panel === openedPanel) {
         if (button.hasAttribute("aria-expanded")) button.setAttribute("aria-expanded", "false");
-        if (state.dialog === "document-panel") state.dialog = null;
+        if (state.dialog === "document-panel") state.dialog = under;
         // Dismissed from outside: forgotten, so its button opens it again next time, unless the press
         // that dismissed it was on that button.
         dismissed = down instanceof Node && button.contains(down) ? { button, at: Date.now() } : null;

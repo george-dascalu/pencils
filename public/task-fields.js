@@ -5,7 +5,7 @@ import { taskColorAttributes } from "./task-colors.js";
 import { priorityOptions as priorities, priorityLabels, priorityLabel } from "./task-priority.js";
 import { repeatMarkHTML, repeatLabel } from "./task-time-fields.js";
 import { assigneeOptions, shortName } from "./teams.js";
-import { nextStatuses } from "./workflow-model.js";
+import { isOpen, nextStatuses } from "./workflow-model.js";
 import { configOf, home } from "./source-join.js";
 // A card's assignee, status, priority and date. Other areas get these through the ctx of
 // features.js, not by import, so scripts/affected.mjs lists this file in each area that draws them.
@@ -22,7 +22,7 @@ export function taskFields({ state, esc, icon, options, statusNames }) {
     const today = new Date(),
       local = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
     return t.due
-      ? `<span class="due ${t.due < local && !configOf(state.config, t).done.includes(t.status) ? "overdue" : ""}">${esc(text)}</span>`
+      ? `<span class="due ${t.due < local && isOpen(configOf(state.config, t), t) ? "overdue" : ""}">${esc(text)}</span>`
       : "";
   }
   function taskDateButton(t, className, summary = "") {

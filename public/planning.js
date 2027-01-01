@@ -5,6 +5,7 @@ import { localDate } from "./task-visibility.js";
 import { capacityView } from "./capacity.js";
 import { calendarView } from "./calendar.js";
 import { configOf, sourceOff } from "./source-join.js";
+import { isOpen } from "./workflow-model.js";
 import { timelineHTML, timelineInteractions } from "./task-timeline.js";
 import { installViewTools } from "./view-tools.js";
 export function planning(ctx) {
@@ -34,7 +35,7 @@ export function planning(ctx) {
   }
   function overview(metric) {
     const tasks = state.tasks.filter((t) => !t.archived),
-      open = tasks.filter((t) => !configOf(state.config, t).done.includes(t.status));
+      open = tasks.filter((t) => isOpen(configOf(state.config, t), t));
     const due = open
       .filter((t) => t.due)
       .sort((a, b) => a.due.localeCompare(b.due))
@@ -43,7 +44,7 @@ export function planning(ctx) {
       (t.dependencies || []).some((id) =>
         tasks.some(
           (other) =>
-            other.id === id && !configOf(state.config, other).done.includes(other.status),
+            other.id === id && isOpen(configOf(state.config, other), other),
         ),
       ),
     );

@@ -167,9 +167,9 @@ test("PEN-6 the header New control offers a card or a document", async ({ page }
   await open(page, "list", ".task-row");
   const summary = page.locator(".topbar .new-menu:not(.phone-new-task) > summary");
   await expect(summary).toHaveText("New");
-  expect(await menuItems(page)).toEqual(["Card", "|", "Document", "Table", "From template", "|", "Board", "|", "Personal document"]);
+  expect(await menuItems(page)).toEqual(["Card", "Tracker", "|", "Document", "Table", "From template", "|", "Board", "|", "Personal document"]);
   const items = page.locator(".topbar .new-menu:not(.phone-new-task) .new-menu-panel button");
-  await items.nth(1).click();
+  await items.nth(2).click();
   const title = page.locator(".documents-workspace #document-form [name=title]");
   await expect(title).toHaveValue("Untitled document");
   expect(page.url(), "navigated to Documents").toContain("/documents");

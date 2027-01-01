@@ -1,6 +1,7 @@
 import { fieldOn } from './card-fields.js';
 import { priorityOptions } from './task-priority.js';
 import { initialStatus } from './workflow-model.js';
+import { TRACKER } from './tracker-model.js';
 import { validTimelineRange } from './timeline-dates.js';
 import { daypartChange } from './calendar-time.js';
 
@@ -51,5 +52,7 @@ export function weekBoardCellDefaults(state, day, field, value) {
   if (field === 'daypart' && on('start') && on('due')) Object.assign(values, daypartChange(values, value));
   else if (field === 'tags' && on(field)) values.tags = value ? tagsForCard([...(values.tags || []), value]).slice(-30) : [];
   else if (['status', 'type', 'assignee', 'priority'].includes(field) && on(field)) values[field] = value;
+  // Only cards of a type without a status are in this row.
+  if (field === 'status' && !value) values.type = state.config.types_no_status?.find(type => type !== TRACKER) || state.config.types_no_status?.[0];
   return values;
 }

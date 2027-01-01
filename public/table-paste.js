@@ -1,4 +1,4 @@
-import { canTransition, transitionError } from "./workflow-model.js";
+import { canTransition, hasStatus, transitionError } from "./workflow-model.js";
 import { hierarchyError } from "./hierarchy-model.js";
 import { configOf } from "./source-join.js";
 import { READ_ONLY, readOnlyCard } from "./source-model.js";
@@ -59,6 +59,7 @@ export function preparePaste(
         fieldError(r, key, "a column may only be mapped once.");
         continue;
       }
+      if (key === "status" && !text && !hasStatus(config, task.type)) continue;
       let value = text;
       const choices =
         key === "status"

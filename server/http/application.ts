@@ -388,6 +388,7 @@ export function createServer(
       "/api/projects/:project/tasks",
       "/api/projects/:project/tasks/:id",
       "/api/projects/:project/tasks/:id/restore",
+      "/api/projects/:project/tasks/:id/log",
     ],
     recordsRoutes,
     false,

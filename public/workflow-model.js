@@ -7,9 +7,17 @@ export function initialStatus(config) {
     (config.statuses.includes("todo") ? "todo" : config.statuses[0])
   );
 }
+// A card type can have no status (Settings → Card types). Its cards have "" here, and they are never open and never done.
+/** @param {Partial<ProjectConfig> | null | undefined} config @param {string} type */
+export const hasStatus = (config, type) => !config?.types_no_status?.includes(type);
+/** @param {Partial<ProjectConfig>} config @param {{ status?: string } | null | undefined} card */
+export const isDone = (config, card) => Boolean(card?.status && config.done?.includes(card.status));
+/** @param {Partial<ProjectConfig>} config @param {{ status?: string } | null | undefined} card */
+export const isOpen = (config, card) => Boolean(card?.status && !config.done?.includes(card.status));
 /** @param {ProjectConfig} config @param {string} from @param {string} to */
 export function canTransition(config, from, to) {
   return (
+    Boolean(from) &&
     config.statuses.includes(to) &&
     (from === to ||
       !config.transitions ||
@@ -22,6 +30,7 @@ export function nextStatuses(config, current) {
 }
 /** @param {ProjectConfig} config @param {string} status */
 export function statusLabel(config, status) {
+  if (!status) return "No status";
   return (
     config.status_labels?.[status] ||
     /** @type {Record<string, string>} */ ({ todo: "To do", "in-progress": "In progress", review: "In review" })[
@@ -34,6 +43,7 @@ export function statusLabel(config, status) {
 }
 /** @param {ProjectConfig} config @param {string} from @param {string} to */
 export function transitionError(config, from, to) {
+  if (!from || !to) return "The card type says if a card has a status. Change the type of the card.";
   return `Workflow does not allow ${statusLabel(config, from)} → ${statusLabel(config, to)}. Allowed next statuses: ${
     nextStatuses(config, from)
       .filter((s) => s !== from)

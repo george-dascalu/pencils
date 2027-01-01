@@ -16,7 +16,7 @@ import { configOf, fromSource } from "./source-join.js";
 import { fieldOn } from "./card-fields.js";
 import { cardIdsRow } from "./card-ids.js";
 import { priorityLabel } from "./task-priority.js";
-import { statusLabel } from "./workflow-model.js";
+import { isOpen, statusLabel } from "./workflow-model.js";
 import { dateKey, shiftDate, stamp, DAY, weekStart, isWeekend } from "./timeline-dates.js";
 import { localDate } from "./task-visibility.js";
 import { taskColorDot, taskFieldColor } from "./task-colors.js";
@@ -53,7 +53,7 @@ export function calendarView(ctx) {
   let weekends = dayCount !== 5, undated = [], shownTasks = [];
   // The Week board's Unscheduled board (F0.22-54) holds every card with no dates that isn't done.
   // Cards without a place there flow in turn by when they were made, so the view's sort doesn't move them.
-  const backlogCards = () => state.tasks.filter(t => !calendarRange(t) && !t.archived && !isDone(t)).sort((a, b) => String(a.created ?? "").localeCompare(String(b.created ?? "")) || a.id.localeCompare(b.id));
+  const backlogCards = () => state.tasks.filter(t => !calendarRange(t) && !t.archived && open(t)).sort((a, b) => String(a.created ?? "").localeCompare(String(b.created ?? "")) || a.id.localeCompare(b.id));
   const backlogKeys = 'aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown"';
   // A card moved on the board goes above the others; one already on top stays at its layer.
   const topLayer = id => nextLayer(state.tasks.filter(t => t.id !== id));
@@ -151,7 +151,7 @@ export function calendarView(ctx) {
   const title = t => `${t.key ? `${t.key} ` : ""}${t.title}`;
   // The key apart, so the Card IDs button can hide it (F0.22-61).
   const titleHTML = t => `${t.key ? `<span class="card-key">${esc(t.key)}</span> ` : ""}${esc(t.title)}`;
-  const isDone = t => configOf(state.config, t).done.includes(t.status);
+  const open = t => isOpen(configOf(state.config, t), t);
   function dateButton(t) {
     return `<button type="button" class="button small calendar-dates" data-calendar-dates="${esc(t.id)}" aria-label="Edit dates for ${esc(t.title)}" aria-haspopup="dialog" aria-expanded="false"${sourceReadOnly(t, "due") ? " disabled" : ""}>${icon("calendar")}<span>${esc(rangeLabel(t))}</span></button>`;
   }
@@ -350,7 +350,7 @@ export function calendarView(ctx) {
       ? new Date(`${mode === "month" ? anchor : from}T12:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })
       : daysText(from, to);
     // Unscheduled lists the cards still to plan, as the Week board's does (F0.23-51).
-    undated = tasks.filter(t => !calendarRange(t) && !isDone(t));
+    undated = tasks.filter(t => !calendarRange(t) && open(t));
     const events = mode === "agenda" ? outside.between(from, to) : [];
     const groups = agendaGroups([...events, ...tasks], from, to, weekends, localDate());
     const filtered = !!(state.search?.trim() || (state.status && state.status !== "all") || (state.type && state.type !== "all") || Object.values(state.extraFilters || {}).some(Boolean));

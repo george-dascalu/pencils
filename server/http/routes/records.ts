@@ -26,6 +26,10 @@ export async function recordsRoutes(ctx: RequestContext): Promise<unknown> {
     const result = await mutate(() => store.restoreTask(project, id));
     return json(200, result);
   }
+  if (kind === "tasks" && id && parts.length === 6 && parts[5] === "log" && method === "POST") {
+    const change = await input(req);
+    return json(200, await mutate(() => store.logTask(project, id, change)));
+  }
   if (
     parts.length === 4 &&
     method === "POST" &&
@@ -42,7 +46,8 @@ export async function recordsRoutes(ctx: RequestContext): Promise<unknown> {
   if (parts.length === 5 && ["tasks", "boards"].includes(kind)) {
     if (method === "GET") {
       const file = store.file(project, kind, id);
-      return json(200, store.public(await store.read(file), file));
+      const record = store.public(await store.read(file), file);
+      return json(200, kind === "tasks" ? await store.taskOf(project, record) : record);
     }
     const data = await input(req);
     if (method === "PATCH") {

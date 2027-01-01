@@ -8,6 +8,7 @@ import { membersForProject } from "./teams.js";
 import { idPattern } from "./values.js";
 import { outsideSources, publicSource, dataSourceID } from "./data-sources.js";
 import { CARD_VIEWS } from "../public/card-fields.js";
+import { isDone } from "../public/workflow-model.js";
 
 const SHOWS = ["open", "all"], MOST = 50;
 
@@ -73,7 +74,7 @@ export async function shownSources(ctx, project) {
 // The order of a card belongs to its project, so the page does not get it, and cannot send it back. guest: a card that is not the
 // project's own. No note has it.
 const card = ({ order: _, ...task }) => ({ ...task, guest: true });
-const shows = ({ show }, config, task) => show === "all" || (!task.archived && !config.done.includes(task.status));
+const shows = ({ show }, config, task) => show === "all" || (!task.archived && !isDone(config, task));
 
 // The snapshot of a project, with the cards of its data sources after its own. sources: each project or data source that gives
 // cards, with its rules and its people; the project itself is the first one. outside: the data sources that are not projects.

@@ -50,7 +50,7 @@ import { hasTypedText } from "./app-version.js";
 import { contextualPopoverSelector } from "./toolbar-scroll.js";
 import { forgetOfflineCopies, offlineCopy } from "./offline-copy.js";
 import { fieldOn, viewOn, cardsOn } from "./card-fields.js";
-import { statusLabel } from "./workflow-model.js";
+import { isDone, statusLabel } from "./workflow-model.js";
 import { installCardMenu, cardCopy } from "./card-menu.js";
 
 export function installFeatures(ctx) {
@@ -148,10 +148,10 @@ export function installFeatures(ctx) {
     );
   }
   function progress() {
-    const active = state.allTasks.filter((t) => !t.archived && !fromSource(state, t)),
+    const active = state.allTasks.filter((t) => !t.archived && t.status && !fromSource(state, t)),
       parents = new Set(active.map((t) => t.parent)),
       leaves = active.filter((t) => !parents.has(t.id)),
-      done = leaves.filter((t) => state.rules.done.includes(t.status)),
+      done = leaves.filter((t) => isDone(state.rules, t)),
       weight = (t) => (t.estimate > 0 ? t.estimate : 1);
     return {
       done: done.length,
@@ -442,6 +442,7 @@ export function installFeatures(ctx) {
           formBases.set(form, structuredClone(task(id)));
           state.dirty = false;
           taskModal?.refreshStatuses();
+          ctx.cardSaved(id);
           canvas.saved();
         },
       });
@@ -1513,7 +1514,7 @@ export function installFeatures(ctx) {
     groupedList(tasks, fallback, row) {
       const key = state.groupBy || "status";
       const { order, dir } = groupPreference(storage, state.project.id, key);
-      if (key === "status") return fallback(tasks, orderGroups(state.config.statuses, order, dir));
+      if (key === "status") return fallback(tasks, orderGroups(naturalGroups(key, tasks, state.config), order, dir));
       const value = (t) => key === "none" ? "All cards" : t[key] || "";
       const natural = key === "none" ? [...new Set(tasks.map(value))] : naturalGroups(key, tasks, state.config, projectPeople(state).map(person => person.name));
       const groups = new Map(orderGroups(natural, order, dir).map(name => [name, []]));
