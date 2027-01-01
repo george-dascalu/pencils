@@ -69,7 +69,9 @@ export function readableName(title) {
   return name.replace(/^(con|prn|aux|nul|com[\d¹²³]|lpt[\d¹²³])(?=\.|$)/i, "$1_").replace(/^([tdbpoa])-(?=[\w-]+$)/, "$1 ") || "Untitled"; // "t-shirt" looks like an ID
 }
 export const boardID = (name) => (idPattern.test(name) ? name : `b-${hash(name).slice(0, 16)}`); // of a canvas that Pencils did not write
-const gone = () => new Problem(404, "This file no longer exists. Refresh the workspace.");
+export const gone = () => new Problem(404, "This file no longer exists. Refresh the workspace.");
+// The text has titles and names of files. Only an administrator gets it (server/http/application.ts).
+const double = (text) => Object.assign(new Problem(409, text), { shown: "Pencils found the same record in two places, and changes neither. Ask an administrator to open the project and read the message there." });
 const sameText = (names, what, title) => {
   const list = names.map((name) => `"${name}"`);
   return `${list.slice(0, -1).join(", ")} and ${list.at(-1)} are the same ${what} (${title}). Pencils changes neither. Remove one of them, or move it out of this folder.`;
@@ -221,14 +223,14 @@ export function installNames(Store) {
     // The folder of a project, or the note of an organisation without its ".md".
     spot(base, id, reads = false) {
       const address = `${base}/${validId(id)}`, twins = this.twins.get(address), place = this.places.get(address);
-      if (twins && !reads) throw new Problem(409, twins);
+      if (twins && !reads) throw double(twins);
       if (!place && this.owners.has(address)) throw gone(); // the name of another one
       return path.join(this.root, place ?? address);
     },
     // The name of the file of a card, a document or a board, without its end.
     nameOf(project, kind, id) {
       const one = this.files.get(`${project}/${kind}`), twins = one?.twins.get(validId(id)), name = one?.names.get(id);
-      if (twins) throw new Problem(409, twins);
+      if (twins) throw double(twins);
       if (!name && (one?.ids.get(id) ?? id) !== id) throw gone(); // the name of another one
       return name ?? id;
     },
@@ -292,10 +294,10 @@ export function installNames(Store) {
     // Another record has this name in memory, or gets it at the end of this save. A card and a document of one project
     // have two names too, because a link has only the name.
     holds(key, name) {
-      const [base, project, kind] = key.split("/"), own = fold(this.present(key)), end = endOf(key), same = (one) => fold(one) === fold(name);
-      for (const [other, now] of this.coming) if (other !== key && other.split("/").length === key.split("/").length && other.startsWith(kind ? `${base}/${project}/` : `${base}/`) && endOf(other) === end && same(now)) return true;
-      if (own === fold(name)) return false;
-      if (kind) return Object.keys(KINDS).some((one) => KINDS[one][0] === end && this.files.get(`${project}/${one}`)?.folded.has(fold(name)));
+      const [base, project, kind] = key.split("/"), own = fold(this.present(key)), end = endOf(key), wanted = fold(name), same = (one) => fold(one) === wanted;
+      for (const [other, now] of this.coming) if (same(now) && other !== key && other.split("/").length === key.split("/").length && other.startsWith(kind ? `${base}/${project}/` : `${base}/`) && endOf(other) === end) return true;
+      if (own === wanted) return false;
+      if (kind) return Object.keys(KINDS).some((one) => KINDS[one][0] === end && this.files.get(`${project}/${one}`)?.folded.has(wanted));
       return [...this.places].some(([other, place]) => other !== key && other.startsWith(`${base}/`) && same(path.posix.basename(place)));
     },
     async taken(key, name) {
@@ -348,10 +350,10 @@ export function installNames(Store) {
     async fits(key, name, want, same) { return fold(name) === fold(want) || (numbered(name, want) && (same || await this.taken(key, want))); },
     // The files that do not have the name of their title, of one project ("Projects/p-1a2b3c4d") or of all: a program or
     // another device changed the title. `old`: also those with the ID as the name from before F0.24-81. `back`: all get
-    // the ID as the name again, for an older version of Pencils. `only`: says if a file can have a new name now.
-    async misnamed({ within = "", old = false, back = false, only = () => true } = {}) {
+    // the ID as the name again, for an older version of Pencils. `only`: says if a file can have a new name now. `most`: at most so many files.
+    async misnamed({ within = "", old = false, back = false, only = () => true, most = Infinity } = {}) {
       const list = [], look = async (key, { title, saved_as: saved }) => {
-        if (this.twins.has(key)) return;
+        if (this.twins.has(key) || list.length >= most) return;
         const id = idOf(key), present = this.present(key), want = readableName(title), own = back ? present !== id && boardID(present) !== id : this.gaveName(key, saved) || (old && present === id);
         if (!own || (!back && await this.fits(key, present, want, true)) || !(await only(key))) return;
         let to = id;
@@ -380,9 +382,8 @@ export function installNames(Store) {
     async giveNames(options) {
       const done = [], groups = new Set((await this.namePlan(options)).map(({ key }) => (key.startsWith("Projects/") ? key.split("/").slice(0, 2).join("/") : "Organisations")));
       for (const within of groups) for (let more = true; more;) done.push(...await this.mutate(async () => {
-        const all = await this.misnamed({ ...options, within }), list = all.slice(0, AT_ONCE);
-        more = all.length > list.length;
-        for (const { key } of all.slice(AT_ONCE)) this.coming.delete(key);
+        const list = await this.misnamed({ ...options, within, most: AT_ONCE });
+        more = list.length === AT_ONCE;
         for (const { key, to } of list) {
           const file = path.join(this.root, this.placeOf(key), /^Projects\/[^/]+$/.test(key) ? "project.md" : "") + (key.startsWith("Organisations/") ? ".md" : "");
           if (file.endsWith(".canvas")) { await this.repath(file, options?.back ? undefined : to); continue; }

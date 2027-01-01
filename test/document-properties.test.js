@@ -16,6 +16,7 @@ test("property types come from their values, as in Obsidian", () => {
 test("a document's own properties leave out Pencils' fields, tags and values it can't edit", () => {
   const doc = { id: "d-1", kind: "document", project: "p", title: "T", version: 2, folder: null, created: "x", updated: "y", body: "", revision: "r", file: "f", tags: ["a"], comments: [], status: "Draft", score: 3, extra: { a: 1 } };
   assert.deepEqual(documentProperties(doc), [["status", "Draft", "text"], ["score", 3, "number"]]);
+  assert.deepEqual(documentProperties({ status: "Draft", saved_as: "Plan", on_disk: "Projects/Garden/documents/Plan.md" }), [["status", "Draft", "text"]], "the names of the file are not for the person");
   assert.deepEqual(documentProperties({ long: "x".repeat(1001), many: Array(51).fill("a") }), [], "values too big to edit here are kept, not shown");
   assert.deepEqual(frontmatterTags({ tags: "plans, q4" }), ["plans", "q4"], "Obsidian also writes tags as text");
   assert.deepEqual(frontmatterTags({ tags: [2024, "x"] }), ["2024", "x"]);
@@ -24,7 +25,7 @@ test("a document's own properties leave out Pencils' fields, tags and values it 
 test("names and values are checked before they are written", () => {
   assert.deepEqual(checkProperties({ Status: "Draft", "Due date": "2026-11-01", done: false, people: ["Ana", " Sam "], score: 2 }), { Status: "Draft", "Due date": "2026-11-01", done: false, people: ["Ana", "Sam"], score: 2 });
   for (const [input, message] of [
-    [{ title: "x" }, /reserved/], [{ Tags: "x" }, /reserved/], [{ "": "x" }, /name/], [{ "a:b": "x" }, /name/],
+    [{ title: "x" }, /reserved/], [{ Tags: "x" }, /reserved/], [{ saved_as: "x" }, /reserved/], [{ "": "x" }, /name/], [{ "a:b": "x" }, /name/],
     [{ a: { b: 1 } }, /value/], [{ a: Infinity }, /value/], [{ a: "x".repeat(1001) }, /value/], [{ a: [1] }, /value/],
     [Object.fromEntries(Array.from({ length: 31 }, (_, i) => [`p${i}`, i])), /30/],
   ]) assert.throws(() => checkProperties(input), message, JSON.stringify(input).slice(0, 60));

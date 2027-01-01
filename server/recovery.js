@@ -5,6 +5,7 @@ import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { zip, unzip } from "fflate";
 import { Problem } from "./problem.js";
+import { gone } from "./names.js";
 import { withoutPlans } from "./data-sources.js";
 import { readDocumentTable } from "./document-sheets.js";
 import {
@@ -153,7 +154,9 @@ export function installRecovery(Store) {
     },
     resolveFile(relative) {
       this.vaultPath(relative);
-      const address = this.address(relative), [, project, kind = "boards", id, board] = /^Projects\/([\w-]+)\/(?:(tasks|documents)\/([\w-]+)\.md|boards\/([\w-]+)\.canvas)$/.exec(address) || [];
+      const address = this.address(relative);
+      if (address !== relative) throw gone(); // a page has addresses. Another answer would tell that a hidden project has this name
+      const [, project, kind = "boards", id, board] = /^Projects\/([\w-]+)\/(?:(tasks|documents)\/([\w-]+)\.md|boards\/([\w-]+)\.canvas)$/.exec(address) || [];
       const file = project ? this.file(project, kind, id ?? board) : path.resolve(this.root, this.placeOf(address));
       if (!file.startsWith(this.root + path.sep))
         throw new Problem(400, "Invalid vault path.");

@@ -156,3 +156,36 @@ test("restoring an earlier version needs edit access to where the file lives, th
   // Once it's back there, the editor can't touch its history at all.
   assert.equal((await call("editor", "GET", `/api/history?file=${encodeURIComponent(here.file)}`)).status, 403);
 });
+
+test("the name of a folder tells nothing to a person without access, and a new name gives no false 404", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-names-http-")), store = new Store(root);
+  await store.init();
+  const auth = new Auth(store, true), hidden = await store.createOrganisation({ title: "Hidden" });
+  const open = await store.createProject({ title: "Open project" }), secret = await store.createProject({ title: "Secret project", organisation: hidden.id });
+  await store.createTask(secret.id, { title: "Secret card" });
+  for (const [username, admin] of [["boss", true], ["editor", false]]) await auth.save({ username, password: "test-password-long", admin, organisations: admin ? {} : { "o-default": "editor" } });
+  const server = createServer(store, { auth });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(async () => { store.close(); server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); await fs.rm(root, { recursive: true, force: true }); });
+  const base = `http://127.0.0.1:${server.address().port}`, cookies = {};
+  for (const username of ["boss", "editor"]) cookies[username] = (await fetch(base + "/api/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password: "test-password-long" }) })).headers.get("set-cookie").split(";")[0];
+  const get = async (who, url) => { const answer = await fetch(base + url, { headers: { Cookie: cookies[who] } }); return [answer.status, await answer.text()]; };
+  const history = (file) => get("editor", `/api/history?file=${encodeURIComponent(file)}`);
+  for (const file of ["project.md", "tasks/Secret card.md"]) assert.deepEqual(await history(`Projects/Secret project/${file}`), await history(`Projects/Nothing here/${file}`), file);
+  assert.equal((await history(`Projects/Open project/project.md`))[0], 404, "a page has the address with the ID");
+  assert.equal((await history(open.file))[0], 200);
+  // A new name while a page reads.
+  let reads = 0, more = true;
+  const reading = (async () => { const all = new Set(); while (more) { all.add((await get("editor", `/api/projects/${open.id}`))[0]); all.add((await get("editor", `/api/projects/${open.id}/delta?since=1`))[0]); reads++; } return [...all]; })();
+  for (let n = 0; n < 40; n++) await store.mutate(async () => store.updateProject(open.id, { title: `Open ${n}`, revision: (await store.read(store.file(open.id, "project"))).revision }));
+  more = false;
+  assert.deepEqual(await reading, [200]);
+  assert.ok(reads > 5, `${reads} reads`);
+  // Two folders with one ID: only an administrator gets their names.
+  await fs.cp(path.join(root, "Projects/Secret project"), path.join(root, "Projects/Secret project copy"), { recursive: true });
+  store.changed();
+  const [status, text] = await get("editor", `/api/projects/${secret.id}`);
+  assert.equal(status, 409);
+  assert.doesNotMatch(text, /Secret/);
+  assert.match((await get("boss", `/api/projects/${secret.id}`))[1], /\\"Secret project copy\\"/);
+});

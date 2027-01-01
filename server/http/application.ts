@@ -232,7 +232,9 @@ export function createServer(
             ? "The server could not complete this request. Check the server logs and vault permissions."
             : error.validation
               ? "Invalid request: " + error.message
-              : error.message,
+              : error.shown && !(request.raw as { pencilsAdmin?: boolean }).pencilsAdmin
+                ? error.shown
+                : error.message,
       });
   });
   const wrap =
@@ -244,6 +246,7 @@ export function createServer(
       const parts = url.pathname.split("/").filter(Boolean);
       const [, resource, project, kind, id] = parts;
       const user = await auth.user(req);
+      (req as { pencilsAdmin?: boolean }).pencilsAdmin = !!user?.admin;
       if (!publicRoute && !user)
         throw new Problem(401, "Please sign in to continue.");
       const ctx: RequestContext = {
@@ -282,7 +285,7 @@ export function createServer(
       if (store.stale) await store.init(); // a folder can have another name now
       if (resource === "projects" && (await dataSourceRequest(ctx))) return reply;
       if (resource === "projects" && project) {
-        const record = await store.read(store.file(project, "project"));
+        const record = await store.steady(() => store.read(store.file(project, "project")));
         auth.require(user, record.data.organisation);
         if (!sourceAccess(user, record.data))
           throw new Problem(403, "This project contains private source data.");
@@ -294,7 +297,8 @@ export function createServer(
         );
         if (home) ctx.project = parts[2] = home.id;
       }
-      await handler(ctx);
+      // A file can get another name while this reads. "Not found" would be wrong then, and a page drops its offline copy for it.
+      await (ctx.write || publicRoute ? handler(ctx) : store.steady(() => handler(ctx)));
       // SSE and streamed redirects deliberately use the raw response.
       if (reply.raw.headersSent && !reply.sent) reply.hijack();
       return reply;
