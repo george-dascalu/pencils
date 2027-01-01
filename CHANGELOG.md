@@ -2,6 +2,17 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Changed
+- **F0.24-77** Week moves left and right in one smooth movement, also when you scroll many times.
+  - Turns of Shift and the wheel that follow each other do not stop between the days. Before, each turn started again from a stop, and quick turns got lost.
+  - After a swipe on a trackpad, the days go on gently to the next day. Before, they went back.
+  - The left and right arrow keys move the days in the same way.
+- **F0.24-78** In Week, a new event opens from the line under the mouse, and has one colour from the line to the card.
+  - The name and the buttons then fade in, and the time stays in its place. Before, a green line became a green box, and then a blue form.
+  - With reduced motion nothing moves.
+
 ## 0.24.74 — 2027-01-01
 
 ### Changed

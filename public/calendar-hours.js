@@ -5,6 +5,8 @@ import { calendarTimeSelection, calendarTimeStep, hourlySegments, minuteTime, ti
 import { repeatLabel, repeatMarkHTML } from './task-time-fields.js';
 import { shiftDate, isWeekend } from './timeline-dates.js';
 import { taskFieldColor, taskColorAttributes } from './task-colors.js';
+import { initialStatus } from './workflow-model.js';
+import { unroll } from './motion.js';
 
 // The top edge of the hours in view: the day names and the all-day strip stay above them.
 export const hoursTop = scroll => scroll.querySelector('.calendar-run-head').getBoundingClientRect().bottom;
@@ -20,7 +22,7 @@ export function calendarDaysHTML(tasks, days, { state, esc, icon, assigneeHTML, 
   const event = s => {
     const position = `top:${s.start/1440*100}%;height:${(s.end-s.start)/1440*100}%;left:${s.lane/s.columns*100}%;width:${100/s.columns}%`;
     const hours = `${minuteTime(s.start)} – ${s.end === 1440 ? '24:00' : minuteTime(s.end)}`;
-    if (s.task === draft?.task) return draft.html(position, hours);
+    if (s.task === draft?.task) return draft.html(`${position};width:calc(${100/s.columns}% - 4px)`, hours);
     if (s.task.data_source) return eventTile(s.task, { className: "calendar-timed-card", style: position });
     const id = esc(s.task.id), title = esc(s.task.title), repeats = repeatLabel(s.task) && `, ${esc(repeatLabel(s.task))}`;
     return cardTile(state.config, s.task, "div", `calendar-timed-card`, `data-calendar-card="${id}" data-id="${id}" style="${position};--task-field-color:${taskFieldColor(state,'status',s.task.status)}"`, `<button type="button" data-action="task-open" data-id="${id}" class="calendar-card-title" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight" title="${title}, ${hours}${repeats}" aria-label="Open ${title}, ${hours}${repeats}"><strong>${repeatMarkHTML(s.task, esc, icon)}${titleHTML(s.task)}</strong>${fields(s.task)}<span class="calendar-event-time">${hours}</span></button>${grip(s,'start')}${grip(s,'due')}`);
@@ -36,6 +38,8 @@ export function calendarHourSelection(ctx, eventControls, startWeek) {
   // A mouse sees a faint line at the quarter of an hour where a click starts a card (F0.24-71).
   const QUARTER = 15, line = document.createElement('div'), label = line.appendChild(document.createElement('span'));
   line.className = 'calendar-quarter-line'; line.setAttribute('aria-hidden', 'true');
+  // The line, the pressed range and the new event are one thing to the eye (F0.24-78), so they have its colour.
+  const colored = el => { el.style.setProperty('--task-field-color', taskFieldColor(ctx.state, 'status', initialStatus(ctx.state.config))); return el; };
   let mouse = null;
   function mark() {
     const free = mouse && !selection && !ctx.state.toolDragging && ctx.state.view === 'calendar';
@@ -46,7 +50,7 @@ export function calendarHourSelection(ctx, eventControls, startWeek) {
     line.style.top = `${timeMinutes(time) / 1440 * 100}%`;
     line.toggleAttribute('data-near-midnight', time >= '23:00');
     label.textContent = time;
-    if (line.parentElement !== day) day.append(line);
+    if (line.parentElement !== day) day.append(colored(line));
   }
   document.addEventListener('pointermove', event => {
     mouse = event.pointerType === 'mouse' && !event.buttons ? { clientX: event.clientX, clientY: event.clientY } : null;
@@ -61,9 +65,11 @@ export function calendarHourSelection(ctx, eventControls, startWeek) {
     d.value=calendarTimeSelection(d.day.dataset.calendarDate,d.from,d.to,d.step);
     const start=Number(d.value.start_time.slice(0,2))*60+Number(d.value.start_time.slice(3));
     const end=d.value.due!==d.value.start?1440:Number(d.value.due_time.slice(0,2))*60+Number(d.value.due_time.slice(3));
-    d.preview ||= d.day.appendChild(Object.assign(document.createElement('div'),{className:'calendar-time-selection'}));
+    const opens = !d.preview;
+    d.preview ||= d.day.appendChild(colored(Object.assign(document.createElement('div'),{className:'calendar-time-selection'})));
     d.preview.style.top=`${start/1440*100}%`; d.preview.style.height=`${(end-start)/1440*100}%`;
     d.preview.textContent=`${d.value.start_time} – ${end===1440?'24:00':d.value.due_time}`;
+    if (opens) unroll(d.preview, d.preview.offsetHeight);
   }
   function autoScroll() {
     const d = selection; if (!d?.active) return;
@@ -76,13 +82,15 @@ export function calendarHourSelection(ctx, eventControls, startWeek) {
   }
   function finish(cancel=false) {
     const d=selection; if(!d)return;
+    // A quick click comes up before the range has opened: the new event goes on from the part that shows.
+    const shown = d.preview ? d.preview.offsetHeight * (d.preview.getAnimations()[0]?.effect.getComputedTiming().progress ?? 1) : 0;
     selection=null; clearTimeout(d.timer); cancelAnimationFrame(d.frame); d.preview?.remove();
     if(d.slot.hasPointerCapture(d.pointer))d.slot.releasePointerCapture(d.pointer);
     // The touch ends on the old slot after pointerup has replaced it. Stop
     // its synthetic click from hitting a new input or button under the finger.
     if (!cancel && d.touch) d.slot.addEventListener('touchend', e => e.preventDefault(), { once: true, passive: false });
     suppressUntil=performance.now()+500;
-    if(!cancel && d.day.isConnected) startWeek(calendarTimeSelection(d.day.dataset.calendarDate,d.from,d.to,d.step));
+    if(!cancel && d.day.isConnected) startWeek(calendarTimeSelection(d.day.dataset.calendarDate,d.from,d.to,d.step), shown);
   }
   document.addEventListener('pointerdown',event=>{
     if(selection && event.pointerId!==selection.pointer)return finish(true);

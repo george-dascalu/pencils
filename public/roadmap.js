@@ -9,6 +9,8 @@
 // From the 0.21.0 baseline, new features use F<major>.<minor>-<1..100>: F0.21-1 releases
 // as 0.21.1, F0.21-100 as 0.22.0, then F0.22-1 as 0.22.1. Historical T IDs stay intact.
 export const roadmap = [
+  { id: "F0.24-78", title: "A new event in Week opens from the line under the mouse, in one colour", version: "0.24.78", status: "done", requested: "2027-01-01T15:24:19Z", started: "2027-01-01T15:24:19Z", done: "2027-01-01T15:32:23Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log" },
+  { id: "F0.24-77", title: "Week scrolls left and right in one smooth movement", version: "0.24.78", status: "done", requested: "2027-01-01T15:19:08Z", started: "2027-01-01T15:19:08Z", done: "2027-01-01T15:32:23Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log" },
   { id: "F0.24-74", title: "The card editor shows its fields as one list, and nothing moves when the card changes its width", version: "0.24.74", status: "done", requested: "2027-01-01T13:12:30Z", started: "2027-01-01T13:35:17Z", done: "2027-01-01T14:20:26Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log" },
   { id: "F0.24-73", title: "Week scrolls left and right through the days", version: "0.24.73", status: "done", requested: "2027-01-01T13:11:42Z", started: "2027-01-01T13:11:43Z", done: "2027-01-01T14:11:20Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log" },
   { id: "F0.24-72", title: "A card in Week lifts on a press and then follows the pointer", version: "0.24.73", status: "done", requested: "2027-01-01T13:11:42Z", started: "2027-01-01T13:11:43Z", done: "2027-01-01T14:11:20Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log" },

@@ -25,7 +25,7 @@ async function open(page, seed = async () => ({}), count = 7) {
   const saved = async (card) => (await app.store.snapshot(project.id)).tasks.find((t) => t.id === card.id);
   return { project, cards, saved };
 }
-// One step for the whole way: the steps of a trackpad are one gesture, but those of a test each snap to a day.
+// One step for the whole way, as one swipe.
 async function swipe(page, days) {
   const box = await grid(page).boundingBox(), width = (await page.locator(LIVE).first().boundingBox()).width;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -192,19 +192,67 @@ test("more days do not move the focus from Cancel to Save of a new all-day event
   await expect(cancel).toBeFocused();
 });
 
-test("a slow frame does not leave the week between two days", async ({ page }) => {
+// The place of the days, in days from the first one drawn.
+const place = (page) => grid(page).evaluate((el) => el.scrollLeft / el.querySelector(".calendar-hours-day").getBoundingClientRect().width);
+
+test("turns of the wheel that follow each other are one movement, which does not stop between them", { tag: "@gate" }, async ({ page }) => {
   await open(page);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await expect.poll(() => aligned(page)).toBe(true);
   await page.clock.pauseAt(new Date("2026-11-04T12:00:01"));
-  const between = () => grid(page).evaluate((el) => { const at = el.scrollLeft / el.querySelector(".calendar-hours-day").getBoundingClientRect().width; return Math.abs(at - Math.round(at)) > .1; });
-  await grid(page).evaluate((el) => el.dispatchEvent(new WheelEvent("wheel", { shiftKey: true, deltaY: 1680, bubbles: true, cancelable: true })));
-  await expect.poll(between, { intervals: [10] }).toBe(true);
-  // The scroll counts as settled while the browser still moves it.
-  await page.clock.runFor(200);
+  const places = [await place(page)];
+  for (let turn = 0; turn < 5; turn++) {
+    await grid(page).evaluate((el) => el.dispatchEvent(new WheelEvent("wheel", { shiftKey: true, deltaY: 120, bubbles: true, cancelable: true })));
+    for (let frame = 0; frame < 9; frame++) { await page.clock.runFor(16); places.push(await place(page)); }
+  }
+  const steps = places.slice(1).map((at, i) => at - places[i]);
+  expect(Math.min(...steps), "no step back").toBeGreaterThanOrEqual(0);
+  expect(Math.min(...steps.slice(6)), "after the start, the slowest frame and the fastest").toBeGreaterThan(Math.max(...steps) * .35);
   await page.clock.resume();
-  await expect(heading(page)).toHaveText("16 Nov – 22 Nov 2026");
+  await expect(heading(page)).toHaveText("7 Nov – 13 Nov 2026");
   await expect.poll(() => aligned(page)).toBe(true);
+});
+
+test("a swipe that ends between two days goes on to the next one, and never back", { tag: "@gate" }, async ({ page }) => {
+  await open(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect.poll(() => aligned(page)).toBe(true);
+  await grid(page).evaluate((el) => { window.places = [el.scrollLeft]; el.addEventListener("scroll", () => window.places.push(el.scrollLeft)); });
+  const back = () => page.evaluate(() => { const steps = window.places.slice(1).map((at, i) => at - window.places[i]); window.places = window.places.slice(-1); return [Math.max(0, -Math.min(...steps)), Math.max(0, ...steps)]; });
+  await swipe(page, 2.4);
+  await expect(heading(page)).toHaveText("5 Nov – 11 Nov 2026");
+  await expect.poll(() => aligned(page)).toBe(true);
+  expect((await back())[0], "pixels to the left").toBeLessThan(1.5);
+  await swipe(page, -1.3);
+  await expect(heading(page)).toHaveText("3 Nov – 9 Nov 2026");
+  await expect.poll(() => aligned(page)).toBe(true);
+  expect((await back())[1], "pixels to the right").toBeLessThan(1.5);
+  // A scroll down that goes a little aside is not a swipe.
+  const width = (await page.locator(LIVE).first().boundingBox()).width, top = await grid(page).evaluate((el) => el.scrollTop);
+  await page.mouse.wheel(.3 * width, 300);
+  await expect.poll(() => grid(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(top + 200);
+  await expect.poll(() => aligned(page)).toBe(true);
+  await expect(heading(page)).toHaveText("3 Nov – 9 Nov 2026");
+});
+
+test("many quick turns of the wheel, and many presses of an arrow key, each go a day, past the days drawn", async ({ page }) => {
+  await open(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const box = await grid(page).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.keyboard.down("Shift");
+  for (let i = 0; i < 30; i++) await page.mouse.wheel(0, 120);
+  await page.keyboard.up("Shift");
+  await expect(heading(page)).toHaveText("2 Dec – 8 Dec 2026");
+  await expect.poll(() => aligned(page)).toBe(true);
+  await day(page, "2026-12-03").locator('[data-hour="9"]').focus();
+  for (let i = 0; i < 30; i++) await page.keyboard.press("ArrowLeft");
+  await expect(heading(page)).toHaveText("2 Nov – 8 Nov 2026");
+  await page.locator("#calendar-days").selectOption("1");
+  await expect(heading(page)).toHaveText("4 Nov 2026");
+  await day(page, "2026-11-04").locator('[data-hour="9"]').focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+  await expect(heading(page)).toHaveText("7 Nov 2026");
 });
 
 test("the all-day strip is as high as the days in view need", { tag: "@gate" }, async ({ page }) => {

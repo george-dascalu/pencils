@@ -7,6 +7,7 @@ import { taskFieldColor } from './task-colors.js';
 import { bottomBarTop } from './popover-position.js';
 import { newCardProject, NO_NEW_CARDS } from './source-join.js';
 import { hoursTop } from './calendar-hours.js';
+import { unroll } from './motion.js';
 
 // The block always marks the chosen range. A narrow column or a short event can
 // borrow room for the controls, including at the last hour and the right edge.
@@ -126,8 +127,11 @@ export function calendarCreate(ctx) {
     </form>`;
   }
   return {
-    startWeek(defaults) {
+    // `shown`: the height of the pressed range that the new event takes over.
+    startWeek(defaults, shown = 0) {
       open({ week: true, day: defaults.start || defaults.due, defaults });
+      const form = host(), block = form?.closest('.calendar-week-draft');
+      if (block) unroll(block, Math.max(block.offsetHeight, form.offsetHeight), shown, form.querySelectorAll('input, .week-board-create-actions'));
     },
     draftDay: () => draft?.week ? draft.day : '',
     weekDraft(days) {
