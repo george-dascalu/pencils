@@ -13,6 +13,7 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - Use a trackpad, a finger, Shift and the wheel, or the left and right arrow keys. The names of the rows stay at the left, and the dates stay on top.
   - When you stop, the days go on gently to a full day, and the rows take the height that their cards need.
   - The text "No cards scheduled this week." now lies over the empty days, and no longer pushes them down.
+  - With reduced motion, many fast turns of the wheel in Week now go all the way. Before, some turns were lost.
 - **F0.24-84** A test of the colour picker waits for the first save, so it does not fail on a busy computer. This changes nothing in the app.
 
 ## 0.24.81 — 2027-01-01

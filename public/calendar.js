@@ -1073,7 +1073,13 @@ export function calendarView(ctx) {
   function weekStop() { glide?.sc.removeAttribute("data-gliding"); glide = null; }
   function weekGlide(sc, to) {
     swipe = null;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { sc.scrollLeft = to; return; }
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const end = Math.max(0, Math.min(sc.scrollWidth - sc.clientWidth, to));
+      sc.scrollLeft = end;
+      // Past the days drawn: more days come at once, or the next turn of a fast wheel is lost.
+      if (to !== end) { weekScrolled(sc); sc.scrollLeft += to - end; }
+      return;
+    }
     if (glide?.sc === sc) { glide.to = to; return; }
     weekStop();
     const g = glide = { sc, to, x: sc.scrollLeft, at: sc.scrollLeft, speed: 0, time: performance.now() };

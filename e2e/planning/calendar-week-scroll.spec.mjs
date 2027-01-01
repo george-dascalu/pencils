@@ -235,6 +235,17 @@ test("a swipe that ends between two days goes on to the next one, and never back
   await expect(heading(page)).toHaveText("3 Nov – 9 Nov 2026");
 });
 
+test("with reduced motion no turn of the wheel is lost at the last day drawn", async ({ page }) => {
+  await open(page);
+  const turn = (by) => grid(page).evaluate((el, by) => { for (let i = 0; i < 30; i++) el.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, shiftKey: true, deltaY: by })); }, by); // all before the next picture
+  await turn(120);
+  await expect(heading(page)).toHaveText("2 Dec – 8 Dec 2026");
+  await expect.poll(() => aligned(page)).toBe(true);
+  await turn(-120);
+  await expect(heading(page)).toHaveText("2 Nov – 8 Nov 2026");
+  await expect.poll(() => aligned(page)).toBe(true);
+});
+
 test("a scroll down at the end of the hours does not move the days", async ({ page }) => {
   await open(page);
   await page.emulateMedia({ reducedMotion: "no-preference" });

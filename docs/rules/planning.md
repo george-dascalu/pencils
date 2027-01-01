@@ -17,6 +17,7 @@ Part of the project rules. `AGENTS.md` has the rules that hold in every area; re
   - After a redraw the focus must stay inside `.calendar-hours-scroll`, or the arrow keys scroll no more.
   - Shift and the wheel move the days, one day for each step. Ctrl or ⌘ and the wheel, or a pinch, zoom the hours. This is the same as on boards.
 - The Planner scrolls left and right with the same code (`.week-board-scroll`, F0.24-83): `runDays`, `weekGlide`, `weekAlign` and `weekSettled` serve both. The rules of Week above hold for it too, without the hours and the zoom.
+  - With reduced motion `weekGlide` sets the place at once. If the goal is past the days drawn, it adds the days first, or fast turns of the wheel are lost (Week too).
   - The rows, their heights and their order belong to the days in view. They change only when the days rest (`boardSettled`), and the rows then slide to their new places. During a movement only the cells move, and a long one holds the heights of the rows (`grid-template-rows`), because the days that they fit can leave the grid. While a person drags a row, the change waits.
   - A draw gives only the days in view their cards. `boardFill` gives them to the other days directly after, in small parts, so a save stays fast with some hundred cards.
   - The row of an open new card stays while its day is in view (`boardDraft`), also without other cards.
