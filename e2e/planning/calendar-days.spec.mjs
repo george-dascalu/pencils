@@ -42,7 +42,7 @@ onDevices(['desktop', 'phone'], () => test('Week shows 1, 3, 5 or 7 days, from t
 test('Week board shows the chosen days, and Month offers 5 or 7', async ({ page }) => {
   await open(page, 'board');
   await days(page, 3);
-  await expect.poll(() => shown(page, '.week-board-day-head')).toEqual(['2026-11-04', '2026-11-05', '2026-11-06']);
+  await expect.poll(() => shown(page, '.week-board-day-head:not([inert])')).toEqual(['2026-11-04', '2026-11-05', '2026-11-06']);
   await (await reveal(page.locator('#calendar-mode'))).selectOption('month');
   await page.locator('#calendar-mode-button').click();
   const choices = page.locator('[data-calendar-choice="calendar-days"]');

@@ -390,19 +390,23 @@
 .week-board { --week-board-column: 140px; }
 .week-board-backlog { --week-board-column: 184px; }
 /* The row names run up the side (F0.22-73), so their column is as narrow as the row's handle. */
-.week-board { display: grid; grid-template-columns: var(--week-board-names) repeat(var(--week-board-days), minmax(var(--week-board-column), 1fr)); grid-template-rows: var(--week-board-head) repeat(var(--week-board-rows), auto); min-height: 100%; min-width: calc(var(--week-board-names) + var(--week-board-days) * var(--week-board-column)); }
-.week-board[data-rows="daypart"] { grid-template-rows: var(--week-board-head) max-content repeat(var(--week-board-rows), auto); }
-.week-board[data-events] { grid-template-rows: var(--week-board-head) max-content repeat(var(--week-board-rows), auto); }
-.week-board[data-events][data-rows="daypart"] { grid-template-rows: var(--week-board-head) max-content max-content repeat(var(--week-board-rows), auto); }
+/* Like Week's grid, it holds more days than those in view (F0.24-81). */
+.week-board { display: grid; grid-template-columns: var(--week-board-names) repeat(var(--week-board-run), minmax(0, 1fr)); grid-template-rows: var(--week-board-head); grid-auto-rows: auto; min-height: 100%; width: calc(var(--week-board-names) + var(--week-board-run) * max(var(--week-board-column), (100% - var(--week-board-names)) / var(--week-board-days))); }
+.week-board:is([data-rows="daypart"], [data-events]) { grid-template-rows: var(--week-board-head) max-content; }
+.week-board[data-events][data-rows="daypart"] { grid-template-rows: var(--week-board-head) max-content max-content; }
+/* A day out of view gives no height to the rows, until the days rest with it in view. */
+.week-board-cell[data-far] { contain: strict; }
 .week-board-row, .week-board-head-row { display: contents; }
 /* The Planner sits on the page: a day's number leads its column, over a 2px line (F0.24-24). */
 .week-board-corner, .week-board-day-head { position: sticky; top: 0; z-index: 2; height: var(--week-board-head); background: var(--paper); border-bottom: 2px solid var(--control-border); }
 /* Scrolled either way, the board settles on a day and a row (F0.22-79), just clear of the sticky day and
-   row names; not while a card or row is dragged, which scrolls it a little at a time. */
-.week-board-scroll { --week-board-names: 40px; --week-board-head: 52px; scrollbar-width: none; scroll-snap-type: both mandatory; scroll-padding: var(--week-board-head) 0 0 var(--week-board-names); }
+   row names; not while a card or row is dragged or the days glide, which scrolls it a little at a time. With a mouse
+   calendar.js brings it to a day, as in Week. */
+.week-board-scroll { --week-board-names: 40px; --week-board-head: 52px; overflow-anchor: none; scrollbar-width: none; scroll-snap-type: y mandatory; scroll-padding: var(--week-board-head) 0 0 var(--week-board-names); }
 .week-board-scroll::-webkit-scrollbar { display: none; }
-.week-board-scroll:has(> [data-rows="none"]) { scroll-padding-left: 0; }
-.week-board-scroll:is(:has(.task-reorder-source), :has(+ .week-board-backlog[data-drag])) { scroll-snap-type: none; }
+@media (pointer: coarse) { .week-board-scroll { scroll-snap-type: both mandatory; } }
+.week-board-scroll:has(> [data-rows="none"]) { --week-board-names: 0px; }
+.week-board-scroll:is([data-gliding], :has(.task-reorder-source), :has(+ .week-board-backlog[data-drag])) { scroll-snap-type: none; }
 /* The cells, not the sticky names, which Chromium takes as out of view once scrolled past. */
 .week-board-cell { scroll-snap-align: start; }
 /* Dividers run through the header between days. */
@@ -432,7 +436,6 @@
 .week-board-row-head > span:not(.sr-only) { white-space: nowrap; writing-mode: vertical-rl; transform: rotate(180deg); }
 .week-board-row-head:is(:hover, :focus-within) > .task-reorder-handle > .icon { opacity: 1; }
 .week-board-row.task-reorder-source > * { opacity: .35; }
-.week-board[data-rows="none"] { grid-template-columns: 0 repeat(var(--week-board-days), minmax(var(--week-board-column), 1fr)); min-width: calc(var(--week-board-days) * var(--week-board-column)); }
 .week-board[data-rows="none"] .week-board-row-head { padding: 0; }
 .week-board-cell { display: flex; flex-direction: column; min-width: 0; min-height: 64px; padding: 0 8px 4px; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); }
 /* The Unscheduled board floats above the week, apart from the days, its height dragged

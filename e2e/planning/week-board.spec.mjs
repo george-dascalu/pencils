@@ -79,7 +79,7 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
   test('Week board shows the week as day columns with rows by a field, without hours @gate', async ({ page, device }) => {
     await open(page);
     await expect(page.locator('.calendar-hours-day')).toHaveCount(0);
-    await expect(page.locator('.week-board-day-head')).toHaveCount(7);
+    await expect(page.locator('.week-board-day-head:not([inert])')).toHaveCount(7);
     const rows = () => page.locator('.week-board-row[data-week-board-value]').evaluateAll(els => els.map(el => el.dataset.weekBoardValue));
     // Assignee rows by default: people A to Z, then Unassigned.
     expect(await rows()).toEqual(['Ann', 'Bo', '']);
@@ -90,7 +90,7 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
     await expect(page.getByRole('region', { name: 'Planner', exact: true })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: /^Tuesday,? 3 November$/ })).toBeVisible();
     await expect(page.getByRole('rowheader', { name: /^Ann/ })).toBeVisible();
-    await expect(page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: /^Ann/ }) }).getByRole('cell').nth(1)).toContainText('Ann on Tuesday');
+    await expect(page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: /^Ann/ }) }).getByRole('cell').and(page.locator(':not([inert])')).nth(1)).toContainText('Ann on Tuesday');
     // A multi-day card shows once, on its first day. The day names the date, so no card shows one (F0.22-55).
     await expect(card(page, app.span.id)).toHaveCount(1);
     await expect(cell(page, 'Bo', '2026-11-04').locator(`[data-calendar-card="${app.span.id}"]`)).toBeVisible();
@@ -167,7 +167,7 @@ test('a status no longer in the workflow and a card without a priority keep rows
   await expect(page.locator('.week-board-row[data-week-board-value="none"] .week-board-row-head')).toContainText('Lowest');
   await page.getByRole('button', { name: 'Next period', exact: true }).click();
   await expect(page.locator('.week-board-empty')).toHaveText('No cards scheduled this week.');
-  await expect(page.locator('.week-board-cell').first()).toBeVisible();
+  await expect(page.locator('.week-board-cell:not([inert])').first()).toBeVisible();
 });
 
 onDevices(['desktop', 'ipad', 'phone'], () => {
@@ -214,7 +214,7 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
     await heading.locator('[data-date-picker]').click();
     await picker.locator('[data-date-value="2026-11-18"]').click();
     await expect(heading).toHaveText('16 Nov – 22 Nov 2026');
-    await expect(page.locator('.week-board-day-head').first()).toHaveAttribute('data-calendar-date', '2026-11-16');
+    await expect(page.locator('.week-board-day-head:not([inert])').first()).toHaveAttribute('data-calendar-date', '2026-11-16');
   });
 });
 

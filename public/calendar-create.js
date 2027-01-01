@@ -33,7 +33,8 @@ function fitWeekDraft() {
 
 // Planner and Week share a local draft, explicit submit and an idempotent retry.
 // Only the layout sees Week's placeholder. It never enters the project's tasks.
-export function calendarCreate(ctx) {
+// `showDay` brings a day into view before its form opens.
+export function calendarCreate(ctx, showDay) {
   const { state, esc, icon, renderView } = ctx;
   let draft = null;
   keepsWork(() => !!(draft?.busy || draft?.title?.trim()));
@@ -44,6 +45,7 @@ export function calendarCreate(ctx) {
   function open(details) {
     if (draft?.busy) return;
     if (state.data_sources && !newCardProject(state, details.defaults)) return ctx.toast(NO_NEW_CARDS, true);
+    showDay(details.day);
     // Selecting another slot changes the schedule of this draft until Save or Cancel.
     const moving = details.week && draft?.week && current(draft);
     draft = moving ? { ...draft, ...details } : { project: state.project.id, title: '', request: randomUUID(), ...details };
@@ -56,8 +58,8 @@ export function calendarCreate(ctx) {
     else if (created) selector = `[data-calendar-card="${CSS.escape(created.id)}"] .calendar-card-title`;
     else if (d.defaults.start_time) selector = `.calendar-hours-day[data-calendar-date="${d.day}"] [data-hour="${parseInt(d.defaults.start_time, 10)}"]`;
     else selector = `[data-feature="date-task"][data-date="${d.day}"]`;
-    // The day of an event of Week can be out of view.
-    (liveMatch(selector) || (d.week ? document.querySelector('.calendar-scroll') : null))?.focus({ preventScroll: true });
+    // The day can be out of view.
+    (liveMatch(selector) || document.querySelector('.calendar-scroll'))?.focus({ preventScroll: true });
   }
   function close() {
     const d = draft;

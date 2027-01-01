@@ -145,11 +145,11 @@ test("Week board and Week shade their weekend days with Timeline's weekend colou
   const probe = () => page.evaluate(() => { const p = document.createElement("span"); p.style.background = "var(--weekend-shade)"; document.body.append(p); const value = getComputedStyle(p).backgroundColor; p.remove(); return value; });
   const shade = await probe();
   await page.locator("#calendar-mode").selectOption("board");
-  await page.locator(".week-board-cell").first().waitFor();
-  const cells = await page.locator(".week-board-cell").evaluateAll((els) => els.map((el) => [new Date(`${el.dataset.calendarDate}T12:00:00Z`).getUTCDay(), getComputedStyle(el).backgroundColor]));
+  await page.locator(".week-board-cell:not([inert])").first().waitFor();
+  const cells = await page.locator(".week-board-cell:not([inert])").evaluateAll((els) => els.map((el) => [new Date(`${el.dataset.calendarDate}T12:00:00Z`).getUTCDay(), getComputedStyle(el).backgroundColor]));
   expect(cells.filter(([day]) => [0, 6].includes(day)).map(([, colour]) => colour)).toEqual([shade, shade]);
   expect(cells.filter(([day]) => ![0, 6].includes(day)).every(([, colour]) => colour !== shade), "weekdays keep their fill").toBe(true);
-  const heads = await page.locator(".week-board-day-head").evaluateAll((els) => els.map((el) => [new Date(`${el.dataset.calendarDate}T12:00:00Z`).getUTCDay(), getComputedStyle(el).backgroundImage]));
+  const heads = await page.locator(".week-board-day-head:not([inert])").evaluateAll((els) => els.map((el) => [new Date(`${el.dataset.calendarDate}T12:00:00Z`).getUTCDay(), getComputedStyle(el).backgroundImage]));
   for (const [day, image] of heads) expect(image.includes(shade), `heading of day ${day}`).toBe([0, 6].includes(day));
   // Weekend headings keep their contrast on the shade, in both themes.
   for (const theme of ["light", "dark"]) {

@@ -51,10 +51,13 @@ onDevices(['phone'], () => {
 test('the day columns narrow to fit the window before the board scrolls, keeping each card whole @gate', async ({ page }) => {
   await open(page, 1200, 'none');
   const scroll = page.locator('.week-board-scroll');
-  await expect.poll(() => scroll.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  // The seven days in view, and the eighth day is out of view.
+  const fits = () => scroll.evaluate(el => [...el.querySelectorAll('.week-board-day-head')].filter(day => { const a = day.getBoundingClientRect(), b = el.getBoundingClientRect(); return a.left > b.left - 1 && a.right < b.right + 1; }).length);
+  await expect.poll(fits).toBe(7);
   // Narrower still, the columns stop at their narrowest and the board scrolls.
   await page.setViewportSize({ width: 800, height: 800 });
   await expect.poll(() => page.locator('.week-board').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').at(-1))).toBe('140px');
+  expect(await fits()).toBeLessThan(7);
   const cards = await page.locator('.week-board .week-board-card').evaluateAll(els => els.map(card => {
     const c = card.getBoundingClientRect(), cell = card.closest('.week-board-cell').getBoundingClientRect(), box = card.querySelector('.field-box').getBoundingClientRect();
     return box.right <= c.right + 0.5 && c.right <= cell.right + 0.5 && card.scrollWidth <= card.clientWidth;
