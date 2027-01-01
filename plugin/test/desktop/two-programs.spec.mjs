@@ -24,12 +24,14 @@ async function both() {
   store.watch();
   expect((await store.list()).warnings).toEqual([]);
   const save = async (card, change) => { // as a page: it asks again when another save came first
+    const why = {}, count = (text) => { why[text] = (why[text] || 0) + 1; };
     for (let n = 0; n < 60; n++) try {
       const now = (await store.snapshot(id)).tasks.find((one) => one.id === card), input = now && change(now);
       if (input) return await store.mutate(() => store.updateTask(id, card, { ...input, revision: now.revision }), { project: id });
+      count("not in the list");
       await wait(5);
-    } catch (error) { if (![404, 409].includes(error.status)) throw error; await store.of(id).missed(); await wait(5); }
-    throw new Error("The app could not save.");
+    } catch (error) { if (![404, 409].includes(error.status)) throw error; count(`${error.status} ${error.message}`); await store.of(id).missed(); await wait(5); }
+    throw new Error(`The app could not save: ${JSON.stringify(why)}`);
   };
   return { id, cards, store, save };
 }

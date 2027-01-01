@@ -118,6 +118,38 @@ test("a name that goes away while the app reads the names is free for another ca
   assert.deepEqual([tasks.map(({ id }) => id).sort(), warnings], [[dig.id, water.id].sort(), []]);
 });
 
+test("two cards that changed names stay in the list before the app hears of it", async (t) => {
+  const { store, desk, garden, dig } = await setUp(t), inner = store.of(garden.id), water = await desk.mutate(() => desk.createTask(garden.id, { title: "Water" }));
+  await store.snapshot(garden.id);
+  const [one, two] = [dig, water].map(({ id }) => inner.file(garden.id, "tasks", id));
+  await fs.rename(one, `${one}.tmp`);
+  await fs.rename(two, one);
+  await fs.rename(`${one}.tmp`, two);
+  const { tasks, warnings } = await store.snapshot(garden.id);
+  assert.deepEqual([tasks.map(({ id }) => id).sort(), warnings], [[dig.id, water.id].sort(), []]);
+});
+
+test("a project whose folder gets another name while the app reads it shows no empty list", async (t) => {
+  const { store, garden } = await setUp(t), inner = store.of(garden.id), children = inner.children, server = createServer(store), done = [];
+  await store.mutate(() => store.createDocument(garden.id, { title: "Plan" }), { project: garden.id });
+  await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
+  t.after(() => server.close());
+  inner.children = async function (...all) {
+    if (all[1] === "documents") {
+      await until(() => done.length === 2); // the cards and the boards are read
+      inner.children = children;
+      const dir = inner.projectDir(garden.id);
+      await fs.rename(dir, path.join(path.dirname(dir), "Yard"));
+    }
+    const value = await children.apply(inner, all);
+    done.push(all[1]);
+    return value;
+  };
+  const answer = await fetch(`http://127.0.0.1:${server.address().port}/api/projects/${garden.id}`), { documents, warnings } = await answer.json();
+  assert.equal(inner.children, children);
+  assert.deepEqual([answer.status, documents?.map(({ title }) => title), warnings], [200, ["Plan"], []]);
+});
+
 test("a change in Obsidian comes to the open page as a small change", async (t) => {
   const { store, garden, dig, disk } = await setUp(t);
   store.watch();
@@ -559,6 +591,31 @@ test("Trash, versions, comments and files of the folder work from the app", asyn
   assert.equal((await store.snapshot(garden.id)).tasks.length, 1);
   assert.ok((await fs.readdir(folder)).every((name) => !/backup|history/.test(name)), "versions and backups are on the disk of the server");
   assert.ok(await exists(path.join(vault, ".pencils", "vault-folder", ".history")));
+});
+
+test("a project that the app puts back from Trash has its folder name, and its boards find the cards", async (t) => {
+  const { store, desk, folder, garden, dig, disk } = await setUp(t), at = { project: garden.id };
+  const { id, revision } = await store.mutate(() => store.createBoard(garden.id, { title: "Plan" }), at);
+  await store.mutate(() => store.updateBoard(garden.id, id, { revision, nodes: [{ id: "c", type: "task", task: dig.id, x: 0, y: 0, w: 200, h: 90 }], edges: [] }), at);
+  const paths = async () => JSON.parse(await fs.readFile(disk("Projects", garden.id, "boards", `${id}.canvas`), "utf8")).nodes.map(({ file }) => file);
+  const back = async () => {
+    await store.mutate(async () => store.removeRecord(garden.id, "project", "", (await store.snapshot(garden.id)).project.revision), at);
+    await store.mutate(async () => store.restoreTrash((await store.trash())[0].key));
+  };
+  await back();
+  assert.deepEqual([await fs.readdir(path.join(folder, "Projects")), await paths()], [["Garden"], ["Pencils/Projects/Garden/tasks/Dig the beds.md"]]);
+  // Another project took the name.
+  await store.mutate(async () => store.removeRecord(garden.id, "project", "", (await store.snapshot(garden.id)).project.revision), at);
+  desk.stale = true;
+  await desk.mutate(() => desk.createProject({ title: "Garden" }));
+  await store.mutate(async () => store.restoreTrash((await store.trash())[0].key));
+  assert.deepEqual(await paths(), ["Pencils/Projects/Garden 2/tasks/Dig the beds.md"]);
+  desk.stale = true;
+  desk.distrust();
+  await desk.tidy();
+  const { revision: now } = await desk.read(desk.file(garden.id, "project"));
+  await desk.mutate(() => desk.updateProject(garden.id, { title: "Yard", revision: now }));
+  assert.deepEqual((await fs.readdir(path.join(folder, "Projects"))).sort(), ["Garden", "Yard"]);
 });
 
 test("the day's backup has the folder too, and the app does not put it back by itself", async (t) => {

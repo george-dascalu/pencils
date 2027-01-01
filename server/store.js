@@ -772,8 +772,10 @@ export class Store {
     try {
       entries = await fs.readdir(dir, { withFileTypes: true });
     } catch (error) {
-      if (error.code === "ENOENT") return { items: [], warnings: [] };
-      throw error;
+      if (error.code !== "ENOENT") throw error;
+      // Another program can have given the folder of the project a new name. That project is not empty.
+      await this.read(path.join(path.dirname(dir), "project.md"));
+      return { items: [], warnings: [] };
     }
     const items = [],
       warnings = [];
@@ -795,7 +797,7 @@ export class Store {
         const file = path.join(dir, entry.name),
           record = await this.read(file);
         if (kind !== "boards" && record.data.id !== id)
-          throw new Problem(422, "ID must match the filename.");
+          throw Object.assign(new Problem(422, "ID must match the filename."), { moved: !OWN.test(name) });
         if (record.data.project !== project)
           throw new Problem(422, "Project ID does not match the folder.");
         if (kind === "tasks") this.validateTask(record.data, config);
@@ -804,11 +806,15 @@ export class Store {
         if (kind === "tasks") return { item: this.shownTask(this.public(record, file), config) };
         return { item: kind === "boards" && options.summaries && options.board !== record.data.id ? this.boardSummary(record, file) : this.public(record, file) };
       } catch (error) {
-        return { warning: `${kind}/${entry.name}: ${error.message}`, gone: error.status === 404 };
+        return { warning: `${kind}/${entry.name}: ${error.message}`, gone: error.status === 404 || error.moved };
       }
       }));
-      // Another program gave a file its new name after the list of the folder was read.
-      if (!options.again && results.some(({ gone }) => gone)) return this.readChildren(project, kind, { ...options, again: true });
+      // Another program gave a file its new name after this read the names or the list of the folder.
+      if (!options.again && results.some(({ gone }) => gone)) {
+        this.stale = this.doubt = true;
+        await this.locate();
+        return this.readChildren(project, kind, { ...options, again: true });
+      }
       for (const result of results) {
         if (result.item) items.push(result.item);
         else if (result.warning) warnings.push(result.warning);
