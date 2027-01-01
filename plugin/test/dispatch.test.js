@@ -140,7 +140,7 @@ test("the issues of a Jira query have the same answers in the plugin and on the 
   const garden = await first.createProject({ title: "Garden" }), week = await first.createProject({ title: "Week", leaf: { wells: [{ project: garden.id }] } });
   await fs.cp(roots[0], roots[1], { recursive: true });
   const issue = { id: "10", key: "OPS-10", fields: { summary: "Robot stops", status: { name: "In Review", statusCategory: { key: "indeterminate" } }, issuetype: { name: "Bug" }, duedate: "2027-01-05" } };
-  const jira = http.createServer((req, res) => res.writeHead(req.headers.authorization === `Basic ${btoa("ada@example.test:private-7781")}` ? 200 : 401).end(JSON.stringify(req.url.includes("/search/") ? { issues: [issue], isLast: true } : {})));
+  const jira = http.createServer((req, res) => res.writeHead(req.url.endsWith("/serverInfo") || req.headers.authorization === `Basic ${btoa("ada@example.test:private-7781")}` ? 200 : 401).end(JSON.stringify(req.url.includes("/search/") ? { issues: [issue], isLast: true } : { baseUrl: `http://${req.headers.host}` })));
   const server = createServer(new Store(roots[0]), { wells: { allowPrivate: true } }), store = new Store(roots[1], { adapter: true });
   for (const one of [jira, server]) await new Promise((done) => one.listen(0, "127.0.0.1", done));
   t.after(async () => { for (const one of [jira, server]) { one.closeAllConnections(); await new Promise((done) => one.close(done)); } await fs.rm(base, { recursive: true, force: true }); });

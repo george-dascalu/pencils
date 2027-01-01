@@ -79,7 +79,7 @@ test("a calendar link of a Leaf shows its events, the vault has no link, and the
 
 test("the issues of a Jira query show as cards, a press opens their details and no note, and the vault has no token", async () => {
   const issue = { id: "10", key: "OPS-10", fields: { summary: "Robot stops", status: { name: "In Review", statusCategory: { key: "indeterminate" } }, issuetype: { name: "Bug" } } };
-  const jira = http.createServer((req, res) => res.writeHead(req.headers.authorization === `Basic ${btoa("ada@example.test:private-7781")}` ? 200 : 401).end(JSON.stringify(req.url.includes("/search/") ? { issues: [issue], isLast: true } : {})));
+  const jira = http.createServer((req, res) => res.writeHead(req.url.endsWith("/serverInfo") || req.headers.authorization === `Basic ${btoa("ada@example.test:private-7781")}` ? 200 : 401).end(JSON.stringify(req.url.includes("/search/") ? { issues: [issue], isLast: true } : { baseUrl: `http://${req.headers.host}` })));
   await new Promise((done) => jira.listen(0, "127.0.0.1", done));
   const own = () => panel().locator(".nav-folder", { has: page.locator(":scope > .nav-folder-title", { hasText: "Diary" }) }).last(), card = () => inTab().locator(".task-row", { hasText: "OPS-10" });
   try {
@@ -111,4 +111,14 @@ test("the issues of a Jira query show as cards, a press opens their details and 
   await expect(page.locator(".pencils-card")).toHaveCount(0);
   await shot(page, "leaf-jira-details");
   noFaults();
+});
+
+test("an address that goes on to another one gets no token there", async () => {
+  const seen = [], other = http.createServer((req, res) => { seen.push(req.headers.authorization); res.writeHead(200).end(JSON.stringify({ baseUrl: `http://${req.headers.host}` })); }), jira = http.createServer((req, res) => res.writeHead(302, { location: `http://127.0.0.1:${other.address().port}${req.url}` }).end());
+  await Promise.all([other, jira].map((server) => new Promise((done) => server.listen(0, "127.0.0.1", done))));
+  try {
+    const answer = await page.evaluate(async (site) => app.plugins.plugins.pencils.store.wells.prepare("o-default", { kind: "jira", title: "Moved", site, email: "ada@example.test", token: "private-7781", jql: "x" }).then(() => "saved", (error) => error.message), `http://127.0.0.1:${jira.address().port}`);
+    expect(answer).toContain("goes on to another one");
+    expect(seen).toEqual([undefined]); // Obsidian follows the redirect, also with a token
+  } finally { for (const server of [other, jira]) { server.closeAllConnections(); await new Promise((done) => server.close(done)); } }
 });

@@ -9,7 +9,8 @@ import path from "node:path";
 import { Store } from "../server/store.js";
 import { Auth } from "../server/auth.js";
 import { createServer } from "../server/index.js";
-import { Wells } from "../server/wells.js";
+import { outsideWells, Wells } from "../server/wells.js";
+import { readJira } from "../server/jira-read.js";
 
 const EMAIL = "person-7781@example.test", TOKEN = "token-7781", QUERY = "assignee = currentUser()";
 const issue = (id, summary, fields = {}) => ({ id: String(id), key: `OPS-${id}`, fields: {
@@ -25,6 +26,7 @@ async function jiraServer(t) {
     if (url.pathname === "/moved/rest/api/3/myself" || jira.status === 302) return say(302, {}, { location: "http://127.0.0.1:1/elsewhere" });
     if (jira.status !== 200) return say(jira.status, {});
     const known = req.headers.authorization === `Basic ${Buffer.from(`${EMAIL}:${TOKEN}`).toString("base64")}`;
+    if (url.pathname === "/rest/api/3/serverInfo") return say(200, { baseUrl: jira.site });
     if (url.pathname === "/rest/api/3/myself") return known ? say(200, { accountId: "1" }) : say(401, {});
     if (url.pathname !== "/rest/api/3/search/jql") return say(404, {});
     if (!known) return say(200, { issues: [], isLast: true }); // as Jira answers a person that it does not know
@@ -44,12 +46,12 @@ async function start(t, { accounts = false, wells = { allowPrivate: true } } = {
   await store.init();
   const auth = new Auth(store, accounts), cookies = {}, garden = await store.createProject({ title: "Garden", key: "GAR" });
   await store.createTask(garden.id, { title: "Dig the bed", status: "todo" });
-  if (accounts) for (const [username, role] of [["editor", "editor"], ["viewer", "viewer"]]) await auth.save({ username, password: "test-password-long", admin: false, organisations: { "o-default": role } });
+  if (accounts) for (const [username, role] of [["editor", "editor"], ["second", "editor"], ["viewer", "viewer"]]) await auth.save({ username, password: "test-password-long", admin: false, organisations: { "o-default": role } });
   const server = createServer(store, { auth, wells });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   t.after(async () => { store.close(); server.closeAllConnections(); await new Promise((done) => server.close(done)); await fs.rm(root, { recursive: true, force: true }); });
   const base = `http://127.0.0.1:${server.address().port}/api`;
-  if (accounts) for (const username of ["editor", "viewer"]) cookies[username] = (await fetch(`${base}/session`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password: "test-password-long" }) })).headers.get("set-cookie").split(";")[0];
+  if (accounts) for (const username of ["editor", "second", "viewer"]) cookies[username] = (await fetch(`${base}/session`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password: "test-password-long" }) })).headers.get("set-cookie").split(";")[0];
   const call = async (method, url, body, who) => {
     const answer = await fetch(base + url, { method, headers: { "Content-Type": "application/json", ...(who && { Cookie: cookies[who] }) }, body: body && JSON.stringify(body) });
     return { status: answer.status, data: await answer.json() };
@@ -112,6 +114,66 @@ test("the server sends no token to a computer beside it", async (t) => {
   const jira = await jiraServer(t), { add } = await start(t, { wells: {} });
   assert.equal((await add(jira.site)).status, 400);
   assert.equal(jira.reads, 0);
+});
+
+test("an editor cannot use the token of another person for a query of their own", async (t) => {
+  const jira = await jiraServer(t), { call, add } = await start(t, { accounts: true }), well = (await add(jira.site, {}, "editor")).data, url = `/organisations/o-default/wells/${well.id}`;
+  const change = (body, who) => call("PATCH", url, body, who);
+  const { status, data } = await change({ jql: "project = HR" }, "second");
+  assert.equal(status, 403);
+  assert.match(data.error, /Another person/);
+  assert.ok(!jira.asked.includes("project = HR"), "Jira got no question");
+  assert.equal((await change({ title: "Robots" }, "second")).data.title, "Robots", "the name needs no token");
+  assert.equal((await change({ jql: "project = OPS" }, "editor")).data.jql, "project = OPS", "their own token stays");
+  assert.equal((await change({ jql: "project = HR", email: EMAIL, token: TOKEN }, "second")).data.jql, "project = HR", "with a token of their own");
+  assert.equal((await change({ jql: "project = OPS" }, "editor")).status, 403, "the token is now that of the other person");
+});
+
+test("a host that follows a redirect sends the token to no other address", async () => {
+  const asked = [], from = (answer) => readJira(async (url, headers) => { asked.push(headers.authorization); return { status: 200, text: JSON.stringify(answer) }; }, { site: "https://old.example", email: "a", token: "b" }, "x");
+  await assert.rejects(from({ baseUrl: "https://new.example" }), /goes on to another/);
+  await assert.rejects(from({ baseUrl: "https://old.example.evil.example" }), /goes on to another/);
+  await assert.rejects(from({}), /There is no Jira/);
+  assert.deepEqual(asked, [undefined, undefined, undefined]);
+  asked.length = 0;
+  await from({ baseUrl: "https://own.example", displayUrl: "https://old.example", isLast: true });
+  assert.equal(asked.filter(Boolean).length, 2, "an address of its own domain is good");
+});
+
+test("an answer without an end stops, and long or strange values do no harm", async () => {
+  let asked = 0;
+  const key = { site: "https://x.example", email: "a", token: "b" }, read = async (page) => JSON.parse(await readJira(async (url) => ({ status: 200, text: JSON.stringify(url.includes("/search/") ? page(asked++) : { baseUrl: key.site }) }), key, "x"));
+  assert.deepEqual(await read(() => ({ issues: [], nextPageToken: "again" })), { cards: [], more: true });
+  assert.ok(asked < 100, `${asked} requests`);
+  const long = "x".repeat(100_000), { cards: [one, two] } = await read(() => ({ issues: [
+    { id: "1", key: long, fields: { summary: long, status: { name: long }, assignee: { displayName: long }, labels: [long, ...Array(500).fill("label")] } }, { id: "2", key: "OPS-2", fields: { labels: "text" } }], isLast: true }));
+  assert.ok(JSON.stringify(one).length < 5000, `${JSON.stringify(one).length} characters`);
+  assert.deepEqual([one.tags.length, two.tags], [50, []]);
+});
+
+test("a Well that fails says so, and the others show", async (t) => {
+  const jira = await jiraServer(t), { root, store, call, add, leaf } = await start(t), [one, two] = [(await add(jira.site)).data, (await add(jira.site, { title: "Other" })).data];
+  const wells = new Wells(store, { get: async () => { throw new Error("no network"); }, links: { get: async (id) => (id === one.id ? "https://calendar.example/a.ics" : JSON.stringify({ site: jira.site, email: EMAIL, token: TOKEN })) }, saved: { get: async (id) => (id === two.id ? "{damaged" : null), set: async () => {} } });
+  const known = outsideWells((await call("GET", "/organisations/o-default")).data), { issues } = await wells.cards(known);
+  assert.deepEqual(issues.map(({ well, cards }) => [well.title, cards.length, Boolean(well.error)]), [["Work", 0, true], ["Other", 0, true]]);
+  assert.equal(await wells.newer(known, 0), false);
+});
+
+test("the cards and the version of an answer are from one moment", async (t) => {
+  const jira = await jiraServer(t), { store, call, add } = await start(t), key = JSON.stringify({ site: jira.site, email: EMAIL, token: TOKEN });
+  const [old, slow] = [(await add(jira.site, { jql: "project = OLD" })).data, (await add(jira.site, { jql: "project = SLOW" })).data];
+  let goOld, goSlow;
+  const wait = { OLD: new Promise((done) => { goOld = done; }), SLOW: new Promise((done) => { goSlow = done; }) }, copy = (title) => JSON.stringify({ cards: [{ id: "1", title, parent: null }], more: false });
+  const wells = new Wells(store, {
+    get: async (url) => { if (url.includes("/search/")) await wait[/OLD|SLOW/.exec(url)[0]]; return { status: 200, text: JSON.stringify({ baseUrl: jira.site, issues: [issue(1, "New")], isLast: true }) }; },
+    links: { get: async () => key }, saved: { get: async (id) => (id === old.id ? JSON.stringify({ at: 1, query: JSON.stringify([jira.site, "project = OLD"]), text: copy("Old") }) : null), set: async () => {} },
+  });
+  const known = outsideWells((await call("GET", "/organisations/o-default")).data), answer = wells.cards(known);
+  goOld(); // the old copy is new again while the answer waits for the other Well
+  await later(() => wells.copies.get(old.id)?.version);
+  goSlow();
+  const { version, issues } = await answer, shown = issues.find(({ well }) => well.id === old.id).cards[0].title;
+  assert.ok(shown === "New" || (await wells.newer(known, version)), `the page keeps "${shown}"`);
 });
 
 test("a change of the query keeps the token, and a change of the site needs it again", async (t) => {
@@ -192,7 +254,7 @@ test("a device uses its copy without a network, and not after another device cha
   const jira = await jiraServer(t), { store } = await start(t), links = new Map(), saved = new Map(), map = (of) => ({ get: async (id) => of.get(id), set: async (id, value) => void of.set(id, value) });
   const host = { get: async (url, headers) => { const answer = await fetch(url, { headers }); return { status: answer.status, text: await answer.text() }; }, links: map(links), saved: map(saved) };
   const first = new Wells(store, host), made = await first.save("o-default", await first.prepare("o-default", { kind: "jira", title: "Work", site: jira.site, email: EMAIL, token: TOKEN, jql: QUERY }));
-  const offline = () => new Wells(store, { ...host, get: async () => { throw new Error("offline"); } }), cards = async (wells, well = made) => (await wells.cards([well]))[0];
+  const offline = () => new Wells(store, { ...host, get: async () => { throw new Error("offline"); } }), cards = async (wells, well = made) => (await wells.cards([well])).issues[0];
   assert.equal((await cards(offline())).cards.length, 3);
   const changed = await cards(offline(), { ...made, jql: "project = OPS" });
   assert.deepEqual([changed.cards.length, changed.well.error], [0, "Pencils cannot reach Jira."]);

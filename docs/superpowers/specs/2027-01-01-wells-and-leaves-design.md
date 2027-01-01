@@ -84,7 +84,7 @@ Steps 2 and 3 add Wells from other programs. All of them have the same three par
 - `server/calendar-read.js` reads the iCalendar text. A repeat that it does not know shows its first date, and the page says how many of them there are.
 - The server takes only https links to public addresses, also after a redirect. The plugin also takes the addresses of the person's own network, because the request comes from their device.
 - A link is read before it is saved, so a wrong link is never saved.
-- The repeats of one answer can look at 2,000,000 days. A file that asks for more gets an error, so it cannot stop the server.
+- One answer can look at 2,000,000 days, and a date that needs a time zone costs as much as 50 of them. A file that asks for more gets an error, so it cannot stop the server.
 - A time that the clocks skip moves on with them, as RFC 5545 says: 02:30 is then 03:30.
 
 ### Jira
@@ -94,7 +94,9 @@ Steps 2 and 3 add Wells from other programs. All of them have the same three par
 - Jira can have many statuses. Each one has a category, and the category gives the column: To do, In progress or Done. The card shows the name that Jira uses.
 - Jira gives no start date in its own fields, so an issue has only a due date.
 - Nobody can change an issue in Pencils. The page turns its fields off, and the server has no address for the card.
-- A token goes only to the address that the person gave with it. If the address in the note changes, the Well asks for a token again. The server sends no token after a redirect.
+- A token goes only to the address that the person gave with it. If the address in the note changes, the Well asks for a token again. No token goes on after a redirect. Obsidian follows a redirect by itself and sends the token on, so Pencils first reads `/rest/api/3/serverInfo` without a token. The site must name itself there.
+- A query reads what the account of the token can see. So only the person who gave the token can change the query with it. Another editor must give their own token.
+- A read has up to 40 pages, and each text of an issue has a limit, because a faulty Jira can answer without an end.
 - The API tokens "with scopes" of Atlassian use another address. Pencils does not read them yet, and the form says so.
 - After a read with other issues, the store makes a new version (`announce`), and the open pages load the Leaf again.
 

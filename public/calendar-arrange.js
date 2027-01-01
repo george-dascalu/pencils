@@ -1,5 +1,6 @@
 import { backlogPosition, backlogGroups, arrangeBacklog } from "./calendar-backlog.js";
 import { fieldOn } from "./card-fields.js";
+import { readOnlyCard } from "./source-model.js";
 
 // The headings remember this browser's last arrangement; card positions use the normal durable
 // save queue and are shared. Nothing reflows when a card is edited, added, dragged or resized.
@@ -8,7 +9,7 @@ export function backlogArrangement(ctx) {
   const fields = [["priority", "priority", "flag"], ["parent", "parent", "tree"], ["tags", "tags", "tag"], ["status", "status", "status"]];
   const key = project => `week-board-arrangement:${project}`;
   let busy = false;
-  const buttons = count => `<div class="week-board-backlog-arrange" role="group" aria-label="Arrange Unscheduled">${fields.filter(([field]) => fieldOn(state.config, field)).map(([field, name, glyph]) => `<button type="button" class="icon-button" data-backlog-arrange="${field}" aria-label="Arrange by ${name}" title="Arrange by ${name}" ${busy || !count ? "disabled" : ""}>${icon(glyph)}</button>`).join("")}</div>`;
+  const buttons = some => `<div class="week-board-backlog-arrange" role="group" aria-label="Arrange Unscheduled">${fields.filter(([field]) => fieldOn(state.config, field)).map(([field, name, glyph]) => `<button type="button" class="icon-button" data-backlog-arrange="${field}" aria-label="Arrange by ${name}" title="Arrange by ${name}" ${busy || !some ? "disabled" : ""}>${icon(glyph)}</button>`).join("")}</div>`;
   function headings(cards) {
     const saved = storage.get(key(state.project.id), null);
     if (!saved || !fieldOn(state.config, saved.field) || !Array.isArray(saved.groups)) return "";
@@ -21,7 +22,7 @@ export function backlogArrangement(ctx) {
     const field = button.dataset.backlogArrange;
     if (!fields.some(([f]) => f === field) || !fieldOn(state.config, field)) return;
     const board = button.closest(".week-board-backlog").querySelector(".week-board-backlog-board");
-    const elements = [...board.querySelectorAll(".week-board-card[data-calendar-card]")], cards = elements.map(el => task(el.dataset.calendarCard)).filter(Boolean);
+    const elements = [...board.querySelectorAll(".week-board-card[data-calendar-card]")], cards = elements.map(el => task(el.dataset.calendarCard)).filter(t => t && !readOnlyCard(t));
     if (!cards.length) return;
     const project = state.project.id;
     busy = state.taskReordering = true;

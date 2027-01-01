@@ -3,6 +3,7 @@
 import http from "node:http";
 import { test, expect, onDevices } from "../fixtures.mjs";
 import { useCustomApp } from "../helpers/custom-server.mjs";
+import { reveal } from "../helpers/menu-controls.mjs";
 
 const issue = (id, summary, status, category, more = {}) => ({ id, key: `OPS-${id}`, fields: { summary, status: { name: status, statusCategory: { key: category } }, issuetype: { name: "Bug" }, priority: { name: "High" }, assignee: { displayName: "Ada" }, duedate: "2026-11-03", labels: ["line-3"], created: "2026-10-01T10:00:00.000+0000", updated: "2026-10-02T10:00:00.000+0000", description: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "It stops <b>often</b>." }] }] }, ...more } });
 const issues = [issue("1", "Robot stops", "In Review", "indeterminate"), issue("2", "Order belts", "Selected", "new", { duedate: null, assignee: null, description: null, parent: { id: "1" } }),
@@ -11,8 +12,8 @@ let remote;
 const app = useCustomApp({
   seed: async (store) => {
     remote = http.createServer((req, res) => {
-      const known = req.headers.authorization === `Basic ${btoa("ada@example.test:right-7781")}`, search = req.url.includes("/search/");
-      res.writeHead(known || search ? 200 : 401, { "content-type": "application/json" }).end(JSON.stringify(search ? { issues: known ? issues : [], isLast: true } : {}));
+      const known = req.headers.authorization === `Basic ${btoa("ada@example.test:right-7781")}`, search = req.url.includes("/search/"), info = req.url.endsWith("/serverInfo");
+      res.writeHead(known || search || info ? 200 : 401, { "content-type": "application/json" }).end(JSON.stringify(search ? { issues: known ? issues : [], isLast: true } : { baseUrl: `http://${req.headers.host}` }));
     });
     await new Promise((done) => remote.listen(0, "127.0.0.1", done));
     const garden = await store.createProject({ title: "Garden", key: "GAR" });
@@ -75,6 +76,7 @@ test("List shows the issue with its own status, and a press shows its details an
   for (const field of ["Status", "Priority", "Assignee"]) await expect(row.locator(".row-fields").getByLabel(`${field} for Robot stops`)).toBeDisabled();
   await expect(row.locator(".row-fields [data-row-dates]")).toBeDisabled();
   await expect(row.getByLabel("Title for Robot stops")).toHaveAttribute("readonly", "");
+  await expect(row.locator(".row-fields").getByLabel("Status for Robot stops")).toHaveCSS("opacity", "0"); // the text of the field shows, and not its menu too
   await row.locator(".task-id").click();
   await expect(details(page)).toContainText("OPS-1 · In Review");
   await expect(details(page)).toContainText("It stops <b>often</b>.");
@@ -142,6 +144,35 @@ test("Calendar and Timeline show the day of an issue and no handle to move it", 
   await expect(row.locator("[data-task-dates]")).toBeDisabled();
   await expect(row.locator("[data-milestone], .timeline-link")).toHaveCount(0);
   await expect(page.locator("[data-timeline-row]", { hasText: "Dig the bed" }).locator("[data-milestone]")).toHaveCount(1);
+  // The bar of an issue opens its details, and not the editor of its dates.
+  const bar = row.locator("[data-timeline-task]");
+  await expect(bar).toHaveAttribute("title", "2026-11-03 to 2026-11-03");
+  await bar.click({ force: true }); // its row is "disabled" for a screen reader
+  await expect(details(page)).toContainText("Due 3 Nov 2026");
+  await page.keyboard.press("Escape");
+  await bar.press("Enter");
+  await expect(details(page)).toBeVisible();
+  await expect(page.locator("#task-dates-popover")).toHaveCount(0);
+});
+
+test("a card without a date: Arrange moves those of the projects, and nobody sets a date of an issue", async ({ page }) => {
+  const { id } = await app.store.createTask(app.garden.id, { title: "Buy seeds", status: "todo" });
+  await open(page, "calendar");
+  await page.locator("[data-calendar-unscheduled]").click();
+  const list = page.locator(".calendar-unscheduled");
+  await expect(list.getByRole("button", { name: "Edit dates for Order belts" })).toBeDisabled();
+  await expect(list.getByRole("button", { name: "Edit dates for Buy seeds" })).toBeEnabled();
+  await page.keyboard.press("Escape");
+  await (await reveal(page.locator("#calendar-mode"))).selectOption("board");
+  await expect(page.locator(".week-board-cell").getByLabel("Status for Robot stops")).toHaveCSS("opacity", "0");
+  const dock = page.locator(".week-board-backlog");
+  await dock.getByRole("button", { name: "Arrange by priority" }).click();
+  await expect.poll(async () => Boolean((await app.store.snapshot(app.garden.id)).tasks.find((task) => task.id === id).backlog)).toBe(true);
+  await expect(page.locator("[data-calendar-announcement]")).toContainText("Cards arranged by priority");
+  await expect(page.locator(".toast", { hasText: "Jira" })).toHaveCount(0);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  const [mine, issue] = await Promise.all(["Buy seeds", "Order belts"].map((title) => dock.locator("[data-calendar-card]", { hasText: title }).boundingBox()));
+  expect(mine.y + mine.height <= issue.y || mine.x + mine.width <= issue.x || issue.y + issue.height <= mine.y, "the issue is not under the card").toBe(true);
 });
 
 test("a new issue comes to the open page, and an error keeps the issues and says why", async ({ page }) => {

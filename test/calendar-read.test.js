@@ -118,3 +118,14 @@ test("a text that is not a calendar is refused, and a damaged event does not sto
   const read = readCalendar(calendar(event("UID:a", "SUMMARY:x", "DTSTART:soon"), event("UID:b", "SUMMARY:y", "DTSTART;VALUE=DATE:20270104")));
   assert.deepEqual([eventsBetween(read, "2027-01-01", "2027-01-31", "UTC").map((one) => one.title), read.unread], [["y"], 1]);
 });
+
+test("many changes of one event, or many single dates, do not keep the server busy", () => {
+  const change = (i) => `BEGIN:VEVENT\r\nUID:a\r\nRECURRENCE-ID:${20270101 + (i % 28)}T${String(100000 + (i % 60)).slice(0, 6)}\r\nDTSTART:20270201T100000\r\nEND:VEVENT\r\n`, file = (inside) => readCalendar(`BEGIN:VCALENDAR\r\n${inside}END:VCALENDAR`);
+  // The time of the processor, because the other tests run at the same time.
+  const quick = (work) => { const at = process.cpuUsage(), answer = work(), { user } = process.cpuUsage(at); assert.ok(user < 3_000_000, `${user / 1000} ms`); return answer; };
+  const refused = (calendar) => quick(() => assert.throws(() => eventsBetween(calendar, "2027-01-01", "2027-01-31", "Europe/London"), /too much time/));
+  const changes = file(Array.from({ length: 80_000 }, (_, i) => change(i)).join(""));
+  assert.equal(quick(() => eventsBetween(changes, "2026-01-01", "2026-01-31", "Europe/London")).length, 0);
+  refused(file(`BEGIN:VEVENT\r\nUID:b\r\nDTSTART:20270110T100000\r\n${`RDATE:${Array(1000).fill("20270111T100000").join(",")}\r\n`.repeat(200)}END:VEVENT\r\n`));
+  refused(file(Array.from({ length: 3000 }, (_, i) => `${change(i)}BEGIN:VEVENT\r\nUID:a\r\nDTSTART:20270110T100000\r\nEND:VEVENT\r\n`).join("")));
+});

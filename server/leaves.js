@@ -104,8 +104,8 @@ const card = ({ order, ...task }) => task; // the order of a card belongs to its
 const shows = (well, config, task) => well.show === "all" || (!task.archived && !config.done.includes(task.status));
 
 async function leafSnapshot(ctx, record, value) {
-  const outside = await outsideOf(ctx, record, value), issues = outside.length ? await ctx.wells.cards(outside) : []; // first: a read can be new
-  const { store, project: id } = ctx, file = store.file(id, "project"), started = store.version;
+  const outside = await outsideOf(ctx, record, value), { store, project: id } = ctx;
+  const { issues, version: started } = outside.length ? await ctx.wells.cards(outside) : { issues: [], version: store.version }, file = store.file(id, "project"); // first: a read can be new
   const wells = await openWells(ctx, value), parts = await Promise.all(wells.map((well) => store.snapshot(well.id, { cards: true })));
   const homes = {}, seen = new Set(), tasks = [], warnings = [];
   const list = await Promise.all(wells.map(async ({ id: well, show, write, data }, index) => {

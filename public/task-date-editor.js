@@ -1,4 +1,4 @@
-import { sourceReadOnly } from "./source-model.js";
+import { readOnlyCard, sourceReadOnly } from "./source-model.js";
 import { taskDateRangeHTML, installTaskTimes, readRepeat } from "./task-time-fields.js";
 import { positionPopover } from "./popover-position.js";
 import { focusOnOpen } from "./open-focus.js";
@@ -57,6 +57,7 @@ export function taskDateEditor(ctx) {
     finishPopupExits();
     const value = task(id);
     if (!value) return;
+    if (readOnlyCard(value)) return ctx.taskDialog(id); // its details: nobody can change an issue of Jira here
     const panel = document.createElement("div");
     panel.id = "task-dates-popover";
     panel.className = "selection-popover task-dates-popover";

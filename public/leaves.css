@@ -6,7 +6,7 @@
 #app[data-leaf] :is(.spreadsheet, .tree-row) .task-reorder-handle { visibility: hidden; }
 /* An issue of Jira and an event of a calendar (source-card.js). */
 /* A field of an issue is text that a person reads, and not a control that is off for now. */
-:is([data-id^="w-"], [data-row-dates^="w-"]):disabled { opacity: 1; cursor: default; }
+button:is([data-id^="w-"], [data-row-dates^="w-"]):disabled { opacity: 1; cursor: default; }
 .source-details { display: grid; gap: 8px; padding: 8px; overflow-wrap: anywhere; }
 .source-details > p { margin: 0; }
 .source-details > .button { justify-self: start; }

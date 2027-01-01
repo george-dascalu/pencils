@@ -3,7 +3,8 @@
 import { Problem } from "./problem.js";
 
 const MINUTE = 60_000, DAY = 86_400_000, WEEKDAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"], MOST = 5000;
-const WORK = 2_000_000; // the days that the repeats of one answer can look at: a file must not keep the server busy
+const WORK = 2_000_000, TIME = 50; // the days that one answer can look at: a file must not keep the server busy. A time zone costs as much as 50
+const spend = (work, cost) => { if ((work.left -= cost) < 0) throw new Problem(413, "This calendar has too many repeats and dates: it needs too much time."); };
 const key = (wall) => new Date(wall).toISOString().slice(0, 10), clock = (wall) => new Date(wall).toISOString().slice(11, 16);
 const weekday = (wall) => new Date(wall).getUTCDay(), midnight = (wall) => Math.floor(wall / DAY) * DAY;
 
@@ -79,7 +80,7 @@ function repeats(start, one, from, to, work) {
   if (start >= from && start <= last) found.push(start);
   // A count needs each date from the start; without one, the search starts near the asked days.
   for (let n = one.count === Infinity ? Math.max(0, Math.floor((from - first) / longest) - 1) : 0; count < one.count; n++) {
-    if ((work.left -= cost) < 0) throw new Problem(413, "The repeats of this calendar need too much time.");
+    spend(work, cost);
     let walls = period(n * one.interval);
     if (one.places) walls = walls.filter((_, i) => one.places.includes(i + 1) || one.places.includes(i - walls.length));
     for (const wall of walls) {
@@ -131,6 +132,7 @@ export function eventsBetween({ events, zones }, from, to, zone) {
   const fromFile = (name, wall) => {
     const year = new Date(wall).getUTCFullYear(), at = `${name} ${year}`;
     if (!offsets.has(at)) offsets.set(at, zones[name].flatMap((part) => [part.wall, ...part.dates.map((one) => one.wall), ...(part.rule ? repeats(part.wall, part.rule, Date.UTC(year - 1, 0, 1), Date.UTC(year + 1, 0, 1), work) : [])].map((start) => ({ start: start + Math.max(0, part.to - part.from), to: part.to }))).sort((a, b) => a.start - b.start));
+    spend(work, offsets.get(at).length / 10);
     return (offsets.get(at).findLast(({ start }) => start <= wall) || offsets.get(at)[0])?.to || 0;
   };
   const zoned = new Map(), real = (name) => { if (!zoned.has(name)) zoned.set(name, known(name)); return zoned.get(name); };
@@ -140,8 +142,8 @@ export function eventsBetween({ events, zones }, from, to, zone) {
   };
   const wallOf = (at, name) => at + (name && !real(name) && zones[name]?.length ? fromFile(name, at) : offsetAt(name && real(name) ? name : zone, at));
   const first = Date.parse(from), last = Date.parse(to) + DAY - 1, found = [], changed = new Map();
-  const mark = (one) => (one.day ? one.wall : instant(one));
-  for (const one of events) if (one.instead) changed.set(one.uid, [...(changed.get(one.uid) || []), one.instead]);
+  const mark = (one) => { spend(work, TIME); return one.day ? one.wall : instant(one); };
+  for (const { uid, instead } of events) if (instead) changed.get(uid)?.push(instead) ?? changed.set(uid, [instead]);
   for (const one of events) {
     if (one.cancelled) continue;
     const { start } = one, day = start.day, onWall = one.end ? one.end.wall - start.wall : one.length || (day ? DAY : 0);
@@ -150,8 +152,10 @@ export function eventsBetween({ events, zones }, from, to, zone) {
     const near = (wall, end = wall) => wall <= last + 3 * DAY && end + Math.max(onWall, 0) >= first - 3 * DAY;
     if (!near(start.wall, one.repeat ? one.repeat.until?.wall ?? Infinity : start.wall) && !one.also.some(({ wall }) => near(wall))) continue;
     // An event whose start moves on with the clocks keeps its length.
+    const others = (!one.instead && changed.get(one.uid)) || [];
+    spend(work, TIME + others.length / 10);
     const exact = one.end && !day ? instant(one.end) - instant(start) : onWall, size = exact > 0 ? exact : Math.max(onWall, 0);
-    const not = new Set(one.instead ? [] : [...one.not, ...(changed.get(one.uid) || [])].filter(({ wall }) => near(wall)).map(mark));
+    const not = new Set(one.instead ? [] : [...one.not, ...others].filter(({ wall }) => near(wall)).map(mark));
     const until = one.repeat?.until && { ...one.repeat.until, ...(one.repeat.until.zone && !day && { wall: wallOf(one.repeat.until.wall, start.zone) }) };
     const walls = one.repeat ? repeats(start.wall, { ...one.repeat, until }, first - size - 2 * DAY, last + 2 * DAY, work) : [start.wall];
     for (const at of [...walls.map((wall) => ({ ...start, wall })), ...(one.instead ? [] : one.also)]) {

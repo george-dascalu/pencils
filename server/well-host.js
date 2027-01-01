@@ -12,14 +12,14 @@ export function wellHost(store, sources, { fetch = fetchEmbed, ...options } = {}
   const all = async () => { await store.safe(file); return JSON.parse(await fs.readFile(file, "utf8").catch((error) => { if (error.code === "ENOENT") return "{}"; throw error; })); };
   return {
     // A link of a person must not reach the computers beside the server, also not after a redirect.
-    // A request that has a token stays at its address.
-    async get(link, headers = { accept: "text/calendar,*/*;q=0.5" }) {
+    // Only the request for a calendar goes on to another address: that of Jira can have a token.
+    async get(link, headers) {
       const signal = AbortSignal.timeout(WAIT);
       let url = new URL(link);
       for (let hop = 0; hop < 5; hop++) {
         if (url.protocol !== "https:" && !options.allowPrivate) throw new Problem(400, "Use a link that starts with https://.");
-        const response = await fetch(url, { addresses: await guard(url), signal, headers }), next = [301, 302, 303, 307, 308].includes(response.status) && response.headers.get("location");
-        if (!next || headers.authorization) return { status: response.status, text: await whole(response.body) };
+        const response = await fetch(url, { addresses: await guard(url), signal, headers: headers || { accept: "text/calendar,*/*;q=0.5" } }), next = [301, 302, 303, 307, 308].includes(response.status) && response.headers.get("location");
+        if (!next || headers) return { status: response.status, text: await whole(response.body) };
         response.body?.cancel?.().catch?.(() => {});
         url = new URL(next, url);
       }

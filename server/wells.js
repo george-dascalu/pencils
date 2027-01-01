@@ -18,8 +18,9 @@ function address(value) {
 }
 const refused = (status) => (status === 401 || status === 403 ? "The calendar refused this link. Make a new link in the calendar app." : status === 404 || status === 410 ? "There is no calendar at this link." : `The calendar answered with the error ${status}.`);
 
-// own: what the record has beside the name. link: the secret that a person gives, or else the one that is here; null if this
-// device has none. read(get, link, well) → the text of a new copy, and data(text) → what Pencils uses of it.
+// own: what the record has beside the name. link: the secret that the person `by` gives, or else the one that is here; null if
+// this device has none. read(get, link, well) → the text of a new copy, and data(text) → what Pencils uses of it.
+const tokenFor = (link, site) => { try { const key = JSON.parse(link); return key.site === site ? key : null; } catch { return null; } };
 const KINDS = {
   calendar: {
     name: "the calendar",
@@ -37,12 +38,15 @@ const KINDS = {
     name: "Jira",
     missing: "This device does not have the API token of this Well. Add the token in Settings → Wells.",
     own: (input, old) => ({ site: jiraSite(input.site ?? old?.site), jql: jiraText(input.jql ?? old?.jql) }),
-    link({ email, token }, { site }, here, old) {
+    link({ email, token }, { site, jql }, here, old, by) {
       const text = (value) => String(value || "").trim();
-      if (text(email) && text(token)) return JSON.stringify({ site, email: text(email), token: text(token) });
+      if (text(email) && text(token)) return JSON.stringify({ site, email: text(email), token: text(token), by });
       // A token goes only to the site that it is for, also if another person or a note changes the site.
       if (old?.site !== site || text(email) || text(token)) throw new Problem(400, "Enter the e-mail and the API token of this site.");
-      return here && JSON.parse(here).site === site ? here : null;
+      const known = tokenFor(here, site);
+      // A query reads what the account of the token can see, so only its own person can choose another one.
+      if (known && jql !== old.jql && known.by !== by) throw new Problem(403, "Another person gave the API token of this Well. To change the query, enter your own e-mail and API token.");
+      return known && here;
     },
     read: (get, link, { jql }) => readJira(get, JSON.parse(link), jql),
     data: JSON.parse,
@@ -67,12 +71,12 @@ export class Wells {
     return { text, data: data(text), query: query(well), at: Date.now(), tried: Date.now(), error: null };
   }
   // Reads the source before a save, outside the transaction, so a wrong link is never saved.
-  async prepare(organisation, input, id = null) {
+  async prepare(organisation, input, id = null, by = null) {
     const old = id ? outsideWells((await this.store.read(this.store.organisationFile(organisation))).data).find((well) => well.id === id) : null;
     if (id && !old) throw new Problem(404, "This Well is deleted.");
     const kind = old?.kind || input.kind;
     if (!Object.hasOwn(KINDS, kind)) throw new Problem(400, "Choose the kind of the Well.");
-    const own = KINDS[kind].own(input, old), here = old && (await this.secret(id)), link = KINDS[kind].link(input, own, here, old);
+    const own = KINDS[kind].own(input, old), here = old && (await this.secret(id)), link = KINDS[kind].link(input, own, here, old, by);
     const fresh = link && (link !== here || query(own) !== query(old));
     return { id, input, kind, own, link, copy: fresh ? await this.read({ kind, ...own }, link) : null };
   }
@@ -118,8 +122,10 @@ export class Wells {
     this.copies.delete(id);
   }
 
-  // The copy that is here. An old one starts a read, and copy.work is then the promise of it.
-  async copy(well) {
+  // The copy that is here. An old one starts a read, and copy.work is then the promise of it. A Well that fails keeps no
+  // other one from the page.
+  copy(well) { return this.kept(well).catch(({ message }) => ({ data: null, work: null, error: message })); }
+  async kept(well) {
     const { id } = well, { data, missing } = KINDS[well.kind];
     let copy = this.copies.get(id);
     // Another device can change the query of a Well. The data of the old query is then of no use.
@@ -129,7 +135,7 @@ export class Wells {
       copy = this.copies.get(id);
     }
     const link = await this.secret(id);
-    if (!link || (well.site && JSON.parse(link).site !== well.site)) return { ...copy, work: null, error: missing };
+    if (!link || (well.site && !tokenFor(link, well.site))) return { ...copy, work: null, error: missing };
     if (Date.now() - copy.tried > (copy.error ? MINUTE : FRESH)) copy.work ||= this.again(well, link, copy).finally(() => { copy.work = null; });
     return copy;
   }
@@ -146,17 +152,20 @@ export class Wells {
   }
   wait(work) { return Promise.race([work, new Promise((done) => setTimeout(done, this.patience))]); }
   // The cards of these Jira Wells, with what the page must say about each one. A slow Jira does not keep a Leaf waiting: the
-  // cards come with the next change.
-  cards(wells) {
-    return Promise.all(wells.filter((well) => well.kind === "jira").map(async (well) => {
-      const copy = await this.copy(well), id = (issue) => `${well.id}-${issue}`;
+  // cards come with the next change. `version` is that of the store at the moment of these cards.
+  async cards(wells) {
+    const copies = await Promise.all(wells.filter((well) => well.kind === "jira").map(async (well) => {
+      const copy = await this.copy(well);
       if (copy.work && !copy.data) await this.wait(copy.work);
-      const { cards = [], more = false } = copy.data || {};
+      return [well, copy];
+    }));
+    return { version: this.store.version, issues: copies.map(([well, copy]) => {
+      const { cards = [], more = false } = copy.data || {}, id = (issue) => `${well.id}-${issue}`;
       return {
         well: { ...well, ...(copy.error && { error: copy.error, at: copy.at }), ...(more && { more }), ...(copy.work && !copy.data && { reading: true }) }, config: jiraSchema(well.title),
         cards: cards.map((card) => ({ ...card, id: id(card.id), parent: card.parent && id(card.parent), project: well.id })),
       };
-    }));
+    }) };
   }
   // True if one of these Wells has other cards than at this version of the store. It starts a read of an old copy.
   async newer(wells, since) {

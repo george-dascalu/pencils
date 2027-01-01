@@ -9,7 +9,7 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - In the settings of a Leaf, open Wells and press "Add a Jira query". Give it the address of your Jira, your e-mail, an API token and a query (JQL). The query at the start finds your open issues. Each Leaf of the organisation can then use it.
   - The issues show as cards in each view: in Kanban in the columns To do, In progress and Done, with their own status beside the title. Press an issue to see its details and the button "Open in Jira".
   - The issues are read-only, and Pencils reads them again after 15 minutes. It shows up to 1,000 issues for each query. If Jira does not answer, the issues of the last time stay, and the page says so.
-  - The token is a secret. The server keeps it encrypted, and Obsidian keeps it on your device. It goes only to the address that you gave with it, and it is in no note.
+  - The token is a secret. The server keeps it encrypted, and Obsidian keeps it on your device. It goes only to the address that you gave with it, and it is in no note. Another person must give their own token to change your query.
 - **F0.24-61** A Leaf can show the events of your calendars beside its cards.
   - In the settings of a Leaf, open Wells and press "Add a calendar". Give it the iCal link of a calendar, for example from Google Calendar, Outlook or iCloud. Each Leaf of the organisation can then use this calendar.
   - The events show in the Calendar of the Leaf: in Month, Week and Agenda, and in a row "Events" of the Planner. Press an event to see its place, its text and its link.

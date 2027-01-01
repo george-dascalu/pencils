@@ -25,7 +25,13 @@ const app = useCustomApp({
   server: () => ({ wells: { allowPrivate: true } }),
 });
 test.afterAll(() => new Promise((done) => { remote.closeAllConnections(); remote.close(done); }));
-test.describe.configure({ mode: "serial" }); // the first test adds the calendar that the others show
+test.describe.configure({ mode: "serial" }); // the last test deletes the calendar that the others show
+// Each engine needs the calendar, and WebKit runs only the phone and the iPad tests.
+test.beforeAll(async () => {
+  const send = async (method, url, body) => (await fetch(`${app.base}/api${url}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+  const { id } = await send("POST", "/organisations/o-default/wells", { kind: "calendar", title: "Work", link: app.link });
+  await send("PATCH", `/projects/${app.week.id}`, { leaf: { wells: [{ project: app.garden.id, show: "open" }], outside: [id] }, revision: app.week.revision });
+});
 const event_ = (page, title) => page.locator(".calendar-event", { hasText: title });
 async function calendar(page, mode) {
   await page.clock.setFixedTime(new Date("2026-11-02T12:00:00"));
@@ -38,7 +44,7 @@ test("a person adds a calendar by its link in the settings of a Leaf, and a wron
   await page.goto(`${app.base}/#project/${app.week.id}/settings/wells`);
   await page.getByRole("button", { name: "Add a calendar" }).click();
   const form = page.locator("#well-form");
-  await form.getByLabel("Calendar name").fill("Work");
+  await form.getByLabel("Calendar name").fill("Private");
   status = 404;
   await form.getByLabel("Calendar link").fill(app.link);
   await form.getByRole("button", { name: "Add the calendar" }).click();
@@ -46,9 +52,13 @@ test("a person adds a calendar by its link in the settings of a Leaf, and a wron
   status = 200;
   await form.getByRole("button", { name: "Add the calendar" }).click();
   await expect(form).toHaveCount(0);
-  await expect(page.getByRole("switch", { name: "Work" })).toBeChecked();
-  await expect.poll(async () => (await app.store.snapshot(app.week.id)).project.leaf.outside?.length).toBe(1);
+  const own = page.getByRole("switch", { name: "Private" });
+  await expect(own).toBeChecked();
+  const shown = async () => (await app.store.snapshot(app.week.id)).project.leaf.outside?.length;
+  await expect.poll(shown).toBe(2);
   await expect(page.locator("[data-settings-save]")).toHaveText("Saved");
+  await own.uncheck({ force: true }); // the other tests count the events of one calendar
+  await expect.poll(shown).toBe(1);
 });
 test.describe("the events", () => {
   test("Week shows an event at its hour beside a card, and a press shows its details and not a card", async ({ page }) => {
