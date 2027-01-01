@@ -25,15 +25,19 @@ export function taskDescription(form, markdown, icon, project) {
   );
   const dialog = form.closest("dialog");
   const section = form.querySelector(".task-description");
-  // At rest it is only its text and Expand, and its tools show while a person writes in it or uses them (F0.24-94).
-  // Safari gives a pressed button no focus, so a press ends the edit, and not the loss of the focus.
-  const life = new AbortController();
-  const edit = ({ type, target }) => {
-    const part = target.closest?.(".inline-rich, .markdown-source, .task-rich-tools, .description-resize");
-    if (!part || !section.contains(part)) section.removeAttribute("data-editing");
-    else if (type !== "pointerdown" && !target.closest("[data-description-expand], .description-resize")) section.setAttribute("data-editing", "");
+  // At rest it is only its text and Expand, and its tools show while a person writes in it or uses them (F0.24-96).
+  const life = new AbortController(), until = { capture: true, signal: life.signal };
+  const inside = (target) => section.contains(target.closest?.(".inline-rich, .markdown-source, .task-rich-tools, .description-resize") ?? null);
+  const edit = ({ target }) => {
+    if (!inside(target)) section.removeAttribute("data-editing");
+    else if (!target.closest("[data-description-expand], .description-resize")) section.setAttribute("data-editing", "");
   };
-  for (const type of ["focusin", "pointerdown", "beforeinput"]) document.addEventListener(type, edit, { capture: true, signal: life.signal });
+  for (const type of ["focusin", "beforeinput"]) document.addEventListener(type, edit, until);
+  // A press on an empty place ends the edit when it takes the focus away. A swipe does not, and Safari gives a pressed tool no focus.
+  let pressed = null;
+  const leave = () => { if (pressed && !inside(pressed) && !section.contains(document.activeElement)) section.removeAttribute("data-editing"); };
+  document.addEventListener("pointerdown", ({ target }) => { pressed = target; leave(); }, until);
+  section.addEventListener("focusout", () => setTimeout(leave), until);
   // The keyboard of a phone makes the page low (board-task-editor.js): the line with the caret stays in view.
   window.visualViewport?.addEventListener("resize", () => requestAnimationFrame(() => {
     const at = getSelection()?.anchorNode, line = at?.nodeType === Node.TEXT_NODE ? at.parentElement : at;

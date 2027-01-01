@@ -69,7 +69,7 @@ test("a new event opens from the line down, and goes on from there when the butt
   await expect(page.locator(".calendar-timed-card", { hasText: "Compost talk" })).toBeVisible();
 });
 
-// The new event was two boxes until F0.24-91: a form with its own line lay on the range, and the name and the time
+// The new event was two boxes until F0.24-93: a form with its own line lay on the range, and the name and the time
 // jumped to other places at the save.
 const box = (el) => el.evaluate((node) => { const b = node.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); });
 // Where the text of a field or an element starts, and the middle of its line.

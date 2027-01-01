@@ -66,7 +66,7 @@ test("a person adds a calendar by its link in Settings → Data sources, a proje
   await expect.poll(shown).toBe(2);
 });
 
-// A planned card had a coloured bar at its left that said the same as its fill (until F0.24-92). Now the bar means "from another calendar".
+// A planned card had a coloured bar at its left that said the same as its fill (until F0.24-94). Now the bar means "from another calendar".
 test("a card is a pastel fill with a thin line, and only an event from another calendar has a bar at its left", { tag: "@gate" }, async ({ page }) => {
   const look = (el) => el.evaluate((node) => { const css = getComputedStyle(node); return { left: css.borderLeftWidth, right: css.borderRightWidth, oneLine: css.borderLeftColor === css.borderTopColor, fill: css.backgroundColor }; });
   const fill = (el) => el.evaluate((node) => { const probe = node.appendChild(document.createElement("i")); probe.style.background = "color-mix(in srgb, var(--task-field-color) var(--plan-fill), var(--surface))"; const value = getComputedStyle(probe).backgroundColor; probe.remove(); return value; });

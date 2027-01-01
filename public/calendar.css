@@ -219,7 +219,7 @@
 .calendar-icon-select { position: relative; display: flex; align-items: center; gap: 4px; }
 .calendar-icon-select > select.sr-only { width: 1px !important; min-width: 0 !important; height: 1px !important; min-height: 0 !important; padding: 0 !important; }
 #calendar-mode-button { justify-content: center; }
-/* The bar has one style (F0.24-95): only the search has a line, because a person writes there. */
+/* The bar has one style (F0.24-97): only the search has a line, because a person writes there. */
 #view-toolbar :is(.calendar-today, [data-calendar-unscheduled], .calendar-icon-select summary, .agenda-range-menu > .range-trigger) { border-color: transparent; background: transparent; color: var(--muted); font-size: var(--control-font-size); font-weight: 400; }
 .main[data-layout-view="calendar"] #view-toolbar .planning-head .icon-button:not(:hover) { color: var(--muted); }
 #view-toolbar :is(.calendar-today, [data-calendar-unscheduled], .calendar-icon-select summary, .agenda-range-menu > .range-trigger):is(:hover, [aria-expanded="true"], [open] > *) { background: var(--surface-soft); }
@@ -314,7 +314,7 @@
 .calendar-event-assignee { flex: 1; min-width: 0; }
 .calendar-event-fields .task-assignee { width: 100%; height: var(--list-field-height); font-size: var(--type-small); }
 .calendar-event-fields > .field-chip-status { flex: 1; }
-/* A new event in Week is one box (F0.24-91): the person writes on the event itself. The element marks the range, and
+/* A new event in Week is one box (F0.24-93): the person writes on the event itself. The element marks the range, and
    only its form is drawn, which covers the range and is higher in a short one. The name and the time stand where the
    saved card has them. */
 .calendar-week-draft { position: relative; z-index: 5; margin-inline: 2px; border-radius: var(--field-radius); }

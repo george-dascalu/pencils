@@ -2185,7 +2185,7 @@ input[type="search"]:not(.search input) {
 .task-rich-tools .inline-error:empty {
   display: none;
 }
-/* It is only its text and Expand until a person writes in it, and then a soft fill with its tools below the text (F0.24-94,
+/* It is only its text and Expand until a person writes in it, and then a soft fill with its tools below the text (F0.24-96,
    task-description.js). The tools keep their room at rest, so nothing moves. The text begins where the names of the fields begin:
    the padding takes what the negative margin gives back. */
 .task-description :is(.inline-rich, .inline-preview, .markdown-source) {

@@ -42,7 +42,7 @@ export function installToolbarScroll(shell) {
   };
 }
 
-// In a card's text and in comments nothing scrolls (F0.24-93): the "…" menu has the tools used least, and it takes the tools that do
+// In a card's text and in comments nothing scrolls (F0.24-95): the "…" menu has the tools used least, and it takes the tools that do
 // not fit in the row, in the order of their `data-spill`. Without the menu (Markdown, Preview) the row has the buttons of the modes.
 export function installToolbarFit(shell) {
   const row = shell.querySelector(".rich-toolbar"), groups = row.querySelector(".rich-format-groups"), modes = row.querySelector(".rich-modes"), buttons = [...modes.children];
@@ -50,9 +50,14 @@ export function installToolbarFit(shell) {
   const tools = [...row.querySelectorAll("[data-spill]")], order = [...tools].sort((a, b) => a.dataset.spill - b.dataset.spill);
   const places = new Map(); // a tool in the menu → the comment that keeps its place in the row
   function update() {
+    const focused = row.contains(document.activeElement) ? document.activeElement : null;
+    place();
+    if (focused !== document.activeElement) focused?.focus({ preventScroll: true }); // a button that moves loses the focus
+  }
+  function place() {
     (groups.classList.contains("hidden") ? modes : panel).append(...buttons);
     if (!row.clientWidth) return;
-    for (const [tool, place] of places) place.replaceWith(tool);
+    for (const [tool, mark] of places) mark.replaceWith(tool);
     places.clear();
     for (const tool of order) {
       if (row.scrollWidth <= row.clientWidth) break;

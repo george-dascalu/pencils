@@ -1,4 +1,4 @@
-// The description of a card is only its text until a person writes in it (owner decision, F0.24-94). Then the text and its tools
+// The description of a card is only its text until a person writes in it (owner decision, F0.24-96). Then the text and its tools
 // are one soft fill, with the tools at the bottom, so that the text does not move.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { richTool } from "../helpers/rich-tools.mjs";
@@ -82,6 +82,19 @@ test("the tools stay while a person uses them, and the keyboard reaches them aft
   await page.keyboard.press("Tab");
   await expect(page.getByRole("separator", { name: "Resize description" })).toBeFocused();
   await page.keyboard.press("Tab");
+  await atRest(page);
+});
+
+test("the tools stay as long as the caret is in the text, also when a person scrolls the card", async ({ page }) => {
+  await open(page, app.card);
+  await text(page).click();
+  await expect(part(page).locator(".rich-toolbar")).toBeVisible();
+  await page.locator("#task-form .task-metadata").dispatchEvent("pointerdown"); // a swipe or a scrollbar: a press with no click and no new focus
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 50)));
+  await expect(text(page)).toBeFocused();
+  await expect(part(page).locator(".rich-toolbar")).toBeVisible();
+  const head = await page.locator("#task-form .task-editor-head").boundingBox();
+  await page.mouse.click(head.x + head.width / 2, head.y + head.height / 2); // an empty place takes the focus away
   await atRest(page);
 });
 

@@ -36,7 +36,7 @@ onDevices(['desktop','ipad','ipad-portrait','phone'],()=>test('calendar centres 
   await reveal(page.locator('#calendar-mode'));
 }));
 
-// Owner request, 1 January 2027: the bar had mixed styles and did not line up with the calendar (F0.24-95).
+// Owner request, 1 January 2027: the bar had mixed styles and did not line up with the calendar (F0.24-97).
 onDevices(['desktop','ipad'],()=>test('the Calendar bar has one style and lines up with the calendar, and only the search has a line',{tag:'@gate'},async({page,device})=>{
   await page.goto(`${app.base}/#project/${app.project.id}/calendar`);
   await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;},device==='desktop'?'light':'dark');

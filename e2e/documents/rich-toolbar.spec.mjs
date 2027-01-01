@@ -1,5 +1,5 @@
 // One formatting toolbar everywhere (description, comments, documents, board text) with the same control set. In a card's text
-// and its comments nothing scrolls (F0.24-93): the tools used least, and those that do not fit, are in a "…" menu. The toolbar
+// and its comments nothing scrolls (F0.24-95): the tools used least, and those that do not fit, are in a "…" menu. The toolbar
 // of a document scrolls sideways with snap and edge indicators on narrow screens.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { openList } from "../helpers/menu-controls.mjs";
@@ -171,6 +171,22 @@ test("Markdown is in the … menu, and the way back to Rich text is in the row",
   await expect(scope.locator(".rich-more-menu > summary")).toBeVisible();
   await expect(scope.getByRole("button", { name: "Markdown", exact: true }), "in the closed menu again").toBeHidden();
 });
+
+onDevices(["desktop", "phone"], () => test("each row of the … menu of a comment has the width of the menu, and Preview keeps the focus", async ({ page, device }) => {
+  await open(page, "list", ".task-row");
+  await openTask(page, app.tasks[1].id);
+  await chooseCardPane(page, "comments");
+  const scope = page.locator(".comment-rich-tools"), more = scope.locator(".rich-more-menu > summary"), preview = scope.getByRole("button", { name: "Preview", exact: true });
+  await more[device === "phone" ? "tap" : "click"]();
+  await expect(preview).toBeVisible();
+  const rows = await scope.locator(".rich-more-menu > .selection-popover").evaluate((panel) => [...panel.querySelectorAll("button")].map((row) => ({ name: row.textContent, free: panel.clientWidth - 8 - Math.round(row.getBoundingClientRect().width), cut: row.scrollWidth > row.clientWidth })));
+  expect(rows.length).toBeGreaterThan(5);
+  for (const row of rows) expect(row).toMatchObject({ free: 0, cut: false });
+  expect((await more.locator(".icon").boundingBox()).width, "the icon has the size of the others").toBe((await scope.getByRole("button", { name: "Bold", exact: true }).locator(".icon").boundingBox()).width);
+  if (device === "phone") return;
+  await preview.press("Enter");
+  await expect(scope.getByRole("button", { name: "Back to edit", exact: true })).toBeFocused();
+}));
 
 onDevices(["phone"], () => test("on phones each tool of a card's text and comments has 44px, and nothing scrolls", async ({ page }) => {
   await open(page, "list", ".task-row");

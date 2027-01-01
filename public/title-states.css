@@ -27,7 +27,7 @@
 /* In Table, selected and edit are two states: a title in edit drops the fill and the line of the selected cell. */
 .spreadsheet [role="gridcell"]:has(input[data-task-field="title"]:focus) { background: var(--surface); box-shadow: none; }
 
-/* A new card in Planner has a border until a person writes in it. In Week, the whole new event is the soft fill (F0.24-91). */
+/* A new card in Planner has a border until a person writes in it. In Week, the whole new event is the soft fill (F0.24-93). */
 form[data-calendar-create] > input:focus { border-color: transparent; }
 .calendar-event-create > input { --edit-fill: transparent; }
 

@@ -5,17 +5,17 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Changed
-- **F0.24-91** In Week, a new event looks like the card that it becomes: one box with a soft fill and a thin line.
+- **F0.24-93** In Week, a new event looks like the card that it becomes: one box with a soft fill and a thin line.
   - You type the name in the place of the saved name, with the time below it. Before, there was a box in a box, with two colours.
-- **F0.24-92** A card in the Calendar and in the Timeline is a pastel fill with a thin line. The coloured bar at its left is gone.
+- **F0.24-94** A card in the Calendar and in the Timeline is a pastel fill with a thin line. The coloured bar at its left is gone.
   - An event from another calendar keeps the bar, so you can see which events are not cards.
-- **F0.24-93** The text tools of a card do not scroll, and the arrows at their ends are gone. This is for the description, the notes and the comments.
+- **F0.24-95** The text tools of a card do not scroll, and the arrows at their ends are gone. This is for the description, the notes and the comments.
   - The row has Text style, Bold, Italic, Highlight, the lists and Link. The button "…" has the others, Markdown, and each tool that does not fit.
   - In Obsidian, the text tools, Week and the Planner had a scrollbar that the web app does not have. It is gone.
-- **F0.24-94** The description of a card shows only its text until you write in it.
+- **F0.24-96** The description of a card shows only its text until you write in it.
   - Press the text: it gets a soft fill, and the tools show below it. The text does not move.
   - Expand is at the top right of the text. On a phone, the tools stay above the keyboard.
-- **F0.24-95** The bar of the Calendar has one style: only the search has a line, and the texts and the icons have one size and one colour.
+- **F0.24-97** The bar of the Calendar has one style: only the search has a line, and the texts and the icons have one size and one colour.
   - The bar starts and ends with the calendar. There is no empty place after the search.
   - In each view, the search and Filters have the same place, and the search has a soft fill while you type.
 
