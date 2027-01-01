@@ -107,3 +107,26 @@ onDevices(["narrow"], () => test("at tablet width the sections stay beside the p
   await expect(page.locator("#settings-page-title")).toHaveText("Details & people");
   await expect(page.locator(".settings-navigation nav")).toBeVisible();
 }));
+
+onDevices(["desktop", "phone"], () => test("a change from elsewhere leaves a section that loads late where it was scrolled", async ({ page, device }) => {
+  const project = await app.store.createProject({ title: `Late ${device}`, key: device === "phone" ? "LP" : "LD" });
+  for (let i = 0; i < 30; i++) {
+    const card = await app.store.createTask(project.id, { title: `Card ${i}` });
+    await app.store.mutate(() => app.store.deleteTask(project.id, card.id, card.revision));
+  }
+  await page.goto(`${app.base}/#project/${project.id}/settings/trash`);
+  await expect(page.locator(".settings-record-list li", { hasText: "Card 29" })).toBeVisible();
+  const scroller = page.locator(device === "phone" ? "#view-content" : ".settings-content");
+  await scroller.evaluate((el) => { el.scrollTop = 600; });
+  await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(600);
+  // The answer waits until the browser has drawn the short "Loading…" page, and has told its new scroll position.
+  await page.route("**/api/projects/*/trash", async (route) => {
+    await expect(page.locator(".settings-loading")).toBeAttached();
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await route.continue();
+  });
+  const card = await app.store.createTask(project.id, { title: "From elsewhere" });
+  await app.store.mutate(() => app.store.deleteTask(project.id, card.id, card.revision));
+  await expect(page.locator(".settings-record-list li", { hasText: "From elsewhere" })).toBeAttached();
+  await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(600);
+}));

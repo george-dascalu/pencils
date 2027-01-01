@@ -2,6 +2,16 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Fixed
+- **F0.24-91** A card that you open again right after a change shows your change at once.
+  - Before, a card that was still saving showed its old values and the button Restore draft. That button could do nothing. The saved file always had your change.
+  - The offer of a draft comes only when the draft is different from what the card shows.
+  - A draft that you keep stays when an earlier save of the same card ends.
+- **F0.24-92** A tap or a click in Settings is no longer lost when the last change is saved at that moment.
+  - After a save, the section that you use stays in place, and only the page around it changes.
+
 ## 0.24.90 — 2027-01-01
 
 ### Added
