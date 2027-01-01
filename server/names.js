@@ -44,36 +44,36 @@ const PARTS = new RegExp([
   String.raw`\[\[(?<wiki>[^[\]\n|#\\]+)(?![^[\]\n|#\\])(?=(?:(?!\[\[)[^\]\n])*\]\])`,
   String.raw`\]\((?<path><[^<>\n]+>|[^()\s<>]+)(?=(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?\))`,
 ].join("|"), "gm");
-// Lines with four spaces after an empty line are code too, but not in a list: [[start, end]].
-function indented(text) {
-  const found = [];
-  let at = 0, code = false, blank = true, list = false;
-  for (const line of text.split("\n")) {
-    if (!line.trim()) blank = true;
-    else {
-      code = /^(?: {4}| {0,3}\t)/.test(line) && (code || (blank && !list));
-      if (code) found.push([at, at + line.length]);
-      if (/^ {0,3}(?:[-*+]|\d+[.)])\s/.test(line)) list = true; else if (/^\S/.test(line)) list = false;
-      blank = false;
-    }
-    at += line.length + 1;
-  }
-  return found;
+// Lines with four spaces after an empty line or a heading are code too, but not in a list. Here they become empty.
+function withoutIndented(text) {
+  let code = false, open = true, list = false;
+  return text.split("\n").map((line) => {
+    if (!line.trim()) { open = true; return line; }
+    code = /^(?: {4}| {0,3}\t)/.test(line) && (code || (open && !list));
+    if (/^ {0,3}(?:[-*+]|\d+[.)])\s/.test(line)) list = true; else if (/^\S/.test(line)) list = false;
+    open = /^ {0,3}#{1,6}\s/.test(line);
+    return code ? " ".repeat(line.length) : line;
+  }).join("\n");
 }
 // `change` gets the target of each link that can be a file of Pencils, and gives another target or null. Code stays as it is.
-export const relink = (text, change, code = indented(text), n = 0) => text.replace(PARTS, (whole, ...rest) => {
-  const { wiki, path: link } = rest.at(-1), at = rest.at(-3);
-  while (code[n]?.[1] <= at) n++;
-  if (code[n]?.[0] <= at) return whole;
+export function relink(text, change) {
+  let now = "", done = 0;
+  for (const part of withoutIndented(text).matchAll(PARTS)) {
+    const link = relinkOne(part[0], part.groups, change);
+    if (link !== part[0]) { now += text.slice(done, part.index) + link; done = part.index + part[0].length; }
+  }
+  return now + text.slice(done);
+}
+function relinkOne(whole, { wiki, path: link }, change) {
   if (wiki) { const now = change(wiki.trim()); return now ? whole.replace(wiki.trim(), () => now) : whole; }
   const quoted = link?.startsWith("<"), [target, ...after] = (quoted ? link.slice(1, -1) : link || "").split("#");
   if (!/\.(?:md|canvas)$|^(?:.*\/)?Projects\//i.test(target) || /^[a-z][\w+.-]*:/i.test(target)) return whole; // a picture follows the folder of its project
   let now = null;
   try { now = change(quoted ? target : decodeURIComponent(target)); } catch (error) { if (!(error instanceof URIError)) throw error; }
   if (!now) return whole;
-  if (!quoted) now = now.replace(/[%\s()<>?"]/g, (one) => `%${one.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
+  if (!quoted) now = now.replace(/[%#\s()<>?"]/g, (one) => `%${one.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
   return `](${quoted ? "<" : ""}${[now, ...after].join("#")}${quoted ? ">" : ""}`;
-});
+}
 
 // The title as the name of a file, with only what Obsidian, Windows, macOS and iOS permit, and what a link can hold.
 export function readableName(title) {
@@ -116,13 +116,16 @@ export function installNames(Store) {
     },
     async look() {
       do {
-        const { turn, dirty, doubt } = this;
+        const { turn, dirty } = this;
+        let { doubt } = this;
         Object.assign(this, { stale: false, dirty: new Set(), doubt: false });
-        const places = await this.folders(), before = this.places;
+        const places = await this.folders();
+        // In another folder, a name can have another file.
+        doubt ||= [...places.places].some(([key, place]) => this.places.get(key) !== place && this.files.has(`${key.slice(9)}/tasks`));
         if (turn === this.turn) Object.assign(this, places); else this.stale = true;
         let other = false;
         for (const id of this.found.projects) for (const kind of Object.keys(KINDS)) {
-          const key = `${id}/${kind}`, now = this.turn, old = this.files.get(key), moved = before.get(`Projects/${id}`) !== this.places.get(`Projects/${id}`), one = await this.fileNames(id, kind, old, dirty, doubt || moved); // in another folder, a name can have another file
+          const key = `${id}/${kind}`, now = this.turn, old = this.files.get(key), one = await this.fileNames(id, kind, old, dirty, doubt);
           other ||= [...one.all.keys()].sort().join("/") !== [...(old?.all.keys() || [])].sort().join("/");
           if (now === this.turn) this.files.set(key, one); else this.stale = true;
         }
@@ -167,7 +170,7 @@ export function installNames(Store) {
       const others = names.filter((name) => !OWN.test(name));
       for (let start = 0; start < others.length; start += 16) await Promise.all(others.slice(start, start + 16).map(async (name) => {
         const file = path.join(folder, name + end), before = !dirty.has(file) && old?.all.get(name), key = before && !doubt ? before.key : await keyOfFile(file);
-        all.set(name, before && before.key === key ? before : { key, ...await this.identify(file).catch(() => ({})) });
+        all.set(name, before && before.key === key ? { ...before, id: before.said ?? before.id, copy: false } : { key, ...await this.identify(file).catch(() => ({})) });
       }));
       for (const name of others) one.folded.set(fold(name), name);
       for (const name of others) { const { id } = all.get(name); if (id) groups.set(id, [...(groups.get(id) || []), name]); }
@@ -177,17 +180,17 @@ export function installNames(Store) {
         // A canvas that Obsidian copied is a board of its own. The name that Pencils gave tells the board from its copies.
         const right = kind === "boards" && same.length > 1 ? same.filter((name) => name === id || plain(String(all.get(name).saved ?? "")) === plain(name)) : same;
         if (right.length > 1) { one.twins.set(id, sameText(same, what, files.map((name) => all.get(name).title).find(Boolean) || id)); continue; }
-        const name = right[0] ?? same.find((name) => boardID(name) === id) ?? await this.original(folder, same, all, old?.names.get(id));
+        const before = old?.names.get(id), name = (same.includes(before) ? before : right[0]) ?? same.find((name) => boardID(name) === id) ?? await this.original(folder, same, all);
         if (name !== id) one.names.set(id, name);
-        for (const copy of same) if (copy !== name) { all.get(copy).id = boardID(copy); one.names.set(boardID(copy), copy); }
+        for (const copy of same) if (copy !== name) { Object.assign(all.get(copy), { said: id, id: boardID(copy), copy: true }); one.names.set(boardID(copy), copy); }
       }
       for (const [name, { id }] of all) if (id) claim(one.ids, name, id);
       return one;
     },
     // No board has the name that Pencils gave, because a person gave another one. The last save of Pencils went into the
     // board and not into a copy. Without a save after the copy, the older file is the board.
-    async original(folder, same, all, before) {
-      if (same.length === 1 || same.includes(before)) return same.includes(before) ? before : same[0];
+    async original(folder, same, all) {
+      if (same.length === 1) return same[0];
       const born = new Map(await Promise.all(same.map(async (name) => [name, (await fs.stat(path.join(folder, `${name}.canvas`)).catch(() => ({}))).birthtimeMs || 0])));
       return same.sort((a, b) => String(all.get(b).updated ?? "").localeCompare(String(all.get(a).updated ?? "")) || born.get(a) - born.get(b))[0];
     },
@@ -301,7 +304,9 @@ export function installNames(Store) {
         if (rest && was === rest && typeof id === "string") { ids.set(node, id); ids.set(rest, id); }
       }
       for (const node of nodes) {
-        const rest = inside(node), id = ids.get(node) ?? ids.get(rest), address = rest ? own + (id ? path.posix.join(path.posix.dirname(rest), id + path.posix.extname(rest)) : this.turned(project, rest.split("/"), "ids").join("/")) : this.addressOf(node.file);
+        // A node that a person added has the name of today. Without a file of this name, it is a copy of a node from before.
+        const rest = inside(node), today = rest && this.turned(project, rest.split("/"), "ids").join("/"), id = ids.get(node) ?? (today === rest ? ids.get(rest) : null);
+        const address = rest ? own + (id ? path.posix.join(path.posix.dirname(rest), id + path.posix.extname(rest)) : today) : this.addressOf(node.file);
         if (address.startsWith(own)) node.file = address;
       }
       return named;
@@ -311,8 +316,8 @@ export function installNames(Store) {
       return own !== file || file.startsWith("Projects/p-") ? this.address(own) : file.startsWith(`${this.prefix}Projects/`) ? this.address(file.slice(this.prefix.length)) : file;
     },
     pathOf(address) { return OURS.test(address) || this.places.has(address.split("/").slice(0, 2).join("/")) ? this.prefix + this.placeOf(address, true) : address; },
-    placed({ nodes = [], pencils, ...rest }) {
-      const own = `Projects/${pencils?.project}`, place = this.pathOf(own), files = {};
+    placed({ nodes = [], pencils, ...rest }, project = pencils?.project) {
+      const own = `Projects/${project}`, place = this.pathOf(own), files = {};
       const list = nodes.map((node) => {
         if (typeof node.file !== "string" || !node.file.startsWith(`${own}/`)) return node;
         const file = this.pathOf(node.file);
@@ -379,8 +384,11 @@ export function installNames(Store) {
     // Pencils gave the present name, and no person changed it after that.
     gaveName(key, saved) {
       const present = this.present(key);
-      return typeof saved === "string" && (present === idOf(key) || fold(present) === fold(saved));
+      return typeof saved === "string" && ((present === idOf(key) && OWN.test(present)) || fold(present) === fold(saved)) && !this.copied(key);
     },
+    // A copy of a board has its name from a person, and still has the ID and `saved_as` of the first one.
+    copied(key) { const [, project, kind] = key.split("/"); return Boolean(kind && this.files.get(`${project}/${kind}`)?.all.get(this.present(key))?.copy); },
+    copies() { return [...this.files].filter(([key]) => key.endsWith("/boards")).flatMap(([key, { all }]) => [...all].filter(([, { copy }]) => copy).map(([name]) => path.join(this.projectDir(key.split("/")[0]), "boards", `${name}.canvas`))); },
     // "Dig 2" is right for the title "Dig" while it has this title, also if the other "Dig" is gone.
     async fits(key, name, want, same) { return fold(name) === fold(want) || (numbered(name, want) && (same || await this.taken(key, want))); },
     // The files that do not have the name of their title, of one project ("Projects/p-1a2b3c4d") or of all: a program or
@@ -389,7 +397,7 @@ export function installNames(Store) {
     async misnamed({ within = "", old = false, back = false, only = () => true, most = Infinity } = {}) {
       const list = [], look = async (key, { title, saved_as: saved }) => {
         if (this.twins.has(key) || list.length >= most) return;
-        const id = idOf(key), present = this.present(key), want = readableName(title), own = back ? present !== id && boardID(present) !== id : this.gaveName(key, saved) || (old && present === id);
+        const id = idOf(key), present = this.present(key), want = readableName(title), own = back ? present !== id && boardID(present) !== id : this.gaveName(key, saved) || (old && present === id && typeof saved !== "string" && !this.copied(key));
         if (!own || (!back && await this.fits(key, present, want, true)) || !(await only(key))) return;
         let to = id;
         if (back) this.coming.set(key, id); else to = await this.freeName(key, want, (name) => this.coming.set(key, name));
@@ -421,7 +429,7 @@ export function installNames(Store) {
         more = list.length === AT_ONCE;
         for (const { key, to } of list) {
           const file = path.join(this.root, this.placeOf(key), /^Projects\/[^/]+$/.test(key) ? "project.md" : "") + (key.startsWith("Organisations/") ? ".md" : "");
-          if (file.endsWith(".canvas")) { await this.repath(file, options?.back ? undefined : to); continue; }
+          if (file.endsWith(".canvas")) { await this.repath(file, { saved: options?.back ? undefined : to }); continue; }
           const record = await this.read(file);
           await this.write(file, record.data, record.body, record);
         }
@@ -455,6 +463,8 @@ export function installNames(Store) {
     // The end of a save: first the links and the boards get the new names, and then the files. A stop takes all of it back.
     async settleNames() {
       for (const key of this.coming.keys()) if (!(await exists(path.join(this.root, this.placeOf(this.baseFile(key)))))) this.coming.delete(key); // deleted in this save
+      // Each copy of a board gets its own ID in the file, or a later start and another device could take it for the first one.
+      if (this.givesNames) for (const file of this.copies()) await this.repath(file).catch((error) => { if (!(error.status < 500 || missing(error))) throw error; });
       if (!this.coming.size) return;
       const projects = new Set([...this.coming.keys()].filter((key) => key.startsWith("Projects/")).map((key) => key.split("/")[1]));
       const old = [...this.coming.keys()].map((key) => JSON.stringify(this.placeOf(key)).slice(1, -1) + (key.split("/").length === 2 ? "/" : ""));
@@ -493,32 +503,38 @@ export function installNames(Store) {
     },
     // The name that Pencils gave, in a file that gets another one with its next move.
     async resave(file, name) {
-      if (file.endsWith(".canvas")) return this.repath(file, name);
+      if (file.endsWith(".canvas")) return this.repath(file, { saved: name });
       const text = await fs.readFile(file, "utf8");
       await this.swap(file, text.replace(/^saved_as: .*$/m, () => `saved_as: ${JSON.stringify(name)}`), text);
     },
     // The boards in the folder of a project: those with one of these paths, or all.
-    async repathAll(folder, old = [""]) {
+    async repathAll(folder, old = [""], place) {
       for (const entry of await this.entries(folder, "boards")) if (entry.isFile() && entry.name.endsWith(".canvas")) {
         const file = path.join(this.root, folder, "boards", entry.name), text = await fs.readFile(file, "utf8");
-        if (old.some((place) => text.includes(place))) await this.repath(file).catch((error) => { if (!(error instanceof SyntaxError)) throw error; });
+        if (old.some((one) => text.includes(one))) await this.repath(file, { place }).catch((error) => { if (!(error instanceof SyntaxError || error instanceof TypeError)) throw error; }); // a damaged board stays as it is
       }
     },
-    // Writes the present paths into a board. Nothing else in it changes, so it makes no version and no undo step.
-    async repath(file, ...saved) {
-      const text = await fs.readFile(file, "utf8"), source = JSON.parse(text), project = source.pencils?.project ?? this.address(file).split("/")[1];
+    // Writes the present paths into a board. Nothing else in it changes, so it makes no version and no undo step. `place` is
+    // the folder that its project had, for a canvas that does not say it. A copy of a board gets its own ID here.
+    async repath(file, { place, ...saved } = {}) {
+      const text = await fs.readFile(file, "utf8"), source = JSON.parse(text), address = this.address(file), [base, at] = address.split("/"), project = source.pencils?.project ?? (base === "Projects" ? at : place?.project);
+      let other = !source.pencils; // a change that an open page of this board must know
+      if (!source.pencils && place) source.nodes = source.nodes.map((node) => (node.file?.startsWith(`${place.old}/`) ? { ...node, file: `Projects/${project}/${this.turned(project, node.file.slice(place.old.length + 1).split("/"), "ids").join("/")}` } : node));
       this.addressed(source, project);
       // In an app there is one person, who can read each project. So there a path to another project follows too.
       if (this.adapter) for (const node of source.nodes || []) if (typeof node?.file === "string" && !node.file.startsWith(`Projects/${project}/`)) {
         const address = this.addressOf(node.file);
-        if (this.places.has(address.split("/").slice(0, 2).join("/"))) node.file = this.pathOf(address);
+        if (this.places.has(address.split("/").slice(0, 2).join("/")) && node.file !== this.pathOf(address)) { node.file = this.pathOf(address); other = true; }
       }
-      if (saved.length) source.pencils.saved_as = saved[0];
-      const now = this.repathed(source, text);
-      if (now !== text) await this.swap(file, now, text);
+      if ("saved" in saved) source.pencils.saved_as = saved.saved;
+      if (base === "Projects" && typeof source.pencils?.id === "string") { const id = path.posix.basename(address, ".canvas"); other ||= source.pencils.id !== id; source.pencils.id = id; }
+      const now = this.repathed(source, text, project);
+      if (now === text) return;
+      await this.swap(file, now, text);
+      if (other && base === "Projects") this.changed(file);
     },
     // Pencils writes two spaces, and Obsidian's Canvas a tab.
-    repathed(source) { return JSON.stringify(this.placed(source), null, source.pencils ? 2 : "\t") + (source.pencils ? "\n" : ""); },
+    repathed(source, text, project) { return JSON.stringify(this.placed(source, project), null, source.pencils ? 2 : "\t") + (source.pencils ? "\n" : ""); },
     // Puts a new text into a file, as one step of the save. `before` is the text that it came from, or null for no file:
     // a person can write in Obsidian at the same moment.
     async swap(file, text, before) {

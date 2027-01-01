@@ -134,6 +134,39 @@ test("an old file in the new folder and one in the old folder come back together
   assert.ok(boards.some(({ title }) => title === "Sketch"));
 });
 
+for (const moment of ["before the join", "during the join"]) test(`a person types on the board ${moment} while the version of the phone comes back: both texts stay, and a message says so`, async () => {
+  const { desk, said } = await devices(), { memory, store } = desk, old = `${P}/boards/Plan.canvas`, now = `${P}/boards/Map.canvas`;
+  const write = (path, id) => { const board = JSON.parse(read(memory, path)); board.nodes.push({ id, type: "text", text: `From the ${id}`, x: 0, y: 200, width: 100, height: 50 }); return JSON.stringify(board, null, "\t"); };
+  await draw(store, "n-first"); // from now on, the file says if somebody changed it after the save
+  const phone = write(old, "phone");
+  await change(store, "/p-garden01/boards/b-plan0001", { title: "Map" });
+  const type = () => memory.put(now, write(now, "desk"));
+  if (moment === "before the join") type(); else { const { temporary } = store; store.temporary = (file) => { if (file === `/${now}`) { store.temporary = temporary; type(); } return temporary.call(store, file); }; }
+  memory.put(old, phone);
+  store.changed(`/${old}`);
+  for (let n = 0; n < 3; n++) { store.changed(`/${now}`); await store.tidy(); await store.returned(`/${now}`); }
+  const { boards, warnings } = await all(store), text = [...memory.files.keys()].filter((path) => path.startsWith("Pencils/.pencils/old/") || path.startsWith(`${P}/`)).map((path) => read(memory, path)).join("\n");
+  assert.deepEqual([boards.length, warnings], [1, []]);
+  assert.match(JSON.stringify(boards[0].nodes), /From the phone/);
+  assert.match(text, /From the desk/);
+  assert.deepEqual(said, [{ title: "Map", copy: null }]);
+});
+
+test("a board that no plugin saved comes back with a change: the board stays, and a message says where the other version is", async () => {
+  const { desk, said } = await devices(), { memory, store } = desk, old = `${P}/boards/Plan.canvas`, board = JSON.parse(read(memory, old));
+  await change(store, "/p-garden01/boards/b-plan0001", { title: "Map" });
+  memory.put(old, JSON.stringify(board, null, 2));
+  store.changed(`/${old}`);
+  await store.tidy();
+  assert.deepEqual(said, []);
+  board.nodes.push({ id: "phone", type: "text", text: "From the phone", x: 0, y: 200, width: 100, height: 50 });
+  memory.put(old, JSON.stringify(board, null, 2));
+  store.changed(`/${old}`);
+  await store.tidy();
+  assert.deepEqual([said, visible(memory).filter((path) => path.endsWith(".canvas"))], [[{ title: "Map", copy: null }], [`${P}/boards/Map.canvas`]]);
+  assert.ok([...memory.files.keys()].some((path) => path.startsWith("Pencils/.pencils/old/") && read(memory, path).includes("From the phone")));
+});
+
 test("an organisation gets a new name while a phone changes it", async () => {
   const { desk, phone, sync } = await devices(), update = async (store, kind, input) => { const { revision } = (await store.listOrganisations()).organisations[0]; await store.mutate(() => store.updateOrganisation("o-default", { ...input, revision })); };
   await update(desk.store, desktop, { title: "Our home" });

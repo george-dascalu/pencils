@@ -185,8 +185,30 @@ test("a board with a card of another project gets its new path, because one pers
   await desk.change(CARD, { title: "Dig the beds" });
   await desk.change("/p-garden01", { title: "Yard" });
   assert.deepEqual(files(), ["Pencils/Projects/Yard/tasks/Dig the beds.md", own]);
+  // An open page of this board learns the new path, or its next save would be a conflict.
+  const { version } = await desk.ask("GET", `/${beds.id}`);
+  await desk.change(CARD, { title: "Dig" });
+  assert.deepEqual((await desk.ask("GET", `/${beds.id}/delta?since=${version}`)).records.map(({ value }) => value.revision), [(await desk.ask("GET", `/${beds.id}/boards/${sketch.id}`)).revision]);
+  await desk.change(CARD, { title: "Dig the beds" });
   await desk.ask("PATCH", `/${beds.id}/boards/${sketch.id}`, { title: "Plan", revision: (await desk.ask("GET", `/${beds.id}/boards/${sketch.id}`)).revision });
   assert.deepEqual(JSON.parse(read(desk.memory, path.replace("Sketch", "Plan"))).nodes.map(({ file }) => file), ["Pencils/Projects/Yard/tasks/Dig the beds.md", own]);
+});
+
+test("a copy of a board that a person made keeps its name, and the first board keeps its ID on each device", async () => {
+  const { devices: [desk, phone], settle } = await world(), boards = `${P}/boards`, text = read(desk.memory, `${boards}/Plan.canvas`);
+  await desk.draw("n-first");
+  const now = read(desk.memory, `${boards}/Plan.canvas`);
+  assert.notEqual(now, text);
+  await desk.put({ [`${boards}/Plan.canvas`]: undefined, [`${boards}/Roadmap.canvas`]: now });
+  await desk.ask("GET", "/p-garden01");
+  await desk.put({ [`${boards}/Archive.canvas`]: now });
+  await settle();
+  await phone.draw("n-phone");
+  await settle();
+  for (const { memory, names, at } of [desk, phone]) {
+    assert.deepEqual(names("boards"), ["Archive.canvas", "Roadmap.canvas"], `device ${at}`);
+    assert.deepEqual(["Archive", "Roadmap"].map((name) => read(memory, `${boards}/${name}.canvas`).includes("n-phone")), [false, true], `device ${at}`);
+  }
 });
 
 test("a name from another home device is newer than the log of this one", async () => {

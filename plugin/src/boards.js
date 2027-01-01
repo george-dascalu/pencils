@@ -247,10 +247,17 @@ export class BoardStore extends Store {
     if (own && !whole) this.pending.get(this.address(file)).said = this.said;
   }
   // A board that Sync brings back under its old name (strays.js) is the version of another device. Each device then puts
-  // its own changes back. Gives the saves of that version, or null if it has nothing new.
-  async takeBoard(file, text) {
+  // its own changes back. Gives the saves of that version, or null if it has nothing new. What a person wrote in Obsidian's
+  // Canvas on this device is in no log, so that text goes into .pencils/old, and a message says so.
+  async takeBoard(file, text, said) {
     const before = await fs.readFile(file, "utf8"), now = await this.read(file), source = JSON.parse(text), { saves = {}, sum } = source.pencils || {};
-    if (!later(saves, now.data.saves || {}) && (!sum || sum === drawing(text))) return null;
+    if (!later(saves, now.data.saves || {}) && (!sum || sum === drawing(text))) {
+      // Without a `sum`, no plugin saved that version, and nobody knows what the other device changed in it.
+      const objects = (canvas) => { this.addressed(canvas, now.data.project); return JSON.stringify(canvas.nodes?.map(({ id, text, file }) => [id, text, file]).sort()); };
+      if (!sum && objects(source) !== objects(JSON.parse(before))) said.push({ title: now.data.title, copy: null });
+      return null;
+    }
+    if (now.data.sum && now.data.sum !== drawing(before)) { await this.old(file, before); said.push({ title: now.data.title, copy: null }); }
     this.addressed(source, now.data.project);
     Object.assign(source.pencils, { title: now.data.title, saved_as: now.data.saved_as, saves: most(saves, { [NAMES]: now.data.saves?.[NAMES] || 0 }) });
     await this.swap(file, this.repathed(source, text), before);
@@ -301,9 +308,9 @@ export class BoardStore extends Store {
     return key === `${mtimeMs}:${ctimeMs}:${size}` ? { id: item.id, title: item.title, saved: item.saved_as, updated: item.updated } : super.identify(file);
   }
   // A new path of a file is no change of the board: what the Canvas changed must still show, and the undo log of a server stays.
-  repathed(source, text) {
+  repathed(source, text, project) {
     const { sum, operations } = source.pencils || {};
-    if (!sum || operations) return super.repathed(source, text);
+    if (!sum || operations) return super.repathed(source, text, project);
     const write = () => { const now = this.canvasText(structuredClone(source)); return sum === drawing(text) ? now : now.replace(/"sum":"\w+"(?=\}\n\}\n$)/, '"sum":"canvas"'); };
     if (write() === text) return text;
     const { saves } = source.pencils;

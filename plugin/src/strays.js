@@ -205,9 +205,10 @@ export async function join(store) {
             if (one.record && now !== name && plain(String((await store.identify(place)).saved ?? "")) === plain(name)) { await store.swap(own, await fs.readFile(place, "utf8"), null); await store.resave(own, now); } else await store.journal.move(place, own);
             store.changed();
             await store.locate();
-          } else if (address.endsWith(".canvas")) boards.push([target, await store.takeBoard(target, await fs.readFile(place, "utf8"))]);
+          } else if (address.endsWith(".canvas")) boards.push([target, await store.takeBoard(target, await fs.readFile(place, "utf8"), said)]);
           else if (address.endsWith(".md") && !address.endsWith("/identity.md")) await take(store, address, target, await fs.readFile(place, "utf8"), known.get(address), said);
         } catch (error) { // nobody can join this one: it stays in .pencils/old, and the others go on
+          if (error.status === 409) throw LATER; // a person writes in the file now
           if (!(error.status < 500 || error instanceof SyntaxError)) throw error;
           said.push({ title: path.basename(target, path.extname(target)), copy: null });
         }

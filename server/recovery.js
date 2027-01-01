@@ -712,7 +712,7 @@ export function installRecovery(Store) {
         // Obsidian opens what is on a board by its path. The journal permits no write after the move, so this is before it.
         if (whole) for (const kind of Object.keys(KINDS)) this.files.set(`${item.id}/${kind}`, await this.fileNames(item.id, kind, undefined, new Set(), false, source));
         if (kind === "boards") await this.repath(source);
-        else await this.repathAll(whole ? path.relative(this.root, source) : this.placeOf(`Projects/${item.project}`));
+        else await this.repathAll(whole ? path.relative(this.root, source) : this.placeOf(`Projects/${item.project}`), undefined, whole ? { project: item.id, old: `${this.prefix}Projects/${name}` } : undefined);
       }
       await this.safe(target);
       try {

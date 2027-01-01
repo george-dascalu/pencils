@@ -137,6 +137,7 @@ class VaultStore extends BoardStore {
     await adopt();
     for (const { id } of (await this.list()).projects) for (const kind of ["tasks", "documents"]) await this.children(id, kind, { shared: true });
     await adopt();
+    if (this.copies().length) await this.correct(() => {}); // the end of a save gives each copy of a board its own ID
     if (always || await this.untidy()) await this.repair();
     for (const [file, saves] of boards) await this.news(file, saves).catch(console.error); // the next start tries again
     return await this.nameRested() || wait;
