@@ -198,6 +198,8 @@ export const TIERS = [
     "e2e/planning/calendar-month-order.spec.mjs", // reorder cards within a Month day
     "e2e/planning/calendar-month-more.spec.mjs", // a busy week shows four rows, and a card dropped there keeps its place
     "e2e/planning/calendar-move.spec.mjs", // move a timed card on the calendar
+    "e2e/planning/calendar-lift.spec.mjs", // a press lifts a card in Week, and a swipe or a click does not move it
+    "e2e/planning/calendar-week-scroll.spec.mjs", // scroll Week sideways through the days
     "e2e/planning/calendar-month-touch.spec.mjs", // a finger's swipe on a Month bar never changes saved dates
     "e2e/planning/timeline-touch.spec.mjs", // a finger's swipe on a Timeline bar never changes saved dates
     "e2e/planning/today-button.spec.mjs", // Today in Calendar and Timeline, and both open at today
@@ -598,6 +600,7 @@ export const TIERS = [
     "e2e/planning/agenda-range.spec.mjs", // change Agenda range
     "e2e/planning/calendar-month-scroll.spec.mjs", // scroll Month layout
     "e2e/planning/calendar-zoom.spec.mjs", // zoom hourly calendar
+    "e2e/planning/calendar-quarter-line.spec.mjs", // the line at the quarter under the mouse
     "e2e/planning/overview-deadlines.spec.mjs", // view Overview deadlines
     "e2e/planning/teams-capacity.spec.mjs", // set teams and view Capacity
     "e2e/planning/timeline-bar-handles.spec.mjs", // resize Timeline bars and draw arrows

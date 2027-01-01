@@ -19,7 +19,7 @@ import { confirmAction } from "./confirm-popover.js";
 import { taskDateEditor } from "./task-date-editor.js";
 import { calendarRange, clearSchedule } from "./calendar-model.js";
 import { bottomBarTop } from "./popover-position.js";
-import { focusOnOpen } from "./open-focus.js";
+import { focusOnOpen, liveMatch } from "./open-focus.js";
 import { hierarchyError } from "./hierarchy-model.js";
 import { cardRoot } from "./card-root.js";
 import { configOf, home } from "./source-join.js";
@@ -293,7 +293,7 @@ export function cardMenu(ctx) {
     if (back?.isConnected) back.focus({ preventScroll: true });
     if (!copied) throw new Error("Couldn't copy to the clipboard.");
   }
-  const cardElement = (id) => document.querySelector(`[data-card="${CSS.escape(id)}"]`);
+  const cardElement = (id) => liveMatch(`[data-card="${CSS.escape(id)}"]`);
   // Opens the menu for `ids` at `at` (a point), with focus back on `opener` when it closes.
   function open(ids, at, opener) {
     const cards = ids.map(task).filter(Boolean);

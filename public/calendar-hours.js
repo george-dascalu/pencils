@@ -1,12 +1,16 @@
 import { cardTile } from "./card-tile.js";
 import { sourceReadOnly } from "./source-model.js";
 import { bottomBarTop } from "./popover-position.js";
-import { calendarTimeSelection, calendarTimeStep, hourlySegments, minuteTime } from './calendar-time.js';
+import { calendarTimeSelection, calendarTimeStep, hourlySegments, minuteTime, timeMinutes } from './calendar-time.js';
 import { repeatLabel, repeatMarkHTML } from './task-time-fields.js';
 import { shiftDate, isWeekend } from './timeline-dates.js';
 import { taskFieldColor, taskColorAttributes } from './task-colors.js';
 
-export function calendarHoursHTML(tasks, days, { state, esc, icon, assigneeHTML, priorityHTML, statusNames, titleHTML, draft, eventTile }) {
+// The top edge of the hours in view: the day names and the all-day strip stay above them.
+export const hoursTop = scroll => scroll.querySelector('.calendar-run-head').getBoundingClientRect().bottom;
+
+// A column of hours for each day. A day out of `view` takes no focus and no press.
+export function calendarDaysHTML(tasks, days, { state, esc, icon, assigneeHTML, priorityHTML, statusNames, titleHTML, draft, eventTile, view }) {
   const segments = hourlySegments(tasks, days);
   const fields = task => `<span class="calendar-event-fields field-box"><span class="calendar-event-assignee" title="${esc(task.assignee || 'Unassigned')}">${assigneeHTML(task)}</span><span class="field-chip field-chip-status" ${taskColorAttributes(state,'status',task.status)} title="${esc(statusNames[task.status] || task.status)}">${esc(statusNames[task.status] || task.status)}</span>${priorityHTML(task)}</span>`;
   const grip = (s, end) => {
@@ -21,12 +25,35 @@ export function calendarHoursHTML(tasks, days, { state, esc, icon, assigneeHTML,
     const id = esc(s.task.id), title = esc(s.task.title), repeats = repeatLabel(s.task) && `, ${esc(repeatLabel(s.task))}`;
     return cardTile(state.config, s.task, "div", `calendar-timed-card`, `data-calendar-card="${id}" data-id="${id}" style="${position};--task-field-color:${taskFieldColor(state,'status',s.task.status)}"`, `<button type="button" data-action="task-open" data-id="${id}" class="calendar-card-title" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight" title="${title}, ${hours}${repeats}" aria-label="Open ${title}, ${hours}${repeats}"><strong>${repeatMarkHTML(s.task, esc, icon)}${titleHTML(s.task)}</strong>${fields(s.task)}<span class="calendar-event-time">${hours}</span></button>${grip(s,'start')}${grip(s,'due')}`);
   };
-  return `<div class="calendar-hours-scroll"><div class="calendar-hours" style="--calendar-columns:${days.length}"><div class="calendar-hour-labels" aria-hidden="true">${Array.from({length:24},(_,hour)=>`<span>${minuteTime(hour*60)}</span>`).join('')}</div>${days.map(day=>`<div class="calendar-hours-day${isWeekend(day)?' weekend':''}" data-calendar-date="${day}">${Array.from({length:24},(_,hour)=>`<button type="button" class="calendar-hour-slot" data-hour="${hour}" aria-label="New card on ${day} at ${minuteTime(hour*60)}"></button>`).join('')}${segments.filter(s=>s.day===day).map(event).join('')}</div>`).join('')}</div></div>`;
+  return days.map(day=>`<div class="calendar-hours-day${isWeekend(day)?' weekend':''}" data-calendar-date="${day}"${view.includes(day)?'':' inert'}>${Array.from({length:24},(_,hour)=>`<button type="button" class="calendar-hour-slot" data-hour="${hour}" aria-label="New card on ${day} at ${minuteTime(hour*60)}"></button>`).join('')}${segments.filter(s=>s.day===day).map(event).join('')}</div>`);
 }
+// One scroller for both directions: the hours stay on the left, the day names and the all-day strip on top.
+export const calendarHoursHTML = (columns, strip) => `<div class="calendar-hours-scroll"><div class="calendar-run"><div class="calendar-run-head"><div class="calendar-run-corner"></div><div class="calendar-all-day-scroll">${strip}</div></div><div class="calendar-hours"><div class="calendar-hour-labels" aria-hidden="true">${Array.from({length:24},(_,hour)=>`<span>${minuteTime(hour*60)}</span>`).join('')}</div>${columns.join('')}</div></div></div>`;
 
 export function calendarHourSelection(ctx, eventControls, startWeek) {
   let selection = null, suppressUntil = 0;
   const minutes = (day, y) => { const r = day.getBoundingClientRect(); return (y-r.top)/r.height*1440; };
+  // A mouse sees a faint line at the quarter of an hour where a click starts a card (F0.24-71).
+  const QUARTER = 15, line = document.createElement('div'), label = line.appendChild(document.createElement('span'));
+  line.className = 'calendar-quarter-line'; line.setAttribute('aria-hidden', 'true');
+  let mouse = null;
+  function mark() {
+    const free = mouse && !selection && !ctx.state.toolDragging && ctx.state.view === 'calendar';
+    const target = free ? document.elementFromPoint(mouse.clientX, mouse.clientY) : null;
+    const day = target?.matches('[data-hour]') && !eventControls.hit({ ...mouse, target }) ? target.closest('.calendar-hours-day') : null;
+    if (!day) return line.remove();
+    const at = minutes(day, mouse.clientY), time = calendarTimeSelection(day.dataset.calendarDate, at, at, QUARTER).start_time;
+    line.style.top = `${timeMinutes(time) / 1440 * 100}%`;
+    line.toggleAttribute('data-near-midnight', time >= '23:00');
+    label.textContent = time;
+    if (line.parentElement !== day) day.append(line);
+  }
+  document.addEventListener('pointermove', event => {
+    mouse = event.pointerType === 'mouse' && !event.buttons ? { clientX: event.clientX, clientY: event.clientY } : null;
+    mark();
+  });
+  document.addEventListener('scroll', () => { if (mouse) mark(); }, true);
+  document.addEventListener('pointerout', event => { if (!event.relatedTarget) { mouse = null; mark(); } });
   function paint() {
     const d=selection;
     if(!d?.active) return;
@@ -42,7 +69,7 @@ export function calendarHourSelection(ctx, eventControls, startWeek) {
     const d = selection; if (!d?.active) return;
     if (!d.day.isConnected) return finish(true);
     const scroll = d.day.closest('.calendar-hours-scroll'), r = scroll.getBoundingClientRect(), before = scroll.scrollTop;
-    if (d.y < r.top + 24) scroll.scrollTop -= 8;
+    if (d.y < hoursTop(scroll) + 24) scroll.scrollTop -= 8;
     else if (d.y > Math.min(r.bottom, bottomBarTop()) - 24) scroll.scrollTop += 8;
     if (scroll.scrollTop !== before) { d.to = minutes(d.day, d.y); paint(); }
     d.frame = requestAnimationFrame(autoScroll);
@@ -63,8 +90,10 @@ export function calendarHourSelection(ctx, eventControls, startWeek) {
     const slot=event.target.closest('[data-hour]');
     if(!slot || event.button!==0 || ctx.state.view!=='calendar')return;
     const day=slot.closest('.calendar-hours-day'), from=minutes(day,event.clientY);
-    // The same zoom-aware step as moves and resizes.
-    const d=selection={slot,day,from,to:from,step:calendarTimeStep(day.getBoundingClientRect().height/24),pointer:event.pointerId,x:event.clientX,y:event.clientY,touch:event.pointerType==='touch',active:event.pointerType!=='touch'};
+    // A mouse has the line to aim with, so it goes by quarters at every zoom; a finger by the step of moves and resizes.
+    const touch=event.pointerType==='touch', step=touch?calendarTimeStep(day.getBoundingClientRect().height/24):QUARTER;
+    const d=selection={slot,day,from,to:from,step,pointer:event.pointerId,x:event.clientX,y:event.clientY,touch,active:!touch};
+    line.remove();
     if(d.active){event.preventDefault();slot.setPointerCapture(event.pointerId);paint();autoScroll();}
     else d.timer=setTimeout(()=>{if(selection===d){d.active=true;slot.setPointerCapture(d.pointer);paint();autoScroll();}},350);
   },true);

@@ -85,7 +85,7 @@ test('a short event keeps its live time readable inside the dragged card @gate',
  const {task,card,saved}=await open(page,`short-${device}`);
  await app.store.updateTask(app.project.id,task.id,{revision:task.revision,due_time:'09:15'});
  await page.reload(); await card().scrollIntoViewIfNeeded();
- const a=await card().boundingBox(), day=await page.locator('.calendar-hours-day').first().boundingBox();
+ const a=await card().boundingBox(), day=await page.locator('.calendar-hours-day:not([inert])').first().boundingBox();
  const x=a.x+a.width/2,y=a.y+a.height/2;
  await page.mouse.move(x,y);await page.mouse.down();
  await page.mouse.move(x,y+30*day.height/1440,{steps:8});

@@ -1,0 +1,381 @@
+// Owner request, 1 January 2027: "In this view I want to be able to scroll the week left to right." Week
+// scrolls sideways through the days and does not stop at Sunday. The hours stay on the left, the day names
+// and the all-day strip move with the days, and the period, the arrows and Today follow the days in view.
+import { test, expect, useApp, onDevices } from "../fixtures.mjs";
+import { reveal } from "../helpers/menu-controls.mjs";
+
+const app = useApp();
+const grid = (page) => page.locator(".calendar-hours-scroll");
+const heading = (page) => page.locator(".planning-period h2");
+const LIVE = ".calendar-hours-day:not([inert])";
+const shown = (page) => page.locator(LIVE).evaluateAll((els) => els.map((el) => el.dataset.calendarDate));
+const day = (page, date) => page.locator(`.calendar-hours-day[data-calendar-date="${date}"]`);
+// From the hours to a day. A day with the focus stays live out of view, so there `aligned` can't tell.
+const gap = (page, date) => day(page, date).evaluate((el) => Math.round(Math.abs(el.getBoundingClientRect().left - document.querySelector(".calendar-hour-labels").getBoundingClientRect().right)));
+const closeOptions = async (page) => { if (await page.locator(".mobile-view-options[open]").count()) await page.getByRole("button", { name: "Close view options", exact: true }).click(); };
+async function open(page, seed = async () => ({}), count = 7) {
+  const project = await app.store.createProject({ title: "Sideways" });
+  const cards = await seed((title, more) => app.store.createTask(project.id, { title, ...more }));
+  await page.clock.setFixedTime(new Date("2026-11-04T12:00:00"));
+  await page.goto(`${app.base}/#project/${project.id}/calendar`);
+  await (await reveal(page.locator("#calendar-mode"))).selectOption("week");
+  await (await reveal(page.locator("#calendar-days"))).selectOption(String(count));
+  await closeOptions(page);
+  await expect.poll(() => grid(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  const saved = async (card) => (await app.store.snapshot(project.id)).tasks.find((t) => t.id === card.id);
+  return { project, cards, saved };
+}
+// One step for the whole way: the steps of a trackpad are one gesture, but those of a test each snap to a day.
+async function swipe(page, days) {
+  const box = await grid(page).boundingBox(), width = (await page.locator(LIVE).first().boundingBox()).width;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(days * width, 0);
+}
+// The days in view stand under their names, right of the hours, and the first one starts at the hours' edge.
+const aligned = (page) => page.evaluate((live) => {
+  const box = (el) => el.getBoundingClientRect(), days = [...document.querySelectorAll(live)], names = [...document.querySelectorAll(".calendar-all-day .calendar-day:not([inert])")];
+  const hours = box(document.querySelector(".calendar-hour-labels")), frame = box(document.querySelector(".calendar-hours-scroll"));
+  return Math.abs(hours.left - frame.left) < 1 && Math.abs(box(days[0]).left - hours.right) < 1.5 && names.length === days.length
+    && names.every((el, i) => el.dataset.calendarDate === days[i].dataset.calendarDate && Math.abs(box(el).left - box(days[i]).left) < 1);
+}, LIVE);
+
+test("a sideways swipe goes past Sunday, and the hours, the day names and the period stay right", { tag: "@gate" }, async ({ page }) => {
+  await open(page);
+  await expect(heading(page)).toHaveText("2 Nov – 8 Nov 2026");
+  await expect.poll(() => aligned(page)).toBe(true);
+  const top = await grid(page).evaluate((el) => el.scrollTop);
+  await swipe(page, 3);
+  await expect(heading(page)).toHaveText("5 Nov – 11 Nov 2026");
+  await expect.poll(() => shown(page)).toEqual(["2026-11-05", "2026-11-06", "2026-11-07", "2026-11-08", "2026-11-09", "2026-11-10", "2026-11-11"]);
+  await expect.poll(() => aligned(page)).toBe(true);
+  await expect(day(page, "2026-11-08")).toHaveClass(/weekend/);
+  expect(await grid(page).evaluate((el) => el.scrollTop), "the hours do not move").toBe(top);
+  await swipe(page, -5);
+  await expect(heading(page)).toHaveText("31 Oct – 6 Nov 2026");
+  await expect.poll(() => aligned(page)).toBe(true);
+});
+
+test("the days go on for weeks in both directions, with their cards", async ({ page }) => {
+  await open(page, async (add) => ({
+    late: await add("Bulb planting", { start: "2026-12-09", due: "2026-12-09", start_time: "09:00", due_time: "10:00" }),
+    early: await add("Roof check", { start: "2026-09-30", due: "2026-09-30", start_time: "09:00", due_time: "10:00" }),
+  }));
+  for (const week of ["9 Nov – 15 Nov", "16 Nov – 22 Nov", "23 Nov – 29 Nov", "30 Nov – 6 Dec", "7 Dec – 13 Dec"]) {
+    await swipe(page, 7);
+    await expect(heading(page)).toHaveText(`${week} 2026`);
+    await expect.poll(() => aligned(page)).toBe(true);
+  }
+  await expect(page.locator(".calendar-timed-card", { hasText: "Bulb planting" })).toBeInViewport();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(heading(page)).toHaveText("2 Nov – 8 Nov 2026");
+  for (const week of ["26 Oct – 1 Nov", "19 Oct – 25 Oct", "12 Oct – 18 Oct", "5 Oct – 11 Oct", "28 Sept – 4 Oct"]) {
+    await swipe(page, -7);
+    await expect(heading(page)).toHaveText(`${week} 2026`);
+    await expect.poll(() => aligned(page)).toBe(true);
+  }
+  await expect(page.locator(".calendar-timed-card", { hasText: "Roof check" })).toBeInViewport();
+  await expect.poll(() => aligned(page)).toBe(true);
+});
+
+test("the arrows go on from the days in view, Today goes back, and the line of the present time is on today", async ({ page }) => {
+  await open(page);
+  const now = page.locator(`${LIVE} [data-calendar-now]`);
+  await expect(now).toHaveCount(1);
+  await swipe(page, 2);
+  await expect(heading(page)).toHaveText("4 Nov – 10 Nov 2026");
+  await expect(now).toHaveCount(1);
+  await page.getByRole("button", { name: "Next period", exact: true }).click();
+  await expect(heading(page)).toHaveText("11 Nov – 17 Nov 2026");
+  await expect(now).toHaveCount(0);
+  await expect.poll(() => aligned(page)).toBe(true);
+  await page.getByRole("button", { name: "Previous period", exact: true }).click();
+  await expect(heading(page)).toHaveText("4 Nov – 10 Nov 2026");
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(heading(page)).toHaveText("2 Nov – 8 Nov 2026");
+  await expect(now).toHaveCount(1);
+  await expect(now.locator("..")).toHaveAttribute("data-calendar-date", "2026-11-04");
+});
+
+test("the days in view stay after a new card draws the week again", async ({ page }) => {
+  const { project } = await open(page);
+  await swipe(page, 5);
+  await expect(heading(page)).toHaveText("7 Nov – 13 Nov 2026");
+  await day(page, "2026-11-12").locator('[data-hour="9"]').click();
+  await page.getByLabel("Event name").fill("Compost talk");
+  await page.getByLabel("Event name").press("Enter");
+  await expect(page.locator(".calendar-timed-card", { hasText: "Compost talk" })).toBeVisible();
+  await expect(page.locator(".calendar-week-draft")).toHaveCount(0);
+  await expect(heading(page)).toHaveText("7 Nov – 13 Nov 2026");
+  await expect.poll(() => aligned(page)).toBe(true);
+  expect((await app.store.snapshot(project.id)).tasks[0].due).toBe("2026-11-12");
+});
+
+test("1, 3 and 5 days scroll too, and Monday to Friday leaves out the weekend", async ({ page }) => {
+  await open(page, undefined, 3);
+  await expect.poll(() => shown(page)).toEqual(["2026-11-04", "2026-11-05", "2026-11-06"]);
+  await swipe(page, 2);
+  await expect.poll(() => shown(page)).toEqual(["2026-11-06", "2026-11-07", "2026-11-08"]);
+  await page.locator("#calendar-days").selectOption("1");
+  await expect.poll(() => shown(page)).toEqual(["2026-11-06"]);
+  await swipe(page, 1);
+  await expect(heading(page)).toHaveText("7 Nov 2026");
+  await page.locator("#calendar-days").selectOption("5");
+  await expect.poll(() => shown(page), "the work week of that day").toEqual(["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06"]);
+  await swipe(page, 2);
+  await expect.poll(() => shown(page)).toEqual(["2026-11-04", "2026-11-05", "2026-11-06", "2026-11-09", "2026-11-10"]);
+  await expect(heading(page)).toHaveText("4 Nov – 10 Nov 2026");
+  await expect.poll(() => aligned(page)).toBe(true);
+});
+
+for (const motion of ["reduce", "no-preference"]) test(`Shift and a notch of the wheel go one day on, also with one wide day (motion: ${motion})`, { tag: "@gate" }, async ({ page }) => {
+  await open(page);
+  await page.emulateMedia({ reducedMotion: motion });
+  const notch = async (times, by) => {
+    const box = await grid(page).boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.keyboard.down("Shift");
+    for (let i = 0; i < times; i++) await page.mouse.wheel(0, by);
+    await page.keyboard.up("Shift");
+  };
+  const hour = () => page.locator(LIVE).first().evaluate((el) => el.getBoundingClientRect().height);
+  const before = await hour(), top = await grid(page).evaluate((el) => el.scrollTop);
+  await notch(1, 120);
+  await expect(heading(page)).toHaveText("3 Nov – 9 Nov 2026");
+  await expect.poll(() => aligned(page)).toBe(true);
+  await notch(3, 120);
+  await expect(heading(page), "three quick notches are three days").toHaveText("6 Nov – 12 Nov 2026");
+  await expect.poll(() => aligned(page)).toBe(true);
+  expect(await hour(), "the hours keep their height").toBe(before);
+  expect(await grid(page).evaluate((el) => el.scrollTop)).toBe(top);
+  await page.locator("#calendar-days").selectOption("1");
+  await expect(heading(page)).toHaveText("6 Nov 2026");
+  await notch(1, -120);
+  await expect(heading(page)).toHaveText("5 Nov 2026");
+  await expect.poll(() => aligned(page)).toBe(true);
+  await notch(1, 80); // a notch on a page at 150% zoom
+  await expect(heading(page)).toHaveText("6 Nov 2026");
+  await expect.poll(() => aligned(page)).toBe(true);
+  await notch(8, 15); // a notch of a wheel that sends it in small parts
+  await expect(heading(page)).toHaveText("7 Nov 2026");
+  await expect.poll(() => aligned(page)).toBe(true);
+  await expect(heading(page), "one day, not two").toHaveText("7 Nov 2026");
+});
+
+test("the arrow keys go on through the days from a card of the strip, and from an hour that left the grid", async ({ page }) => {
+  const { cards } = await open(page, async (add) => {
+    await add("Long project", { start: "2026-11-03", due: "2026-11-20" });
+    for (const title of ["Seed tray", "Water tank"]) await add(title, { due: "2026-11-03" });
+    return { last: await add("Tool shed", { due: "2026-11-03" }) };
+  });
+  const first = async () => (await shown(page))[0], right = async (date) => { await page.keyboard.press("ArrowRight"); await expect.poll(first).toBe(date); await expect.poll(() => gap(page, date)).toBeLessThan(2); };
+  await page.locator(`.calendar-all-day .calendar-task[data-id="${cards.last.id}"] .calendar-card-title`).focus();
+  for (const date of ["03", "04", "05", "06", "07"]) await right(`2026-11-${date}`);
+  await day(page, "2026-11-09").locator('[data-hour="9"]').focus();
+  for (const [week, date, end] of [["21 Nov – 27 Nov", "2026-11-21", "2026-12-18"], ["5 Dec – 11 Dec", "2026-12-05", "2027-01-01"]]) {
+    await swipe(page, 14);
+    await expect(heading(page)).toHaveText(`${week} 2026`);
+    await expect.poll(() => page.locator(".calendar-hours-day").last().getAttribute("data-calendar-date"), "more days came").toBe(end);
+    await expect.poll(() => gap(page, date)).toBeLessThan(2);
+  }
+  await expect(day(page, "2026-11-09"), "the hour with the focus is no longer there").toHaveCount(0);
+  await right("2026-12-06");
+});
+
+test("more days do not move the focus from Cancel to Save of a new all-day event", async ({ page }) => {
+  await open(page);
+  await page.locator('.calendar-all-day .calendar-day[data-calendar-date="2026-11-03"] > button').first().click();
+  await page.getByLabel("Event name").fill("Compost talk");
+  const cancel = page.locator("[data-calendar-create-cancel]");
+  await cancel.focus();
+  await swipe(page, 8);
+  await expect.poll(() => page.locator(".calendar-hours-day").last().getAttribute("data-calendar-date"), "more days came").toBe("2026-12-07");
+  await expect(cancel).toBeFocused();
+});
+
+test("a slow frame does not leave the week between two days", async ({ page }) => {
+  await open(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect.poll(() => aligned(page)).toBe(true);
+  await page.clock.pauseAt(new Date("2026-11-04T12:00:01"));
+  const between = () => grid(page).evaluate((el) => { const at = el.scrollLeft / el.querySelector(".calendar-hours-day").getBoundingClientRect().width; return Math.abs(at - Math.round(at)) > .1; });
+  await grid(page).evaluate((el) => el.dispatchEvent(new WheelEvent("wheel", { shiftKey: true, deltaY: 1680, bubbles: true, cancelable: true })));
+  await expect.poll(between, { intervals: [10] }).toBe(true);
+  // The scroll counts as settled while the browser still moves it.
+  await page.clock.runFor(200);
+  await page.clock.resume();
+  await expect(heading(page)).toHaveText("16 Nov – 22 Nov 2026");
+  await expect.poll(() => aligned(page)).toBe(true);
+});
+
+test("the all-day strip is as high as the days in view need", { tag: "@gate" }, async ({ page }) => {
+  await open(page, async (add) => { for (const title of ["Rent due", "Key handover", "Lamp oil"]) await add(title, { due: "2026-11-11" }); return {}; });
+  const strip = () => page.locator(".calendar-all-day").evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).getPropertyValue("--control-height"))));
+  await expect.poll(strip, "one row of names, no cards").toBe(1);
+  await swipe(page, 4);
+  await expect(heading(page)).toHaveText("6 Nov – 12 Nov 2026");
+  await expect.poll(strip, "and the three cards of Wednesday").toBe(4);
+  await expect(page.locator(".calendar-all-day .calendar-task", { hasText: "Lamp oil" })).toBeInViewport({ ratio: 0.9 });
+  await swipe(page, -4);
+  await expect.poll(strip).toBe(1);
+});
+
+test("the title of a long all-day card stays beside the hours while its start is out of view", { tag: "@gate" }, async ({ page }) => {
+  await open(page, async (add) => { await add("Open garden", { start: "2026-11-05", due: "2026-11-13" }); return {}; });
+  // Where the text of the title starts, from the edge of the hours, and the same for the card.
+  const place = () => page.evaluate(() => {
+    const card = document.querySelector(".calendar-all-day .calendar-task"), range = document.createRange(), edge = document.querySelector(".calendar-hour-labels").getBoundingClientRect().right;
+    range.selectNodeContents(card.querySelector(".calendar-card-title"));
+    return { card: Math.round(card.getBoundingClientRect().left - edge), text: Math.round(range.getBoundingClientRect().left - edge) };
+  });
+  const whole = await place(), inset = whole.text - whole.card; // and a card stands 2 or 3 px inside its day
+  await page.getByRole("button", { name: "Next period", exact: true }).click();
+  await expect(heading(page)).toHaveText("9 Nov – 15 Nov 2026");
+  await expect.poll(async () => (await place()).text).toBeGreaterThanOrEqual(0);
+  expect((await place()).text, "as near to the hours as to its own start").toBeLessThanOrEqual(inset + 4);
+  await swipe(page, 2);
+  await expect(heading(page)).toHaveText("11 Nov – 17 Nov 2026");
+  await expect.poll(async () => { const { text } = await place(); return text >= 0 && text <= inset + 4; }).toBe(true);
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await expect.poll(place, "and goes back with its start").toEqual(whole);
+});
+
+test("the days out of view take no focus, and an arrow key goes one day on", async ({ page }) => {
+  await open(page);
+  await page.locator(".calendar-scroll").focus();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(":focus")).toHaveAttribute("data-date", "2026-11-02");
+  await page.locator(`${LIVE} [data-hour="9"]`).first().focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(heading(page)).toHaveText("3 Nov – 9 Nov 2026");
+});
+
+test("a card held at the right edge goes to the next week, and a grip at that edge stays there", async ({ page }) => {
+  const { cards, saved } = await open(page, async (add) => ({
+    move: await add("Hedge plan", { start: "2026-11-06", due: "2026-11-06", start_time: "09:00", due_time: "10:00" }),
+    edge: await add("Lamp check", { start: "2026-11-08", due: "2026-11-08", start_time: "09:00", due_time: "10:00" }),
+  }));
+  const card = (one) => page.locator(`.calendar-timed-card[data-id="${one.id}"]`), frame = await grid(page).boundingBox();
+  await card(cards.edge).hover();
+  const grip = await card(cards.edge).locator('[data-calendar-time-end="due"]').boundingBox();
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 + 64, { steps: 8 });
+  await expect(page.locator(".calendar-drag-preview")).toContainText("09:00 – 11:00");
+  await page.mouse.up();
+  await expect.poll(async () => (await saved(cards.edge)).due_time).toBe("11:00");
+  await expect(heading(page)).toHaveText("2 Nov – 8 Nov 2026");
+  const b = await card(cards.move).boundingBox();
+  await page.mouse.move(b.x + 40, b.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(frame.x + frame.width - 10, b.y + 20, { steps: 8 });
+  await expect(day(page, "2026-11-11")).toBeInViewport({ timeout: 8000 });
+  const target = await day(page, "2026-11-11").boundingBox();
+  await page.mouse.move(target.x + 20, b.y + 20, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => (await saved(cards.move)).start > "2026-11-09").toBe(true);
+  await expect.poll(() => aligned(page), "the week settles on a day after the drop").toBe(true);
+});
+
+// The strip's height in rows, the names included.
+const rows = (page) => page.locator(".calendar-all-day").evaluate((el) => Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).getPropertyValue("--control-height"))));
+
+test("after a swipe, a card dragged onto the day names shows its place on the day under the pointer", async ({ page }) => {
+  const { cards, saved } = await open(page, async (add) => ({ card: await add("Gate paint", {}) }));
+  await swipe(page, 5);
+  await expect(heading(page)).toHaveText("7 Nov – 13 Nov 2026");
+  await page.locator("[data-calendar-unscheduled]").click();
+  const grip = await page.locator(".calendar-unscheduled:popover-open .calendar-move").boundingBox(), name = await page.locator('.calendar-all-day .calendar-day[data-calendar-date="2026-11-10"]').boundingBox();
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + grip.width / 2 + 12, grip.y + grip.height / 2);
+  await page.mouse.move(name.x + name.width / 2, name.y + name.height / 2, { steps: 6 });
+  const place = await page.locator(".calendar-all-day .calendar-placement").boundingBox();
+  expect(Math.abs(place.x - name.x)).toBeLessThan(6);
+  await page.mouse.up();
+  await expect.poll(async () => (await saved(cards.card)).due).toBe("2026-11-10");
+});
+
+test("cards of other weeks leave no empty rows in the all-day strip, after a swipe too", async ({ page }) => {
+  await open(page, async (add) => {
+    for (let i = 1; i <= 6; i++) await add(`Seed tray ${i}`, { due: "2026-11-14" });
+    await add("Long project", { start: "2026-11-03", due: "2026-11-20" });
+    return {};
+  });
+  const long = page.locator(".calendar-all-day .calendar-task", { hasText: "Long project" });
+  await expect.poll(() => rows(page), "the names and one card").toBe(2);
+  await expect(long).toBeInViewport({ ratio: 0.3 });
+  await page.getByRole("button", { name: "Next period", exact: true }).click();
+  await expect(heading(page)).toHaveText("9 Nov – 15 Nov 2026");
+  await expect.poll(() => rows(page)).toBe(8);
+  await swipe(page, -5);
+  await expect(heading(page)).toHaveText("4 Nov – 10 Nov 2026");
+  await expect.poll(() => rows(page)).toBe(2);
+  await expect(long, "7 of its 18 days, at full height").toBeInViewport({ ratio: 0.38 });
+});
+
+test("a card that began before the days in view keeps the focus through a redraw and its date editor", async ({ page }) => {
+  const { project, cards } = await open(page, async (add) => ({ night: await add("Frost watch", { start: "2026-11-01", due: "2026-11-02", start_time: "22:00", due_time: "11:00" }) }));
+  const part = page.locator(`${LIVE} .calendar-timed-card[data-id="${cards.night.id}"]`), title = part.locator(".calendar-card-title");
+  await expect(part).toHaveCount(1);
+  await title.focus();
+  await app.store.createTask(project.id, { title: "From another person", start: "2026-11-05", due: "2026-11-05", start_time: "09:00", due_time: "10:00" });
+  await expect(page.locator(".calendar-timed-card", { hasText: "From another person" })).toBeVisible();
+  await expect(title).toBeFocused();
+  await part.hover();
+  await part.locator('[data-calendar-time-end="due"]').click();
+  const editor = page.locator(":popover-open").filter({ has: page.locator('input[type="date"], .date-picker, form') }).last(), card = await part.boundingBox();
+  await expect(editor).toBeVisible();
+  const box = await editor.boundingBox();
+  expect(box.x, "beside the card").toBeLessThan(card.x + card.width + 20);
+  expect(box.x + box.width, "beside the card").toBeGreaterThan(card.x);
+  expect(box.y).toBeLessThan(card.y + card.height + 20);
+  await page.keyboard.press("Escape");
+  await expect(title).toBeFocused();
+});
+
+test("a new event whose day is out of view keeps its name, does not stop the swipe, and leaves the focus on the calendar", async ({ page }) => {
+  const { project } = await open(page);
+  await day(page, "2026-11-03").locator('[data-hour="9"]').click();
+  await page.getByLabel("Event name").fill("Compost talk");
+  for (const [week, first] of [["9 Nov – 15 Nov", "2026-11-09"], ["16 Nov – 22 Nov", "2026-11-16"]]) {
+    await swipe(page, 7);
+    await expect(heading(page)).toHaveText(`${week} 2026`);
+    await expect.poll(() => gap(page, first)).toBeLessThan(2);
+  }
+  await expect.poll(() => page.locator(".calendar-hours-day").last().getAttribute("data-calendar-date"), "more days came").toBe("2026-12-13");
+  await expect(page.getByLabel("Event name")).toHaveValue("Compost talk");
+  await page.getByLabel("Event name").press("Enter");
+  await expect.poll(async () => (await app.store.snapshot(project.id)).tasks[0]?.due).toBe("2026-11-03");
+  await expect(page.locator(".calendar-scroll")).toBeFocused();
+  await expect(heading(page)).toHaveText("16 Nov – 22 Nov 2026");
+});
+
+test("a press on an all-day card right after a swipe keeps hold of that card", async ({ page }) => {
+  const { cards } = await open(page, async (add) => ({ card: await add("Rent due", { due: "2026-11-12" }) }));
+  await expect.poll(() => aligned(page)).toBe(true);
+  await page.clock.pauseAt(new Date("2026-11-04T12:00:01"));
+  await swipe(page, 8);
+  await expect.poll(() => grid(page).evaluate((el) => el.scrollLeft / el.querySelector(".calendar-hours-day").getBoundingClientRect().width)).toBeCloseTo(29, 1);
+  await page.clock.runFor(40);
+  await expect(heading(page)).toHaveText("10 Nov – 16 Nov 2026");
+  // The press comes before the swipe counts as settled, which draws the strip again.
+  const bar = page.locator(`.calendar-all-day .calendar-task[data-id="${cards.card.id}"]`), name = await page.locator('.calendar-all-day .calendar-day[data-calendar-date="2026-11-12"]').boundingBox();
+  await bar.locator(".calendar-card-title").dispatchEvent("pointerdown", { pointerId: 1, pointerType: "mouse", button: 0, buttons: 1, clientX: name.x + 40, clientY: name.y + 40, bubbles: true, isPrimary: true });
+  await page.clock.runFor(400);
+  expect(await bar.evaluate((el) => el.classList.contains("calendar-armed")), "the pressed card is still on the page").toBe(true);
+});
+
+onDevices(["ipad", "phone"], () => test("a finger swipes through the days, also from a card, and the card stays where it is", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "Raw touches need Chromium DevTools");
+  const { cards, saved } = await open(page, async (add) => ({ card: await add("Pond survey", { start: "2026-11-04", due: "2026-11-04", start_time: "09:00", due_time: "11:00" }) }));
+  const cdp = await page.context().newCDPSession(page);
+  const from = await page.locator(`.calendar-timed-card[data-id="${cards.card.id}"]`).boundingBox(), x = from.x + from.width / 2, y = from.y + from.height / 2;
+  const width = (await page.locator(LIVE).first().boundingBox()).width;
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  for (let i = 1; i <= 10; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - (width + 20) * i / 10, y }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(heading(page)).not.toHaveText("2 Nov – 8 Nov 2026");
+  await expect.poll(() => aligned(page), "it settles on a day").toBe(true);
+  await expect(page.locator(".calendar-drag-preview, #task-form, .calendar-week-draft")).toHaveCount(0);
+  expect((await saved(cards.card)).start).toBe("2026-11-04");
+}));

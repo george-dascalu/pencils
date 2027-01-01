@@ -1082,7 +1082,7 @@ function keepFocus(render) {
   if (focused && (!focused.isConnected || settings) && document.activeElement === document.body) {
     // A control in the closed sidebar can't take focus (the menu button shares its close button's action).
     const again = focused.isConnected ? focused : key
-      ? [...document.querySelectorAll(key)].find((el) => el.getClientRects().length && !el.closest(".sidebar:not(.open)"))
+      ? [...document.querySelectorAll(key)].find((el) => el.getClientRects().length && !el.closest(".sidebar:not(.open), [inert]"))
       : field && state.settingsSection === settings ? [document.getElementById(field[0])?.elements[field[1]]].find((el) => el?.name === field[2]) : null;
     again?.focus({ preventScroll: true });
   }

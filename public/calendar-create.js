@@ -1,11 +1,12 @@
 import { keepsWork } from "./unsent-work.js";
 import { weekBoardCellDefaults } from './calendar-create-model.js';
-import { focusOnOpen } from './open-focus.js';
+import { focusOnOpen, liveMatch } from './open-focus.js';
 import { randomUUID } from './uuid.js';
 import { initialStatus } from './workflow-model.js';
 import { taskFieldColor } from './task-colors.js';
 import { bottomBarTop } from './popover-position.js';
 import { newCardProject, NO_NEW_CARDS } from './source-join.js';
+import { hoursTop } from './calendar-hours.js';
 
 // The block always marks the chosen range. A narrow column or a short event can
 // borrow room for the controls, including at the last hour and the right edge.
@@ -15,7 +16,7 @@ function fitWeekDraft() {
   const form = block.querySelector('form'), week = block.closest('.calendar-scroll');
   const strip = block.closest('.calendar-all-day-scroll'), scroll = strip || block.closest('.calendar-hours-scroll');
   const box = block.getBoundingClientRect(), area = scroll.getBoundingClientRect(), frame = week.getBoundingClientRect();
-  const left = Math.max(area.left, frame.left), right = Math.min(area.left + scroll.clientWidth, frame.right);
+  const left = week.querySelector('.calendar-hour-labels').getBoundingClientRect().right, right = Math.min(area.left + scroll.clientWidth, frame.right);
   form.style.left = `${Math.max(left - box.left, Math.min(0, right - box.left - form.offsetWidth))}px`;
   if (strip) {
     // Keep the weekday buttons sticky above the new all-day lane.
@@ -25,7 +26,7 @@ function fitWeekDraft() {
   } else {
     const bottom = Math.min(area.bottom, bottomBarTop(), (window.visualViewport?.height ?? innerHeight) + (window.visualViewport?.offsetTop ?? 0));
     const controls = 2 * form.elements.title.offsetHeight;
-    form.style.top = `${Math.max(area.top - box.top, Math.min(0, bottom - box.top - controls))}px`;
+    form.style.top = `${Math.max(hoursTop(scroll) - box.top, Math.min(0, bottom - box.top - controls))}px`;
   }
 }
 
@@ -54,7 +55,8 @@ export function calendarCreate(ctx) {
     else if (created) selector = `[data-calendar-card="${CSS.escape(created.id)}"] .calendar-card-title`;
     else if (d.defaults.start_time) selector = `.calendar-hours-day[data-calendar-date="${d.day}"] [data-hour="${parseInt(d.defaults.start_time, 10)}"]`;
     else selector = `[data-feature="date-task"][data-date="${d.day}"]`;
-    document.querySelector(selector)?.focus({ preventScroll: true });
+    // The day of an event of Week can be out of view.
+    (liveMatch(selector) || (d.week ? document.querySelector('.calendar-scroll') : null))?.focus({ preventScroll: true });
   }
   function close() {
     const d = draft;
@@ -127,6 +129,7 @@ export function calendarCreate(ctx) {
     startWeek(defaults) {
       open({ week: true, day: defaults.start || defaults.due, defaults });
     },
+    draftDay: () => draft?.week ? draft.day : '',
     weekDraft(days) {
       observer.disconnect();
       if (!draft?.week) return;

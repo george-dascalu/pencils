@@ -9,6 +9,9 @@ export function focusOnOpen(preferred, fallback) {
   return !!target && target === preferred;
 }
 
+// The first match that can take focus. Week also holds days out of view, which are inert (F0.24-73).
+export const liveMatch = (selector) => [...document.querySelectorAll(selector)].find((el) => !el.closest("[inert]")) || null;
+
 export function prepareDialogFocus(dialog) {
   if (allowsTextAutofocus()) return;
   // Run before show()/showModal(): native dialog autofocus happens immediately.

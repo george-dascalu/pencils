@@ -74,7 +74,7 @@ test('zoom changes resize snapping and keyboard handles adjust the same endpoint
   await open(page);
   const out=page.getByRole('button',{name:'Zoom out hours',exact:true});
   while(await out.isEnabled()) await out.click();
-  const hourHeight=await page.locator('.calendar-hours-day').first().evaluate(el=>el.getBoundingClientRect().height/24);
+  const hourHeight=await page.locator('.calendar-hours-day:not([inert])').first().evaluate(el=>el.getBoundingClientRect().height/24);
   expect(hourHeight).toBeGreaterThanOrEqual(16); expect(hourHeight).toBeLessThan(32);
   await begin(page,'due'); await move(page,10*60+14);
   await expect(page.locator('.calendar-drag-preview small')).toHaveText('09:00 – 10:00 · 30 min steps');
@@ -83,7 +83,7 @@ test('zoom changes resize snapping and keyboard handles adjust the same endpoint
   await expect.poll(async()=> (await saved()).due_time).toBe('10:30');
   await expect(handle(page,'due')).toBeFocused();
   const inside=page.getByRole('button',{name:'Zoom in hours',exact:true});
-  while(await page.locator('.calendar-hour-slot').first().evaluate(el=>el.offsetHeight)<64) await inside.click();
+  while(await page.locator('.calendar-hours-day:not([inert]) .calendar-hour-slot').first().evaluate(el=>el.offsetHeight)<64) await inside.click();
   await handle(page,'due').focus(); await page.keyboard.press('ArrowUp');
   await expect.poll(async()=> (await saved()).due_time).toBe('10:15');
 });

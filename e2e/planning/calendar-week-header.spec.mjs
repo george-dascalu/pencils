@@ -2,7 +2,7 @@ import { test, expect, useApp, onDevices } from '../fixtures.mjs';
 import { reveal } from '../helpers/menu-controls.mjs';
 
 const app = useApp();
-const head = page => page.locator('.calendar-all-day .calendar-day > button');
+const head = page => page.locator('.calendar-all-day .calendar-day:not([inert]) > button');
 const allDay = page => page.locator('.calendar-all-day');
 async function open(page, project) {
   await page.clock.setFixedTime(new Date('2026-11-15T08:30:00'));
@@ -20,7 +20,7 @@ onDevices(['desktop', 'ipad', 'phone'], () => test('an empty Week has one compac
   expect((await allDay(page).boundingBox()).height).toBeLessThanOrEqual(control + 2);
   await expect(head(page).first()).toHaveCSS('white-space', 'nowrap');
   await expect(head(page).first()).toHaveCSS('height', `${control}px`);
-  expect((await page.locator('.calendar-hours-scroll').boundingBox()).y).toBeCloseTo((await head(page).first().boundingBox()).y + control, 0);
+  expect((await page.locator('.calendar-run-head').boundingBox()).height, 'the hours start right under the names').toBeCloseTo(control, 0);
   await head(page).first().click();
   const draft = allDay(page).locator('.calendar-week-draft');
   await expect(draft.getByLabel('Event name')).toBeVisible();
@@ -53,7 +53,7 @@ test('all-day cards add only their lanes, and the weekday/date row stays visible
   expect(card.due).toBe('2026-11-09');
   expect(card.start_time || card.due_time).toBeFalsy();
   await page.locator('[data-feature="month-next"]').click();
-  await expect(page.locator('.calendar-all-day .calendar-task')).toHaveCount(0);
+  await expect(page.locator('.calendar-all-day .calendar-task:not([inert])')).toHaveCount(0);
   expect((await allDay(page).boundingBox()).height).toBeCloseTo(header.height, 0);
 });
 

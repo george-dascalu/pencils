@@ -43,7 +43,9 @@ onDevices(["desktop", "ipad", "phone"], () => test("calendar scrolls inside its 
   const location = await toggle(page).evaluate(el => ({ previous: el.previousElementSibling?.className, fits: el.scrollWidth <= el.clientWidth }));
   expect(location.previous).toContain(device === "phone" ? "mobile-view-options" : "board-menu");
   expect(location.fits).toBe(true);
-  await page.locator(".calendar-scroll").evaluate(el => el.scrollLeft = el.scrollWidth);
+  const first = () => page.locator(".calendar-hours-day:not([inert])").first().getAttribute("data-calendar-date"), day = await first();
+  await page.locator(".calendar-hours-scroll").evaluate(el => el.scrollLeft += 2 * el.querySelector(".calendar-hours-day").offsetWidth);
+  await expect.poll(first).not.toBe(day);
   await expect.poll(aligned).toBe(true);
   await page.setViewportSize({ width: page.viewportSize().width, height: 600 });
   await expect.poll(aligned).toBe(true);
@@ -74,7 +76,7 @@ onDevices(["desktop", "ipad", "phone"], () => test("unscheduled cards hide their
   }
   expect((await app.store.snapshot(app.project.id)).tasks.find(t => t.id === card.id).due).toBeNull();
   await begin(page, card.id);
-  const slot = await page.locator('.calendar-hours-day').first().locator('[data-hour="10"]').boundingBox();
+  const slot = await page.locator('.calendar-hours-day:not([inert])').first().locator('[data-hour="10"]').boundingBox();
   await page.mouse.move(slot.x + slot.width / 2, slot.y + 1, { steps: 6 });
   await expect(page.locator(".calendar-drag-preview")).toContainText("10:00");
   const placement = page.locator('.calendar-placement');
@@ -124,7 +126,7 @@ test("a rejected drop reports the error and keeps the pending change recoverable
   await open(page);
   await page.route(`**/api/projects/${app.project.id}/tasks/${card.id}`, route => route.request().method() === "PATCH" ? route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "Scheduling refused" }) }) : route.continue());
   await begin(page, card.id);
-  const day = await page.locator('.calendar-all-day .calendar-day').first().boundingBox();
+  const day = await page.locator('.calendar-all-day .calendar-day:not([inert])').first().boundingBox();
   await page.mouse.move(day.x + day.width / 2, day.y + day.height / 2, { steps: 6 });
   await page.mouse.up();
   await page.locator('#save-warning-toggle').click();
@@ -147,7 +149,7 @@ onDevices(["ipad", "phone"], () => test("touch dragging from Unscheduled can can
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + 12, y }] });
     await expect(panel(page)).toHaveCSS("visibility", "hidden");
-    const end = await page.locator(cancel ? '.calendar-drag-cancel' : '.calendar-all-day .calendar-day').first().boundingBox();
+    const end = await page.locator(cancel ? '.calendar-drag-cancel' : '.calendar-all-day .calendar-day:not([inert])').first().boundingBox();
     for (let i = 1; i <= 12; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + (end.x + end.width / 2 - x) * i / 12, y: y + (end.y + end.height / 2 - y) * i / 12 }] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     if (cancel) {
