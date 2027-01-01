@@ -115,7 +115,7 @@ test("a download is a file of the vault, and an attachment opens in Obsidian", a
 test("this device does not take the home note while another writer has it empty", async () => {
   await place("list");
   const note = path.join(vault, "Pencils", "Home device.md"), read = () => fs.readFile(note, "utf8").catch(() => "");
-  await expect.poll(read).toContain("format: 1");
+  await expect.poll(read).toContain("format: 2");
   await fs.writeFile(note, ""); // a file is empty for a moment while a program writes it
   await page.waitForTimeout(500);
   expect(await read()).toBe("");
@@ -129,7 +129,7 @@ test("with files of a newer version, this device shows all and changes nothing",
   await place("list");
   await rows().first().waitFor({ timeout: 8000 });
   const note = path.join(vault, "Pencils", "Home device.md"), card = path.join(vault, "Pencils", made.now.file);
-  await expect.poll(() => fs.readFile(note, "utf8").catch(() => "")).toContain("format: 1");
+  await expect.poll(() => fs.readFile(note, "utf8").catch(() => "")).toContain("format: 2");
   await fs.writeFile(note, OTHER_HOME); // a device that is not the home device, such as a phone, also stops
   await expect.poll(() => page.evaluate(() => window.app.plugins.plugins.pencils.store.home)).toBe(false);
   await fs.writeFile(note, OTHER_HOME.replace("name:", "format: 2\nname:"));

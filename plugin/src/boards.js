@@ -201,6 +201,8 @@ export class BoardStore extends Store {
     try { await this.putBack(file, lost); } finally { this.settling = null; }
   }
   async behind(file) {
+    const [, project, id] = BOARD.exec(this.address(file)) || [];
+    if (this.files.get(`${project}/boards`)?.twins.has(id) || this.twins.has(`Projects/${project}`)) return null; // Sync brought it back under an old name: first the home device joins the two
     const one = BOARD.test(this.address(file)) && !this.readOnly && await this.knows(file), now = one?.count ? await this.read(file).catch(() => null) : null;
     return now && apart(one, this.device, now.data.saves) ? { one, now, seen: now.data.saves?.[this.device] || 0 } : null;
   }

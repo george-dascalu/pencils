@@ -197,3 +197,47 @@ test("a copy from a person, and two files that nobody knows, stay as they are", 
   assert.match(warnings[0], /"Dig" and "Sow" are the same card/);
   assert.ok(sync);
 });
+
+test("a stop in the middle of the log of the names spoils only its own line", async () => {
+  const { desk, phone, sync } = await devices(), log = "Pencils/.pencils/renames.jsonl";
+  desk.memory.put(log, '{"at":17988');
+  await change(desk.store, "/p-garden01/tasks/t-one00001", { title: "Dig the beds" });
+  desk.memory.put(log, `${read(desk.memory, log)}\n${JSON.stringify({ at: Date.now(), names: { "Projects/p-garden01/tasks/t-one00001.md": ["Dig the beds", "Never"] }, texts: {} })}`); // and a save that failed has its name there too
+  desk.store.renamed = null; // the next start
+  await change(phone.store, "/p-garden01/tasks/t-one00001", { status: "done" });
+  const { tasks: [one] } = await sync();
+  assert.deepEqual([one.title, one.status, one.place], ["Dig the beds", "done", "Projects/Garden/tasks/Dig the beds.md"]);
+});
+
+test("two devices change the same thing on a board that gets a new name: one second board, and no more with each Sync", async () => {
+  const { desk, phone, carry } = await devices(), url = "/p-garden01/boards/b-plan0001";
+  for (const [{ store }, x, title] of [[desk, 100, "Sketch"], [phone, 200, "Plan"]]) {
+    const { nodes, revision } = await ask(store, "GET", url);
+    await ask(store, "PATCH", url, { title, revision, nodes: nodes.map((node) => ({ ...node, x })) });
+  }
+  for (let turn = 0; turn < 6; turn++) { await carry(); await desk.store.tidy(); }
+  const { boards, warnings } = await all(phone.store);
+  assert.deepEqual([boards.length, warnings], [2, []], boards.map(({ title }) => title).join(", "));
+});
+
+test("the home device corrects a name in a note that Sync merged wrongly", async () => {
+  const { desk } = await devices(), file = `${P}/tasks/Dig.md`;
+  desk.memory.put(file, read(desk.memory, file).replace("saved_as: Dig", "saved_as: Dig6").replace("status: todo", "status: done"));
+  desk.store.changed(`/${file}`);
+  await all(desk.store);
+  await desk.store.tidy();
+  assert.match(read(desk.memory, file), /\nsaved_as: Dig\n/);
+  await change(desk.store, "/p-garden01/tasks/t-one00001", { title: "Dig the beds" });
+  assert.ok(read(desk.memory, `${P}/tasks/Dig the beds.md`).includes("status: done"));
+});
+
+test("a refused save keeps the last correct version of a note for the correction", async () => {
+  const { desk } = await devices(), file = `${P}/tasks/Dig.md`;
+  const answer = await desktop.dispatch(desk.store, { method: "PATCH", url: "/api/projects/p-garden01/tasks/t-one00001", body: JSON.stringify({ title: "Too late", revision: "old" }) });
+  assert.equal(answer.status, 409);
+  desk.memory.put(file, read(desk.memory, file).replace("due: null\n", "due: null\ndue: 2027-01-02\n"));
+  desk.store.changed(`/${file}`);
+  await desktop.dispatch(desk.store, { method: "GET", url: "/api/projects/p-garden01" });
+  await desk.store.tidy();
+  assert.deepEqual((await all(desk.store)).warnings, []);
+});

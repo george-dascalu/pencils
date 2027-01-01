@@ -7,11 +7,10 @@ import { version } from "../../package.json";
 export function indexFile(store, adapter, file) {
   let saved = ""; // without a new read and without a deleted file, there is nothing new to keep
   const state = () => [store.calls.read, store.cache.size, store.summaries.size].join();
-  const notes = () => [...store.cache].filter(([name, { record }]) => name.endsWith(".md") && !record.plain && !record.ledger)
-    .map(([name, { key, record }]) => {
-      const old = store.before.get(name), { data, body, revision } = old ?? record; // the home device still has to look at this change: the next start reads the note again
-      return [name, old ? "" : key, data, body, revision];
-    });
+  const notes = () => [
+    ...[...store.cache].filter(([name, { record }]) => name.endsWith(".md") && !record.plain && !record.ledger && !store.before.has(name)).map(([name, { key, record }]) => [name, key, record]),
+    ...[...store.before].map(([name, record]) => [name, "", record]), // the home device still has to look at this change: the next start reads the note again
+  ].map(([name, key, { data, body, revision }]) => [name, key, data, body, revision]);
   return {
     async load() {
       try {

@@ -26,10 +26,10 @@ export function joined(lists) {
   return [...found.values()];
 }
 
-// The properties and the text of a note that the store wrote.
+// The properties and the text of a note that the store wrote, or null if Sync damaged them.
 export function opened(text) {
   const [, top, body] = NOTE.exec(text.replace(/^\uFEFF/, "")) || [];
-  return top === undefined ? null : { data: YAML.parse(top), body };
+  try { return top === undefined ? null : { data: YAML.parse(top), body }; } catch { return null; }
 }
 
 // Gives the record as the store reads it and its correct data, or null if the note cannot be corrected. `before` is the
@@ -46,6 +46,8 @@ export function mend(text, before, valid) {
     else if (twins.every(({ good, value }) => good && Array.isArray(value))) repaired[part.name] = joined(twins.map(({ value }) => value));
     else if (part.good && twins.every(({ good, value }) => good && same(value, part.value))) kept.push(part.lines);
     else if (part.name in before) repaired[part.name] = before[part.name];
+    else if (part.name === "updated") repaired.updated = now(); // the first save of a note adds these two
+    else if (part.name === "version") repaired.version = Math.max(...twins.map(({ value }) => Number(value) || 1));
     else return null; // nobody knows what it was, so the person decides
   }
   const doc = YAML.parseDocument(kept.join("\n")), data = doc.errors.length ? null : doc.toJS({ maxAliasCount: 50 });

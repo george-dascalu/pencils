@@ -164,10 +164,12 @@ export function installNames(Store) {
       const owner = this.owners.get(`${base}/${plain(base === "Projects" ? name : name.replace(/\.md$/, ""))}`);
       if (base === "Organisations" || !owner || !kind || kind === "project.md") { this.stale = true; return !owner; }
       const [end] = KINDS[kind] || [], own = end && rest.length === 1 && rest[0].endsWith(end) ? rest[0].slice(0, -end.length) : null;
-      if (own === null || OWN.test(own)) return false;
+      if (own === null) return false;
+      const one = this.files.get(`${owner.slice(9)}/${kind}`);
+      if (OWN.test(own)) { this.stale ||= Boolean(one?.names.has(own) || one?.twins.has(own)); return false; } // there is, or was, a second file with this ID
       this.stale = true;
       this.dirty.add(file);
-      return !this.files.get(`${owner.slice(9)}/${kind}`)?.ids.has(plain(own));
+      return !one?.ids.has(plain(own));
     },
     // Pencils itself made a file in this place, or gave it this name. A look that runs now is too late.
     know(address, place) {

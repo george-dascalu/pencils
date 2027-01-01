@@ -353,6 +353,19 @@ test("two files that can both be the card give an error, and Pencils changes nei
   assert.deepEqual(await Promise.all(files.map(read)), before);
 });
 
+test("a second file with the ID as its name goes away, and the card opens again", async (t) => {
+  const { store, project, card, at, rename, folder } = await vault(t), old = `${folder}/tasks/${card.id}.md`, text = await read(at(old));
+  await rename(old, `${folder}/tasks/Buy seeds.md`);
+  await fs.writeFile(at(folder, "tasks/Buy seeds.md"), text.replace(/saved_as: .*/, "saved_as: Buy seeds"));
+  await fs.writeFile(at(old), text);
+  store.changed();
+  assert.match((await store.snapshot(project.id)).warnings.join(), /are the same card/);
+  await fs.rm(at(old));
+  store.changed(at(old));
+  const { tasks, warnings } = await store.snapshot(project.id);
+  assert.deepEqual([tasks.map(({ id }) => id), warnings], [[card.id], []]);
+});
+
 test("the name of a file is never an ID of its own", async (t) => {
   const { store, project, rename } = await named(t);
   await rename("Projects/Garden/documents/Brief.md", "Projects/Garden/documents/Letter.md");

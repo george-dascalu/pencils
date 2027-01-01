@@ -7,7 +7,7 @@ import { DEFAULT_ORGANISATION, color, hash, title } from "../../server/values.js
 import { KEY_FORMAT, validProjectKey } from "../../server/identity.js";
 import { directory } from "../../server/teams.js";
 import { BoardStore } from "./boards.js";
-import { mend } from "./mend.js";
+import { mend, opened } from "./mend.js";
 import { join, remember, reserved } from "./strays.js";
 import { useAdapter } from "./shims/fs.js";
 
@@ -22,6 +22,13 @@ class VaultStore extends BoardStore {
   // while it corrects a note, because another device can write that note now: nameRested() does it later.
   get givesNames() { return this.home && !this.correcting; }
   earlier = new Map(); // address of a note -> its text before this save
+  // A save that fails clears the cache of the store. Here each record stays as the last correct version of its note, and the next read reads the file again.
+  cache = Object.assign(new Map(), { clear: () => {
+    for (const [file, { record }] of [...this.cache]) {
+      const text = this.earlier.get(this.address(file)), old = text === undefined ? record : opened(text);
+      if (this.home && old && file.endsWith(".md")) this.cache.set(file, { key: "", record: text === undefined ? old : { ...old, revision: hash(text) } }); else this.cache.delete(file);
+    }
+  } });
   // With files of a newer version, also the repair of a stopped save waits for that version.
   async init() {
     if (!this.readOnly) return super.init();
@@ -54,6 +61,8 @@ class VaultStore extends BoardStore {
   async taken(key, name) { return await super.taken(key, name) || reserved(this, key, name); }
   moved(from, to) {
     for (const kept of [this.before, this.waits]) for (const [file, value] of [...kept]) if (file === from || file.startsWith(`${from}/`)) { kept.delete(file); kept.set(to + file.slice(from.length), value); }
+    const note = path.extname(from) ? to : path.join(to, "project.md"), old = this.before.get(note);
+    if (old) this.before.set(note, { ...old, data: { ...old.data, saved_as: path.basename(to, path.extname(to)) } });
     for (const file of [...this.summaries.keys()]) if (file === from || file.startsWith(`${from}/`)) this.summaries.delete(file); // it has the old path in it
     super.moved(from, to);
   }
@@ -99,12 +108,16 @@ class VaultStore extends BoardStore {
   // True: another device writes now, so look again later.
   async tidy(always = false) {
     if (!this.home || !(await fs.stat(path.join(this.root, "Projects")).catch(() => null))) return; // a wrong name in the settings makes no folder
-    const wait = await join(this), adopt = async () => { for (const [file, old] of [...this.before]) { this.before.delete(file); await this.adopt(file, old).catch((error) => error.status < 500 || console.error(error)); } };
+    const adopt = async () => { for (const [file, old] of [...this.before]) { this.before.delete(file); await this.adopt(file, old).catch((error) => error.status < 500 || console.error(error)); } };
+    await this.relocate();
+    await adopt(); // the files that came back need a project that Pencils can read
+    const { wait, boards } = await join(this).catch((error) => { console.error(error); return { wait: true, boards: [] }; });
     await this.list(); // reads the projects and the organisations
     await adopt();
     for (const { id } of (await this.list()).projects) for (const kind of ["tasks", "documents"]) await this.children(id, kind, { shared: true });
     await adopt();
     if (always || await this.untidy()) await this.repair();
+    for (const [file, saves] of boards) await this.news(file, saves).catch(console.error); // the next start tries again
     return await this.nameRested() || wait;
   }
   // The text of a file before a correction. A value that the correction takes out stays there.
@@ -129,9 +142,12 @@ class VaultStore extends BoardStore {
     }, { config, organisations });
   }
   async adopt(file, old) {
+    if (!(await fs.stat(file).catch(() => null))) return;
     const address = this.address(file), [, project, kind = "project"] = NOTE.exec(address) || [], task = kind === "tasks";
     const now = await this.correct(async () => {
-      const check = await this.checks(address), { config, organisations } = check;
+      const check = await this.checks(address).catch(() => null);
+      if (!check) return void this.before.set(file, old); // its project is damaged too, or is there two times
+      const { config, organisations } = check;
       const valid = (data) => {
         for (const key of ["id", "kind", "project"]) if (data[key] !== old.data[key]) throw new Problem(422, `Another ${key}`);
         check(data);
@@ -139,11 +155,13 @@ class VaultStore extends BoardStore {
       try { valid(old.data); } catch { return; } // that version was not correct too
       const now = mend(await fs.readFile(file, "utf8"), old.data, valid);
       if (!now) return;
+      now.data.saved_as = old.data.saved_as; // only this device gives the names, so another value is an old one or a wrong merge
       if (Object.keys(now.data).some((key) => JSON.stringify(now.data[key]) !== JSON.stringify(now.record.data[key]))) {
         const { status, type, organisation } = now.record.data, alone = task ? !config.statuses.includes(status) || !config.types.includes(type) : kind === "project" && !organisations.has(organisation);
         if (!this.waits.has(file)) this.waits.set(file, Date.now());
         if (alone && Date.now() - this.waits.get(file) < this.patience) return void this.before.set(file, old);
         await this.old(file, now.record.raw);
+        now.record.data.saved_as = now.data.saved_as; // a save keeps the name of the record
         await this.holding(file, now.record, () => this.write(file, now.data, now.record.body, now.record));
       }
       this.waits.delete(file);
