@@ -182,6 +182,22 @@ export async function commitRelease(root, snap, base, branch, version, message, 
   return { commit, moved: true, pushed, reset, branch: branch.replace("refs/heads/", "") };
 }
 
+// The two files of the Obsidian plugin, put over the old ones in each vault. Settings and the index
+// stay, and the old files go to `keep`. A vault without the plugin gets none, and stops no other vault.
+export function putPlugin(from, vaults, keep) {
+  const names = ["main.js", "manifest.json"];
+  return vaults.map((vault, i) => {
+    const to = path.join(vault, ".obsidian", "plugins", "pencils"), kept = path.join(keep, `${i + 1}-${path.basename(vault)}`);
+    try {
+      fs.mkdirSync(kept, { recursive: true });
+      for (const name of names) fs.copyFileSync(path.join(to, name), path.join(kept, name));
+      for (const name of names) fs.copyFileSync(path.join(from, name), path.join(to, `${name}.new`));
+      for (const name of names) fs.renameSync(path.join(to, `${name}.new`), path.join(to, name));
+      return { vault, kept };
+    } catch (error) { return { vault, error: error.message }; }
+  });
+}
+
 async function main() {
   const file = (name, root = projectRoot) => path.join(root, name);
   const git = (...args) => execFileSync("git", args, { cwd: projectRoot, encoding: "utf8", maxBuffer: 1 << 26 }).trim();
@@ -235,7 +251,7 @@ async function main() {
     const versioned = ["package.json", "package-lock.json", "public/app-version.js", "CHANGELOG.md"];
     const before = Object.fromEntries(versioned.map((name) => [name, fs.readFileSync(file(name, snap), "utf8")]));
     const changelog = datedChangelog(before["CHANGELOG.md"], version, londonDate());
-    await step("Checks (syntax, types, unit tests) and assets", async () => { await run("npm", ["run", "check"]); await run("npm", ["test"]); await run("npm", ["run", "build"]); });
+    await step("Checks (syntax, types, unit tests) and assets", async () => { await run("npm", ["run", "check"]); await run("npm", ["test"]); await run("npm", ["run", "test:plugin"]); await run("npm", ["run", "build"]); });
     log.write(`Browser test selection:\n${plan.reasons.join("\n")}\n`);
     numbers.selection = describe(plan);
     numbers.output = await step(`Browser tests (${numbers.selection})`, () => runAffected(plan, { log, cwd: snap }));
@@ -274,6 +290,18 @@ async function main() {
       console.warn(`\nImage cleanup skipped: ${error.message} See ${logFile}.`);
       log.write(`Image cleanup skipped: ${error.message}\n`);
     }
+    // The vaults of this computer are in its git configuration: the repository is public.
+    let vaults = [];
+    try { vaults = git("config", "--get-all", "pencils.pluginVault").split("\n").filter(Boolean); } catch { /* none set */ }
+    if (vaults.length) try {
+      await step("Put the Obsidian plugin in the vaults", async () => {
+        await run("npm", ["run", "build:plugin"]);
+        for (const { vault, kept, error } of putPlugin(file("plugin/dist", snap), vaults, path.resolve(projectRoot, git("rev-parse", "--git-common-dir"), "pencils-plugin-before"))) {
+          if (error) console.warn(`\nThe plugin of ${vault} was not updated: ${error}`);
+          log.write(`Plugin ${version} in ${vault}: ${error || `done, the old files are in ${kept}`}\n`);
+        }
+      });
+    } catch (error) { console.warn(`\nThe Obsidian plugin was not updated: ${error.message} See ${logFile}.`); }
     if (unfinished.length) console.warn(`\nChanged while the release ran; give these version ${version} by hand: ${unfinished.join(", ")}.`);
     if (!committed.moved) console.warn(`\nThe branch moved while the release ran: the release commit ${committed.commit.slice(0, 7)} is on the branch ${committed.branch}. Merge it.`);
     else {
@@ -287,7 +315,7 @@ async function main() {
     console.log("failed");
     numbers.result = `${live ? "live, then failed" : "failed"} at ${stage}`;
     if (live) {
-      console.error(`${version} is live, but "${stage}" failed: ${error.message}\nWorking tree files given the new version: ${written.join(", ") || "none"}. Finish the remaining steps by hand; don't release ${version} again.\nLog: ${logFile}${snap ? `\nSnapshot: ${snap}` : ""}`);
+      console.error(`${version} is live, but "${stage}" failed: ${error.message}\nWorking tree files given the new version: ${written.join(", ") || "none"}. Finish the remaining steps by hand, the Obsidian plugin in the vaults too; don't release ${version} again.\nLog: ${logFile}${snap ? `\nSnapshot: ${snap}` : ""}`);
     } else {
       // Keep the test results; the rest of the snapshot (assets, a copy of the tree) goes.
       let results = "";
