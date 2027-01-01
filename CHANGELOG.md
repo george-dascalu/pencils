@@ -4,6 +4,11 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 
 ## Unreleased
 
+### Added
+- **F0.24-76** In the Obsidian plugin, you choose what a click on a card opens: Settings → Pencils → Open a card in.
+  - "A note beside the view" is as before. "A panel in the view" opens the card at the right of the same tab, as in the Pencils app, and opens no note.
+  - On a phone, a card always opens as its note. Links, Today and "Find a card" open the note too.
+
 ### Changed
 - **F0.24-77** Week moves left and right in one smooth movement, also when you scroll many times.
   - Turns of Shift and the wheel that follow each other do not stop between the days. Before, each turn started again from a stop, and quick turns got lost.
