@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.24.94 — 2027-01-01
 
 ### Added
 - **F0.24-95** You can open one project in two places: in the Pencils plugin in Obsidian, and in the app. Both use the same files.
