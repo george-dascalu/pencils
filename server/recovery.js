@@ -143,8 +143,8 @@ export function installRecovery(Store) {
         !/^(Projects|Organisations)\//.test(relative)
       )
         throw new Problem(400, "Invalid vault path.");
-      const [, base, id, end] = /^(Projects|Organisations)\/([\w-]+)(\/.*|\.md)$/.exec(relative) || [];
-      const file = base && !this.owners.has(`${base}/${id}`) ? this.spot(base, id) + end : path.resolve(this.root, relative);
+      const address = this.address(relative), [, project, kind = "boards", id, board] = /^Projects\/([\w-]+)\/(?:(tasks|documents)\/([\w-]+)\.md|boards\/([\w-]+)\.canvas)$/.exec(address) || [];
+      const file = project ? this.file(project, kind, id ?? board) : path.resolve(this.root, this.placeOf(address));
       if (!file.startsWith(this.root + path.sep))
         throw new Problem(400, "Invalid vault path.");
       return file;

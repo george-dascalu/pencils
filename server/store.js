@@ -8,7 +8,7 @@ import { documentFolders, documentFolder } from "./document-folders.js";
 import { hierarchyError } from "../public/hierarchy-model.js";
 import { directory, projectPeople, membersForProject } from "./teams.js";
 import { installIdentity } from "./identity.js";
-import { installNames } from "./names.js";
+import { KINDS, boardID, installNames } from "./names.js";
 import { sourceList, sourcesOf } from "./source-join.js";
 import { dataSourceID, outsideSources, publicSource, withoutPlans } from "./data-sources.js";
 import fs from "node:fs/promises";
@@ -32,14 +32,14 @@ function parse(text, file, store) {
   text = text.replace(/^\uFEFF/, "");
   if (file.endsWith(".canvas") || /^\s*\{/.test(text)) {
     try {
-      const [base, project] = store.address(file).split("/"),
-        source = store.canvasSource(text, base === "Projects" ? project : undefined);
+      const address = store.address(file), [base, project] = address.split("/"),
+        source = JSON.parse(text), named = store.addressed(source, base === "Projects" ? project : undefined);
       const name = path.basename(file, ".canvas");
       const defaults =
         base === "Projects"
           ? {
               project,
-              id: idPattern.test(name) ? name : `b-${hash(name).slice(0, 16)}`,
+              id: boardID(path.basename(address, ".canvas")),
               title: name,
             }
           : {};
@@ -48,7 +48,7 @@ function parse(text, file, store) {
         data,
         canvas: true,
         body: source.pencils?.body || "",
-        revision: hash(text),
+        revision: named ? store.boardRevision(source) : hash(text),
         raw: text,
       };
     } catch (error) {
@@ -123,7 +123,7 @@ export class Store {
     this.recentWrites=new Map();
     this.journal=new WriteJournal(this);
     // The names on the disk (names.js). `stale`: they can be others now.
-    Object.assign(this, { places: new Map(), owners: new Map(), twins: new Map(), found: { warnings: [] }, names: null, turn: 0, stale: true });
+    Object.assign(this, { places: new Map(), owners: new Map(), twins: new Map(), found: { warnings: [] }, names: null, files: new Map(), turn: 0, stale: true, dirty: new Set() });
   }
   async init() {
     // A single, restart-safe migration. Project paths, task IDs and canvas links stay stable.
@@ -246,12 +246,12 @@ export class Store {
       const base = value.kind === "project" ? "Projects" : "Organisations";
       if (!this.places.has(`${base}/${value.id}`)) this.know(`${base}/${value.id}`, `${base}/${value.kind === "project" ? path.basename(path.dirname(file)) : path.basename(file, ".md")}`);
     }
+    if (!value) {
+      if (!file) this.stale = true;
+      else if (this.unsure(file)) file = null;
+    }
     const relative=file?this.address(file):"";
     if (!value) {
-      // A new name, a new folder, or a note that can have another ID now.
-      const [, place] = /^((?:Projects|Organisations)\/[^/]+?)(?:\.md)?(?:\/.*)?$/.exec(relative) || [], known = this.places.has(place);
-      if (!file || (place && (!known || /^(?:Projects\/[^/]+\/project|Organisations\/[^/]+)\.md$/.test(relative)))) this.stale = true;
-      if (place && !known) file = null;
       // Not this store's own write (another app, a restore, a rollback): read the project's cards afresh.
       const owner = file ? /^Projects\/([\w-]+)\/(?:tasks\/|identity\.md$)/.exec(relative)?.[1] : null;
       if (!file || owner) this.distrust(owner);
@@ -409,8 +409,8 @@ export class Store {
     return kind === "project"
       ? path.join(dir, "project.md")
       : kind === "boards"
-        ? path.join(dir, kind, path.basename(this.canvasFiles?.get(`${project}/${id}`) || `${validId(id)}.canvas`))
-        : path.join(dir, kind, `${validId(id)}.md`);
+        ? path.join(dir, kind, `${this.nameOf(project, kind, id)}.canvas`)
+        : path.join(dir, kind, `${this.nameOf(project, kind, id)}.md`);
   }
   async safe(file) {
     // Never follow a vault symlink outside the mounted vault.
@@ -463,8 +463,7 @@ export class Store {
       ...(record.data.kind === "board" && record.data.operations ? { operations: record.data.operations.map(({ changes, ...operation }) => changes.length > 1000 ? operation : { ...operation, changes }) } : {}),
       body: record.body,
       revision: record.revision,
-      file: this.address(file),
-      ...(record.data.kind === "project" && { place: path.relative(this.root, path.dirname(file)).split(path.sep).join("/") }), // where a person finds it
+      ...this.whereabouts(file, record.data.kind),
     };
   }
   boardSummary(record, file) {
@@ -472,7 +471,6 @@ export class Store {
     return { ...value, summary: true, nodeCount: nodes.length, strokeCount: nodes.filter(n => n.type === "draw").length };
   }
   // The JSON Canvas document of a board in its file. A host for another app, such as Obsidian, writes it in its own way.
-  canvasSource(text, project) { const source = JSON.parse(text); return this.addressed(source, project ?? source?.pencils?.project); }
   canvasText(document) { return JSON.stringify(this.placed(document), null, 2) + "\n"; }
   async write(file, data, markdown, existing) {
     if (this.readOnly) throw readOnly();
@@ -719,14 +717,20 @@ export class Store {
       kind === "tasks"
         ? schema((await this.read(this.file(project, "project"))).data.schema)
         : null;
-    const files = entries.filter(entry => entry.isFile() && entry.name.endsWith(kind === "boards" ? ".canvas" : ".md"));
+    const [end] = KINDS[kind], files = entries.filter(entry => entry.isFile() && !entry.name.startsWith(".") && entry.name.endsWith(end));
+    const names = () => this.files.get(`${project}/${kind}`), nameIn = (entry) => entry.name.slice(0, -end.length);
+    if (files.some((entry) => !/^[tdb]-[\w-]+$/.test(nameIn(entry)) && !names()?.all.has(nameIn(entry)))) { this.stale = true; await this.locate(); }
+    const { all, copies, twins } = names() || { all: new Map(), copies: new Map(), twins: new Map() };
     // Bounded parallel reads avoid serial stat/realpath round trips for every file.
     for (let start = 0; start < files.length; start += 16) {
       const results = await Promise.all(files.slice(start, start + 16).map(async entry => {
+      const name = nameIn(entry), id = all.get(name)?.id ?? name;
+      if (copies.has(name)) return { warning: `${kind}/${entry.name}: ${copies.get(name)}` };
+      if (twins.has(id)) return {};
       try {
         const file = path.join(dir, entry.name),
           record = await this.read(file);
-        if (kind !== "boards" && record.data.id !== entry.name.slice(0, -3))
+        if (kind !== "boards" && record.data.id !== id)
           throw new Problem(422, "ID must match the filename.");
         if (record.data.project !== project)
           throw new Problem(422, "Project ID does not match the folder.");
@@ -740,9 +744,10 @@ export class Store {
       }));
       for (const result of results) {
         if (result.item) items.push(result.item);
-        else warnings.push(result.warning);
+        else if (result.warning) warnings.push(result.warning);
       }
     }
+    for (const text of twins.values()) warnings.push(`${kind}: ${text}`);
     return { items, warnings };
   }
   async snapshot(id, options = {}) {
