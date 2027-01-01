@@ -9,6 +9,7 @@
 // From the 0.21.0 baseline, new features use F<major>.<minor>-<1..100>: F0.21-1 releases
 // as 0.21.1, F0.21-100 as 0.22.0, then F0.22-1 as 0.22.1. Historical T IDs stay intact.
 export const roadmap = [
+  { id: "F0.24-79", title: "The New card form keeps its Project field when a project turns off Assignee, Status and Priority", version: "0.24.79", status: "done", requested: "2027-01-01T15:33:15.516Z", started: "2027-01-01T15:33:15.516Z", done: "2027-01-01T15:36:56Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log" },
   { id: "F0.24-74", title: "The card editor shows its fields as one list, and nothing moves when the card changes its width", version: "0.24.74", status: "done", requested: "2027-01-01T13:12:30Z", started: "2027-01-01T13:35:17Z", done: "2027-01-01T14:20:26Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log" },
   { id: "F0.24-73", title: "Week scrolls left and right through the days", version: "0.24.73", status: "done", requested: "2027-01-01T13:11:42Z", started: "2027-01-01T13:11:43Z", done: "2027-01-01T14:11:20Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log" },
   { id: "F0.24-72", title: "A card in Week lifts on a press and then follows the pointer", version: "0.24.73", status: "done", requested: "2027-01-01T13:11:42Z", started: "2027-01-01T13:11:43Z", done: "2027-01-01T14:11:20Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log" },

@@ -16,10 +16,10 @@
 :root[data-fields-off~="assignee"] :is(.document-task-fields .task-assignee, #canvas-query-form label.field:has(> [name="assignee"])),
 :root[data-fields-off~="status"] :is(.document-task-fields .field-chip-status, .document-card-title ~ .field-chip-status, #canvas-query-form label.field:has(> [name="status"])),
 :root[data-fields-off~="priority"] .document-task-fields .field-chip-priority,
-/* A field box with nothing left in it goes too. */
+/* A field box with nothing left in it goes too. The Project field of a new card keeps it (F0.24-79). */
 :root[data-fields-off~="assignee"][data-fields-off~="status"][data-fields-off~="priority"][data-fields-off~="start"][data-fields-off~="due"] :is(.row-fields, .phone-task-fields, .live-card-state, .document-task-fields),
 :root[data-fields-off~="assignee"][data-fields-off~="priority"][data-fields-off~="start"][data-fields-off~="due"] .kanban-fields,
-:root[data-fields-off~="assignee"][data-fields-off~="status"][data-fields-off~="priority"] :is(#task-form .task-fields, .task-relationship-metadata, .calendar-event-fields) {
+:root[data-fields-off~="assignee"][data-fields-off~="status"][data-fields-off~="priority"] :is(#task-form .task-fields:not(:has(> .task-project-field)), .task-relationship-metadata, .calendar-event-fields) {
   display: none !important;
 }
 /* The parts a project leaves out of the New card form (F0.22-75, card-fields.js); the card editor keeps them. */
@@ -27,10 +27,10 @@
 .task-create-form[data-create-off~="assignee"] .task-assignee-field,
 .task-create-form[data-create-off~="status"] .field:has(> select[name="status"]),
 .task-create-form[data-create-off~="priority"] .field:has(> [data-task-picker="priority"]),
-.task-create-form[data-create-off~="assignee"][data-create-off~="status"][data-create-off~="priority"] .task-fields,
+.task-create-form[data-create-off~="assignee"][data-create-off~="status"][data-create-off~="priority"] .task-fields:not(:has(> .task-project-field)),
 .task-create-form[data-create-off~="dates"] .task-dates,
-.task-create-form[data-create-off~="assignee"][data-create-off~="status"][data-create-off~="priority"][data-create-off~="dates"][data-create-off~="tags"] .task-metadata,
-:root[data-fields-off~="tags"] .task-create-form[data-create-off~="assignee"][data-create-off~="status"][data-create-off~="priority"][data-create-off~="dates"] .task-metadata,
+.task-create-form[data-create-off~="assignee"][data-create-off~="status"][data-create-off~="priority"][data-create-off~="dates"][data-create-off~="tags"] .task-metadata:not(:has(.task-project-field)),
+:root[data-fields-off~="tags"] .task-create-form[data-create-off~="assignee"][data-create-off~="status"][data-create-off~="priority"][data-create-off~="dates"] .task-metadata:not(:has(.task-project-field)),
 .task-create-form[data-create-off~="tags"] .task-tags,
 .task-create-form[data-create-off~="description"] .task-description > :not(.task-attachments, .task-attachment-status),
 .task-create-form[data-create-off~="description"][data-create-off~="attachments"] .task-description,
