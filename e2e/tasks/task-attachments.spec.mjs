@@ -9,6 +9,7 @@ import path from "node:path";
 import { test as base, expect, useApp } from "../fixtures.mjs";
 import { newCard } from "../helpers/new-card.mjs";
 import { cardSection } from "../helpers/card-panes.mjs";
+import { expectFieldRows } from "../helpers/card-fields.mjs";
 
 // Content Security Policy violations fail the test, like page errors.
 const test = base.extend({
@@ -280,19 +281,19 @@ test("the editor layout and the attachment preview fit desktop, tablet and phone
         };
         return {
           names: fields.map((f) => f.name),
-          fields: fields.map((f) => rect(f.closest(".field"))),
           identity: identity.map(rect),
           overflow: el.scrollWidth > el.clientWidth,
           description: rect(el.querySelector(".task-description")),
+          metadata: el.querySelector(".task-metadata").getBoundingClientRect().bottom,
         };
       });
       // Field order is assignee, status, priority (0.19.9); each time follows its date (F0.23-11).
       expect(geometry.names).toEqual(["assignee", "status", "priority", "start", "start_time", "due", "due_time"]);
       // The key follows the type on every device, and the title is below them.
       expect(geometry.identity[1].x >= geometry.identity[0].right - 1 && geometry.identity[2].y > geometry.identity[1].y, where).toBe(true);
-      expect(geometry.description.y, `description below the fields: ${where}`).toBeGreaterThan(geometry.fields[4].y);
+      expect(geometry.description.y, `description below the fields: ${where}`).toBeGreaterThanOrEqual(geometry.metadata);
       expect(geometry.overflow, where).toBe(false);
-      if (width >= 768) expect(Math.max(...geometry.fields.map((f) => f.y)) - Math.min(...geometry.fields.map((f) => f.y)), `fields share a row: ${where}`).toBeLessThan(2);
+      await expectFieldRows(page, ["Assignee", "Status", "Priority", "Dates", "Tags"], where);
       await attachmentButton(page, "design [v1].txt").click();
       await preview(page).locator("pre").waitFor();
       const popup = await preview(page).boundingBox();

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pickRange, inRange } from '../public/date-range.js';
+import { dateRangeText } from '../public/task-time-fields.js';
+import { formatDay } from '../public/format-date.js';
 
 test('the first pick sets start and moves on to due', () => {
   assert.deepEqual(pickRange({ start: '', due: '' }, 'start', '2026-11-03'), { start: '2026-11-03', due: '', phase: 'due', done: false });
@@ -23,4 +25,14 @@ test('a locked due date makes the start pick final', () => {
 test('inRange needs both ends', () => {
   assert.equal(inRange('2026-11-04', '2026-11-03', '2026-11-05'), true);
   assert.equal(inRange('2026-11-04', '2026-11-03', ''), false);
+});
+test("a card's dates are one text", () => {
+  const year = new Date().getFullYear(), a = `${year}-01-15`, b = `${year}-01-22`, [A, B] = [a, b].map(day => formatDay(day));
+  assert.equal(dateRangeText({}), '');
+  assert.equal(dateRangeText({ start: a }), `Start ${A}`);
+  assert.equal(dateRangeText({ start: '', due: a }), `Due ${A}`);
+  assert.equal(dateRangeText({ start: a, due: a }), A);
+  assert.equal(dateRangeText({ start: a, due: b }), `${A} – ${B}`);
+  assert.equal(dateRangeText({ start: a, due: a, start_time: '09:00', due_time: '17:30' }), `${A}, 09:00 – 17:30`);
+  assert.equal(dateRangeText({ start: a, due: b, start_time: '14:00', due_time: '15:00' }), `${A}, 14:00 – ${B}, 15:00`);
 });

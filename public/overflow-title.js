@@ -1,5 +1,5 @@
 // A title cut off with an ellipsis shows in full on hover. Text fields whose value can change while
-// open (the card editor's title, Table title cells) have no fixed title attribute, so one is set from
+// open (Table title cells) have no fixed title attribute, so one is set from
 // the current value when the pointer arrives or the value changes, and removed again once it fits.
 // Other cut-off titles carry their own title attribute; a title the app set itself is left alone.
 export function installOverflowTitles(target = document) {

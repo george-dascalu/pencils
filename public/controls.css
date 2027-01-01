@@ -319,7 +319,7 @@ textarea,
 
 /* Multiline text keeps the same size as other fields; touch devices avoid focus zoom. */
 @media (pointer: coarse) {
-  .main textarea, #dialogs textarea { font-size: var(--touch-text-font-size) !important; }
+  .main textarea, #dialogs textarea:not(.title-input) { font-size: var(--touch-text-font-size) !important; }
 }
 
 /* Task fields. The card editor keeps full-size fields. Lists (List and Tree

@@ -3,6 +3,7 @@
 // select opens the app menu, never the platform picker. Cosmetic checks moved to
 // ui-controls-polish.spec.mjs, split by tier (F0.22-21).
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
+import { openDates } from "../helpers/card-fields.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Controls project", key: "CT" });
@@ -88,7 +89,7 @@ test("the task picker supports type-ahead, 16px icons and a turning caret", asyn
 onDevices(["desktop", "phone"], (device) => test("a tap or click on a date field opens only the app's calendar", device === "desktop" ? { tag: "@gate" } : {}, async ({ page, device, browserName }) => {
   await open(page, "list", ".task-row");
   await page.locator('.task-row [data-action="task-open"]:visible').first().click();
-  await page.locator("#task-form").waitFor();
+  await openDates(page);
   const date = page.locator('#task-form .date-field > input[type="date"]:visible').first();
   await page.evaluate(() => {
     window.__dateFocus = 0;
@@ -112,6 +113,7 @@ onDevices(["desktop", "phone"], (device) => test("a tap or click on a date field
   await expect(page.locator('#shared-date-picker [data-date-phase="due"]')).toHaveAttribute("aria-pressed", "true");
   await page.mouse.click(2, 2); // a click outside keeps the staged start
   await expect(page.locator("#shared-date-picker")).toHaveCount(0);
+  await openDates(page);
   await expect(date).toHaveValue(value);
   if (device === "desktop") {
     // A click leaves the field focused, so typing still enters a date.

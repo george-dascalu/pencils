@@ -2,6 +2,7 @@
 // on the page outside the card panel closes it as Escape does; presses in what the panel opened
 // (its menus and date picker), drags and a press on another card (which opens that card) don't.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
+import { openDates } from "../helpers/card-fields.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Outside presses" });
@@ -52,7 +53,7 @@ onDevices(["desktop", "ipad"], () => {
     await tap(page.locator("#task-form [name=status]"));
     await tap(page.locator("#shared-select-menu").getByRole("option", { name: "In progress", exact: true }));
     await expect(page.locator("#task-form [name=status]")).toHaveValue("in-progress");
-    await tap(page.locator('#task-form [data-date-range] [name="start"]'));
+    await tap((await openDates(page)).locator('[name="start"]'));
     const picker = page.locator("#shared-date-picker");
     await expect(picker).toBeVisible();
     await tap(picker.locator('[data-date-value="2026-11-03"]'));
@@ -62,6 +63,7 @@ onDevices(["desktop", "ipad"], () => {
     const empty = await emptyPoint(page);
     await press(page, device, empty);
     await expect(picker, "the press closes the date picker").toHaveCount(0);
+    await expect(page.locator("#task-form .task-dates-popover"), "and the dates that it belongs to").toBeHidden();
     await settled(page);
     await expect(panel(page), "and leaves the panel").toHaveCount(1);
     await press(page, device, empty);

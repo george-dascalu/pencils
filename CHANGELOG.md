@@ -15,6 +15,14 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - A click makes the card at the line, at each zoom. The line replaces the shade of the full hour.
 
 ### Changed
+- **F0.24-74** The card editor shows its fields as one list, and nothing moves when you change the width of the card.
+  - Each field has its own row: Assignee, Status, Priority, Dates and Tags. The name is at the left and the value is at the right.
+  - The dates, the times and the repeat are one value, for example "15 Jan, 09:00 – 17:30". Press it to change them. The same panel opens from a row in the List.
+  - A long title shows whole, and is not cut.
+  - The description fills the free height of the card, and has no frame.
+  - Attachments, Notes, Relationships, Documents and Boards are at the bottom of the card, with room for three files. They keep their place when you go from one to another.
+  - Drag the handle above them to give them more or less height. The next card keeps it. A height that you gave the description before does not apply now.
+  - Also with a long ID, the type, the ID and the star stay on the first line beside the buttons. On a phone they are below the buttons, as before.
 - **F0.24-72** In Week, a card lifts when you press it, and then it follows the pointer. On a touch screen, hold it first.
   - The card stays under the pointer where you pressed it, and its old place becomes faint. A short click still opens it.
 - **F0.24-73** In Week, Ctrl or ⌘ and the wheel, or a pinch on a trackpad, now zoom the hours. Before, this was Shift and the wheel, which now moves the days, as on boards.

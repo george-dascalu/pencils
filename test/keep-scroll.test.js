@@ -15,7 +15,7 @@ export const scrollWrites = (source) => (source.match(WRITE) || []).length;
 const MOVES = {
   "app.js": [1, "a new page starts at the top"],
   "board-comments.js": [1, "a new comment shows the end of the list"],
-  "board-task-editor.js": [4, "a new card starts at the top, the page returns after the card's board, a focused field comes into view"],
+  "board-task-editor.js": [5, "a new card starts at the top, the page returns after the card's board, a focused field and the caret of a long text come into view"],
   "calendar-arrange.js": [1, "Arrange shows the board from its start"],
   "calendar-create.js": [2, "the inline title editor comes into view"],
   "calendar-hours.js": [2, "the hours scroll while a time range is dragged at an edge"],

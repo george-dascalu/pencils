@@ -28,12 +28,18 @@ export function taskSectionTabs(form, storage) {
   }
   const tabs = [...bar.children];
   description.after(bar);
+  // In tabs the sections lie in one cell, whose height does not come from what is in it. So the tabs, and the
+  // text above them, keep their place at each width and from section to section (F0.24-74, .task-sections).
+  const cell = document.createElement("div");
+  cell.className = "task-sections";
+  cell.append(...[...sections.values()].filter((section) => section !== list));
+  description.after(cell);
   const stored = storage.get(KEY, null);
   let chosen = sections.has(stored) ? stored : sections.keys().next().value;
   function apply() {
     const on = !dialog.matches(".task-editor-page, .card-board");
     bar.hidden = !on;
-    if (on && list && list.previousElementSibling !== description) description.after(list);
+    if (on && list && list.parentElement !== cell) cell.prepend(list);
     else if (!on && list && list.parentElement !== description) description.append(list);
     // The tabs lead the chosen section's own heading row, before its controls (owner request, F0.23-23).
     const home = on ? sections.get(chosen).firstElementChild : null;

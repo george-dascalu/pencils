@@ -7,6 +7,7 @@ import fs from "node:fs/promises";
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { newCard } from "../helpers/new-card.mjs";
 import { openList, setWeekends, weekendsShown } from "../helpers/menu-controls.mjs";
+import { openDates } from "../helpers/card-fields.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Assessment project", key: "UX" });
@@ -438,7 +439,7 @@ test.describe("Group 7: polish and dead code (findings 32–36)", { tag: "@audit
   });
   onDevices(["phone"], () => test("the date picker stays inside the phone viewport", async ({ page }) => {
     await openFirstTask(page);
-    await page.locator('#task-form [name="due"]').click();
+    await (await openDates(page)).locator('[name="due"]').click();
     const pop = await rect(page, ".date-picker-popover");
     expect(pop.left >= 0 && pop.right <= 390 && pop.top >= 0 && pop.bottom <= 844, `popover ${JSON.stringify(pop)}`).toBe(true);
   }));

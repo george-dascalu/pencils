@@ -1,8 +1,9 @@
 // Owner request (F0.21-93, 4 November 2026, desktop screenshot): the new card popup has its close
-// button at the right of the title, with no empty row above the title, and its dates on one line,
+// button at the right of the title, with no empty row above the title, and a row for each of its fields,
 // also when the project turns assignee, status and priority off.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { newCard } from "../helpers/new-card.mjs";
+import { expectFieldRows } from "../helpers/card-fields.mjs";
 
 const app = useApp(async (store) => {
   const full = await store.createProject({ title: "All fields", key: "AF" });
@@ -26,7 +27,7 @@ const tone = (page, name) => page.evaluate((name) => {
   return color;
 }, name);
 
-for (const which of ["full", "bare"]) test(`a new card's close button sits right of the title with nothing above it, and its dates fit one line (${which === "full" ? "all fields" : "assignee, status and priority off"})`, async ({ page }) => {
+for (const which of ["full", "bare"]) test(`a new card's close button sits right of the title with nothing above it, and it has a row for each field (${which === "full" ? "all fields" : "assignee, status and priority off"})`, async ({ page }) => {
   await openNew(page, app[which]);
   const dialog = page.locator(".task-dialog"), title = page.locator("#task-form [name=title]"), close = dialog.locator('[data-action="dialog-close"]');
   await expect(close).toHaveCount(1);
@@ -39,9 +40,7 @@ for (const which of ["full", "bare"]) test(`a new card's close button sits right
   expect(t.y - d.y, "the title starts the popup").toBeLessThanOrEqual(16);
   // Red means delete: Close is the muted grey of the other icon buttons, in every dialog.
   expect(await close.evaluate((el) => getComputedStyle(el).color), "muted grey").toBe(await tone(page, "--muted"));
-  const [start, due] = [await page.locator("#task-form [name=start]").boundingBox(), await page.locator("#task-form [name=due]").boundingBox()];
-  expect(Math.abs(start.y - due.y), "dates on one line").toBeLessThanOrEqual(1);
-  expect(due.x, "due after start").toBeGreaterThan(start.x + start.width);
+  await expectFieldRows(page, which === "full" ? ["Assignee", "Status", "Priority", "Dates", "Tags"] : ["Dates"]);
   // Close still closes it.
   await close.click();
   await expect(page.locator("#task-form")).toHaveCount(0);

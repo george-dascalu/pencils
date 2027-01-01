@@ -95,10 +95,10 @@ test('resizing an open discussion preserves both the comment draft and detail ed
   await chooseCardPane(page,'details');await expect(page.locator('#task-form [name="title"]')).toHaveValue('An edit beside the discussion');
 });
 
-test('details and history scroll separately and neither scrolls the workspace behind the card @gate',async({page})=>{
+test('the text and history scroll separately and neither scrolls the workspace behind the card @gate',async({page})=>{
   await page.setViewportSize({width:1440,height:560});
   await open(page,'list');await chooseCardPane(page,'history');
-  const panel=page.locator('.task-history-panel'),body=page.locator('.task-editor-content > .dialog-body');
+  const panel=page.locator('.task-history-panel'),body=page.locator('#task-form .task-description .inline-rich');
   await expect.poll(()=>panel.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeGreaterThan(0);
   await expect.poll(()=>body.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeGreaterThan(0);
   const original=await page.locator('#view-content').evaluate(el=>el.scrollTop);

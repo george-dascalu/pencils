@@ -29,7 +29,6 @@
 .task-create-form[data-create-off~="priority"] .field:has(> [data-task-picker="priority"]),
 .task-create-form[data-create-off~="assignee"][data-create-off~="status"][data-create-off~="priority"] .task-fields,
 .task-create-form[data-create-off~="dates"] .task-dates,
-.task-create-form[data-create-off~="assignee"][data-create-off~="status"][data-create-off~="priority"][data-create-off~="dates"] .task-metadata-main,
 .task-create-form[data-create-off~="assignee"][data-create-off~="status"][data-create-off~="priority"][data-create-off~="dates"][data-create-off~="tags"] .task-metadata,
 :root[data-fields-off~="tags"] .task-create-form[data-create-off~="assignee"][data-create-off~="status"][data-create-off~="priority"][data-create-off~="dates"] .task-metadata,
 .task-create-form[data-create-off~="tags"] .task-tags,
@@ -44,9 +43,6 @@
 .task-create-form[data-create-off~="boards"] .task-boards {
   display: none !important;
 }
-.task-create-form[data-create-off~="assignee"][data-create-off~="status"][data-create-off~="priority"] .task-metadata-main > .task-dates { grid-column: 1 / -1; }
-/* With its field box gone, the card editor's dates take the whole row and fit one line (F0.21-93). */
-:root[data-fields-off~="assignee"][data-fields-off~="status"][data-fields-off~="priority"] .task-dialog .task-metadata-main > .task-dates { grid-column: 1 / -1; }
 /* Field groups count only the fields they show: 1 while a field is on, 0 once it is off. On phones a
    group is 44px per field and 60px more for the status and the date, 236px with all four; the smallest
    phones give the card ID 20px of it. */

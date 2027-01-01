@@ -148,16 +148,15 @@ onDevices(["phone"], () => {
 });
 
 onDevices(["ipad-portrait"], () => {
-  test("on iPad, swipes on the title or content scroll the panel and stop at its edges", async ({ page, device }) => {
+  test("on iPad, swipes on the title or a section stay in the panel, and the section stops at its edges", async ({ page, device }) => {
     await openCard(page, device);
-    const content = form(page).locator(".task-editor-content > .dialog-body");
+    const content = form(page).locator(".task-section-panel:visible"); // the parts scroll, the card does not (F0.24-74)
     const frozen = await background(page);
     const title = await form(page).locator(".task-title-row").boundingBox();
     const x = title.x + title.width - 32;
     const y = title.y + title.height / 2;
     const cdp = await page.context().newCDPSession(page);
     await swipe(page, cdp, { x, from: y, to: y - 40, steps: 8 });
-    await expect.poll(() => content.evaluate((el) => el.scrollTop), { message: "iPad title swipe scrolls the panel" }).toBeGreaterThan(10);
     await expectStill(page, frozen, "the list stays put");
     const rect = await content.boundingBox();
     const swipeContent = (dy) => {
@@ -171,28 +170,32 @@ onDevices(["ipad-portrait"], () => {
     for (const direction of [-1, 1]) {
       await content.evaluate((el, direction) => (el.scrollTop = direction < 0 ? 0 : el.scrollHeight), direction);
       await swipeContent(-direction * 160);
-      await expectStill(page, frozen, "Touch swipes at both panel boundaries stay contained", 400);
+      await expectStill(page, frozen, "Touch swipes at both section boundaries stay contained", 400);
     }
     await cdp.detach();
   });
 });
 
 onDevices(["ipad-portrait", "desktop"], () => {
-  test("wheel scrolling over the panel header or content stays in the panel, at its edges and in every pane", async ({ page, device }) => {
+  test("wheel scrolling over the title or a section stays in the panel, at its edges and in every pane", async ({ page, device }) => {
     await openCard(page, device);
-    const content = form(page).locator(".task-editor-content > .dialog-body");
+    const content = form(page).locator(".task-section-panel:visible"); // the parts scroll, the card does not (F0.24-74)
     const frozen = await background(page);
     const title = await form(page).locator(".task-title-row").boundingBox();
     const x = title.x + title.width - 32;
     const y = title.y + title.height / 2;
     await page.mouse.move(x, y);
     await page.mouse.wheel(0, 200);
+    await expectStill(page, frozen, "Header wheel scroll stays in the panel");
+    const middle = await content.boundingBox();
+    await page.mouse.move(middle.x + middle.width / 2, middle.y + middle.height / 2);
+    await page.mouse.wheel(0, 200);
     await expect.poll(() => content.evaluate((el) => el.scrollTop)).toBeGreaterThan(10);
-    expect(await background(page), "Header wheel scroll stays in the panel").toEqual(frozen);
+    expect(await background(page)).toEqual(frozen);
     for (const direction of [-1, 1]) {
       await content.evaluate((el, direction) => (el.scrollTop = direction < 0 ? 0 : el.scrollHeight), direction);
       const rect = await content.boundingBox();
-      await page.mouse.move(rect.x + rect.width - 24, rect.y + 25);
+      await page.mouse.move(rect.x + rect.width - 24, rect.y + rect.height / 2);
       await page.mouse.wheel(0, direction * 800);
       await expectStill(page, frozen, "Panel scroll boundaries do not move the page behind");
       await page.mouse.move(x, y);

@@ -1,5 +1,6 @@
 // One calendar chooses a card's start and due dates, in the card editor and the row date editor.
 import { test, expect, useApp, onDevices } from '../fixtures.mjs';
+import { openDates } from '../helpers/card-fields.mjs';
 
 const app = useApp();
 async function seed(dates = {}) {
@@ -17,6 +18,7 @@ onDevices(['desktop', 'phone'], () => {
     await page.goto(`${app.base}/#project/${project.id}/list`);
     await page.locator(`[data-action="task-open"][data-id="${card.id}"]:visible`).first().click();
     const form = page.locator('#task-form');
+    await openDates(page);
     await expect(form.locator('[data-date-picker]:visible'), 'no calendar button: a click on a date opens it (F0.23-57)').toHaveCount(0);
     await page.evaluate(() => { window.__changes = []; for (const n of ['start', 'due']) document.querySelector(`#task-form [name=${n}]`).addEventListener('change', () => window.__changes.push(n)); });
     const requests = [];
@@ -46,7 +48,7 @@ onDevices(['desktop', 'phone', 'ipad'], (device) => {
     await page.goto(`${app.base}/#project/${project.id}/list`);
     await page.locator(`[data-action="task-open"][data-id="${card.id}"]:visible`).first().click();
     const form = page.locator('#task-form');
-    await form.locator('[name=due]').evaluate(el => el.scrollIntoView());
+    await openDates(page);
     if (device === 'desktop') await form.locator('[name=due]').click(); else await form.locator('[name=due]').tap();
     const picker = page.locator('#shared-date-picker');
     await expect(picker.locator('[data-date-phase="due"]')).toHaveAttribute('aria-pressed', 'true');
@@ -70,6 +72,7 @@ test('a start after the due date clears the due date; a due before start restart
   await page.goto(`${app.base}/#project/${project.id}/list`);
   await page.locator(`[data-action="task-open"][data-id="${card.id}"]:visible`).first().click();
   const form = page.locator('#task-form'), get = saved(project, card);
+  await openDates(page);
   await form.locator('[name=start]').click();
   await day(page, '2026-11-10').click();
   await page.locator('[data-date-phase="due"]').click();
@@ -85,6 +88,7 @@ test('keys choose the dates; each date clears on its own', async ({ page }) => {
   await page.goto(`${app.base}/#project/${project.id}/list`);
   await page.locator(`[data-action="task-open"][data-id="${card.id}"]:visible`).first().click();
   const form = page.locator('#task-form'), get = saved(project, card);
+  await openDates(page);
   await form.locator('[name=start]').focus(); await page.keyboard.press('Alt+ArrowDown');
   await expect(day(page, '2026-11-03')).toBeFocused();
   await page.keyboard.press('ArrowRight'); await page.keyboard.press('Enter');
@@ -123,6 +127,7 @@ async function openCard(page, dates) {
   const { project, card } = await seed(dates);
   await page.goto(`${app.base}/#project/${project.id}/list`);
   await page.locator(`[data-action="task-open"][data-id="${card.id}"]:visible`).first().click();
+  await openDates(page);
   return { project, card, form: page.locator('#task-form'), get: saved(project, card) };
 }
 
@@ -173,7 +178,7 @@ test('Escape discards the staged picks; clicking outside keeps them', async ({ p
   await day(page, '2026-11-04').click();
   await page.keyboard.press('Escape');
   await expect(page.locator('#shared-date-picker')).toHaveCount(0);
-  await expect(button).toBeFocused();
+  await expect(button, 'and leaves the dates open').toBeFocused();
   await expect(form.locator('[name=start]')).toHaveValue('2026-11-03');
   expect(await page.evaluate(() => window.__changes)).toBe(0);
   await button.click();

@@ -117,9 +117,9 @@ onDevices(["desktop", "phone"], () => test("assignee avatars are rounded squares
   }
 }));
 
-onDevices(["desktop", "ipad"], () => test("card editor keeps its full-size fields", async ({ page, device }) => {
+onDevices(["desktop", "ipad"], () => test("each field of the card editor fills its row, as high as a menu's", async ({ page, device }) => {
   const ref = await reference(page);
-  const control = device === "desktop" ? 32 : 44;
+  const control = device === "desktop" ? 28 : 44; // F0.24-74
   expect([ref.assignee.h, ref.status.h, ref.priority.h]).toEqual([control, control, control]);
   // The priority says its word (F0.24-23), so it is wider than its icon's target.
   expect(ref.priority.w).toBeGreaterThan(control);

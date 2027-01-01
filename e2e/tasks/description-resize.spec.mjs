@@ -1,5 +1,6 @@
 // Owner request (F0.21-99, 4 November 2026): the card editor's description can be resized by
-// dragging a grip at its bottom edge or with Arrow Up/Down; the height is kept for the next card.
+// dragging a grip at its bottom edge or with Arrow Up/Down; the place is kept for the next card. Since
+// F0.24-74 the grip divides the card between the text and the sections, and the text takes the rest.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { newCard } from "../helpers/new-card.mjs";
 
@@ -16,20 +17,22 @@ const open = async (page, card) => {
 const editor = (page) => page.locator(".task-dialog .task-description .inline-rich");
 const grip = (page) => page.getByRole("separator", { name: "Resize description" });
 const height = async (page) => (await editor(page).boundingBox()).height;
+const sections = async (page) => (await page.locator("#task-form .task-sections").boundingBox()).height;
+const part = async (page) => Math.round((await page.locator("#task-form .task-description").boundingBox()).height);
 
-test("dragging the grip resizes the description and the height is kept for the next card", async ({ page }) => {
+test("dragging the grip gives the sections more or less height, and the next card keeps it", async ({ page }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/list`);
   await open(page, app.a);
-  const before = await height(page);
+  const before = await height(page), low = await sections(page);
   const g = await grip(page).boundingBox();
   await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
   await page.mouse.down();
-  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2 + 120, { steps: 5 });
+  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2 - 120, { steps: 5 });
   await page.mouse.up();
-  await expect.poll(() => height(page)).toBeGreaterThan(before + 100);
+  await expect.poll(() => height(page)).toBeCloseTo(before - 120, 0);
+  expect(await sections(page)).toBeCloseTo(low + 120, 0);
+  await expect(grip(page)).toHaveAttribute("aria-valuenow", String(await part(page)));
   const after = await height(page);
-  expect(await editor(page).evaluate((el) => getComputedStyle(el).maxHeight), "no old cap").not.toBe("330px");
-  await expect(grip(page)).toHaveAttribute("aria-valuenow", String(Math.round(after)));
   await page.keyboard.press("Escape");
   await expect(page.locator("#task-form")).toHaveCount(0);
   await open(page, app.b);
@@ -39,19 +42,21 @@ test("dragging the grip resizes the description and the height is kept for the n
 test("Arrow Up and Down on the grip change the height, down to a minimum", async ({ page }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/list`);
   await open(page, app.b);
-  const before = await height(page);
+  const before = await height(page), low = await sections(page);
   await grip(page).focus();
-  await page.keyboard.press("ArrowDown");
-  await expect.poll(() => height(page)).toBeGreaterThan(before + 10);
-  for (let i = 0; i < 40; i++) await page.keyboard.press("ArrowUp");
-  const min = await height(page);
-  expect(min).toBe(80);
-  await expect(grip(page)).toHaveAttribute("aria-valuenow", "80");
-  await page.keyboard.press("Shift+ArrowDown");
-  await expect(grip(page)).toHaveAttribute("aria-valuenow", "176");
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(() => height(page)).toBeCloseTo(before - 24, 0);
+  await page.keyboard.press("Shift+ArrowUp");
+  await expect.poll(() => height(page)).toBeCloseTo(before - 120, 0);
+  for (let i = 0; i < 15; i++) await page.keyboard.press("Shift+ArrowUp");
+  expect(await part(page), "the text keeps room for a few lines").toBe(180);
+  await expect(grip(page)).toHaveAttribute("aria-valuenow", "180");
   for (let i = 0; i < 15; i++) await page.keyboard.press("Shift+ArrowDown");
-  expect(await height(page), "capped at the viewport share or the maximum").toBeLessThanOrEqual(1200);
-  expect(min).toBeLessThan(before);
+  expect(await sections(page), "the sections keep their tabs and a line").toBe(72);
+  await expect(grip(page)).toHaveAttribute("aria-valuenow", String(await part(page)));
+  expect(low).toBeGreaterThanOrEqual(72);
+  // The whole card still fits, and only the parts scroll.
+  expect(await page.locator("#task-form .dialog-body").first().evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
 });
 
 test("the card board's fixed description panel has no grip", async ({ page }) => {
@@ -63,16 +68,24 @@ test("the card board's fixed description panel has no grip", async ({ page }) =>
   await expect(grip(page)).toBeHidden();
 });
 
-test("a large stored height still leaves the grip on screen on a phone", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.addInitScript(() => localStorage.setItem("pencils:description-height", "1200"));
+test("a large stored height leaves the text its room in a low window", async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 620 });
+  await page.addInitScript(() => localStorage.setItem("pencils:card-sections-height", "1200"));
   await page.goto(`${app.base}/#project/${app.project.id}/list`);
   await open(page, app.a);
-  await grip(page).scrollIntoViewIfNeeded();
-  const g = await grip(page).boundingBox();
-  expect(g.y + g.height).toBeLessThanOrEqual(844);
-  expect(await height(page)).toBeLessThanOrEqual(844 * 0.7 + 1);
+  await expect(grip(page)).toBeInViewport();
+  expect(await part(page)).toBeGreaterThanOrEqual(180);
+  expect(await sections(page)).toBeGreaterThanOrEqual(72);
 });
+
+onDevices(["phone"], () => test("a phone page has no grip, and a long text scrolls in its place", async ({ page }) => {
+  await page.goto(`${app.base}/#project/${app.project.id}/list`);
+  await open(page, app.a);
+  await expect(editor(page)).toBeVisible();
+  await expect(grip(page)).toBeHidden();
+  expect(await height(page)).toBeLessThanOrEqual(page.viewportSize().height / 2);
+  expect(await editor(page).evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(50);
+}));
 
 // Owner request (F0.22-95): a toolbar button expands the description to the editor's full height.
 onDevices(["desktop", "phone"], () => {
