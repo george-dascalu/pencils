@@ -12,7 +12,7 @@ import { kept, line, replace } from "./vault-boards.js";
 import { joined, mend, opened, same } from "./mend.js";
 
 const DAYS = 90, FOLDER = /^Projects\/[^/]+$/;
-const logOf = (store) => path.join(store.hidden, "renames.jsonl"), versionsOf = (store) => path.join(store.hidden, "versions");
+const logOf = (store) => path.join(store.hidden, "renames.jsonl"), versionsOf = (store) => path.join(store.root, ".pencils", "versions");
 const exists = (file) => fs.stat(file).then(() => true, () => false);
 const plain = (name) => name.normalize("NFC");
 const lines = (text) => (text || "").split("\n").flatMap((one) => { try { return one ? [JSON.parse(one)] : []; } catch { return []; } });
@@ -85,14 +85,15 @@ export async function reserved(store, key, name) {
 
 // The versions of the notes that a save, or another device, replaced. A file that comes back was made from one of them, and
 // only that one says what the other device changed. One file for each month: { at, address, text, body, data }, with the
-// checksum of each long value, because a version is only compared. { gap } says that this device did not see each change before.
+// checksum of each long value, because a version is only compared. { gap } says that the home device did not see each change before.
+// The server adds the versions that it replaces to the same files.
 const short = (value) => { const text = JSON.stringify(value) ?? ""; return text.length > 80 ? `#${hash(text)}` : value; };
 const version = ({ data, body, revision }) => ({ text: revision, body: hash(body.trim()), data: Object.fromEntries(Object.entries(data).map(([key, value]) => [key, short(value)])) });
 export const recordOfText = (text) => { const one = opened(text); return one && { ...one, revision: hash(text) }; };
 export async function keepVersions(store, records) {
   if (store.readOnly) return;
   const all = records.filter(([address, one]) => one && store.versioned.get(address) !== one.revision).map(([address, one]) => { store.versioned.set(address, one.revision); return { at: Date.now(), address, ...version(one) }; }), folder = versionsOf(store), file = path.join(folder, `${now().slice(0, 7)}.jsonl`);
-  if (!store.complete) { all.unshift({ at: Date.now(), gap: true }); store.complete = true; }
+  if (!store.complete && store.home) { all.unshift({ at: Date.now(), gap: true }); store.complete = true; }
   if (!all.length) return;
   if (!(await exists(file))) {
     await fs.mkdir(folder, { recursive: true });

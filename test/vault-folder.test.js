@@ -18,17 +18,17 @@ const until = async (work) => { for (let n = 0; n < 100; n++) { if (await work()
 const exists = (file) => fs.stat(file).then(() => true, () => false);
 
 // The plugin on a desktop: the home device. On the disk here, because the plugin itself has its own tests.
-async function plugin(folder) {
-  const store = Object.assign(new VaultStore(folder), { place: path.basename(folder), home: true, device: "desk0001", person: "Desk", saving: new SavingLock(fs, folder, "plugin"), recordHistory: async () => {}, autoBackup: async () => {} });
+async function plugin(folder, adapter = false) {
+  const store = Object.assign(new VaultStore(folder, { adapter }), { place: path.basename(folder), home: true, device: "desk0001", person: "Desk", saving: new SavingLock(fs, folder, "plugin"), recordHistory: async () => {}, autoBackup: async () => {} });
   await store.mutate(() => {});
   return store;
 }
-async function setUp(t, { lock = true, format, open = true } = {}) {
+async function setUp(t, { lock = true, format, open = true, adapter } = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-folder-")), vault = path.join(root, "server"), folder = path.join(root, "obsidian", "Pencils"), stores = [];
   await fs.mkdir(path.join(folder, "Projects"), { recursive: true });
   const note = homeNote("0f0f0f0f-0000-4000-8000-000000000001", "Desk");
   await fs.writeFile(path.join(folder, HOME), format ? note.replace(/format: \d+/, `format: ${format}`) : note);
-  const desk = await plugin(folder), server = new Store(vault);
+  const desk = await plugin(folder, adapter), server = new Store(vault);
   const garden = await desk.mutate(() => desk.createProject({ title: "Garden" })), dig = await desk.mutate(() => desk.createTask(garden.id, { title: "Dig the beds" }));
   const own = await server.mutate(() => server.createProject({ title: "House" })), paint = await server.mutate(() => server.createTask(own.id, { title: "Paint the door" }));
   if (!lock) await fs.rm(path.join(folder, ".pencils", "saving.last"));
@@ -645,8 +645,25 @@ test("a board has the paths of the vault, and keeps the objects of both programs
   assert.deepEqual(now.nodes.map(({ id }) => id).sort(), ["a", "b", "c"]);
 });
 
+// A phone can have a version that the app replaced before the plugin looked at the card. join() (strays.js) needs that version.
+test("two fast changes of the app stay when Sync brings back the version between them", async (t) => {
+  const { store, desk, garden, dig, disk } = await setUp(t, { adapter: true }), file = disk("Projects", garden.id, "tasks", `${dig.id}.md`);
+  const change = async (values) => { await store.mutate(async () => store.updateTask(garden.id, dig.id, { ...values, revision: (await store.read(store.file(garden.id, "tasks", dig.id))).revision }), { project: garden.id }); desk.changed(file); };
+  await desk.tidy();
+  await change({ status: "in-progress", tags: ["garden"] });
+  const between = await fs.readFile(file, "utf8");
+  await change({ status: "done", tags: ["soil"] });
+  await desk.mutate(async () => desk.updateTask(garden.id, dig.id, { title: "Dig deep", revision: (await desk.read(desk.file(garden.id, "tasks", dig.id))).revision }));
+  assert.equal(await exists(file), false);
+  await fs.writeFile(file, between.replace("priority: medium", "priority: high"));
+  desk.changed(file);
+  await desk.tidy();
+  const { status, tags, priority } = (await desk.children(garden.id, "tasks")).items[0];
+  assert.deepEqual({ status, tags, priority }, { status: "done", tags: ["soil"], priority: "high" });
+});
+
 // Sync can bring a new name of a board before it takes the old file away, and only the plugin knows that (strays.js).
-test("the app leaves the ID of a copied board, and the logs for Sync, to the plugin", async (t) => {
+test("the app leaves the ID of a copied board, and the log of the names, to the plugin", async (t) => {
   const { store, desk, folder, garden, dig, disk } = await setUp(t), inner = store.of(garden.id), at = { project: garden.id };
   Object.defineProperty(inner, "copyRest", { value: 0 }); // the copy rests for long enough
   const plan = await store.mutate(() => store.createBoard(garden.id, { title: "Plan" }), at), file = disk("Projects", garden.id, "boards", `${plan.id}.canvas`), copy = path.join(path.dirname(file), "Plan 1.canvas");
@@ -657,7 +674,7 @@ test("the app leaves the ID of a copied board, and the logs for Sync, to the plu
   const { revision } = await store.read(store.file(garden.id, "tasks", dig.id));
   await store.mutate(() => store.updateTask(garden.id, dig.id, { title: "Dig deep", revision }), at);
   assert.equal(await said(), plan.id);
-  for (const hidden of [".pencils", ".pencils-server"]) assert.deepEqual((await fs.readdir(path.join(folder, hidden))).filter((name) => /renames|versions/.test(name)), []);
+  for (const hidden of [".pencils", ".pencils-server"]) assert.deepEqual((await fs.readdir(path.join(folder, hidden))).filter((name) => /renames/.test(name)), []);
   desk.changed(null);
   Object.defineProperty(desk, "copyRest", { value: 0 });
   await desk.tidy();
