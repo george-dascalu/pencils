@@ -117,4 +117,29 @@ if (process.send && process.argv[2] === "count") {
     await assert.rejects(new SavingLock(fs, gone, "server").take(), { code: "ENOENT" });
     await assert.rejects(fs.stat(gone), { code: "ENOENT" });
   });
+
+  test("the pulse finds a lost lock, and the save then stops", async (t) => {
+    const { lock, file } = await folder(t), one = lock("server", { pulse: 300 });
+    await one.take();
+    await fs.writeFile(file, "plugin x"); // after a stop of the computer the other program took it
+    await wait(350);
+    await assert.rejects(one.touch(), { status: 423 });
+    await assert.rejects(one.touch(true), { status: 423 });
+    await one.give();
+    assert.equal(await fs.readFile(file, "utf8"), "plugin x");
+    await fs.rm(file);
+    await one.take();
+    await one.touch(true);
+    await one.give();
+  });
+
+  test("a lock that cannot start its save goes away", async (t) => {
+    const { root, lock, file } = await folder(t), full = Object.assign(new Error("ENOSPC"), { code: "ENOSPC" });
+    const disk = { ...fs, writeFile: (path, ...more) => (path.endsWith("saving.last") ? Promise.reject(full) : fs.writeFile(path, ...more)) };
+    const one = Object.assign(new SavingLock(disk, root, "server"), { pulse: 10 });
+    await assert.rejects(one.take(), { code: "ENOSPC" });
+    await assert.rejects(fs.readFile(file), { code: "ENOENT" });
+    await lock("plugin").take();
+  });
+
 }

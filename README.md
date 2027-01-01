@@ -224,6 +224,8 @@ The app then shows the projects of the folder with its own projects. A change go
 
 - The plugin on the desktop stays the home device: it gives the files their names, keeps the register of the card numbers, and repairs notes.
 - Only one of the two programs saves at a time (`.pencils/saving.lock`). After a stop of one program in a save, the other one waits up to five seconds.
+- The access of an account goes by organisation, as for the other projects. A person who can open an organisation of the app also sees the projects of the folder in that organisation.
+- An organisation in both places is one: a new title, a person or a team on one side goes to the other one.
 - If the folder is not there, the app shows its own projects and a message. It makes no file in the folder. If the disk comes after the start of Docker, restart the app.
 - With an older plugin, or with files of a newer version, the app shows the projects of the folder but does not change them.
 - Versions and daily backups of the folder are on the disk of the server (`.pencils/vault-folder/`). The app shows these backups in Recovery. To put one back, download it and copy the files yourself.

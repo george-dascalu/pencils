@@ -47,7 +47,7 @@ export async function workspaceRoutes(ctx: RequestContext): Promise<unknown> {
       return json(200, {
         ...diagnostics.report(),
         index: index.lastRebuild,
-        journal_conflicts: await store.journal.issues(),
+        journal_conflicts: await store.issues(),
         limits: {
           backup_archive_mb: 220,
           backup_expanded_mb: 200,

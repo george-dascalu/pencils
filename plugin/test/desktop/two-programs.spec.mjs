@@ -67,6 +67,21 @@ test("Obsidian and the app save at the same moment, also new titles: no save goe
   store.close();
 });
 
+test("new cards on both sides at the same moment: each has its own number, and keeps it", async () => {
+  const { id, store } = await both(), mine = [];
+  const there = page.evaluate(async (id) => {
+    const { pencils } = window.app.workspace.getLeavesOfType("pencils-projects")[0].view, out = [];
+    for (let n = 0; n < 40; n++) { const made = await pencils.ask("POST", `/${id}/tasks`, { title: `Obsidian ${n}` }); out.push([made?.id ?? `refused ${n}`, made?.number]); await new Promise((done) => setTimeout(done, Math.random() * 40)); }
+    return out;
+  }, id);
+  for (let n = 0; n < 40; n++) { const made = await store.mutate(() => store.createTask(id, { title: `App ${n}` }), { project: id }); mine.push([made.id, made.number]); await wait(Math.random() * 40); }
+  const answered = [...mine, ...(await there)], now = async () => { await store.ready(); return Object.fromEntries((await store.snapshot(id)).tasks.map((card) => [card.id, card.number])); };
+  await expect.poll(async () => answered.filter(([card, number]) => number === undefined || number === null).length).toBe(0);
+  expect(new Set(answered.map(([, number]) => number)).size, "no number comes twice").toBe(80);
+  await expect.poll(async () => { const numbers = await now(); return answered.filter(([card, number]) => numbers[card] !== number); }).toEqual([]);
+  store.close();
+});
+
 test("a person types in the open note of a card while the app changes that card: each word stays", async () => {
   const { id, cards, store, save } = await both(), card = cards[0], typed = [];
   await page.evaluate((path) => window.app.workspace.getLeaf("tab").openFile(window.app.vault.getAbstractFileByPath(path), { active: true }), path.relative(vault, store.file(id, "tasks", card)));

@@ -101,8 +101,10 @@ export async function pruneReleaseImages(run, { version, health }) {
 
 // The folder of Pencils in an Obsidian vault, as the running container has it (compose.yaml).
 export function obsidianSettings(mounts, folder = "") {
+  folder = folder.replace(/^\/+|\/+$/g, "");
   const source = folder && mounts.find((mount) => mount.Destination === `/obsidian-vault/${folder}`)?.Source;
   if (folder && !source?.endsWith(`/${folder}`)) throw new Error("Cannot identify the mount of the folder in Obsidian. Deployment stopped.");
+  if (folder && !fs.existsSync(path.join(source, "Projects"))) throw new Error(`The folder of Pencils in the Obsidian vault is not there: ${source}. Connect its disk. Deployment stopped.`);
   return { OBSIDIAN_VAULT: folder && source.slice(0, -folder.length - 1), OBSIDIAN_FOLDER: folder };
 }
 

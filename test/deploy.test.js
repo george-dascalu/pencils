@@ -56,8 +56,13 @@ test("a release stops when it cannot read the recorded vault, rather than treati
 });
 
 test("a release keeps the folder of the Obsidian vault", () => {
-  const mounts = [{ Destination: "/data", Source: "/work/pencils/vault" }, { Destination: "/obsidian-vault/Notes/Pencils", Source: "/disk/My vault/Notes/Pencils" }];
-  assert.deepEqual(obsidianSettings(mounts, "Notes/Pencils"), { OBSIDIAN_VAULT: "/disk/My vault", OBSIDIAN_FOLDER: "Notes/Pencils" });
+  const { base, dir } = folders(), source = dir("My vault", "Notes", "Pencils");
+  const mounts = [{ Destination: "/data", Source: "/work/pencils/vault" }, { Destination: "/obsidian-vault/Notes/Pencils", Source: source }];
+  // Docker makes a missing folder, and that one is empty.
+  assert.throws(() => obsidianSettings(mounts, "Notes/Pencils"), /is not there/);
+  dir("My vault", "Notes", "Pencils", "Projects");
+  const settings = { OBSIDIAN_VAULT: path.join(base, "My vault"), OBSIDIAN_FOLDER: "Notes/Pencils" };
+  for (const folder of ["Notes/Pencils", "Notes/Pencils/", "/Notes/Pencils"]) assert.deepEqual(obsidianSettings(mounts, folder), settings);
   assert.deepEqual(obsidianSettings([mounts[0], { Destination: "/obsidian-vault/null", Source: "/dev/null" }], ""), { OBSIDIAN_VAULT: "", OBSIDIAN_FOLDER: "" });
   assert.throws(() => obsidianSettings([mounts[0]], "Pencils"), /folder in Obsidian/);
 });

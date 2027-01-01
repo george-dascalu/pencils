@@ -1,6 +1,6 @@
 // The app and the plugin save in one folder at the same moment, in two processes, and each of them stops at random in the
 // middle of its work. No answered save goes, each card has one file with its title as the name, and no number comes twice.
-// SEED=7 takes the choices of one run again. SECONDS=60 looks for more.
+// SEED=7 takes the choices of one run again. SECONDS=60 looks for more. With SLEEP=1 a program sleeps, and does not stop.
 import fs from "node:fs/promises";
 import { appendFileSync } from "node:fs";
 import os from "node:os";
@@ -74,6 +74,12 @@ async function run(assert, seed, seconds) {
     for (const until = Date.now() + seconds * 1000; Date.now() < until;) {
       await wait(200 + pick(900));
       const role = ["app", "plugin"][pick(2)];
+      if (process.env.SLEEP) { // as a computer that stops the program for longer than the lock waits
+        children[role].kill("SIGSTOP");
+        await wait(5600);
+        children[role].kill("SIGCONT");
+        continue;
+      }
       await stop(role);
       await start(role);
     }

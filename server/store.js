@@ -387,22 +387,25 @@ export class Store {
   }
   // What a host does after another program changed this file (vault-store.js).
   async outside() {}
+  issues() { return this.journal.issues(); }
   // The place of a project or a file, if there are two (vault-folder.js).
   of() { return this; }
   // Another program saved here a moment ago, and the watcher can be late: each file can have another name and other text.
   async lookAgain() {
     this.distrust();
     this.childrenCache.clear();
-    for (const [key, { all }] of this.files) { const [project, kind] = key.split("/"); for (const name of all.keys()) this.dirty.add(path.join(this.projectDir(project), kind, name + KINDS[kind][0])); }
+    for (const [key, { all }] of this.files) { const [project, kind] = key.split("/"); if (this.places.has(`Projects/${project}`)) for (const name of all.keys()) this.dirty.add(path.join(this.projectDir(project), kind, name + KINDS[kind][0])); }
     this.stale = true;
     await this.locate();
   }
   // The watchers of a folder that moved still give its old path.
   rewatch(follow = (file) => file) {
     this.watchFiles = new Set([...this.watchFiles].map((file) => (file && follow(file)) || file));
-    if (!this.watcher) return;
-    this.watcher.close();
+    if (!this.watcher && !this.watchFallback) return;
+    this.watcher?.close();
     this.watcher = null;
+    clearInterval(this.watchFallback);
+    this.watchFallback = null;
     this.watch();
   }
   close() {

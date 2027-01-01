@@ -30,11 +30,13 @@ export class SavingLock {
       if (now - start > this.longest) throw new Problem(423, `${this.owner === "server" ? "Obsidian" : "The Pencils app"} saves now. Try again in a moment.`);
       await wait(4);
     }
-    Object.assign(this, { token, touched: performance.now(), beat: setInterval(() => this.touch().catch(() => {}), this.pulse) });
+    Object.assign(this, { token, lost: false, touched: performance.now(), beat: setInterval(() => this.touch().catch(() => {}), this.pulse) });
     this.beat.unref?.();
-    const other = (await this.fs.readFile(this.last, "utf8").catch(gone)) !== this.owner;
-    if (other) await this.fs.writeFile(this.last, this.owner);
-    return other;
+    try {
+      const other = (await this.fs.readFile(this.last, "utf8").catch(gone)) !== this.owner;
+      if (other) await this.fs.writeFile(this.last, this.owner);
+      return other;
+    } catch (error) { await this.give().catch(() => {}); throw error; } // such as a full disk: the other program must not wait for this one
   }
   // The folder must be there, so nothing makes an empty one while its disk is away.
   async make(token) {
@@ -49,9 +51,10 @@ export class SavingLock {
   held() { return this.fs.readFile(this.file, "utf8").then((text) => text === this.token, gone); }
   // A long save calls this too, because a window in the background can have slow timers.
   async touch(now = false) {
-    if (!now && performance.now() - this.touched < this.pulse / 2) return;
+    if (!now && !this.lost && performance.now() - this.touched < this.pulse / 2) return;
     this.touched = performance.now();
-    if (!(await this.held())) throw new Problem(423, "Another program took over this folder during the save. Nothing is changed. Save again.");
+    this.lost ||= !(await this.held()); // the pulse can find it first, and the save must still know
+    if (this.lost) throw new Problem(423, "Another program took over this folder during the save. Nothing is changed. Save again.");
     const at = new Date();
     await this.fs.utimes(this.file, at, at);
   }

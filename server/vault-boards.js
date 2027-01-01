@@ -174,8 +174,9 @@ export class BoardStore extends Store {
     const save = Math.max(base, one.count, one.high[this.device] || 0, Date.now()) + 1, back = one.old && !earlier; // back: this save is on an older version that came back
     const saves = { ...existing?.data.saves, [this.device]: save }, out = Object.entries(most(existing?.data.without, back ? one.high : {})).filter(([device, save]) => save > (saves[device] || 0));
     const added = { save, base, ...(op && op.id !== before.at(-1)?.id && { op }), ...(existing && folder !== (existing.data.folder ?? null) && { folder }) };
-    // Two things are not in the log: the return of an older version, and what Obsidian's own Canvas changed. With no checksum yet, the form shows it: a server writes two spaces.
+    // Three things are not in the log: the return of an older version, and what Obsidian's own Canvas changed. With no checksum yet, the form shows it: a server writes two spaces.
     if (existing && (back || (existing.data.sum ? existing.data.sum !== drawing(existing.raw) : existing.raw.trimEnd() !== JSON.stringify(JSON.parse(existing.raw), null, 2)))) added.gap = true;
+    if (existing && !added.op && !equalValue([existing.data.nodes, existing.data.edges], [data.nodes, data.edges])) added.gap = true; // an earlier version that a person puts back has no list of changes
     const start = old || before.map((op) => ({ save: 0, base: 0, op }));
     if (this.parts) added.parts = this.parts;
     else if (one.fine && equalValue(one.fine, existing?.data.saves)) added.parts = partsOf([...start.filter(({ save }) => save > base), added]); // this file needs none of them, and the next one can

@@ -25,8 +25,8 @@ services:
     volumes:
       - "${VAULT_PATH:-./vault}:/data"
       # The folder of Pencils in an Obsidian vault, and nothing else of the vault (README, "One project in Obsidian and in
-      # the app"). Without the two settings this is /dev/null, which the app does not use.
-      - "${OBSIDIAN_VAULT:-/dev}/${OBSIDIAN_FOLDER:-null}:/obsidian-vault/${OBSIDIAN_FOLDER:-null}"
+      # the app"). Without the settings this is /dev/null, which the app does not use.
+      - "${OBSIDIAN_FOLDER:+${OBSIDIAN_VAULT:-/dev}/}${OBSIDIAN_FOLDER:-/dev/null}:/obsidian-vault/${OBSIDIAN_FOLDER:-null}"
     restart: unless-stopped
     init: true
     read_only: true

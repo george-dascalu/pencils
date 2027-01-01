@@ -136,7 +136,7 @@ test("without the folder the app says so, shows no empty project and makes no fi
   assert.equal(await exists(path.join(root, "obsidian")), false);
 
   await fs.rename(path.join(root, "away"), path.join(root, "obsidian"));
-  for (const one of [store, again]) { await one.ready(); assert.deepEqual(await titles(one), ["Boat", "Garden", "House"]); }
+  for (const one of [store, again]) { await one.ready(); assert.deepEqual(await titles(one), ["Boat", "Garden", "House"]); await one.mutate(() => {}); }
   await again.mutate(() => again.createTask(garden.id, { title: "Back" }), { project: garden.id });
 });
 
@@ -175,6 +175,7 @@ test("a stop of the app in a save leaves whole notes, and the plugin does not to
   const { store, desk, app, garden, dig, disk, folder } = await setUp(t);
   const file = disk("Projects", garden.id, "tasks", `${dig.id}.md`), before = await fs.readFile(file, "utf8"), place = store.of(garden.id);
   const never = new Promise(() => {});
+  await store.mutate(() => {}); // the work of the start is complete
   place.mutate(async () => { await place.updateTask(garden.id, dig.id, { title: "Half", revision: dig.revision }); store.close(); clearInterval(place.saving.beat); await never; });
   await until(async () => (await fs.readFile(file, "utf8")) !== before);
   assert.equal((await fs.readdir(path.join(folder, ".pencils", "journal"))).length, 0);
@@ -205,6 +206,137 @@ test("an organisation in both places is one: a change goes into both notes, from
     const { project: now } = await store.snapshot(project.id);
     await store.mutate(() => store.updateProject(project.id, { people: all.people.map(({ id }) => id), revision: now.revision }), { project: project.id });
   }
+});
+
+const ADA = { id: "ada-0001", name: "Ada" }, GRACE = { id: "grace-001", name: "Grace" }, CREW = { id: "crew-0001", name: "Crew", members: [ADA.id] };
+const change = async (store, input) => { const [{ id, revision }] = (await store.listOrganisations()).organisations; return store.mutate(() => store.updateOrganisation(id, { ...input, revision })); };
+const people = async (store) => { if (store instanceof VaultStore) store.changed(null); return (await store.listOrganisations()).organisations[0].people?.map(({ name }) => name) ?? []; };
+
+test("the first start joins an organisation that is in both places: nobody goes", async (t) => {
+  const { server, desk, app } = await setUp(t, { open: false });
+  await change(server, { title: "My company", people: [ADA], teams: [CREW] });
+  await change(desk, { people: [GRACE, { id: "ada-other", name: "ada" }] });
+  const store = app();
+  await store.init();
+  await until(async () => (await people(desk)).length === 3);
+  const [one] = (await store.listOrganisations()).organisations;
+  assert.deepEqual([one.title, one.people.map(({ name }) => name), one.teams.map(({ name }) => name)], ["My company", ["Ada", "Grace", "ada (Obsidian)"], ["Crew"]]);
+  assert.deepEqual(await people(desk), ["Ada", "Grace", "ada (Obsidian)"]);
+  assert.equal((await desk.listOrganisations()).organisations[0].title, "My company");
+});
+
+test("a change of an organisation stays when the folder was away, and a person that one side takes out stays out", async (t) => {
+  const { folder, desk, store, app } = await setUp(t);
+  await change(store, { people: [ADA, GRACE], teams: [CREW] });
+  await until(async () => (await people(desk)).length === 2);
+  await fs.rename(folder, `${folder}-away`);
+  await store.ready();
+  await change(store, { title: "New name" });
+  await fs.rename(`${folder}-away`, folder);
+  await change(desk, { people: [ADA] });
+  await store.ready();
+  await until(async () => (await people(desk)).length === 1 && (await desk.listOrganisations()).organisations[0].title === "New name");
+  assert.deepEqual(await people(store), ["Ada"]);
+  await store.mutate(() => {}); // the first app is ready with its work
+  store.close();
+  const next = app(); // a new start knows what both had
+  await next.init();
+  await change(desk, { people: [], teams: [] });
+  await next.mutate(() => {});
+  next.watch();
+  await until(async () => (await people(next)).length === 0);
+});
+
+test("with an old plugin, a change of an organisation waits in the app", async (t) => {
+  const { folder, desk, store } = await setUp(t, { lock: false });
+  await change(store, { people: [ADA] });
+  assert.deepEqual([await people(store), await people(desk)], [["Ada"], []]);
+  await fs.writeFile(path.join(folder, ".pencils", "saving.last"), "plugin");
+  await store.ready();
+  await until(async () => (await people(desk)).length === 1);
+});
+
+test("a project that nobody can read for a moment does not show its old copy, and no save goes into that", async (t) => {
+  const { vault, folder, garden, dig, app, disk } = await setUp(t, { open: false });
+  await fs.cp(onDisk(folder, "Projects", garden.id), path.join(vault, "Projects", garden.id), { recursive: true });
+  const store = app(), file = disk("Projects", garden.id, "project.md");
+  await store.init();
+  const inner = store.of(garden.id), text = await fs.readFile(file, "utf8"), { revision } = (await store.snapshot(garden.id)).tasks[0];
+  await fs.writeFile(file, "");
+  inner.changed(null);
+  await store.ready();
+  await assert.rejects((async () => store.mutate(() => store.updateTask(garden.id, dig.id, { title: "Dig deep", revision }), { project: garden.id }))(), { status: 503 });
+  assert.deepEqual(await titles(store), ["House"]);
+  await fs.writeFile(file, text);
+  inner.changed(null);
+  await store.ready();
+  assert.equal((await store.snapshot(garden.id)).tasks[0].title, "Dig the beds");
+  await fs.rm(path.dirname(file), { recursive: true }); // a person deletes the project in Obsidian
+  inner.changed(null);
+  await store.ready();
+  assert.deepEqual(await titles(store), ["Garden", "House"]); // the copy of the server is the only one now
+});
+
+test("a folder that is only for reading does not stop the other projects", async (t) => {
+  const { folder, garden, dig, store } = await setUp(t), hidden = path.join(folder, ".pencils");
+  await fs.chmod(hidden, 0o500);
+  await store.ready();
+  assert.match((await store.list()).warnings.join(), /cannot write in the folder "Pencils"/);
+  const made = await store.mutate(() => store.createProject({ title: "Shed" }));
+  assert.equal(made.title, "Shed");
+  const { revision } = (await store.snapshot(garden.id)).tasks[0];
+  await assert.rejects(store.mutate(() => store.updateTask(garden.id, dig.id, { title: "Dig deep", revision }), { project: garden.id }), { status: 403 });
+  await fs.chmod(hidden, 0o700);
+});
+
+test("a save of the app's own works when the folder cannot give its lock", async (t) => {
+  const { garden, store } = await setUp(t);
+  store.of(garden.id).saving.take = async () => { throw Object.assign(new Error("ENOSPC: no space left"), { code: "ENOSPC" }); };
+  assert.equal((await store.mutate(() => store.createProject({ title: "Shed" }))).title, "Shed");
+});
+
+test("two folders with one ID do not stop a save in another project of the folder", async (t) => {
+  const { folder, desk, store, garden } = await setUp(t), shed = await desk.mutate(() => desk.createProject({ title: "Shed" })), card = await desk.mutate(() => desk.createTask(shed.id, { title: "Sweep" }));
+  await fs.cp(onDisk(folder, "Projects", garden.id), path.join(folder, "Projects", "Garden copy"), { recursive: true });
+  store.of(shed.id).changed(null);
+  await store.ready();
+  const { revision } = (await store.snapshot(shed.id)).tasks[0];
+  await fs.writeFile(path.join(folder, ".pencils", "saving.last"), "plugin");
+  const saved = await store.mutate(() => store.updateTask(shed.id, card.id, { title: "Sweep well", revision }), { project: shed.id });
+  assert.equal(saved.title, "Sweep well");
+});
+
+test("an earlier version of a board that the app puts back does not go when a phone sends its own version", async (t) => {
+  const { root, folder, garden, store } = await setUp(t), id = garden.id, inner = store.of(id), save = (work) => store.mutate(work, { project: id });
+  const note = (name, x) => ({ id: name, type: "sticky", text: name, x, y: 10, w: 100, h: 100 });
+  const made = await save(() => store.createBoard(id, { title: "Plan" })), now = async (one = store) => (await one.snapshot(id)).boards.find((board) => board.id === made.id);
+  const draw = async (nodes) => { const { revision } = await now(); await save(() => store.updateBoard(id, made.id, { nodes, revision })); return now(); };
+  const first = await draw([note("n-one", 10)]), second = await draw([note("n-one", 10), note("n-two", 200)]);
+  await fs.cp(folder, path.join(root, "phone"), { recursive: true });
+  const phone = Object.assign(new VaultStore(path.join(root, "phone")), { place: "Pencils", home: false, device: "phone001", person: "Phone", recordHistory: async () => {}, autoBackup: async () => {} });
+  const there = await now(phone), file = (one) => one.file(id, "boards", made.id);
+  await phone.mutate(() => phone.updateBoard(id, made.id, { nodes: [...there.nodes, note("n-phone", 400)], revision: there.revision }));
+  const address = `Projects/${id}/boards/${made.id}.canvas`, versions = (await store.historyPage(address)).versions;
+  const old = versions.find(({ revision }) => revision === first.revision);
+  assert.ok(old, "the first version is in the list");
+  await save(() => store.restoreVersion(address, old.revision, second.revision));
+  await fs.copyFile(file(phone), file(inner)); // Sync
+  inner.changed(file(inner));
+  await inner.outside(file(inner));
+  const drawings = (await store.snapshot(id)).boards.filter(({ title }) => title.startsWith("Plan")).map(({ nodes }) => nodes.map(({ id }) => id).sort().join());
+  assert.deepEqual(drawings.sort(), ["n-one", "n-one,n-phone,n-two"]);
+  phone.close();
+});
+
+test("the folder does not come back empty when it goes away between two requests", async (t) => {
+  const { folder, garden, store } = await setUp(t);
+  const inner = store.of(garden.id);
+  await fs.rename(folder, `${folder}-away`);
+  inner.changed(null);
+  inner.initialising = null; // as after a save that failed
+  await store.list().catch(() => {}); // a timer asks without a request
+  assert.equal(await exists(folder), false);
+  await fs.rename(`${folder}-away`, folder);
 });
 
 test("a save that did not take the lock of the folder stops, and a save for no one project takes it", async (t) => {
