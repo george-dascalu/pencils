@@ -155,9 +155,9 @@ class VaultStore extends BoardStore {
     await fs.writeFile(path.join(folder, [Date.now(), project, path.basename(address)].filter(Boolean).join("-")), text);
   }
   // The rules of the store for the properties of this note: a function that throws for data that the store refuses.
-  async checks(address) {
+  async checks(address, rules) {
     const [, project, kind = "project"] = NOTE.exec(address) || [], task = kind === "tasks";
-    const config = task && schema((await this.read(this.file(project, "project"))).data.schema), organisations = new Set((await this.listOrganisations()).organisations.map(({ id }) => id));
+    const config = task && schema((rules || (await this.read(this.file(project, "project"))).data).schema), organisations = new Set((await this.listOrganisations()).organisations.map(({ id }) => id));
     return Object.assign((data) => {
       if (task) return this.validateTask(data, config);
       if (kind === "documents") return this.validateDocument(data);

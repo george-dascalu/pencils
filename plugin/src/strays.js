@@ -234,6 +234,7 @@ export async function join(store) {
             await store.locate();
           } else if (address.endsWith(".canvas")) boards.push([target, await store.takeBoard(target, await fs.readFile(place, "utf8"), said)]);
           else if (address.endsWith(".md") && !address.endsWith("/identity.md")) await take(store, address, target, await fs.readFile(place, "utf8"), known.get(address), said);
+          else if (kind === "attachments" && await store.journal.fingerprint(place) !== await store.journal.fingerprint(target)) said.push({ title: path.basename(target, path.extname(target)), copy: null }); // two files with one name: the other one stays in .pencils/old
         } catch (error) { // nobody can join this one: it stays in .pencils/old, and the others go on
           if (!(error.status < 500 || error instanceof SyntaxError)) throw error;
           if (error.status === 409 || (await exists(target) && !(await rest(store, [target], 5)))) throw LATER; // a person or Sync writes in the file now
@@ -252,40 +253,49 @@ const differs = (data, before) => Object.keys({ ...data, ...before }).filter((ke
 // The versions that the other device can have had before its own change. `like`: those with the fewest differences from its
 // file. With no difference, nobody knows if that device changed a value back or changed nothing. `week`: each version of the
 // week before its change, for the text, which must not go away after a wrong guess. None of them: the log has a gap in that
-// week, so the version can be one that this device does not know. A time that Sync merged wrongly is no date: it can be any time.
+// week, so the version can be one that this device does not know. With no correct time, this is so for all versions.
 const WEEK = 7 * 86_400_000;
 function bases({ all, first, since }, { data, body }) {
-  const exact = all.filter((one) => one.data.updated === data.updated), known = all.slice(first), { created, updated } = known[0]?.data || {}, from = (Date.parse(data.updated) || Date.now()) - WEEK;
+  const exact = all.filter((one) => one.data.updated === data.updated), known = all.slice(first), { created, updated } = known[0]?.data || {}, from = (Date.parse(data.updated) || WEEK) - WEEK;
   if (exact.length) return { like: exact, week: exact };
-  if (!known.length || (since > from && updated !== created && !(Date.parse(updated) <= from))) return { like: [], week: [] };
+  if (!known.length || (since > from && updated !== created && !(Math.abs(Date.parse(updated) - Date.parse(created)) < 1000) && !(Date.parse(updated) <= from))) return { like: [], week: [] };
   const past = known.filter((one) => !(Date.parse(one.data.updated) > Date.parse(data.updated))), named = past.filter((one) => one.data.saved_as === data.saved_as);
   const counts = (named.length ? named : past.length ? past : known).map((one) => [differs(data, one.data).length + (one.body !== hash(body.trim())), one]), least = Math.min(...counts.map(([count]) => count));
   const like = counts.filter(([count]) => count === least).map(([, one]) => one);
   return { like, week: [...like, ...past.filter(({ at }) => at > from)] };
 }
 // A repair gives a damaged time the value of the present file, and this file would then be its newest version.
-const timeOf = (text, time) => (text.includes(`\nupdated: ${time}`) ? time : "");
+const timeOf = (text, time) => (text.match(/^updated: *["']?(.*?)["']?\s*$/m)?.[1] === time ? time : "");
 // Joins the text of a file that came back with the file of its record.
 async function take(store, address, file, text, known, said) {
   const raw = await fs.readFile(file, "utf8");
   if (text === raw || known.all.some((one) => one.text === hash(text))) return; // nobody changed it
-  const [, project, kind] = address.split("/"), valid = await store.checks(address), before = store.before.get(file), id = path.posix.basename(address, ".md");
-  // Sync writes it now, or wrote it a moment ago: then its text is another one, and its time can be an old one. So the time comes first.
-  const still = async (error) => ((await rest(store, [file], 5).catch(() => false)) && (await fs.readFile(file, "utf8").catch(() => null)) === raw ? error : LATER);
+  const [, project, kind] = address.split("/"), before = store.before.get(file), id = path.posix.basename(address, ".md");
+  // Sync writes the file now, or wrote it a moment ago: then its text is another one, and its time can be an old one. So the
+  // time comes first. An error with no status is not from Pencils, for example a full disk.
+  const still = async (error, of = file, was = raw) => (!error.status || ((await rest(store, [of], 5).catch(() => false)) && (await fs.readFile(of, "utf8").catch(() => null)) === was) ? error : LATER);
+  const unreadable = (of) => Object.assign(new Error(`Pencils cannot read ${of}`), { status: 422 });
+  // The rules for the card are in the note of its project, and Sync can write that one now.
+  const note = kind === "tasks" && store.file(project, "project"), head = note && await fs.readFile(note, "utf8").catch(() => ""), rules = note && opened(head)?.data;
+  if (note && !rules) throw await still(unreadable(note), note, head);
+  const valid = await store.checks(address, rules);
   store.cache.delete(file); // the file itself, and not what this device knows of it
   const mine = await store.read(file).catch(async () => { // Sync damaged this one too
     const now = mend(raw, (before && [id, project].includes(before.data.id) ? before : opened(text))?.data ?? {}, valid);
-    if (!now) throw await still(Object.assign(new Error(`Pencils cannot read ${file}`), { status: 422 }));
+    if (!now) throw await still(unreadable(file));
     return { ...now.record, damaged: now.record, data: now.data };
   });
-  if (![id, project].includes(mine.data.id)) throw LATER; // Sync writes it now
+  if (mine.plain || ![id, project].includes(mine.data.id)) throw await still(unreadable(file)); // an empty file is a plain one, with its name as the ID
   const correct = mend(text, mine.data, valid), theirs = correct && { data: { ...correct.data, updated: timeOf(text, correct.data.updated) }, body: correct.record.body }, { like: from, week } = theirs ? bases(known, theirs) : { like: [], week: [] };
   // A title that the file had its name from is no change, also if this device was not the home device then.
   if (theirs && !from.some((one) => one.data.saved_as === theirs.data.saved_as)) { const { title, saved_as: saved } = theirs.data, name = readableName(title); if (saved && (fold(name) === fold(saved) || numbered(saved, name))) theirs.data.title = mine.data.title; }
   const unsure = from.some((one) => !differs(theirs.data, one.data).length && one.body === hash(theirs.body.trim())) && differs(theirs.data, version(mine).data).length > 0;
   const { data: wanted, both } = theirs ? fields(from.at(-1)?.data, mine.data, theirs.data) : { data: mine.data };
-  let data = wanted, { body } = mine, second = null;
-  try { valid(data); } catch { data = mine.data; }
+  let data = wanted, { body } = mine, second = null, refused = false;
+  try { valid(data); } catch { // for example the start of one device and the due date of the other one: each change that fits stays
+    data = mine.data;
+    for (const key of Object.keys(wanted)) if (!same(wanted[key], mine.data[key])) try { const next = { ...data, [key]: wanted[key] }; valid(next); data = next; } catch { refused = true; }
+  }
   const theirBody = theirs ? theirs.body : text, sum = (text) => hash(text.trim());
   if (!known.all.some((one) => one.body === sum(theirBody))) { // the other device changed it
     if ((week.length && week.every((one) => one.body === sum(body))) || has(theirBody, body)) body = theirBody; // only that device
@@ -303,7 +313,7 @@ async function take(store, address, file, text, known, said) {
     else await store.createDocument(project, { title, body: second, ...(kind === "documents" && { folder }) });
     copy = title;
   } catch (error) { if (!(error.status < 500)) throw error; }
-  if (second !== null || both || unsure) said.push({ title: mine.data.title, copy });
+  if (second !== null || both || refused || unsure) said.push({ title: mine.data.title, copy });
 }
 // Each line of `old` is in `text`, in the same order: nothing of it goes away with this text.
 function has(text, old) {
