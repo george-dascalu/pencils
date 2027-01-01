@@ -1,7 +1,7 @@
 // Owner request, 30 October 2026: a Week layout, beside Month and Agenda, shows one week of the
 // month grid with room for each day's cards; the arrows move a week at a time.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
-import { agendaQuick } from "../helpers/agenda-range.mjs";
+import { agendaQuick, goToDay } from "../helpers/agenda-range.mjs";
 import { reveal } from "../helpers/menu-controls.mjs";
 
 const app = useApp(async (store) => {
@@ -26,7 +26,7 @@ onDevices(["desktop", "phone"], () => test("the Week layout shows one week and m
   // Taller than a week in the month grid, so each day has room for its cards.
   const height = (await page.locator(".calendar-hours").boundingBox()).height;
   expect(height, `${device}: a tall week`).toBeGreaterThan(300);
-  await page.locator('[data-feature="month-next"]').click();
+  await (device === "phone" ? goToDay(page, "2026-11-02") : page.locator('[data-feature="month-next"]').click());
   await expect(heading).toHaveText("2 Nov – 8 Nov 2026");
   await expect(page.locator(".calendar-task:not([inert])")).toHaveText([/Next week/]);
   await page.reload();

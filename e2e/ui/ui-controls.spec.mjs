@@ -21,8 +21,9 @@ const menu = (page) => page.locator("#shared-select-menu");
 onDevices(["ipad"], () => {
   test("choosing an option by touch leaves the select unfocused so iOS shows no native picker", async ({ page }) => {
     await open(page, "calendar", ".calendar, .calendar-agenda");
-    const select = page.locator("#calendar-mode");
-    await page.locator("#calendar-mode-button").tap({ position: { x: 6, y: 8 } });
+    await page.locator("#calendar-mode").selectOption("board");
+    const select = page.locator("#week-board-rows");
+    await page.locator("#week-board-rows-button").tap({ position: { x: 6, y: 8 } });
     await menu(page).waitFor({ timeout: 3000 });
     const option = menu(page).locator('[role="option"][aria-selected="false"]').first();
     const value = await option.innerText();
@@ -30,7 +31,7 @@ onDevices(["ipad"], () => {
     await page.evaluate(() => { window.__selectFocus = 0; document.addEventListener("focusin", (e) => { if (e.target.tagName === "SELECT") window.__selectFocus++; }, true); });
     await option.tap();
     await menu(page).waitFor({ state: "detached", timeout: 3000 });
-    const [focused, selected] = await page.evaluate(() => [window.__selectFocus, document.querySelector("#calendar-mode").selectedOptions[0]?.label]);
+    const [focused, selected] = await page.evaluate(() => [window.__selectFocus, document.querySelector("#week-board-rows").selectedOptions[0]?.label]);
     expect(selected.trim(), "the tapped option is applied").toBe(value.trim());
     expect(focused, "no select received focus after a touch choice").toBe(0);
     await expect(select).toHaveCount(1);
@@ -43,11 +44,12 @@ onDevices(["ipad"], () => {
   });
 });
 
-test("clicking the calendar layout icon opens the app menu on desktop", async ({ page }) => {
+test("clicking the icon of Group by opens the app menu on desktop", async ({ page }) => {
   await open(page, "calendar", ".calendar, .calendar-agenda");
-  await page.locator("#calendar-mode-button").click({ position: { x: 6, y: 8 } });
+  await page.locator("#calendar-mode").selectOption("board");
+  await page.locator("#week-board-rows-button").click({ position: { x: 6, y: 8 } });
   await menu(page).waitFor({ timeout: 3000 });
-  await expect(page.locator("#calendar-mode")).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#week-board-rows")).toHaveAttribute("aria-expanded", "true");
 });
 
 test("every visible select on planning and settings pages opens the app menu", async ({ page }) => {

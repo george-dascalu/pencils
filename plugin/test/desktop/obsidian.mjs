@@ -54,6 +54,13 @@ export async function settingsWindow() {
   await expect.poll(async () => Boolean(other()) || await page.locator(".modal.mod-settings").count() > 0, { timeout: 10000 }).toBe(true);
   return other() || page;
 }
+// The choice "Open a card in" of the settings of Pencils.
+export async function openCardsIn(name) {
+  await page.evaluate(() => { window.app.setting.open(); window.app.setting.openTabById("pencils"); });
+  await (await settingsWindow()).locator(".setting-item", { hasText: "Open a card in" }).locator("select").selectOption({ label: name });
+  await page.evaluate(() => window.app.setting.close());
+  await expect.poll(() => page.context().pages().length).toBe(1);
+}
 export const OTHER_HOME = `---\ndevice: 0f0f0f0f-0000-4000-8000-000000000001\nname: "Desk"\n---\n`; // the note of another home device
 export const command = (target, id) => target.evaluate((name) => window.app.commands.executeCommandById(`pencils:${name}`), id);
 export const shot = async (target, name) => { await fs.mkdir(here + "../../dist", { recursive: true }); await target.screenshot({ path: `${here}../../dist/${name}.png` }); };
@@ -89,6 +96,7 @@ export async function openPlace(name) {
   await panel().getByText(name, { exact: true }).click();
   await expect(page.locator(".is-phone .workspace-drawer.mod-left")).toBeHidden(); // Obsidian 1.12 loses the panel when it opens again before that
 }
+export const placeOf = (record) => record.on_disk || record.file; // the file has the title as its name, and `file` is the address with the ID
 export const note = async (title) => { // the file of a card, found without Obsidian
   const folder = path.join(vault, "Pencils", "Projects");
   for (const name of await fs.readdir(folder, { recursive: true })) if (/tasks\/.*\.md$/.test(name) && (await fs.readFile(path.join(folder, name), "utf8")).includes(`title: ${title}\n`)) return path.join(folder, name);

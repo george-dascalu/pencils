@@ -104,7 +104,7 @@
 .calendar-drop-target { background: color-mix(in srgb, var(--green) 18%, var(--surface)) !important; }
 .calendar-placement { pointer-events: none; box-sizing: border-box; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border: 1px dashed var(--green) !important; background: color-mix(in srgb, var(--green) 18%, var(--surface)); color: var(--ink); font-size: var(--type-small); }
 .calendar .calendar-task.calendar-placement { padding: 2px 8px; z-index: 3; }
-.calendar-time-selection.calendar-placement { min-height: 0; }
+.calendar-time-selection.calendar-placement { min-height: 0; padding: 2px 4px; }
 .calendar-dragging { opacity: .4; }
 /* Also a .calendar, so the copy of the card keeps its styles; a single column, not the 7-column month. */
 .calendar-drag-preview.calendar { position: fixed; z-index: 220; display: grid; grid-template-columns: none; gap: 4px; pointer-events: none; border: 0; min-width: 0; }
@@ -186,10 +186,12 @@
 /* Week scrolls both ways in one box, as the Planner does (F0.24-73): the day names and the all-day strip stay on
    top, and the hours on the left. The run holds more days than the columns in view, each at least 90px wide. */
 .calendar-hourly { --hour-height: 64px; --hour-gutter: 56px; min-width: 0; height: 100%; display: flex; flex-direction: column; }
-.calendar-hours-scroll { flex: 1; min-height: 0; container-type: size; isolation: isolate; overflow: auto; overscroll-behavior: none; overflow-anchor: none; scrollbar-width: none; scroll-snap-type: x mandatory; scroll-padding-left: var(--hour-gutter); }
+.calendar-hours-scroll { flex: 1; min-height: 0; container-type: size; isolation: isolate; overflow: auto; overscroll-behavior: none; overflow-anchor: none; scrollbar-width: none; scroll-padding-left: var(--hour-gutter); }
 .calendar-hours-scroll::-webkit-scrollbar { display: none; }
-/* Not while a card is dragged, which scrolls the days a little at a time. */
-#app:has(~ .calendar-drag-preview) .calendar-hours-scroll { scroll-snap-type: none; }
+/* A finger's fling ends on a day. A wheel has no fling, and the browser would pull each swipe back: weekAlign in
+   calendar.js brings it to a day. Not while a card is dragged or the days glide, a little at a time. */
+@media (pointer: coarse) { .calendar-hours-scroll { scroll-snap-type: x mandatory; } }
+.calendar-hours-scroll[data-gliding], #app:has(~ .calendar-drag-preview) .calendar-hours-scroll { scroll-snap-type: none; }
 .calendar-run { width: calc(var(--hour-gutter) + var(--calendar-run) * max(90px, (100% - var(--hour-gutter)) / var(--calendar-columns))); }
 .calendar-run-head { position: sticky; top: 0; z-index: 7; display: grid; grid-template-columns: var(--hour-gutter) minmax(0, 1fr); background: var(--paper); }
 /* The corner clips its name while the strip has no row of cards. */
@@ -214,26 +216,33 @@
 .calendar-zoom { display: inline-flex; align-items: center; gap: 2px; }
 .calendar-zoom > [data-calendar-zoom-value] { min-width: 4ch; text-align: center; font-size: var(--type-small); font-variant-numeric: tabular-nums; }
 .calendar-zoom > .control-label { margin-right: auto; }
-.calendar-display-options, .calendar-icon-select { display: flex; align-items: center; gap: 4px; }
-.calendar-icon-select { position: relative; }
+.calendar-icon-select { position: relative; display: flex; align-items: center; gap: 4px; }
 .calendar-icon-select > select.sr-only { width: 1px !important; min-width: 0 !important; height: 1px !important; min-height: 0 !important; padding: 0 !important; }
-.calendar-display-options > label { display: contents; }
 .calendar-icon-select > button { border: 1px solid var(--line); background: var(--surface); }
-@media (min-width: 601px) { .calendar-display-options .control-label { display: none; } }
+#calendar-mode-button { border: 1px solid var(--line); justify-content: center; }
+.calendar-icon-select > .board-menu > .board-menu-panel { width: 200px !important; }
+/* On a phone, Calendar and Capacity have one bar (F0.24-85): the period, then its buttons. The search and the filters
+   open below it (view-tools.js), and stay while one of them is on. */
+[data-view-tools] { display: none; }
 @media (max-width: 600px) {
-  .calendar-display-options { display: contents; }
-  .mobile-view-options-panel .calendar-display-options > label, .mobile-view-options-panel .calendar-icon-select { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding-inline-start: 8px; }
-}
-@media (max-width: 600px) {
-  /* Below the menu button, the row has the whole width of the screen. */
-  .main[data-layout-view="calendar"] #view-toolbar .view-controls { flex: none; width: 100%; margin-inline: 0; justify-content: center; }
-  /* A tab of Obsidian (data-tab) has no menu button, so there the row starts at the page's edge. */
-  html:not([data-tab]) .main[data-layout-view="calendar"] #view-toolbar .view-controls { width: calc(100% + var(--control-height) + 8px); margin-inline: calc(-8px - var(--control-height)) 0; }
-  .main[data-layout-view="calendar"] #view-toolbar .planning-head { width: 100%; }
-}
-/* Phones: Today, then the arrows around the period. */
-@media (max-width: 600px) {
-  .planning-period:has(> [data-feature="calendar-today"]) { grid-template-columns: auto var(--control-height) minmax(0, 1fr) var(--control-height); }
+  .toolbar > .view-controls:has(> [data-view-tools]) { order: -1; flex: none; flex-wrap: nowrap; gap: 0; width: 100%; margin: 0; }
+  .view-controls:has(> [data-view-tools]) :is(.planning-head, .planning-period, .planning-options) { display: contents; }
+  .view-controls:has(> [data-view-tools]) .planning-period > h2 { order: -1; flex: 1 1 0; min-width: 0; padding-inline: 4px 8px; font-weight: 600; line-height: 1.25; text-align: start; }
+  .view-controls:has(> [data-view-tools]) > [data-view-tools] { display: inline-flex; }
+  html[data-phone] .view-controls > [data-view-tools],
+  .toolbar:has(.filter-active, .filter-count, #search:not(:placeholder-shown)) > .view-controls > [data-view-tools] { display: none; }
+  html:not([data-tools]) .toolbar:has([data-view-tools]):not(:has(.filter-active, .filter-count, #search:not(:placeholder-shown))) > .toolbar-left { display: none; }
+  /* Below the menu button, the search has the whole width of the screen. A tab of Obsidian (data-tab) has no menu button. */
+  html:not([data-tab]) .toolbar:has([data-view-tools]) > .toolbar-left { flex: none; width: calc(100% + var(--control-height) + 8px); max-width: none; margin-inline-start: calc(-8px - var(--control-height)); }
+  #view-toolbar > .toolbar:has([data-view-tools]) > .toolbar-left > .search { max-width: none; }
+  .view-controls :is(.calendar-today, .calendar-icon-select > button, #calendar-mode-button):not([aria-expanded="true"], [open] > summary) { border-color: transparent; background: transparent; }
+  .planning-separator { display: none; }
+  /* A swipe moves the days. Agenda has no swipe, so it keeps its arrows, and its range has the place of the period. */
+  .planning-period:has(> .period-field) > [data-feature^="month-"], .planning-period:has(~ .planning-options > .agenda-range-menu) > h2 { display: none; }
+  .planning-options > .agenda-range-menu { order: -1; flex: 1 1 0; min-width: 0; }
+  .agenda-range-menu > .range-trigger { --control-font-size: 14px; --control-padding: 4px; justify-content: flex-start; width: 100%; border-color: transparent; background: transparent; font-weight: 600; line-height: 1.2; text-align: start; text-wrap: balance; white-space: normal; }
+  .agenda-range-menu[open] > .range-trigger { background: var(--surface-soft); }
+  .agenda-range-menu > .range-trigger > .icon { display: none; }
   /* A square icon button with today's number. */
   .calendar-today { width: var(--control-height); min-width: var(--control-height); justify-content: center; padding: 0; }
   .calendar-today > .today-word { display: none; }
@@ -261,7 +270,7 @@
   .main[data-layout-view="calendar"] #view-toolbar .planning-options:has(.agenda-range-menu) { grid-column: 2; }
 }
 /* Where a click of the mouse starts a card, at each quarter of an hour (calendar-hours.js). */
-.calendar-quarter-line { position: absolute; z-index: 0; inset-inline: 2px; height: 0; border-top: 1px solid color-mix(in srgb, var(--green) 50%, transparent); pointer-events: none; }
+.calendar-quarter-line { position: absolute; z-index: 0; inset-inline: 2px; height: 0; border-top: 1px solid color-mix(in srgb, var(--task-field-color) 60%, transparent); pointer-events: none; }
 .calendar-quarter-line > span { position: absolute; right: 2px; top: 1px; padding: 0 3px; color: var(--muted); font-size: var(--type-small); font-variant-numeric: tabular-nums; line-height: 1.2; }
 .calendar-quarter-line[data-near-midnight] > span { top: auto; bottom: 2px; }
 .calendar-timed-card { position: absolute; z-index: 1; box-sizing: border-box; padding: 1px 2px; container-type: size; cursor: grab; }
@@ -278,8 +287,12 @@
   .calendar-timed-card strong { flex-shrink: 0; line-height: 1; }
   .calendar-timed-card span:not(.task-repeat-mark) { display: none; }
 }
-/* The label is taller than a quarter: hidden overflow keeps it from making the hours taller. */
-.calendar-time-selection { position: absolute; z-index: 3; inset-inline: 2px; min-height: 16px; padding: 2px 4px; overflow: hidden; pointer-events: none; border: 1px solid var(--green); border-radius: var(--field-radius); background: color-mix(in srgb, var(--green) 20%, var(--surface)); color: var(--ink); font-size: var(--type-small); }
+/* The pressed range looks as the new event that follows it (.calendar-week-draft), and its time stands where the
+   form shows it, in the second row, or higher in a short range. The label is taller than a quarter: hidden
+   overflow keeps it from making the hours taller. */
+.calendar-time-selection { position: absolute; z-index: 3; inset-inline: 2px; min-height: 16px; overflow: hidden; pointer-events: none; border-radius: var(--field-radius); }
+.calendar-time-selection:not(.calendar-placement) { display: flex; flex-direction: column; padding-left: 9px; outline: 1px solid transparent; background: color-mix(in srgb, var(--task-field-color) 10%, var(--surface)); box-shadow: inset 3px 0 var(--task-field-color), 0 0 0 1px var(--task-field-color); color: var(--muted); font-size: var(--type-small); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.calendar-time-selection:not(.calendar-placement)::before { content: ""; flex: 0 1 calc(1.5 * var(--control-height) - .6em); }
 
 .calendar-timed-card[data-calendar-active], .calendar-timed-card.calendar-time-resizing { z-index: 4; opacity: 1; }
 .calendar-timed-card > .calendar-time-resize { position: absolute; z-index: 2; width: var(--control-height); height: var(--control-height) !important; min-height: 0; padding: 0; border: 0; border-radius: var(--field-radius); background: transparent; color: var(--ink); display: grid; place-items: center; cursor: ns-resize; touch-action: none; opacity: 0; pointer-events: none; }
@@ -309,7 +322,7 @@
   box-shadow: inset 3px 0 var(--task-field-color), inset 0 0 0 1px var(--task-field-color);
   border-radius: var(--field-radius);
 }
-.calendar-hours-day > .calendar-week-draft { position: absolute; margin: 0; }
+.calendar-hours-day > .calendar-week-draft { position: absolute; margin: 0 2px; }
 .calendar-all-day-scroll:has(.calendar-week-draft) { max-height: max(30cqh, 2 * var(--control-height)); }
 .calendar-all-day .calendar-week-draft { z-index: 1; }
 .calendar-all-day .calendar-day > button[data-drafting]:first-child { background: var(--green); color: var(--surface); }
@@ -343,6 +356,7 @@
 }
 
 .calendar-timed-card.calendar-resize-sibling { visibility: hidden; }
+@media (max-width: 374px) { .agenda-range-menu > .range-trigger { --control-font-size: 12px; --control-padding: 0px; } }
 /* A layout's own controls come first; a divider sets them apart from the ones every layout shares. */
 .planning-separator { flex: none; align-self: center; width: 1px; height: calc(var(--control-height) - 8px); margin-inline: 4px; background: var(--line); }
 /* Agenda's and Timeline's range (range-menu.js): dates on the left, quick ranges on the right. */
@@ -365,10 +379,8 @@
 .range-popover::backdrop { background: transparent; pointer-events: none; }
 @media (max-width: 600px) {
   .range-panel { grid-template-columns: minmax(0, 1fr); }
-  .agenda-range-menu > .range-panel { width: 100%; }
   .range-dates { padding-right: 4px; border-right: 0; border-bottom: 1px solid var(--line); }
   .range-quick { padding-left: 0; }
-  .planning-separator { flex: 1 1 100%; width: auto; height: 1px; margin: 4px 0; }
   /* In View options the range reads like the other rows: its name, then its value. */
   .range-trigger > .control-label { margin-right: auto; }
 }
@@ -379,25 +391,33 @@
 .week-board { --week-board-column: 140px; }
 .week-board-backlog { --week-board-column: 184px; }
 /* The row names run up the side (F0.22-73), so their column is as narrow as the row's handle. */
-.week-board { display: grid; grid-template-columns: var(--week-board-names) repeat(var(--week-board-days), minmax(var(--week-board-column), 1fr)); grid-template-rows: var(--week-board-head) repeat(var(--week-board-rows), auto); min-height: 100%; min-width: calc(var(--week-board-names) + var(--week-board-days) * var(--week-board-column)); }
-.week-board[data-rows="daypart"] { grid-template-rows: var(--week-board-head) max-content repeat(var(--week-board-rows), auto); }
-.week-board[data-events] { grid-template-rows: var(--week-board-head) max-content repeat(var(--week-board-rows), auto); }
-.week-board[data-events][data-rows="daypart"] { grid-template-rows: var(--week-board-head) max-content max-content repeat(var(--week-board-rows), auto); }
-.week-board-row, .week-board-head-row { display: contents; }
+/* Like Week's grid, it holds more days than those in view (F0.24-83). */
+.week-board { display: grid; grid-template-columns: var(--week-board-names) repeat(var(--week-board-run), minmax(0, 1fr)); grid-template-rows: var(--week-board-head); grid-auto-rows: auto; min-height: 100%; width: calc(var(--week-board-names) + var(--week-board-run) * max(var(--week-board-column), (100% - var(--week-board-names)) / var(--week-board-days))); }
+.week-board:is([data-rows="daypart"], [data-events]) { grid-template-rows: var(--week-board-head) max-content; }
+.week-board[data-events][data-rows="daypart"] { grid-template-rows: var(--week-board-head) max-content max-content; }
+/* A day out of view gives no height to the rows, until the days rest with it in view. */
+.week-board-cell[data-far] { contain: strict; }
+.week-board-head-row { display: contents; }
+.week-board-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; background: var(--paper); }
 /* The Planner sits on the page: a day's number leads its column, over a 2px line (F0.24-24). */
 .week-board-corner, .week-board-day-head { position: sticky; top: 0; z-index: 2; height: var(--week-board-head); background: var(--paper); border-bottom: 2px solid var(--control-border); }
 /* Scrolled either way, the board settles on a day and a row (F0.22-79), just clear of the sticky day and
-   row names; not while a card or row is dragged, which scrolls it a little at a time. */
-.week-board-scroll { --week-board-names: 40px; --week-board-head: 52px; scrollbar-width: none; scroll-snap-type: both mandatory; scroll-padding: var(--week-board-head) 0 0 var(--week-board-names); }
+   row names; not while a card or row is dragged or the days glide, which scrolls it a little at a time. With a mouse
+   calendar.js brings it to a day, as in Week. */
+.week-board-scroll { --week-board-names: 40px; --week-board-head: 52px; overflow-anchor: none; scrollbar-width: none; scroll-snap-type: y mandatory; scroll-padding: var(--week-board-head) 0 0 var(--week-board-names); }
 .week-board-scroll::-webkit-scrollbar { display: none; }
-.week-board-scroll:has(> [data-rows="none"]) { scroll-padding-left: 0; }
-.week-board-scroll:is(:has(.task-reorder-source), :has(+ .week-board-backlog[data-drag])) { scroll-snap-type: none; }
-/* The cells, not the sticky names, which Chromium takes as out of view once scrolled past. */
-.week-board-cell { scroll-snap-align: start; }
+@media (pointer: coarse) { .week-board-scroll { scroll-snap-type: both mandatory; } }
+.week-board-scroll:has(> [data-rows="none"]) { --week-board-names: 0px; }
+.week-board-scroll:is([data-gliding], :has(.task-reorder-source), :has(+ .week-board-backlog[data-drag])) { scroll-snap-type: none; }
+/* The rows and the cells, not the sticky names, which Chromium takes as out of view once scrolled past. A cell for both
+   directions would pull the days to its own column when the rows change (F0.24-83). */
+.week-board-row { scroll-snap-align: start none; }
+.week-board-cell { scroll-snap-align: none start; }
 /* Dividers run through the header between days. */
 .week-board-day-head { border-left: 1px solid var(--line); }
 .week-board-corner { left: 0; z-index: 3; }
-.week-board-empty { margin: 0; padding: 4px 10px 8px; }
+/* Over the days, so the board stays where it is when an empty week comes into view. */
+.week-board-empty { position: absolute; z-index: 1; top: 50%; left: 50%; translate: -50% -50%; margin: 0; padding: 4px 10px; border-radius: var(--field-radius); background: var(--paper); white-space: nowrap; pointer-events: none; }
 .week-board-day-head { display: grid; align-content: center; padding: 0 10px; font-size: var(--type-meta); font-weight: 600; color: var(--muted); text-align: start; }
 .week-board-weekday { display: block; line-height: 14px; }
 .week-board-number { display: inline-block; font-size: 20px; font-weight: 700; line-height: 26px; color: var(--ink); }
@@ -421,7 +441,6 @@
 .week-board-row-head > span:not(.sr-only) { white-space: nowrap; writing-mode: vertical-rl; transform: rotate(180deg); }
 .week-board-row-head:is(:hover, :focus-within) > .task-reorder-handle > .icon { opacity: 1; }
 .week-board-row.task-reorder-source > * { opacity: .35; }
-.week-board[data-rows="none"] { grid-template-columns: 0 repeat(var(--week-board-days), minmax(var(--week-board-column), 1fr)); min-width: calc(var(--week-board-days) * var(--week-board-column)); }
 .week-board[data-rows="none"] .week-board-row-head { padding: 0; }
 .week-board-cell { display: flex; flex-direction: column; min-width: 0; min-height: 64px; padding: 0 8px 4px; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); }
 /* The Unscheduled board floats above the week, apart from the days, its height dragged
@@ -489,12 +508,15 @@
 .week-board-fields > .row-status { flex: 1 1 0; min-width: 0; }
 /* WebKit lets the invisible native select's intrinsic text extend the card's scroll bounds. */
 .week-board-fields > .row-choice { overflow: clip; }
+/* The name starts at the edge of the field, so the box behind it starts 5px before it, inside the clip. */
+.week-board-fields > .row-assignee { --field-start: 0px; margin-inline-start: -5px; padding-inline-start: 5px; }
 .week-board-fields .field-chip-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* In a narrow column the fields take a second line before a status name is cut. */
 .week-board-cell .week-board-fields { flex-wrap: wrap; }
 .week-board-cell .week-board-fields > .row-status { flex: 0 1 auto; }
-/* The dot, the hours and the plus start where the title does. */
-.week-board-cell .week-board-fields .field-chip-status { padding-inline-start: 0 !important; }
+/* The dot, the hours and the plus start where the title does, and the dot's box 6px before it. */
+.week-board-cell .week-board-fields > .row-status { margin-inline-start: -6px; }
+.week-board-cell .week-board-fields .field-chip-status { padding-inline-start: 6px !important; }
 .week-board-cell .week-board-fields > .row-due { padding-inline-start: 0; }
 /* The row already names its value, so a card's box leaves that field out. */
 .week-board[data-rows="assignee"] .week-board-cell .week-board-fields > .row-assignee,
@@ -508,6 +530,8 @@
 .week-board-card:not(.week-board-dated, .week-board-timed) .week-board-fields .row-date-summary { display: none; } /* a repeating card keeps its mark */
 .week-board-cell > .calendar-placement, .week-board-backlog-canvas > .calendar-placement { min-height: 40px; border: 1px dashed var(--green); border-radius: var(--field-radius, 6px); background: color-mix(in srgb, var(--green) 8%, var(--surface)); color: var(--muted); font-size: var(--type-small); padding: 6px; }
 @media (pointer: coarse) { .week-board, .week-board-backlog { --week-board-column: 232px; } .week-board-scroll { --week-board-names: calc(var(--control-height) + 8px); --week-board-head: 60px; } }
+/* On a phone the name and the number of a day have one line (F0.24-85). */
+@media (max-width: 600px) { .week-board-scroll { --week-board-head: 36px; } .week-board-weekday { display: inline; margin-inline-end: 8px; } }
 /* Month scrolls through the months with no scroll bar (F0.21-96); the weekday row stays on top and
    each week's ISO number sits left of the grid. Alternate months are tinted, a month's first day names it. */
 .calendar-scroll:has(> .calendar[data-layout="month"]) { scrollbar-width: none; overflow-anchor: none; }

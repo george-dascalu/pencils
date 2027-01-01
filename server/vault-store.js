@@ -11,7 +11,7 @@ import { KEY_FORMAT, validProjectKey } from "./identity.js";
 import { directory } from "./teams.js";
 import { BoardStore } from "./vault-boards.js";
 import { mend, opened } from "./mend.js";
-import { join, remember, reserved } from "./strays.js";
+import { join, keepVersions, notice, recordOfText, remember, reserved } from "./strays.js";
 
 const NOTE = /^(?:Projects\/([\w-]+)\/(?:(tasks|documents)\/[\w-]+|project)|Organisations\/[\w-]+)\.md$/;
 
@@ -33,7 +33,7 @@ export class VaultStore extends BoardStore {
   // With files of a newer version, also the repair of a stopped save waits for that version.
   async init() {
     if (!this.readOnly) return super.init();
-    if (this.stale) await this.locate();
+    if (this.stale || this.locating) await this.locate();
   }
   // A device that only reads makes no folder.
   async initialise() {
@@ -47,7 +47,26 @@ export class VaultStore extends BoardStore {
     await this.flush?.(); // the text that a person types in an open note is on the disk before Pencils changes that note
     await this.init();
     if (!this.writes) { this.writes = true; this.initialising = null; }
-    return super.mutate(() => { this.earlier.clear(); return work(); }, options);
+    const done = super.mutate(() => { this.earlier.clear(); return work(); }, options).then(async (result) => {
+      if (this.adapter) await notice(this).catch(console.error); // the save is complete, so this is no error for the person
+      return result;
+    });
+    this.queue = done.catch(() => {});
+    return done;
+  }
+  // What join() needs when a file comes back: the names that each record had, and the versions of the notes before each change.
+  // The server needs none of it, because it is never the home device.
+  namesSeen = new Map(); // key -> the names that this device saw last
+  soon = new Map(); // key -> [from, to]: the names of a save that is perhaps not complete
+  unlogged = []; // lines of the log that are not on the disk yet
+  versioned = new Map(); // address -> the last version that is in the log
+  complete = false; // the log has each version since the last gap: only the home device looks at each change
+  #home = false;
+  get home() { return this.#home; }
+  set home(here) { this.#home = here; if (!here) this.complete = false; }
+  async look() {
+    await super.look();
+    if (this.adapter && !this.journal.active) await notice(this);
   }
   correct(work) {
     return this.mutate(async () => {
@@ -57,7 +76,9 @@ export class VaultStore extends BoardStore {
   }
   async settleNames() {
     if (this.coming.size) await remember(this);
-    return super.settleNames();
+    await super.settleNames();
+    // Before the save is complete: with a version that is not in the log, join() can take a wrong one.
+    if (this.adapter) await keepVersions(this, [...this.earlier].filter(([address]) => NOTE.test(address)).map(([address, text]) => [address, recordOfText(text)]));
   }
   async taken(key, name) { return await super.taken(key, name) || reserved(this, key, name); }
   moved(from, to) {
@@ -114,6 +135,7 @@ export class VaultStore extends BoardStore {
   }
   // The home device corrects what another program, or a merge of Sync, left in a note.
   before = new Map(); // a note that changed from outside -> its last version here
+  get copyRest() { return this.adapter ? this.patience * 5 : super.copyRest; }
   patience = 0; // Sync brings the notes one by one: how long a card can wait for its status in the settings, or a project for its organisation
   waits = new Map(); // a note that waits -> the time of the first look at it
   held = new Map(); // a file -> the record that a save must find there, while the text of the file is the same
@@ -124,6 +146,7 @@ export class VaultStore extends BoardStore {
   // True: another device writes now, so look again later.
   async tidy(always = false) {
     if (!this.home || !(await fs.stat(path.join(this.root, "Projects")).catch(() => null))) return; // a wrong name in the settings makes no folder
+    await keepVersions(this, []); // the first line, if the log has a gap now
     const adopt = async () => { for (const [file, old] of [...this.before]) { this.before.delete(file); await this.adopt(file, old).catch((error) => error.status < 500 || console.error(error)); } };
     await this.relocate();
     await adopt(); // the files that came back need a project that Pencils can read
@@ -132,9 +155,11 @@ export class VaultStore extends BoardStore {
     await adopt();
     for (const { id } of (await this.list()).projects) for (const kind of ["tasks", "documents"]) await this.children(id, kind, { shared: true });
     await adopt();
+    const copies = wait ? [] : this.copies();
+    if (copies.some(({ rested }) => rested)) await this.correct(() => this.ownIDs());
     if (always || await this.untidy()) await this.repair();
     for (const [file, saves] of boards) await this.news(file, saves).catch(console.error); // the next start tries again
-    return await this.nameRested() || wait;
+    return await this.nameRested() || wait || copies.some(({ rested }) => !rested);
   }
   // The text of a file before a correction. A value that the correction takes out stays there.
   async old(file, text) {
@@ -160,7 +185,11 @@ export class VaultStore extends BoardStore {
   async adopt(file, old) {
     if (!(await fs.stat(file).catch(() => null))) return;
     const address = this.address(file), [, project, kind = "project"] = NOTE.exec(address) || [], task = kind === "tasks";
+    const owner = project && kind === "project" ? project : path.posix.basename(address, ".md");
+    if (owner !== old.data.id && !file.split(/[/\\]/).some((part) => part === owner || part === `${owner}.md`)) return; // another record has this name now
+    if (this.twins.has(`Projects/${project}`) || this.files.get(`${project}/${kind}`)?.twins.has(owner)) return void this.before.set(file, old); // join() says first which file is the right one
     const now = await this.correct(async () => {
+      await keepVersions(this, [[address, old]]);
       const check = await this.checks(address).catch(() => null);
       if (!check) return void this.before.set(file, old); // its project is damaged too, or is there two times
       const { config, organisations } = check;
@@ -172,7 +201,7 @@ export class VaultStore extends BoardStore {
       const now = mend(await fs.readFile(file, "utf8"), old.data, valid);
       if (!now) return;
       now.data.saved_as = old.data.saved_as; // only this device gives the names, so another value is an old one or a wrong merge
-      if (Object.keys(now.data).some((key) => JSON.stringify(now.data[key]) !== JSON.stringify(now.record.data[key]))) {
+      if (!opened(now.record.raw) || Object.keys(now.data).some((key) => JSON.stringify(now.data[key]) !== JSON.stringify(now.record.data[key]))) {
         const { status, type, organisation } = now.record.data, alone = task ? !config.statuses.includes(status) || !config.types.includes(type) : kind === "project" && !organisations.has(organisation);
         if (!this.waits.has(file)) this.waits.set(file, Date.now());
         if (alone && Date.now() - this.waits.get(file) < this.patience) return void this.before.set(file, old);
@@ -204,7 +233,7 @@ export class VaultStore extends BoardStore {
       const now = existing && await this.read(file);
       if (this.home && now?.raw && !this.earlier.has(address)) this.earlier.set(address, now.raw);
       const saved = await super.write(file, data, markdown, now?.revision === existing?.revision ? now : existing);
-      if (this.home) await super.read(path.join(this.root, this.placeOf(address))); // the version before the next change from outside
+      if (this.adapter) await super.read(path.join(this.root, this.placeOf(address))); // the version before the next change from outside, also for a device that is the home device later
       return saved;
     } finally { this.saves = null; }
   }

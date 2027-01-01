@@ -4,7 +4,7 @@
 // the scroll position and focus, deep hierarchies reflow on phones, Back restores the
 // position, and new cards start at the root from the shared header. Desktop, phone width
 // and both themes. Desktop tests belong to the cross-browser release gate.
-import { test, expect, useApp } from "../fixtures.mjs";
+import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { selectProjectView } from "../helpers/menu-controls.mjs";
 import { newCard } from "../helpers/new-card.mjs";
 
@@ -174,6 +174,20 @@ test("root-group pagination stays visible outside the scrolling rows", gate, asy
   const p = await pagination.boundingBox();
   expect(p.y + p.height, "Pagination remains visible with overflowing rows").toBeLessThan(700);
 });
+
+// The floating bar at the bottom of a phone and an iPad covered the page buttons (F0.24-87).
+onDevices(["phone", "ipad"], () => { for (const view of ["tree", "table"]) test(`the page buttons of ${view} stand clear of what floats at the bottom`, async ({ page, device }) => {
+  await page.setViewportSize(device === "phone" ? { width: 390, height: 844 } : { width: 1180, height: 820 }); // this file has its own size
+  await page.goto(`${app.base}/#project/${app.paged.project.id}/${view}`);
+  const pages = page.locator("#view-content > .pagination"), next = pages.getByRole("button", { name: "Next" });
+  await expect(next).toBeVisible();
+  const covered = () => pages.getByRole("button").evaluateAll((els) => els.filter((el) => { const r = el.getBoundingClientRect(); return !document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest(".pagination"); }).length);
+  expect(await covered()).toBe(0);
+  const bar = await page.locator(".topbar .tabs").boundingBox(), box = await pages.boundingBox();
+  expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
+  await next.tap();
+  await expect(pages).toContainText("Page 2 of");
+}); });
 
 test("an empty tree invites the first card, and New opens the card editor", gate, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });

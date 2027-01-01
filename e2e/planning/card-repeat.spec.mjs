@@ -3,6 +3,7 @@
 import { test, expect, useApp, onDevices } from "../fixtures.mjs";
 import { reveal } from "../helpers/menu-controls.mjs";
 import { openDates } from "../helpers/card-fields.mjs";
+import { goToDay } from "../helpers/agenda-range.mjs";
 
 const app = useApp();
 const DAY = "2026-11-04", NEXT = "2026-11-11", LABEL = "Repeats every week";
@@ -70,7 +71,7 @@ onDevices(["desktop", "phone"], () => test("a card set to repeat every week show
   await expect.poll(async () => (await it.tasks()).length).toBe(2);
   const next = (await it.tasks()).find((t) => t.id !== it.card.id);
   expect([next.title, next.start, next.due, next.start_time, next.due_time, next.tags]).toEqual(["Gym", NEXT, NEXT, "18:00", "19:00", ["health"]]);
-  await page.getByRole("button", { name: "Next period", exact: true }).click();
+  await (device === "phone" ? goToDay(page, NEXT) : page.getByRole("button", { name: "Next period", exact: true }).click());
   const nextCard = page.locator(`.week-board-cell[data-calendar-date="${NEXT}"] .week-board-card[data-calendar-card="${next.id}"]`);
   await expect(nextCard.locator(".row-date-summary")).toHaveText("18:00 – 19:00");
   await expect(nextCard.locator(".task-repeat-mark")).toBeVisible();

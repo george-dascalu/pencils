@@ -103,6 +103,21 @@ test("a new card goes to the open project, or to the one that the person chooses
   await expect(row(page, "Pay the plumber").locator(".task-id").first()).toHaveText(/^WEEK-/);
 });
 
+// F0.24-79: the Project field is in the box of Assignee, Status and Priority, and went away with them.
+for (const [where, schema] of [["the New card form", { create_off: ["assignee", "status", "priority", "dates", "tags"] }], ["its cards", { off: ["assignee", "status", "priority", "start", "due", "tags"] }]])
+  test(`a project that leaves the fields out of ${where} keeps the Project field in the form`, async ({ page }) => {
+    const bare = await app.store.createProject({ title: "Bare", key: schema.off ? "BAO" : "BAF", schema, data_sources: [{ id: app.garden.id, show: "open" }] });
+    await open(page, "list", bare);
+    await newCard(page);
+    const card = page.locator(".task-dialog"), title = `Buy soil for ${where}`;
+    for (const field of ["Assignee", "Status", "Priority"]) await expect(card.locator(".task-metadata").getByText(field, { exact: true }), field).toBeHidden();
+    await card.locator('[name="title"]').fill(title);
+    await expect(card.locator(".task-project-field")).toBeVisible();
+    await card.getByLabel("Project", { exact: true }).selectOption({ label: "Garden" });
+    await card.getByRole("button", { name: "Create card" }).click();
+    await expect.poll(async () => !!(await stored(app.garden, title))).toBe(true);
+  });
+
 test("Kanban refuses a column that the card's project does not have, and a move keeps the order of the project", async ({ page }) => {
   await open(page, "kanban");
   const dig = page.locator(".kanban-card", { hasText: "Dig the bed" }), column = (name) => page.locator(`.kanban-column[aria-label="${name}"]`);

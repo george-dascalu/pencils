@@ -70,7 +70,8 @@ export function taskRowEditor(ctx) {
             : active.dataset.action
               ? `[data-action="${CSS.escape(active.dataset.action)}"]${active.dataset.field ? `[data-field="${CSS.escape(active.dataset.field)}"]` : ""}`
               : ".phone-task-open, .task-id, .agenda-task",
-    ) || [])].find(el => el.getClientRects().length && !el.closest("[inert]"));
+    ) || []), ...(current?.querySelectorAll(".phone-task-open") || [])] // a phone's List drops a value that says nothing
+      .find(el => el.getClientRects().length && !el.closest("[inert]"));
     if (next) {
       next.focus({ preventScroll: true });
       if (selection) next.setSelectionRange(...selection);

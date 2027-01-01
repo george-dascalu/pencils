@@ -4,7 +4,7 @@ Part of the project rules. `AGENTS.md` has the rules that hold in every area; re
 
 - The app can open the folder of Pencils in an Obsidian vault beside its own vault (`server/vault-folder.js`). The plugin uses the same files at the same time, so the files are the only source.
 - Both programs use `VaultStore` (`server/vault-store.js`, with `vault-boards.js`, `mend.js` and `strays.js`): the plugin on the files of Obsidian (`adapter: true`), the server on the disk. A rule for a file of the folder goes there, and never into one of the two programs.
-- The server is never the home device. It gives a new card a number, but no name, no entry in the register and no repair. The plugin on the desktop does these.
+- The server is never the home device. It gives a new card a number, but no name, no entry in the register, no own ID for the copy of a board and no repair. It writes no log for Sync (`renames.jsonl`, `versions/`). The plugin on the desktop does these.
 - Each program has its own hidden folder (`store.hidden`: `.pencils` and `.pencils-server`) for its journal, new texts and copies. A program repairs only its own journal.
 - Both take `.pencils/saving.lock` for each save (`server/saving-lock.js`). After a save of the other program, a save first reads the names and the cards again (`lookAgain`), because the watcher can be late. A phone does not take the lock: its changes come through Sync.
 - `withFolder` sends each call to the store that has the project or the file. Give each new call of the store that the server uses a place in `RULES`; `test/vault-folder.test.js` finds a call without one. Give `mutate` the option `project` if the save changes only one project, so it does not wait for the other place.

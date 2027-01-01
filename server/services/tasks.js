@@ -12,6 +12,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { Problem } from "../problem.js";
+import { trashName } from "../recovery.js";
 import { schema, validateExtras, nextDate } from "../model.js";
 import {
   PRIORITIES,
@@ -455,7 +456,7 @@ export const tasksMethods = {
       );
     if (items.some((t) => t.parent === id))
       throw new Problem(400, "Move or remove the subtasks first.");
-    const trash = path.join(this.root, ".trash", `${Date.now()}-${id}.md`);
+    const trash = path.join(this.root, ".trash", trashName(id, file));
     await this.safe(trash);
     await fs.mkdir(path.dirname(trash), { recursive: true });
     if (items.some((t) => (t.dependencies || []).includes(id)))

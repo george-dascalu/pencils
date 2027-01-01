@@ -23,8 +23,8 @@ const app = useApp(async (store) => {
   });
   const b = await store.createTask(project.id, { title: "Build prototype", assignee: "Bob" });
   const file = `Projects/${project.id}/notes/linked.md`;
-  await fs.mkdir(path.dirname(path.join(store.root, file)), { recursive: true });
-  await fs.writeFile(path.join(store.root, file), "---\ntags: [planning]\n---\n## Scope\nOriginal section.\n\n## Other\nKeep this.\n");
+  await fs.mkdir(path.dirname(onDisk(store.root, file)), { recursive: true });
+  await fs.writeFile(onDisk(store.root, file), "---\ntags: [planning]\n---\n## Scope\nOriginal section.\n\n## Other\nKeep this.\n");
   let board = (await store.snapshot(project.id)).boards[0];
   board = await store.updateBoard(project.id, board.id, {
     revision: board.revision,

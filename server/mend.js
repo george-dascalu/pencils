@@ -5,6 +5,7 @@ import { hash, now } from "./values.js";
 
 export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const NOTE = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/;
+const END = /\n[\d.:TZ-]*[\dZ](?=---(?:\r?\n|$))/; // a merge can put the rest of a time before the line that ends the properties
 const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,3})?Z$/;
 
 // The lines of each property.
@@ -35,7 +36,7 @@ export function opened(text) {
 // Gives the record as the store reads it and its correct data, or null if the note cannot be corrected. `before` is the
 // data of the last correct version. `valid` throws for data that the store refuses.
 export function mend(text, before, valid) {
-  const match = NOTE.exec(text.replace(/^\uFEFF/, ""));
+  const whole = text.replace(/^\uFEFF/, ""), first = NOTE.exec(whole), end = END.exec(whole), match = end && !(first?.[1].length < end.index) ? NOTE.exec(whole.replace(END, "\n")) : first;
   if (!match) return null;
   const all = parts(match[1]), kept = [], repaired = {};
   for (const part of all) {

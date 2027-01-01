@@ -1,31 +1,13 @@
-// A new file gets its title as its name, and the name follows a new title (F0.24-81). names.test.js has the files that a person names.
+// A new file gets its title as its name, and the name follows a new title (F0.24-92). names.test.js has the files that a person names.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import { Store } from "../server/store.js";
 import { readableName } from "../server/names.js";
+import { read, vault } from "./vault.js";
 
-async function vault(t, { watch = false } = {}) {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-readable-")), store = new Store(root);
-  t.after(async () => { store.close(); await fs.rm(root, { recursive: true, force: true }); });
-  const make = (title, organisation) => store.mutate(() => store.createProject({ title, ...(organisation && { organisation }) }));
-  const card = (project, title, more) => store.mutate(() => store.createTask(project.id, { title, ...more }));
-  const change = (one, input) => store.mutate(async () => {
-    const { kind, id, project } = one, read = async (file) => (await store.read(file)).revision;
-    if (kind === "project") return store.updateProject(id, { ...input, revision: await read(store.file(id, "project")) });
-    if (kind === "organisation") return store.updateOrganisation(id, { ...input, revision: await read(store.organisationFile(id)) });
-    const [folder, work] = { task: ["tasks", "updateTask"], document: ["documents", "updateDocument"], board: ["boards", "updateBoard"] }[kind];
-    return store[work](project, id, { ...input, revision: await read(store.file(project, folder, id)) });
-  });
-  const at = (...parts) => path.join(root, ...parts), names = async (...parts) => (await fs.readdir(at(...parts))).sort();
-  await store.init();
-  if (watch) store.watch();
-  return { root, store, make, card, change, at, names };
-}
-const read = (file) => fs.readFile(file, "utf8");
 const filesOf = async (file) => JSON.parse(await read(file)).nodes.map(({ file }) => file).filter(Boolean);
 const bytes = (text) => new TextEncoder().encode(text).length;
 
@@ -63,8 +45,8 @@ test("each new file has its title as its name, and its ID in the file", async (t
   assert.deepEqual([await names("Projects"), await names("Organisations")], [["Garden"], ["Home.md", "Our organisation.md"]]);
   assert.deepEqual(await Promise.all(["tasks", "documents", "boards"].map((kind) => names("Projects/Garden", kind))), [["Beans.md", "Buy seeds.md", "Peas.md"], ["Brief.md"], ["Beds.canvas", "Project canvas.canvas"]]);
   assert.match(await read(at("Projects/Garden/tasks/Buy seeds.md")), new RegExp(`^id: ${card.id}$`, "m"));
-  assert.deepEqual([card.file, card.place], [`Projects/${project.id}/tasks/${card.id}.md`, "Projects/Garden/tasks/Buy seeds.md"]);
-  assert.deepEqual([project.place, document.place, board.place], ["Projects/Garden", "Projects/Garden/documents/Brief.md", "Projects/Garden/boards/Beds.canvas"]);
+  assert.deepEqual([card.file, card.on_disk], [`Projects/${project.id}/tasks/${card.id}.md`, "Projects/Garden/tasks/Buy seeds.md"]);
+  assert.deepEqual([project.on_disk, document.on_disk, board.on_disk], ["Projects/Garden", "Projects/Garden/documents/Brief.md", "Projects/Garden/boards/Beds.canvas"]);
   for (const one of [store, new Store(at())]) assert.deepEqual((await one.snapshot(project.id)).warnings, []);
 });
 
@@ -97,10 +79,10 @@ test("the name follows a new title: a project, an organisation, a card, a docume
   const { revision } = (await store.snapshot(project.id)).boards[0];
 
   const renamed = await change(seeds, { title: "Order seeds" });
-  assert.deepEqual([renamed.place, renamed.file], ["Projects/Garden/tasks/Order seeds.md", seeds.file]);
+  assert.deepEqual([renamed.on_disk, renamed.file], ["Projects/Garden/tasks/Order seeds.md", seeds.file]);
   await change(brief, { title: "The plan" });
   await change(organisation, { title: "House" });
-  assert.equal((await change(project, { title: "Beds & paths" })).place, "Projects/Beds & paths");
+  assert.equal((await change(project, { title: "Beds & paths" })).on_disk, "Projects/Beds & paths");
   assert.deepEqual([await names("Projects"), await names("Organisations")], [["Beds & paths"], ["House.md", "Our organisation.md"]]);
   const P = "Projects/Beds & paths";
   assert.deepEqual([await names(P, "tasks"), await names(P, "documents")], [["Order seeds.md"], ["The plan.md"]]);
@@ -253,7 +235,7 @@ test("a store that gives no names leaves the ID as the name, and a store that gi
   assert.ok(at);
 });
 
-// A vault from before F0.24-81: each file has its ID as the name, and nothing says that Pencils gave it.
+// A vault from before F0.24-92: each file has its ID as the name, and nothing says that Pencils gave it.
 async function oldVault(t) {
   const made = await vault(t), { store, root, make, card, at } = made;
   store.givesNames = false;
@@ -296,6 +278,13 @@ test("the plan for old files changes nothing, the change gives all of them names
 
   await store.giveNames({ back: true });
   assert.deepEqual(await tree(root), before);
+
+  // After the change, each name follows its title.
+  await store.giveNames({ old: true });
+  for (const [kind, id, work] of [["tasks", first.id, "updateTask"], ["documents", note.id, "updateDocument"], ["boards", board.id, "updateBoard"]]) {
+    await store.mutate(async () => store[work](beds.id, id, { title: "Later", revision: (await store.read(store.file(beds.id, kind, id))).revision }));
+    assert.ok((await names("Projects", folder, kind)).some((name) => /^Later( 2)?\./.test(name)), kind);
+  }
 });
 
 test("the script shows the names, and changes them only with a copy that it checked", async (t) => {
@@ -326,7 +315,7 @@ test("the script shows the names, and changes them only with a copy that it chec
   assert.deepEqual(await tree(copy), before);
   const after = new Store(root), { tasks, warnings } = await after.snapshot(beds.id);
   after.close();
-  assert.deepEqual([tasks.find(({ id }) => id === first.id).place.replace(/ 2/g, ""), warnings], ["Projects/Garden/tasks/Dig the beds.md", []]);
+  assert.deepEqual([tasks.find(({ id }) => id === first.id).on_disk.replace(/ 2/g, ""), warnings], ["Projects/Garden/tasks/Dig the beds.md", []]);
   assert.match((await run()).out, /Each file has its name already/);
   await fs.rm(copy, { recursive: true });
   assert.equal((await run("--back", "--apply", "--copy", copy)).code, 0);

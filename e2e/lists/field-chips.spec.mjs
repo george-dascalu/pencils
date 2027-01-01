@@ -108,7 +108,7 @@ onDevices(["desktop", "phone"], () => test("assignee avatars are rounded squares
   square(await radius("#task-form .task-assignee"), "card");
   square(await radius(".task-relationship-assignee .task-assignee"), "relationships");
   await openView(page, "list", ".task-row");
-  square(await radius(device === "phone" ? ".phone-task-meta .task-assignee" : ".task-row .row-assignee .task-assignee"), "list");
+  square(await radius(device === "phone" ? ".phone-task .task-assignee" : ".task-row .row-assignee .task-assignee"), "list");
   if (device === "desktop") {
     await openView(page, "kanban", ".kanban-card");
     square(await radius(".kanban-card .task-assignee"), "kanban");
@@ -189,11 +189,11 @@ onDevices(["desktop", "ipad"], () => test("List and Tree rows use the list chips
   }
 }));
 
-// Owner feedback, 28 October 2026: the phone List and Tree summary line uses the
+// Owner feedback, 28 October 2026: the phone Tree summary line uses the
 // same chips as every other list.
-onDevices(["phone"], () => test("phone List and Tree summaries use the list chips", async ({ page }) => {
+onDevices(["phone"], () => test("phone Tree summaries use the list chips", async ({ page }) => {
   const ref = await reference(page);
-  for (const view of ["list", "tree"]) {
+  for (const view of ["tree"]) { // List has one line (phone-list-line.spec.mjs)
     const meta = `.task-row[data-task-order-row="${app.children[1].id}"] .phone-task-meta`;
     await openView(page, view, meta);
     const chips = {
@@ -234,9 +234,9 @@ onDevices(["desktop", "ipad"], () => test("Kanban cards use the list chips", asy
   listChips(ref, LIST[device], { assignee: await look(page, `${card} .task-assignee`), priority: await look(page, `${card} .priority`) }, "kanban");
 }));
 
-// Owner request, 30 October 2026: on phones, relationship rows look like List rows: the title
+// Owner request, 30 October 2026: on phones, relationship rows look like Tree rows: the title
 // first, then the type icon, ID, the field box at the same size and the due date.
-onDevices(["phone"], () => test("on phones relationship rows match the List rows' layout and sizes", async ({ page }) => {
+onDevices(["phone"], () => test("on phones relationship rows match the Tree rows' layout and sizes", async ({ page }) => {
   const child = app.children[1];
   const current = (await app.store.snapshot(app.project.id)).tasks.find((t) => t.id === child.id);
   if (!current.due) await app.store.updateTask(app.project.id, child.id, { revision: current.revision, due: "2026-11-05" });
@@ -246,7 +246,7 @@ onDevices(["phone"], () => test("on phones relationship rows match the List rows
     return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), font: cs.fontSize, text: el.textContent.trim() };
   }, selector);
   const row = `.task-row[data-task-order-row="${child.id}"]`;
-  await openView(page, "list", row);
+  await openView(page, "tree", row);
   const list = { title: await part(`${row} .phone-task-title`), key: await part(`${row} .phone-task-meta > span:not(.field-box, .due)`), box: await part(`${row} .phone-task-fields`), due: await part(`${row} .phone-task-fields .due`) };
   await page.locator(`[data-action="task-open"][data-id="${app.parent.id}"]:visible`).first().click();
   await chooseCardSection(page, "Relationships");

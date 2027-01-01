@@ -138,7 +138,7 @@ test("an unreadable register is refused, and numbers in use are never given out 
 test("restoring the register from history keeps it in its usual form", async (t) => {
   const { store, p, file } = await vault(t);
   await store.createTask(p.id, { title: "Second" });
-  const relative = path.relative(store.root, file).split(path.sep).join("/");
+  const relative = `Projects/${p.id}/identity.md`;
   const versions = await store.history(relative);
   const older = versions.find((v) => Object.keys(v.data.tasks).length === 1);
   assert.ok(older, "the register's history holds the one-card version");
@@ -154,7 +154,7 @@ test("restoring the register from history keeps it in its usual form", async (t)
 test("a register put back to an older version, or copied in from elsewhere, never hands out a live card's number", async (t) => {
   const { store, p, first, file, setLedger } = await vault(t, true);
   await store.createTask(p.id, { title: "Second" });
-  const relative = path.relative(store.root, file).split(path.sep).join("/");
+  const relative = `Projects/${p.id}/identity.md`;
   const older = (await store.history(relative)).find((v) => Object.keys(v.data.tasks).length === 1);
   await store.restoreVersion(relative, older.revision, (await store.read(file)).revision);
   assert.equal((await store.createTask(p.id, { title: "Third" })).number, 3);
@@ -256,7 +256,7 @@ test("a failed save, an attachment or a note saved from a board doesn't make the
   await fs.writeFile(onDisk(root, note), "Old text\n");
   await store.editCanvasNote(p.id, { file: note, revision: (await store.canvasNote(p.id, note)).revision, body: "New text\n" });
   // Another app saves a document.
-  store.changed(onDisk(root, "Projects", p.id, "documents", "d-elsewhere.md"));
+  store.changed(onDisk(root, "Projects", p.id, "documents", "d-0123abcd.md"));
   let lists = 0;
   const read = store.readChildren.bind(store);
   store.readChildren = (project, kind, ...rest) => { if (kind === "tasks") lists++; return read(project, kind, ...rest); };

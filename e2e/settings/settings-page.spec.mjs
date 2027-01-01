@@ -57,7 +57,8 @@ test("without a project, leaving Settings saves the organisation field being typ
   await page.locator("[data-action=settings-close]").click();
   const title = async () => (await (await fetch(`${app.base}/api/organisations`)).json()).organisations.find((o) => o.id === id).title;
   await expect.poll(title).toBe("Saved on leaving");
-  await app.store.updateOrganisation(id, { title: original, revision: (await app.store.getOrganisation(id)).revision });
+  // After the save: its note gets the new name at the end.
+  await app.store.mutate(async () => app.store.updateOrganisation(id, { title: original, revision: (await app.store.getOrganisation(id)).revision }));
 });
 
 test("switching organisation from Settings without a project opens that organisation", async ({ page }) => {

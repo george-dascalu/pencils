@@ -118,6 +118,7 @@ export function frameHost({ hash, off, phone, tab }) {
   // (e) A tab: Obsidian has the navigation, the colours and the bars.
   const root = document.documentElement;
   root.dataset.tab = tab.kind || "";
+  root.toggleAttribute("data-phone", Boolean(tab.phone)); // the header of a phone has the button of the search, also for the views with a period
   if (tab.kind === "new") { // the person closed the form
     let open = false;
     new MutationObserver(() => { const now = Boolean(document.querySelector("dialog")); if (open && !now) send({ closed: true }); open = now; }).observe(root, { childList: true, subtree: true });
@@ -149,7 +150,9 @@ export function frameHost({ hash, off, phone, tab }) {
   dress(tab.look);
   // A closed frame may not write the clipboard, so the host does it.
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text) => send({ copy: String(text) }) } });
-  function fromHost({ look, saved, insets, changed, tools, sort, scroll, press }) {
+  let { panel } = tab; // the choice of the person: a card opens in the editor of the page
+  const keeps = (project) => panel && project && !/^ds-/.test(project); // the host has the answer for a note of a data source, and for a card that the page does not know
+  function fromHost({ look, saved, panel: choice = panel, insets, changed, tools, sort, scroll, press }) {
     if (press) { // a button of Obsidian that does the work of one in the page, also of one that is not on the screen
       const until = performance.now() + 5000, go = () => {
         const button = document.querySelector(press);
@@ -158,6 +161,7 @@ export function frameHost({ hash, off, phone, tab }) {
       go();
     }
     if (look) dress(look);
+    panel = choice;
     if (saved) Object.assign(localStorage, saved);
     if (insets) for (const side of ["top", "bottom"]) root.style.setProperty(`--inset-${side}`, insets[side]);
     if (changed !== undefined) {
@@ -180,7 +184,7 @@ export function frameHost({ hash, off, phone, tab }) {
     }
   }
   // public/app.js calls openCard where the page opens a card. The panel "Card details" is the editor of one card.
-  window.pencilsHost = { ...(tab.card && { window: `?window=card&card=${tab.card}` }), openCard: (card, project) => (card === tab.card ? false : send({ card, project })) };
+  window.pencilsHost = { ...(tab.card && { window: `?window=card&card=${tab.card}` }), openCard: (card, project) => (card === tab.card || keeps(project) ? false : send({ card, project })) };
   // A download: the host has the files. The page makes most of them as a blob and presses a link that is not in the document.
   const blobs = new Map(), make = URL.createObjectURL.bind(URL), drop = URL.revokeObjectURL.bind(URL), realClick = HTMLAnchorElement.prototype.click;
   URL.createObjectURL = (blob) => { const url = make(blob); blobs.set(url, blob); return url; };
@@ -192,8 +196,8 @@ export function frameHost({ hash, off, phone, tab }) {
   HTMLAnchorElement.prototype.click = function () { if (this.hasAttribute("download")) save(this); else realClick.call(this); };
   addEventListener("click", (event) => {
     const { target } = event, file = target.closest?.("a[download]"), note = target.closest?.('[data-action="note-open"], [data-feature="global-open"]');
-    if (note) { // a link in a text, or a card in Capacity: it can be a document, or in another project
-      const { kind, id, project } = note.dataset;
+    const { kind, id, project } = note?.dataset || {};
+    if (note && (kind === "document" || !keeps(project))) { // a link in a text, or a card in Capacity: it can be a document, or in another project
       event.stopImmediatePropagation();
       return send({ [kind === "document" ? "document" : "card"]: id, project });
     }

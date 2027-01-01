@@ -38,7 +38,8 @@ test("the personal space stays out of organisation project lists", async ({ page
   await expect(page.locator("#project-select")).not.toContainText("Personal");
   await openSidebar(page);
   await page.locator(".sidebar").getByRole("button", { name: "Personal", exact: true }).click();
-  await expect(page.locator(".topbar strong")).toHaveText("Personal");
+  // The header has the name of the space only until the last document opens, so the address is the sure sign.
+  await expect(page).toHaveURL(new RegExp(`#project/${app.personal.id}/documents`));
   await expect(page.locator(".documents-workspace")).toBeVisible();
 });
 

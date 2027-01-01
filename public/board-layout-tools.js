@@ -270,7 +270,7 @@ export function boardLayoutTools(ctx, basic) {
         !["board", "drawing"].includes(state.view) ||
         state.dialog ||
         (e.key === "Tab" && (e.ctrlKey || e.metaKey || e.altKey)) ||
-        e.target.closest('input,textarea,select,[contenteditable="true"]')
+        e.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])')
       )
         return;
       if (

@@ -7,6 +7,7 @@ import { taskFieldColor } from './task-colors.js';
 import { bottomBarTop } from './popover-position.js';
 import { newCardProject, NO_NEW_CARDS } from './source-join.js';
 import { hoursTop } from './calendar-hours.js';
+import { unroll } from './motion.js';
 
 // The block always marks the chosen range. A narrow column or a short event can
 // borrow room for the controls, including at the last hour and the right edge.
@@ -32,7 +33,8 @@ function fitWeekDraft() {
 
 // Planner and Week share a local draft, explicit submit and an idempotent retry.
 // Only the layout sees Week's placeholder. It never enters the project's tasks.
-export function calendarCreate(ctx) {
+// `showDay` brings a day into view before its form opens.
+export function calendarCreate(ctx, showDay) {
   const { state, esc, icon, renderView } = ctx;
   let draft = null;
   keepsWork(() => !!(draft?.busy || draft?.title?.trim()));
@@ -43,6 +45,7 @@ export function calendarCreate(ctx) {
   function open(details) {
     if (draft?.busy) return;
     if (state.data_sources && !newCardProject(state, details.defaults)) return ctx.toast(NO_NEW_CARDS, true);
+    showDay(details.day);
     // Selecting another slot changes the schedule of this draft until Save or Cancel.
     const moving = details.week && draft?.week && current(draft);
     draft = moving ? { ...draft, ...details } : { project: state.project.id, title: '', request: randomUUID(), ...details };
@@ -55,8 +58,8 @@ export function calendarCreate(ctx) {
     else if (created) selector = `[data-calendar-card="${CSS.escape(created.id)}"] .calendar-card-title`;
     else if (d.defaults.start_time) selector = `.calendar-hours-day[data-calendar-date="${d.day}"] [data-hour="${parseInt(d.defaults.start_time, 10)}"]`;
     else selector = `[data-feature="date-task"][data-date="${d.day}"]`;
-    // The day of an event of Week can be out of view.
-    (liveMatch(selector) || (d.week ? document.querySelector('.calendar-scroll') : null))?.focus({ preventScroll: true });
+    // The day can be out of view.
+    (liveMatch(selector) || document.querySelector('.calendar-scroll'))?.focus({ preventScroll: true });
   }
   function close() {
     const d = draft;
@@ -107,7 +110,7 @@ export function calendarCreate(ctx) {
       d.busy = false; d.error = error.message;
       if (draft === d && current(d)) {
         renderView(true);
-        if (d.week) ctx.toast(d.error, true);
+        if (d.week || !liveMatch('[data-calendar-create]')) ctx.toast(d.error, true); // the form can be out of view
         focusOnOpen(host()?.elements.title, host()?.querySelector('[type="submit"]'));
       }
     }
@@ -126,10 +129,15 @@ export function calendarCreate(ctx) {
     </form>`;
   }
   return {
-    startWeek(defaults) {
+    // `shown`: the height of the pressed range that the new event takes over.
+    startWeek(defaults, shown = 0) {
       open({ week: true, day: defaults.start || defaults.due, defaults });
+      const form = host(), block = form?.closest('.calendar-week-draft');
+      if (block) unroll(block, Math.max(block.offsetHeight, form.offsetHeight), shown, form.querySelectorAll('input, .week-board-create-actions'));
     },
     draftDay: () => draft?.week ? draft.day : '',
+    // The new card of the Planner, if its day is one of `view`: its row stays while it is open.
+    boardDraft: (view, field) => current(draft) && !draft.week && draft.field === field && view.includes(draft.day) ? [field === 'tags' ? { tags: draft.value ? [draft.value] : [] } : draft.defaults] : [],
     weekDraft(days) {
       observer.disconnect();
       if (!draft?.week) return;

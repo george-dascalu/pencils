@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Gives the files of a vault from before F0.24-81 the names of their titles (server/names.js). First stop the server that
+// Gives the files of a vault from before F0.24-92 the names of their titles (server/names.js). First stop the server that
 // uses the vault.
 //   node scripts/readable-names.mjs <vault>                          shows the new names and changes nothing
 //   node scripts/readable-names.mjs <vault> --apply --copy <folder>  makes a copy of the vault, checks it, and gives the names
@@ -8,6 +8,8 @@ import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import { resolveCard, resolveDocument } from "../public/document-model.js";
+import { relink } from "../server/names.js";
 import { Store } from "../server/store.js";
 
 const stop = (text) => { console.error(text); process.exit(1); };
@@ -22,14 +24,14 @@ async function files(folder) {
   for (const name of names.sort()) if (!/^\.pencils\/(?:writer\.lock|tmp)(?:\/|$)/.test(name)) all.set(name, createHash("sha256").update(await fs.readFile(path.join(folder, name))).digest("hex"));
   return all;
 }
-// All records without their places, and a link without its name: the change must leave this as it is.
+// All records without their places, and each link with the ID that it opens: the change must leave this as it is.
 async function records() {
   const store = new Store(root, { readOnly: true }), { organisations } = await store.listOrganisations(), { projects, warnings } = await store.list(), all = new Map(), said = [...warnings];
-  const plain = ({ revision, place, saved_as, ...record }) => JSON.stringify(record).replace(/\[\[[^\]\n]*\]\]/g, "[[]]");
+  const plain = ({ revision, on_disk, saved_as, body, ...record }, { tasks = [], documents = [] } = {}) => JSON.stringify([record, body && relink(body, (target) => (resolveDocument(target, documents, tasks) || resolveCard(target, tasks))?.id)]);
   for (const one of organisations) all.set(one.id, plain(one));
   for (const { id } of projects) {
     const { project, tasks, documents, boards, warnings } = await store.snapshot(id);
-    for (const one of [project, ...tasks, ...documents, ...boards]) all.set(`${id}/${one.id}`, plain(one));
+    for (const one of [project, ...tasks, ...documents, ...boards]) all.set(`${id}/${one.id}`, plain(one, { tasks, documents }));
     said.push(...warnings.map((text) => `${id}: ${text}`));
   }
   return { all, said };
@@ -44,7 +46,7 @@ if (!apply) { console.log(`${plan.length} files and folders get a new name. Noth
 // The plugin writes down each new name, so that it knows an old file that Obsidian Sync brings back (server/strays.js).
 if (await fs.stat(path.join(root, "Home device.md")).catch(() => null)) stop("The plugin uses this folder. Change the names in the settings of Pencils in Obsidian.");
 if (!to) stop("Name a folder for the copy: --copy <folder>.");
-if (!path.relative(root, to).startsWith("..")) stop("The copy must be outside the vault.");
+if (!path.relative(await fs.realpath(root), await fs.realpath(to).catch(() => to)).startsWith("..")) stop("The copy must be outside the vault.");
 if (!(await fs.stat(to).catch(() => null))) await fs.cp(root, to, { recursive: true, preserveTimestamps: true, filter: (from) => path.relative(root, from) !== path.join(".pencils", "writer.lock") });
 const [mine, theirs] = [await files(root), await files(to)];
 if (mine.size !== theirs.size || [...mine].some(([name, sum]) => theirs.get(name) !== sum)) stop(`${to} is not a copy of the vault. Nothing is changed.`);

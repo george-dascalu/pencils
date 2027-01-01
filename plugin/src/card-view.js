@@ -59,12 +59,13 @@ export function cardView(plugin, pencils) {
   const dress = async () => {
     for (const leaf of workspace.getLeavesOfType("markdown")) if (!off && leaf.view instanceof MarkdownView) {
       const { view } = leaf, { file } = view, fields = pencils.started() && record(file);
+      if (pencils.started() && file?.path.startsWith(`${pencils.folder}/Projects/`)) pencils.store().catch(() => {}); // it can be the only tab of this start
       if (!fields || dressed.get(view)?.path !== file.path) undress(leaf);
       if (!fields) continue;
       const { project: id, kind } = fields, store = await pencils.store(), load = () => store.snapshot(id, { summaries: true }).catch(() => null), project = await load();
       if (off || view.file !== file) continue; // the note can change while the store answers
-      const mine = (one) => `${pencils.folder}/${one.place || one.file}` === file.path, item = project?.[kind].find(mine); // a copy of the file has the same ID
-      const wrong = !item && project?.warnings.find((text) => text.startsWith(`${kind}/${file.name}: `));
+      const mine = (one) => `${pencils.folder}/${one.on_disk || one.file}` === file.path, item = project?.[kind].find(mine); // a copy of the file has the same ID
+      const wrong = !item && project?.warnings.find((text) => text.startsWith(`${kind}/${file.name}: `) || (text.startsWith(`${kind}: `) && text.includes(`"${file.basename}"`))); // or two files with one ID
       if (!item && !wrong) { undress(leaf); continue; }
       const edit = (change) => pencils.edit(id, kind, item.id, change), after = () => dress();
       let head = () => titleHead(item.title, { edit, after }), foot = () => null;

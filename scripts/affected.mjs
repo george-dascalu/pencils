@@ -21,7 +21,7 @@ import { TIERS } from "./tiers.mjs";
 const NONE = [/\.md$/, /^test\//, /^plugin\//, /^reports\//, /^artifacts\//, /^\.claude\//, /^scripts\/(release|deploy|affected|mutants|tiers|public-text|readable-names)\.mjs$/, /^scripts\/pre-push$/];
 const SHARED = [
   /^public\/(app|features|navigation|project-layout|sync|save-state|open-focus|editable-controls|overflow-title|app-status|app-version|appearance|layout-width|popover-position|popup-motion|motion|deferred-controller|uuid|layout-tray|morph|unsent-work|offline-copy|drawing-worker|keep-scroll)\.js$/,
-  /^public\/(controls|styles|appearance|enhancements|project-layout|fonts|themes|title-states)\.css$/,
+  /^public\/(controls|styles|appearance|enhancements|project-layout|fonts|themes|title-states|dropdown-states)\.css$/,
   /^public\/[^/]+\.html$/,
   /^server\//, /^e2e\/fixtures\.mjs$/, /^scripts\/browser-coverage\.mjs$/, /^e2e\/helpers\//, /^playwright\.config/, /^package(-lock)?\.json$/,
   /^scripts\/(build|postinstall)/, /^tsconfig/, /^(Dockerfile|compose|\.dockerignore)/,
@@ -38,7 +38,7 @@ const AREAS = {
   documents: /^(drag-feedback|history-pages|document-|project-documents|folder-|list-panel|markdown|rich-toolbar-scroll|rich-checklist|checklist|sketch-|ink-capture|task-fields)/,
   tasks: /^(source-join|history-pages|task-(?!timeline)|card-fields|draft-|attachment-preview|recurrence-|dependency-model|hierarchy-model)/,
   lists: /^(source-join|source-settings|source-switch|source-card|grid(?!-merge)|table-|kanban-|list-view|tree-view|task-fields|card-(menu|root|tile)|view-layout|project-filters|drag-feedback|task-row-editor|task-order-model|task-reorder|task-group-(order|collapse)|task-colors|card-key|slide-moves)/,
-  planning: /^(source-join|source-settings|source-switch|source-card|drag-feedback|slide-moves|card-(menu|root|tile)|calendar|capacity|planning|project-filters|range-menu|timeline-|task-timeline|task-fields|schedule-|teams)/,
+  planning: /^(source-join|source-settings|source-switch|source-card|drag-feedback|slide-moves|card-(menu|root|tile)|calendar|capacity|planning|project-filters|range-menu|timeline-|task-timeline|task-fields|schedule-|teams|view-tools)/,
   settings: /^(source-settings|list-view|task-fields|hotkey|history-pages|project-create|project-settings|setting-rows|settings-|project-tags|project-calendar-feed|project-records|debug-log|personal-settings|capture-settings|style-settings|project-sources|source-model|project-automations|workflow-|teams|recovery-ui|backup-limits|type-look-settings)/,
   navigation: /^(hotkey|boot-progress|help|topbar-title|bookmarks|bottom-bar|roadmap|search-items|item-window)/,
   home: /^home/,

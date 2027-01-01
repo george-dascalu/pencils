@@ -19,7 +19,7 @@ export async function findCard(app, pencils) {
   const store = await pencils.store(), cards = [];
   for (const { id, title: project, archived } of (await store.list()).projects) if (!archived)
     for (const card of (await store.children(id, "tasks", { shared: true })).items) if (!card.archived)
-      cards.push({ project, id, card, changed: app.vault.getAbstractFileByPath(`${pencils.folder}/${card.file}`)?.stat.mtime ?? 0 });
+      cards.push({ project, id, card, changed: app.vault.getAbstractFileByPath(`${pencils.folder}/${card.on_disk || card.file}`)?.stat.mtime ?? 0 });
   new Pick(app, "Find a card", cards.sort((a, b) => b.changed - a.changed), ({ project, card }) => `${card.key} ${card.title} · ${project}`,
     ({ id, card }, event) => pencils.openCard(id, card.id, app.workspace.getLeaf(Keymap.isModEvent(event)), true)).open();
 }

@@ -72,6 +72,9 @@ export const TIERS = [
     "test/stopped-save.test.js", // a save that stops at any write leaves whole notes
     "test/read-only-store.test.js", // a read-only copy changes no file
     "test/names.test.js", // a folder or a note with any name keeps its project or organisation
+    "test/name-cases.test.js", // a restored backup, two files of one record and unusual names keep each text with its record (data safety)
+    "test/board-copies.test.js", // a copy of a board takes neither the ID nor the content of the first one (data safety)
+    "test/name-links.test.js", // a link still opens the same card or document after a new title
     "test/readable-names.test.js", // a file has its title as its name, and a save that stops takes a new name back (data safety)
     "test/adapter-store.test.js", // what the store does for an app such as Obsidian
     "test/markdown-links.test.js", // [[links]] to cards and documents
@@ -172,6 +175,7 @@ export const TIERS = [
     "e2e/lists/kanban-touch-drag.spec.mjs", // drag a Kanban card by touch on phone/iPad
     "e2e/lists/kanban-viewport.spec.mjs", // use Kanban full window, drag saves status
     "e2e/lists/phone-row-fields.spec.mjs", // change status/assignee/priority from a phone row
+    "e2e/lists/phone-list-line.spec.mjs", // read and change a card in the one line of a phone's List
     "e2e/lists/quiet-cell-saves.spec.mjs", // edit a Table cell; save fails or is pending
     "e2e/lists/source-local-fields.spec.mjs", // edit imported source card fields locally (data safety)
     "e2e/lists/task-reorder.spec.mjs", // reorder cards by drag or Alt+Arrow in List/Tree/Table
@@ -196,6 +200,7 @@ export const TIERS = [
     "e2e/planning/calendar-hours.spec.mjs", // create a timed card by dragging hours
     "e2e/planning/calendar-week-header.spec.mjs", // compact day headers retain all-day creation and drops
     "e2e/planning/calendar-days.spec.mjs", // choose how many days Week and Week board show
+    "e2e/planning/calendar-layout-menu.spec.mjs", // one menu for the layout, the days and the card IDs
     "e2e/lists/source-changes.spec.mjs", // a new status of an issue goes to Jira, and its dates stay here as a plan
     "e2e/lists/notes-sources.spec.mjs", // the notes of a folder or a tag show as read-only cards in each view of a project
     "e2e/lists/jira-sources.spec.mjs", // the issues of a Jira query show as read-only cards in each view of a project
@@ -205,6 +210,8 @@ export const TIERS = [
     "e2e/planning/calendar-move.spec.mjs", // move a timed card on the calendar
     "e2e/planning/calendar-lift.spec.mjs", // a press lifts a card in Week, and a swipe or a click does not move it
     "e2e/planning/calendar-week-scroll.spec.mjs", // scroll Week sideways through the days
+    "e2e/planning/planner-scroll.spec.mjs", // scroll the Planner sideways through the days
+    "e2e/planning/phone-bars.spec.mjs", // one bar for the Calendar and Capacity on phones
     "e2e/planning/calendar-month-touch.spec.mjs", // a finger's swipe on a Month bar never changes saved dates
     "e2e/planning/timeline-touch.spec.mjs", // a finger's swipe on a Timeline bar never changes saved dates
     "e2e/planning/today-button.spec.mjs", // Today in Calendar and Timeline, and both open at today
@@ -608,6 +615,7 @@ export const TIERS = [
     "e2e/planning/calendar-month-scroll.spec.mjs", // scroll Month layout
     "e2e/planning/calendar-zoom.spec.mjs", // zoom hourly calendar
     "e2e/planning/calendar-quarter-line.spec.mjs", // the line at the quarter under the mouse
+    "e2e/planning/calendar-new-event.spec.mjs", // a new event opens from that line
     "e2e/planning/overview-deadlines.spec.mjs", // view Overview deadlines
     "e2e/planning/teams-capacity.spec.mjs", // set teams and view Capacity
     "e2e/planning/timeline-bar-handles.spec.mjs", // resize Timeline bars and draw arrows
@@ -661,6 +669,7 @@ export const TIERS = [
     "e2e/ui/popup-motion.spec.mjs", // open card editor and date popups
     "e2e/ui/recovery-copy.spec.mjs", // read backup action names
     "e2e/ui/toolbar-scroll.spec.mjs", // scroll overflowing toolbars
+    "e2e/ui/dropdown-states.spec.mjs", // point at, open and choose from each dropdown
     "e2e/ui/title-states.spec.mjs", // edit a title, go through the cards with the keyboard, see the open card
     "e2e/ui/type-scale.spec.mjs", // read headings and menus
     "e2e/ui/ui-assessment.spec.mjs", // UI assessment findings

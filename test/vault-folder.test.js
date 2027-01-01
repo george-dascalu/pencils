@@ -110,9 +110,10 @@ test("a name that goes away while the app reads the names is free for another ca
     if (file === old) { inner.identify = identify; await fs.rename(old, path.join(path.dirname(old), "Dig deeper.md")); }
     return identify(file);
   };
+  await fs.appendFile(old, "More\n"); // the app reads only the names of files that changed
   await inner.lookAgain();
+  assert.equal(inner.identify, identify);
   await fs.rename(other, old);
-  inner.changed(null);
   const { tasks, warnings } = await store.snapshot(garden.id);
   assert.deepEqual([tasks.map(({ id }) => id).sort(), warnings], [[dig.id, water.id].sort(), []]);
 });
@@ -585,6 +586,25 @@ test("a board has the paths of the vault, and keeps the objects of both programs
   store.of(garden.id).changed(null);
   const now = (await store.snapshot(garden.id)).boards.find(({ id }) => id === board.id);
   assert.deepEqual(now.nodes.map(({ id }) => id).sort(), ["a", "b", "c"]);
+});
+
+// Sync can bring a new name of a board before it takes the old file away, and only the plugin knows that (strays.js).
+test("the app leaves the ID of a copied board, and the logs for Sync, to the plugin", async (t) => {
+  const { store, desk, folder, garden, dig, disk } = await setUp(t), inner = store.of(garden.id), at = { project: garden.id };
+  Object.defineProperty(inner, "copyRest", { value: 0 }); // the copy rests for long enough
+  const plan = await store.mutate(() => store.createBoard(garden.id, { title: "Plan" }), at), file = disk("Projects", garden.id, "boards", `${plan.id}.canvas`), copy = path.join(path.dirname(file), "Plan 1.canvas");
+  const said = async () => JSON.parse(await fs.readFile(copy, "utf8")).pencils.id;
+  await fs.copyFile(file, copy);
+  inner.changed(copy);
+  assert.equal((await store.snapshot(garden.id)).boards.length, 3); // with the first board of the project
+  const { revision } = await store.read(store.file(garden.id, "tasks", dig.id));
+  await store.mutate(() => store.updateTask(garden.id, dig.id, { title: "Dig deep", revision }), at);
+  assert.equal(await said(), plan.id);
+  for (const hidden of [".pencils", ".pencils-server"]) assert.deepEqual((await fs.readdir(path.join(folder, hidden))).filter((name) => /renames|versions/.test(name)), []);
+  desk.changed(null);
+  Object.defineProperty(desk, "copyRest", { value: 0 });
+  await desk.tidy();
+  assert.notEqual(await said(), plan.id);
 });
 
 // A call with no rule could save in the wrong place, so it stops, and this test says it first.

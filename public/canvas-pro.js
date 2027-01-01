@@ -1,4 +1,5 @@
 import { boardCardVisible, boardCardCustomFields } from "./board-card-fields.js";
+import { focusOnOpen } from "./open-focus.js";
 import { sourceReadOnly } from "./source-model.js";
 import { boardScene, paintOverviewEdges } from "./board-scene.js";
 import { resizeTaskCard, taskCardHeight } from "./task-card-layout.js";
@@ -1536,7 +1537,7 @@ export function canvasPro(ctx, basic) {
         preview.style.textAlign = value;
       },
     });
-    if (focusTitle && title) title.focus({ preventScroll: true });
+    if (focusTitle && title) focusOnOpen(title);
     positionInline();
     updateUndo();
   }
@@ -2755,9 +2756,11 @@ export function canvasPro(ctx, basic) {
             row: +cell.dataset.gridRow,
             column: +cell.dataset.gridColumn,
           };
+        // The press captures the pointer, so the event is on the whole card: look at what is under the pointer.
+        const under = document.elementFromPoint(event.clientX, event.clientY);
         inline(
           index.get(node.dataset.node),
-          !!event.target.closest("[data-inline-title],.grid-grip"),
+          !!(node.contains(under) ? under : event.target).closest("[data-inline-title],.grid-grip"),
         ).catch((e) => toast(e.message, true));
       }
     },

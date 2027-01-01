@@ -2,6 +2,7 @@
 // button on phones and a "no date" button that does not look like Sort; a phone Timeline gives an
 // undated card its full list column; the line of today ends at the last row.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
+import { reveal } from "../helpers/menu-controls.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Harbour", key: "HF" });
@@ -49,8 +50,9 @@ onDevices(["phone"], () => test("the period row of a Calendar in an Obsidian tab
   await open(page, "calendar");
   await today(page).waitFor();
   expect((await rect(today(page))).left).toBeGreaterThanOrEqual(0);
-  // How far the row starts from the left edge of its toolbar.
-  const start = () => page.locator("#view-toolbar .view-controls").evaluate((el) => Math.round(el.getBoundingClientRect().left - el.parentElement.getBoundingClientRect().left));
+  // How far the search starts from the left edge of its toolbar.
+  await reveal(page.locator("#search"));
+  const start = () => page.locator("#view-toolbar .toolbar-left").evaluate((el) => Math.round(el.getBoundingClientRect().left - el.parentElement.getBoundingClientRect().left));
   expect(await start(), "under the menu button").toBeLessThan(0);
   await page.evaluate(() => document.documentElement.setAttribute("data-tab", ""));
   expect(await start(), "at the page's edge in a tab").toBe(0);
@@ -59,7 +61,7 @@ onDevices(["phone"], () => test("the period row of a Calendar in an Obsidian tab
 
 onDevices(["desktop", "phone"], () => test("the button for cards with no date says so and has no clock", async ({ page }) => {
   await open(page, "calendar");
-  const button = page.locator("[data-calendar-unscheduled]");
+  const button = await reveal(page.locator("[data-calendar-unscheduled]"));
   await expect(button).toHaveAccessibleName("Cards with no date: 1");
   await expect(button).toHaveText("1");
   // The calendar with a minus: Lucide calendar-minus.

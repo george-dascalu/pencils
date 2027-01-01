@@ -21,7 +21,7 @@ import { DEFAULT_ORGANISATION } from "./values.js";
 const FIRST = ["address", "attach", "attachment", "boardDependency", "canvasBacklinks", "canvasNote", "canvasNoteChoices", "children", "createBoard", "createDocument", "createTask", "deleteTask", "delta", "editCanvasNote", "ensureTaskIdentities", "file", "getDocument", "history", "historyPage", "historyVersion", "importNotes", "projectDir", "projectTrash", "read", "removeRecord", "resolveFile", "restoreProjectTrash", "restoreTask", "restoreVersion", "safe", "sketch", "snapshot", "temporary", "undoBoard", "updateBoard", "updateDocument", "updateProject", "updateTask", "write"];
 // These need no place, or are only for the vault of the server.
 const SERVER = ["announce", "checkRevision", "createOrganisation", "demo", "personalSpace", "validateBoard", "validateTask"];
-const OWN = ["auditRecord", "backupBytes", "backups", "close", "createBackup", "createProject", "getOrganisation", "importBackup", "importBackupBytes", "init", "issues", "keyOwners", "list", "listOrganisations", "mutate", "of", "organisationFile", "overview", "public", "purgeTrash", "pruneHistory", "ready", "restoreBackup", "restoreTrash", "trash", "updateOrganisation", "verifyBackup", "watch"];
+const OWN = ["auditRecord", "backupBytes", "backups", "close", "createBackup", "createProject", "getOrganisation", "importBackup", "importBackupBytes", "init", "issues", "keyOwners", "list", "listOrganisations", "mutate", "of", "organisationFile", "overview", "public", "purgeTrash", "pruneHistory", "ready", "restoreBackup", "restoreTrash", "steady", "trash", "updateOrganisation", "verifyBackup", "watch"];
 export const RULES = new Set([...FIRST, ...SERVER, ...OWN]);
 
 const exists = (file, mode) => fs.access(file, mode).then(() => true, () => false);
@@ -177,6 +177,7 @@ export function withFolder(main, root, place) {
     of,
     async init() { await main.init(); await look(); },
     async ready() { await main.ready(); await look(); },
+    steady: (read, whole) => main.steady(() => (folder && !away ? folder.steady(read, whole) : read()), whole),
     watch() { watching = true; main.watch(); folder?.watch(); },
     close() { watching = false; main.close(); folder?.close(); },
     // A save that names its project waits only for the place of that project.

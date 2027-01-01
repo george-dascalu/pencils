@@ -14,9 +14,12 @@ export function indexFile(store, adapter, file) {
   return {
     async load() {
       try {
-        const { app, root, notes, summaries, boards = [] } = JSON.parse(await adapter.read(file));
-        if (app !== version || root !== store.root) return 0; // a new version can read a note in another way, and the owner can choose another folder
-        for (const [name, key, data, body, revision] of notes) store.cache.set(name, { key, record: { data, body, revision } });
+        const { app, root, home, names = [], notes, summaries, boards = [] } = JSON.parse(await adapter.read(file));
+        if (root !== store.root) return 0; // the owner can choose another folder
+        store.namesSeen = new Map(names);
+        for (const [name, key, data, body, revision] of notes) store.cache.set(name, { key: app === version ? key : "", record: { data, body, revision } }); // a new version can read a note in another way, so it reads all
+        store.complete = Boolean(home && store.home);
+        if (app !== version) return 0;
         for (const [name, one] of summaries) store.summaries.set(name, one);
         for (const [name, one] of boards) store.known.set(name, one);
         saved = state();
@@ -26,7 +29,7 @@ export function indexFile(store, adapter, file) {
     async save() {
       const now = state();
       if (now === saved) return;
-      await adapter.write(file, JSON.stringify({ app: version, root: store.root, notes: notes(), summaries: [...store.summaries], boards: [...store.known] }));
+      await adapter.write(file, JSON.stringify({ app: version, root: store.root, home: store.complete, names: [...store.namesSeen], notes: notes(), summaries: [...store.summaries], boards: [...store.known] }));
       saved = now;
     },
   };

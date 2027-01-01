@@ -521,7 +521,7 @@ body {
   color: var(--green);
 }
 [data-theme="dark"] .sidebar select {
-  background: var(--side);
+  background-color: var(--side);
 }
 [data-theme="dark"] .toast {
   background: var(--surface-soft);

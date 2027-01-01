@@ -19,7 +19,6 @@ const open = async (page, view) => {
 const planner = async (page) => {
   await open(page, "calendar");
   await (await reveal(page.locator("#calendar-mode"))).selectOption("board");
-  await page.locator(".mobile-view-options[open]").getByRole("button", { name: "Close view options", exact: true }).click();
   await expect(page.locator(".week-board-backlog")).toBeVisible();
 };
 const box = (locator) => locator.evaluate((el) => el.getBoundingClientRect().toJSON());

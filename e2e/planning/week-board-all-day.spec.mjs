@@ -17,7 +17,7 @@ onDevices(['desktop', 'phone'], () => test('All day stays first, compact and edi
   await expect(allDay.locator('[data-calendar-date="2026-11-02"]')).toContainText('Deadline');
   await expect(allDay.locator('.week-board-card')).toHaveCount(1);
   await expect(page.locator('.week-board-backlog .week-board-title')).toHaveText([/Unscheduled idea$/]);
-  const cell = allDay.locator('.week-board-cell').first();
+  const cell = allDay.locator('.week-board-cell:not([inert])').first();
   expect((await cell.boundingBox()).height).toBeLessThan(160);
   const add = cell.locator('[data-week-board-add]');
   await add.click();

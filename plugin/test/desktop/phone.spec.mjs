@@ -113,3 +113,54 @@ test("on a phone the search starts at the left edge, below the header", async ()
   expect((await box(inTab().locator("#view-toolbar .search"))).x).toBeLessThanOrEqual(12);
   noFaults();
 });
+
+// Owner request, 1 January 2027: fewer bars on a phone. The search of the Calendar waits behind the same button as in the List.
+test("on a phone the Calendar has one bar, and the header's button shows its search and its filters", async () => {
+  await phone();
+  await openPlace("Calendar");
+  const find = page.locator(`${active} .view-action[aria-label="Search and filter"]`), bar = inTab().locator("#view-toolbar"), search = bar.locator("#search"), layout = bar.locator("#calendar-mode-button");
+  await expect(layout).toBeVisible({ timeout: 8000 });
+  await expect(search).toBeHidden();
+  await expect(bar.locator("[data-view-tools]"), "one button, in the header").toBeHidden();
+  await layout.click();
+  await bar.getByRole("button", { name: "Planner", exact: true }).click();
+  await expect(inTab().locator(".week-board")).toBeVisible();
+  const one = await box(bar), period = await box(bar.locator(".planning-period > h2"));
+  expect(one.height).toBeLessThanOrEqual(60);
+  expect(period.x, "no space for a menu button that is not here").toBeLessThanOrEqual(16);
+  expect((await box(layout)).x + 44).toBeGreaterThan(370);
+  await shot(page, "phone-calendar");
+  await find.click();
+  await expect(search).toBeVisible();
+  expect((await box(search)).y).toBeGreaterThanOrEqual(period.bottom);
+  expect((await box(search)).x).toBeLessThanOrEqual(12);
+  await shot(page, "phone-calendar-tools");
+  await find.click();
+  await expect(search).toBeHidden();
+  await openPlace("Timeline");
+  await expect(inTab().locator(".task-timeline")).toBeVisible({ timeout: 8000 });
+  await expect(bar).toBeHidden();
+  await find.click();
+  await expect(search).toBeVisible();
+  noFaults();
+});
+
+test("the header's button also works when the phone lies on its side", async () => {
+  await phone();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openPlace("Calendar");
+  const find = page.locator(`${active} .view-action[aria-label="Search and filter"]`), search = inTab().locator("#search");
+  await expect(inTab().locator("#calendar-mode-button")).toBeVisible({ timeout: 8000 });
+  await expect(search).toBeHidden();
+  await find.click();
+  await expect(search).toBeVisible();
+  await shot(page, "phone-calendar-side");
+  noFaults();
+});
+
+test("on a desktop the Calendar keeps its search in its bar, and the header has no button for it", async () => {
+  await openPlace("Calendar");
+  await expect(inTab().locator("#search")).toBeVisible({ timeout: 8000 });
+  await expect(page.locator(`${active} .view-action[aria-label="Search and filter"]`)).toBeHidden();
+  noFaults();
+});

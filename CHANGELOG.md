@@ -5,24 +5,90 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Added
-- **F0.24-82** You can open one project in two places: in the Pencils plugin in Obsidian, and in the app. Both use the same files.
+- **F0.24-93** You can open one project in two places: in the Pencils plugin in Obsidian, and in the app. Both use the same files.
   - The app shows the projects of the folder `Pencils` in your vault beside its own projects. A change on one side shows on the other side in approximately one second.
   - You can change a card in both places at the same moment. Each program waits for the save of the other one. Obsidian can also be closed.
   - The app gets only this folder, and nothing else of the vault. If the folder is not there, the app says so, and your other projects still work.
   - An organisation that is in both places is one: a new title, a person or a team on one side goes to the other one.
   - Obsidian needs the plugin of this version or a later one. Until then, the app shows the projects of the folder but does not change them.
   - It is off until you turn it on. The README has the steps: "One project in Obsidian and in the app".
-- **F0.24-81** You can find a card, a document or a board by its title in the file list and the search of Obsidian, because the title is the name of its file.
+- **F0.24-92** You can find a card, a document or a board by its title in the file list and the search of Obsidian, because the title is the name of its file.
   - This is the same for the folder of a project and the note of an organisation: `Projects/Garden` and not `Projects/p-1a2b3c4d`.
   - When you change a title in Pencils, the name of the file follows. The links in the cards, documents and boards of the project follow too.
-  - Two files with the same title get a number: `Dig` and `Dig 2`. Characters that Obsidian, Windows or iOS do not permit become spaces.
+  - Two files with the same title get a number: `Dig` and `Dig 2`. A card and a document of one project also get two names, so a link has one target. Characters that Obsidian, Windows or iOS do not permit become spaces.
   - New files get a name at once. Files from before keep their ID as the name until you change them. In Obsidian: **Settings → Pencils → Names of the files**, on the home device. For a server: `scripts/readable-names.mjs`. Both show the new names first, and both have a way back.
   - In Obsidian, only the home device gives names. A new card of a phone has its ID as the name for a few minutes.
   - An earlier version of Pencils does not show the projects and the files that have names. It deletes nothing. Go back to the IDs before you install an earlier version. A plugin with an earlier version saves no change, so give each device the new version.
-- **F0.24-80** You can give the folder of a project, the note of an organisation, and the file of a card, a document or a board another name in Obsidian or in your file program. Pencils finds them by the ID in the file, and then leaves the name alone.
+- **F0.24-91** You can give the folder of a project, the note of an organisation, and the file of a card, a document or a board another name in Obsidian or in your file program. Pencils finds them by the ID in the file, and then leaves the name alone.
+  - Two files with the same ID, for example a card and its copy, show an error. Pencils changes neither until you remove one. A copy of a board is a board of its own, as before.
 
 ### Changed
-- **F0.24-81** A link that you choose from the list, "Link mentions" and Alt+Enter in Search write the name of the file: `[[Brief|the brief]]`. So the link opens in Obsidian too. Old links still work.
+- **F0.24-92** A link that you choose from the list, "Link mentions" and Alt+Enter in Search write the name of the file: `[[Brief|the brief]]`. So the link opens in Obsidian too. Old links still work.
+- **F0.24-92** A link to a card or a document follows its new title in each form: `[[name]]`, `[[../tasks/name|text]]` and `[text](name.md)`. Links in code stay as they are.
+
+## 0.24.88 — 2027-01-01
+
+### Changed
+- **F0.24-85** On a phone, the Calendar and Capacity have one bar in place of two or three.
+  - In the Calendar the period is at the left: tap it to choose a date. Today, Group by (Planner) and Layout are buttons at the right. Before, Layout was a menu inside View options.
+  - In Capacity the week is at the left, with its two arrows at the right. This week, Measure, Scope and Team stay in View options.
+  - The search and the filters are behind the button Search and filter. Their row stays while a search or a filter is on. The button for cards with no date is in this row too.
+  - In Month, Week and the Planner, swipe to move: the two arrows are gone. Agenda and Capacity keep their arrows.
+  - In the Planner, the name and the number of a day are on one line.
+  - In Obsidian on a phone, the button in the header of the tab opens the search and the filters of Calendar, Capacity and Timeline.
+- **F0.24-86** On a phone, each card in List has one line, so the screen shows approximately one and a half times as many cards.
+  - The title is at the left. The assignee, the priority and the date are at the right, and each shows only when it says something: no "Unassigned" and no Medium.
+  - The status is in the heading of the group. When you group by another field, a dot before the title shows the status, and a tap changes it.
+  - To set a value that does not show, press the card for a moment, or open it. Tree keeps its two lines.
+
+### Fixed
+- **F0.24-87** On a phone and an iPad, the page buttons of Tree and Table are above the bar at the bottom. Before, the bar covered them.
+  - Overview no longer shows "Unassigned" on its cards when the project has no assignees.
+- **F0.24-88** Two tests of Documents no longer depend on the speed of the computer. This changes nothing in the app.
+  - The test of the document list waits for the answer to a save before the next drag.
+  - The test of the personal space reads the address, not the header, which shows the open document.
+
+## 0.24.84 — 2027-01-01
+
+### Changed
+- **F0.24-82** The Calendar has one Layout menu in its bar, in place of three controls.
+  - It has the layouts, then the days, then Card IDs. The separate Days and IDs buttons are gone from the Calendar.
+  - A layout or a number of days closes the menu. Card IDs goes on or off, and the menu stays open.
+  - On a phone, the same choices are in View options, as before. The other views keep their IDs button.
+- **F0.24-83** The Planner moves left and right through the days, as Week does.
+  - Use a trackpad, a finger, Shift and the wheel, or the left and right arrow keys. The names of the rows stay at the left, and the dates stay on top.
+  - When you stop, the days go on gently to a full day, and the rows take the height that their cards need.
+  - The text "No cards scheduled this week." now lies over the empty days, and no longer pushes them down.
+  - With reduced motion, many fast turns of the wheel in Week now go all the way. Before, some turns were lost.
+- **F0.24-84** A test of the colour picker waits for the first save, so it does not fail on a busy computer. This changes nothing in the app.
+
+## 0.24.81 — 2027-01-01
+
+### Added
+- **F0.24-76** In the Obsidian plugin, you choose what a click on a card opens: Settings → Pencils → Open a card in.
+  - "A note beside the view" is as before. "A panel in the view" opens the card at the right of the same tab, as in the Pencils app, and opens no note.
+  - On a phone, a card always opens as its note. Links, Today and "Find a card" open the note too.
+
+### Changed
+- **F0.24-81** Each control that opens a menu now shows its states in one way: Status, Assignee, Priority, dates, tags and card type, the menus in the bar of each view, and the lists in Settings.
+  - Under the pointer, and while its menu is open, a control has a soft fill and no line. Before, some had an accent line, some had a fill, and some had no mark.
+  - After you choose with the mouse or a tap, no line stays. Before, a line stayed round Status and Assignee, but not round Priority.
+  - With the keyboard, one ring goes round the control, with room round the words. Before, it touched the words in the card, and two rings showed in Table and round the dates.
+  - In the card, the boxes of Assignee, Status, Priority and Dates have one size, which is the width of their menus, and a long value makes its box longer. The values stay in their place.
+  - In a menu, the chosen row has a fill and a tick, and no line.
+  - In the dark theme, the two lists in the sidebar show their arrow again.
+- **F0.24-77** Week moves left and right in one smooth movement, also when you scroll many times.
+  - Turns of Shift and the wheel that follow each other do not stop between the days. Before, each turn started again from a stop, and quick turns got lost.
+  - After a swipe on a trackpad, the days go on gently to the next day. Before, they went back.
+  - The left and right arrow keys move the days in the same way.
+- **F0.24-78** In Week, a new event opens from the line under the mouse, and has one colour from the line to the card.
+  - The name and the buttons then fade in, and the time stays in its place. Before, a green line became a green box, and then a blue form.
+  - With reduced motion nothing moves.
+
+### Fixed
+- **F0.24-80** On a board, a double-click on the title of a card or a note puts the cursor in the title. Before, the cursor went to the text below it.
+  - Each key now types in the title. Before, a space was lost, `n` opened the New card form, and an arrow key left the title.
+- **F0.24-79** The New card form keeps its Project field when a project turns off Assignee, Status and Priority. Before, the field went away with them, and you could not choose the project of the card.
 
 ## 0.24.75 — 2027-01-01
 

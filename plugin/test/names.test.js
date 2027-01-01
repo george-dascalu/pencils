@@ -27,7 +27,7 @@ const draw = async (store, id) => { const now = await ask(store, "GET", "/boards
 for (const [name, kind] of [["the home device", desktop], ["another device", mobile]]) test(`${name} opens and saves files with names, and makes no second file`, async () => {
   const memory = garden(), before = visible(memory), store = open(memory, kind);
   const { tasks: [card], boards: [board], warnings } = await ask(store, "GET", "");
-  assert.deepEqual([card.id, card.place, board.id, board.place, warnings], ["t-one00001", "Projects/Garden/tasks/Dig the beds.md", "b-plan0001", "Projects/Garden/boards/Plan & sketch.canvas", []]);
+  assert.deepEqual([card.id, card.on_disk, board.id, board.on_disk, warnings], ["t-one00001", "Projects/Garden/tasks/Dig the beds.md", "b-plan0001", "Projects/Garden/boards/Plan & sketch.canvas", []]);
   assert.deepEqual(board.nodes.map(({ task, file, text }) => task || file || text), ["t-one00001", "Seeds", "Projects/Garden/tasks/Dig the beds.md"]);
   await ask(store, "PATCH", "/tasks/t-one00001", { body: "Second text.", revision: card.revision });
   await draw(store, "n-new");

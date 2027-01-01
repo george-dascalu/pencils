@@ -9,12 +9,13 @@ onDevices(['desktop','ipad','phone'],()=>{
   for(const view of ['list','tree']){
    await page.goto(`${app.base}/#project/${app.project.id}/${view}`);
    const row=page.locator(`[data-task-order-row="${app.card.id}"]`);
-   for(const field of ['assignee','status','priority']){
+   // On a phone, the heading of the group has the status in List (F0.24-86).
+   for(const field of device==='phone'&&view==='list'?['assignee','priority']:['assignee','status','priority']){
     const target=row.locator(device==='phone'?`.phone-field[data-field="${field}"]`:`[data-row-field="${field}"]`);
     await target.focus();
     const control=device==='phone'?target:target.locator('..');
     await expect(control).toHaveCSS('outline-style','none');
-    const style=await control.evaluate(el=>{const s=getComputedStyle(el,'::after');return {height:parseFloat(s.height),outline:s.outlineStyle,offset:s.outlineOffset};});
+    const style=await control.evaluate(el=>{const s=getComputedStyle(el,'::before');return {height:parseFloat(s.height),outline:s.outlineStyle,offset:s.outlineOffset};});
     expect(style).toEqual({height:device==='desktop'?24:32,outline:'solid',offset:'-1px'});
     expect((await target.boundingBox()).height).toBeGreaterThanOrEqual(device==='desktop'?32:44);
     await target.click();await page.keyboard.press('Escape');

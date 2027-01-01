@@ -19,11 +19,11 @@ async function days(page, count) {
 const shown = (page, selector) => page.locator(selector).evaluateAll(els => els.map(el => el.dataset.calendarDate));
 const step = async (page, direction) => { await (await reveal(page.getByRole('button', { name: `${direction} period`, exact: true }))).click(); await closeOptions(page); };
 
-onDevices(['desktop', 'phone'], () => test('Week shows 1, 3, 5 or 7 days, from today for 1 and 3, and the arrows move by as many', async ({ page }) => {
+onDevices(['desktop', 'ipad'], () => test('Week shows 1, 3, 5 or 7 days, from today for 1 and 3, and the arrows move by as many', async ({ page }) => {
   await open(page, 'week');
   const hours = '.calendar-hours-day:not([inert])'; // the days in view: Week holds more, to scroll to
   await expect.poll(() => shown(page, hours)).toEqual(['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07', '2026-11-08']);
-  await expect(page.locator('#calendar-days-button')).toHaveAttribute('aria-label', 'Days: 7 days');
+  await expect(page.locator('#calendar-mode-button')).toHaveAttribute('aria-label', 'Layout: Week, 7 days');
   await days(page, 3);
   await expect.poll(() => shown(page, hours)).toEqual(['2026-11-04', '2026-11-05', '2026-11-06']);
   await expect(page.locator('.calendar-all-day .calendar-day:not([inert])')).toHaveCount(3);
@@ -42,11 +42,11 @@ onDevices(['desktop', 'phone'], () => test('Week shows 1, 3, 5 or 7 days, from t
 test('Week board shows the chosen days, and Month offers 5 or 7', async ({ page }) => {
   await open(page, 'board');
   await days(page, 3);
-  await expect.poll(() => shown(page, '.week-board-day-head')).toEqual(['2026-11-04', '2026-11-05', '2026-11-06']);
+  await expect.poll(() => shown(page, '.week-board-day-head:not([inert])')).toEqual(['2026-11-04', '2026-11-05', '2026-11-06']);
   await (await reveal(page.locator('#calendar-mode'))).selectOption('month');
-  await page.locator('#calendar-days-button').click();
-  const menu = page.getByRole('listbox', { name: 'Days', exact: true });
-  await expect(menu.getByRole('option')).toHaveText(['5 days (Mon–Fri)', '7 days']);
-  await menu.getByRole('option', { name: '5 days (Mon–Fri)', exact: true }).click();
+  await page.locator('#calendar-mode-button').click();
+  const choices = page.locator('[data-calendar-choice="calendar-days"]');
+  await expect(choices).toHaveText(['5 days (Mon–Fri)', '7 days']);
+  await choices.first().click();
   await expect(page.locator('.calendar-weekdays > strong')).toHaveText(['Mon', 'Tue', 'Wed', 'Thu', 'Fri']);
 });

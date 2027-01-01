@@ -276,7 +276,8 @@ onDevices(["phone"], () => test("phone card page: section buttons aligned with t
 
 onDevices(["ipad"], () => test("double-tapping a dropdown never focuses the select or lets a double-click through", async ({ page }) => {
   await open(page, "calendar", ".calendar, .calendar-agenda");
-  const label = page.locator("#calendar-mode-button");
+  await page.locator("#calendar-mode").selectOption("board");
+  const label = page.locator("#week-board-rows-button");
   const box = await label.boundingBox();
   await page.evaluate(() => { window.__selectFocus = 0; document.addEventListener("focusin", (e) => { if (e.target.tagName === "SELECT") window.__selectFocus++; }, true); });
   await page.touchscreen.tap(box.x + 6, box.y + 8);
@@ -286,7 +287,7 @@ onDevices(["ipad"], () => test("double-tapping a dropdown never focuses the sele
   // Proves that no select gains focus afterwards, so there is no state to wait for.
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => window.__selectFocus), "no select focus after a double tap").toBe(0);
-  const prevented = await page.evaluate(() => !document.querySelector("#calendar-mode").dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true })));
+  const prevented = await page.evaluate(() => !document.querySelector("#week-board-rows").dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true })));
   expect(prevented, "a double-click on a select is cancelled before the platform picker can open").toBe(true);
 }));
 

@@ -16,7 +16,7 @@ export function calendarZoom({ state, storage, icon }) {
   });
   function controls() {
     const button = (direction, step, name) => `<button type="button" class="icon-button" data-calendar-zoom="${step}" aria-label="Zoom ${direction} hours" title="Zoom ${direction} hours (Ctrl / ⌘ + scroll)">${icon(name)}</button>`;
-    return `<div class="calendar-zoom" role="group" aria-label="Calendar zoom"><span class="control-label">Zoom</span>${button("out", -1, "minus")}<span data-calendar-zoom-value></span>${button("in", 1, "plus")}</div>`;
+    return `<div class="calendar-zoom" data-phone-options role="group" aria-label="Calendar zoom"><span class="control-label">Zoom</span>${button("out", -1, "minus")}<span data-calendar-zoom-value></span>${button("in", 1, "plus")}</div>`;
   }
   function apply(el, value, offset = (el.clientHeight - head(el)) / 2) {
     const hour = (el.scrollTop + offset) / height(el);

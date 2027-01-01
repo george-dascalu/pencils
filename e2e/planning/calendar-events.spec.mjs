@@ -108,6 +108,36 @@ test.describe("the events", () => {
     await page.goto(`${app.base}/#project/${app.week.id}/list`);
     await expect(page.locator(".task-row")).toHaveCount(2);
   });
+  test("in the Planner the focus stays on an event of several days while the days move", async ({ page }) => {
+    await calendar(page, "board");
+    const fair = (day) => page.locator(`.week-board-cell[data-day="${day}"] .calendar-event`, { hasText: "Trade fair" }).getByRole("button");
+    await expect(page.locator(".week-board-cell:not([data-cards])")).toHaveCount(0); // the board is complete
+    await fair("2026-11-04").focus();
+    for (const days of ["3 Nov – 9 Nov", "4 Nov – 10 Nov", "5 Nov – 11 Nov"]) {
+      await page.keyboard.press("ArrowRight");
+      await expect(page.locator(".planning-period h2")).toHaveText(`${days} 2026`);
+    }
+    await expect(fair("2026-11-05")).toBeFocused();
+  });
+  test("a long movement of the Planner holds the row of the events and the height of each row", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await calendar(page, "board");
+    const events = page.locator('.week-board-row[data-row="events"] .calendar-event');
+    await expect(events).toHaveCount(4); // the answer of the calendar draws the bar again
+    await page.locator("#week-board-rows").selectOption("priority", { force: true });
+    const board = page.locator(".week-board-scroll"), box = await board.boundingBox();
+    await expect(events).toHaveCount(4);
+    await page.evaluate(() => {
+      window.rows = new Set();
+      (function look() { const sc = document.querySelector(".week-board-scroll[data-gliding]"); if (sc) window.rows.add([...sc.querySelectorAll(".week-board-row")].map((el) => `${el.dataset.row} ${Math.round(el.getBoundingClientRect().height)}`).join()); requestAnimationFrame(look); })();
+    });
+    await page.mouse.move(box.x + box.width / 2, box.y + 200);
+    await page.keyboard.down("Shift");
+    for (let i = 0; i < 45; i++) await page.mouse.wheel(0, 120);
+    await page.keyboard.up("Shift");
+    await expect(page.locator(".week-board-row").first()).not.toHaveAttribute("data-row", "events"); // at rest no event is in view
+    expect(await page.evaluate(() => [...window.rows])).toHaveLength(1);
+  });
   test("Search finds an event by its name", async ({ page }) => {
     await calendar(page, "month");
     await expect(event_(page, "Trade fair")).toHaveCount(1);

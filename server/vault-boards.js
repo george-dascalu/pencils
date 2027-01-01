@@ -8,6 +8,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { TRASH_DAYS } from "./recovery.js";
 import { Problem } from "./problem.js";
+import { boardID, boardSays } from "./names.js";
 import { Store } from "./store.js";
 import { hash } from "./values.js";
 import { applyBoardDelta, boardDifference, equalValue } from "../public/board-delta.js";
@@ -15,8 +16,9 @@ import { decodeCanvas } from "../public/canvas-format.js";
 import { formatDateTime } from "../public/format-date.js";
 
 const BOARD = /^Projects\/([\w-]+)\/boards\/([^/]+)\.canvas$/; // the address of a board (names.js): what this device keeps of it stays when the file gets another name
+const NAMES = "names"; // in `saves`, for the new paths that the home device writes
 const SHOWN = 200; // changes that the app can undo
-const line = (one) => `\n${JSON.stringify(one)}`; // the line end comes first, so half a line from a stop spoils no other line
+export const line = (one) => `\n${JSON.stringify(one)}`; // the line end comes first, so half a line from a stop spoils no other line
 const most = (a, b = {}) => { const all = { ...a }; for (const [device, save] of Object.entries(b)) all[device] = Math.max(all[device] || 0, save); return all; };
 const later = (a, b) => Object.entries(a).some(([device, save]) => save > (b[device] || 0)); // a has a save that b does not know
 const drawing = (text) => hash(text.slice(0, text.lastIndexOf('\n"pencils":'))).slice(0, 16);
@@ -28,14 +30,14 @@ const apart = (one, device, saves = {}) => one?.count && (saves[device] || 0) !=
 const partsOf = (lines) => lines.flatMap((line) => line.parts || [[line.save, line.op?.changes || []]]);
 
 // A file of this device that is always whole: a stop leaves the old one, or the new one under its second name.
-async function replace(file, text) {
+export async function replace(file, text) {
   const next = `${file}.new`;
   await fs.mkdir(path.dirname(file), { recursive: true });
   await fs.writeFile(next, text);
   await fs.rm(file, { force: true });
   await fs.rename(next, file);
 }
-const kept = (file) => fs.readFile(file, "utf8").catch(() => fs.readFile(`${file}.new`, "utf8")).catch(() => null);
+export const kept = (file) => fs.readFile(file, "utf8").catch(() => fs.readFile(`${file}.new`, "utf8")).catch(() => null);
 
 export class BoardStore extends Store {
   device = "device"; // the ID of this device
@@ -248,14 +250,22 @@ export class BoardStore extends Store {
     if (own && !whole) this.pending.get(this.address(file)).said = this.said;
   }
   // A board that Sync brings back under its old name (strays.js) is the version of another device. Each device then puts
-  // its own changes back. Gives the saves of that version, or null if it has nothing new.
-  async takeBoard(file, text) {
-    const now = await this.read(file), source = JSON.parse(text), { saves = {}, sum } = source.pencils || {};
-    if (!later(saves, now.data.saves || {}) && (!sum || sum === drawing(text))) return null;
+  // its own changes back. Gives the saves of that version, or null if it has nothing new. What a person wrote in Obsidian's
+  // Canvas on this device is in no log, so that text goes into .pencils/old, and a message says so.
+  async takeBoard(file, text, said) {
+    const before = await fs.readFile(file, "utf8"), now = await this.read(file), source = JSON.parse(text), { saves = {}, sum } = source.pencils || {};
+    if (!later(saves, now.data.saves || {}) && (!sum || sum === drawing(text))) {
+      // Without a `sum`, no plugin saved that version, and nobody knows what the other device changed in it.
+      const objects = (canvas) => { this.addressed(canvas, now.data.project); return JSON.stringify(canvas.nodes?.map(({ id, text, file }) => [id, text, file]).sort()); };
+      if (!sum && objects(source) !== objects(JSON.parse(before))) said.push({ title: now.data.title, copy: null });
+      return null;
+    }
+    // With the same saves, it can also be a copy that a person made and changed. Then no device puts anything back.
+    if ((now.data.sum && now.data.sum !== drawing(before)) || !later(now.data.saves || {}, saves)) { await this.old(file, before); said.push({ title: now.data.title, copy: null }); }
     this.addressed(source, now.data.project);
-    Object.assign(source.pencils, { title: now.data.title, saved_as: now.data.saved_as });
-    await this.swap(file, this.repathed(source, text));
-    return saves;
+    Object.assign(source.pencils, { title: now.data.title, saved_as: now.data.saved_as, saves: most(saves, { [NAMES]: now.data.saves?.[NAMES] || 0 }) });
+    await this.swap(file, this.repathed(source, text), before);
+    return (await super.read(file)).data.saves;
   }
   // This device looked at both files before, so that version would look like an old one here.
   async news(file, saves) {
@@ -281,33 +291,39 @@ export class BoardStore extends Store {
   }
 
   // A board can be megabytes, and a list needs only its summary. The index file keeps the summaries between two starts.
-  summaries = new Map(); // path of a board -> [times and size, its summary]
+  summaries = new Map(); // path of a board -> [times and size, its summary, the ID that the file says]: a copy has another ID
   async summary(project, file) {
     const { mtimeMs, ctimeMs, size } = await fs.stat(file), key = `${mtimeMs}:${ctimeMs}:${size}`;
+    const id = boardID(path.basename(this.address(file), ".canvas")); // a copy can become the board, with no change of its file
     let one = this.summaries.get(file);
-    if (one?.[0] !== key) {
+    if (one?.[0] !== key || one[1].id !== id) {
       const record = await super.read(file); // without the undo log, which is a file of its own
       this.validateBoard(record.data);
       await this.saw(file, record.data.saves);
-      this.summaries.set(file, one = [key, this.boardSummary(record, file)]);
+      this.summaries.set(file, one = [key, this.boardSummary(record, file), record.said]);
     }
     if (one[1].project !== project) throw new Error("Project ID does not match the folder.");
     return structuredClone(one[1]);
   }
-  // The ID of a board that did not change is in its summary, so a start does not read the board for it.
+  // The ID of a board that did not change is with its summary, so a start does not read the board for it.
   async identify(file) {
-    const [key, item] = this.summaries.get(file) || [];
+    const [key, item, said] = this.summaries.get(file) || [];
     if (!key) return super.identify(file);
     const { mtimeMs, ctimeMs, size } = await fs.stat(file);
-    return key === `${mtimeMs}:${ctimeMs}:${size}` ? { id: item.id, title: item.title, saved: item.saved_as } : super.identify(file);
+    return key === `${mtimeMs}:${ctimeMs}:${size}` ? { ...boardSays(said, path.basename(file, ".canvas")), title: item.title, saved: item.saved_as, updated: item.updated, marked: item.copy } : super.identify(file);
   }
   // A new path of a file is no change of the board: what the Canvas changed must still show, and the undo log of a server stays.
-  repathed(source, text) {
+  repathed(source, text, project) {
     const { sum, operations } = source.pencils || {};
-    if (!sum || operations) return super.repathed(source, text);
-    const now = this.canvasText(source);
-    return sum === drawing(text) ? now : now.replace(/"sum":"\w+"(?=\}\n\}\n$)/, '"sum":"canvas"');
+    if (!sum || operations) return super.repathed(source, text, project);
+    const write = () => { const now = this.canvasText(structuredClone(source)); return sum === drawing(text) ? now : now.replace(/"sum":"\w+"(?=\}\n\}\n$)/, '"sum":"canvas"'); };
+    if (write() === text) return text;
+    const { saves } = source.pencils;
+    // The new paths count as a save of nobody, or another device takes this version for an older one that came back.
+    if (saves) source.pencils.saves = { ...saves, [NAMES]: Math.max((saves[NAMES] || 0) + 1, Date.now()) };
+    return write();
   }
+  boardRevision({ pencils: { saves: { [NAMES]: count, ...saves } = {}, ...pencils } = {}, ...source }) { return super.boardRevision({ ...source, pencils: { ...pencils, saves } }); }
   // Gives a summary, or the warning of the store, for each board of a project.
   async migrateBoards(project) {
     const folder = path.join(this.projectDir(project), "boards"), names = await fs.readdir(folder).catch(() => []);
@@ -320,8 +336,8 @@ export class BoardStore extends Store {
   }
   async readChildren(project, kind, options = {}) {
     if (kind !== "boards") return super.readChildren(project, kind, options);
-    const all = await this.migrateBoards(project), good = all.filter(({ item }) => item);
+    const all = await this.migrateBoards(project), { twins = new Map() } = this.files.get(`${project}/boards`) || {}, good = all.filter(({ item }) => item && !twins.has(item.id));
     const items = good.map(async ({ file, item }) => (!options.summaries || item.id === options.board ? this.public(await this.read(file), file) : item));
-    return { items: await Promise.all(items), warnings: all.flatMap(({ warning }) => warning || []) };
+    return { items: await Promise.all(items), warnings: [...all.flatMap(({ warning }) => warning || []), ...[...twins.values()].map((text) => `boards: ${text}`)] };
   }
 }

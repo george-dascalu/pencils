@@ -1,4 +1,5 @@
-// Owner request (F0.22-61): one Card IDs button, in every view's bar (View options on phones), shows
+// Owner request (F0.22-61): one Card IDs button, in every view's bar (View options on phones; since F0.24-82 a row
+// of the Calendar's Layout menu, calendar-layout-menu.spec.mjs), shows
 // or hides the card IDs (the project key and the card's number) on every card tile and row. IDs show
 // by default; the choice is kept, the same in every view.
 import { test, expect, useApp, onDevices } from '../fixtures.mjs';
@@ -31,7 +32,7 @@ async function calendar(page, layout) {
 onDevices(['desktop', 'ipad', 'phone'], () => {
   test('one Card IDs button in the bar shows and hides the IDs, and keeps the choice', { tag: '@gate' }, async ({ page, device }) => {
     await go(page, 'list');
-    const key = page.locator(device === 'phone' ? '.phone-task-meta > span:not([class])' : '.task-row .task-id');
+    const key = page.locator(device === 'phone' ? '.phone-line .card-key' : '.task-row .task-id');
     await expect(key.first()).toHaveText('CI-1');
     await expect(button(page)).toHaveCount(1);
     // In the bar beside Filters and Sort (on iPad, with them in the top bar); phones list it in View options.
@@ -65,8 +66,8 @@ onDevices(['desktop', 'phone'], () => {
   for (const theme of ['light', 'dark']) test(`Card IDs has distinct on and off states even while hovered (${theme})`, { tag: '@gate' }, async ({ page }) => {
     await go(page, 'list');
     await page.evaluate(theme => window.PencilsAppearance.write({ theme, density: 'compact' }), theme);
-    for (const view of ['list', 'calendar']) {
-      if (view === 'calendar') await calendar(page, 'board');
+    for (const view of ['list', 'timeline']) {
+      await go(page, view);
       const control = await reveal(button(page));
       const colours = await control.evaluate(el => {
         const probe = document.body.appendChild(document.createElement('span'));
