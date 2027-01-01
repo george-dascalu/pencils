@@ -7,6 +7,7 @@ import { test, expect, useApp } from "../fixtures.mjs";
 import { newCard } from "../helpers/new-card.mjs";
 import { legacySubtasks } from "../helpers/task-editor-helpers.mjs";
 import { openSettingsPage, clickControl, settingsSaved } from "../helpers/menu-controls.mjs";
+import { openDates } from "../helpers/card-fields.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Creation tools", key: "TOOLS" });
@@ -49,6 +50,7 @@ test("a new card's child drafts and retry token survive closing and restoring, a
 test("the date picker is Monday-first with distinct weekends, stays on screen and closes with Escape", async ({ page }) => {
   await openList(page);
   await newCard(page);
+  await openDates(page);
   await page.locator("#task-form [name=due]").fill("2026-10-16");
   await page.locator('[data-date-range] [name="start"]').click();
   await expect(page.locator(".date-picker-popover thead th").first()).toHaveText("Mon");

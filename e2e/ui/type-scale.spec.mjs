@@ -48,9 +48,9 @@ test("empty fields show a faint icon, and the card editor names the assignee in 
   await page.locator(`[data-action=task-open][data-id="${app.dated.id}"]:visible`).first().click();
   const avatar = page.locator("#task-form [data-assignee-avatar] .task-assignee");
   await expect(avatar).toHaveText("George");
-  // The name has room: it ends before the status starts.
+  // The name has room: the status is in the next row.
   const [name, status] = await Promise.all([avatar.boundingBox(), page.locator('#task-form .task-fields select[name="status"]').boundingBox()]);
-  expect(name.x + name.width, "the name ends before the status").toBeLessThanOrEqual(status.x);
+  expect(name.y + name.height, "the name ends above the status").toBeLessThanOrEqual(status.y + 1);
 });
 
 onDevices(["phone"], () => test("menus on touch screens use the body size", async ({ page }) => {

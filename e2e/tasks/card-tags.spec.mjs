@@ -23,8 +23,8 @@ onDevices(["desktop", "phone"], () => test("a card picks its project's tags in o
   const menu = page.locator(".tag-combo-menu"), field = tags.locator(".tag-combo");
   const clear = tags.getByRole("button", { name: "Clear all tags", exact: true }), chevron = tags.getByRole("button", { name: "Show all tags", exact: true });
   await expect(tags.locator(".tag-chip")).toHaveText(["research"]);
-  // One field at the shared control height holds the chips, the input, clear-all and the chevron.
-  const height = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--control-height")));
+  // One field, as high as a row of the card, holds the chips, the input, clear-all and the chevron.
+  const height = device === "desktop" ? 28 : 44;
   expect((await field.boundingBox()).height).toBeGreaterThanOrEqual(height);
   expect(await field.evaluate((el) => el.contains(document.querySelector("[data-task-tags] input")))).toBe(true);
   if (device !== "desktop") for (const control of [tags.getByRole("button", { name: "Remove tag research", exact: true }), clear, chevron])
@@ -116,9 +116,9 @@ test("a tag with a comma, written outside the app, stays whole when the card's t
 // Review fixes: the list from the chevron takes the input's focus, follows scrolling, never removes
 // a tag on Enter with typed text, and the 30-tag limit locks adding.
 test("the tag list opened with the chevron works from the keyboard, follows scrolling and Enter with text never removes", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 520 });
+  // The card keeps a height for its text and its sections (F0.24-74), so it scrolls in a low window.
+  await page.setViewportSize({ width: 1280, height: 440 });
   const project = await tagged("Tag keys");
-  // A long description keeps the compact editor (F0.23-21) taller than the window, so it scrolls.
   const card = await app.store.createTask(project.id, { title: "Keys", tags: ["research"], body: "A line of the description.\n\n".repeat(30) });
   await page.goto(`${app.base}/#project/${project.id}/list`);
   await page.locator(`[data-action="task-open"][data-id="${card.id}"]:visible`).first().click();
@@ -144,7 +144,7 @@ test("the tag list opened with the chevron works from the keyboard, follows scro
   await expect(menu).toBeVisible();
   const scrolled = await page.evaluate(() => {
     for (let el = document.querySelector("[data-task-tags]").parentElement; el; el = el.parentElement)
-      if (el.scrollHeight > el.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(el).overflowY)) { el.scrollTop = 40; return true; }
+      if (el.scrollHeight > el.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(el).overflowY)) { el.scrollTop = 20; return true; }
     return false;
   });
   expect(scrolled, "the dialog scrolls at this height").toBe(true);

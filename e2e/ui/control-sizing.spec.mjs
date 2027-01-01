@@ -124,7 +124,9 @@ onDevices(Object.keys(sizes), (device) => {
     await page.goto(`${app.base}/#project/${app.project.id}/list`);
     await page.locator(width <= 600 ? ".phone-task-open" : ".task-row > .task-id").first().click();
     await page.locator("#task-form").waitFor();
-    await check(page, "#task-form", `${width} task editor`, height);
+    // The fields are a list with the rows of a menu (F0.24-74).
+    await check(page, "#task-form .task-metadata", `${width} card fields`, touch ? 44 : 28);
+    await check(page, "#task-form :is(.task-editor-head, .task-description, .task-sections, .task-notes)", `${width} task editor`, height);
     await page.locator("#task-form [data-task-picker=priority] .task-picker-trigger").click();
     await page.locator("[data-task-picker] .task-picker-popover:not([hidden])").waitFor();
     await check(page, "[data-task-picker] .task-picker-popover", `${width} priority options`, height);

@@ -1,5 +1,6 @@
 import { test, expect, useApp, onDevices } from '../fixtures.mjs';
 import { reveal } from '../helpers/menu-controls.mjs';
+import { openDates } from '../helpers/card-fields.mjs';
 const app = useApp(async store => {
   const project = await store.createProject({ title:'Hourly calendar' });
   await store.createTask(project.id, { title:'All-day deadline', due:'2026-11-02' });
@@ -257,6 +258,7 @@ test('times can be edited and cleared without losing the dates',async({page})=>{
   await open(page,project);
   await page.locator('.calendar-timed-card .calendar-card-title').click();
   const form=page.locator('#task-form');
+  await openDates(page);
   const allDay=await form.locator('[data-task-allday]').boundingBox();
   expect(allDay.width, 'the All day icon stays square').toBe(allDay.height);
   await form.getByLabel('End time',{exact:true}).fill('11:30');

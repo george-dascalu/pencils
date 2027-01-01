@@ -1,9 +1,10 @@
 // Owner requests F0.23-56 and F0.23-57: narrowing the card panel keeps its header's actions beside
-// Close rather than jumping to the left, and the dates box has no calendar button of its own (a click
-// on either date opens the calendar) but ends with the Timed/All day toggle, wide or slim. F0.23-62:
+// Close rather than jumping to the left, and the dates have no calendar button of their own (a click
+// on either date opens the calendar) but have the Timed/All day toggle, wide or slim. F0.23-62:
 // at every width the card shows its whole ID and its sections (Board, Versions, Comments) as one
 // group of icon buttons, never a Card section dropdown.
 import { test, expect, onDevices, useApp } from '../fixtures.mjs';
+import { expectFieldRows, openDates } from '../helpers/card-fields.mjs';
 
 const app = useApp(async store => {
   // The longest key a project can have (12 letters).
@@ -39,30 +40,30 @@ test.describe('a docked card panel', () => {
     }
   });
 
-  test('the dates box ends with the Timed/All day toggle and has no calendar button, wide or slim', async ({ page }) => {
+  test('the dates open in the window, with the Timed/All day toggle and no calendar button, wide or slim', async ({ page }) => {
     await open(page);
-    const form = page.locator('#task-form'), range = form.locator('[data-date-range]'), toggle = form.getByRole('button', { name: 'All day', exact: true });
+    const form = page.locator('#task-form'), toggle = form.getByRole('button', { name: 'All day', exact: true });
     for (const width of [900, 400]) {
       await narrow(page, width);
+      const panel = await openDates(page), p = await box(panel), value = await box(form.locator('[data-task-dates-open]'));
       await expect(form.getByRole('button', { name: 'Choose start and due dates', exact: true })).toBeHidden();
-      const r = await box(range), t = await box(toggle), times = [await box(form.locator('[name="start_time"]')), await box(form.locator('[name="due_time"]'))];
-      expect(t.x + t.width, `inside the box at ${width}px`).toBeLessThanOrEqual(r.x + r.width + 1);
-      expect(t.x, `after the times at ${width}px`).toBeGreaterThanOrEqual(Math.max(...times.map(b => b.x + b.width)) - 1);
-      expect(r.x + r.width - (t.x + t.width), `at the box's end at ${width}px`).toBeLessThanOrEqual(6);
+      await expect(toggle).toBeVisible();
+      expect(p.x + p.width, `inside the window at ${width}px`).toBeLessThanOrEqual(1400);
+      expect(Math.abs(p.y - value.y - value.height), `beside their value at ${width}px`).toBeLessThanOrEqual(8);
+      await page.keyboard.press('Escape');
+      await expect(panel).toBeHidden();
     }
-    // A click on a date still opens the calendar for the range.
-    await form.locator('[name="start"]').click();
+    // A click on a date opens the calendar for the range.
+    await (await openDates(page)).locator('[name="start"]').click();
     await expect(page.locator('#shared-date-picker [data-date-phase="start"]')).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('on one line under the fields, the dates start where the fields and tags do', async ({ page }) => {
+  test('each field keeps its row, wide or slim', async ({ page }) => {
     await open(page);
-    const form = page.locator('#task-form'), range = form.locator('[data-date-range]');
-    await narrow(page, 520);
-    await expect(range).toHaveCSS('display', 'flex');
-    const r = await box(range), fields = await box(form.locator('.task-metadata-main > .task-fields')), tags = await box(form.locator('.task-tags'));
-    expect(r.y, 'under the fields').toBeGreaterThanOrEqual(fields.y + fields.height - 1);
-    for (const [name, b] of [['fields', fields], ['tags', tags]]) expect(Math.abs(r.x + 4 - b.x), `the first date starts with the ${name}`).toBeLessThanOrEqual(1);
+    for (const width of [900, 520, 400]) {
+      await narrow(page, width);
+      await expectFieldRows(page, ['Assignee', 'Status', 'Priority', 'Dates', 'Tags'], `at ${width}px`);
+    }
   });
 });
 

@@ -4,6 +4,7 @@
 // and close button on one row without a caption.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { chooseCardSection } from "../helpers/card-panes.mjs";
+import { expectFieldRows } from "../helpers/card-fields.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Field order", key: "FO" });
@@ -75,10 +76,9 @@ onDevices(["phone"], () => test("phone list summary reads type, ID, assignee, st
 }));
 
 onDevices(["desktop", "ipad", "phone"], () => {
-  test("card fields read assignee, status, priority", async ({ page }) => {
+  test("card fields read assignee, status, priority, dates, tags", async ({ page }) => {
     await openCard(page);
-    const fields = page.locator("#task-form .task-metadata-main");
-    assertIncreasing(await lefts(fields, [".task-assignee-choice", 'select[name="status"]', '[data-task-picker="priority"] .task-picker-trigger']), ["assignee", "status", "priority"], "card fields");
+    await expectFieldRows(page, ["Assignee", "Status", "Priority", "Dates", "Tags"]);
   });
 
   test("relationship rows read type, ID, title, assignee, status, priority", async ({ page, device }) => {

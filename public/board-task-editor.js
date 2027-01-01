@@ -102,7 +102,6 @@ export function boardTaskEditor(
     const pane = activePane();
     const auxiliary = !split && !['details', 'board'].includes(pane);
     dialog.querySelector(".task-editor-content > .dialog-body").hidden = auxiliary;
-    dialog.querySelector(".task-editor-foot").hidden = auxiliary;
     for (const button of panes.querySelectorAll("button")) button.setAttribute("aria-pressed", String(button.dataset.editorPane === pane));
     if (paneTitle) paneTitle.textContent = split && pane === 'comments' ? 'Comments' : split && pane === 'history' ? 'Versions' : '';
   }
@@ -224,7 +223,12 @@ export function boardTaskEditor(
       const selection = window.getSelection();
       const range = active.isContentEditable && selection?.rangeCount && active.contains(selection.anchorNode) ? selection.getRangeAt(0).cloneRange() : null;
       if (range) range.collapse(false);
-      const caret = range?.getBoundingClientRect();
+      let caret = range?.getBoundingClientRect();
+      if (caret?.height) { // the text scrolls in its own place
+        const text = active.getBoundingClientRect();
+        active.scrollTop += Math.max(0, caret.bottom + 8 - text.bottom) || Math.min(0, caret.top - 8 - text.top);
+        caret = range.getBoundingClientRect();
+      }
       const rect = caret?.height ? caret : active.getBoundingClientRect();
       const visible = body.getBoundingClientRect();
       const visibleTop = phone() && !heading.contains(active) ? Math.max(visible.top, heading.getBoundingClientRect().bottom) : visible.top;

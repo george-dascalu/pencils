@@ -41,6 +41,7 @@ html[data-tab] :is([data-settings-section="personal"], [data-settings-section="b
 /* The panel "Card details": the note has the title, the text, the person, the status, the priority and the tags. */
 html[data-tab="card"] { --paper: var(--side) !important; --surface: var(--side) !important; }
 html[data-tab="card"] :is([data-feature="task-history"], .task-identity, .task-title-row, .task-description, .task-fields, .task-tags, .task-secondary-actions, .task-editor-head [data-action="dialog-close"]) { display: none !important; }
+html[data-tab="card"] .task-sections { flex: 1 1 0 !important; max-height: none !important; } /* the text leaves its height to them */
 /* A new project has only its form in the tab. */
 html[data-tab="new"] #app { visibility: hidden; }
 /* On a phone the form is the page, between Obsidian's header, which has its name, and Obsidian's bar. */

@@ -5,6 +5,7 @@
 // gate (Firefox, WebKit), except the two tests that check only labels and saved data.
 import { test, expect, useApp } from "../fixtures.mjs";
 import { legacySubtasks } from "../helpers/task-editor-helpers.mjs";
+import { openDates } from "../helpers/card-fields.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Draft lab" });
@@ -41,7 +42,7 @@ test("a board draft saves its fields on close without creating a task or moving 
   await page.locator("[data-action=board-create-draft]").click();
   await expect(page.locator("dialog:modal")).toHaveCount(0);
   await title(page).fill("Explore a draft");
-  await page.locator("#task-form [name=start]").fill("2026-10-16");
+  await (await openDates(page)).locator("[name=start]").fill("2026-10-16");
   await page.locator('[aria-label="Card description"]').fill("Ideas before commitment");
   await legacySubtasks(page.locator("#task-form"), [{ title: "Investigate", type: "task" }]);
   const camera = await page.locator("#canvas-world").getAttribute("style");
