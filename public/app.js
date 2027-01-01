@@ -26,7 +26,7 @@ import { installEdgeSwipeGuard, installPageZoomGuard, installAxisLockedScroll } 
 import { saveState, saveIssue, copyBanner } from "./save-state.js";
 import { forgetOfflineCopies, keepOfflineCopy, offlineCopy } from "./offline-copy.js";
 import { appStatus } from "./app-status.js";
-import {sourceLabel, readOnlyCard, READ_ONLY} from "./source-model.js";
+import {sourceLabel, sourceReadOnly, readOnlyCard, READ_ONLY} from "./source-model.js";
 import { sourceCard } from "./source-card.js";
 import { pageOf, treePage } from "./task-visibility.js";
 import { renderCanvasEdges } from "./canvas-lines.js";
@@ -546,7 +546,7 @@ async function request(url, options) {
       },
       body:
         options.body === undefined ? undefined : JSON.stringify(options.body),
-      signal: AbortSignal.timeout(url.includes("/miro") ? 300000 : /\/(sources|wells)(\/|$)/.test(url) ? 120000 : 15000),
+      signal: AbortSignal.timeout(url.includes("/miro") ? 300000 : /\/(sources|wells)(\/|$)|\/projects\/w-/.test(url) ? 120000 : 15000),
     });
     copy = response.headers.get("X-Pencils-Copy");
   } catch {
@@ -623,7 +623,7 @@ function projectDescription() {
 function signature(snapshot) {
   return JSON.stringify([
     snapshot.project.revision,
-    snapshot.tasks.map((t) => t.revision).sort(),
+    snapshot.tasks.map((t) => t.source?.fields ? [t.revision, t.start, t.due, t.start_time, t.due_time].join() : t.revision).sort(), // the plan of an issue is not in its revision
     snapshot.boards.map((b) => b.revision).sort(),
     (snapshot.documents || []).map(d => d.revision).sort(),
     snapshot.warnings,
@@ -1743,7 +1743,7 @@ function draftTaskDialog(nodeId = "new") {
 }
 
 let trailBusy = false;
-const showSourceCard = sourceCard({ state, esc, icon, label });
+const showSourceCard = sourceCard({ state, esc, icon, label, api, route, refresh, toast });
 function taskDialog(id = null, defaults = {}, replace = false) {
   if (id && showSourceCard(task(id))) return;
   if (id && window.pencilsHost && window.pencilsHost.openCard(id, task(id)?.project) !== false) return; // in Obsidian a card opens as its note
@@ -1883,7 +1883,7 @@ async function openHelp(article = "start") {
 async function patchTask(id, changes, rerender = true, shown = null) {
   const t = task(id);
   if (!t) throw new Error("Card no longer exists.");
-  if (readOnlyCard(t)) throw new Error(READ_ONLY);
+  if (readOnlyCard(t)) return patchOutside(t, changes, rerender);
   const config = configOf(state.config, t);
   if (changes.status && !canTransition(config, t.status, changes.status))
     throw new Error(transitionError(config, t.status, changes.status));
@@ -1893,6 +1893,36 @@ async function patchTask(id, changes, rerender = true, shown = null) {
   Object.assign(t, changes);
   await sync.enqueue(route("tasks", id), base, changes, { shown });
   if (rerender) renderApp();
+  return task(id);
+}
+
+// A card that is in no project (F0.24-65): its source gets the change at once, and no queue keeps it for later, when the
+// card can be another one. A view also sends what only a card of a project has; that stays out. The changes of one card go
+// one after the other, because each one needs the revision that the one before it gave. card: what the source has.
+const ONLY_HERE = ["start_time", "due_time", "recurrence", "backlog", "order"], outsideSaves = new Map();
+async function patchOutside({ id }, changes, rerender) {
+  const own = Object.fromEntries(Object.entries(changes).filter(([field]) => !ONLY_HERE.includes(field) || !sourceReadOnly(task(id), field)));
+  if (Object.keys(own).some((field) => sourceReadOnly(task(id), field))) throw new Error(READ_ONLY);
+  const url = route("tasks", id), save = outsideSaves.get(id) || { card: { ...task(id) }, last: Promise.resolve(), waiting: 0, saved: false };
+  outsideSaves.set(id, save);
+  save.waiting++;
+  Object.assign(task(id), own);
+  const turn = save.last.then(async () => {
+    if (!Object.keys(own).length) return;
+    save.card = await api(url, { method: "PATCH", body: { ...own, revision: save.card.revision } });
+    save.saved = true;
+    if (own.due === null && save.card.due) toast("The due date of Jira shows again. Only Jira can take it out.");
+  });
+  save.last = turn.catch(() => {});
+  try { await turn; } finally {
+    const shown = task(id);
+    if (!--save.waiting) {
+      outsideSaves.delete(id);
+      // After a refusal, a refresh can already show a newer card.
+      if (shown && (save.saved || shown.revision === save.card.revision)) Object.assign(shown, save.card);
+    }
+    if (rerender) renderApp();
+  }
   return task(id);
 }
 
@@ -2868,6 +2898,7 @@ document.addEventListener("change", async (event) => {
       }
       el.disabled = true;
       await patchTask(id, patch, false, stillShown(id, patch));
+      if (readOnlyCard(t)) return renderView(true); // its source gives the words of the cell
       el.disabled = false;
       if (field === "status")
         el.innerHTML = options(
@@ -2892,6 +2923,7 @@ document.addEventListener("change", async (event) => {
     if (el.id === "organisation-select")
       el.value = state.organisation?.id || "";
     if (el.id === "project-select") el.value = chosenProjectId();
+    if (readOnlyCard(task(el.dataset.id))) return renderView(true); // no queue has the change, so the old value shows again
     if (el.dataset.taskField) {
       el.disabled = false;
       el.dataset.unsaved = "true";

@@ -18,7 +18,12 @@ async function inCopies(mode, work) {
 }
 
 // folder: that of Pencils. Its notes are cards of a project.
-export const wellHost = ({ secretStorage, vault, metadataCache }, folder) => ({
+export const wellHost = ({ secretStorage, vault, metadataCache, fileManager }, folder) => ({
+  async changeNote(path, work) {
+    const file = vault.getFileByPath(path);
+    if (!file) throw new Problem(404, "This note is deleted.");
+    await fileManager.processFrontMatter(file, work).catch((error) => { throw error instanceof Problem ? error : new Problem(400, `Obsidian cannot change the properties of this note: ${error.message}`); });
+  },
   async notes(place) {
     if (place.folder && !vault.getFolderByPath(place.folder)) throw new Problem(400, `There is no folder "${place.folder}" in this vault.`);
     return { vault: vault.getName(), notes: vault.getMarkdownFiles().filter(({ path }) => !path.startsWith(`${folder}/`)).flatMap((file) => {
@@ -26,9 +31,9 @@ export const wellHost = ({ secretStorage, vault, metadataCache }, folder) => ({
       return inPlace(place, file.path, tags) ? [{ file: file.path, props: cache?.frontmatter, created: file.stat.ctime, updated: file.stat.mtime }] : [];
     }) };
   },
-  async get(url, headers = { accept: "text/calendar,*/*;q=0.5" }) {
+  async get(url, headers = { accept: "text/calendar,*/*;q=0.5" }, body) {
     const late = new Promise((_, fail) => setTimeout(() => fail(new Error("There was no answer.")), WAIT));
-    const { status, text } = await Promise.race([requestUrl({ url, headers, throw: false }), late]);
+    const { status, text } = await Promise.race([requestUrl({ url, headers, ...(body && { method: "POST", body }), throw: false }), late]);
     return { status, text };
   },
   // Obsidian has no call to delete a secret.

@@ -12,17 +12,18 @@ function offered(state) {
     .sort((a, b) => place(a) - place(b) || 0);
 }
 const mark = (color) => `<span class="project-mark" style="background:${color}"></span>`;
-const READ = "They are read-only. Each person who can open this organisation can see";
+const READ = "Each person who can open this organisation can see";
 const KINDS = {
   calendar: {
     group: "Calendars", one: "calendar", add: "Add a calendar", another: "Another calendar", hint: "It needs the link of a calendar in the iCal form.",
-    note: `The events show in the Calendar of this Leaf. ${READ} the calendars that you add.`, gone: "The calendar itself does not change.",
+    note: `The events show in the Calendar of this Leaf. They are read-only. ${READ} the calendars that you add.`, gone: "The calendar itself does not change.",
     fields: (well, esc, keeper) => `<label class="field">Calendar link<input name="link" type="url" inputmode="url" autocomplete="off" spellcheck="false" maxlength="2000" placeholder="${well ? "Leave this empty to keep the link" : "https://…/basic.ics"}" ${well ? "" : "required"}></label>
     <p class="field-hint">Use the secret iCal link of Google Calendar, a published calendar of Outlook, or a shared calendar of iCloud. The link stays on this ${keeper}, and no note has it.</p>`,
   },
   jira: {
     group: "Jira", one: "Jira query", add: "Add a Jira query", another: "Another Jira query", hint: "It needs an API token of your Atlassian account.",
-    note: `The issues of a query show as cards in each view of this Leaf. ${READ} the issues that your account finds.`, gone: "The issues in Jira do not change.",
+    note: `The issues of a query show as cards in each view of this Leaf. You can plan them with your own dates, and Jira does not get these. ${READ} the issues that your account finds.`, gone: "The issues in Jira do not change, and the dates that you gave them here are lost.",
+    changes: "A new status of a card then goes to Jira, under the name of the person whose token this is. Only this person can change it. A new date is always your plan: it stays in Pencils, and Jira does not get it.",
     fields: (well, esc, keeper) => `<label class="field">Jira address<input name="site" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="300" value="${esc(well?.site || "")}" placeholder="company.atlassian.net" required></label>
     <label class="field">E-mail of your Atlassian account<input name="email" type="email" autocomplete="off" maxlength="300" placeholder="${well ? "Leave this empty to keep the token" : ""}" ${well ? "" : "required"}></label>
     <label class="field">API token<input name="token" type="password" autocomplete="off" maxlength="1000" ${well ? "" : "required"}></label>
@@ -32,7 +33,8 @@ const KINDS = {
   },
   notes: {
     group: "Notes of Obsidian", one: "note list", add: "Add a note list", another: "Another note list", hint: "It shows the notes of a folder, or those with a tag.",
-    note: "The notes show as cards in each view of this Leaf. They are read-only here. Each person who can open this organisation can see their names and their properties, and not their text.", gone: "The notes do not change.",
+    note: `The notes show as cards in each view of this Leaf. ${READ} their names and their properties, and not their text.`, gone: "The notes do not change.",
+    changes: "A new status, priority or date of a card then goes to the properties of its note. The text of the note stays as it is.",
     fields: (well, esc) => `<label class="field">Folder<input name="folder" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="500" value="${esc(well?.folder || "")}" placeholder="Reading/Books"></label>
     <label class="field">Tag<input name="tag" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="200" value="${esc(well?.tag || "")}" placeholder="book"></label>
     <p class="field-hint">Give a folder, a tag, or both. The folders and the tags below them count too.</p>
@@ -75,10 +77,11 @@ export function wellsSettings(ctx) {
 }
 // The form of one Well. Its link or its token is a secret, so the form does not show the one that it has.
 function wellDialog(ctx, kind, well, saved) {
-  const { state, esc, api, colorPicker, showDialog, closeDialog, dialogHead } = ctx, organisation = state.organisation.id, { one, add, fields } = KINDS[kind], name = `${one[0].toUpperCase()}${one.slice(1)}`;
+  const { state, esc, api, colorPicker, showDialog, closeDialog, dialogHead } = ctx, organisation = state.organisation.id, { one, add, fields, changes } = KINDS[kind], name = `${one[0].toUpperCase()}${one.slice(1)}`;
   showDialog(`<dialog class="dialog"><form id="well-form">${dialogHead(well ? `Change the ${one}` : add)}<div class="dialog-body"><div class="form-error hidden" role="alert"></div>
     <label class="field">${name} name<input name="title" value="${esc(well?.title || "")}" placeholder="Work" maxlength="300" required autofocus></label>
     ${fields(well, esc, window.pencilsHost ? "device" : "server")}
+    ${changes && (kind !== "notes" || window.pencilsHost) ? settingRow("Allow changes", (at) => settingSwitch(`${at} name="write" ${well?.write ? "checked" : ""}`), { hint: changes, id: "well-write" }) : ""}
     <div class="field">${name} colour${colorPicker({ label: `${name} colour`, value: well?.color || "#5b7fa6" })}</div></div>
     <div class="dialog-foot"><button type="button" class="button" data-action="dialog-close">Cancel</button><button type="submit" class="button primary">${well ? "Save" : `Add the ${one}`}</button></div></form></dialog>`, "well");
   const form = document.querySelector("#well-form"), error = form.querySelector(".form-error"), submit = form.querySelector('[type="submit"]');
@@ -90,7 +93,7 @@ function wellDialog(ctx, kind, well, saved) {
     // An empty field of a secret keeps the secret that is there.
     const body = Object.fromEntries([...new FormData(form)].filter(([name, value]) => value || ["folder", "tag"].includes(name)));
     try {
-      const made = await api(`/organisations/${organisation}/wells${well ? `/${well.id}` : ""}`, { method: well ? "PATCH" : "POST", body: { ...body, kind } });
+      const made = await api(`/organisations/${organisation}/wells${well ? `/${well.id}` : ""}`, { method: well ? "PATCH" : "POST", body: { ...body, ...(form.elements.write && { write: form.elements.write.checked }), kind } });
       state.dirty = false;
       closeDialog(true);
       await saved(made);

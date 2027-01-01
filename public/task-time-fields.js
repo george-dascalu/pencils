@@ -8,11 +8,11 @@ import { repeatText, validRepeat } from './recurrence-model.js';
 // Four-digit years, as the calendar offers: without a max, a date input leaves room for six (F0.23-50).
 // Alt+Down opens the calendar, which a click on a date opens too: the range has no button (F0.23-57).
 const DATE = 'max="9999-12-31" aria-keyshortcuts="Alt+ArrowDown"';
-export function taskDateRangeHTML(task, esc, icon, { showAllDayTimes = false, sourceDue = false } = {}) {
+export function taskDateRangeHTML(task, esc, icon, { showAllDayTimes = false, sourceDue = false, noTimes = sourceDue } = {}) {
   const timed = !!(task.start_time || task.due_time);
   const field = (type, name, label, extra = '') => `<input type="${type}" name="${name}" aria-label="${label}" title="${label}" value="${esc(task[name] || '')}" ${extra}>`;
-  const time = (name, label) => sourceDue ? '' : field('time', name, label, timed || showAllDayTimes ? '' : 'hidden');
-  const toggle = sourceDue ? '' : `<button type="button" class="icon-button task-allday-toggle" data-task-allday aria-label="All day" title="${timed ? 'Timed — switch to all day' : 'All day — switch to timed'}" aria-pressed="${!timed}"><span data-task-time-icon="all-day" aria-hidden="true">${icon('sun')}</span><span data-task-time-icon="timed" aria-hidden="true">${icon('clock')}</span></button>`;
+  const time = (name, label) => noTimes ? '' : field('time', name, label, timed || showAllDayTimes ? '' : 'hidden');
+  const toggle = noTimes ? '' : `<button type="button" class="icon-button task-allday-toggle" data-task-allday aria-label="All day" title="${timed ? 'Timed — switch to all day' : 'All day — switch to timed'}" aria-pressed="${!timed}"><span data-task-time-icon="all-day" aria-hidden="true">${icon('sun')}</span><span data-task-time-icon="timed" aria-hidden="true">${icon('clock')}</span></button>`;
   return `<div class="task-date-range" data-date-range role="group" aria-label="Start and due dates" ${showAllDayTimes ? 'data-all-day-hours' : ''}><span class="task-date-time">${field('date', 'start', 'Start date', DATE)}${time('start_time', 'Start time')}</span><span aria-hidden="true">→</span><span class="task-date-time">${field('date', 'due', 'Due date', `${DATE}${sourceDue ? ' disabled aria-describedby="task-dates-source"' : ''}`)}${time('due_time', 'End time')}</span>${toggle}</div>${repeatHTML(task, esc, icon)}`;
 }
 // Repeat, under the dates: the select names the whole rule ("Every 2 weeks") and the number beside it

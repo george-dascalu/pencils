@@ -1,5 +1,6 @@
 // A Jira query is a Well (F0.24-63): a person adds it in the settings of a Leaf, and its issues show as cards in each view.
-// Nobody can change them here: a press shows their details and a link to Jira.
+// Nobody can change them here, and only their dates are open: a plan (well-changes.spec.mjs). A press shows their details and
+// a link to Jira.
 import http from "node:http";
 import { test, expect, onDevices } from "../fixtures.mjs";
 import { useCustomApp } from "../helpers/custom-server.mjs";
@@ -75,7 +76,7 @@ test("List shows the issue with its own status, and a press shows its details an
   const row = page.locator(".task-row", { hasText: "OPS-1" });
   await expect(row.locator(".row-status .field-chip")).toHaveText("In Review");
   for (const field of ["Status", "Priority", "Assignee"]) await expect(row.locator(".row-fields").getByLabel(`${field} for Robot stops`)).toBeDisabled();
-  await expect(row.locator(".row-fields [data-row-dates]")).toBeDisabled();
+  await expect(row.locator(".row-fields [data-row-dates]")).toBeEnabled();
   await expect(row.getByLabel("Title for Robot stops")).toHaveAttribute("readonly", "");
   await expect(row.locator(".row-fields").getByLabel("Status for Robot stops")).toHaveCSS("opacity", "0"); // the text of the field shows, and not its menu too
   await row.locator(".task-id").click();
@@ -91,13 +92,15 @@ test("List shows the issue with its own status, and a press shows its details an
   await expect(page.locator(".row-fields").getByLabel("Status for Dig the bed")).toBeEnabled();
 });
 
-test("the menu of an issue copies its ID and changes nothing", async ({ page }) => {
+test("the menu of an issue copies its ID and changes only its dates", async ({ page }) => {
   await open(page, "list");
   await page.locator(".task-row", { hasText: "OPS-1" }).click({ button: "right" });
   const menu = page.locator(".card-menu");
   await expect(menu.getByText("Copy ID")).toBeVisible();
   for (const action of ["delete", "archive", "duplicate"]) await expect(menu.locator(`[data-card-action="${action}"]`)).toHaveCount(0);
+  await expect(menu.locator('[data-card-field="status"]')).toBeDisabled();
   for (const field of await menu.locator("[data-card-field]").all()) await expect(field).toBeDisabled();
+  await expect(menu.locator('[data-card-action="dates"]')).toBeEnabled();
 });
 
 test("Kanban puts the issue in the column of its group, and a drag moves only the cards of a project", async ({ page }) => {
@@ -121,7 +124,7 @@ test("Table shows the values of an issue, and a change of a selection leaves Jir
   await open(page, "table");
   const row = page.locator("[data-table-task]", { has: page.locator("td", { hasText: "Robot stops" }) }).first();
   await expect(row).toContainText("In Review");
-  await expect(row.locator("input:not([type=checkbox]), select")).toHaveCount(0);
+  await expect(row.locator("input:not([type=checkbox], [type=date]), select")).toHaveCount(0);
   await expect(page.locator("[data-table-task]").locator("select").first()).toBeEnabled();
   const cell = page.locator('[data-column-key="title"]', { hasText: "Conveyor belt" }), [box, text] = await Promise.all([cell, cell.locator(".table-cell-value")].map((one) => one.boundingBox()));
   expect(text.x + text.width).toBeLessThanOrEqual(box.x + box.width);
@@ -133,35 +136,36 @@ test("Table shows the values of an issue, and a change of a selection leaves Jir
   expect((await app.store.snapshot(app.garden.id)).tasks.some((task) => task.archived)).toBe(false);
 });
 
-test("Calendar and Timeline show the day of an issue and no handle to move it", async ({ page }) => {
+test("Calendar and Timeline show the day of an issue, with a handle to plan it", async ({ page }) => {
   await open(page, "calendar");
   const day = page.locator("[data-calendar-card]", { hasText: "Robot stops" }).first();
   await expect(day).toBeVisible();
-  await expect(day.locator("[data-calendar-end]")).toHaveCount(0);
+  await expect(day.locator("[data-calendar-end]")).not.toHaveCount(0);
   await day.locator('[data-action="task-open"]').click();
   await expect(details(page)).toContainText("Due 3 Nov 2026");
+  await page.keyboard.press("Escape");
   await open(page, "timeline");
   const row = page.locator("[data-timeline-row]", { hasText: "Robot stops" });
-  await expect(row.locator("[data-task-dates]")).toBeDisabled();
+  await expect(row.locator("[data-task-dates]")).toBeEnabled();
   await expect(row.locator("[data-milestone], .timeline-link")).toHaveCount(0);
   await expect(page.locator("[data-timeline-row]", { hasText: "Dig the bed" }).locator("[data-milestone]")).toHaveCount(1);
-  // The bar of an issue opens its details, and not the editor of its dates.
+  // The bar of an issue opens its dates, as that of a card does.
   const bar = row.locator("[data-timeline-task]");
   await expect(bar).toHaveAttribute("title", "2026-11-03 to 2026-11-03");
-  await bar.click({ force: true }); // its row is "disabled" for a screen reader
-  await expect(details(page)).toContainText("Due 3 Nov 2026");
+  await bar.click();
+  await expect(page.locator("#task-dates-popover").getByLabel("Due date", { exact: true })).toHaveValue("2026-11-03");
   await page.keyboard.press("Escape");
-  await bar.press("Enter");
-  await expect(details(page)).toBeVisible();
   await expect(page.locator("#task-dates-popover")).toHaveCount(0);
+  await bar.press("Enter");
+  await expect(page.locator("#task-dates-popover")).toBeVisible();
 });
 
-test("a card without a date: Arrange moves those of the projects, and nobody sets a date of an issue", async ({ page }) => {
+test("a card without a date: Arrange moves those of the projects, and an issue keeps its place", async ({ page }) => {
   const { id } = await app.store.createTask(app.garden.id, { title: "Buy seeds", status: "todo" });
   await open(page, "calendar");
   await page.locator("[data-calendar-unscheduled]").click();
   const list = page.locator(".calendar-unscheduled");
-  await expect(list.getByRole("button", { name: "Edit dates for Order belts" })).toBeDisabled();
+  await expect(list.getByRole("button", { name: "Edit dates for Order belts" })).toBeEnabled();
   await expect(list.getByRole("button", { name: "Edit dates for Buy seeds" })).toBeEnabled();
   await page.keyboard.press("Escape");
   await (await reveal(page.locator("#calendar-mode"))).selectOption("board");

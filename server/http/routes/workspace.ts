@@ -3,7 +3,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { Problem } from "../../problem.js";
 import { sourceAccess } from "../../source-access.js";
-import { leafFollows } from "../../leaves.js";
+import { leafFollows, whoOf } from "../../leaves.js";
 import { BACKUP_BYTES } from "../../../public/backup-limits.js";
 import { input } from "../helpers.js";
 import type { RequestContext, Input } from "../contracts.js";
@@ -294,7 +294,7 @@ export async function workspaceRoutes(ctx: RequestContext): Promise<unknown> {
   // A Well that is not a project belongs to the organisation, so each of its Leaves can show it (F0.24-61).
   if (resource === "organisations" && parts[3] === "wells") {
     auth.require(user, project, method !== "GET");
-    const { wells } = ctx, data = await input(req), who = { by: auth.enabled ? user!.username : null, admin: Boolean(user?.admin) };
+    const { wells } = ctx, data = await input(req), who = whoOf(ctx, project);
     if (parts.length === 4 && method === "POST") {
       const made = await wells.prepare(project, data, null, who);
       return json(201, await mutate(() => wells.save(project, made)));

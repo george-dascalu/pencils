@@ -13,17 +13,18 @@ export const sourceFields = [
 ];
 // Planning edits belong to Pencils; only explicit publication writes to a provider.
 export const localSourceFields = ["assignee", "status", "priority", "due"];
-// A card of a Well from another program (F0.24-63): it is in no note, so nobody can change it here.
+// A card of a Well from another program (F0.24-63): it is in no project. A person can change only its `source.fields`
+// (F0.24-65): sourceReadOnly says it for one field, and readOnlyCard for all that needs the whole card.
 /** @param {SourcedCard | null | undefined} task */
 export const readOnlyCard = (task) => !!task?.source?.read_only;
-export const READ_ONLY = "This card comes from Jira or from a note of Obsidian. Change it there.";
+export const READ_ONLY = "This card comes from Jira or from a note of Obsidian. Change it there, or see what Settings → Wells allows here.";
 // The ID that a person sees. A note of Obsidian has none, and its number here says nothing (F0.24-64).
 /** @param {SourcedCard} task @returns {string} */
 export const cardKey = (task) => String(task.key || (readOnlyCard(task) ? "" : task.id));
 /** @param {SourcedCard} task @returns {string} */
 export const cardName = (task) => [cardKey(task), task.title].filter(Boolean).join(": ");
 /** @param {SourcedCard | null | undefined} task @param {string} field */
-export const sourceReadOnly = (task, field) => readOnlyCard(task) || (!!task?.source && sourceFields.includes(field) && !localSourceFields.includes(field));
+export const sourceReadOnly = (task, field) => readOnlyCard(task) ? !task?.source?.fields?.includes(field) : (!!task?.source && sourceFields.includes(field) && !localSourceFields.includes(field));
 // The status as its own program names it: the statuses of Jira are in three groups here.
 /** @param {SourcedCard} task @param {Record<string, string>} names @returns {string} */
 export const statusName = (task, names) => (readOnlyCard(task) && task.source?.status) || names[String(task.status)] || String(task.status);

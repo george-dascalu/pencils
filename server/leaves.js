@@ -5,7 +5,7 @@ import { progress, schema } from "./model.js";
 import { sourceAccess } from "./source-access.js";
 import { membersForProject } from "./teams.js";
 import { idPattern } from "./values.js";
-import { outsideWells, wellID } from "./wells.js";
+import { outsideWells, publicWell, wellID } from "./wells.js";
 import { initialStatus } from "../public/workflow-model.js";
 
 const SHOWS = ["open", "all"], MOST = 50;
@@ -106,7 +106,7 @@ const shows = (well, config, task) => well.show === "all" || (!task.archived && 
 async function leafSnapshot(ctx, record, value) {
   // The version is that of before the first read: a source can keep this answer waiting, and a change can come in that time.
   const { store, project: id } = ctx, started = store.version, file = store.file(id, "project");
-  const outside = await outsideOf(ctx, record, value), issues = outside.length ? await ctx.wells.cards(outside) : [];
+  const outside = await outsideOf(ctx, record, value), issues = outside.length ? await ctx.wells.cards(outside, whoOf(ctx, record.data.organisation)) : [];
   const wells = await openWells(ctx, value), parts = await Promise.all(wells.map((well) => store.snapshot(well.id, { cards: true })));
   const homes = {}, seen = new Set(), tasks = [], warnings = [];
   const list = await Promise.all(wells.map(async ({ id: well, show, write, data }, index) => {
@@ -121,7 +121,7 @@ async function leafSnapshot(ctx, record, value) {
     if (shows(well, well.config, task)) tasks.push(card(task));
   }
   const newCards = (list.find((well) => well.write && well.id === value.new_cards) || list.find((well) => well.write))?.id || null;
-  // The issues of Jira and the notes: nobody can change them here, and their own Well says which ones show.
+  // The issues of Jira and the notes are in no project. Their own Well says which ones show and what a person can change.
   const sources = issues.map(({ well: { id: source, title, color }, config, cards }) => {
     homes[source] = config;
     tasks.push(...cards);
@@ -131,7 +131,7 @@ async function leafSnapshot(ctx, record, value) {
   return {
     version: Math.min(started, ...parts.map((part) => part.version)),
     project: { ...store.public(record, file), schema: config, leaf: { wells: list.map(({ id: project, show }) => ({ project, show })), new_cards: newCards, outside: outside.map((well) => well.id) } },
-    outside: outside.map((well) => issues.find((one) => one.well.id === well.id)?.well || well), wells: [...list.map(({ config: _, ...well }) => well), ...sources], unavailable: value.wells.length - list.length, notes: Boolean(ctx.wells?.notes && ctx.user?.admin), // this person can add a list of notes
+    outside: outside.map((well) => issues.find((one) => one.well.id === well.id)?.well || publicWell(well)), wells: [...list.map(({ config: _, ...well }) => well), ...sources], unavailable: value.wells.length - list.length, notes: Boolean(ctx.wells?.notes && ctx.user?.admin), // this person can add a list of notes
     tasks, taskAvailability: {}, boards: [], documents: [], warnings, progress: progress(tasks, config),
   };
 }
@@ -152,6 +152,20 @@ async function leafDelta(ctx, record, value, since) {
   return { full: false, version, records };
 }
 
+// The person who asks, for a Well that is not a project.
+export const whoOf = ({ auth, user }, organisation) => ({ by: auth.enabled ? user.username : null, admin: Boolean(user?.admin), write: auth.allow(user, organisation, true) });
+// A card that is in no project: a change goes to its Well, and a question gives the steps of its workflow (F0.24-65).
+export async function wellRequest(ctx) {
+  const { auth, user, method, project, parts, kind, id, json, wells } = ctx;
+  if (!wellID(project)) return false;
+  const found = await wells.find(project), { organisation } = found;
+  auth.require(user, organisation, method !== "GET");
+  if (kind !== "tasks" || !id || parts.length > 5 || !["GET", "PATCH"].includes(method)) throw new Problem(404, "Endpoint not found.");
+  const who = whoOf(ctx, organisation);
+  Object.assign(ctx, { resource: "organisations", project: organisation }); // a save asks for the right again
+  json(200, await (method === "GET" ? wells.steps(found.well, id, who) : wells.edit(found, id, ctx.req.pencilsInput || {}, who, ctx.mutate)));
+  return true;
+}
 // The right to make a card is that of the project that gets it, and not that of the Leaf.
 export const newCard = ({ method, kind, id }) => method === "POST" && kind === "tasks" && !id;
 // The part of a Leaf in a request for a project. True: the answer is sent. Else the request goes on: a new card goes to one

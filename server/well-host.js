@@ -16,12 +16,12 @@ export function wellHost(store, sources, { fetch = fetchEmbed, ...options } = {}
     notes: root && (async (place) => ({ vault: path.basename(await fs.realpath(root)), notes: await notesBelow(root, place, await fs.realpath(store.root)) })),
     // A link of a person must not reach the computers beside the server, also not after a redirect.
     // Only the request for a calendar goes on to another address: that of Jira can have a token.
-    async get(link, headers) {
+    async get(link, headers, body) {
       const signal = AbortSignal.timeout(WAIT);
       let url = new URL(link);
       for (let hop = 0; hop < 5; hop++) {
         if (url.protocol !== "https:" && !options.allowPrivate) throw new Problem(400, "Use a link that starts with https://.");
-        const response = await fetch(url, { addresses: await guard(url), signal, headers: headers || { accept: "text/calendar,*/*;q=0.5" } }), next = [301, 302, 303, 307, 308].includes(response.status) && response.headers.get("location");
+        const response = await fetch(url, { addresses: await guard(url), signal, headers: headers || { accept: "text/calendar,*/*;q=0.5" }, body }), next = [301, 302, 303, 307, 308].includes(response.status) && response.headers.get("location");
         if (!next || headers) return { status: response.status, text: await whole(response.body) };
         response.body?.cancel?.().catch?.(() => {});
         url = new URL(next, url);

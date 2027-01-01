@@ -9,7 +9,7 @@ import { hierarchyError } from "../public/hierarchy-model.js";
 import { directory, projectPeople, membersForProject } from "./teams.js";
 import { installIdentity } from "./identity.js";
 import { leaf, leafViews } from "./leaves.js";
-import { outsideWells } from "./wells.js";
+import { outsideWells, publicWell, withoutPlans } from "./wells.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -556,7 +556,7 @@ export class Store {
     title(record.data.title);
     color(record.data.color);
     const members = directory(record.data.people, record.data.teams);
-    return { ...this.public(record, file), ...members, ...(record.data.wells && { wells: outsideWells(record.data) }) };
+    return { ...this.public(record, file), ...members, ...(record.data.wells && { wells: outsideWells(record.data).map(publicWell) }) };
   }
   async listOrganisations() {
     await this.init();
@@ -610,12 +610,12 @@ export class Store {
         await this.write(file, { ...record.data, people: membersForProject(record.data, before).map((p) => p.id), teams: [] }, record.body, record);
       }
     }
-    return this.write(
+    return withoutPlans(await this.write(
       file,
       data,
       "body" in input ? body(input.body) : current.body,
       current,
-    );
+    ));
   }
   async list(organisation = null) {
     await this.init();

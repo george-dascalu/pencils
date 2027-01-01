@@ -5,16 +5,22 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Added
+- **F0.24-65** You can change the cards of Jira and of your notes in a Leaf.
+  - In Settings → Wells, open the menu of a Jira query or a note list, and turn on "Allow changes". It is off at first.
+  - A new status of an issue goes to Jira, under the name of the person who gave the token. Only this person can change it. If Jira has more than one next step, press the card and choose the step.
+  - You can give an issue your own dates, for example with a drag in the Calendar. They are your plan: they stay in Pencils, and Jira does not get them. The details of the issue show the due date of Jira too. Clear the dates to go back to it.
+  - In Obsidian, a new status, priority or date of a note goes to its properties. They keep their names, and the text of the note stays as it is. On a server, the notes stay read-only.
+  - If an issue changed in Jira after you saw it, Pencils shows the new one first and changes nothing.
 - **F0.24-64** A Leaf can show notes of Obsidian beside its cards.
   - In the settings of a Leaf, open Wells and press "Add a note list". Give it a folder, a tag, or both. Each Leaf of the organisation can then use it.
   - Each note is a card with the properties of the note: title, status, due, start, priority, assignee and tags. A note without a status is in To do, and a status such as Done, Finished or Read puts it in Done.
   - In Obsidian, press the card to open its note. A change of a note shows in the Leaf after a moment.
-  - The notes are read-only in Pencils. A list shows up to 1,000 notes, and the notes of Pencils itself are not in it.
+  - A list shows up to 1,000 notes, and the notes of Pencils itself are not in it.
   - On a server, an administrator adds the list. The server needs `OBSIDIAN_ROOT`. Each person who can open the organisation sees the names and the properties of these notes, and not their text.
 - **F0.24-63** A Leaf can show issues of Jira beside its cards.
   - In the settings of a Leaf, open Wells and press "Add a Jira query". Give it the address of your Jira, your e-mail, an API token and a query (JQL). The query at the start finds your open issues. Each Leaf of the organisation can then use it.
   - The issues show as cards in each view: in Kanban in the columns To do, In progress and Done, with their own status beside the title. Press an issue to see its details and the button "Open in Jira".
-  - The issues are read-only, and Pencils reads them again after 15 minutes. It shows up to 1,000 issues for each query. If Jira does not answer, the issues of the last time stay, and the page says so.
+  - Pencils reads the issues again after 15 minutes. It shows up to 1,000 issues for each query. If Jira does not answer, the issues of the last time stay, and the page says so.
   - The token is a secret. The server keeps it encrypted, and Obsidian keeps it on your device. It goes only to the address that you gave with it, and it is in no note. Another person must give their own token to change your query.
 - **F0.24-61** A Leaf can show the events of your calendars beside its cards.
   - In the settings of a Leaf, open Wells and press "Add a calendar". Give it the iCal link of a calendar, for example from Google Calendar, Outlook or iCloud. Each Leaf of the organisation can then use this calendar.

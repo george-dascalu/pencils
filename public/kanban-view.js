@@ -1,7 +1,7 @@
 import { cardTile } from "./card-tile.js";
 import { observeKanbanLayout } from "./kanban-layout.js";
 import { kanbanGroup, kanbanLanes, laneKey } from "./kanban-model.js";
-import { cardKey, readOnlyCard, sourceLabel } from "./source-model.js";
+import { cardKey, readOnlyCard, sourceLabel, sourceReadOnly } from "./source-model.js";
 import { taskColorAttributes, taskColorDot } from "./task-colors.js";
 import { priorityLabel } from "./task-priority.js";
 import { typeIcon } from "./task-types.js";
@@ -11,7 +11,7 @@ const safariTap = () => {};
 // Kanban's columns, lanes and cards. renderView in app.js calls these in turn when it draws the view.
 export function kanbanBoard({ state, esc, icon, label, statusNames, inlineTaskFields }) {
   function kanbanCard(t) {
-    return cardTile(state.config, t, "article", `kanban-card`, `draggable="${!readOnlyCard(t)}" data-drag-task="${esc(t.id)}"`, `<div class="card-top"><span class="task-type ${esc(t.type)}" role="img" aria-label="${esc(label(t.type))}" title="${esc(label(t.type))}">${typeIcon(icon, configOf(state.config, t), t.type)}</span><span class="task-id" title="${esc(t.source ? sourceLabel(t) : cardKey(t))}">${esc(cardKey(t))}</span><button class="task-title" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" aria-description="Alt + Up or Down reorders this card within its column." data-action="task-open" data-id="${esc(t.id)}">${esc(t.title)}${readOnlyCard(t) && t.source.status ? `<small class="source-badge">${esc(t.source.status)}</small>` : ""}</button></div><div class="card-bottom">${inlineTaskFields(t,"kanban-fields")}</div>`);
+    return cardTile(state.config, t, "article", `kanban-card`, `draggable="${!readOnlyCard(t) || !sourceReadOnly(t, "status")}" data-drag-task="${esc(t.id)}"`, `<div class="card-top"><span class="task-type ${esc(t.type)}" role="img" aria-label="${esc(label(t.type))}" title="${esc(label(t.type))}">${typeIcon(icon, configOf(state.config, t), t.type)}</span><span class="task-id" title="${esc(t.source ? sourceLabel(t) : cardKey(t))}">${esc(cardKey(t))}</span><button class="task-title" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" aria-description="Alt + Up or Down reorders this card within its column." data-action="task-open" data-id="${esc(t.id)}">${esc(t.title)}${readOnlyCard(t) && t.source.status ? `<small class="source-badge">${esc(t.source.status)}</small>` : ""}</button></div><div class="card-bottom">${inlineTaskFields(t,"kanban-fields")}</div>`);
   }
   function kanbanView(tasks) {
     const { statuses } = state.config;

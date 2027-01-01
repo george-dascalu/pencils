@@ -65,10 +65,10 @@ async function readSome(response, limit) {
   reader.cancel().catch(() => {});
   return text.slice(0, limit);
 }
-export function fetchEmbed(url, { addresses, signal, headers }) {
+export function fetchEmbed(url, { addresses, signal, headers, body = null }) {
   return new Promise((resolve, reject) => {
-    const request = (url.protocol === "https:" ? https : http).get(url, {
-      signal, headers: { ...headers, "accept-encoding": "identity" }, agent: false,
+    const request = (url.protocol === "https:" ? https : http).request(url, {
+      method: body === null ? "GET" : "POST", signal, headers: { ...headers, "accept-encoding": "identity" }, agent: false,
       // Use exactly the addresses guard checked, while retaining Host and TLS certificate checks.
       lookup: (_host, options, done) => options.all ? done(null, addresses) : done(null, addresses[0].address, addresses[0].family),
     }, response => resolve({ status: response.statusCode,
@@ -76,6 +76,7 @@ export function fetchEmbed(url, { addresses, signal, headers }) {
       body: Readable.toWeb(response),
     }));
     request.on("error", reject);
+    request.end(body ?? undefined);
   });
 }
 // The addresses of a public web server; a Well's link (well-host.js) goes through it too.

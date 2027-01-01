@@ -244,7 +244,7 @@ export function grid(ctx) {
       if (key === "type")
         return select(values.map(type => `<option value="${esc(type)}" data-icon="${esc(typeIconName(config, type))}" ${type === value ? "selected" : ""}>${esc(label(type))}</option>`).join(""), label(value));
       if (values)
-        return select(options(values, value, key === "status" ? ctx.statusNames : key === "priority" ? priorityLabels : undefined), key === "status" ? ctx.statusNames[value] || label(value) : key === "priority" ? priorityLabel(value) : label(value || values[0] || ""));
+        return select(options(values, value, key === "status" ? ctx.statusNames : key === "priority" ? priorityLabels : undefined), key === "status" ? statusName(t, ctx.statusNames) || label(value) : key === "priority" ? priorityLabel(value) : label(value || values[0] || ""));
       if (key === "parent")
         return select(parentOptions(t.id, value, false), parents.get(value)?.title || "No parent", "data-parent-options");
       if (field?.type === "checkbox")

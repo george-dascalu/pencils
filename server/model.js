@@ -211,7 +211,7 @@ export function validDate(value) {
       new Date(value).toISOString().slice(0, 10) === value)
   );
 }
-export function validateExtras(data, config) {
+export function validateDates(data) {
   if (!validDate(data.start)) fail("Start must be a valid date.");
   if (data.start_time != null && data.start_time !== "" || data.due_time != null && data.due_time !== "") {
     const time = value => typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
@@ -222,6 +222,9 @@ export function validateExtras(data, config) {
   }
   if (data.start && data.due && data.start > data.due)
     fail("Start must be on or before the due date.");
+}
+export function validateExtras(data, config) {
+  validateDates(data);
   if (
     data.estimate != null &&
     (!Number.isFinite(data.estimate) ||

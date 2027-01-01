@@ -50,6 +50,9 @@ export interface SourceLink {
   external_id?: string;
   local_fields?: string[];
   read_only?: boolean;
+  // Those of a read-only card that this person can change all the same, and its date at the source if it has a plan here.
+  fields?: string[];
+  due?: string | null;
   status?: string;
   url?: string;
 }

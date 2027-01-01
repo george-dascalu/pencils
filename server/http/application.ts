@@ -31,7 +31,7 @@ import { promisify } from "node:util";
 import { brotliCompress, gzip, constants } from "node:zlib";
 import { BACKUP_BYTES } from "../../public/backup-limits.js";
 import { authorizeWrite } from "./access.js";
-import { leafRequest, newCard } from "../leaves.js";
+import { leafRequest, newCard, wellRequest } from "../leaves.js";
 import { Wells } from "../wells.js";
 import { wellHost } from "../well-host.js";
 import { displayName } from "./helpers.js";
@@ -279,6 +279,7 @@ export function createServer(
           }, { user: !auth.enabled ? displayName(req) : user?.name || user?.username,
             action: resource === "history" ? "restored" : undefined }),
       };
+      if (resource === "projects" && (await wellRequest(ctx))) return reply;
       if (resource === "projects" && project) {
         const record = await store.read(store.file(project, "project"));
         // A new card of a Leaf goes to another project: leafRequest asks for the right to change that one.

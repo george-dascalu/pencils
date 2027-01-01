@@ -57,7 +57,8 @@ export function taskDateEditor(ctx) {
     finishPopupExits();
     const value = task(id);
     if (!value) return;
-    if (readOnlyCard(value)) return ctx.taskDialog(id); // its details: nobody can change an issue of Jira here
+    const outside = readOnlyCard(value), sourceDue = sourceReadOnly(value, "due"); // outside: it cannot repeat, and a note has no time
+    if (outside && sourceDue) return ctx.taskDialog(id); // its details
     const panel = document.createElement("div");
     panel.id = "task-dates-popover";
     panel.className = "selection-popover task-dates-popover";
@@ -65,10 +66,9 @@ export function taskDateEditor(ctx) {
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-modal", "false");
     panel.setAttribute("aria-label", `Dates for ${value.key || ""} ${value.title}`.trim());
-    const sourceDue = sourceReadOnly(value, "due");
     panel.innerHTML = `<form id="task-dates-form" novalidate>
       <header class="task-dates-actions">${sourceDue ? "" : '<button type="button" class="text-link" data-task-dates-clear>Clear dates</button>'}<button type="button" class="icon-button" data-task-dates-close aria-label="Close date editor">${icon("close")}</button></header>
-      ${taskDateRangeHTML(value, esc, icon, { showAllDayTimes: true, sourceDue })}
+      ${taskDateRangeHTML(value, esc, icon, { showAllDayTimes: true, sourceDue, noTimes: outside && sourceReadOnly(value, "start_time") })}
       ${sourceDue ? '<p id="task-dates-source" class="field-hint">The due date is managed by the connected source.</p>' : ""}
       ${chooseOnTimeline && !sourceDue ? '<button type="button" class="text-link" data-task-dates-pick>Choose on timeline</button>' : ""}
       <p class="form-error" role="alert" hidden></p>
@@ -93,13 +93,15 @@ export function taskDateEditor(ctx) {
       form.querySelector('header').prepend(allDay,label);
     }
     installTaskTimes(form);
+    if (outside) form.querySelector("[data-task-repeat]").hidden = true;
     const start = form.elements.start,
       due = form.elements.due;
     const error = panel.querySelector(".form-error");
     const url = ctx.route?.("tasks", id);
     const values = () => ({
       start: start.value || null,
-      ...(!sourceDue ? { due: due.value || null, start_time: allDay.getAttribute('aria-pressed') === 'true' ? null : form.elements.start_time.value || null, due_time: allDay.getAttribute('aria-pressed') === 'true' ? null : form.elements.due_time.value || null } : {}),
+      ...(!sourceDue && { due: due.value || null }),
+      ...(allDay ? { start_time: allDay.getAttribute('aria-pressed') === 'true' ? null : form.elements.start_time.value || null, due_time: allDay.getAttribute('aria-pressed') === 'true' ? null : form.elements.due_time.value || null } : {}),
     });
     let lastValues = JSON.stringify(values()), lastRepeat = JSON.stringify(readRepeat(form));
     function limits() {

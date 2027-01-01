@@ -5,6 +5,7 @@ import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { zip, unzip } from "fflate";
 import { Problem } from "./problem.js";
+import { withoutPlans } from "./wells.js";
 import { readDocumentTable } from "./document-sheets.js";
 import {
   BACKUP_BYTES,
@@ -171,7 +172,7 @@ export function installRecovery(Store) {
       this.resolveFile(relative);
       if (!/^[a-f0-9]{64}$/.test(revision)) throw new Problem(400, "Invalid version.");
       const record = await this.read(path.join(this.root, ".history", digest(relative), `${revision}.md`));
-      return { ...summary(record), revision, body: record.body, data: record.data };
+      return { ...summary(record), revision, body: record.body, data: withoutPlans(record.data) };
     },
     async historyPage(relative, { limit = 20, cursor = "" } = {}) {
       this.resolveFile(relative);
@@ -281,12 +282,12 @@ export function installRecovery(Store) {
       // A Well reads with the token of one person or the notes that an administrator chose, so an older one never comes back.
       if (current.data.kind === "organisation") kept.wells = current.data.wells;
       for (const [key, value] of Object.entries(kept)) if (value === undefined) doc?.delete(key); else doc?.set(key, value);
-      return this.write(
+      return withoutPlans(await this.write(
         file,
         { ...old.data, ...kept, ...(current.data.kind === "task-identities" ? {} : { updated: new Date().toISOString() }) },
         old.body,
         { ...current, doc: doc ?? old.doc, plain: old.plain },
-      );
+      ));
     },
     // Does not wait for `init()`: the start itself makes the day's backup when it numbers cards, and
     // would wait for its own end (F0.24-11).

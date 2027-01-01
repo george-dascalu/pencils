@@ -133,7 +133,7 @@ export function calendarView(ctx) {
   const titleHTML = t => `${t.key ? `<span class="card-key">${esc(t.key)}</span> ` : ""}${esc(t.title)}`;
   const isDone = t => configOf(state.config, t).done.includes(t.status);
   function dateButton(t) {
-    return `<button type="button" class="button small calendar-dates" data-calendar-dates="${esc(t.id)}" aria-label="Edit dates for ${esc(t.title)}" aria-haspopup="dialog" aria-expanded="false"${readOnlyCard(t) ? " disabled" : ""}>${icon("calendar")}<span>${esc(rangeLabel(t))}</span></button>`;
+    return `<button type="button" class="button small calendar-dates" data-calendar-dates="${esc(t.id)}" aria-label="Edit dates for ${esc(t.title)}" aria-haspopup="dialog" aria-expanded="false"${sourceReadOnly(t, "due") ? " disabled" : ""}>${icon("calendar")}<span>${esc(rangeLabel(t))}</span></button>`;
   }
   function row(t, unscheduled = false) {
     if (t.well) return outside.tile(t, { className: "agenda-event", time: true });

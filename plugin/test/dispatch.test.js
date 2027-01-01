@@ -189,3 +189,26 @@ test("the notes of a list have the same answers in the plugin and on the server,
   assert.deepEqual(answers[1][1].map(({ title, status, due }) => [title, status, due]), [["Dune", "in-progress", "2027-01-20"]]);
   for (const root of roots) for (const file of await fs.readdir(root, { recursive: true, withFileTypes: true })) if (file.isFile()) assert.doesNotMatch(await fs.readFile(path.join(file.parentPath, file.name), "utf8"), /Dune|private desert/);
 });
+
+test("a change of a card goes to the properties of its note, if the list allows it", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-dispatch-")), store = new Store(root, { adapter: true });
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const garden = await store.createProject({ title: "Garden" }), notes = { "R/Dune.md": { status: "Reading", deadline: "2027-01-20" }, "R/Emma.md": { status: "finished" }, "R/Plain.md": {}, "R/Text.md": { start: "after the holidays", due: "2027-01-05", status: "waiting" } };
+  store.wells = new Wells(store, { links: { get: async () => null }, notes: async () => ({ vault: "My vault", notes: Object.entries(notes).map(([file, props]) => ({ file, props: { ...props }, created: 1, updated: 2 })) }), changeNote: async (file, work) => work(notes[file]) });
+  const ask = async (method, url, body) => { const answer = await dispatch(store, { method, url: `/api${url}`, body: body && JSON.stringify(body) }); return { status: answer.status, data: JSON.parse(answer.body) }; };
+  const well = (await ask("POST", "/organisations/o-default/wells", { kind: "notes", title: "Books", folder: "R" })).data, leaf = (await ask("POST", "/projects", { title: "Week", leaf: { wells: [{ project: garden.id }], outside: [well.id] } })).data;
+  const card = async (title) => (await ask("GET", `/projects/${leaf.id}`)).data.tasks.find((task) => task.title === title), change = async (title, body) => ask("PATCH", `/projects/${well.id}/tasks/${(await card(title)).id}`, body);
+  assert.deepEqual([(await card("Dune")).source.fields, (await change("Dune", { status: "done" })).status], [[], 403]);
+  await ask("PATCH", `/organisations/o-default/wells/${well.id}`, { write: true });
+  assert.deepEqual((await card("Dune")).source.fields, ["status", "priority", "start", "due"]);
+  const { version } = (await ask("GET", `/projects/${leaf.id}`)).data, { data } = await change("Dune", { status: "done", due: "2027-01-22", priority: "high" });
+  assert.deepEqual(notes["R/Dune.md"], { status: "finished", deadline: "2027-01-22", priority: "high" });
+  assert.deepEqual([data.title, data.status, data.due, data.priority, data.source.status, data.source.url], ["Dune", "done", "2027-01-22", "high", "finished", "obsidian://open?vault=My%20vault&file=R%2FDune.md"]);
+  assert.equal((await ask("GET", `/projects/${leaf.id}/delta?since=${version}`)).data.full, true);
+  assert.equal((await card("Dune")).status, "done");
+  // A page sends both dates and the same status. What the card shows already stays as it is in the note.
+  await change("Text", { start: null, due: "2027-01-06", status: "in-progress" });
+  assert.deepEqual(notes["R/Text.md"], { start: "after the holidays", due: "2027-01-06", status: "waiting" });
+  for (const body of [{ start: "2027-01-30" }, { due: "soon" }, { status: "other" }, { priority: "top" }, { start_time: "09:00" }, { title: "No" }, { step: "1" }]) assert.ok((await change("Dune", body)).status >= 400, JSON.stringify(body));
+  assert.deepEqual(notes["R/Dune.md"], { status: "finished", deadline: "2027-01-22", priority: "high" });
+});

@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
 import { Store } from "../../../server/store.js";
+import { EMAIL, TOKEN, fakeJira } from "../../../test/helpers/fake-jira.mjs";
 import { inTab, noFaults, page, panel, rows, shot, tabTitle, useObsidian, vault } from "./obsidian.mjs";
 
 let garden, house, kitchen;
@@ -156,6 +157,73 @@ test("a list of notes shows notes of the vault, a press opens the note, and a ch
   await expect(card("Dune").locator(".row-status .field-chip")).toHaveText("Finished", { timeout: 8000 });
   await page.evaluate(() => app.vault.delete(app.vault.getFileByPath("Free.md")));
   await expect(card("Free")).toHaveCount(0, { timeout: 8000 });
+  noFaults();
+});
+
+test("with Allow changes, a card changes the properties of its note, and an issue gets its new status in Jira", async () => {
+  const own = () => panel().locator(".nav-folder", { has: page.locator(":scope > .nav-folder-title", { hasText: "Diary" }) }).last(), form = () => inTab().locator("#well-form");
+  const row = (title) => page.locator("iframe[data-page]:visible").contentFrame().locator(".task-row", { hasText: title }), status = (title) => row(title).locator(`.row-fields [aria-label="Status for ${title}"]`);
+  const list = async () => { await expect(inTab().locator("[data-settings-save]")).toHaveText("Saved"); await own().locator(".nav-file-title", { hasText: "List" }).click(); };
+  const wells = async () => {
+    await own().locator(":scope > .nav-folder-title").click({ button: "right" });
+    await page.locator(".menu .menu-item-title", { hasText: "Settings of the Leaf" }).click();
+    await page.locator(`.workspace-leaf.mod-active .view-action[aria-label="All settings"]`).click();
+    await inTab().locator(".settings-navigation a", { hasText: "Wells" }).click();
+  };
+  const note = path.join(vault, "Reading/Dune.md"), jira = await fakeJira();
+  try {
+    await page.evaluate(async () => { await app.vault.createFolder("Reading"); await app.vault.create("Reading/Dune.md", "---\nstatus: Want to read\ndeadline: 2027-01-20\n---\nA desert. #book"); });
+    await wells();
+    await inTab().getByRole("button", { name: "Add a note list" }).click();
+    await form().getByLabel("Note list name").fill("Books");
+    await form().getByLabel("Folder").fill("Reading");
+    await form().getByRole("switch", { name: "Allow changes" }).click();
+    await shot(page, "changes-form");
+    await form().getByRole("button", { name: "Add the note list" }).click();
+    await expect(inTab().getByRole("switch", { name: "Books" })).toBeChecked({ timeout: 8000 });
+    await list();
+    await status("Dune").selectOption("in-progress", { timeout: 8000 });
+    await expect.poll(() => fs.readFile(note, "utf8")).toBe("---\nstatus: In progress\ndeadline: 2027-01-20\n---\nA desert. #book");
+    await expect(row("Dune").locator(".row-status .field-chip")).toHaveText("In progress");
+
+    await wells();
+    await inTab().getByRole("button", { name: "Add a Jira query" }).click();
+    for (const [label, value] of [["Jira query name", "Line"], ["Jira address", jira.site], ["E-mail of your Atlassian account", EMAIL], ["API token", TOKEN]]) await form().getByLabel(label).fill(value);
+    await form().getByRole("switch", { name: "Allow changes" }).click();
+    await form().getByRole("button", { name: "Add the Jira query" }).click();
+    await expect(inTab().getByRole("switch", { name: "Line" })).toBeChecked({ timeout: 8000 });
+    await list();
+    await status("Order belts").waitFor({ state: "attached", timeout: 8000 });
+    const first = row("OPS-1");
+    await first.locator('.row-fields [aria-label="Status for Robot stops"]').selectOption("todo");
+    await expect(first.locator(".row-status .field-chip")).toHaveText("To Do", { timeout: 8000 });
+    expect(jira.writes).toEqual([["POST", "/rest/api/3/issue/1/transitions", { transition: { id: "31" } }]]); // Jira refuses the name of a browser
+    // Its dates are a plan in the note of the organisation.
+    await first.locator("[data-row-dates]:visible").click();
+    const dates = page.locator("iframe[data-page]:visible").contentFrame().locator("#task-dates-popover");
+    await dates.getByLabel("Due date", { exact: true }).fill("2027-01-12");
+    await dates.getByLabel("Due date", { exact: true }).blur();
+    await expect.poll(() => fs.readFile(path.join(vault, "Pencils/Organisations/o-default.md"), "utf8")).toMatch(/plan:\n\s+"?1"?:\n\s+due: "?2027-01-12/);
+    await page.keyboard.press("Escape");
+    await expect(first).toContainText("12 Jan");
+    await shot(page, "changes-list");
+  } finally { await jira.close(); }
+  noFaults();
+});
+
+test("text that a person types in an open note stays when its card changes the note", async () => {
+  const text = await page.evaluate(async () => {
+    const file = await app.vault.create("Open.md", "---\nstatus: todo\n---\nFirst line"), leaf = app.workspace.getLeaf("tab");
+    await leaf.openFile(file);
+    const { editor } = leaf.view;
+    editor.replaceRange(" and more", { line: 3, ch: 10 });
+    await app.plugins.plugins.pencils.store.wells.changeNote("Open.md", (props) => { props.status = "Done"; });
+    await new Promise((done) => setTimeout(done, 2500)); // Obsidian saves typed text after two seconds
+    const saved = [await app.vault.read(file), editor.getValue()];
+    leaf.detach();
+    return saved;
+  });
+  expect(text).toEqual(Array(2).fill("---\nstatus: Done\n---\nFirst line and more"));
   noFaults();
 });
 

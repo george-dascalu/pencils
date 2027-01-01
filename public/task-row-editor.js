@@ -87,9 +87,8 @@ export function taskRowEditor(ctx) {
       view = state.view;
     const pending = patchTask(id, changes, false, shown);
     schedulePaint(project, view);
-    await pending;
+    try { await pending; } finally { if (state.project?.id === project) schedulePaint(project, view); } // a refused change goes back too
     if (state.project?.id !== project) return;
-    schedulePaint(project, view);
     const entry = sync.entries.get(route("tasks", id));
     if (entry?.blocked || entry?.conflict)
       toast(

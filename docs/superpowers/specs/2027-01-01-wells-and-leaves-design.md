@@ -93,7 +93,7 @@ Steps 2 and 3 add Wells from other programs. All of them have the same three par
 - An issue is a card that is in no note. Its ID is `<well>-<ID in Jira>`, and its project is the Well. The snapshot of the Leaf has these cards with the others, so each view, filter and group works for them.
 - Jira can have many statuses. Each one has a category, and the category gives the column: To do, In progress or Done. The card shows the name that Jira uses.
 - Jira gives no start date in its own fields, so an issue has only a due date.
-- Nobody can change an issue in Pencils. The page turns its fields off, and the server has no address for the card.
+- Without "Allow changes", nobody can change an issue in Jira from Pencils. See "Changes that go back".
 - A token goes only to the address that the person gave with it. If the address in the note changes, the Well asks for a token again. No token goes on after a redirect. Obsidian follows a redirect by itself and sends the token on, so Pencils first reads `/rest/api/3/serverInfo` without a token. The site must name itself there.
 - A query reads what the account of the token can see. So only the person who gave the token can change the query with it. Another editor must give their own token.
 - A read has up to 40 pages, and each text of an issue has a limit, because a faulty Jira can answer without an end.
@@ -112,7 +112,31 @@ Steps 2 and 3 add Wells from other programs. All of them have the same three par
 - The tasks inside a note ("- [ ]") are not cards.
 - The older connection "Obsidian folder" copies notes into one project and needs an ID in each note. It stays as it is.
 
+### Changes that go back
+
+- A Well of Jira or of notes has one more choice: **Allow changes** (`write: true` in its record). It is off at first, so a Well never changes its source without the word of a person.
+- A card says which of its fields this person can change (`source.fields`). Each view locks a card by its fields, so no view needs code of its own.
+- A change goes to `PATCH /api/projects/<Well>/tasks/<card>`, the same address as for a card of a project. The source gets it first. The answer is the card as the source then has it.
+- It needs write access to the organisation of the Well. A change of an issue also needs the person who gave the token, because Jira writes the name of this person beside it.
+
+Jira:
+
+- Only the status goes to Jira. A status of Pencils is a group, and Jira has steps. If one step leads to the group, Pencils takes it. If more than one does, the person chooses a step in the details of the card. If none does, Pencils says so.
+- Before a change, Pencils reads the issue again. If it is not the one that the person saw, the page shows the new one and nothing changes.
+- The search of Jira can be behind a change, so Pencils reads the one issue and puts it into the copy.
+- The dates are a plan that stays in Pencils. A drag in the Calendar plans the work of a person, and must not move a date of the company. It works without "Allow changes". It is in the record of the Well (`plan: { "<issue>": { start, due, start_time, due_time } }`), so each device has it. It holds the number of an issue and its dates, and no text of Jira. No dates are no plan: the due date of Jira shows again.
+- A plan stays until a person clears it, also if its issue is not in the copy of this device: another person or device can have it. A Well with another address starts without plans, because each Jira has its own numbers.
+- If two steps lead to one status, each one also shows its own name, for example "Done (Reject)".
+
+Notes of Obsidian:
+
+- Status, priority, start and due go to the properties of the note, through Obsidian (`processFrontMatter`). The property that the card shows is the one that changes. Its name stays, for example "deadline", and so does its form: a link, a time or the other values of a list. The text of the note stays.
+- A page sends more than a person changed, for example both dates. A value that the card shows already does not go to the note, so a start such as "after the holidays" stays.
+- The word for a new status is the one that most notes of this list use for its group, for example "finished". Words such as "cancelled" or "waiting" say more than the group, so Pencils never chooses them. Without a word, it is "To do", "In progress" or "Done". If the note has `done: true`, this changes too. A date in "completed" is no mark, and it stays.
+- A server never writes into the notes, so they are read-only there.
+
+Not in this step: a new issue or a new note from Pencils, the person, the tags, the title, and a change of many cards at once.
+
 ### Later
 
-- Step 5: changes that go back to the source, and a plan for an issue that stays in Pencils.
 - A panel on Home that shows a Leaf.

@@ -70,7 +70,7 @@ test("a Leaf shows the issues of a Jira query as cards of their own project, wit
   const [stops, order, old] = shown.tasks.filter((task) => task.project === well.id), id = (n) => `${well.id}-${n}`;
   assert.equal(shown.tasks.length, 4);
   assert.deepEqual([stops.id, stops.key, stops.title, stops.type, stops.status, stops.priority, stops.assignee, stops.due, stops.tags, stops.body], [id(1), "OPS-1", "Robot stops", "bug", "in-progress", "urgent", "Ada", "2027-01-08", ["line-3"], "It stops."]);
-  assert.deepEqual(stops.source, { provider: "jira", key: "OPS-1", external_id: "1", url: `${jira.site}/browse/OPS-1`, status: "In Review", read_only: true });
+  assert.deepEqual(stops.source, { provider: "jira", key: "OPS-1", external_id: "1", url: `${jira.site}/browse/OPS-1`, status: "In Review", read_only: true, fields: ["start", "due", "start_time", "due_time"] });
   assert.deepEqual([order.type, order.status, order.priority, order.assignee, order.due], ["epic", "todo", "none", "", null]);
   assert.deepEqual([old.type, old.status, old.parent], ["task", "done", id(2)]);
   const { homes, statuses, done } = shown.project.schema;
