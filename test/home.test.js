@@ -80,8 +80,8 @@ test("framing is refused by X-Frame-Options or frame-ancestors, and allowed othe
 });
 
 test("private, loopback and link-local addresses are refused by the embed check unless allowed", async () => {
-  for (const ip of ["127.0.0.1", "10.0.0.5", "192.168.1.2", "172.16.0.9", "169.254.1.1", "100.64.0.1", "::1", "::", "fd00::1", "fe90::1", "::ffff:127.0.0.1", "::ffff:7f00:1", "::ffff:a9fe:a9fe", "::7f00:1", "64:ff9b::7f00:1", "0.0.0.0"]) assert.equal(privateAddress(ip), true, ip);
-  for (const ip of ["93.184.216.34", "2606:2800:220:1:248:1893:25c8:1946", "::ffff:5db8:d822"]) assert.equal(privateAddress(ip), false, ip);
+  for (const ip of ["127.0.0.1", "10.0.0.5", "192.168.1.2", "172.16.0.9", "169.254.1.1", "100.64.0.1", "::1", "::", "fd00::1", "fe90::1", "::ffff:127.0.0.1", "::ffff:7f00:1", "::ffff:a9fe:a9fe", "::7f00:1", "64:ff9b::7f00:1", "0.0.0.0", "198.18.0.1", "198.19.255.1", "192.0.0.8", "fec0::1", "2002:a00:1::", "2001:0:a00:1::"]) assert.equal(privateAddress(ip), true, ip);
+  for (const ip of ["93.184.216.34", "2606:2800:220:1:248:1893:25c8:1946", "::ffff:5db8:d822", "198.20.0.1", "192.0.66.2", "2001:4860:4860::8888", "2002:5db8:d822::"]) assert.equal(privateAddress(ip), false, ip);
   const lookup = async () => [{ address: "127.0.0.1", family: 4 }];
   await assert.rejects(() => checkEmbed("http://internal.test/", { lookup, fetch: async () => { throw new Error("must not fetch"); } }), (e) => e.status === 400);
   await assert.rejects(() => checkEmbed("ftp://example.com/", { lookup }), (e) => e.status === 400);

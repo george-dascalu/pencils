@@ -97,6 +97,7 @@ export function installFeatures(ctx) {
   const home = installHome({ ...ctx, commands });
   // Boards lead their own right-click menu with its card rows (board-context-menu.js).
   ctx.cardMenu = installCardMenu(ctx);
+  ctx.refreshBlocked = refreshBlocked;
   const plan = planning(ctx),
     sheet = grid(ctx),
     recovery = recoveryUI(ctx),
@@ -1084,8 +1085,9 @@ export function installFeatures(ctx) {
           $("dialog form") || $("#project-form") || $("#organisation-form"),
         draft = storage.get(activeDraft, null);
       // In a Leaf, the draft can be for another project: the form needs the statuses and the people of that one.
-      if (draft?.data.project && form.elements.project && form.elements.project.value !== draft.data.project) {
-        taskDialog(null, { project: draft.data.project }, true);
+      const project = draft?.data.project, choice = form.elements.project;
+      if (project && choice && choice.value !== project && [...choice.options].some((option) => option.value === project)) {
+        taskDialog(null, { project }, true);
         return $('[data-feature="form-restore"]')?.click();
       }
       if (draft) {
@@ -1097,7 +1099,8 @@ export function installFeatures(ctx) {
           else if (input.multiple) {
             for (const o of input.options)
               o.selected = draft.data[input.name].includes(o.value);
-          } else input.value = draft.data[input.name];
+          // The project of the draft can be out of the Leaf now. The draft then goes to the chosen one, with its statuses.
+          } else if (input.tagName !== "SELECT" || [...input.options].some((option) => option.value === draft.data[input.name])) input.value = draft.data[input.name];
         }
         if (form.id === 'task-form') for (const key of ['documents', 'boards']) {
           if (!Object.hasOwn(draft.data, key)) continue;

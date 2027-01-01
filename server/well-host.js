@@ -6,19 +6,20 @@ import { randomUUID } from "node:crypto";
 import { fetchEmbed, publicAddress } from "./embed-check.js";
 import { Problem } from "./problem.js";
 
-const MOST = 20_000_000, WAIT = 20_000;
+const MOST = 20_000_000, WAIT = 12_000; // the page waits 15 seconds
 export function wellHost(store, sources, { fetch = fetchEmbed, ...options } = {}) {
   const guard = publicAddress(options), file = path.join(store.root, ".pencils", "well-links.json");
   const all = async () => { await store.safe(file); return JSON.parse(await fs.readFile(file, "utf8").catch((error) => { if (error.code === "ENOENT") return "{}"; throw error; })); };
   return {
     // A link of a person must not reach the computers beside the server, also not after a redirect.
-    async get(link) {
+    // A request that has a token stays at its address.
+    async get(link, headers = { accept: "text/calendar,*/*;q=0.5" }) {
       const signal = AbortSignal.timeout(WAIT);
       let url = new URL(link);
       for (let hop = 0; hop < 5; hop++) {
         if (url.protocol !== "https:" && !options.allowPrivate) throw new Problem(400, "Use a link that starts with https://.");
-        const response = await fetch(url, { addresses: await guard(url), signal, headers: { accept: "text/calendar,*/*;q=0.5" } }), next = [301, 302, 303, 307, 308].includes(response.status) && response.headers.get("location");
-        if (!next) return { status: response.status, text: response.status === 200 ? await whole(response.body) : "" };
+        const response = await fetch(url, { addresses: await guard(url), signal, headers }), next = [301, 302, 303, 307, 308].includes(response.status) && response.headers.get("location");
+        if (!next || headers.authorization) return { status: response.status, text: await whole(response.body) };
         response.body?.cancel?.().catch?.(() => {});
         url = new URL(next, url);
       }
@@ -40,7 +41,7 @@ async function whole(body) {
   let size = 0;
   for await (const part of body) {
     size += part.length;
-    if (size > MOST) throw new Problem(413, "This calendar is larger than 20 MB.");
+    if (size > MOST) throw new Problem(413, "The answer is larger than 20 MB.");
     parts.push(part);
   }
   return Buffer.concat(parts).toString("utf8");

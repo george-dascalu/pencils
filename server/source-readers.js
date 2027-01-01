@@ -5,6 +5,7 @@ import YAML from "yaml";
 import { unzipSync } from "fflate";
 import { XMLParser } from "fast-xml-parser";
 import { Problem } from "./problem.js";
+import { jiraWords } from "./jira-read.js";
 const digest = (data) => createHash("sha256").update(data).digest("hex");
 const list = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
 const parser = new XMLParser({
@@ -233,18 +234,12 @@ export async function readObsidian(
 }
 export function jiraRecord(issue, site) {
   const f = issue.fields || {};
-  const text = (node) =>
-    typeof node?.text === "string"
-      ? node.text
-      : list(node?.content)
-          .map(text)
-          .join(node?.type === "doc" ? "\n" : "");
   return {
     id: String(issue.id),
     key: issue.key,
     url: `${site}/browse/${encodeURIComponent(issue.key)}`,
     version: f.updated,
-    description: text(f.description),
+    description: jiraWords(f.description),
     raw: issue,
     fields: {
       title: f.summary,

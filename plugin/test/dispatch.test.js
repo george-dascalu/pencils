@@ -134,3 +134,31 @@ test("a calendar of a Leaf has the same answers in the plugin and on the server,
   assert.deepEqual(answers[1][1].data.events.map((event) => event.title), ["Call"]);
   for (const file of await fs.readdir(roots[1], { recursive: true, withFileTypes: true })) if (file.isFile()) assert.doesNotMatch(await fs.readFile(path.join(file.parentPath, file.name), "utf8"), /private-7781/);
 });
+
+test("the issues of a Jira query have the same answers in the plugin and on the server, and the token is in no note", async (t) => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-dispatch-")), roots = ["there", "here"].map((name) => path.join(base, name)), first = new Store(roots[0]);
+  const garden = await first.createProject({ title: "Garden" }), week = await first.createProject({ title: "Week", leaf: { wells: [{ project: garden.id }] } });
+  await fs.cp(roots[0], roots[1], { recursive: true });
+  const issue = { id: "10", key: "OPS-10", fields: { summary: "Robot stops", status: { name: "In Review", statusCategory: { key: "indeterminate" } }, issuetype: { name: "Bug" }, duedate: "2027-01-05" } };
+  const jira = http.createServer((req, res) => res.writeHead(req.headers.authorization === `Basic ${btoa("ada@example.test:private-7781")}` ? 200 : 401).end(JSON.stringify(req.url.includes("/search/") ? { issues: [issue], isLast: true } : {})));
+  const server = createServer(new Store(roots[0]), { wells: { allowPrivate: true } }), store = new Store(roots[1], { adapter: true });
+  for (const one of [jira, server]) await new Promise((done) => one.listen(0, "127.0.0.1", done));
+  t.after(async () => { for (const one of [jira, server]) { one.closeAllConnections(); await new Promise((done) => one.close(done)); } await fs.rm(base, { recursive: true, force: true }); });
+  const links = new Map();
+  store.wells = new Wells(store, { get: async (url, headers) => { const answer = await fetch(url, { headers }); return { status: answer.status, text: await answer.text() }; }, links: { get: async (id) => links.get(id), set: async (id, text) => links.set(id, text) } });
+  const sides = [
+    async (method, url, body) => { const answer = await fetch(`http://127.0.0.1:${server.address().port}/api${url}`, { method, body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }); return { status: answer.status, data: await answer.json() }; },
+    async (method, url, body) => { const answer = await dispatch(store, { method, url: `/api${url}`, body: JSON.stringify(body) }); return { status: answer.status, data: JSON.parse(answer.body) }; },
+  ];
+  const plain = (answer, id) => JSON.parse(JSON.stringify(answer).replaceAll(id, "WELL"));
+  const answers = await Promise.all(sides.map(async (ask) => {
+    const made = await ask("POST", "/organisations/o-default/wells", { kind: "jira", title: "Robots", site: `http://127.0.0.1:${jira.address().port}`, email: "ada@example.test", token: "private-7781", jql: "project = OPS" }), { id } = made.data, { data: leaf } = await ask("GET", `/projects/${week.id}`);
+    await ask("PATCH", `/projects/${week.id}`, { revision: leaf.project.revision, leaf: { wells: [{ project: garden.id }], outside: [id] } });
+    const { data } = await ask("GET", `/projects/${week.id}`), change = await ask("PATCH", `/projects/${week.id}/tasks/${data.tasks[0].id}`, { title: "No" });
+    return plain([made, data.tasks, data.wells.at(-1), change.status], id);
+  }));
+  assert.deepEqual(answers[1], answers[0]);
+  assert.deepEqual(answers[1][1].map(({ key, status }) => [key, status]), [["OPS-10", "in-progress"]]);
+  assert.ok(answers[1][3] >= 400);
+  for (const file of await fs.readdir(roots[1], { recursive: true, withFileTypes: true })) if (file.isFile()) assert.doesNotMatch(await fs.readFile(path.join(file.parentPath, file.name), "utf8"), /private-7781|ada@example|Robot stops/);
+});

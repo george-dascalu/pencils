@@ -69,6 +69,8 @@
   text-overflow: ellipsis;
   pointer-events: none;
 }
+.table-cell-readonly > .table-cell-value { display: block; }
+.spreadsheet [data-column-key="title"] .table-cell-readonly { font-size: var(--type-body); color: var(--ink); }
 .table-cell-chevron {
   display: grid;
   place-items: center;

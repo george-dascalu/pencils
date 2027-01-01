@@ -13,8 +13,15 @@ export const sourceFields = [
 ];
 // Planning edits belong to Pencils; only explicit publication writes to a provider.
 export const localSourceFields = ["assignee", "status", "priority", "due"];
+// A card of a Well from another program (F0.24-63): it is in no note, so nobody can change it here.
+/** @param {SourcedCard | null | undefined} task */
+export const readOnlyCard = (task) => !!task?.source?.read_only;
+export const READ_ONLY = "This card is in Jira. Change it there.";
 /** @param {SourcedCard | null | undefined} task @param {string} field */
-export const sourceReadOnly = (task, field) => !!task?.source && sourceFields.includes(field) && !localSourceFields.includes(field);
+export const sourceReadOnly = (task, field) => readOnlyCard(task) || (!!task?.source && sourceFields.includes(field) && !localSourceFields.includes(field));
+// The status as its own program names it: the statuses of Jira are in three groups here.
+/** @param {SourcedCard} task @param {Record<string, string>} names @returns {string} */
+export const statusName = (task, names) => (readOnlyCard(task) && task.source?.status) || names[String(task.status)] || String(task.status);
 export const sourceCapabilities = {
   obsidian: {
     read: true,

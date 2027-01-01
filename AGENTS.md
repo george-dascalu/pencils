@@ -32,7 +32,7 @@ The rules of each area are in a file of their own. Before you change a file of a
 | Boards | `docs/rules/boards.md` | `canvas`, `board-`, `pen-`, `drawing-`, `phone-board-tools` |
 | Documents and spreadsheets | `docs/rules/documents.md` | `document-`, `project-documents`, `markdown`, `folder-` |
 | Top bar, sidebar, bottom bar, Home, Search, hotkeys and desktop windows | `docs/rules/navigation.md` | `topbar-`, `project-layout`, `layout-tray`, `bottom-bar`, `list-panel`, `home`, `search-items`, `hotkeys`, `item-window` |
-| Leaves and Wells: one view over several projects | `docs/rules/leaves.md` | `leaves`, `leaf-` |
+| Leaves and Wells: one view over several projects | `docs/rules/leaves.md` | `leaves`, `leaf-`, `source-card` |
 | Settings, new projects, and the fields and views a project turns off | `docs/rules/settings.md` | `project-settings`, `project-create`, `card-fields`, `workflow-` |
 
 Some rules reach other areas:

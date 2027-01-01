@@ -21,9 +21,15 @@ export function leaf(value) {
   const ids = wells.map((well) => well.project);
   if (new Set(ids).size !== ids.length) fail("A Leaf has each Well one time.");
   const outside = value.outside ?? [];
-  if (!Array.isArray(outside) || outside.length > MOST || !outside.every(wellID) || new Set(outside).size !== outside.length) fail("Choose the calendars of this Leaf again.");
+  if (!Array.isArray(outside) || outside.length > MOST || !outside.every(wellID) || new Set(outside).size !== outside.length) fail("Choose the calendars and the Jira queries of this Leaf again.");
   if (value.new_cards && !ids.includes(value.new_cards)) fail("New cards go to one of the Wells of this Leaf.");
   return { wells: wells.map(({ project, show = "open" }) => ({ project, show })), new_cards: value.new_cards || ids[0] || null, ...(outside.length && { outside }) };
+}
+// The same from a file, which a person or another program can damage: what is wrong does not count, and nothing fails.
+function stored(value) {
+  const list = (items, good) => [...new Map((Array.isArray(items) ? items : []).filter(good).map((one) => [one.project || one, one])).values()].slice(0, MOST);
+  const wells = list(value.wells, (well) => typeof well?.project === "string" && idPattern.test(well.project)).map(({ project, show }) => ({ project, show: SHOWS.includes(show) ? show : "open" }));
+  return leaf({ wells, new_cards: wells.some((well) => well.project === value.new_cards) ? value.new_cards : null, outside: list(value.outside, wellID) });
 }
 // A Leaf keeps only the views that are off. Boards and documents belong to a project, so they are always off.
 export const leafViews = (config) => schema({ views_off: unique([["board", "documents"], config?.views_off || []]) });
@@ -76,6 +82,7 @@ async function outsideOf({ store }, record, { outside = [] }) {
 }
 // The Leaf that a person saves. A Well that they cannot open stays, unless they ask to take it out.
 export async function chosenWells(ctx, input, current = null) {
+  current &&= stored(current);
   const { drop_unavailable: drop, ...rest } = input || {}, value = leaf(rest), open = await openWells(ctx, value);
   const old = current && !drop ? current.wells.filter((well) => !value.wells.some((one) => one.project === well.project)) : [];
   const openOld = (await openWells(ctx, { wells: old })).map((well) => well.id), wells = [...value.wells];
@@ -89,14 +96,15 @@ export async function chosenWells(ctx, input, current = null) {
 // The record of a Leaf as this person can know it: without the projects that they cannot open.
 export async function shownLeaf(ctx, project) {
   if (!project.leaf) return project;
-  const { wells, new_cards, ...rest } = project.leaf, open = (await openWells(ctx, project.leaf)).map((well) => well.id);
-  return { ...project, leaf: { ...rest, wells: wells.filter((well) => open.includes(well.project)), new_cards: open.includes(new_cards) ? new_cards : null } };
+  const value = stored(project.leaf), open = (await openWells(ctx, value)).map((well) => well.id);
+  return { ...project, leaf: { ...value, wells: value.wells.filter((well) => open.includes(well.project)), new_cards: open.includes(value.new_cards) ? value.new_cards : null } };
 }
 
 const card = ({ order, ...task }) => task; // the order of a card belongs to its project
 const shows = (well, config, task) => well.show === "all" || (!task.archived && !config.done.includes(task.status));
 
 async function leafSnapshot(ctx, record, value) {
+  const outside = await outsideOf(ctx, record, value), issues = outside.length ? await ctx.wells.cards(outside) : []; // first: a read can be new
   const { store, project: id } = ctx, file = store.file(id, "project"), started = store.version;
   const wells = await openWells(ctx, value), parts = await Promise.all(wells.map((well) => store.snapshot(well.id, { cards: true })));
   const homes = {}, seen = new Set(), tasks = [], warnings = [];
@@ -112,18 +120,24 @@ async function leafSnapshot(ctx, record, value) {
     if (shows(well, well.config, task)) tasks.push(card(task));
   }
   const newCards = (list.find((well) => well.write && well.id === value.new_cards) || list.find((well) => well.write))?.id || null;
-  const outside = await outsideOf(ctx, record, value);
-  const ordered = Object.fromEntries(list.map((well) => [well.id, homes[well.id]])), config = leafSchema(record.data.schema, ordered, newCards);
+  // The issues of Jira: nobody can change them here, and their query says which ones show.
+  const sources = issues.map(({ well: { id: source, title, color }, config, cards }) => {
+    homes[source] = config;
+    tasks.push(...cards);
+    return { id: source, title, key: "", color, organisation: record.data.organisation, show: "all", write: false, people: [] };
+  });
+  const ordered = Object.fromEntries([...list, ...sources].map((well) => [well.id, homes[well.id]])), config = leafSchema(record.data.schema, ordered, newCards);
   return {
     version: Math.min(started, ...parts.map((part) => part.version)),
     project: { ...store.public(record, file), schema: config, leaf: { wells: list.map(({ id: project, show }) => ({ project, show })), new_cards: newCards, outside: outside.map((well) => well.id) } },
-    outside, wells: list.map(({ config: _, ...well }) => well), unavailable: value.wells.length - list.length,
+    outside: outside.map((well) => issues.find((one) => one.well.id === well.id)?.well || well), wells: [...list.map(({ config: _, ...well }) => well), ...sources], unavailable: value.wells.length - list.length,
     tasks, taskAvailability: {}, boards: [], documents: [], warnings, progress: progress(tasks, config),
   };
 }
 
-async function leafDelta(ctx, value, since) {
-  const { store, project } = ctx, wells = await openWells(ctx, value);
+async function leafDelta(ctx, record, value, since) {
+  const { store, project } = ctx, wells = await openWells(ctx, value), outside = await outsideOf(ctx, record, value);
+  if (outside.length && (await ctx.wells.newer(outside, since))) return { full: true, version: store.version };
   const parts = await Promise.all([project, ...wells.map((well) => well.id)].map((id) => store.delta(id, since, { summaries: true })));
   const version = Math.min(...parts.map((part) => part.version)), records = [];
   for (const [index, part] of parts.entries()) {
@@ -142,9 +156,9 @@ export const newCard = ({ method, kind, id }) => method === "POST" && kind === "
 // The part of a Leaf in a request for a project. True: the answer is sent. Else the request goes on: a new card goes to one
 // of its Wells, with the access and the rules of that project. A card has one address, in its own project.
 export async function leafRequest(ctx, record) {
-  const { auth, user, method, parts, kind, url, json } = ctx, value = leaf(record.data.leaf);
+  const { auth, user, method, parts, kind, url, json } = ctx, value = stored(record.data.leaf);
   if (!kind && method === "GET") { json(200, await leafSnapshot(ctx, record, value)); return true; }
-  if (kind === "delta" && method === "GET") { json(200, await leafDelta(ctx, value, Number(url.searchParams.get("since")))); return true; }
+  if (kind === "delta" && method === "GET") { json(200, await leafDelta(ctx, record, value, Number(url.searchParams.get("since")))); return true; }
   if (kind === "events" && method === "GET") { json(200, await ctx.wells.events(await outsideOf(ctx, record, value), Object.fromEntries(url.searchParams))); return true; }
   if (!kind || ["audit", "trash"].includes(kind)) return false;
   if (!newCard(ctx)) throw new Problem(400, NO_PLACE);
@@ -157,6 +171,7 @@ export async function leafRequest(ctx, record) {
 }
 // True if a change in a project shows in this Leaf.
 export async function leafFollows(ctx, record, project) {
-  const value = record.data.leaf;
-  return Boolean(value?.wells.some((well) => well.project === project)) && (await openWells(ctx, leaf({ wells: [{ project }] }))).length > 0;
+  if (!record.data.leaf) return false;
+  const value = stored(record.data.leaf);
+  return Boolean(value.outside?.includes(project)) || (await openWells(ctx, { wells: value.wells.filter((well) => well.project === project) })).length > 0;
 }

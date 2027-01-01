@@ -2,7 +2,7 @@
 // copy of a calendar. None of it is in the vault, so Sync carries no link and no event.
 import { requestUrl } from "obsidian";
 
-const WAIT = 20_000, secret = (id) => `pencils-${id}`;
+const WAIT = 12_000, secret = (id) => `pencils-${id}`;
 let opened;
 const copies = () => opened ||= new Promise((done, fail) => {
   const ask = indexedDB.open("pencils-wells", 1);
@@ -16,9 +16,9 @@ async function inCopies(mode, work) {
 }
 
 export const wellHost = ({ secretStorage }) => ({
-  async get(url) {
-    const late = new Promise((_, fail) => setTimeout(() => fail(new Error("The calendar gave no answer.")), WAIT));
-    const { status, text } = await Promise.race([requestUrl({ url, headers: { accept: "text/calendar,*/*;q=0.5" }, throw: false }), late]);
+  async get(url, headers = { accept: "text/calendar,*/*;q=0.5" }) {
+    const late = new Promise((_, fail) => setTimeout(() => fail(new Error("There was no answer.")), WAIT));
+    const { status, text } = await Promise.race([requestUrl({ url, headers, throw: false }), late]);
     return { status, text };
   },
   // Obsidian has no call to delete a secret.

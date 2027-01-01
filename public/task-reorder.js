@@ -7,9 +7,10 @@ import { inGroup } from './task-group-order.js';
 import { bottomBarTop } from './popover-position.js';
 import { MOTION } from "./motion.js";
 import { projectName } from "./leaves.js";
+import { readOnlyCard } from "./source-model.js";
 
 export function taskReorderHandle(t, esc) {
-  return `<button type="button" class="task-reorder-handle" data-task-reorder="${esc(t.id)}" aria-label="Reorder ${esc(t.title)}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" title="Drag to reorder. Alt + Up/Down moves this card." ><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01"/></svg></button>`;
+  return `<button type="button" class="task-reorder-handle" ${readOnlyCard(t) ? "disabled " : ""}data-task-reorder="${esc(t.id)}" aria-label="Reorder ${esc(t.title)}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" title="Drag to reorder. Alt + Up/Down moves this card." ><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01"/></svg></button>`;
 }
 
 export function taskReorder(ctx, tableTools) {

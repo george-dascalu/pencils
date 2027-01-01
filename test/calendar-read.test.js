@@ -74,6 +74,40 @@ test("an event without a length, a name or a zone still shows, and its alarm doe
   assert.deepEqual([one.title, one.text, times(one)], ["Busy", "", "2027-01-04 10:00–10:15 2027-01-04"]);
 });
 
+test("an event that ends at midnight does not go on to the next day", () => {
+  const text = calendar(event("UID:a", "SUMMARY:Late", "DTSTART:20270105T220000Z", "DTEND:20270106T000000Z"));
+  assert.equal(times(between(text, "2027-01-01", "2027-01-31", "UTC")[0]), "2027-01-05 22:00–24:00 2027-01-05");
+  assert.deepEqual(between(text, "2027-01-06", "2027-01-31", "UTC"), []);
+});
+
+test("a time that the change of the clocks skips moves on by the hour that is not there", () => {
+  const at = (zone, day, from, to) => times(between(calendar(event("UID:a", "SUMMARY:x", `DTSTART;TZID=${zone}:${day}T${from}`, `DTEND;TZID=${zone}:${day}T${to}`)), "2027-03-01", "2027-03-31", zone)[0]).slice(11, 22);
+  assert.equal(at("America/New_York", "20270314", "023000", "033000"), "03:30–04:30", "it keeps its length");
+  assert.equal(at("America/New_York", "20270314", "021500", "043000"), "03:15–04:30");
+  assert.equal(at("Europe/London", "20270328", "013000", "033000"), "02:30–03:30");
+  assert.equal(at("America/New_York", "20270315", "023000", "033000"), "02:30–03:30");
+});
+
+test("a repeat that would keep the server busy is refused, and a step that is no number is not known", () => {
+  for (const interval of ["1E-300", "0.000001", "0", "-1", "1.5"]) {
+    const read = readCalendar(calendar(event("UID:a", "SUMMARY:x", "DTSTART:20270105T100000Z", `RRULE:FREQ=DAILY;INTERVAL=${interval}`)));
+    assert.deepEqual([read.unread, eventsBetween(read, "2027-01-01", "2027-01-31", "UTC").length], [1, 1], interval);
+  }
+  const many = Array.from({ length: 300 }, (_, i) => event(`UID:${i}`, "SUMMARY:x", "DTSTART:01000105T100000Z", "RRULE:FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30;COUNT=2")), started = Date.now();
+  assert.throws(() => between(calendar(...many), "2027-01-01", "2027-01-31"), /repeats/);
+  assert.ok(Date.now() - started < 5000, "one event of the 300 takes more than a second without a limit");
+  // Ten years of a meeting on each weekday, 200 times: this is a usual company.
+  const usual = Array.from({ length: 200 }, (_, i) => event(`UID:${i}`, "SUMMARY:x", "DTSTART:20170102T100000Z", "RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;COUNT=3000"));
+  assert.equal(between(calendar(...usual), "2027-01-04", "2027-01-04").length, 200);
+});
+
+test("the old events of a large calendar take no work", (t) => {
+  const many = Array.from({ length: 3000 }, (_, i) => event(`UID:${i}`, "SUMMARY:x", `DTSTART;TZID=Europe/London:20${10 + (i % 10)}0105T100000`, `DTEND;TZID=Europe/London:20${10 + (i % 10)}0105T110000`));
+  const read = readCalendar(calendar(...many, event("UID:now", "SUMMARY:Now", "DTSTART:20270105T100000Z", "DTEND:20270105T110000Z"))), format = t.mock.method(Intl.DateTimeFormat.prototype, "formatToParts");
+  assert.deepEqual(eventsBetween(read, "2027-01-01", "2027-01-31", "UTC").map((one) => one.title), ["Now"]);
+  assert.ok(format.mock.callCount() < 50, `${format.mock.callCount()} calculations of a time zone`);
+});
+
 test("a rule that is not known shows its first date and is counted", () => {
   const read = readCalendar(calendar(event("UID:a", "SUMMARY:x", "DTSTART;VALUE=DATE:20270104", "RRULE:FREQ=YEARLY;BYWEEKNO=20")));
   assert.deepEqual([days(eventsBetween(read, "2027-01-01", "2030-01-01", "UTC")), read.unread], [["2027-01-04"], 1]);

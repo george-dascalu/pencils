@@ -76,3 +76,39 @@ test("a calendar link of a Leaf shows its events, the vault has no link, and the
   await shot(page, "leaf-calendar");
   noFaults();
 });
+
+test("the issues of a Jira query show as cards, a press opens their details and no note, and the vault has no token", async () => {
+  const issue = { id: "10", key: "OPS-10", fields: { summary: "Robot stops", status: { name: "In Review", statusCategory: { key: "indeterminate" } }, issuetype: { name: "Bug" } } };
+  const jira = http.createServer((req, res) => res.writeHead(req.headers.authorization === `Basic ${btoa("ada@example.test:private-7781")}` ? 200 : 401).end(JSON.stringify(req.url.includes("/search/") ? { issues: [issue], isLast: true } : {})));
+  await new Promise((done) => jira.listen(0, "127.0.0.1", done));
+  const own = () => panel().locator(".nav-folder", { has: page.locator(":scope > .nav-folder-title", { hasText: "Diary" }) }).last(), card = () => inTab().locator(".task-row", { hasText: "OPS-10" });
+  try {
+    await own().locator(":scope > .nav-folder-title").click({ button: "right" });
+    await page.locator(".menu .menu-item-title", { hasText: "Settings of the Leaf" }).click();
+    await page.locator(`.workspace-leaf.mod-active .view-action[aria-label="All settings"]`).click();
+    await inTab().locator(".settings-navigation a", { hasText: "Wells" }).click();
+    await inTab().getByRole("button", { name: "Add a Jira query" }).click();
+    const form = inTab().locator("#well-form");
+    await expect(form).toContainText("stay on this device");
+    await form.getByLabel("Jira query name").fill("Robots");
+    await form.getByLabel("Jira address").fill(`http://127.0.0.1:${jira.address().port}`);
+    await form.getByLabel("E-mail of your Atlassian account").fill("ada@example.test");
+    await form.getByLabel("API token").fill("private-7781");
+    await form.getByRole("button", { name: "Add the Jira query" }).click();
+    await expect(inTab().getByRole("switch", { name: "Robots" })).toBeChecked({ timeout: 8000 });
+    await expect(inTab().locator("[data-settings-save]")).toHaveText("Saved");
+    await own().locator(".nav-file-title", { hasText: "List" }).click();
+    await expect(card()).toBeVisible({ timeout: 8000 });
+    await shot(page, "leaf-jira");
+  } finally { jira.closeAllConnections(); await new Promise((done) => jira.close(done)); }
+  for (const file of await fs.readdir(vault, { recursive: true, withFileTypes: true })) if (file.isFile()) expect(await fs.readFile(path.join(file.parentPath, file.name), "utf8"), file.name).not.toMatch(/private-7781|ada@example|Robot stops/);
+  // A new start: the copy of this device has the cards also when Jira does not answer.
+  await page.evaluate(async () => { await app.plugins.disablePlugin("pencils"); await app.plugins.enablePlugin("pencils"); });
+  await own().locator(".nav-file-title", { hasText: "List" }).click();
+  await expect(card()).toBeVisible({ timeout: 10000 });
+  await card().locator(".task-id, .task-type").first().click();
+  await expect(inTab().getByRole("dialog", { name: "Robot stops" })).toContainText("Robots (Jira, read-only)");
+  await expect(page.locator(".pencils-card")).toHaveCount(0);
+  await shot(page, "leaf-jira-details");
+  noFaults();
+});

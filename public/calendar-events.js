@@ -2,20 +2,24 @@
 // no status, nobody can move it here, and a press on it shows its details.
 import { anchoredPanel } from "./anchored-panel.js";
 import { calendarRange } from "./calendar-model.js";
+import { detailsHTML } from "./source-card.js";
 import { timedCard } from "./calendar-time.js";
 import { shiftDate } from "./timeline-dates.js";
 
 const MINUTE = 60_000, FRESH = 15 * MINUTE, MARGIN = 31;
+let held = null, asked = "", timer = 0;
+// After a change of a calendar, the next look at the Calendar asks for its events again.
+export const forgetEvents = () => { held = null; asked = ""; };
 export function calendarEvents(ctx) {
-  const { state, api, esc, icon, safeColor, renderView } = ctx, panel = anchoredPanel(ctx);
-  let held = null, asked = "";
+  const { state, api, esc, safeColor, renderView } = ctx, panel = anchoredPanel(ctx);
   const calendars = () => (state.outside || []).filter((well) => well.kind === "calendar");
   const keyNow = () => JSON.stringify([state.project?.id, calendars().map((well) => well.id)]);
-  // The Calendar draws itself again, but not under a finger.
+  // The Calendar draws itself again, but not while the person works in it.
   function draw() {
     if (held?.key !== keyNow() || state.view !== "calendar") return;
-    if (state.toolDragging) setTimeout(draw, 1000); else renderView(true);
+    if (ctx.refreshBlocked()) setTimeout(draw, 1000); else renderView(true);
   }
+  const shown = () => JSON.stringify([held?.key, held?.events, notes()]);
   async function load(key, from, to) {
     const span = { from: shiftDate(from, -MARGIN), to: shiftDate(to, MARGIN) }, name = `${key} ${span.from} ${span.to}`;
     if (asked === name) return;
@@ -28,8 +32,12 @@ export function calendarEvents(ctx) {
     } catch (error) { now = { events: old, wells: [{ title: "Calendars", error: error.message }], at: Date.now() - FRESH + MINUTE }; }
     if (asked !== name) return; // the person went to other days or to another Leaf
     asked = "";
+    const before = shown();
     held = { key, ...span, ...now };
-    draw();
+    if (shown() !== before) draw();
+    // An open page asks again when these events are old.
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (held?.key === keyNow() && state.view === "calendar") void load(key, from, to); }, held.at + FRESH - Date.now());
   }
   // The events of these days whose title or place has the words of Search. The other filters are about the fields of cards.
   function between(from, to) {
@@ -53,8 +61,8 @@ export function calendarEvents(ctx) {
     const button = e.target.closest("[data-calendar-event]"), event = button && held?.events.find((one) => one.id === button.dataset.calendarEvent);
     if (!event) return;
     const { start, end } = calendarRange(event), day = (value) => new Date(`${value}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-    const lines = [[start === end ? day(start) : `${day(start)} – ${day(end)}`, hours(event)].filter(Boolean).join(" · "), event.place, `${well(event).title} (calendar, read-only)`].filter(Boolean);
-    panel.show(button, event.title, `<div class="calendar-event-details">${lines.map((line) => `<p>${esc(line)}</p>`).join("")}${event.text ? `<p class="calendar-event-text">${esc(event.text)}</p>` : ""}${event.url ? `<a class="button" href="${esc(event.url)}" target="_blank" rel="noopener noreferrer">${icon("external")}Open the link of the event</a>` : ""}</div>`);
+    const lines = [[start === end ? day(start) : `${day(start)} – ${day(end)}`, hours(event)].filter(Boolean).join(" · "), event.place, `${well(event).title} (calendar, read-only)`];
+    panel.show(button, event.title, detailsHTML(ctx, lines, event.text, event.url, "Open the link of the event"));
   });
   return { between, tile, notes, close: () => panel.close() };
 }

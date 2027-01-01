@@ -49,6 +49,9 @@ export interface SourceLink {
   key?: string;
   external_id?: string;
   local_fields?: string[];
+  read_only?: boolean;
+  status?: string;
+  url?: string;
 }
 export interface SourcedCard {
   source?: SourceLink | null;

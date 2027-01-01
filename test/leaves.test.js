@@ -7,7 +7,7 @@ import path from "node:path";
 import { Store } from "../server/store.js";
 import { Auth } from "../server/auth.js";
 import { createServer } from "../server/index.js";
-import { leaf, leafSchema } from "../server/leaves.js";
+import { leaf, leafSchema, shownLeaf } from "../server/leaves.js";
 import { schema } from "../server/model.js";
 
 const PASSWORD = "test-password-long";
@@ -201,4 +201,11 @@ test("a Leaf takes up to 50 different Wells", () => {
   assert.deepEqual(leaf({ wells: [well(1)] }), { wells: [{ project: "p-1", show: "open" }], new_cards: "p-1" });
   for (const wrong of [null, {}, { wells: [{}] }, { wells: [well(1), well(1)] }, { wells: [{ ...well(1), show: "some" }] }, { wells: [well(1)], new_cards: "p-2" }, { wells: [{ project: "../x" }] }, { wells: Array.from({ length: 51 }, (_, n) => well(n)) }])
     assert.throws(() => leaf(wrong), /Well/, JSON.stringify(wrong)?.slice(0, 60));
+});
+
+test("a damaged Leaf note does not stop the list of projects", async (t) => {
+  for (const damaged of [{ wells: null }, {}, true, { wells: [null, "x", { project: 7 }] }, { wells: [], outside: "w-12345678" }]) {
+    const answer = await shownLeaf({ store: null, auth: null, user: null }, { id: "p-1", title: "Leaf", leaf: damaged });
+    assert.deepEqual([answer.title, answer.leaf.wells, answer.leaf.new_cards], ["Leaf", [], null]);
+  }
 });

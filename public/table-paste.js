@@ -1,6 +1,7 @@
 import { canTransition, transitionError } from "./workflow-model.js";
 import { hierarchyError } from "./hierarchy-model.js";
 import { configOf } from "./leaves.js";
+import { READ_ONLY, readOnlyCard } from "./source-model.js";
 const dateValid = (value) =>
   !value ||
   (/^\d{4}-\d{2}-\d{2}$/.test(value) &&
@@ -31,6 +32,10 @@ export function preparePaste(
     const task = targets[r];
     if (!task) {
       errors.push(`Row ${r + 1}: add enough card rows before pasting.`);
+      continue;
+    }
+    if (readOnlyCard(task)) {
+      errors.push(`Row ${r + 1}: ${READ_ONLY}`);
       continue;
     }
     const patch = {}, config = configOf(all, task), allowedPeople = peopleOf(task);

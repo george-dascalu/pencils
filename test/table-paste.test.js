@@ -69,3 +69,9 @@ test("paste rejects joint hierarchy cycles and duplicate mappings", () => {
     /mapped once/,
   );
 });
+test("paste does not change an issue of Jira, and says so", () => {
+  const issue = { ...tasks[1], id: "w-12345678-1", source: { provider: "jira", read_only: true } };
+  const { patches, errors } = preparePaste("New A\nNew B", [tasks[0], issue], ["title"], DEFAULT_SCHEMA, [tasks[0], issue]);
+  assert.deepEqual([...patches.keys()], ["t-a"]);
+  assert.match(errors.join(" "), /Row 2: .*Jira/);
+});

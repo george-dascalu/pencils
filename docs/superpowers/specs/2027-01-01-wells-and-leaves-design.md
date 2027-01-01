@@ -70,8 +70,8 @@ So a Leaf has an address, an organisation, a name, a colour, bookmarks, an audit
 
 Steps 2 and 3 add Wells from other programs. All of them have the same three parts.
 
-- **The record** has the name, the kind and the colour. It is in the note of the organisation: `wells: [{ id: "w-…", kind, title, color }]`. So a person sets a Well up one time, and each Leaf of the organisation can use it. A Leaf has the IDs in `leaf.outside`.
-- **The secret** is the link of a calendar. The server keeps it encrypted in `.pencils/well-links.json`. The plugin keeps it in Obsidian's store for secrets (`app.secretStorage`) on the device. No note and no answer of the server has it, so a second device needs it too.
+- **The record** has the name, the kind and the colour. A Jira query also has its address and its query there. It is in the note of the organisation: `wells: [{ id: "w-…", kind, title, color }]`. So a person sets a Well up one time, and each Leaf of the organisation can use it. A Leaf has the IDs in `leaf.outside`.
+- **The secret** is the link of a calendar, or the e-mail and the API token of Jira. The server keeps it encrypted in `.pencils/well-links.json`. The plugin keeps it in Obsidian's store for secrets (`app.secretStorage`) on the device. No note and no answer of the server has it, so a second device needs it too.
 - **The copy** is the data of the last read. The server has it in its memory. The plugin has it in IndexedDB on the device, and not in the vault, because Sync must not carry data of another program. A copy is fresh for 15 minutes. After an error the old copy stays, with the error beside it.
 
 `server/wells.js` has the rules. `server/well-host.js` and `plugin/src/well-host.js` give it a request to the network and the two stores.
@@ -84,3 +84,22 @@ Steps 2 and 3 add Wells from other programs. All of them have the same three par
 - `server/calendar-read.js` reads the iCalendar text. A repeat that it does not know shows its first date, and the page says how many of them there are.
 - The server takes only https links to public addresses, also after a redirect. The plugin also takes the addresses of the person's own network, because the request comes from their device.
 - A link is read before it is saved, so a wrong link is never saved.
+- The repeats of one answer can look at 2,000,000 days. A file that asks for more gets an error, so it cannot stop the server.
+- A time that the clocks skip moves on with them, as RFC 5545 says: 02:30 is then 03:30.
+
+### Jira
+
+- A Well is one query (JQL) with the account of one person. Pencils reads `/rest/api/3/myself` first, because Jira answers a wrong token with an empty list and not with an error. Then it reads up to 1,000 issues from `/rest/api/3/search/jql`.
+- An issue is a card that is in no note. Its ID is `<well>-<ID in Jira>`, and its project is the Well. The snapshot of the Leaf has these cards with the others, so each view, filter and group works for them.
+- Jira can have many statuses. Each one has a category, and the category gives the column: To do, In progress or Done. The card shows the name that Jira uses.
+- Jira gives no start date in its own fields, so an issue has only a due date.
+- Nobody can change an issue in Pencils. The page turns its fields off, and the server has no address for the card.
+- A token goes only to the address that the person gave with it. If the address in the note changes, the Well asks for a token again. The server sends no token after a redirect.
+- The API tokens "with scopes" of Atlassian use another address. Pencils does not read them yet, and the form says so.
+- After a read with other issues, the store makes a new version (`announce`), and the open pages load the Leaf again.
+
+### Later
+
+- Step 4: a Well from other notes of the vault.
+- Step 5: changes that go back to the source, and a plan for an issue that stays in Pencils.
+- A panel on Home that shows a Leaf.

@@ -286,7 +286,7 @@ export function kanbanDrag(ctx) {
     }
     const card = e.target.closest?.("[data-drag-task]");
     if (e.target.closest?.('.kanban-fields')) return;
-    if (!card || e.touches.length > 1 || state.view !== "kanban") return;
+    if (!card?.draggable || e.touches.length > 1 || state.view !== "kanban") return;
     const touch = e.changedTouches[0];
     card.draggable = false;
     press = { card, id: touch.identifier, x: touch.clientX, y: touch.clientY };

@@ -18,7 +18,7 @@ async function calendarServer(t) {
   const server = http.createServer((req, res) => {
     remote.reads++;
     if (req.url === "/moved.ics") return res.writeHead(302, { location: `/${LINK}.ics` }).end();
-    if (req.url !== `/${LINK}.ics`) return res.writeHead(200, { "Content-Type": "text/html" }).end("<html>Sign in</html>");
+    if (req.url.split("?")[0] !== `/${LINK}.ics`) return res.writeHead(200, { "Content-Type": "text/html" }).end("<html>Sign in</html>");
     res.writeHead(remote.status, { "Content-Type": "text/calendar" }).end(remote.text);
   });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
@@ -87,7 +87,7 @@ test("the server does not read a private address or an address without a lock", 
 test("a calendar that does not answer keeps its last events and says so", async (t) => {
   const remote = await calendarServer(t), { store } = await start(t), links = new Map(), saved = new Map();
   const host = { get: async (url) => { const answer = await fetch(url); return { status: answer.status, text: await answer.text() }; }, links: { get: async (id) => links.get(id), set: async (id, link) => void links.set(id, link) }, saved: { get: async (id) => saved.get(id), set: async (id, value) => void saved.set(id, value) } };
-  const wells = new Wells(store, host), made = await wells.save("o-default", await wells.prepare({ kind: "calendar", title: "Work", link: remote.link })), ask = (from) => from.events([made], { from: "2027-01-04", to: "2027-01-10", zone: "UTC" });
+  const wells = new Wells(store, host), made = await wells.save("o-default", await wells.prepare("o-default", { kind: "calendar", title: "Work", link: remote.link })), ask = (from) => from.events([made], { from: "2027-01-04", to: "2027-01-10", zone: "UTC" });
   assert.equal((await ask(wells)).events.length, 1);
   remote.status = 403;
   wells.copies.get(made.id).tried = 0;
@@ -129,4 +129,43 @@ test("a person who cannot change the organisation cannot add a calendar, and can
   assert.equal((await call("GET", `/projects/${leaf}/events?${WEEK}`)).status, 401);
   assert.equal((await call("GET", `/projects/${garden.id}/events?${WEEK}`, undefined, "editor")).status, 404);
   for (const query of ["", "from=2027-01-01&to=2032-01-01", "from=x&to=y", `${WEEK}&zone=Nowhere/Here`.replace("&zone=Europe/London", "")]) assert.equal((await call("GET", `/projects/${leaf}/events?${query}`, undefined, "editor")).status, 400, query);
+});
+
+test("a person of one organisation cannot delete a Well of another one", async (t) => {
+  const remote = await calendarServer(t), { store, call, add } = await start(t), other = await store.mutate(() => store.createOrganisation({ title: "Other" })), { id } = (await add(remote.link)).data;
+  assert.equal((await call("DELETE", `/organisations/${other.id}/wells/${id}`, {})).status, 404);
+  const { data } = await call("GET", "/organisations/o-default");
+  assert.equal(data.wells.length, 1);
+  assert.equal((await call("PATCH", `/organisations/o-default/wells/${id}`, { title: "Work 2" })).status, 200);
+});
+
+test("a slow calendar holds back neither the page nor the other calendars, and a broken secret stops only its own", async (t) => {
+  const remote = await calendarServer(t), { store } = await start(t), links = new Map(), host = (more) => ({ patience: 60, links: { get: async (id) => { const link = links.get(id); if (link === "broken") throw new Error("No key"); return link || null; }, set: async (id, link) => void links.set(id, link) },
+    get: async (url) => { const answer = await fetch(url); return { status: answer.status, text: await answer.text() }; }, ...more });
+  const made = new Wells(store, host()), wells = [];
+  for (const title of ["Fast", "Slow", "Broken"]) wells.push(await made.save("o-default", await made.prepare("o-default", { kind: "calendar", title, link: `${remote.link}?${title}` })));
+  links.set(wells[2].id, "broken");
+  let go;
+  const wait = new Promise((done) => { go = done; }), { get } = host(), after = new Wells(store, host({ get: async (url) => { if (url.includes("Slow")) await wait; return get(url); } }));
+  const ask = () => after.events(wells, { from: "2027-01-04", to: "2027-01-10", zone: "UTC" });
+  const first = await ask();
+  assert.deepEqual([first.events.map((one) => one.well), first.wells.map((one) => one.reading)], [[wells[0].id], [false, true, false]]);
+  assert.match(first.wells[2].error, /does not have the link/);
+  assert.ok(!first.wells[2].error.includes("No key"));
+  go();
+  await new Promise((done) => setTimeout(done, 50));
+  assert.equal((await ask()).events.length, 2);
+});
+
+test("an old read that ends late does not replace the copy of a new link", async (t) => {
+  const remote = await calendarServer(t), { store } = await start(t), links = new Map(), saved = new Map(), map = (of) => ({ get: async (id) => of.get(id), set: async (id, value) => void of.set(id, value) });
+  let go;
+  const wait = new Promise((done) => { go = done; }), wells = new Wells(store, { patience: 20, links: map(links), saved: map(saved), get: async (url) => { const answer = await fetch(remote.link), old = url.endsWith("old"); if (old && saved.size) await wait; return { status: answer.status, text: (await answer.text()).replace("Call with the team", old ? "Old" : "New") }; } });
+  const well = await wells.save("o-default", await wells.prepare("o-default", { kind: "calendar", title: "Work", link: `${remote.link}?old` }));
+  wells.copies.get(well.id).tried = 0;
+  await wells.events([well], { from: "2027-01-04", to: "2027-01-10", zone: "UTC" }); // it starts the read that ends late
+  await wells.save("o-default", await wells.prepare("o-default", { link: `${remote.link}?new` }, well.id));
+  go();
+  await new Promise((done) => setTimeout(done, 50));
+  assert.match(saved.get(well.id), /SUMMARY:New/);
 });

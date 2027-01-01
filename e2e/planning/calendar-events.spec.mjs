@@ -5,7 +5,8 @@ import { test, expect, onDevices } from "../fixtures.mjs";
 import { useCustomApp } from "../helpers/custom-server.mjs";
 
 const event = (uid, ...lines) => ["BEGIN:VEVENT", `UID:${uid}`, ...lines, "END:VEVENT"];
-const feed = ["BEGIN:VCALENDAR",
+let extra = []; // what another person adds to the calendar later
+const feed = () => ["BEGIN:VCALENDAR", ...extra,
   ...event("call", "SUMMARY:Team call", "DTSTART:20261102T100000", "DTEND:20261102T110000", "RRULE:FREQ=DAILY;COUNT=3", "LOCATION:Room 4", "DESCRIPTION:Bring <b>notes</b>", "URL:https://meet.example/abc"),
   ...event("fair", "SUMMARY:Trade fair", "DTSTART;VALUE=DATE:20261104", "DTEND;VALUE=DATE:20261106"),
   ...event("next", "SUMMARY:Next year", "DTSTART;VALUE=DATE:20270505"),
@@ -13,7 +14,7 @@ const feed = ["BEGIN:VCALENDAR",
 let remote, status = 200;
 const app = useCustomApp({
   seed: async (store) => {
-    remote = http.createServer((_req, res) => res.writeHead(status, { "content-type": "text/calendar" }).end(feed));
+    remote = http.createServer((_req, res) => res.writeHead(status, { "content-type": "text/calendar" }).end(feed()));
     await new Promise((done) => remote.listen(0, "127.0.0.1", done));
     const garden = await store.createProject({ title: "Garden", key: "GAR" });
     await store.createTask(garden.id, { title: "Dig the bed", status: "todo", start: "2026-11-02", due: "2026-11-02", start_time: "10:00", due_time: "11:00" });
@@ -104,6 +105,35 @@ test.describe("the events", () => {
     await expect(event_(page, "Trade fair")).toHaveCount(1);
     for (let i = 0; i < 6; i++) await page.getByRole("button", { name: "Next period" }).click();
     await expect(event_(page, "Next year")).toHaveCount(1);
+  });
+  test("an open page gets the new events by itself, and keeps the keyboard focus", async ({ page }) => {
+    await page.clock.install({ time: new Date("2026-11-02T12:00:00") });
+    await page.addInitScript(() => localStorage.setItem("pencils:calendar-mode", '"month"'));
+    await page.goto(`${app.base}/#project/${app.week.id}/calendar`);
+    const call = event_(page, "Team call").first().getByRole("button"), now = Date.now;
+    await call.focus();
+    extra = event("new", "SUMMARY:Dentist", "DTSTART:20261105T090000", "DTEND:20261105T100000");
+    Date.now = () => now() + 16 * 60_000; // the server is in this process: its copy is then old
+    try {
+      await page.clock.fastForward("16:00");
+      await page.clock.resume();
+      await expect(event_(page, "Dentist")).toHaveCount(1);
+      await expect(call).toBeFocused();
+    } finally { Date.now = now; extra = []; }
+  });
+  test("a new link shows the events of the other calendar at once", async ({ page }) => {
+    await calendar(page, "month");
+    await expect(event_(page, "Team call")).toHaveCount(3);
+    await page.evaluate((id) => { location.hash = `project/${id}/settings/wells`; }, app.week.id);
+    await page.getByLabel("More for Work").click();
+    await page.getByRole("button", { name: "Change the calendar" }).click();
+    extra = event("other", "SUMMARY:Choir", "DTSTART:20261105T190000", "DTEND:20261105T200000");
+    await page.locator("#well-form").getByLabel("Calendar link").fill(`${app.link}?other`);
+    await page.locator("#well-form").getByRole("button", { name: "Save" }).click();
+    await expect(page.locator("#well-form")).toHaveCount(0);
+    await page.evaluate((id) => { location.hash = `project/${id}/calendar`; }, app.week.id);
+    await expect(event_(page, "Choir")).toHaveCount(1);
+    extra = [];
   });
   onDevices(["phone", "ipad"], () => {
     test("the Agenda and the form of a calendar fit", async ({ page }) => {

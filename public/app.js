@@ -26,7 +26,8 @@ import { installEdgeSwipeGuard, installPageZoomGuard, installAxisLockedScroll } 
 import { saveState, saveIssue, copyBanner } from "./save-state.js";
 import { forgetOfflineCopies, keepOfflineCopy, offlineCopy } from "./offline-copy.js";
 import { appStatus } from "./app-status.js";
-import {sourceLabel} from "./source-model.js";
+import {sourceLabel, readOnlyCard, READ_ONLY} from "./source-model.js";
+import { sourceCard } from "./source-card.js";
 import { pageOf, treePage } from "./task-visibility.js";
 import { renderCanvasEdges } from "./canvas-lines.js";
 import { boardTaskState, unavailableTaskHTML } from "./board-task-state.js";
@@ -46,7 +47,7 @@ import {
 } from "./workflow-model.js";
 import { assigneeOptions, assigneeHint, projectPeople } from "./teams.js";
 import { configOf, home, newCardProject, noCards } from "./leaves.js";
-import { leafDialog } from "./leaf-settings.js";
+import { leafDialog, sourceNotes } from "./leaf-settings.js";
 import { taskTagsHTML, installTaskTags } from "./task-tags.js";
 import { taskPickerHTML } from "./task-modal.js";
 import { updateFrameMembership, orderedFrames } from "./frame-model.js";
@@ -545,7 +546,7 @@ async function request(url, options) {
       },
       body:
         options.body === undefined ? undefined : JSON.stringify(options.body),
-      signal: AbortSignal.timeout(url.includes("/miro") ? 300000 : url.includes("/sources") ? 120000 : 15000),
+      signal: AbortSignal.timeout(url.includes("/miro") ? 300000 : /\/(sources|wells)(\/|$)/.test(url) ? 120000 : 15000),
     });
     copy = response.headers.get("X-Pencils-Copy");
   } catch {
@@ -628,7 +629,7 @@ function signature(snapshot) {
     snapshot.warnings,
     snapshot.taskAvailability,
     snapshot.wells,
-    snapshot.outside,
+    snapshot.outside || [], // only a Leaf has it; the page's own state has an empty list
     snapshot.unavailable,
   ]);
 }
@@ -1083,6 +1084,7 @@ function focusKey(el) {
   if (el?.id) return `#${CSS.escape(el.id)}`;
   if (el?.matches("[data-weekends-toggle]")) return "[data-weekends-toggle]";
   if (el?.matches("[data-timeline-today]")) return "[data-timeline-today]";
+  if (el?.dataset.calendarEvent) return `[data-calendar-event="${CSS.escape(el.dataset.calendarEvent)}"]`;
   const keys = ["action", "id", "feature", "pro"].filter((key) => el?.dataset[key]);
   return keys.length ? keys.map((key) => `[data-${key}="${CSS.escape(el.dataset[key])}"]`).join("") : null;
 }
@@ -1189,6 +1191,7 @@ function projectPage() {
     <div class="stats-strip"><span class="stat">${icon("task")}<strong>${total}</strong> cards</span><span class="stat-divider"></span><span class="stat"><span class="progress"><span style="width:${progress}%"></span></span><strong>${progress}%</strong> complete</span><span class="stat-divider"></span><span class="stat">${icon("check")}<strong>${done}</strong> done</span><span class="stat">${icon("file")}Markdown workspace</span></div>
     ${warningsHTML([...state.globalWarnings, ...state.warnings])}
     ${state.unavailable ? `<p class="connection-banner">${state.unavailable} ${state.unavailable === 1 ? "Well of this Leaf is" : "Wells of this Leaf are"} not shown: you cannot open ${state.unavailable === 1 ? "it, or it is" : "them, or they are"} in Trash.</p>` : ""}
+    ${sourceNotes(state).map((note) => `<p class="connection-banner" role="status">${esc(note)}</p>`).join("")}
 
     ${lists.html()}<div id="view-toolbar"></div><section id="view-content"></section>`;
 }
@@ -1739,7 +1742,9 @@ function draftTaskDialog(nodeId = "new") {
 }
 
 let trailBusy = false;
+const showSourceCard = sourceCard({ state, esc, icon, label });
 function taskDialog(id = null, defaults = {}, replace = false) {
+  if (id && showSourceCard(task(id))) return;
   if (id && window.pencilsHost && window.pencilsHost.openCard(id, task(id)?.project) !== false) return; // in Obsidian a card opens as its note
   finishPopupExits();
   // "follow": opened from inside the editor, so Back can return to the card it replaces (F0.21-98).
@@ -1877,6 +1882,7 @@ async function openHelp(article = "start") {
 async function patchTask(id, changes, rerender = true, shown = null) {
   const t = task(id);
   if (!t) throw new Error("Card no longer exists.");
+  if (readOnlyCard(t)) throw new Error(READ_ONLY);
   const config = configOf(state.config, t);
   if (changes.status && !canTransition(config, t.status, changes.status))
     throw new Error(transitionError(config, t.status, changes.status));

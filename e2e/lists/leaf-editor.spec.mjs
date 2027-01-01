@@ -48,6 +48,46 @@ test("a restored version that the Leaf does not show closes the editor, and no e
   await expect(page.locator(".save-status, [data-save-status]").filter({ hasText: /not saved|waiting/i })).toHaveCount(0);
 });
 
+test("Publish to source goes to the connection of the card's own project", async ({ page }) => {
+  const card = await app.store.createTask(app.house.id, { title: "Order the tiles", status: "todo" }), file = app.store.file(app.house.id, "tasks", card.id), record = await app.store.read(file);
+  await app.store.write(file, { ...record.data, source: { provider: "jira", id: "s-1", external_id: "one", key: "JIRA-1" } }, record.body, record);
+  const asked = [];
+  await page.route("**/api/projects/*/sources**", (route) => {
+    asked.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`);
+    return route.fulfill({ json: { sources: [{ id: "s-1", provider: "jira", capabilities: { read: true, edit: true }, conflicts: [], jobs: [] }] } });
+  });
+  await page.goto(`${app.base}/#project/${app.week.id}/list`);
+  await page.locator(".task-row", { hasText: card.key }).locator(".task-type").first().click();
+  await page.locator(".task-dialog").getByRole("button", { name: "Publish to source" }).click();
+  await page.locator("#source-publish").getByRole("button", { name: "Publish change" }).click();
+  await expect.poll(() => asked).toContain(`POST /api/projects/${app.house.id}/sources/s-1/write`);
+  expect(asked.filter((one) => !one.includes(app.house.id))).toEqual([]);
+});
+
+test("a draft for a project that left the Leaf comes back in the project that is chosen", async ({ page }) => {
+  const other = await app.store.createProject({ title: "Other week", leaf: { wells: [{ project: app.garden.id, show: "open" }, { project: app.house.id, show: "open" }] } });
+  await page.goto(`${app.base}/#project/${other.id}/list`);
+  const open = async () => {
+    await page.locator(".new-menu > summary:visible").first().click();
+    await page.locator('[data-action="task-new"]:visible').first().click();
+    await expect(page.locator(".task-dialog")).toBeVisible();
+  }, dialog = page.locator(".task-dialog");
+  await open();
+  await dialog.getByLabel("Project", { exact: true }).selectOption({ label: "House" });
+  await dialog.locator('[name="title"]').fill("Sweep the path");
+  await dialog.locator('[name="status"]').selectOption("idea", { force: true });
+  await page.waitForFunction(() => Object.values(localStorage).some((value) => value.includes("Sweep the path") && value.includes('"idea"')));
+  await app.store.updateProject(other.id, { leaf: { wells: [{ project: app.garden.id, show: "open" }] }, revision: other.revision });
+  page.on("dialog", (one) => one.accept());
+  await page.reload();
+  await open();
+  await dialog.getByRole("button", { name: "Restore draft" }).click();
+  await expect(dialog.locator('[name="title"]')).toHaveValue("Sweep the path");
+  await expect(dialog.getByLabel("Project", { exact: true }).locator("option:checked")).toHaveText("Garden");
+  await dialog.getByRole("button", { name: "Create card" }).click();
+  await expect.poll(async () => Boolean(await stored(app.garden, "Sweep the path"))).toBe(true);
+});
+
 test("the draft of a new card comes back with the project that it was for", async ({ page }) => {
   await page.goto(`${app.base}/#project/${app.week.id}/list`);
   const open = async () => {

@@ -13,7 +13,7 @@ import { typeIcon } from "./task-types.js";
 import { canOpenWindows, openItemWindow } from "./item-window.js";
 import { projectPeople, shortName } from "./teams.js";
 import { projectTags, tagColor } from "./project-tags.js";
-import { sourceReadOnly } from "./source-model.js";
+import { readOnlyCard, sourceReadOnly } from "./source-model.js";
 import { formatDay } from "./format-date.js";
 import { confirmAction } from "./confirm-popover.js";
 import { taskDateEditor } from "./task-date-editor.js";
@@ -65,13 +65,13 @@ export function cardMenu(ctx) {
   // Open card and the field rows; boards add their own actions after them.
   function fieldsHTML(cards) {
     const head = cards.length === 1 ? item('data-card-action="open"', `${icon("external")}<span class="card-menu-name">Open card</span>`)
-      + (canOpenWindows() ? item('data-card-action="new-window"', `${icon("new-window")}<span class="card-menu-name">Open in new window</span>`) : "") : `<p class="card-menu-count">${cards.length} cards</p>`;
+      + (canOpenWindows() && !readOnlyCard(cards[0]) ? item('data-card-action="new-window"', `${icon("new-window")}<span class="card-menu-name">Open in new window</span>`) : "") : `<p class="card-menu-count">${cards.length} cards</p>`;
     const rows = FIELDS.filter(([field]) => shown(field, cards)).map(([field, name]) => fieldRow(field, name, cards)).join("");
     return `<section class="document-tool-group">${head}</section>${rows ? `<section class="document-tool-group card-menu-fields">${rows}</section>` : ""}`;
   }
   function actionsHTML(cards) {
     const archived = cards.every((t) => t.archived), keys = cards.map((t) => t.key || t.id);
-    return `<section class="document-tool-group">${item('data-card-action="copy-id"', `${icon("hash")}<span class="card-menu-name">Copy ID</span>${cards.length === 1 ? `<span class="card-menu-value">${esc(keys[0])}</span>` : ""}`)}${item('data-card-action="duplicate"', `${icon("duplicate")}<span class="card-menu-name">Duplicate</span>`)}${item('data-card-action="archive"', `${icon("archive")}<span class="card-menu-name">${archived ? "Unarchive" : "Archive"}</span>`)}</section><section class="document-tool-group">${item('data-card-action="delete"', `${icon("trash")}<span class="card-menu-name">Delete</span>`, " danger")}</section>`;
+    return `<section class="document-tool-group">${item('data-card-action="copy-id"', `${icon("hash")}<span class="card-menu-name">Copy ID</span>${cards.length === 1 ? `<span class="card-menu-value">${esc(keys[0])}</span>` : ""}`)}${cards.some(readOnlyCard) ? "</section>" : `${item('data-card-action="duplicate"', `${icon("duplicate")}<span class="card-menu-name">Duplicate</span>`)}${item('data-card-action="archive"', `${icon("archive")}<span class="card-menu-name">${archived ? "Unarchive" : "Archive"}</span>`)}</section><section class="document-tool-group">${item('data-card-action="delete"', `${icon("trash")}<span class="card-menu-name">Delete</span>`, " danger")}</section>`}`;
   }
   const tick = (on) => (on ? icon("check") : "");
   function choice(field, val, inner, cards, enabled = true) {

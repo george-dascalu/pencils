@@ -3,6 +3,7 @@
 import { Problem } from "./problem.js";
 
 const MINUTE = 60_000, DAY = 86_400_000, WEEKDAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"], MOST = 5000;
+const WORK = 2_000_000; // the days that the repeats of one answer can look at: a file must not keep the server busy
 const key = (wall) => new Date(wall).toISOString().slice(0, 10), clock = (wall) => new Date(wall).toISOString().slice(11, 16);
 const weekday = (wall) => new Date(wall).getUTCDay(), midnight = (wall) => Math.floor(wall / DAY) * DAY;
 
@@ -11,6 +12,12 @@ function offsetAt(zone, instant) {
   if (!formats.has(zone)) formats.set(zone, new Intl.DateTimeFormat("en-GB", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" }));
   const part = Object.fromEntries(formats.get(zone).formatToParts(instant).map(({ type, value }) => [type, Number(value)]));
   return Date.UTC(part.year, part.month - 1, part.day, part.hour, part.minute, part.second) - Math.floor(instant / 1000) * 1000;
+}
+// The instant of a wall time. A time that comes two times is the first one. A time that the clocks skip moves on with them
+// (RFC 5545, 3.3.5): 02:30 is then 03:30.
+function instantIn(place, wall) {
+  const before = offsetAt(place, wall - DAY), after = offsetAt(place, wall - before);
+  return wall - (after !== before && offsetAt(place, wall - after) === after ? after : before);
 }
 const known = (zone) => { try { offsetAt(zone, 0); return true; } catch { return false; } };
 
@@ -39,24 +46,26 @@ function length(value) {
 
 // A repeat as calendars write it. Null: a rule that this file does not know.
 function rule(text) {
+  if (text.length > 1000) return null;
   const parts = Object.fromEntries(text.split(";").filter(Boolean).map((part) => part.toUpperCase().split("=")));
   const { FREQ: freq, INTERVAL = 1, COUNT, UNTIL, BYDAY, BYMONTH, BYMONTHDAY, BYSETPOS, WKST = "MO", ...others } = parts;
   const numbers = (list) => list?.split(",").map(Number), days = BYDAY?.split(",").map((one) => ({ nth: Number(one.slice(0, -2)) || 0, day: WEEKDAYS.indexOf(one.slice(-2)) }));
   const yearly = freq === "YEARLY" && days && !BYMONTH; // it counts the weekdays of the whole year
-  if (!["DAILY", "WEEKLY", "MONTHLY", "YEARLY"].includes(freq) || Object.keys(others).length || yearly || !(INTERVAL > 0) || days?.some(({ day }) => day < 0)) return null;
+  if (!["DAILY", "WEEKLY", "MONTHLY", "YEARLY"].includes(freq) || Object.keys(others).length || yearly || !/^0*[1-9]\d{0,3}$/.test(INTERVAL) || days?.some(({ day }) => day < 0)) return null;
   return { freq, interval: Number(INTERVAL), count: Number(COUNT) || Infinity, until: UNTIL && moment({ value: UNTIL, params: {} }), days, months: numbers(BYMONTH), dates: numbers(BYMONTHDAY), places: numbers(BYSETPOS), week: WEEKDAYS.indexOf(WKST) };
 }
+const sizeOf = (year, month) => new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
 function daysOfMonth(year, month, { days, dates }, usual) {
-  const first = Date.UTC(year, month, 1), size = new Date(Date.UTC(year, month + 1, 0)).getUTCDate(), all = Array.from({ length: size }, (_, i) => first + i * DAY);
+  const first = Date.UTC(year, month, 1), size = sizeOf(year, month), all = Array.from({ length: size }, (_, i) => first + i * DAY);
   const dated = dates && new Set(dates.map((date) => (date < 0 ? size + date + 1 : date)));
   if (!days && !dated) return usual <= size ? [all[usual - 1]] : [];
   const fits = (wall, i) => days.some(({ nth, day }) => weekday(wall) === day && (!nth || (nth > 0 ? Math.floor(i / 7) + 1 === nth : Math.floor((size - 1 - i) / 7) + 1 === -nth)));
   return all.filter((wall, i) => (!dated || dated.has(i + 1)) && (!days || fits(wall, i)));
 }
-// The wall times of a repeat from `from` to `to`, its first one included.
-function repeats(start, one, from, to) {
+// The wall times of a repeat from `from` to `to`, its first one included. work.left: the days that it can still look at.
+function repeats(start, one, from, to, work) {
   const first = midnight(start), time = start - first, date = new Date(first), y = date.getUTCFullYear(), m = date.getUTCMonth(), monday = first - ((weekday(first) - one.week + 7) % 7) * DAY;
-  const onDay = (wall) => (!one.days || one.days.some(({ day }) => day === weekday(wall))) && (!one.dates || daysOfMonth(new Date(wall).getUTCFullYear(), new Date(wall).getUTCMonth(), { dates: one.dates }).includes(wall));
+  const onDay = (wall) => (!one.days || one.days.some(({ day }) => day === weekday(wall))) && (!one.dates || one.dates.includes(new Date(wall).getUTCDate()) || one.dates.includes(new Date(wall).getUTCDate() - sizeOf(new Date(wall).getUTCFullYear(), new Date(wall).getUTCMonth()) - 1));
   const inMonth = (wall) => !one.months || one.months.includes(new Date(wall).getUTCMonth() + 1);
   const period = {
     DAILY: (n) => [first + n * DAY].filter((wall) => onDay(wall) && inMonth(wall)),
@@ -65,11 +74,12 @@ function repeats(start, one, from, to) {
     YEARLY: (n) => [...(one.months || [m + 1])].sort((a, b) => a - b).flatMap((month) => daysOfMonth(y + n, month - 1, one, date.getUTCDate())),
   }[one.freq];
   const longest = { DAILY: 1, WEEKLY: 7, MONTHLY: 31, YEARLY: 366 }[one.freq] * DAY * one.interval, last = Math.min(to, one.until ? one.until.wall + (one.until.day ? DAY - 1 : 0) : Infinity);
-  const found = [];
+  const found = [], cost = { DAILY: 1, WEEKLY: 7, MONTHLY: 31, YEARLY: 31 * (one.months?.length || 1) }[one.freq];
   let count = 1; // the first date is one of them, also if the rule does not have it
   if (start >= from && start <= last) found.push(start);
   // A count needs each date from the start; without one, the search starts near the asked days.
   for (let n = one.count === Infinity ? Math.max(0, Math.floor((from - first) / longest) - 1) : 0; count < one.count; n++) {
+    if ((work.left -= cost) < 0) throw new Problem(413, "The repeats of this calendar need too much time.");
     let walls = period(n * one.interval);
     if (one.places) walls = walls.filter((_, i) => one.places.includes(i + 1) || one.places.includes(i - walls.length));
     for (const wall of walls) {
@@ -85,7 +95,7 @@ function repeats(start, one, from, to) {
 
 export function readCalendar(text) {
   if (!/^\uFEFF?\s*BEGIN:VCALENDAR/i.test(text)) throw new Problem(400, "This link is not a calendar. Use the address that ends in .ics.");
-  const open = [], events = [], zones = {};
+  const open = [], events = [], zones = Object.create(null);
   let unread = 0;
   for (const raw of text.replace(/\r?\n[ \t]/g, "").split(/\r?\n/)) {
     const one = line(raw);
@@ -96,7 +106,7 @@ export function readCalendar(text) {
       open.at(-1)?.parts.push(part);
       try {
         if (part?.kind === "VEVENT") events.push(event(part.lines));
-        if (part?.kind === "VTIMEZONE") zones[part.lines.TZID?.[0].value] = part.parts.map(({ lines }) => ({ wall: moment(lines.DTSTART[0]).wall, rule: lines.RRULE && rule(lines.RRULE[0].value), dates: moments(lines.RDATE), to: offset(lines.TZOFFSETTO[0].value) }));
+        if (part?.kind === "VTIMEZONE") zones[part.lines.TZID?.[0].value] = part.parts.map(({ lines }) => ({ wall: moment(lines.DTSTART[0]).wall, rule: lines.RRULE && rule(lines.RRULE[0].value), dates: moments(lines.RDATE), to: offset(lines.TZOFFSETTO[0].value), from: offset((lines.TZOFFSETFROM || lines.TZOFFSETTO)[0].value) }));
       } catch { unread++; }
     } else if (open.length) (open.at(-1).lines[one.name] ||= []).push(one);
   }
@@ -115,37 +125,45 @@ function event(lines) {
 
 // The events of the days from..to, on the clock of `zone`, with the dates and times of a card.
 export function eventsBetween({ events, zones }, from, to, zone) {
-  const offsets = new Map();
-  // The rules of a zone in the file: the last change before this wall time says its offset.
+  const offsets = new Map(), work = { left: WORK };
+  // The rules of a zone in the file: the last change before this wall time says its offset. A time that the clocks skip
+  // comes before the change, so it moves on with them.
   const fromFile = (name, wall) => {
-    const at = `${name} ${midnight(wall)}`;
-    if (!offsets.has(at)) offsets.set(at, zones[name].flatMap((part) => [part.wall, ...part.dates.map((one) => one.wall), ...(part.rule ? repeats(part.wall, part.rule, wall - 400 * DAY, wall + DAY) : [])].map((start) => ({ start, to: part.to }))).sort((a, b) => a.start - b.start));
+    const year = new Date(wall).getUTCFullYear(), at = `${name} ${year}`;
+    if (!offsets.has(at)) offsets.set(at, zones[name].flatMap((part) => [part.wall, ...part.dates.map((one) => one.wall), ...(part.rule ? repeats(part.wall, part.rule, Date.UTC(year - 1, 0, 1), Date.UTC(year + 1, 0, 1), work) : [])].map((start) => ({ start: start + Math.max(0, part.to - part.from), to: part.to }))).sort((a, b) => a.start - b.start));
     return (offsets.get(at).findLast(({ start }) => start <= wall) || offsets.get(at)[0])?.to || 0;
   };
   const zoned = new Map(), real = (name) => { if (!zoned.has(name)) zoned.set(name, known(name)); return zoned.get(name); };
   const instant = ({ wall, zone: name }) => {
     if (name && !real(name) && zones[name]?.length) return wall - fromFile(name, wall);
-    const place = name && real(name) ? name : zone, near = wall - offsetAt(place, wall);
-    return wall - offsetAt(place, near);
+    return instantIn(name && real(name) ? name : zone, wall);
   };
   const wallOf = (at, name) => at + (name && !real(name) && zones[name]?.length ? fromFile(name, at) : offsetAt(name && real(name) ? name : zone, at));
   const first = Date.parse(from), last = Date.parse(to) + DAY - 1, found = [], changed = new Map();
   const mark = (one) => (one.day ? one.wall : instant(one));
-  for (const one of events) if (one.instead) changed.set(one.uid, (changed.get(one.uid) || new Set()).add(mark(one.instead)));
+  for (const one of events) if (one.instead) changed.set(one.uid, [...(changed.get(one.uid) || []), one.instead]);
   for (const one of events) {
     if (one.cancelled) continue;
-    const { start } = one, day = start.day, size = one.end ? (day ? one.end.wall - start.wall : instant(one.end) - instant(start)) : one.length || (day ? DAY : 0);
-    const not = new Set(one.instead ? [] : [...one.not.map(mark), ...(changed.get(one.uid) || [])]);
+    const { start } = one, day = start.day, onWall = one.end ? one.end.wall - start.wall : one.length || (day ? DAY : 0);
+    // Most events of a calendar are old. The clock of an event can be another one than that of the person, so three days
+    // more on each side count as near, and the time zones are work for only those.
+    const near = (wall, end = wall) => wall <= last + 3 * DAY && end + Math.max(onWall, 0) >= first - 3 * DAY;
+    if (!near(start.wall, one.repeat ? one.repeat.until?.wall ?? Infinity : start.wall) && !one.also.some(({ wall }) => near(wall))) continue;
+    // An event whose start moves on with the clocks keeps its length.
+    const exact = one.end && !day ? instant(one.end) - instant(start) : onWall, size = exact > 0 ? exact : Math.max(onWall, 0);
+    const not = new Set(one.instead ? [] : [...one.not, ...(changed.get(one.uid) || [])].filter(({ wall }) => near(wall)).map(mark));
     const until = one.repeat?.until && { ...one.repeat.until, ...(one.repeat.until.zone && !day && { wall: wallOf(one.repeat.until.wall, start.zone) }) };
-    // Two days more on each side: the clock of the event can be another one than that of the person.
-    const walls = one.repeat ? repeats(start.wall, { ...one.repeat, until }, first - size - 2 * DAY, last + 2 * DAY) : [start.wall];
+    const walls = one.repeat ? repeats(start.wall, { ...one.repeat, until }, first - size - 2 * DAY, last + 2 * DAY, work) : [start.wall];
     for (const at of [...walls.map((wall) => ({ ...start, wall })), ...(one.instead ? [] : one.also)]) {
+      if (!near(at.wall)) continue;
       const moment = mark(at);
       if (not.has(moment)) continue;
       not.add(moment); // a date that the rule and the list both have shows one time
       const begin = day ? at.wall : moment + offsetAt(zone, moment), close = day ? at.wall + Math.max(size, DAY) - DAY : Math.max(moment + size + offsetAt(zone, moment + size), begin + 15 * MINUTE);
       if (begin > last || close < first || (!day && close === first)) continue;
-      found.push({ id: `${one.uid} ${moment}`, title: one.title, place: one.place, text: one.text, url: one.url, start: key(begin), due: key(close), start_time: day ? null : clock(begin), due_time: day ? null : clock(close) });
+      // The end at midnight is the end of the day before.
+      const ends = !day && close === midnight(close) ? { due: key(close - DAY), due_time: "24:00" } : { due: key(close), due_time: day ? null : clock(close) };
+      found.push({ id: `${one.uid} ${moment}`, title: one.title, place: one.place, text: one.text, url: one.url, start: key(begin), start_time: day ? null : clock(begin), ...ends });
       if (found.length > MOST) throw new Problem(413, `This calendar has more than ${MOST} events in these days.`);
     }
   }

@@ -2,7 +2,7 @@ import { confirmAction } from "./confirm-popover.js";
 import { typeIcon, typeIconName } from "./task-types.js";
 import { fieldOn } from "./card-fields.js";
 import { priorityOptions, priorityLabels, priorityLabel } from "./task-priority.js";
-import {sourceReadOnly,sourceLabel} from "./source-model.js";
+import {readOnlyCard,sourceReadOnly,sourceLabel,statusName} from "./source-model.js";
 import { tableResult, activeTableFilter } from "./table-model.js";
 import { tableTools } from "./table-tools.js";
 import { tableColumnDrag } from "./table-column-drag.js";
@@ -73,7 +73,7 @@ export function grid(ctx) {
         <div class="menu-footer"><button type="button" class="button small" data-feature="bulk-archive">${ctx.icon("archive")}Archive cards</button></div>
       </div></details>`;
   }
-  const bulkAllowed=ids=>{if(ids.length>500) {toast("Narrow the filters to 500 cards or fewer before a bulk update.",true);return false;}return ids.length>0;};
+  const bulkAllowed=ids=>{if(ids.length>500) {toast("Narrow the filters to 500 cards or fewer before a bulk update.",true);return false;}if(ids.some(id=>readOnlyCard(task(id)))) {toast("The selection has cards that are in Jira. Take them out of it first.",true);return false;}return ids.length>0;};
   const fieldValue = (t, key) =>
     key.startsWith("fields.") ? t.fields?.[key.slice(7)] : key === "project" ? projectName(state.config, t.project) : t[key];
   const fields = () => [
@@ -222,20 +222,22 @@ export function grid(ctx) {
               : field?.type === "select"
                 ? field.options
                 : null;
-      if(sourceReadOnly(t,key)) {
-        if (["type", "assignee"].includes(key)) {
-          const text = key === "assignee" ? value || "Unassigned" : label(value);
-          return `<span class="table-cell-readonly" role="img" aria-label="${esc(fieldName(key))}: ${esc(text)}. Managed by the connected source." title="${esc(text)} · Managed by the connected source">${selectValue(key, value, text)}</span>`;
-        }
-        return `<span class="${["priority", "status"].includes(key) ? "task-color-badge" : ""}" ${taskColorAttributes(state, key, value)} title="Source-owned field">${esc(key === "priority" ? priorityLabel(value) : value)}${key==="title"?`<small class="source-badge">${esc(sourceLabel(t))}</small>`:""}</span>`;
+      if(sourceReadOnly(t,key) && !["key","project","body"].includes(key)) {
+        const names = { assignee: () => value || "Unassigned", type: () => label(value), status: () => statusName(t, ctx.statusNames), priority: () => priorityLabel(value), parent: () => parents.get(value)?.title, due: () => value && new Date(`${value}T12:00:00`).toLocaleDateString() };
+        const text = (Object.hasOwn(names, key) ? names[key]() : Array.isArray(value) ? value.join(", ") : value) ?? "";
+        const about = `title="${esc([text, "Managed by the connected source"].filter(Boolean).join(" · "))}"`, name = `role="img" aria-label="${esc(fieldName(key))}: ${esc(text)}. Managed by the connected source." ${about}`;
+        if (["type", "assignee"].includes(key)) return `<span class="table-cell-readonly" ${name}>${selectValue(key, value, text)}</span>`;
+        // The look of a cell that can change, without its control.
+        if (["status", "priority"].includes(key)) return `<span class="table-cell-select" ${taskColorAttributes(state, key, value)} ${name}><span class="table-cell-value" aria-hidden="true">${selectValue(key, value, text)}</span></span>`;
+        return `<span class="table-cell-readonly" ${about}><span class="table-cell-value">${esc(text)}</span>${key === "title" && !readOnlyCard(t) ? `<small class="source-badge">${esc(sourceLabel(t))}</small>` : ""}</span>`;
       }
       if (key === "key")
         return `<span class="task-id">${esc(t.key || "")}</span>`;
       if (key === "project" || (key.startsWith("fields.") && !field))
         return `<span class="table-cell-readonly" ${field || key === "project" ? "" : 'title="The project of this card does not have this field."'}>${esc(value ?? "")}</span>`;
       if (key === "body") {
-        const preview = descriptionText(value);
-        return `<button type="button" class="table-description ${preview ? "" : "is-empty"}" tabindex="-1" data-action="task-open" data-id="${esc(t.id)}" aria-label="Edit description for ${esc(t.title)}" title="${esc(preview || "Add a description…")}">${esc(preview.slice(0, 500) || "Add a description…")}</button>`;
+        const preview = descriptionText(value), empty = readOnlyCard(t) ? "No description" : "Add a description…";
+        return `<button type="button" class="table-description ${preview ? "" : "is-empty"}" tabindex="-1" data-action="task-open" data-id="${esc(t.id)}" aria-label="${readOnlyCard(t) ? "Open" : "Edit"} description for ${esc(t.title)}" title="${esc(preview || empty)}">${esc(preview.slice(0, 500) || empty)}</button>`;
       }
       if (key === "assignee")
         return select(assigneeOptions(home(state, t), value, esc), value || "Unassigned");

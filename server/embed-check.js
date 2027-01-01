@@ -33,8 +33,8 @@ function hextets(ip) {
   const all = [...left, ...right];
   return all.length === 8 ? all : null;
 }
-const privateV4 = ([a, b]) =>
-  a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a >= 224;
+const privateV4 = ([a, b, c]) =>
+  (a === 192 && b === 0 && c === 0) || (a === 198 && (b === 18 || b === 19)) || a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || a >= 224;
 export function privateAddress(ip) {
   if (net.isIPv4(ip)) return privateV4(ip.split(".").map(Number));
   if (!net.isIPv6(ip)) return true;
@@ -47,6 +47,9 @@ export function privateAddress(ip) {
   if (h[0] === 0x64 && h[1] === 0xff9b && zero(6).valueOf() === false && h.slice(2, 6).every((x) => x === 0)) return privateV4(v4(6)); // NAT64
   if ((h[0] & 0xfe00) === 0xfc00) return true; // unique local fc00::/7
   if ((h[0] & 0xffc0) === 0xfe80) return true; // link-local fe80::/10
+  if ((h[0] & 0xffc0) === 0xfec0) return true; // the old site-local fec0::/10
+  if (h[0] === 0x2002) return privateV4(v4(1)); // 6to4 carries an IPv4 address
+  if (h[0] === 0x2001 && h[1] === 0) return true; // Teredo carries one too, and nobody needs it
   if ((h[0] & 0xff00) === 0xff00) return true; // multicast
   return false;
 }

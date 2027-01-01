@@ -1,6 +1,6 @@
 import { fieldOn } from "./card-fields.js";
 import { formatShortDay } from "./format-date.js";
-import { sourceReadOnly } from "./source-model.js";
+import { sourceReadOnly, statusName } from "./source-model.js";
 import { taskColorAttributes } from "./task-colors.js";
 import { priorityOptions as priorities, priorityLabels, priorityLabel } from "./task-priority.js";
 import { repeatMarkHTML, repeatLabel } from "./task-time-fields.js";
@@ -32,13 +32,13 @@ export function taskFields({ state, esc, icon, options, statusNames }) {
     const short = (dueOn ? dueHTML(t) : t.start && `<span class="due">${esc(formatShortDay(t.start))}</span>`) || `<span class="due no-date">${icon("calendar")}</span>`;
     const detail = summary && dueOn && startOn ? `<span class="row-date-summary">${dueHTML(t, summary) || `<span class="due">${esc(summary)}</span>`}</span><span class="row-date-short">${short}</span>` : short;
     const repeats = repeatLabel(t);
-    return `<button type="button" class="${className}" data-row-dates="${esc(t.id)}" aria-label="${esc(shownDate ? `${dueOn ? "Due" : "Start"} ${day(shownDate)}` : "Set dates")}${repeats && `, ${esc(repeats[0].toLowerCase() + repeats.slice(1))}`} — edit dates for ${esc(t.title)}" ${summary && dueOn && startOn ? `aria-description="${esc(summary)}"` : ""} aria-haspopup="dialog" aria-expanded="false" title="${esc([startOn && `Start: ${t.start ? [t.start, t.start_time].filter(Boolean).join(" ") : "Not set"}`, dueOn && `Due: ${t.due ? [t.due, t.due_time].filter(Boolean).join(" ") : "Not set"}`, repeats].filter(Boolean).join(" · "))}">${detail}${repeatMarkHTML(t, esc, icon)}</button>`;
+    return `<button type="button" class="${className}" data-row-dates="${esc(t.id)}" ${sourceReadOnly(t, "due") ? "disabled " : ""}aria-label="${esc(shownDate ? `${dueOn ? "Due" : "Start"} ${day(shownDate)}` : "Set dates")}${repeats && `, ${esc(repeats[0].toLowerCase() + repeats.slice(1))}`} — edit dates for ${esc(t.title)}" ${summary && dueOn && startOn ? `aria-description="${esc(summary)}"` : ""} aria-haspopup="dialog" aria-expanded="false" title="${esc([startOn && `Start: ${t.start ? [t.start, t.start_time].filter(Boolean).join(" ") : "Not set"}`, dueOn && `Due: ${t.due ? [t.due, t.due_time].filter(Boolean).join(" ") : "Not set"}`, repeats].filter(Boolean).join(" · "))}">${detail}${repeatMarkHTML(t, esc, icon)}</button>`;
   }
   function inlineTaskFields(t, extraClass = "", dateSummary = "") {
     const priority = t.priority || "none", assignee = t.assignee || "Unassigned";
     const control = (field, name) => `name="${field}" data-row-field="${field}" data-id="${esc(t.id)}" aria-label="${name} for ${esc(t.title)}" ${sourceReadOnly(t, field) ? 'disabled title="Managed by the connected source"' : ""}`;
     return `<div class="row-fields field-box ${esc(extraClass)}"><label class="row-assignee row-choice ${extraClass === 'kanban-fields' ? 'kanban-assignee' : ''}" title="${esc(assignee)}">${assigneeHTML(t)}<select ${control("assignee", "Assignee")}>${assigneeOptions(home(state, t), t.assignee, esc)}</select></label>
-    ${extraClass === "kanban-fields" ? "" : `<label class="row-status row-choice" ${taskColorAttributes(state, "status", t.status)} title="${esc(statusNames[t.status] || t.status)}"><span class="field-chip field-chip-status" aria-hidden="true">${esc(statusNames[t.status] || t.status)}</span><select ${control("status", "Status")}>${options(nextStatuses(configOf(state.config, t), t.status), t.status, statusNames)}</select></label>`}
+    ${extraClass === "kanban-fields" ? "" : `<label class="row-status row-choice" ${taskColorAttributes(state, "status", t.status)} title="${esc(statusName(t, statusNames))}"><span class="field-chip field-chip-status" aria-hidden="true">${esc(statusName(t, statusNames))}</span><select ${control("status", "Status")}>${options(nextStatuses(configOf(state.config, t), t.status), t.status, statusNames)}</select></label>`}
     <label class="row-priority row-choice" ${taskColorAttributes(state, "priority", priority)} title="${esc(priorityLabel(priority))} priority"><span class="field-chip field-chip-priority priority ${esc(priority)}" aria-hidden="true">${icon(`priority-${priority}`)}</span><select ${control("priority", "Priority")}>${options(priorities, priority, priorityLabels)}</select></label>${taskDateButton(t,"row-due",dateSummary)}</div>`;
   }
   return { assigneeHTML, priorityHTML, dueHTML, taskDateButton, inlineTaskFields };

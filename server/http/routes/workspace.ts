@@ -296,11 +296,11 @@ export async function workspaceRoutes(ctx: RequestContext): Promise<unknown> {
     auth.require(user, project, method !== "GET");
     const { wells } = ctx, data = await input(req);
     if (parts.length === 4 && method === "POST") {
-      const made = await wells.prepare(data);
+      const made = await wells.prepare(project, data);
       return json(201, await mutate(() => wells.save(project, made)));
     }
     if (parts.length === 5 && method === "PATCH") {
-      const made = await wells.prepare(data, parts[4]);
+      const made = await wells.prepare(project, data, parts[4]);
       return json(200, await mutate(() => wells.save(project, made)));
     }
     if (parts.length === 5 && method === "DELETE") {

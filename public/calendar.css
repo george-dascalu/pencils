@@ -124,10 +124,6 @@
 @media (max-width: 600px) { .calendar-task .calendar-event-time { display: none; } } /* a day of Month has space for the name only */
 .week-board-cell > .calendar-event { flex: none; margin-top: 4px; }
 .calendar-note { margin: 0; padding: 4px 8px; }
-.calendar-event-details { display: grid; gap: 8px; padding: 8px; overflow-wrap: anywhere; }
-.calendar-event-details > p { margin: 0; }
-.calendar-event-details > .button { justify-self: start; }
-.calendar-event-text { white-space: pre-line; color: var(--muted); }
 /* A day is a heading with a line, as a group in List is, and its cards lie on the page (F0.24-31). */
 .calendar-agenda { display: grid; gap: 16px; }
 .agenda-day { min-width: 0; }

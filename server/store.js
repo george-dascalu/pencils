@@ -268,8 +268,17 @@ export class Store {
         cached.value = { items, warnings: [] };
       } else this.childrenCache.delete(key);
     }
+    this.addChange(record);
+  }
+  addChange(record) {
     this.changeLog.push({version:this.version,record});if(this.changeLog.length>1000)this.changeLog.shift();
     if(!this.journal.active)this.events.emit("change",this.version,{project:record?.kind!=="project"?record?.project:null});
+  }
+  // A change that is in no file, such as a new copy of a Well (wells.js).
+  announce(record) {
+    this.version++;
+    this.addChange(record);
+    return this.version;
   }
   // Card numbers and create requests are trusted from this store's own writes only while nothing
   // else has changed the cards (F0.22-51); `drift` tells a listing begun before a change about it.

@@ -83,6 +83,7 @@ export const TIERS = [
     "test/release.test.js", // release versions, rollover, changelog checks
     "test/route-access.test.js", // every API route refuses people without access
     "test/leaves.test.js", // a Leaf shows only the cards that a person can open, and changes only the card's own project
+    "test/jira-wells.test.js", // a Jira token goes only to its own address and is in no note, and nobody changes an issue (access, security)
     "test/wells.test.js", // the link of a calendar stays secret, and only the right people change a Well (access, security)
     "test/save-state.test.js", // save warnings and conflict labels
     "test/search-query.test.js", // search query parsing and typo distance
@@ -187,6 +188,7 @@ export const TIERS = [
     "e2e/planning/calendar-hours.spec.mjs", // create a timed card by dragging hours
     "e2e/planning/calendar-week-header.spec.mjs", // compact day headers retain all-day creation and drops
     "e2e/planning/calendar-days.spec.mjs", // choose how many days Week and Week board show
+    "e2e/lists/jira-wells.spec.mjs", // the issues of a Jira query show as read-only cards in each view of a Leaf
     "e2e/planning/calendar-events.spec.mjs", // the events of a calendar link show in the Calendar of a Leaf
     "e2e/planning/calendar-month-order.spec.mjs", // reorder cards within a Month day
     "e2e/planning/calendar-month-more.spec.mjs", // a busy week shows four rows, and a card dropped there keeps its place

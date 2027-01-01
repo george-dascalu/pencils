@@ -1,18 +1,15 @@
-// The Wells that are not projects (F0.24-61): a calendar that another program keeps. The record of the organisation has
+// The Wells that are not projects: a calendar (F0.24-61) or a Jira query (F0.24-63). The record of the organisation has
 // their names. The link of a Well is a secret of this server or this device, and its data is a copy there: no note has them.
 import { randomUUID } from "node:crypto";
 import { Problem } from "./problem.js";
 import { color, now, title } from "./values.js";
 import { eventsBetween, readCalendar } from "./calendar-read.js";
+import { jiraSchema, jiraSite, jiraText, readJira } from "./jira-read.js";
 
 const MINUTE = 60_000, DAY = 86_400_000, FRESH = 15 * MINUTE, MOST = 50, LONGEST = 800;
-const KINDS = ["calendar"], ID = /^w-[a-f0-9]{8}$/;
+const ID = /^w-[a-f0-9]{8}$/;
 export const wellID = (value) => typeof value === "string" && ID.test(value);
 const nothing = { get: async () => null, set: async () => {} };
-
-// A file can hold what the form refuses.
-export const outsideWells = (organisation) => (Array.isArray(organisation.wells) ? organisation.wells : [])
-  .filter((well) => wellID(well?.id) && KINDS.includes(well.kind) && typeof well.title === "string").map(({ id, kind, title, color }) => ({ id, kind, title, color: String(color) }));
 
 function address(value) {
   const text = String(value || "").trim().replace(/^webcals?:/i, "https:");
@@ -21,48 +18,99 @@ function address(value) {
 }
 const refused = (status) => (status === 401 || status === 403 ? "The calendar refused this link. Make a new link in the calendar app." : status === 404 || status === 410 ? "There is no calendar at this link." : `The calendar answered with the error ${status}.`);
 
+// own: what the record has beside the name. link: the secret that a person gives, or else the one that is here; null if this
+// device has none. read(get, link, well) → the text of a new copy, and data(text) → what Pencils uses of it.
+const KINDS = {
+  calendar: {
+    name: "the calendar",
+    missing: "This device does not have the link of this calendar. Add the link in Settings → Wells.",
+    own: () => ({}),
+    link: (input, _own, here, old) => (input.link || !old ? address(input.link) : here),
+    async read(get, link) {
+      const { status, text } = await get(link);
+      if (status !== 200) throw new Problem(400, refused(status));
+      return text;
+    },
+    data: readCalendar,
+  },
+  jira: {
+    name: "Jira",
+    missing: "This device does not have the API token of this Well. Add the token in Settings → Wells.",
+    own: (input, old) => ({ site: jiraSite(input.site ?? old?.site), jql: jiraText(input.jql ?? old?.jql) }),
+    link({ email, token }, { site }, here, old) {
+      const text = (value) => String(value || "").trim();
+      if (text(email) && text(token)) return JSON.stringify({ site, email: text(email), token: text(token) });
+      // A token goes only to the site that it is for, also if another person or a note changes the site.
+      if (old?.site !== site || text(email) || text(token)) throw new Problem(400, "Enter the e-mail and the API token of this site.");
+      return here && JSON.parse(here).site === site ? here : null;
+    },
+    read: (get, link, { jql }) => readJira(get, JSON.parse(link), jql),
+    data: JSON.parse,
+  },
+};
+// A file can hold what the form refuses.
+export const outsideWells = (organisation) => (Array.isArray(organisation.wells) ? organisation.wells : []).flatMap((well) => {
+  if (!wellID(well?.id) || !Object.hasOwn(KINDS, well.kind) || typeof well.title !== "string") return [];
+  const { id, kind, title, color } = well;
+  try { return [{ id, kind, title, color: String(color), ...KINDS[kind].own(well) }]; } catch { return []; }
+});
+const query = ({ site, jql }) => JSON.stringify([site, jql]);
+
 export class Wells {
   copies = new Map(); // a Well -> what the last read gave
-  // get(url) → { status, text }. links and saved keep text by the ID of a Well.
+  // get(url, headers) → { status, text }. links and saved keep text by the ID of a Well.
   constructor(store, { get, links, saved = nothing, patience = 4000 }) { Object.assign(this, { store, get, links, saved, patience }); }
 
-  async read(link) {
-    const { status, text } = await this.get(link).catch((error) => { throw error instanceof Problem ? error : new Problem(400, "Pencils cannot reach the calendar."); });
-    if (status !== 200) throw new Problem(400, refused(status));
-    return { text, data: readCalendar(text), at: Date.now(), tried: Date.now(), error: null };
+  async read(well, link) {
+    const { name, read, data } = KINDS[well.kind];
+    const text = await read(this.get, link, well).catch((error) => { throw error instanceof Problem ? error : new Problem(400, `Pencils cannot reach ${name}.`); });
+    return { text, data: data(text), query: query(well), at: Date.now(), tried: Date.now(), error: null };
   }
-  // Reads the calendar before a save, outside the transaction, so a wrong link is never saved.
-  async prepare(input, id = null) {
-    if (!id && !KINDS.includes(input.kind)) throw new Problem(400, "Choose the kind of the Well.");
-    const link = (!id || input.link) && address(input.link);
-    return { id, input, link, copy: link && (await this.read(link)) };
+  // Reads the source before a save, outside the transaction, so a wrong link is never saved.
+  async prepare(organisation, input, id = null) {
+    const old = id ? outsideWells((await this.store.read(this.store.organisationFile(organisation))).data).find((well) => well.id === id) : null;
+    if (id && !old) throw new Problem(404, "This Well is deleted.");
+    const kind = old?.kind || input.kind;
+    if (!Object.hasOwn(KINDS, kind)) throw new Problem(400, "Choose the kind of the Well.");
+    const own = KINDS[kind].own(input, old), here = old && (await this.secret(id)), link = KINDS[kind].link(input, own, here, old);
+    const fresh = link && (link !== here || query(own) !== query(old));
+    return { id, input, kind, own, link, copy: fresh ? await this.read({ kind, ...own }, link) : null };
+  }
+  // A secret that this server cannot decrypt is as good as none: the person enters it again.
+  async secret(id) {
+    try { return await this.links.get(id); } catch (error) { console.error(`Pencils cannot read the secret of the Well ${id}: ${error.message}`); return null; }
   }
   async change(organisation, work) {
-    const file = this.store.organisationFile(organisation), record = await this.store.read(file), wells = work(outsideWells(record.data));
+    const file = this.store.organisationFile(organisation), record = await this.store.read(file), known = outsideWells(record.data);
+    // A newer Pencils on another device can have made a kind of Well that this one does not know. It stays.
+    const others = (Array.isArray(record.data.wells) ? record.data.wells : []).filter((well) => well?.id && !known.some(({ id }) => id === well.id)), wells = [...work(known), ...others];
     await this.store.write(file, { ...record.data, wells: wells.length ? wells : undefined, updated: now() }, record.body, record); // undefined takes the property out of the file
   }
-  async save(organisation, { id, input, link, copy }) {
+  async save(organisation, { id, input, kind, own, link, copy }) {
     let saved;
     await this.change(organisation, (wells) => {
       const old = wells.find((well) => well.id === id);
       if (id && !old) throw new Problem(404, "This Well is deleted.");
       if (!id && wells.length >= MOST) throw new Problem(400, `An organisation has up to ${MOST} Wells of this kind.`);
-      saved = { id: id || `w-${randomUUID().slice(0, 8)}`, kind: old?.kind || input.kind, title: title(input.title ?? old?.title), color: color(input.color || old?.color || "#5b7fa6") };
+      saved = { id: id || `w-${randomUUID().slice(0, 8)}`, kind, title: title(input.title ?? old?.title), color: color(input.color || old?.color || "#5b7fa6"), ...own };
       return old ? wells.map((well) => (well === old ? saved : well)) : [...wells, saved];
     });
-    if (link) await this.keep(saved.id, link, copy);
+    if (copy) await this.keep(saved.id, link, copy);
     return saved;
   }
   async keep(id, link, { text, ...copy }) {
     await this.links.set(id, link);
     this.copies.set(id, copy);
-    await this.saved.set(id, text && JSON.stringify({ at: copy.at, text }));
+    await this.saved.set(id, text && JSON.stringify({ at: copy.at, query: copy.query, text }));
   }
   // A deleted Well leaves each Leaf of its organisation too.
   async remove(organisation, id) {
-    await this.change(organisation, (wells) => wells.filter((well) => well.id !== id));
+    await this.change(organisation, (wells) => {
+      if (!wells.some((well) => well.id === id)) throw new Problem(404, "This Well is deleted.");
+      return wells.filter((well) => well.id !== id);
+    });
     for (const { id: project, leaf } of (await this.store.list(organisation)).projects) {
-      if (!leaf?.outside?.includes(id)) continue;
+      if (!Array.isArray(leaf?.outside) || !leaf.outside.includes(id)) continue;
       const file = this.store.file(project, "project"), record = await this.store.read(file), outside = leaf.outside.filter((one) => one !== id);
       await this.store.write(file, { ...record.data, leaf: { ...leaf, outside }, updated: now() }, record.body, record);
     }
@@ -70,30 +118,64 @@ export class Wells {
     this.copies.delete(id);
   }
 
-  async copy(id) {
+  // The copy that is here. An old one starts a read, and copy.work is then the promise of it.
+  async copy(well) {
+    const { id } = well, { data, missing } = KINDS[well.kind];
     let copy = this.copies.get(id);
-    if (!copy) {
-      const { at = 0, text } = JSON.parse((await this.saved.get(id)) || "{}");
-      this.copies.set(id, copy = this.copies.get(id) || { at, tried: at, data: text ? readCalendar(text) : null, error: null });
+    // Another device can change the query of a Well. The data of the old query is then of no use.
+    if (copy?.query !== query(well)) {
+      const { at = 0, query: asked, text } = JSON.parse((!copy && (await this.saved.get(id))) || "{}"), mine = text && asked === query(well);
+      if (this.copies.get(id)?.query !== query(well)) this.copies.set(id, { query: query(well), at: mine ? at : 0, tried: mine ? at : 0, data: mine ? data(text) : null, error: null });
+      copy = this.copies.get(id);
     }
-    const link = await this.links.get(id);
-    if (!link) return { ...copy, error: "This device does not have the link of this calendar. Add the link in Settings → Wells." };
-    if (Date.now() - copy.tried > (copy.error ? MINUTE : FRESH))
-      copy.work ||= this.read(link).then(({ text, ...fresh }) => { Object.assign(copy, fresh); return this.saved.set(id, JSON.stringify({ at: copy.at, text })); })
-        .catch((error) => Object.assign(copy, { error: error.message, tried: Date.now() })).finally(() => { copy.work = null; });
-    // With an older copy, a slow network does not keep the person waiting.
-    if (copy.work) await (copy.data ? Promise.race([copy.work, new Promise((done) => setTimeout(done, this.patience))]) : copy.work);
+    const link = await this.secret(id);
+    if (!link || (well.site && JSON.parse(link).site !== well.site)) return { ...copy, work: null, error: missing };
+    if (Date.now() - copy.tried > (copy.error ? MINUTE : FRESH)) copy.work ||= this.again(well, link, copy).finally(() => { copy.work = null; });
     return copy;
+  }
+  async again(well, link, copy) {
+    const { data, error } = copy, current = () => this.copies.get(well.id) === copy; // no: the Well has a new link, or it is deleted
+    try {
+      const { text, ...fresh } = await this.read(well, link);
+      Object.assign(copy, fresh);
+      if (current()) await this.saved.set(well.id, JSON.stringify({ at: copy.at, query: copy.query, text }));
+    } catch (problem) { Object.assign(copy, { error: problem.message, tried: Date.now() }); }
+    if (!current()) return;
+    // The pages ask for the events of a calendar, and get the cards with those of the Leaf: they must know of new ones.
+    if (well.kind === "jira" && (error !== copy.error || JSON.stringify(data) !== JSON.stringify(copy.data))) copy.version = this.store.announce({ project: well.id, kind: "well", id: well.id });
+  }
+  wait(work) { return Promise.race([work, new Promise((done) => setTimeout(done, this.patience))]); }
+  // The cards of these Jira Wells, with what the page must say about each one. A slow Jira does not keep a Leaf waiting: the
+  // cards come with the next change.
+  cards(wells) {
+    return Promise.all(wells.filter((well) => well.kind === "jira").map(async (well) => {
+      const copy = await this.copy(well), id = (issue) => `${well.id}-${issue}`;
+      if (copy.work && !copy.data) await this.wait(copy.work);
+      const { cards = [], more = false } = copy.data || {};
+      return {
+        well: { ...well, ...(copy.error && { error: copy.error, at: copy.at }), ...(more && { more }), ...(copy.work && !copy.data && { reading: true }) }, config: jiraSchema(well.title),
+        cards: cards.map((card) => ({ ...card, id: id(card.id), parent: card.parent && id(card.parent), project: well.id })),
+      };
+    }));
+  }
+  // True if one of these Wells has other cards than at this version of the store. It starts a read of an old copy.
+  async newer(wells, since) {
+    return (await Promise.all(wells.filter((well) => well.kind === "jira").map((well) => this.copy(well)))).some((copy) => copy.version > since);
   }
   // The events of these calendars for the days from..to, on the clock of the person.
   async events(wells, { from, to, zone }) {
     const day = (value) => /^\d{4}-\d\d-\d\d$/.test(value || "") && !Number.isNaN(Date.parse(value)), days = (Date.parse(to) - Date.parse(from)) / DAY;
     if (!day(from) || !day(to) || !(days >= 0 && days <= LONGEST)) throw new Problem(400, `Ask for the events of up to ${LONGEST} days.`);
     try { new Intl.DateTimeFormat("en", { timeZone: zone || undefined }); } catch { throw new Problem(400, "This time zone is not known."); }
-    const parts = await Promise.all(wells.map(async ({ id, title }) => {
-      const copy = await this.copy(id), answer = { id, title, at: copy.at || null, error: copy.error, unread: copy.data?.unread || 0, reading: Boolean(copy.work) };
-      try { return { answer, events: copy.data ? eventsBetween(copy.data, from, to, zone || "UTC").map((one) => ({ ...one, id: `${id} ${one.id}`, well: id })) : [] }; }
-      catch (error) { return { answer: { ...answer, error: error.message }, events: [] }; }
+    const parts = await Promise.all(wells.filter((well) => well.kind === "calendar").map(async (well) => {
+      const { id, title } = well, answer = { id, title, at: null, error: null, unread: 0, reading: false };
+      try {
+        const copy = await this.copy(well);
+        // A slow calendar keeps nobody waiting: the page asks again soon.
+        if (copy.work) await this.wait(copy.work);
+        Object.assign(answer, { at: copy.at || null, error: copy.error, unread: copy.data?.unread || 0, reading: Boolean(copy.work) });
+        return { answer, events: copy.data ? eventsBetween(copy.data, from, to, zone || "UTC").map((one) => ({ ...one, id: `${id} ${one.id}`, well: id })) : [] };
+      } catch (error) { return { answer: { ...answer, error: error.message }, events: [] }; }
     }));
     return { wells: parts.map((part) => part.answer), events: parts.flatMap((part) => part.events) };
   }
