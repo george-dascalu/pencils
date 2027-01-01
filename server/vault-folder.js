@@ -20,8 +20,8 @@ import { DEFAULT_ORGANISATION } from "./values.js";
 // The first value of these calls is a project, an address or a path, and says which place the call goes to.
 const FIRST = ["address", "attach", "attachment", "boardDependency", "canvasBacklinks", "canvasNote", "canvasNoteChoices", "children", "createBoard", "createDocument", "createTask", "deleteTask", "delta", "editCanvasNote", "ensureTaskIdentities", "file", "getDocument", "history", "historyPage", "historyVersion", "importNotes", "projectDir", "projectTrash", "read", "removeRecord", "resolveFile", "restoreProjectTrash", "restoreTask", "restoreVersion", "safe", "sketch", "snapshot", "temporary", "undoBoard", "updateBoard", "updateDocument", "updateProject", "updateTask", "write"];
 // These need no place, or are only for the vault of the server.
-const SERVER = ["announce", "checkRevision", "createOrganisation", "demo", "importBackup", "importBackupBytes", "personalSpace", "validateBoard", "validateTask"];
-const OWN = ["auditRecord", "backupBytes", "backups", "close", "createBackup", "createProject", "getOrganisation", "init", "issues", "keyOwners", "list", "listOrganisations", "mutate", "of", "organisationFile", "overview", "public", "purgeTrash", "pruneHistory", "ready", "restoreBackup", "restoreTrash", "trash", "updateOrganisation", "verifyBackup", "watch"];
+const SERVER = ["announce", "checkRevision", "createOrganisation", "demo", "personalSpace", "validateBoard", "validateTask"];
+const OWN = ["auditRecord", "backupBytes", "backups", "close", "createBackup", "createProject", "getOrganisation", "importBackup", "importBackupBytes", "init", "issues", "keyOwners", "list", "listOrganisations", "mutate", "of", "organisationFile", "overview", "public", "purgeTrash", "pruneHistory", "ready", "restoreBackup", "restoreTrash", "trash", "updateOrganisation", "verifyBackup", "watch"];
 export const RULES = new Set([...FIRST, ...SERVER, ...OWN]);
 
 const exists = (file, mode) => fs.access(file, mode).then(() => true, () => false);
@@ -64,7 +64,7 @@ export function withFolder(main, root, place) {
     closed: `Pencils cannot write in the folder "${place}" of your Obsidian vault. You can look at its projects here, but not change them.`,
     old: `Update the Pencils plugin in Obsidian on this computer, and open Obsidian one time. Until then you can look at the projects of the folder "${place}" here, but not change them.`,
   };
-  let folder = null, away = true, problem = texts.away, known = null, agreed = null, joined = null, noLock = false, owed = 0, looking = null, watching = false;
+  let folder = null, away = true, problem = texts.away, known = null, agreed = null, joined = null, owed = 0, looking = null, watching = false;
 
   const open = async () => {
     await fs.mkdir(kept, { recursive: true });
@@ -113,7 +113,7 @@ export function withFolder(main, root, place) {
       if (!folder) await open();
       else if (back) { folder.rewatch(); folder.changed(); }
       if (!problem && (closed || (owed && Date.now() > owed))) join(); // what changed on one side in that time
-      if (folder.stale) await folder.init();
+      await folder.init();
       await remember();
     } catch (error) { report(error); away = true; problem = `Pencils cannot open the folder "${place}" of your Obsidian vault: ${error.message}`; }
   })().finally(() => { looking = null; }));
@@ -143,17 +143,18 @@ export function withFolder(main, root, place) {
   const organisation = (store, id) => Boolean(store) && has(store, `Organisations/${id}`);
   const organisationOf = (id) => (!organisation(main, id) && !away && organisation(folder, id) ? folder : main);
 
+  // `joined`: what the join of this save wrote. There is none in a save without the lock of the folder, and such a change waits in the app.
   // The organisations that are in both places. The data sources stay apart, because each program reads its own.
-  const inBoth = async () => (!folder || folder.readOnly || noLock ? [] : (await folder.listOrganisations()).organisations.filter(({ id }) => organisation(main, id)));
+  const inBoth = async () => (!joined ? [] : (await folder.listOrganisations()).organisations.filter(({ id }) => organisation(main, id)));
   const mirror = async () => {
     agreed ||= await pairs(notes);
     for (const one of await inBoth()) {
-      const mine = await main.getOrganisation(one.id), before = agreed.get(one.id);
+      const mine = await main.getOrganisation(one.id), before = agreed.get(one.id), made = [mine.created, one.created];
       let now;
-      // Another note with this ID knows nothing of the people that were in the one before it: the folder is a new one, or a person removed the note.
-      try { now = joinOrganisation(joined.get(one.id) ?? (before?.created === one.created ? before : NEW), mine, one); } catch (error) { report(new Error(`${one.title}: ${error.message}`)); continue; } // a person wrote something into the note that Pencils cannot use
+      // Another note with this ID knows nothing of the people that were in the one before it: the folder is a new one, or a person removed a note.
+      try { now = joinOrganisation(joined.get(one.id) ?? (same(before?.made, made) ? before : NEW), mine, one); } catch (error) { report(new Error(`${one.title}: ${error.message}`)); continue; } // a person wrote something into the note that Pencils cannot use
       for (const [store, old] of [[main, mine], [folder, one]]) if (!same(shared(old), now)) await store.updateOrganisation(one.id, { ...now, revision: old.revision });
-      joined.set(one.id, { created: one.created, ...now });
+      joined.set(one.id, { made, ...now });
     }
   };
   // After the save, because only then both notes have it. A stop before this moment joins them again.
@@ -162,6 +163,8 @@ export function withFolder(main, root, place) {
     for (const [id, one] of now) agreed.set(id, one);
     if (JSON.stringify([...agreed]) !== before) await fs.writeFile(notes, JSON.stringify([...agreed]));
   };
+  // A backup can be from before the two notes joined, so a person who is not in it did not go out. The next request joins them again.
+  const forget = async () => { agreed = new Map(); await fs.rm(notes, { force: true }); owed = 1; };
   const again = () => { owed = Date.now() + 2 * folder.saving.patience; };
   const join = () => { owed = 0; return own.mutate(mirror).catch((error) => { again(); report(error); }); };
 
@@ -182,17 +185,16 @@ export function withFolder(main, root, place) {
       if (project?.startsWith("p-")) return of(project).mutate(work, options); // the address can also name a data source
       if (folder?.readOnly !== false) return main.mutate(work, options);
       let inside = false, now;
-      const all = async () => { joined = new Map(); const result = await work(); now = joined; return result; };
+      const all = async () => { joined = now = new Map(); try { return await work(); } finally { joined = null; } };
       const result = await main.mutate(async () => {
         try { return await folder.mutate(() => { inside = true; return all(); }, options); } catch (error) {
           if (inside) throw error;
           report(error); // the folder gives no lock, for example on a full disk: a save for the app's own vault does not need it
-          noLock = true;
           again();
-          try { return await all(); } finally { noLock = false; }
+          return work();
         }
       }, options);
-      if (now.size) await agree(now).catch(report);
+      if (now?.size) await agree(now).catch(report);
       return result;
     },
     async list(id = null) {
@@ -211,7 +213,8 @@ export function withFolder(main, root, place) {
       const both = organisation(main, id) && !away && organisation(folder, id);
       if (!both) return organisationOf(id).updateOrganisation(id, input);
       await mirror(); // then an old page gets the message that the organisation changed
-      const now = await main.updateOrganisation(id, input);
+      // A page that is behind gets the new one with its next request, also if the watcher of the disk does not work.
+      const now = await main.updateOrganisation(id, input).catch((error) => { if (error.status === 409) owed = 1; throw error; });
       await mirror();
       return now;
     },
@@ -234,8 +237,11 @@ export function withFolder(main, root, place) {
     async verifyBackup(id) { return (await inFolder(id) ? folder : main).verifyBackup(id); },
     async restoreBackup(id) {
       if (await inFolder(id)) throw new Problem(409, `Pencils does not put this backup back, because Obsidian uses the folder "${place}" too. Download it, and copy the files that you need.`);
+      await forget();
       return main.restoreBackup(id);
     },
+    async importBackup(input) { await forget(); return main.importBackup(input); },
+    async importBackupBytes(bytes) { await forget(); return main.importBackupBytes(bytes); },
   };
   const both = ["audit", "automations", "auditUser"]; // what the server gives to its store
   const all = new Proxy(main, {

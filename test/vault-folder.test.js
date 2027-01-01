@@ -369,6 +369,54 @@ test("a property of a person that only the note has does not stop the next chang
   assert.equal((await firm(desk)).color, "#445566");
 });
 
+test("without the events of the disk, a page can still change an organisation after a change in Obsidian", async (t) => {
+  const { desk, store } = await setUp(t);
+  await change(store, { people: [BOB] });
+  await until(async () => (await people(desk)).length === 1);
+  await change(desk, { people: [BOB, CY] });
+  store.of((await store.list()).projects.find(({ title }) => title === "Garden").id).changed(null); // all that the check each 5 seconds does
+  let tries = 0;
+  await until(async () => { tries++; await store.ready(); return change(store, { color: "#112233" }).then(() => true, (error) => { assert.equal(error.status, 409); return false; }); });
+  assert.ok(tries < 10, `${tries} tries`);
+  for (const one of [store, desk]) assert.deepEqual([(await firm(one)).color, await people(one)], ["#112233", ["Bob", "Cy"]]);
+});
+
+test("a backup from before the folder came, or a new note in the app, takes nobody out of the organisation", async (t) => {
+  const { desk, store, app, vault } = await setUp(t, { open: false }), server = new Store(vault);
+  await change(server, { people: [BOB] });
+  const { id: backup } = await server.createBackup();
+  await change(desk, { people: [CY] });
+  const both = async (one) => { await until(async () => (await people(one)).length === 2 && (await people(desk)).length === 2); await one.mutate(() => {}); };
+  await store.init();
+  await both(store);
+  await store.restoreBackup(backup);
+  await store.ready();
+  await change(store, { color: "#112233" }).catch(() => {});
+  await both(store);
+  await store.mutate(() => {}); // the save before this one can start a join, and the first app must be ready with it
+  store.close();
+  await fs.rm(onDisk(vault, "Organisations", `${(await firm(desk)).id}.md`)); // a start makes it again
+  const next = app();
+  await next.init();
+  await both(next);
+});
+
+test("a first start without the lock of the folder shows the projects", async (t) => {
+  const { app } = await setUp(t, { open: false }), { take } = SavingLock.prototype;
+  t.after(() => { SavingLock.prototype.take = take; });
+  SavingLock.prototype.take = async function (...values) { if (this.owner === "server") throw Object.assign(new Error("ENOSPC: no space left"), { code: "ENOSPC" }); return take.apply(this, values); };
+  const store = app();
+  await store.init();
+  await store.mutate(() => store.createProject({ title: "Boat" }));
+  await store.ready();
+  const { projects, warnings } = await store.list();
+  assert.ok(projects.some(({ title }) => title === "House"));
+  assert.match(warnings.join(), /no space left|cannot/);
+  assert.equal((await store.listOrganisations()).organisations.length, 1);
+  SavingLock.prototype.take = take;
+  await until(async () => { await store.ready(); return (await titles(store)).includes("Garden"); });
+});
+
 test("with an old plugin, a change of an organisation waits in the app", async (t) => {
   const { folder, desk, store } = await setUp(t, { lock: false });
   await change(store, { people: [ADA] });
