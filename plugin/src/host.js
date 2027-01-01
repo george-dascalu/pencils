@@ -118,6 +118,7 @@ class VaultStore extends BoardStore {
   }
   // The home device corrects what another program, or a merge of Sync, left in a note.
   before = new Map(); // a note that changed from outside -> its last version here
+  get copyRest() { return this.patience * 5; }
   patience = 0; // Sync brings the notes one by one: how long a card can wait for its status in the settings, or a project for its organisation
   waits = new Map(); // a note that waits -> the time of the first look at it
   held = new Map(); // a file -> the record that a save must find there, while the text of the file is the same
@@ -137,10 +138,11 @@ class VaultStore extends BoardStore {
     await adopt();
     for (const { id } of (await this.list()).projects) for (const kind of ["tasks", "documents"]) await this.children(id, kind, { shared: true });
     await adopt();
-    if (this.copies().length) await this.correct(() => {}); // the end of a save gives each copy of a board its own ID
+    const copies = wait ? [] : this.copies();
+    if (copies.some(({ rested }) => rested)) await this.correct(() => this.ownIDs());
     if (always || await this.untidy()) await this.repair();
     for (const [file, saves] of boards) await this.news(file, saves).catch(console.error); // the next start tries again
-    return await this.nameRested() || wait;
+    return await this.nameRested() || wait || copies.some(({ rested }) => !rested);
   }
   // The text of a file before a correction. A value that the correction takes out stays there.
   async old(file, text) {

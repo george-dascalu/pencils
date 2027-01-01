@@ -127,7 +127,7 @@ async function strays(store) {
     if (kind) {
       const [end] = KINDS[kind], one = store.files.get(`${id}/${kind}`), own = key.split("/").pop().slice(0, -end.length), folder = store.places.get(`${base}/${id}`);
       if (!one || !folder) continue;
-      const names = [...one.all].filter(([, { id }]) => id === own).map(([name]) => name);
+      const names = [...one.all].filter(([, { id, said }]) => (said ?? id) === own).map(([name]) => name);
       if (!names.length) continue;
       if (await exists(path.join(store.root, folder, kind, own + end))) names.push(own);
       for (const name of split(names, all).old) found.push({ file: path.join(store.root, folder, kind, name + end), address: key });

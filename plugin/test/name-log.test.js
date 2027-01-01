@@ -225,6 +225,33 @@ test("a stop takes back a new name of a project while its earlier folder is ther
   assert.deepEqual(visible(desk.memory).filter((path) => path.startsWith(`${P}/`)), []);
 });
 
+test("Sync brings the new name of a board before it takes the old file away: the board keeps its ID", async () => {
+  const { devices: [desk] } = await world(), boards = `${P}/boards`;
+  await desk.draw("n-first");
+  const text = read(desk.memory, `${boards}/Plan.canvas`);
+  desk.store.patience = 60_000;
+  await desk.put({ [`${boards}/Roadmap.canvas`]: text });
+  assert.equal(await desk.store.tidy(), true, "it looks again later");
+  await desk.put({ [`${boards}/Plan.canvas`]: undefined });
+  await desk.store.tidy();
+  assert.equal((await desk.ask("GET", "/p-garden01/boards/b-plan0001")).on_disk, "Projects/Garden/boards/Roadmap.canvas");
+});
+
+test("an earlier file of a board comes back while the board has a name from a person: one board, with both changes", async () => {
+  const { devices: [desk, phone], settle } = await world(), boards = `${P}/boards`;
+  await desk.draw("n-first");
+  await settle();
+  await phone.draw("n-phone");
+  const text = read(desk.memory, `${boards}/Plan.canvas`);
+  await desk.put({ [`${boards}/Plan.canvas`]: undefined, [`${boards}/Roadmap.canvas`]: text });
+  await desk.ask("GET", "/p-garden01");
+  await desk.draw("n-desk");
+  await settle();
+  assert.deepEqual([desk.names("boards"), phone.names("boards")], [["Roadmap.canvas"], ["Roadmap.canvas"]]);
+  const { nodes } = await desk.ask("GET", "/p-garden01/boards/b-plan0001");
+  for (const id of ["n-first", "n-phone", "n-desk"]) assert.ok(nodes.some((one) => one.id === id), id);
+});
+
 test("a name from another home device is newer than the log of this one", async () => {
   const { devices: [desk, phone, pad], settle } = await world(garden(), 3), home = (at) => { for (const one of [desk, phone, pad]) one.store.home = one.at === at; };
   await desk.change(CARD, { title: "Dig the beds" });

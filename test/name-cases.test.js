@@ -347,12 +347,27 @@ test("a copy of a board stays a board of its own after new names, a start and th
   store.changed();
   await check(store, "also when a copy has the name that Pencils gave before");
   await change(dig, { title: "Plant" });
+  const ids = async () => Promise.all(["Archive", "Plan", "Roadmap"].map(async (name) => JSON.parse(await read(at(`Projects/Garden/boards/${name}.canvas`))).pencils.id));
+  assert.deepEqual(await ids(), [plan.id, plan.id, plan.id], "a program can bring a new name before it takes the old file away, so the IDs stay for some minutes");
+  store.copyRest = 0;
+  await change(dig, { title: "Plant the beds" });
+  assert.deepEqual(await ids(), ["Archive", "Plan", plan.id]);
   const fresh = new Store(root);
   t.after(() => fresh.close());
   await fresh.init();
   await check(fresh, "after a start");
   await fresh.giveNames({ old: true });
   assert.deepEqual(await names("Projects/Garden/boards"), ["Archive.canvas", "Plan.canvas", "Project canvas.canvas", "Roadmap.canvas"]);
+});
+
+test("a file with the plain ID of a board beside the board with a name from a person: both open", async (t) => {
+  const { store, make, board, rename, at } = await vault(t), project = await make("Garden"), plan = await board(project, "Plan"), file = "Projects/Garden/boards/Roadmap.canvas";
+  await rename("Projects/Garden/boards/Plan.canvas", file);
+  await store.snapshot(project.id);
+  await fs.copyFile(at(file), at(`Projects/Garden/boards/${plan.id}.canvas`));
+  store.changed();
+  const { boards, warnings } = await store.snapshot(project.id), shown = boards.filter(({ title }) => title === "Plan");
+  assert.deepEqual([shown.length, new Set(shown.map(({ id }) => id)).size, warnings], [2, 2, []]);
 });
 
 test("a project gets another folder while another save gives a name", async (t) => {
