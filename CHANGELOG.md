@@ -24,6 +24,9 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - The card that is open is now marked in each view: also in Kanban, Table, Timeline and all Calendar views. Before, only List and Tree showed it.
   - In Table, a selected cell has a clear ring in the accent colour. Before, the line was hard to see.
 
+### Fixed
+- **F0.24-79** The New card form keeps its Project field when a project turns off Assignee, Status and Priority. Before, the field went away with them, and you could not choose the project of the card.
+
 ## 0.24.74 — 2027-01-01
 
 ### Changed
