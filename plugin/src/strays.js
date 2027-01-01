@@ -44,15 +44,17 @@ function present(store) {
   }
   return now;
 }
+// The note of this project or organisation is there, but it says no ID: Sync writes it now, or a person damaged it.
+const unread = (store, base, name) => !store.owners.has(`${base}/${plain(name)}`) && Boolean(store.doubts.get(path.join(store.root, base, base === "Projects" ? `${name}/project.md` : `${name}.md`)));
 // A person, a deletion or another device can also take a name away from a record. `store.namesSeen` has the names that this device
 // saw, and the index file keeps it, so a start finds what changed before it. Not in the middle of a save: it can still fail.
 export async function notice(store) {
   if (store.home) await renames(store); // with the names from a save before a stop
   const names = {}, now = present(store);
   for (const [key, all] of store.namesSeen) {
-    const [, id, kind] = key.split("/"), has = now.get(key) || [], gone = all.filter((name) => !has.includes(name));
-    const files = store.files.get(`${id}/${kind}`)?.all, part = (name) => files?.has(name) && !files.get(name).id; // Sync writes this file now
-    if (kind && (!store.found.projects.includes(id) || gone.some(part))) { now.set(key, all); continue; } // nobody knows yet
+    const [base, id, kind] = key.split("/"), has = now.get(key) || [], gone = all.filter((name) => !has.includes(name));
+    const files = store.files.get(`${id}/${kind}`)?.all, part = (name) => (kind ? files?.has(name) && !files.get(name).id : unread(store, base, name)); // Sync writes this file now
+    if ((kind && !store.found.projects.includes(id)) || gone.some(part)) { now.set(key, all); continue; } // nobody knows yet
     if (gone.length) names[key] = [...gone, has.length === 1 ? has[0] : null];
   }
   for (const [key, [from, to, undone]] of store.soon) if (now.get(key)?.length) { // more than one: Sync brought an earlier name back
@@ -141,6 +143,7 @@ async function strays(store) {
       const { right, old } = split(names, all);
       for (const name of old) { const file = path.join(store.root, base, `${name}.md`); if (!(await copied(file, right))) found.push({ file, address: `${key}.md`, beside: true }); }
     } else {
+      if (entries.get(base).some((name) => unread(store, base, name) && all.some((one) => one !== null && plain(one) === plain(name)))) continue; // it can be the right one
       const { right } = split(entries.get(base).filter((name) => store.owners.get(`${base}/${plain(name)}`) === key), all);
       if (right === undefined) continue;
       for (const name of entries.get(base)) { // also a folder without its project.md, which Sync did not bring back
