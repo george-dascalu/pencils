@@ -215,7 +215,7 @@ export function installNames(Store) {
         return plain || typeof id !== "string" || !idPattern.test(id) ? {} : { id, title, saved };
       } catch (error) {
         if (missing(error)) throw error;
-        const id = /^id: *["']?([\w-]{1,80})["']? *\r?$/m.exec(await fs.readFile(file, "utf8"))?.[1];
+        const id = /^id: *["']?([\w-]{1,80})["']? *\r?\n/m.exec(await fs.readFile(file, "utf8"))?.[1]; // the whole line: another program can write the file now
         if (!id) throw error;
         return { id };
       }
@@ -509,7 +509,7 @@ export function installNames(Store) {
           if (now !== record.body) await this.write(file, record.data, now, record);
         }
       }
-      for (const project of this.adapter ? this.found.projects : projects) await this.repathAll(this.placeOf(`Projects/${project}`), old);
+      for (const project of this.adapter ? new Set([...this.found.projects, ...projects]) : projects) await this.repathAll(this.placeOf(`Projects/${project}`), old);
       // The files go before the folder that they are in, and a file whose name another one gets goes before that one.
       const taken = new Set([...this.coming].map(([key, name]) => path.posix.join(path.posix.dirname(this.placeOf(key)), name + endOf(key)))), wanted = (key) => taken.has(this.placeOf(key));
       for (const key of [...this.coming.keys()].sort((a, b) => b.split("/").length - a.split("/").length || wanted(b) - wanted(a))) await this.rename(key, this.coming.get(key));

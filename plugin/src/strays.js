@@ -82,6 +82,12 @@ export async function remember(store) {
   await keepVersions(store, [...notes].map(([address, text]) => [address, recordOfText(text)]));
   await log(store, { soon });
 }
+// The save did not complete. The log says so too, because Sync can have brought a file with the new name before the next start.
+export async function failed(store) {
+  const soon = {};
+  for (const [key, [from, to]] of store.soon) store.soon.set(key, soon[key] = [from, to, true]);
+  await log(store, { soon });
+}
 // A name that another file had, or that a deleted file has. Sync would join the text of two records if a new file got it.
 export async function reserved(store, key, name) {
   const folder = path.posix.dirname(key), like = (other) => fold(other) === fold(name);
@@ -146,14 +152,13 @@ async function strays(store) {
       for (const name of old) { const file = path.join(store.root, base, `${name}.md`); if (!(await copied(file, right))) found.push({ file, address: `${key}.md`, beside: true }); }
     } else {
       if (entries.get(base).some((name) => unread(store, base, name) && all.some((one) => one !== null && plain(one) === plain(name)))) continue; // it can be the right one
-      const { right } = split(entries.get(base).filter((name) => store.owners.get(`${base}/${plain(name)}`) === key), all);
-      if (right === undefined) continue;
+      const mine = entries.get(base).filter((name) => store.owners.get(`${base}/${plain(name)}`) === key), { right } = split(mine, all);
+      // With a copy from a person the project stays there twice, and no other folder of it can join.
+      if (right === undefined || (await Promise.all(mine.map((name) => name !== right && copied(path.join(store.root, base, name, "project.md"), right)))).includes(true)) continue;
       for (const name of entries.get(base)) { // also a folder without its project.md, which Sync did not bring back
         const owner = store.owners.get(`${base}/${plain(name)}`);
         if (name === right || !all.some((one) => one !== null && plain(one) === plain(name)) || ![key, undefined].includes(owner)) continue;
-        const folder = path.join(store.root, base, name);
-        if (await copied(path.join(folder, "project.md"), right)) continue;
-        const files = await inside(folder);
+        const folder = path.join(store.root, base, name), files = await inside(folder);
         if (!owner) { // a person can give this name to a folder of another project, and Sync brings its project.md later
           const owners = new Set(await Promise.all(files.filter((file) => /\.(md|canvas)$/.test(file)).map((file) => projectOf(path.join(folder, file)))));
           owners.delete(undefined);
@@ -225,8 +230,8 @@ export async function join(store) {
           } else if (address.endsWith(".canvas")) boards.push([target, await store.takeBoard(target, await fs.readFile(place, "utf8"), said)]);
           else if (address.endsWith(".md") && !address.endsWith("/identity.md")) await take(store, address, target, await fs.readFile(place, "utf8"), known.get(address), said);
         } catch (error) { // nobody can join this one: it stays in .pencils/old, and the others go on
-          if (error.status === 409) throw LATER; // a person writes in the file now
           if (!(error.status < 500 || error instanceof SyntaxError)) throw error;
+          if (error.status === 409 || (await exists(target) && !(await rest(store, [target], 5)))) throw LATER; // a person or Sync writes in the file now
           said.push({ title: path.basename(target, path.extname(target)), copy: null });
         }
       }
@@ -264,6 +269,7 @@ async function take(store, address, file, text, known, said) {
     if (!now) throw Object.assign(new Error(`Pencils cannot read ${file}`), { status: 422 });
     return { ...now.record, damaged: now.record, data: now.data };
   });
+  if (![id, project].includes(mine.data.id)) throw LATER; // Sync writes it now
   const correct = mend(text, mine.data, valid), theirs = correct && { data: correct.data, body: correct.record.body }, { like: from, week } = theirs ? bases(known, theirs) : { like: [], week: [] };
   // A title that the file had its name from is no change, also if this device was not the home device then.
   if (theirs && !from.some((one) => one.data.saved_as === theirs.data.saved_as)) { const { title, saved_as: saved } = theirs.data, name = readableName(title); if (saved && (fold(name) === fold(saved) || numbered(saved, name))) theirs.data.title = mine.data.title; }

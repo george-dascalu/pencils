@@ -9,7 +9,7 @@ import { directory } from "../../server/teams.js";
 import { hasStatus, isDone } from "../../public/workflow-model.js";
 import { BoardStore } from "./boards.js";
 import { mend, opened } from "./mend.js";
-import { join, keepVersions, notice, recordOfText, remember, reserved } from "./strays.js";
+import { failed, join, keepVersions, notice, recordOfText, remember, reserved } from "./strays.js";
 import { useAdapter } from "./shims/fs.js";
 
 const NOTE = /^(?:Projects\/([\w-]+)\/(?:(tasks|documents)\/[\w-]+|project)|Organisations\/[\w-]+)\.md$/;
@@ -50,8 +50,8 @@ class VaultStore extends BoardStore {
     const done = super.mutate(() => { this.earlier.clear(); return work(); }, options).then(async (result) => {
       await notice(this).catch(console.error); // the save is complete, so this is no error for the person
       return result;
-    }, (error) => {
-      for (const [key, [from, to]] of this.soon) this.soon.set(key, [from, to, true]); // Sync can have brought a file with the new name
+    }, async (error) => {
+      await failed(this).catch(console.error);
       throw error;
     });
     this.queue = done.catch(() => {});
