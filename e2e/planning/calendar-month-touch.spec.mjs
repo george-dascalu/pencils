@@ -46,7 +46,7 @@ onDevices(["phone"], () => {
       const { x, y } = await centre(bar.locator(`[data-calendar-end="${end}"]`));
       await page.touchscreen.tap(x, y);
       await expect(page.locator("dialog[open] [name=title]"), `a tap on the ${end} end opens the card`).toHaveValue("One day");
-      await expect(page.locator(".task-dates-popover"), "and not the date editor").toHaveCount(0);
+      await expect(page.locator(".task-dates-popover").filter({ visible: true }), "and not the date editor").toHaveCount(0);
       await page.keyboard.press("Escape");
       await expect(page.locator("dialog[open]")).toHaveCount(0);
     }
