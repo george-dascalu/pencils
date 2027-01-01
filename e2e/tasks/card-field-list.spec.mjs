@@ -98,7 +98,8 @@ onDevices(["desktop", "ipad", "phone"], (device) => {
       expect(Math.abs(l.y + l.height / 2 - v.y - v.height / 2), `${name} is on the line of its value`).toBeLessThanOrEqual(2);
       expect(l.x + l.width, `${name} is before its value`).toBeLessThanOrEqual(v.x);
       if (device !== "desktop") expect(v.height, `${name} keeps a target for a finger`).toBeGreaterThanOrEqual(name === "Tags" ? 36 : 44);
-      rows.push({ name, x: v.x, y: v.y + v.height / 2 });
+      // The box of a value has 8px before its words (F0.24-81), and the chip is such a word.
+      rows.push({ name, x: name === "Tags" ? v.x - 8 : v.x, y: v.y + v.height / 2 });
     }
     rows.slice(1).forEach((row, i) => {
       expect(Math.abs(row.x - rows[i].x), `${row.name} starts where ${rows[i].name} starts`).toBeLessThanOrEqual(1);

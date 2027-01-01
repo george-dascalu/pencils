@@ -46,6 +46,7 @@
   --line: #ffffff24;
   --green: var(--side-accent);
   --focus-ring: 1px solid var(--side-accent);
+  --selected: #ffffff24;
 }
 /* A short fade, drop and grow in, and back out, when the device allows motion (select-menu.js
    keeps a closing menu until its fade ends). The card editor's pickers open the same way. */
@@ -145,9 +146,9 @@
   [role="option"]:is(:hover, :focus-visible, [aria-selected="true"]) {
   background: var(--surface-soft, #eff2e7);
 }
-.select-menu [aria-selected="true"],
+.select-menu [role="option"][aria-selected="true"],
 .task-picker-popover [role="option"][aria-selected="true"] {
-  border-color: var(--green);
+  background: var(--selected);
 }
 .select-menu [role="option"]:disabled {
   opacity: 0.45;
@@ -190,8 +191,4 @@
   inset: 0;
   opacity: 0;
   cursor: pointer;
-}
-.symbol-select:focus-within {
-  outline: 1px solid var(--green);
-  outline-offset: -1px;
 }

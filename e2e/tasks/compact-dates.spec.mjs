@@ -81,22 +81,18 @@ onDevices(["desktop", "ipad", "phone"], () => {
   });
 });
 
-// Owner request (F0.23-17): the status is as wide as its longest name, not the whole row.
+// Owner request (F0.23-17): the status does not take the whole row. It is as wide as its menu (F0.24-81).
 onDevices(["desktop", "ipad"], () => {
-  test("the card editor's status is as wide as its longest name @gate", async ({ page }) => {
+  test("the card editor's status is as wide as its menu, and not the whole row @gate", async ({ page }) => {
     const card = await seed();
     await page.goto(`${app.base}/#project/${app.project.id}/list`);
     await page.locator(`[data-action="task-open"][data-id="${card.id}"]:visible`).first().click();
     const fields = page.locator("#task-form .task-fields");
     await expect(fields).toBeVisible();
-    const fit = await fields.evaluate((box) => {
-      const select = box.querySelector('select[name="status"]');
-      const pen = document.createElement("canvas").getContext("2d");
-      pen.font = getComputedStyle(select).font;
-      const longest = Math.max(...[...select.options].map((option) => pen.measureText(option.text).width));
-      return { status: select.getBoundingClientRect().width, longest };
-    });
-    expect(fit.status, `status ${JSON.stringify(fit)}`).toBeLessThanOrEqual(fit.longest + 72);
+    const status = fields.locator('select[name="status"]'), width = async (locator) => Math.round((await locator.boundingBox()).width);
+    await status.click();
+    expect(await width(status)).toBe(await width(page.locator(".select-menu")));
+    expect(await width(status)).toBeLessThan(await width(fields) / 2);
   });
 });
 

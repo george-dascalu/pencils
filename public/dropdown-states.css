@@ -1,0 +1,43 @@
+/* Each control that opens a menu shows its states in one way (owner request, F0.24-81):
+   - under the pointer, and while its menu is open: a soft fill and no line;
+   - from the keyboard: one ring on the edge of that fill, with room round the words;
+   - after a choice with the pointer: nothing. A browser rings a native select after a press too, so
+     select-menu.js writes data-input="pointer" on the page until the next key.
+   A chosen row of a menu has a fill and its tick, and no line (select-menu.css). */
+
+/* A control with an edge of its own. */
+select:enabled:not([multiple], .sidebar *):is(:hover, [aria-expanded="true"]),
+:is(.button:not(.primary), .icon-button)[aria-haspopup][aria-expanded="true"],
+.task-picker-trigger:enabled:is(:hover, [aria-expanded="true"]),
+.symbol-select:has(> select:enabled):is(:hover, :has(> [aria-expanded="true"])),
+.period-field:has(> [aria-expanded="true"]) { background-color: var(--surface-soft); }
+.sidebar .sidebar-choice select:enabled:is(:hover, [aria-expanded="true"]) { background-color: color-mix(in srgb, var(--side-ink) 12%, transparent); }
+:root[data-input="pointer"] :is(select, .select-menu [role="option"], .task-picker-popover [role="option"]):focus-visible { outline: none; }
+
+/* A value of a card, and a field of a card on a board: the control is the box. */
+.task-metadata :is(.task-assignee-choice, .field > select, .task-picker-trigger, .task-dates-value, .tag-combo):not(:disabled, :has(:is(select, input):disabled)):is(:hover, [aria-expanded="true"], :has([aria-expanded="true"])),
+.board-node.task :is(.canvas-task-status:enabled, .canvas-task-assignee:has(> select:enabled), .canvas-task-priority:has(> select:enabled), .canvas-task-date:has(.date-picker-trigger)):is(:hover, [aria-expanded="true"], :has([aria-expanded="true"])) { background-color: var(--surface-soft) !important; }
+.board-node.task :is(.canvas-task-status, .canvas-task-assignee, .canvas-task-priority, .canvas-task-date) { border-radius: var(--field-radius); }
+.task-assignee-choice { border-radius: var(--field-radius); }
+:root:not([data-input="pointer"]) :is(:is(.symbol-select, .task-assignee-choice, .canvas-task-assignee, .canvas-task-priority, .canvas-task-date):focus-within, .tag-combo:has(.tag-combo-input:focus)) { outline: var(--focus-ring); outline-offset: -1px; }
+
+/* A field in a row, a Kanban card or a Table cell: the target is higher than its box, so the box is drawn
+   behind the value. --field-start moves its edge out where the words start at the edge of the target.
+   A selected Table cell has its own fill and line, so it gets no box. */
+:is(.row-choice, .relationship-field-choice, .table-cell-select:not(.range-selected *)):has(> select:enabled):is(:hover, :focus-within, :has(> [aria-expanded="true"])),
+:is(.row-due, .phone-field):enabled:is(:hover, :focus-visible, [aria-expanded="true"]) { position: relative; isolation: isolate; outline: none; }
+:is(.row-choice, .relationship-field-choice, .table-cell-select:not(.range-selected *)):has(> select:enabled):is(:hover, :focus-within, :has(> [aria-expanded="true"]))::before,
+:is(.row-due, .phone-field):enabled:is(:hover, :focus-visible, [aria-expanded="true"])::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block: calc(50% - var(--list-field-height) / 2);
+  inset-inline: var(--field-start, 0px) 0;
+  border-radius: var(--field-radius);
+  pointer-events: none;
+}
+:is(.row-choice, .relationship-field-choice, .table-cell-select):has(> select:enabled):is(:hover, :has(> [aria-expanded="true"]))::before,
+:is(.row-due, .phone-field):enabled:is(:hover, [aria-expanded="true"])::before { background: var(--surface-soft); }
+:root:not([data-input="pointer"]) :is(.row-choice, .relationship-field-choice):focus-within::before,
+:is(.row-due, .phone-field):focus-visible::before { outline: var(--focus-ring); outline-offset: -1px; }
+:is(.row-assignee, .task-relationship-assignee) { --field-start: -5px; }

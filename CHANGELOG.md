@@ -4,6 +4,15 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 
 ## Unreleased
 
+### Changed
+- **F0.24-81** Each control that opens a menu now shows its states in one way: Status, Assignee, Priority, dates, tags and card type, the menus in the bar of each view, and the lists in Settings.
+  - Under the pointer, and while its menu is open, a control has a soft fill and no line. Before, some had an accent line, some had a fill, and some had no mark.
+  - After you choose with the mouse or a tap, no line stays. Before, a line stayed round Status and Assignee, but not round Priority.
+  - With the keyboard, one ring goes round the control, with room round the words. Before, it touched the words in the card, and two rings showed in Table and round the dates.
+  - In the card, the boxes of Assignee, Status, Priority and Dates have one size, which is the width of their menus. The values stay in their place.
+  - In a menu, the chosen row has a fill and a tick, and no line.
+  - In the dark theme, the two lists in the sidebar show their arrow again.
+
 ### Fixed
 - **F0.24-80** On a board, a double-click on the title of a card or a note puts the cursor in the title. Before, the cursor went to the text below it.
   - Each key now types in the title. Before, a space was lost, `n` opened the New card form, and an arrow key left the title.

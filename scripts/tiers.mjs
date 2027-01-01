@@ -655,6 +655,7 @@ export const TIERS = [
     "e2e/ui/popup-motion.spec.mjs", // open card editor and date popups
     "e2e/ui/recovery-copy.spec.mjs", // read backup action names
     "e2e/ui/toolbar-scroll.spec.mjs", // scroll overflowing toolbars
+    "e2e/ui/dropdown-states.spec.mjs", // point at, open and choose from each dropdown
     "e2e/ui/title-states.spec.mjs", // edit a title, go through the cards with the keyboard, see the open card
     "e2e/ui/type-scale.spec.mjs", // read headings and menus
     "e2e/ui/ui-assessment.spec.mjs", // UI assessment findings

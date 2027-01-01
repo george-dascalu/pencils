@@ -52,13 +52,7 @@
   color: var(--ink-soft);
 }
 /* The editor's value starts under its name. */
-.task-dialog .field select[data-task-color="status"] { background-position: right 0.5em center, left center; border-inline-width: 0; padding-inline: 14px 0; }
-.task-dialog select[data-task-color]:focus-visible,
-.task-picker[data-task-color] .task-picker-trigger:focus-visible,
-.task-table select[data-task-color]:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: 1px;
-}
+.task-dialog .task-metadata .field > select[data-task-color="status"] { background-position: right 0.5em center, 8px center; border-inline-width: 0; padding-inline-start: 22px; }
 .task-assignee[data-task-color] {
   background: var(--surface);
   color: var(--task-color-ink);
@@ -94,7 +88,6 @@
 .select-menu
   [data-task-color]:is(:hover, :focus-visible, [aria-selected="true"]) {
   background: var(--task-color-wash);
-  border-color: var(--task-color-border);
 }
 .task-picker-popover [data-task-color]:is(:hover, :focus-visible) {
   background: var(--task-color-wash);

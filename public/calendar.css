@@ -489,12 +489,15 @@
 .week-board-fields > .row-status { flex: 1 1 0; min-width: 0; }
 /* WebKit lets the invisible native select's intrinsic text extend the card's scroll bounds. */
 .week-board-fields > .row-choice { overflow: clip; }
+/* The name starts at the edge of the field, so the box behind it starts 5px before it, inside the clip. */
+.week-board-fields > .row-assignee { --field-start: 0px; margin-inline-start: -5px; padding-inline-start: 5px; }
 .week-board-fields .field-chip-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* In a narrow column the fields take a second line before a status name is cut. */
 .week-board-cell .week-board-fields { flex-wrap: wrap; }
 .week-board-cell .week-board-fields > .row-status { flex: 0 1 auto; }
-/* The dot, the hours and the plus start where the title does. */
-.week-board-cell .week-board-fields .field-chip-status { padding-inline-start: 0 !important; }
+/* The dot, the hours and the plus start where the title does, and the dot's box 6px before it. */
+.week-board-cell .week-board-fields > .row-status { margin-inline-start: -6px; }
+.week-board-cell .week-board-fields .field-chip-status { padding-inline-start: 6px !important; }
 .week-board-cell .week-board-fields > .row-due { padding-inline-start: 0; }
 /* The row already names its value, so a card's box leaves that field out. */
 .week-board[data-rows="assignee"] .week-board-cell .week-board-fields > .row-assignee,
