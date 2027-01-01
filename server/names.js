@@ -35,12 +35,13 @@ const recordOf = (address) => (RECORD.exec(address) || []).slice(1).find(Boolean
 const endOf = (key) => KINDS[key.split("/")[2]]?.[0] ?? "";
 const idOf = (key) => path.posix.basename(key, endOf(key));
 const exists = (file) => fs.lstat(file).then(() => true, (error) => { if (missing(error)) return false; throw error; });
-// The parts of a Markdown text: a block of code, code in a line, "[[a link" and "[a link](with its path".
+// The parts of a Markdown text: a block of code, code in a line, "[[a link" and "[a link](with its path". Each part ends
+// where the next one can start, so that a strange text does not take minutes (test/name-links.test.js).
 const PARTS = new RegExp([
   String.raw`^[ \t>]*(?:(?:[-*+]|\d+[.)])[ \t]+)*(?<fence>${"`"}{3,}(?=[^${"`"}\n]*$)|~{3,})[^\n]*(?:\n[\s\S]*?^[ \t>]*\k<fence>[${"`"}~]*[ \t]*$|[\s\S]*)`,
   String.raw`(?<!${"`"})(?<ticks>${"`"}+)(?!${"`"})(?:(?!\n[ \t]*\n)[\s\S])*?(?<!${"`"})\k<ticks>(?!${"`"})`,
-  String.raw`\[\[(?<wiki>[^\]\n|#\\]+)(?=[^\]\n]*\]\])`,
-  String.raw`\]\((?<path><[^>\n]+>|[^()\s<>]+)(?=(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?\))`,
+  String.raw`\[\[(?<wiki>[^[\]\n|#\\]+)(?![^[\]\n|#\\])(?=(?:(?!\[\[)[^\]\n])*\]\])`,
+  String.raw`\]\((?<path><[^<>\n]+>|[^()\s<>]+)(?=(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?\))`,
 ].join("|"), "gm");
 // `change` gets the target of each link that can be a file of Pencils, and gives another target or null. Code stays as it is.
 export const relink = (text, change) => text.replace(PARTS, (whole, ...rest) => {

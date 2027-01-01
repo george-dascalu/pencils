@@ -172,30 +172,37 @@ async function clear(folder) {
   await fs.rmdir(folder).catch(() => {}); // a file is still in it
 }
 
+const LATER = new Error("Another device writes one of these files now."); // the journal takes the moves back
 // `wait`: look again later, because another device writes one of the files now. `boards`: the boards that got the version
 // of another device. This device puts its own changes back (boards.js) after the other notes are correct.
 export async function join(store) {
   const { found, folders, wait = false } = await strays(store);
   if (!(await rest(store, found.map(({ file }) => file)))) return { wait: true, boards: [] };
   const said = [], boards = [];
-  if (found.length) {
+  if (found.length) try {
     await store.correct(async () => {
-      const old = path.join(store.root, ".pencils", "old"), moved = [], known = await versions(store, found.map(({ address }) => address));
+      const old = path.join(store.root, ".pencils", "old"), moved = [];
       await fs.mkdir(old, { recursive: true });
-      for (const [at, one] of found.entries()) {
-        const place = path.join(old, `${Date.now()}-${at}-${path.basename(one.address)}`);
-        await store.journal.move(one.file, place);
-        moved.push({ ...one, place });
+      // With a second folder of the project, nobody read the files in the right one. So it looks there when that folder is gone.
+      for (let next = found; next.length; next = (await strays(store)).found) {
+        if (next !== found && !(await rest(store, next.map(({ file }) => file)))) throw LATER;
+        for (const one of next) {
+          const place = path.join(old, `${Date.now()}-${moved.length}-${path.basename(one.address)}`);
+          await store.journal.move(one.file, place);
+          moved.push({ ...one, place });
+        }
+        store.changed();
+        await store.locate();
       }
-      store.changed();
-      await store.locate();
+      const known = await versions(store, moved.map(({ address }) => address));
       for (const one of moved) {
         const { file, address, place } = one, target = path.join(store.root, store.placeOf(address));
         try {
           if (!(await exists(target))) { // made on the other device, in the old folder
-            const own = one.record ? await store.freePlace(address, path.basename(file, path.extname(file))) : target;
+            const end = path.extname(file), name = path.basename(file, end), own = one.record ? await store.freePlace(address, name) : target, now = path.basename(own, end);
             await fs.mkdir(path.dirname(own), { recursive: true });
-            await store.journal.move(place, own);
+            // With the name from Pencils and now a number, the file says so, or it would not follow its title. The journal permits no write after a move.
+            if (one.record && now !== name && plain(String((await store.identify(place)).saved ?? "")) === plain(name)) { await store.swap(own, await fs.readFile(place, "utf8")); await store.resave(own, now); } else await store.journal.move(place, own);
             store.changed();
             await store.locate();
           } else if (address.endsWith(".canvas")) boards.push([target, await store.takeBoard(target, await fs.readFile(place, "utf8"))]);
@@ -207,7 +214,7 @@ export async function join(store) {
       }
     });
     for (const one of said) store.events.emit("joined", one);
-  }
+  } catch (error) { if (error === LATER) return { wait: true, boards: [] }; throw error; }
   for (const folder of folders) await clear(folder);
   return { wait, boards: boards.filter(([, saves]) => saves) };
 }

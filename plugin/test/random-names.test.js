@@ -34,11 +34,12 @@ async function run(seed, log = null) {
     for (const path of news) { store.changed(`/${path}`); if (path.endsWith(".canvas") && read(memory, path)) await store.returned(`/${path}`).catch((error) => show(`${at} ${path}: ${error.message}`)); } // as native.js: the next start does it
     await ask(device, "GET", "/p-garden01"); // the tabs ask again
   };
-  // WORD=w3 also shows which files have this word.
+  // WORD=i3 also shows which files have this word.
   const show = (line) => { log?.(line); if (log && process.env.WORD) log(`   ${[...devices.map(({ memory }) => [...memory.files.keys()].filter((path) => read(memory, path).includes(process.env.WORD)).map((path) => path.replace("Pencils/", ""))), [...cloud].filter(([, text]) => text.includes(process.env.WORD)).map(([path]) => path)].map((list) => list.join(", ")).join(" | ")}`); };
   const TITLES = ["Dig", "Dig", "Plant", "Sow", "Water the beds", "A/B: test", "dig", "Brief"];
   const act = async (device) => {
-    const word = `w${++count}`, done = (answer, what) => { show(`${device.at} ${what} ${word}: ${answer.status} ${answer.status === 200 ? "" : JSON.stringify(answer.data.error)}`); if (answer.status < 300) return true; assert.ok(answer.status < 500, JSON.stringify(answer.data)); };
+    // Its own first letter: Sync joins two texts by letters, and made "w613" of "w6" and "w13". No letter of an ID or a time.
+    const word = `${"ghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSUVWXY"[count]}${++count}`, done = (answer, what) => { show(`${device.at} ${what} ${word}: ${answer.status} ${answer.status === 200 ? "" : JSON.stringify(answer.data.error)}`); if (answer.status < 300) return true; assert.ok(answer.status < 500, JSON.stringify(answer.data)); };
     const { status, data } = await ask(device, "GET", "/p-garden01");
     if (status !== 200) return show(`${device.at} no project: ${data.error}`);
     const cards = data.tasks, card = cards[pick(cards.length)], patch = (url, input) => ask(device, "PATCH", `/p-garden01${url}`, input), what = pick(10);
@@ -95,7 +96,7 @@ async function run(seed, log = null) {
   // A merge of Sync can make a property that nobody can read. Pencils takes it out, and the text stays in .pencils/old.
   const damaged = devices.flatMap(({ memory }) => [...memory.files.keys()].filter((path) => path.includes("/.pencils/old/")).map((path) => read(memory, path))).filter((text) => { try { YAML.parse(text.split("\n---\n")[0].slice(4)); } catch { return true; } });
   const trash = devices.flatMap(({ memory }) => [...memory.files.keys()].filter((path) => path.includes("/.trash/")).map((path) => read(memory, path)));
-  const all = [...cloud.values(), ...history, ...damaged, ...trash].join("\n"), lost = [...words].filter((word) => !new RegExp(`\\b${word}\\b`).test(all));
+  const all = [...cloud.values(), ...history, ...damaged, ...trash].join("\n"), lost = [...words].filter((word) => !all.includes(word));
   assert.deepEqual(lost, [], "lost words");
   for (const device of devices) {
     const { status, data } = await ask(device, "GET", "/p-garden01");

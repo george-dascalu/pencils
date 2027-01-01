@@ -103,6 +103,37 @@ test("a project gets a new name while a phone with no connection works in it: al
   assert.ok(visible(desk.memory).includes("Pencils/Projects/Beds/tasks/From the phone.md"));
 });
 
+test("a document and a board that come back to a renamed project, where another file has their name, still follow their titles", async () => {
+  const { desk, phone, sync } = await devices();
+  await change(desk.store, "/p-garden01", { title: "Yard" });
+  await ask(desk.store, "DELETE", "/p-garden01/documents/d-brief0001", { revision: (await ask(desk.store, "GET", "/p-garden01/documents/d-brief0001")).revision });
+  await ask(desk.store, "POST", "/p-garden01/tasks", { title: "Brief" });
+  await change(phone.store, "/p-garden01/documents/d-brief0001", { title: "The brief", body: "From the phone." });
+  const sketch = await ask(phone.store, "POST", "/p-garden01/boards", { title: "Sketch" });
+  const { documents: [one] } = await sync();
+  assert.deepEqual([one.title, one.body.trim(), one.on_disk], ["The brief", "From the phone.", "Projects/Yard/documents/The brief.md"]);
+  await change(desk.store, `/p-garden01/boards/${sketch.id}`, { title: "Ideas" });
+  assert.ok(visible(desk.memory).includes("Pencils/Projects/Yard/boards/Ideas.canvas"), visible(desk.memory).join("\n"));
+});
+
+test("an old file in the new folder and one in the old folder come back together: one document and one board, with all lines", async () => {
+  const { desk } = await devices(), { memory, store } = desk, brief = read(memory, `${P}/documents/Brief.md`), note = read(memory, `${P}/project.md`), plan = JSON.parse(read(memory, `${P}/boards/Plan.canvas`)), Y = "Pencils/Projects/Yard";
+  const board = (id) => JSON.stringify({ ...plan, nodes: [...plan.nodes, { id, type: "text", text: id, x: 0, y: 0, width: 50, height: 50 }] }, null, 2);
+  await change(store, "/p-garden01", { title: "Yard" });
+  await change(store, "/p-garden01/documents/d-brief0001", { title: "The brief" });
+  await change(store, "/p-garden01/boards/b-plan0001", { title: "Sketch" });
+  for (const [path, text] of [
+    [`${Y}/documents/Brief.md`, brief.replace("All about", "From the tablet.\n\nAll about")], [`${Y}/boards/Plan.canvas`, board("tablet")],
+    [`${P}/project.md`, note], [`${P}/documents/Brief.md`, brief.replace("garden.\n", "garden.\n\nFrom the phone.\n")], [`${P}/boards/Plan.canvas`, board("phone")],
+  ]) { memory.put(path, text); store.changed(`/${path}`); }
+  await store.tidy();
+  const { documents, boards, warnings } = await all(store), text = documents.map(({ body }) => body).join("\n");
+  assert.deepEqual(warnings, []);
+  assert.deepEqual(visible(memory).filter((path) => path.startsWith(`${P}/`) || /\/(Brief|Plan)( \d+)?\.(md|canvas)$/.test(path)), []);
+  for (const line of ["From the tablet.", "From the phone.", "All about the garden."]) assert.ok(text.includes(line), `${line}\n${text}`);
+  assert.ok(boards.some(({ title }) => title === "Sketch"));
+});
+
 test("an organisation gets a new name while a phone changes it", async () => {
   const { desk, phone, sync } = await devices(), update = async (store, kind, input) => { const { revision } = (await store.listOrganisations()).organisations[0]; await store.mutate(() => store.updateOrganisation("o-default", { ...input, revision })); };
   await update(desk.store, desktop, { title: "Our home" });
@@ -198,6 +229,19 @@ test("a copy from a person, and two files that nobody knows, stay as they are", 
   assert.deepEqual([tasks.map(({ title }) => title), warnings.length], [["Plant"], 1]);
   assert.match(warnings[0], /"Dig" and "Sow" are the same card/);
   assert.ok(sync);
+});
+
+test("two files of one board with names that Pencils gave: an error, and the work of the home device goes on", async () => {
+  const memory = garden(), plan = read(memory, `${P}/boards/Plan.canvas`), sketch = plan.replaceAll('"Plan"', '"Sketch"');
+  memory.put(`${P}/boards/Sketch.canvas`, sketch);
+  memory.put(`${P}/tasks/t-three001.md`, note("t-three001", "Water", 3).replace("saved_as: Water", "saved_as: t-three001"));
+  const store = desktop.makeStore({ adapter: memory.adapter, vault: memory.vault }, "Pencils", { home: true, device: "desk", person: "Desk" });
+  await store.tidy(true);
+  const { boards, warnings } = await all(store);
+  assert.deepEqual([boards.length, warnings.length], [0, 1]);
+  assert.match(warnings[0], /^boards: "Plan" and "Sketch" are the same board/);
+  assert.deepEqual([read(memory, `${P}/boards/Plan.canvas`), read(memory, `${P}/boards/Sketch.canvas`)], [plan, sketch]);
+  assert.ok(memory.files.has(`${P}/tasks/Water.md`), visible(memory).join("\n"));
 });
 
 test("a stop in the middle of the log of the names spoils only its own line", async () => {

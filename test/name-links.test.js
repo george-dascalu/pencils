@@ -5,6 +5,7 @@ import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { resolveCard, resolveDocument, documentReference } from "../public/document-model.js";
+import { relink } from "../server/names.js";
 import { Store } from "../server/store.js";
 import { read, vault } from "./vault.js";
 
@@ -58,6 +59,16 @@ test("each form of a link follows a new title, and the rest of the text stays", 
   const { tasks, documents } = await store.snapshot(project.id);
   assert.equal(resolveCard("../tasks/Plant (50% off)", tasks).id, dig.id);
   assert.equal(resolveDocument("./Design", documents).id, brief.id);
+});
+
+test("a strange text does not stop the app: the search for links takes no more than a moment", () => {
+  const long = 200_000, slow = [];
+  for (const part of ["[[", "[[a ", "[[a|", "](", "](a", "](<a", "](a.md \"", "`", "` ``", "> ", "- ", "1. ", "```\n", "````\n```\n", "~~~~a\n~~~\n", "\n", " \n", " ", "a"]) for (const first of ["", "[[", "](", "](<", "`", "```\n"]) {
+    const text = first + part.repeat(long / part.length), from = performance.now();
+    relink(text, () => null);
+    if (performance.now() - from > 1000) slow.push(`${first}${part}`);
+  }
+  assert.deepEqual(slow, []);
 });
 
 test("a title that ends like the name of a file gives a name that a link finds", async (t) => {

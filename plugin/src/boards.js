@@ -324,8 +324,8 @@ export class BoardStore extends Store {
   }
   async readChildren(project, kind, options = {}) {
     if (kind !== "boards") return super.readChildren(project, kind, options);
-    const all = await this.migrateBoards(project), good = all.filter(({ item }) => item);
+    const all = await this.migrateBoards(project), { twins = new Map() } = this.files.get(`${project}/boards`) || {}, good = all.filter(({ item }) => item && !twins.has(item.id));
     const items = good.map(async ({ file, item }) => (!options.summaries || item.id === options.board ? this.public(await this.read(file), file) : item));
-    return { items: await Promise.all(items), warnings: all.flatMap(({ warning }) => warning || []) };
+    return { items: await Promise.all(items), warnings: [...all.flatMap(({ warning }) => warning || []), ...[...twins.values()].map((text) => `boards: ${text}`)] };
   }
 }
