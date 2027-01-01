@@ -41,9 +41,9 @@ onDevices(['narrow', 'ipad'], () => {
     await open(page);
     const style = await scroller(page).evaluate((sc) => {
       const s = getComputedStyle(sc), names = sc.querySelector('.week-board-corner').getBoundingClientRect();
-      return { snap: s.scrollSnapType, padding: [s.scrollPaddingTop, s.scrollPaddingLeft], names: [`${Math.round(names.height)}px`, `${Math.round(names.width)}px`], cell: getComputedStyle(sc.querySelector('.week-board-cell')).scrollSnapAlign };
+      return { snap: s.scrollSnapType, padding: [s.scrollPaddingTop, s.scrollPaddingLeft], names: [`${Math.round(names.height)}px`, `${Math.round(names.width)}px`], cell: getComputedStyle(sc.querySelector('.week-board-cell')).scrollSnapAlign, row: getComputedStyle(sc.querySelector('.week-board-row')).scrollSnapAlign };
     });
-    expect(style).toEqual({ snap: await page.evaluate(() => matchMedia('(pointer: coarse)').matches) ? 'both mandatory' : 'y mandatory', padding: style.names, names: style.names, cell: 'start' });
+    expect(style).toEqual({ snap: await page.evaluate(() => matchMedia('(pointer: coarse)').matches) ? 'both mandatory' : 'y mandatory', padding: style.names, names: style.names, cell: 'none start', row: 'start none' });
     // Scrolled to between two days and two rows, it moves onto one of each.
     const { dx, dy, at } = await scroller(page).evaluate((sc) => {
       const names = sc.querySelector('.week-board-corner').getBoundingClientRect(), box = sc.getBoundingClientRect();

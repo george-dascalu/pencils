@@ -28,6 +28,8 @@ async function open(page, { seed = async () => ({}), count = 7, rows = "none" } 
   const saved = async (card) => (await app.store.snapshot(project.id)).tasks.find((t) => t.id === card.id);
   return { project, cards, saved };
 }
+// The first of the days that the rows fit. They come to fit the days in view once the scroll rests.
+const rest = (page) => page.evaluate(() => document.querySelector(".week-board-row .week-board-cell:not([data-far])").dataset.calendarDate);
 async function swipe(page, days, down = 0) {
   const box = await grid(page).boundingBox(), width = (await page.locator(HEAD).first().boundingBox()).width;
   await page.mouse.move(box.x + box.width / 2, box.y + 200);
@@ -134,6 +136,33 @@ test("a row is as high as the days in view need, and a tag row without a card in
   await expect.poll(() => grid(page).evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
 });
 
+test("an empty week says so without a move of the board", { tag: "@gate" }, async ({ page }) => {
+  await open(page, { seed: async (add) => { await add("Water the beds", { due: "2026-11-04" }); return {}; } });
+  const top = async () => (await grid(page).boundingBox()).y, note = page.getByText("No cards scheduled this week."), before = await top();
+  await expect(note).toBeHidden();
+  await swipe(page, 7);
+  await expect(note).toBeVisible();
+  expect(await top()).toBe(before);
+  // It lies over the days, and a press goes through it.
+  const box = await note.boundingBox(), board = await grid(page).boundingBox();
+  expect(Math.abs(box.x + box.width / 2 - board.x - board.width / 2)).toBeLessThan(2);
+  expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y).closest(".week-board-cell"), [box.x + box.width / 2, box.y + box.height / 2])).toBe(true);
+});
+
+test("the rows slide to their new places when the days rest, and with reduced motion they are there at once", async ({ page }) => {
+  await open(page, { rows: "priority", seed: async (add) => { for (let i = 0; i < 4; i++) await add(`Seed tray ${i}`, { due: "2026-11-09", priority: "high" }); return {}; } });
+  const low = page.locator('.week-board-row[data-week-board-value="low"]');
+  await page.evaluate(() => { window.slides = []; const animate = Element.prototype.animate; Element.prototype.animate = function (...args) { if (this.matches(".week-board-row")) window.slides.push([this.dataset.weekBoardValue, args[0][0].transform]); return animate.apply(this, args); }; });
+  const before = (await low.boundingBox()).y;
+  await swipe(page, 1);
+  await expect.poll(async () => (await low.boundingBox()).y).toBeGreaterThan(before + 20);
+  expect(await page.evaluate(() => window.slides)).toEqual([]);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await swipe(page, -1);
+  await expect.poll(() => page.evaluate(() => window.slides.map(([row]) => row))).toContain("low");
+  await expect.poll(async () => Math.round((await low.boundingBox()).y)).toBe(Math.round(before));
+});
+
 test("a card that began before the days in view shows on the first of them", async ({ page }) => {
   await open(page, { seed: async (add) => { await add("Pond survey", { start: "2026-10-30", due: "2026-11-10" }); await add("Water the beds", { due: "2026-11-06" }); return {}; } });
   const day = () => tile(page, "Pond survey").evaluateAll((els) => els.map((el) => el.closest(".week-board-cell").dataset.calendarDate));
@@ -159,6 +188,7 @@ test("the days out of view take no focus", async ({ page }) => {
 test("the rows stay where they are through a swipe, more days and a new card", async ({ page }) => {
   const people = ["Ann", "Bo", "Cy", "Di", "Ed", "Flo", "Gus", "Hal", "Ivy", "Jo", "Kay", "Lou"];
   await open(page, { rows: "assignee", seed: async (add) => { for (const name of people) for (const due of ["2026-11-04", "2026-11-11", "2026-11-18", "2026-11-26"]) await add(`${name} ${due.slice(-2)}`, { assignee: name, due }); return {}; } });
+  await page.emulateMedia({ reducedMotion: "no-preference" }); // the rows also slide, and must come to rest there
   const top = () => page.evaluate(() => { const head = document.querySelector(".week-board-corner").getBoundingClientRect().bottom; const row = [...document.querySelectorAll(".week-board-row-head")].find((el) => el.getBoundingClientRect().bottom > head + 2); return [row.getAttribute("aria-label"), Math.round(row.getBoundingClientRect().top - head)]; });
   const box = await grid(page).boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + 200);
@@ -232,7 +262,8 @@ test("a new card keeps its words and its place in them while the days move", asy
   await expect(heading(page)).toHaveText("4 Nov – 10 Nov 2026");
   await expect(title).toBeFocused();
   await expect(title).toHaveValue("Compost talk");
-  for (const week of ["11 Nov – 17 Nov 2026", "18 Nov – 24 Nov 2026", "25 Nov – 1 Dec 2026"]) { await swipe(page, 7); await expect(heading(page)).toHaveText(week); }
+  await expect.poll(() => rest(page)).toBe("2026-11-04");
+  for (const day of ["2026-11-11", "2026-11-18", "2026-11-25"]) { await swipe(page, 7); await expect.poll(() => rest(page)).toBe(day); }
   await page.getByRole("button", { name: "Today", exact: true }).click();
   await expect(title).toHaveValue("Compost talk");
 });
@@ -240,15 +271,27 @@ test("a new card keeps its words and its place in them while the days move", asy
 onDevices(["ipad", "phone"], () => test("a finger swipes through the days, also from a card, and the card stays where it is", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "Raw touches need Chromium DevTools");
   const { cards, saved } = await open(page, { seed: async (add) => ({ card: await add("Pond survey", { due: "2026-11-02" }) }) });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   const cdp = await page.context().newCDPSession(page);
   const from = await tile(page, "Pond survey").boundingBox(), x = from.x + from.width / 2, y = from.y + from.height / 2;
   const width = (await page.locator(HEAD).first().boundingBox()).width;
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
-  for (let i = 1; i <= 10; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + (width + 20) * i / 10, y }] });
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await expect(heading(page)).not.toHaveText("2 Nov – 8 Nov 2026");
+  // The finger rests at the end, so there is no fling: the days go with it, and on to the nearest day.
+  const drag = async (by) => {
+    const touch = (type, at) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: at, y }] });
+    await touch("touchStart", x);
+    for (let i = 1; i <= 10; i++) await touch("touchMove", x + by * i / 10);
+    await page.waitForTimeout(150);
+    await touch("touchMove", x + by);
+    await touch("touchEnd");
+  };
+  await drag(width + 20);
+  await expect.poll(() => rest(page)).toBe("2026-11-01");
   await expect.poll(() => aligned(page), "it settles on a day").toBe(true);
-  expect((await shown(page))[0] < "2026-11-02", "before the week").toBe(true);
+  await expect(heading(page)).toHaveText("1 Nov – 7 Nov 2026");
+  await drag(-width * 2);
+  await expect.poll(() => rest(page)).toBe("2026-11-03");
+  await expect.poll(() => aligned(page), "and stays there").toBe(true);
+  await expect(heading(page)).toHaveText("3 Nov – 9 Nov 2026");
   await expect(page.locator(".calendar-drag-preview, #task-form, [data-week-board-create]")).toHaveCount(0);
   expect((await saved(cards.card)).due).toBe("2026-11-02");
 }));

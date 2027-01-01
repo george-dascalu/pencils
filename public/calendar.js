@@ -959,7 +959,7 @@ export function calendarView(ctx) {
   let turned = 0;
   const weekScroll = () => document.querySelector(".calendar-hours-scroll, .week-board-scroll");
   const COLUMN = ".calendar-hours-day, .week-board-day-head";
-  const weekColumns = sc => [...sc.querySelectorAll(COLUMN)];
+  const weekColumns = sc => [...(mode === "board" ? sc.querySelector(".week-board-head-row") : sc).querySelectorAll(COLUMN)];
   const columnWidth = sc => sc.querySelector(COLUMN).getBoundingClientRect().width;
   // How much the hours or the row names cover on the left.
   const weekNames = sc => sc.querySelector(".calendar-hour-labels, .week-board-corner").offsetWidth;
@@ -983,6 +983,7 @@ export function calendarView(ctx) {
     const index = weekColumns(sc).findIndex(el => el.dataset.calendarDate === shownDays()[0]), width = columnWidth(sc);
     if (!width || index < 0) return; // a hidden page has no widths yet
     sc.scrollLeft = index * width;
+    boardSpan = "";
     weekShow(sc, index, width);
     if (mode === "week") weekLanes(sc);
   }
@@ -995,8 +996,12 @@ export function calendarView(ctx) {
   });
   // A day out of view takes no focus, no press and no screen reader; a day partly in view does. The day with
   // the focus, or with the card of a drag, stays as it is. The title of an all-day card stays beside the hours.
+  let boardSpan = "";
   function weekShow(sc, at, width) {
     const from = Math.floor(at + .02), to = Math.ceil(at - .02) + shownDays().length - 1;
+    // The Planner has a cell for each row and day, and nothing changes in it between two days.
+    if (boardSpan === `${from} ${to}`) return;
+    boardSpan = mode === "board" ? `${from} ${to}` : "";
     const show = (el, first, last = first) => {
       const out = (last < from || first > to) && !el.contains(document.activeElement) && !el.contains(drag?.card ?? null);
       if (el.inert !== out) el.inert = out;
@@ -1130,27 +1135,31 @@ export function calendarView(ctx) {
     const edge = table.querySelector(".week-board-corner").getBoundingClientRect().bottom, top = () => kept?.firstElementChild.getBoundingClientRect().top;
     const kept = [...table.querySelectorAll(".week-board-row")].find(row => row.firstElementChild.getBoundingClientRect().bottom > edge + 1 && parts.rows.has(row.dataset.row)), before = top();
     const day = el => el.dataset.calendarDate ?? el.dataset.day ?? "", names = ["", () => ""];
-    keepChildren(table.firstElementChild, day, [names, ...days.map(one => [one, () => parts.head(one)])]);
-    keepChildren(table, el => el.dataset.row ?? "", [names, ...[...parts.rows].map(([key, row]) => [key, () => boardRow(row, days)])]);
-    for (const el of table.querySelectorAll(".week-board-row")) {
-      const row = parts.rows.get(el.dataset.row);
-      keepChildren(el, day, [names, ...days.map(one => [one, () => row.cell(one)])]);
-      for (const cell of el.querySelectorAll(":scope > .week-board-cell")) {
-        const one = day(cell), ids = row.ids(one);
-        cell.toggleAttribute("data-far", !boardView.includes(one));
-        if (cell.dataset.cards === ids) continue;
-        cell.dataset.cards = ids;
-        const next = Object.assign(document.createElement("template"), { innerHTML: row.inside(one) }).content;
-        const name = tile => tile.dataset.calendarCard ?? tile.querySelector("[data-calendar-event]")?.dataset.calendarEvent ?? "";
-        keepChildren(cell, name, [...next.children].map(tile => [name(tile), () => tile.outerHTML]));
+    // The rows slide to their new places.
+    slideMoves([...table.querySelectorAll(".week-board-row")], () => {
+      keepChildren(table.firstElementChild, day, [names, ...days.map(one => [one, () => parts.head(one)])]);
+      keepChildren(table, el => el.dataset.row ?? "", [names, ...[...parts.rows].map(([key, row]) => [key, () => boardRow(row, days)])]);
+      for (const el of table.querySelectorAll(".week-board-row")) {
+        const row = parts.rows.get(el.dataset.row);
+        keepChildren(el, day, [names, ...days.map(one => [one, () => row.cell(one)])]);
+        for (const cell of el.querySelectorAll(":scope > .week-board-cell")) {
+          const one = day(cell), ids = row.ids(one);
+          cell.toggleAttribute("data-far", !boardView.includes(one));
+          if (cell.dataset.cards === ids) continue;
+          cell.dataset.cards = ids;
+          const next = Object.assign(document.createElement("template"), { innerHTML: row.inside(one) }).content;
+          const name = tile => tile.dataset.calendarCard ?? tile.querySelector("[data-calendar-event]")?.dataset.calendarEvent ?? "";
+          keepChildren(cell, name, [...next.children].map(tile => [name(tile), () => tile.outerHTML]));
+        }
       }
-    }
-    table.toggleAttribute("data-events", parts.rows.has("events"));
-    table.style.setProperty("--week-board-run", days.length);
-    document.querySelector(".week-board-empty").hidden = !parts.empty;
-    const moved = kept && top() - before;
-    if (moved) sc.scrollTop += moved;
+      table.toggleAttribute("data-events", parts.rows.has("events"));
+      table.style.setProperty("--week-board-run", days.length);
+      document.querySelector(".week-board-empty").hidden = !parts.empty;
+      const moved = kept && top() - before;
+      if (moved) sc.scrollTop += moved;
+    });
     weekShift(sc, left, (days.indexOf(view[0]) - first) * width);
+    boardSpan = "";
     weekShow(sc, sc.scrollLeft / width, width);
     // The focus stays in the box that scrolls, so the arrow keys go on.
     if (held && !sc.contains(document.activeElement)) sc.focus({ preventScroll: true });

@@ -396,7 +396,8 @@
 .week-board[data-events][data-rows="daypart"] { grid-template-rows: var(--week-board-head) max-content max-content; }
 /* A day out of view gives no height to the rows, until the days rest with it in view. */
 .week-board-cell[data-far] { contain: strict; }
-.week-board-row, .week-board-head-row { display: contents; }
+.week-board-head-row { display: contents; }
+.week-board-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; background: var(--paper); }
 /* The Planner sits on the page: a day's number leads its column, over a 2px line (F0.24-24). */
 .week-board-corner, .week-board-day-head { position: sticky; top: 0; z-index: 2; height: var(--week-board-head); background: var(--paper); border-bottom: 2px solid var(--control-border); }
 /* Scrolled either way, the board settles on a day and a row (F0.22-79), just clear of the sticky day and
@@ -407,12 +408,15 @@
 @media (pointer: coarse) { .week-board-scroll { scroll-snap-type: both mandatory; } }
 .week-board-scroll:has(> [data-rows="none"]) { --week-board-names: 0px; }
 .week-board-scroll:is([data-gliding], :has(.task-reorder-source), :has(+ .week-board-backlog[data-drag])) { scroll-snap-type: none; }
-/* The cells, not the sticky names, which Chromium takes as out of view once scrolled past. */
-.week-board-cell { scroll-snap-align: start; }
+/* The rows and the cells, not the sticky names, which Chromium takes as out of view once scrolled past. A cell for both
+   directions would pull the days to its own column when the rows change (F0.24-81). */
+.week-board-row { scroll-snap-align: start none; }
+.week-board-cell { scroll-snap-align: none start; }
 /* Dividers run through the header between days. */
 .week-board-day-head { border-left: 1px solid var(--line); }
 .week-board-corner { left: 0; z-index: 3; }
-.week-board-empty { margin: 0; padding: 4px 10px 8px; }
+/* Over the days, so the board stays where it is when an empty week comes into view. */
+.week-board-empty { position: absolute; z-index: 1; top: 50%; left: 50%; translate: -50% -50%; margin: 0; padding: 4px 10px; border-radius: var(--field-radius); background: var(--paper); white-space: nowrap; pointer-events: none; }
 .week-board-day-head { display: grid; align-content: center; padding: 0 10px; font-size: var(--type-meta); font-weight: 600; color: var(--muted); text-align: start; }
 .week-board-weekday { display: block; line-height: 14px; }
 .week-board-number { display: inline-block; font-size: 20px; font-weight: 700; line-height: 26px; color: var(--ink); }
