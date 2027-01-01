@@ -27,9 +27,9 @@
 /* In Table, selected and edit are two states: a title in edit drops the fill and the line of the selected cell. */
 .spreadsheet [role="gridcell"]:has(input[data-task-field="title"]:focus) { background: var(--surface); box-shadow: none; }
 
-/* A new card in Planner has a border until a person writes in it. In Week, its first line has the colour of the card. */
+/* A new card in Planner has a border until a person writes in it. In Week, the whole new event is the soft fill (F0.24-91). */
 form[data-calendar-create] > input:focus { border-color: transparent; }
-.calendar-event-create > input { --edit-fill: color-mix(in srgb, var(--task-field-color) 12%, transparent); border-radius: var(--field-radius) var(--field-radius) 0 0; }
+.calendar-event-create > input { --edit-fill: transparent; }
 
 /* On a board the title has no room of its own, and the parts round it cut what is outside them: they get the same room.
    The editor of a frame and a grid writes a padding of 0 on the element (canvas-pro.js), so the padding here is important. */

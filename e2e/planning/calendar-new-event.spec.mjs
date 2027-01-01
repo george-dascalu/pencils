@@ -5,7 +5,7 @@ import { reveal } from "../helpers/menu-controls.mjs";
 
 const app = useApp(async () => ({}));
 
-const line = (page) => page.locator(".calendar-quarter-line"), range = (page) => page.locator(".calendar-time-selection"), draft = (page) => page.locator(".calendar-week-draft");
+const line = (page) => page.locator(".calendar-quarter-line"), range = (page) => page.locator(".calendar-time-selection"), draft = (page) => page.locator(".calendar-week-draft"), form = (page) => draft(page).locator("form");
 async function open(page, motion = "reduce") {
   const project = await app.store.createProject({ title: "New event" });
   await page.clock.setFixedTime(new Date("2026-11-04T12:00:00"));
@@ -37,7 +37,7 @@ test("the line, the pressed range and the new event have one colour, and the tim
   const time = await text(draft(page).locator(".calendar-event-time"));
   expect(pressed.hue).toBe(hue);
   expect(await color(draft(page))).toBe(hue);
-  expect(pressed.look).toEqual(await look(draft(page)));
+  expect(pressed.look).toEqual(await look(form(page)));
   expect(Math.abs(pressed.time.x - time.x), "the time, from the left").toBeLessThan(1.5);
   expect(Math.abs(pressed.time.y - time.y), "the time, from the top").toBeLessThan(1.5);
   expect(await moves(draft(page)), "no movement with reduced motion").toEqual([]);
@@ -67,6 +67,79 @@ test("a new event opens from the line down, and goes on from there when the butt
   await page.keyboard.type("Compost talk");
   await page.keyboard.press("Enter");
   await expect(page.locator(".calendar-timed-card", { hasText: "Compost talk" })).toBeVisible();
+});
+
+// The new event was two boxes until F0.24-91: a form with its own line lay on the range, and the name and the time
+// jumped to other places at the save.
+const box = (el) => el.evaluate((node) => { const b = node.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); });
+// Where the text of a field or an element starts, and the middle of its line.
+const starts = (el) => el.evaluate((node) => {
+  const css = getComputedStyle(node), b = node.getBoundingClientRect(), edge = (name) => parseFloat(css[`padding${name}`]) + parseFloat(css[`border${name}Width`]);
+  if (node.matches("input")) return { x: b.left + edge("Left"), y: (b.top + edge("Top") + b.bottom - edge("Bottom")) / 2, size: css.fontSize, weight: css.fontWeight };
+  const r = document.createRange(); r.selectNodeContents(node); const t = r.getBoundingClientRect();
+  return { x: t.left, y: t.top + t.height / 2, size: css.fontSize, weight: css.fontWeight };
+});
+async function drag(page, hours) {
+  const day = '.calendar-hours-day[data-calendar-date="2026-11-05"]', from = await page.locator(`${day} [data-hour="10"]`).boundingBox();
+  await page.mouse.move(from.x + from.width / 2, from.y + 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height * hours - 2, { steps: 6 });
+  await page.mouse.up();
+  await expect(draft(page)).toBeVisible();
+}
+for (const [name, hours] of [["an hour", 1], ["three hours", 3]]) test(`a new event of ${name} is one box, and its name and time stay in their places at the save`, { tag: "@gate" }, async ({ page }) => {
+  await open(page);
+  await drag(page, hours);
+  expect(await box(form(page)), "the form fills the event").toEqual(await box(draft(page)));
+  await expect(draft(page), "only the form is drawn").toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(draft(page)).toHaveCSS("box-shadow", "none");
+  await expect(page.getByLabel("Event name"), "no band behind the name").toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const save = page.getByRole("button", { name: "Save event" }), cancel = page.getByRole("button", { name: "Cancel event" });
+  const [edge, last] = [await box(form(page)), await box(cancel)];
+  expect(Math.max(edge[2] - last[2], edge[3] - last[3]), "the buttons are at the bottom right").toBeLessThanOrEqual(4);
+  await page.keyboard.type("Compost talk");
+  await expect(save, "a quiet tick, not a filled square").toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  const before = { name: await starts(page.getByLabel("Event name")), time: await starts(draft(page).locator(".calendar-event-time")), fill: await form(page).evaluate((el) => getComputedStyle(el).backgroundColor) };
+  await page.keyboard.press("Enter");
+  const card = page.locator(".calendar-timed-card", { hasText: "Compost talk" });
+  await expect(card).toBeVisible();
+  if (hours === 3) await expect(card.locator(".calendar-event-fields"), "a tall event shows its fields").toBeVisible();
+  await page.evaluate(() => document.activeElement.blur());
+  await page.mouse.move(4, 4);
+  const after = { name: await starts(card.locator("strong")), time: await starts(card.locator(".calendar-event-time")), fill: await card.locator(".calendar-card-title").evaluate((el) => getComputedStyle(el).backgroundColor) };
+  for (const part of ["name", "time"]) {
+    expect(Math.abs(before[part].x - after[part].x), `the ${part}, from the left`).toBeLessThan(1.5);
+    expect(Math.abs(before[part].y - after[part].y), `the ${part}, from the top`).toBeLessThan(1.5);
+    expect([before[part].size, before[part].weight], `the letters of the ${part}`).toEqual([after[part].size, after[part].weight]);
+  }
+  expect(before.fill, "one fill before and after").toBe(after.fill);
+});
+
+test("a new event of half an hour covers its range and has room for its time and its buttons", { tag: "@gate" }, async ({ page }) => {
+  await open(page);
+  const slot = await page.locator('.calendar-hours-day[data-calendar-date="2026-11-05"] [data-hour="10"]').boundingBox();
+  await page.mouse.move(slot.x + slot.width / 2, slot.y + 1);
+  await page.mouse.down();
+  await page.mouse.move(slot.x + slot.width / 2, slot.y + slot.height / 2 - 4, { steps: 4 });
+  await page.mouse.up();
+  await expect(draft(page)).toContainText("10:00 – 10:30");
+  const [range, shown, time, save] = [await box(draft(page)), await box(form(page)), await box(draft(page).locator(".calendar-event-time")), await box(page.getByRole("button", { name: "Save event" }))];
+  expect(shown.slice(0, 3)).toEqual(range.slice(0, 3));
+  expect(shown[3]).toBeGreaterThan(range[3]);
+  expect(time[2], "the time does not go under the buttons").toBeLessThanOrEqual(save[0]);
+  expect(save[3]).toBeLessThanOrEqual(shown[3]);
+});
+
+test("the buttons of a long new event stay in view while the hours scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 520 });
+  await open(page);
+  await drag(page, 4);
+  const scroll = page.locator(".calendar-hours-scroll"), save = page.getByRole("button", { name: "Save event" });
+  await scroll.evaluate((el) => { el.scrollTop -= el.getBoundingClientRect().bottom - 120 - document.querySelector(".calendar-week-draft").getBoundingClientRect().top; });
+  const end = await scroll.evaluate((el) => el.getBoundingClientRect().bottom);
+  expect((await box(draft(page)))[3], "the end of the event is out of view").toBeGreaterThan(end);
+  await expect(save).toBeInViewport({ ratio: 1 });
+  expect((await box(save))[3]).toBeLessThanOrEqual(Math.round(end));
 });
 
 onDevices(["phone"], () => test("a held finger shows the whole time of the range in a narrow day", async ({ page, browserName }) => {
