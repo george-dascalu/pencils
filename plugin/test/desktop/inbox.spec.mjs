@@ -25,7 +25,7 @@ test("the lines of the inbox note become cards of the chosen project, or of the 
   await adapter("write", "Pencils/Inbox.md", "- 2026-12-30 14:05 Buy soil for the bed\n\t10 bags\n");
   const project = await page.evaluate(() => window.app.plugins.plugins.pencils.settings.inbox);
   const texts = (of = project, title = "Buy soil for the bed") => page.evaluate(async ([project, title]) => {
-    const { adapter } = window.app.vault, { files } = await adapter.list(`Pencils/Projects/${project}/tasks`).catch(() => ({ files: [] }));
+    const { adapter } = window.app.vault, { files } = await adapter.list(`Pencils/${window.app.plugins.plugins.pencils.store.placeOf(`Projects/${project}/tasks`)}`).catch(() => ({ files: [] }));
     return (await Promise.all(files.map((file) => adapter.read(file)))).filter((text) => text.includes(title));
   }, [of, title]);
   expect(await texts()).toHaveLength(0);

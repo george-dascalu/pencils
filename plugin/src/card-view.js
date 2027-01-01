@@ -59,6 +59,7 @@ export function cardView(plugin, pencils) {
   const dress = async () => {
     for (const leaf of workspace.getLeavesOfType("markdown")) if (!off && leaf.view instanceof MarkdownView) {
       const { view } = leaf, { file } = view, fields = pencils.started() && record(file);
+      if (pencils.started() && file?.path.startsWith(`${pencils.folder}/Projects/`)) pencils.store().catch(() => {}); // it can be the only tab of this start
       if (!fields || dressed.get(view)?.path !== file.path) undress(leaf);
       if (!fields) continue;
       const { project: id, kind } = fields, store = await pencils.store(), load = () => store.snapshot(id, { summaries: true }).catch(() => null), project = await load();

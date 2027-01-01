@@ -63,6 +63,7 @@ export function native(plugin) {
           : `Two devices changed the same part of the board "${board}". The version of this device is in the board "${copy}".`, 0));
         store.events.on("joined", ({ title, copy }) => new Notice(`Two devices changed "${title}" while one of them had no connection. ${copy ? `The text of the other device is in "${copy}".` : "The text of the other device is in the hidden folder .pencils/old."}`, 0));
         setTimeout(() => home.open(store).catch(console.error)); // after this answer, which a claim needs
+        store.init().then(() => workspace.trigger("layout-change"), () => {}); // the open notes: nobody knew before which one is a card
       }
       return store;
     })().catch((error) => { ready = null; throw error; })),
