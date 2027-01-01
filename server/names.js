@@ -18,8 +18,8 @@ const OWN = /^[tdb]-[\w-]+$/; // an ID as the name: the file is not read to find
 const OURS = /^(?:.*\/)?(?=Projects\/p-[\w-]+\/(?:tasks|documents|boards|attachments)\/)/; // what stands before an address in a board
 const missing = (error) => error.code === "ENOENT" || error.status === 404;
 const plain = (name) => name.normalize("NFC");
-const fold = (name) => plain(name).toLowerCase(); // Windows, macOS and iOS read "Dig" and "dig" as one name
-const numbered = (name, base) => fold(name).startsWith(`${fold(base)} `) && /^\d+$/.test(fold(name).slice(fold(base).length + 1)); // "Dig 2"
+export const fold = (name) => plain(name).toLowerCase(); // Windows, macOS and iOS read "Dig" and "dig" as one name
+export const numbered = (name, base) => fold(name).startsWith(`${fold(base)} `) && /^\d+$/.test(fold(name).slice(fold(base).length + 1)); // "Dig 2"
 const size = (text) => Buffer.byteLength(text);
 const LONGEST = 120; // bytes: a disk permits 255, and the name of a new text during a save is longer than that of its file
 // The place of a record in `coming`, and in "know": a folder, a note without its ".md", or a file with its end.
@@ -109,7 +109,7 @@ export function installNames(Store) {
     },
     // The files of one kind in a project. `all` has each name that is not an ID: a file that was read before is not read again.
     async fileNames(project, kind, old, dirty) {
-      const [end, what] = KINDS[kind], folder = path.join(this.projectDir(project), kind), all = new Map(), groups = new Map(), one = { all, folded: new Map(), ids: new Map(), names: new Map(), copies: new Map(), twins: new Map() };
+      const [end, what] = KINDS[kind], folder = path.join(this.projectDir(project), kind), all = new Map(), groups = new Map(), one = { all, folded: new Map(), ids: new Map(), names: new Map(), copies: new Map(), twins: new Map(), own: new Set() };
       const names = (await this.entries(path.relative(this.root, folder))).filter((entry) => entry.isFile() && entry.name.endsWith(end)).map(({ name }) => name.slice(0, -end.length));
       const others = names.filter((name) => !OWN.test(name));
       for (let start = 0; start < others.length; start += 16) await Promise.all(others.slice(start, start + 16).map(async (name) => {
@@ -118,7 +118,7 @@ export function installNames(Store) {
       }));
       for (const name of others) one.folded.set(fold(name), name);
       for (const name of others) { const { id } = all.get(name); if (id) groups.set(id, [...(groups.get(id) || []), name]); }
-      const owned = new Set(names.filter((name) => OWN.test(name)));
+      const owned = one.own = new Set(names.filter((name) => OWN.test(name)));
       for (const [id, files] of groups) {
         for (const name of files) one.ids.set(plain(name), id);
         const same = owned.has(id) ? [id, ...files] : files;
@@ -183,10 +183,11 @@ export function installNames(Store) {
         return;
       }
       const key = `${project}/${kind}`, [end] = KINDS[kind], id = name.slice(0, -end.length), now = place.split("/").pop().slice(0, -end.length);
-      if (!this.files.has(key)) this.files.set(key, { all: new Map(), folded: new Map(), ids: new Map(), names: new Map(), copies: new Map(), twins: new Map() });
+      if (!this.files.has(key)) this.files.set(key, { all: new Map(), folded: new Map(), ids: new Map(), names: new Map(), copies: new Map(), twins: new Map(), own: new Set() });
       const one = this.files.get(key), old = one.names.get(id);
       if (old !== undefined) { one.all.delete(old); one.folded.delete(fold(old)); one.ids.delete(plain(old)); one.names.delete(id); }
-      if (now === id) return;
+      if (now === id) return void one.own.add(id);
+      one.own.delete(id);
       one.all.set(now, { id, saved: now });
       one.folded.set(fold(now), now);
       one.ids.set(plain(now), id);

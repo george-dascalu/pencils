@@ -169,13 +169,15 @@ test("a stop at any write of the repair loses nothing, and the next start comple
   await change(phone.store, "/p-garden01/tasks/t-two00001", { body: "Text from the phone." });
   await draw(phone.store, "n-phone");
   await carry();
-  const begin = (memory) => desktop.makeStore({ adapter: memory.adapter, vault: memory.vault }, "Pencils", { home: true, device: "desk" }), whole = desk.memory.copy(), from = whole.writes();
-  await begin(whole).tidy();
+  const begin = async (memory) => { const store = desktop.makeStore({ adapter: memory.adapter, vault: memory.vault }, "Pencils", { home: true, device: "desk" }); await desktop.indexFile(store, memory.adapter, "index.json").load(); return store; };
+  await desktop.indexFile(desk.store, desk.memory.adapter, "index.json").save();
+  const whole = desk.memory.copy(), from = whole.writes();
+  await (await begin(whole)).tidy();
   assert.ok(whole.writes() - from > 20);
   for (let stop = 1; stop <= whole.writes() - from; stop++) {
     const memory = desk.memory.copy({ stop });
-    await begin(memory).tidy().catch(() => {});
-    const after = memory.copy(), store = begin(after);
+    await (await begin(memory)).tidy().catch(() => {});
+    const after = memory.copy(), store = await begin(after);
     await store.settleAll();
     await store.tidy(true);
     const { tasks, boards, warnings } = await all(store);

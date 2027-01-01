@@ -8,7 +8,7 @@ import { KEY_FORMAT, validProjectKey } from "../../server/identity.js";
 import { directory } from "../../server/teams.js";
 import { BoardStore } from "./boards.js";
 import { mend, opened } from "./mend.js";
-import { join, remember, reserved } from "./strays.js";
+import { join, keepVersions, notice, recordOfText, remember, reserved } from "./strays.js";
 import { useAdapter } from "./shims/fs.js";
 
 const NOTE = /^(?:Projects\/([\w-]+)\/(?:(tasks|documents)\/[\w-]+|project)|Organisations\/[\w-]+)\.md$/;
@@ -46,7 +46,25 @@ class VaultStore extends BoardStore {
     await this.flush?.(); // the text that a person types in an open note is on the disk before Pencils changes that note
     await this.init();
     if (!this.writes) { this.writes = true; this.initialising = null; }
-    return super.mutate(() => { this.earlier.clear(); return work(); }, options);
+    const done = super.mutate(() => { this.earlier.clear(); return work(); }, options).then(async (result) => {
+      await notice(this).catch(console.error); // the save is complete, so this is no error for the person
+      return result;
+    });
+    this.queue = done.catch(() => {});
+    return done;
+  }
+  // What join() needs when a file comes back: the names that each record had, and the versions of the notes before each change.
+  namesSeen = new Map(); // key -> the names that this device saw last
+  soon = new Map(); // key -> [from, to]: the names of a save that is perhaps not complete
+  unlogged = []; // lines of the log that are not on the disk yet
+  versioned = new Map(); // address -> the last version that is in the log
+  complete = false; // the log has each version since the last gap: only the home device looks at each change
+  #home = false;
+  get home() { return this.#home; }
+  set home(here) { this.#home = here; if (!here) this.complete = false; }
+  async look() {
+    await super.look();
+    if (!this.journal.active) await notice(this);
   }
   correct(work) {
     return this.mutate(async () => {
@@ -56,7 +74,9 @@ class VaultStore extends BoardStore {
   }
   async settleNames() {
     if (this.coming.size) await remember(this);
-    return super.settleNames();
+    await super.settleNames();
+    // Before the save is complete: with a version that is not in the log, join() can take a wrong one.
+    await keepVersions(this, [...this.earlier].filter(([address]) => NOTE.test(address)).map(([address, text]) => [address, recordOfText(text)]));
   }
   async taken(key, name) { return await super.taken(key, name) || reserved(this, key, name); }
   moved(from, to) {
@@ -108,6 +128,7 @@ class VaultStore extends BoardStore {
   // True: another device writes now, so look again later.
   async tidy(always = false) {
     if (!this.home || !(await fs.stat(path.join(this.root, "Projects")).catch(() => null))) return; // a wrong name in the settings makes no folder
+    await keepVersions(this, []); // the first line, if the log has a gap now
     const adopt = async () => { for (const [file, old] of [...this.before]) { this.before.delete(file); await this.adopt(file, old).catch((error) => error.status < 500 || console.error(error)); } };
     await this.relocate();
     await adopt(); // the files that came back need a project that Pencils can read
@@ -144,7 +165,11 @@ class VaultStore extends BoardStore {
   async adopt(file, old) {
     if (!(await fs.stat(file).catch(() => null))) return;
     const address = this.address(file), [, project, kind = "project"] = NOTE.exec(address) || [], task = kind === "tasks";
+    const owner = project && kind === "project" ? project : path.posix.basename(address, ".md");
+    if (owner !== old.data.id && !file.split(/[/\\]/).some((part) => part === owner || part === `${owner}.md`)) return; // another record has this name now
+    if (this.twins.has(`Projects/${project}`) || this.files.get(`${project}/${kind}`)?.twins.has(owner)) return void this.before.set(file, old); // join() says first which file is the right one
     const now = await this.correct(async () => {
+      await keepVersions(this, [[address, old]]);
       const check = await this.checks(address).catch(() => null);
       if (!check) return void this.before.set(file, old); // its project is damaged too, or is there two times
       const { config, organisations } = check;

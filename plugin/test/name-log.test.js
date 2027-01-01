@@ -1,0 +1,197 @@
+// Each device writes down the names that a record gave up, and the home device the earlier versions of a note. So two
+// records never get one name, and an old file that Sync brings back joins with the right version.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { CARD, P, garden, note, project, read, visible, world } from "./world.js";
+
+const SCHEMA = { statuses: ["todo", "in-progress", "done"], types: ["epic", "task"], types_version: 1, done: ["done"], fields: [] };
+const quiet = (t) => { const { error } = console, said = []; console.error = (one) => said.push(one); t.after(() => { console.error = error; }); return said; };
+
+test("a new card, document, board or project does not get the name of a deleted one, and the work of another device on the deleted one stays apart", async () => {
+  const { devices: [desk, phone], settle } = await world();
+  await desk.remove(CARD);
+  const card = await desk.ask("POST", "/p-garden01/tasks", { title: "Dig", body: "The new card." });
+  await desk.remove("/p-garden01/boards/b-plan0001");
+  const board = await desk.ask("POST", "/p-garden01/boards", { title: "Plan" });
+  await desk.draw("n-new", board.id);
+  await phone.change(CARD, { status: "done", body: "First line.\n\nFrom the phone.\n\nLast line." });
+  await phone.draw("n-phone");
+  const { tasks, boards } = await settle(), text = (id) => tasks.find((one) => one.id === id);
+  assert.deepEqual([text(card.id).body.trim(), text(card.id).status], ["The new card.", "todo"]);
+  assert.match(text("t-one00001").body, /From the phone/);
+  assert.deepEqual(boards.find(({ id }) => id === board.id).nodes.map(({ id }) => id), ["n-new"]);
+  assert.ok(boards.find(({ id }) => id === "b-plan0001").nodes.some(({ id }) => id === "n-phone"));
+});
+
+test("a name stays with its record after a restart, after a new name from a person, and on a device that becomes the home device", async () => {
+  const { devices: [desk, phone], settle } = await world();
+  await desk.remove(CARD);
+  await desk.index.save();
+  await desk.open();
+  await desk.ask("POST", "/p-garden01/tasks", { title: "Dig" });
+  await desk.put({ [`${P}/tasks/Plant.md`]: undefined, [`${P}/tasks/My plants.md`]: read(desk.memory, `${P}/tasks/Plant.md`) });
+  await desk.store.tidy();
+  await desk.ask("POST", "/p-garden01/tasks", { title: "Plant" });
+  assert.deepEqual(desk.names(), ["Dig 2.md", "My plants.md", "Plant 2.md"]);
+  await desk.change("/p-garden01/documents/d-brief0001", { title: "The brief" });
+  await settle();
+  [desk.store.home, phone.store.home] = [false, true];
+  await phone.ask("POST", "/p-garden01/documents", { title: "Brief" });
+  assert.deepEqual(phone.names("documents"), ["Brief 2.md", "The brief.md"]);
+});
+
+test("another card under the name of a card that is gone keeps its own ID", async (t) => {
+  const said = quiet(t), { devices: [desk] } = await world(), plant = read(desk.memory, `${P}/tasks/Plant.md`);
+  await desk.ask("GET", "/p-garden01");
+  for (const restart of [false, true]) {
+    await desk.index.save();
+    if (restart) { desk.memory.put(`${P}/tasks/Dig.md`, plant); desk.memory.files.delete(`${P}/tasks/Plant.md`); await desk.open(); }
+    else await desk.put({ [`${P}/tasks/Plant.md`]: undefined, [`${P}/tasks/Dig.md`]: plant });
+    await desk.store.tidy();
+    const { tasks, warnings } = await desk.ask("GET", "/p-garden01");
+    assert.deepEqual([tasks.map(({ id, title, number }) => [id, title, number]), warnings, said], [[["t-two00001", "Plant", 2]], [], []], `restart: ${restart}`);
+    await desk.put({ [`${P}/tasks/Dig.md`]: note("t-one00001", "Dig", 1), [`${P}/tasks/Plant.md`]: plant });
+    await desk.store.tidy();
+    await desk.ask("GET", "/p-garden01");
+  }
+});
+
+test("a project folder that gets the name of another one keeps its own ID", async (t) => {
+  quiet(t);
+  const other = (text) => text.replaceAll("p-garden01", "p-other001").replace("t-one00001", "t-six00001").replace("GARD", "OTHER");
+  const { devices: [desk] } = await world(garden({ "Pencils/Projects/Garden 2/project.md": other(project()).replace("title: Garden", "title: Garden").replace("saved_as: Garden", "saved_as: Garden 2"), "Pencils/Projects/Garden 2/tasks/Dig.md": other(note("t-one00001", "Dig", 1)) }));
+  await desk.ask("GET", "/p-garden01"); await desk.ask("GET", "/p-other001");
+  await desk.index.save();
+  const files = visible(desk.memory), texts = Object.fromEntries(files.map((path) => [path, read(desk.memory, path)]));
+  for (const path of files.filter((path) => path.startsWith(`${P}/`))) desk.memory.files.delete(path);
+  for (const path of files.filter((path) => path.startsWith(`${P} 2/`))) { desk.memory.files.delete(path); desk.memory.put(path.replace(`${P} 2/`, `${P}/`), texts[path]); }
+  await desk.open();
+  const { tasks, warnings } = await desk.ask("GET", "/p-other001");
+  assert.deepEqual([tasks.map(({ id }) => id), warnings], [["t-six00001"], []]);
+});
+
+test("a phone that was away for a long time changes only what it changed: the newer values of the home device stay", async () => {
+  const { devices: [desk, phone], settle } = await world();
+  await desk.change(CARD, { status: "in-progress", due: "2027-02-01" });
+  await desk.change(CARD, { priority: "high" });
+  await desk.change(CARD, { title: "Dig the beds" });
+  await desk.change("/p-garden01", { color: "#111111" });
+  await desk.change("/p-garden01", { title: "Beds" });
+  await phone.change(CARD, { body: "First line.\n\nFrom the phone.\n\nLast line.", tags: ["bed"] });
+  await phone.change("/p-garden01", { default_view: "list" });
+  const { tasks: [one], project } = await settle();
+  assert.deepEqual([one.title, one.status, one.due, one.priority, one.tags], ["Dig the beds", "in-progress", "2027-02-01", "high", ["bed"]]);
+  assert.match(one.body, /From the phone/);
+  assert.deepEqual([project.title, project.color, project.default_view], ["Beds", "#111111", "list"]);
+  assert.equal(desk.said.length, 0);
+});
+
+test("a workflow that the home device changed before the new name of the project stays", async () => {
+  const { devices: [desk, phone], settle } = await world(garden({ [`${P}/project.md`]: project(`schema: ${JSON.stringify(SCHEMA)}\n`) }));
+  await desk.change("/p-garden01", { schema: { ...SCHEMA, statuses: ["todo", "blocked", "done"] } });
+  await desk.change(CARD, { status: "blocked" });
+  await desk.change("/p-garden01", { title: "Beds" });
+  await phone.change("/p-garden01", { color: "#123456" });
+  const { tasks, project: now } = await settle();
+  assert.deepEqual([tasks.find(({ id }) => id === "t-one00001").status, now.color, now.schema.statuses.includes("blocked")], ["blocked", "#123456", true]);
+});
+
+test("nobody knows if a phone set a value back or changed nothing: the value of the home device stays, and a message says so", async () => {
+  for (const seen of [false, true]) {
+    const { devices: [desk, phone], settle } = await world();
+    if (!seen) await phone.sync();
+    await desk.change(CARD, { status: "in-progress" });
+    if (seen) await settle(1);
+    await phone.change(CARD, { status: seen ? "todo" : "done" });
+    if (!seen) await phone.change(CARD, { status: "todo" });
+    await desk.change(CARD, { title: "Dig the beds" });
+    const { tasks: [one] } = await settle();
+    assert.deepEqual([one.title, one.status, desk.said], ["Dig the beds", "in-progress", [{ title: "Dig the beds", copy: null }]]);
+  }
+});
+
+test("a small change of the text on a phone makes no second card, and a removed line stays away", async () => {
+  const { devices: [desk, phone], settle } = await world();
+  await phone.change(CARD, { body: "First line, longer." });
+  await desk.change(CARD, { title: "Dig the beds" });
+  const { tasks } = await settle();
+  assert.deepEqual([tasks.length, tasks.find(({ id }) => id === "t-one00001").body.trim(), desk.said], [2, "First line, longer.", []]);
+});
+
+test("when both devices change one property, a message says where the other value is", async () => {
+  const { devices: [desk, phone], settle } = await world();
+  await phone.change(CARD, { title: "Dig from the phone" });
+  await desk.change(CARD, { title: "Dig the beds" });
+  const { tasks } = await settle();
+  assert.deepEqual(tasks.map(({ title }) => title).sort(), ["Dig the beds", "Plant"]);
+  assert.deepEqual(desk.said, [{ title: "Dig the beds", copy: null }]);
+  assert.ok([...desk.memory.files].some(([path]) => path.includes("/.pencils/old/") && read(desk.memory, path).includes("Dig from the phone")));
+});
+
+test("a file that cannot join goes into the hidden folder, and the others join", async () => {
+  const rules = `schema: ${JSON.stringify({ ...SCHEMA, hierarchy: { mode: "enforced", roots: ["epic"], children: { epic: ["task"], task: [] } } })}\n`;
+  const { devices: [desk, phone], settle } = await world(garden({ [`${P}/project.md`]: project(rules), [`${P}/tasks/Plant.md`]: note("t-two00001", "Plant", 2).replace("type: task", "type: epic"), [`${P}/tasks/Dig.md`]: note("t-one00001", "Dig", 1).replace("parent: null", "parent: t-two00001") }));
+  await desk.change(CARD, { title: "Dig the beds", body: "Text of the desk." });
+  await phone.change(CARD, { body: "Text of the phone." });
+  await desk.change("/p-garden01/tasks/t-two00001", { title: "Sow" });
+  await phone.change("/p-garden01/tasks/t-two00001", { priority: "high" });
+  await desk.change("/p-garden01", { title: "Beds" });
+  await phone.memory.put(`${P}/boards/Plan.canvas`, "{ \"nodes\": [");
+  const { tasks } = await settle();
+  assert.deepEqual(tasks.map(({ body }) => body.trim()).filter((body) => body.startsWith("Text")).sort(), ["Text of the desk.", "Text of the phone."]);
+  assert.equal(tasks.find(({ id }) => id === "t-two00001").priority, "high");
+  assert.deepEqual([desk.names("boards"), desk.names("boards").length, await desk.store.tidy()], [["Plan.canvas"], 1, false]);
+  assert.ok([...desk.memory.files.keys()].some((path) => path.includes("/.pencils/old/") && path.endsWith("-b-plan0001.canvas") || path.endsWith("-Plan.canvas")));
+});
+
+test("a new name of a card or a project on a board makes no second board, whichever version Sync keeps", async () => {
+  for (const last of [false, true]) for (const what of ["card", "project"]) {
+    const { devices: [desk, phone], settle } = await world();
+    await desk.draw("n-start"); await settle(1);
+    await phone.draw("n-one"); await phone.sync(); await desk.sync();
+    await (what === "card" ? desk.change(CARD, { title: "Dig the beds" }) : desk.change("/p-garden01", { title: "Beds" }));
+    await phone.draw("n-two");
+    await desk.sync(); await phone.sync({ last });
+    const { boards } = await settle();
+    assert.deepEqual([boards.length, boards[0].nodes.map(({ id }) => id).sort(), desk.said, phone.said], [1, ["n-card", "n-one", "n-start", "n-two"], [], []], `${what}, ${last}`);
+  }
+});
+
+test("a folder that a person gives an earlier name of another project stays a project of its own, also before its project.md comes", async () => {
+  const { devices: [desk] } = await world();
+  await desk.change("/p-garden01", { title: "Beds" });
+  const work = (text) => text.replaceAll("p-garden01", "p-work0001").replace("t-one00001", "t-six00001");
+  await desk.put({ [`${P}/tasks/Report.md`]: work(note("t-one00001", "Report", 1)), [`${P}/attachments/a-1.txt`]: "A picture" });
+  await desk.store.tidy();
+  assert.deepEqual(visible(desk.memory).filter((path) => path.startsWith(P)), [`${P}/attachments/a-1.txt`, `${P}/tasks/Report.md`]);
+  await desk.put({ [`${P}/project.md`]: work(project()).replace("title: Garden", "title: Work").replace("GARD", "WORK") });
+  await desk.store.tidy();
+  assert.deepEqual((await desk.ask("GET", "/p-work0001")).tasks.map(({ title }) => title), ["Report"]);
+});
+
+test("a name from another home device is newer than the log of this one", async () => {
+  const { devices: [desk, phone, pad], settle } = await world(garden(), 3), home = (at) => { for (const one of [desk, phone, pad]) one.store.home = one.at === at; };
+  await desk.change(CARD, { title: "Dig the beds" });
+  await settle(2);
+  home(1);
+  await phone.change(CARD, { title: "Dig" });
+  for (const one of [phone, desk]) { await one.sync(); await one.store.tidy(); }
+  home(0);
+  await pad.change(CARD, { status: "done", tags: ["bed"] });
+  const { tasks: [one] } = await settle();
+  assert.deepEqual([one.title, one.tags, desk.names()], ["Dig", ["bed"], ["Dig.md", "Plant.md"]]);
+  assert.deepEqual([one.status, desk.said], ["todo", [{ title: "Dig", copy: null }]]); // this device did not see each version, so it does not guess
+});
+
+test("the log of the names is whole after a stop while it drops old lines", async () => {
+  const { devices: [desk] } = await world(), log = "Pencils/.pencils/renames.jsonl";
+  await desk.change(CARD, { title: "Dig the beds" });
+  desk.memory.put(log, `\n${JSON.stringify({ at: 0, names: {} })}${read(desk.memory, log)}`);
+  for (let stop = 1; stop < 6; stop++) {
+    const memory = desk.memory.copy({ stop }), kind = desk.kind, open = (memory) => kind.makeStore({ adapter: memory.adapter, vault: memory.vault }, "Pencils", { home: true });
+    await open(memory).tidy().catch(() => {});
+    await new Promise((done) => setTimeout(done, 3));
+    const after = memory.copy(), store = open(after);
+    assert.equal(await store.taken("Projects/p-garden01/tasks/t-new00001.md", "Dig"), true, `stop ${stop}`);
+  }
+});

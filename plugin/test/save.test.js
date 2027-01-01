@@ -34,7 +34,7 @@ test("a save changes only its lines of the note, also for a card from the index"
   assert.deepEqual(lines(before, after).map((line) => line.split(":")[0]), ["priority", "updated"]);
   assert.equal(text(memory, "tasks/t-two00001.md"), other);
   assert.deepEqual(shown(memory), all); // no temporary file, no history and no backup that Obsidian or Sync could see
-  assert.deepEqual([...memory.files.keys()].filter((path) => /^Pencils\/\./.test(path)), []); // and no hidden file stays
+  assert.deepEqual([...memory.files.keys()].filter((path) => /^Pencils\/\.(?!pencils\/versions\/)/.test(path)), []); // and no hidden file stays, without the log of the versions
 });
 
 test("a save does not write over a change that Obsidian did not see yet", async () => {

@@ -1,67 +1,128 @@
 // The home device gives the files their names (server/names.js). For Obsidian Sync, a new name is a deleted file and a new
 // one. A device with no connection can change the old file at that moment, and Sync then brings it back beside the new one.
-// So the home device writes down each name that it changes, with the text from before, and joins the two files later. The
-// file that came back goes into .pencils/old. What nobody can join is in a second card or document.
+// So each device writes down the names that each record had, and the home device also the earlier versions of the notes. It
+// joins the two files later. The file that came back goes into .pencils/old. What nobody can join is in a second card or document.
 import fs from "node:fs/promises";
 import path from "node:path";
-import { KINDS } from "../../server/names.js";
-import { now } from "../../server/values.js";
+import { KINDS, fold, numbered, readableName } from "../../server/names.js";
+import { hash, now } from "../../server/values.js";
 import { formatDateTime } from "../../public/format-date.js";
+import { kept, line, replace } from "./boards.js";
 import { joined, mend, opened, same } from "./mend.js";
 
 const DAYS = 90, FOLDER = /^Projects\/[^/]+$/;
-const logOf = (store) => path.join(store.root, ".pencils", "renames.jsonl");
+const logOf = (store) => path.join(store.root, ".pencils", "renames.jsonl"), versionsOf = (store) => path.join(store.root, ".pencils", "versions");
 const exists = (file) => fs.stat(file).then(() => true, () => false);
 const plain = (name) => name.normalize("NFC");
+const lines = (text) => (text || "").split("\n").flatMap((one) => { try { return one ? [JSON.parse(one)] : []; } catch { return []; } });
 
-// The lines of the log: { at, names: key -> [from, to], texts: address -> the text before the change }.
+// The lines of the log: { at, names: key -> [from, to] }, or more names before `to`. `to` is null for a record that is gone.
+// A line with `soon` is from before a save that gives names. After a stop, only the next look says if the save was complete.
 export async function renames(store) {
-  if (!store.renamed) {
-    const all = (await fs.readFile(logOf(store), "utf8").catch(() => "")).split("\n").flatMap((line) => { try { return line ? [JSON.parse(line)] : []; } catch { return []; } });
-    store.renamed = all.filter(({ at }) => at > Date.now() - DAYS * 86_400_000);
-    if (store.renamed.length < all.length) await fs.writeFile(logOf(store), store.renamed.map((line) => `\n${JSON.stringify(line)}`).join(""));
-  }
-  return store.renamed;
+  return store.renamed ||= (async () => {
+    const all = lines(await kept(logOf(store))), now = all.filter(({ at }) => at > Date.now() - DAYS * 86_400_000);
+    if (now.length < all.length && !store.readOnly) await replace(logOf(store), now.map(line).join(""));
+    for (const { soon = {}, names = {} } of now) { for (const key of Object.keys(names)) store.soon.delete(key); for (const [key, pair] of Object.entries(soon)) store.soon.set(key, pair); }
+    return now.filter(({ names }) => names);
+  })();
 }
-// Before a save gives the names. A save that fails leaves a line that says nothing wrong: the old file is the only one.
+async function log(store, one = {}) {
+  if (Object.keys(one.names || one.soon).length) { one.at = Date.now(); const all = await renames(store); if (one.names) all.push(one); store.unlogged.push(one); }
+  if (!store.writes || !store.unlogged.length) return; // a device that only reads makes no folder
+  await fs.mkdir(path.dirname(logOf(store)), { recursive: true });
+  await fs.appendFile(logOf(store), store.unlogged.splice(0).map(line).join(""));
+}
+// Each record with the names of its files: more than one while Sync brings a new name, or with a copy from a person.
+function present(store) {
+  const now = new Map(), add = (key, name) => { if (now.has(key)) now.get(key).push(name); else now.set(key, [name]); };
+  for (const [place, key] of store.owners) add(key, path.posix.basename(place));
+  for (const id of store.found.projects) for (const [kind, [end]] of Object.entries(KINDS)) {
+    const { all, own } = store.files.get(`${id}/${kind}`);
+    for (const name of own) add(`Projects/${id}/${kind}/${name}${end}`, name);
+    for (const [name, { id: one }] of all) if (one) add(`Projects/${id}/${kind}/${one}${end}`, name);
+  }
+  return now;
+}
+// A person, a deletion or another device can also take a name away from a record. `store.namesSeen` has the names that this device
+// saw, and the index file keeps it, so a start finds what changed before it. Not in the middle of a save: it can still fail.
+export async function notice(store) {
+  if (store.home) await renames(store); // with the names from a save before a stop
+  const names = {}, now = present(store);
+  for (const [key, all] of store.namesSeen) {
+    const [, id, kind] = key.split("/"), has = now.get(key) || [], gone = all.filter((name) => !has.includes(name));
+    if (kind && !store.found.projects.includes(id)) { now.set(key, all); continue; } // nobody knows yet
+    if (gone.length) names[key] = [...gone, has.length === 1 ? has[0] : null];
+  }
+  for (const [key, [from, to]] of store.soon) if (now.get(key)?.length === 1) {
+    if (now.get(key)[0] === to) names[key] ??= [from, to];
+    store.soon.delete(key);
+  }
+  await log(store, { names });
+  store.namesSeen = now;
+}
+// Before a save gives the names: also the versions of the notes that get another path.
 export async function remember(store) {
-  const names = {}, texts = {}, add = async (address) => {
+  const notes = new Map(), soon = {}, add = async (address) => {
     const text = store.earlier.get(address) ?? await fs.readFile(path.join(store.root, store.placeOf(address)), "utf8").catch(() => null);
-    if (text !== null) texts[address] = text;
+    if (text !== null) notes.set(address, text);
   };
   for (const [key, to] of store.coming) {
-    names[key] = [store.present(key), to];
+    store.soon.set(key, soon[key] = [store.present(key), to]);
     if (FOLDER.test(key)) {
       await add(`${key}/project.md`);
       for (const kind of ["tasks", "documents"]) for (const { id } of (await store.children(key.split("/")[1], kind, { shared: true })).items) await add(`${key}/${kind}/${id}.md`);
     } else if (!key.endsWith(".canvas")) await add(store.baseFile(key)); // a board counts its saves itself
   }
-  const line = { at: Date.now(), names, texts }, all = await renames(store);
-  await fs.mkdir(path.dirname(logOf(store)), { recursive: true });
-  await fs.appendFile(logOf(store), `\n${JSON.stringify(line)}`); // the line end comes first, so half a line from a stop spoils no other line
-  all.push(line);
+  await keepVersions(store, [...notes].map(([address, text]) => [address, recordOfText(text)]));
+  await log(store, { soon });
 }
 // A name that another file had, or that a deleted file has. Sync would join the text of two records if a new file got it.
 export async function reserved(store, key, name) {
-  const folder = path.posix.dirname(key), like = (other) => plain(other).toLowerCase() === plain(name).toLowerCase();
-  return (await renames(store)).some(({ names }) => Object.entries(names).some(([other, [from]]) => other !== key && path.posix.dirname(other) === folder && like(from)));
+  const folder = path.posix.dirname(key), like = (other) => fold(other) === fold(name);
+  return (await renames(store)).some(({ names }) => Object.entries(names).some(([other, all]) => other !== key && path.posix.dirname(other) === folder && all.slice(0, -1).some(like)));
+}
+
+// The versions of the notes that a save, or another device, replaced. A file that comes back was made from one of them, and
+// only that one says what the other device changed. One file for each month: { at, address, text, body, data }, with the
+// checksum of each long value, because a version is only compared. { gap } says that this device did not see each change before.
+const short = (value) => { const text = JSON.stringify(value) ?? ""; return text.length > 80 ? `#${hash(text)}` : value; };
+const version = ({ data, body, revision }) => ({ text: revision, body: hash(body.trim()), data: Object.fromEntries(Object.entries(data).map(([key, value]) => [key, short(value)])) });
+export const recordOfText = (text) => { const one = opened(text); return one && { ...one, revision: hash(text) }; };
+export async function keepVersions(store, records) {
+  if (store.readOnly) return;
+  const all = records.filter(([address, one]) => one && store.versioned.get(address) !== one.revision).map(([address, one]) => { store.versioned.set(address, one.revision); return { at: Date.now(), address, ...version(one) }; }), folder = versionsOf(store), file = path.join(folder, `${now().slice(0, 7)}.jsonl`);
+  if (!store.complete) { all.unshift({ at: Date.now(), gap: true }); store.complete = true; }
+  if (!all.length) return;
+  if (!(await exists(file))) {
+    await fs.mkdir(folder, { recursive: true });
+    for (const name of await fs.readdir(folder)) if (name < new Date(Date.now() - (DAYS + 31) * 86_400_000).toISOString().slice(0, 7)) await fs.rm(path.join(folder, name), { force: true });
+  }
+  await fs.appendFile(file, all.map(line).join(""));
+}
+async function versions(store, addresses) {
+  const folder = versionsOf(store), found = new Map(addresses.map((address) => [address, { all: [], first: 0, since: 0 }]));
+  for (const name of (await fs.readdir(folder).catch(() => [])).sort()) for (const one of lines(await fs.readFile(path.join(folder, name), "utf8"))) {
+    if (one.gap) for (const known of found.values()) Object.assign(known, { first: known.all.length, since: one.at }); else found.get(one.address)?.all.push(one);
+  }
+  return found;
 }
 
 // The files that came back under an old name: { file, address }. `wait`: another device writes one of them now.
 async function strays(store) {
   const given = new Map(), found = [], folders = [];
-  for (const { names } of await renames(store)) for (const [key, pair] of Object.entries(names)) given.set(key, [...(given.get(key) || []), ...pair]);
+  for (const { names } of await renames(store)) for (const [key, pair] of Object.entries(names)) given.set(key, [...(given.get(key) || []).filter((name) => name !== null), ...pair]); // null at the end: the record was gone
   if (!given.size) return { found, folders };
   await store.relocate();
-  // Of the files with one ID, the newest name that Pencils gave is the right one, or else the one from a person, or else
-  // an earlier one: a save that failed leaves its name in the log. With a copy from a person, nobody knows, and the
-  // message of the store stays.
-  const split = (names, all) => {
-    const like = (one) => (name) => plain(name) === plain(one), given = (name) => all.some(like(name)), newest = all.findLast((one) => names.some(like(one))), right = names.find(like(all.at(-1))) ?? names.find((name) => !given(name)) ?? (newest && names.find(like(newest))), old = names.filter((name) => name !== right && given(name));
+  // Of the files with one ID, the newest name in the log is the right one, or else the one from a person, or else
+  // an earlier one. With a copy from a person, nobody knows, and the message of the store stays.
+  const split = (names, log) => {
+    const all = log.filter((name) => name !== null), last = log.at(-1);
+    const like = (one) => (name) => plain(name) === plain(one), given = (name) => all.some(like(name)), newest = all.findLast((one) => names.some(like(one))), right = (last !== null && names.find(like(last)) || undefined) ?? names.find((name) => !given(name)) ?? (newest && names.find(like(newest))), old = names.filter((name) => name !== right && given(name));
     return right !== undefined && old.length === names.length - 1 ? { right, old } : { old: [] };
   };
   const entries = new Map(await Promise.all(["Projects", "Organisations"].map(async (base) => [base, (await store.entries(base)).map(({ name }) => name)])));
-  for (const [key, all] of given) {
+  let wait = false;
+  for (const [key, all] of given) if (!store.soon.has(key)) {
     const [base, id, kind] = key.split("/");
     if (kind) {
       const [end] = KINDS[kind], one = store.files.get(`${id}/${kind}`), own = key.split("/").pop().slice(0, -end.length), folder = store.places.get(`${base}/${id}`);
@@ -77,10 +138,16 @@ async function strays(store) {
       const { right } = split(entries.get(base).filter((name) => store.owners.get(`${base}/${plain(name)}`) === key), all);
       if (right === undefined) continue;
       for (const name of entries.get(base)) { // also a folder without its project.md, which Sync did not bring back
-        if (name === right || !all.some((one) => plain(one) === plain(name)) || ![key, undefined].includes(store.owners.get(`${base}/${plain(name)}`))) continue;
-        const folder = path.join(store.root, base, name);
+        const owner = store.owners.get(`${base}/${plain(name)}`);
+        if (name === right || !all.some((one) => one !== null && plain(one) === plain(name)) || ![key, undefined].includes(owner)) continue;
+        const folder = path.join(store.root, base, name), files = await inside(folder);
+        if (!owner) { // a person can give this name to a folder of another project, and Sync brings its project.md later
+          const owners = new Set(await Promise.all(files.filter((file) => /\.(md|canvas)$/.test(file)).map((file) => projectOf(path.join(folder, file)))));
+          owners.delete(undefined);
+          if (owners.size ? owners.size > 1 || !owners.has(id) : files.length && !(await rest(store, files.map((file) => path.join(folder, file)), 5))) { wait ||= !owners.size; continue; }
+        }
         folders.push(folder);
-        for (const entry of await inside(folder)) {
+        for (const entry of files) {
           const [kind, file = "", ...rest] = entry.split("/"), [end] = KINDS[kind] || [], record = end && !rest.length && file.endsWith(end);
           const { id: own } = record ? await store.identify(path.join(folder, entry)).catch(() => ({})) : {};
           found.push({ file: path.join(folder, entry), address: own ? `${key}/${kind}/${own}${end}` : `${key}/${entry}`, record: Boolean(own) });
@@ -88,8 +155,14 @@ async function strays(store) {
       }
     }
   }
-  return { found, folders };
+  return { found, folders, wait };
 }
+// The project that a file says it is of.
+async function projectOf(file) {
+  const text = await fs.readFile(file, "utf8").catch(() => "");
+  try { return file.endsWith(".canvas") ? JSON.parse(text).pencils?.project : opened(text)?.data.project; } catch { return undefined; }
+}
+const rest = async (store, files, times = 1) => (await Promise.all(files.map(async (file) => (await fs.stat(file)).mtimeMs <= Date.now() - store.patience * times))).every(Boolean);
 async function inside(folder, at = "") {
   const all = await fs.readdir(path.join(folder, at), { withFileTypes: true }).catch(() => []);
   return (await Promise.all(all.map((entry) => (entry.isDirectory() ? inside(folder, path.posix.join(at, entry.name)) : path.posix.join(at, entry.name))))).flat();
@@ -102,12 +175,12 @@ async function clear(folder) {
 // `wait`: look again later, because another device writes one of the files now. `boards`: the boards that got the version
 // of another device. This device puts its own changes back (boards.js) after the other notes are correct.
 export async function join(store) {
-  const { found, folders } = await strays(store);
-  for (const { file } of found) if ((await fs.stat(file)).mtimeMs > Date.now() - store.patience) return { wait: true, boards: [] };
+  const { found, folders, wait = false } = await strays(store);
+  if (!(await rest(store, found.map(({ file }) => file)))) return { wait: true, boards: [] };
   const said = [], boards = [];
   if (found.length) {
     await store.correct(async () => {
-      const old = path.join(store.root, ".pencils", "old"), moved = [];
+      const old = path.join(store.root, ".pencils", "old"), moved = [], known = await versions(store, found.map(({ address }) => address));
       await fs.mkdir(old, { recursive: true });
       for (const [at, one] of found.entries()) {
         const place = path.join(old, `${Date.now()}-${at}-${path.basename(one.address)}`);
@@ -117,48 +190,79 @@ export async function join(store) {
       store.changed();
       await store.locate();
       for (const one of moved) {
-        const { file, address, place } = one, target = path.join(store.root, store.placeOf(address)), texts = (await renames(store)).flatMap(({ texts }) => texts[address] ?? []);
-        if (!(await exists(target))) { // made on the other device, in the old folder
-          const own = one.record ? await store.freePlace(address, path.basename(file, path.extname(file))) : target;
-          await fs.mkdir(path.dirname(own), { recursive: true });
-          await store.journal.move(place, own);
-          store.changed();
-          await store.locate();
-        } else if (address.endsWith(".canvas")) boards.push([target, await store.takeBoard(target, await fs.readFile(place, "utf8"))]);
-        else if (address.endsWith(".md") && !address.endsWith("/identity.md")) await take(store, address, target, await fs.readFile(place, "utf8"), texts, said);
+        const { file, address, place } = one, target = path.join(store.root, store.placeOf(address));
+        try {
+          if (!(await exists(target))) { // made on the other device, in the old folder
+            const own = one.record ? await store.freePlace(address, path.basename(file, path.extname(file))) : target;
+            await fs.mkdir(path.dirname(own), { recursive: true });
+            await store.journal.move(place, own);
+            store.changed();
+            await store.locate();
+          } else if (address.endsWith(".canvas")) boards.push([target, await store.takeBoard(target, await fs.readFile(place, "utf8"))]);
+          else if (address.endsWith(".md") && !address.endsWith("/identity.md")) await take(store, address, target, await fs.readFile(place, "utf8"), known.get(address), said);
+        } catch (error) { // nobody can join this one: it stays in .pencils/old, and the others go on
+          if (!(error.status < 500 || error instanceof SyntaxError)) throw error;
+          said.push({ title: path.basename(target, path.extname(target)), copy: null });
+        }
       }
     });
     for (const one of said) store.events.emit("joined", one);
   }
   for (const folder of folders) await clear(folder);
-  return { wait: false, boards: boards.filter(([, saves]) => saves) };
+  return { wait, boards: boards.filter(([, saves]) => saves) };
 }
 
+const OWN = new Set(["id", "kind", "project", "saved_as", "created", "updated", "version", "number", "key", "aliases"]); // the home device knows them
+const differs = (data, before) => Object.keys({ ...data, ...before }).filter((key) => !OWN.has(key) && !same(short(data[key]), before[key]));
+// The versions that the other device can have had before its own change. `like`: those with the fewest differences from its
+// file. With no difference, nobody knows if that device changed a value back or changed nothing. `week`: each version of the
+// week before its change, for the text, which must not go away after a wrong guess. None of them: the log has a gap in that
+// week, so the version can be one that this device does not know.
+const WEEK = 7 * 86_400_000;
+function bases({ all, first, since }, { data, body }) {
+  const exact = all.filter((one) => one.data.updated === data.updated), known = all.slice(first), { created, updated } = known[0]?.data || {}, from = (Date.parse(data.updated) || Date.now()) - WEEK;
+  if (exact.length) return { like: exact, week: exact };
+  if (!known.length || (since > from && updated !== created && Date.parse(updated) > from)) return { like: [], week: [] };
+  const past = known.filter((one) => !(one.data.updated > data.updated)), named = past.filter((one) => one.data.saved_as === data.saved_as);
+  const counts = (named.length ? named : past.length ? past : known).map((one) => [differs(data, one.data).length + (one.body !== hash(body.trim())), one]), least = Math.min(...counts.map(([count]) => count));
+  const like = counts.filter(([count]) => count === least).map(([, one]) => one);
+  return { like, week: [...like, ...past.filter(({ at }) => at > from)] };
+}
 // Joins the text of a file that came back with the file of its record.
-async function take(store, address, file, text, texts, said) {
+async function take(store, address, file, text, known, said) {
   const raw = await fs.readFile(file, "utf8");
-  if (text === raw || texts.includes(text)) return; // nobody changed it
-  const [, project, kind] = address.split("/"), valid = await store.checks(address);
+  if (text === raw || known.all.some((one) => one.text === hash(text))) return; // nobody changed it
+  const [, project, kind] = address.split("/"), valid = await store.checks(address), before = store.before.get(file), id = path.posix.basename(address, ".md");
+  store.cache.delete(file); // the file itself, and not what this device knows of it
   const mine = await store.read(file).catch(() => { // Sync damaged this one too
-    const now = mend(raw, (store.before.get(file) ?? opened(texts.at(-1) ?? text))?.data ?? {}, valid);
-    if (!now) throw new Error(`Pencils cannot read ${file}`);
+    const now = mend(raw, (before && [id, project].includes(before.data.id) ? before : opened(text))?.data ?? {}, valid);
+    if (!now) throw Object.assign(new Error(`Pencils cannot read ${file}`), { status: 409 });
     return { ...now.record, damaged: now.record, data: now.data };
   });
-  const correct = mend(text, mine.data, valid), theirs = correct && { data: correct.data, body: correct.record.body }, known = texts.map(opened).filter(Boolean);
-  const before = known.findLast(({ data }) => data.saved_as === theirs?.data.saved_as) ?? known.at(-1);
-  let data = theirs ? fields(before?.data, mine.data, theirs.data) : mine.data, { body } = mine, second = null;
+  const correct = mend(text, mine.data, valid), theirs = correct && { data: correct.data, body: correct.record.body }, { like: from, week } = theirs ? bases(known, theirs) : { like: [], week: [] };
+  // A title that the file had its name from is no change, also if this device was not the home device then.
+  if (theirs && !from.some((one) => one.data.saved_as === theirs.data.saved_as)) { const { title, saved_as: saved } = theirs.data, name = readableName(title); if (saved && (fold(name) === fold(saved) || numbered(saved, name))) theirs.data.title = mine.data.title; }
+  const unsure = from.some((one) => !differs(theirs.data, one.data).length && one.body === hash(theirs.body.trim())) && differs(theirs.data, version(mine).data).length > 0;
+  const { data: wanted, both } = theirs ? fields(from.at(-1)?.data, mine.data, theirs.data) : { data: mine.data };
+  let data = wanted, { body } = mine, second = null;
   try { valid(data); } catch { data = mine.data; }
-  const theirBody = theirs ? theirs.body : text;
-  if (has(theirBody, body)) body = theirBody;
-  else if (!has(body, theirBody) && theirBody !== before?.body) second = theirBody;
-  if (body !== mine.body || Object.keys(data).some((key) => !same(data[key], mine.data[key])) || mine.damaged) await store.holding(file, mine.damaged ?? mine, () => store.write(file, { ...data, updated: now() }, body, mine.damaged ?? mine));
-  if (second === null) return;
-  const name = ` (another device, ${formatDateTime(theirs?.data.updated ?? now())})`, title = `${mine.data.title.slice(0, 299 - name.length)}${name}`, { type, status, priority, folder } = data;
-  if (!project.startsWith("o-") && address.startsWith("Projects/")) {
-    if (kind === "tasks") await store.createTask(project, { title, body: second, type, status, priority });
-    else await store.createDocument(project, { title, body: second, ...(kind === "documents" && { folder }) });
+  const theirBody = theirs ? theirs.body : text, sum = (text) => hash(text.trim());
+  if (!known.all.some((one) => one.body === sum(theirBody))) { // the other device changed it
+    if ((week.length && week.every((one) => one.body === sum(body))) || has(theirBody, body)) body = theirBody; // only that device
+    else if (!has(body, theirBody)) second = theirBody;
   }
-  said.push({ title: mine.data.title, copy: address.startsWith("Projects/") ? title : null });
+  if (body !== mine.body || Object.keys(data).some((key) => !same(data[key], mine.data[key])) || mine.damaged) {
+    await store.old(file, raw);
+    await store.holding(file, mine.damaged ?? mine, () => store.write(file, { ...data, updated: now() }, body, mine.damaged ?? mine));
+  }
+  const name = ` (another device, ${formatDateTime(theirs?.data.updated ?? now())})`, title = `${mine.data.title.slice(0, 299 - name.length)}${name}`, { type, status, priority, folder, parent } = data;
+  let copy = null;
+  if (second !== null && address.startsWith("Projects/") && !project.startsWith("o-")) try {
+    if (kind === "tasks") await store.createTask(project, { title, body: second, type, status, priority, ...(parent && { parent }) });
+    else await store.createDocument(project, { title, body: second, ...(kind === "documents" && { folder }) });
+    copy = title;
+  } catch (error) { if (!(error.status < 500)) throw error; }
+  if (second !== null || both || unsure) said.push({ title: mine.data.title, copy });
 }
 // Each line of `old` is in `text`, in the same order: nothing of it goes away with this text.
 function has(text, old) {
@@ -166,13 +270,16 @@ function has(text, old) {
   let at = 0;
   return old.split(/\r?\n/).every((line) => { if (!line.trim()) return true; at = lines.indexOf(line, at) + 1; return at > 0; });
 }
-const OWN = new Set(["id", "kind", "project", "saved_as", "created", "updated", "number", "key", "aliases"]); // the home device knows them
-// A property that one device changed has its value. Of two lists, nothing goes. If both changed another property, that of the home device stays.
+// A property that one device changed has its value. Of two lists, nothing goes. `both`: the two devices changed another
+// property, and the value of the home device stays.
 function fields(before = {}, mine, theirs) {
   const data = { ...mine };
-  for (const key of Object.keys(theirs)) if (!OWN.has(key) && !same(theirs[key], before[key])) {
-    if (Array.isArray(mine[key]) && Array.isArray(theirs[key])) data[key] = joined(same(mine[key], before[key]) ? [theirs[key], mine[key]] : [mine[key], theirs[key]]);
-    else if (same(mine[key], before[key])) data[key] = theirs[key];
+  let both = false;
+  for (const key of Object.keys(theirs)) if (!OWN.has(key) && !same(short(theirs[key]), before[key]) && !same(theirs[key], mine[key])) {
+    const only = same(short(mine[key]), before[key]), lists = [mine[key] ?? [], theirs[key] ?? []];
+    if (lists.every(Array.isArray)) data[key] = joined(only ? lists.reverse() : lists);
+    else if (only) data[key] = theirs[key];
+    else both = true;
   }
-  return data;
+  return { data, both };
 }
