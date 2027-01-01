@@ -8,7 +8,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { TRASH_DAYS } from "../../server/recovery.js";
 import { Problem } from "../../server/problem.js";
-import { boardID } from "../../server/names.js";
+import { boardID, boardSays } from "../../server/names.js";
 import { Store } from "../../server/store.js";
 import { hash } from "../../server/values.js";
 import { applyBoardDelta, boardDifference, equalValue } from "../../public/board-delta.js";
@@ -258,7 +258,8 @@ export class BoardStore extends Store {
       if (!sum && objects(source) !== objects(JSON.parse(before))) said.push({ title: now.data.title, copy: null });
       return null;
     }
-    if (now.data.sum && now.data.sum !== drawing(before)) { await this.old(file, before); said.push({ title: now.data.title, copy: null }); }
+    // With the same saves, it can also be a copy that a person made and changed. Then no device puts anything back.
+    if ((now.data.sum && now.data.sum !== drawing(before)) || !later(now.data.saves || {}, saves)) { await this.old(file, before); said.push({ title: now.data.title, copy: null }); }
     this.addressed(source, now.data.project);
     Object.assign(source.pencils, { title: now.data.title, saved_as: now.data.saved_as, saves: most(saves, { [NAMES]: now.data.saves?.[NAMES] || 0 }) });
     await this.swap(file, this.repathed(source, text), before);
@@ -288,7 +289,7 @@ export class BoardStore extends Store {
   }
 
   // A board can be megabytes, and a list needs only its summary. The index file keeps the summaries between two starts.
-  summaries = new Map(); // path of a board -> [times and size, its summary, the ID in the file]: a copy has another ID
+  summaries = new Map(); // path of a board -> [times and size, its summary, the ID that the file says]: a copy has another ID
   async summary(project, file) {
     const { mtimeMs, ctimeMs, size } = await fs.stat(file), key = `${mtimeMs}:${ctimeMs}:${size}`;
     const id = boardID(path.basename(this.address(file), ".canvas")); // a copy can become the board, with no change of its file
@@ -297,17 +298,17 @@ export class BoardStore extends Store {
       const record = await super.read(file); // without the undo log, which is a file of its own
       this.validateBoard(record.data);
       await this.saw(file, record.data.saves);
-      this.summaries.set(file, one = [key, this.boardSummary(record, file), this.files.get(`${project}/boards`)?.all.get(path.basename(file, ".canvas"))?.said ?? id]);
+      this.summaries.set(file, one = [key, this.boardSummary(record, file), record.said]);
     }
     if (one[1].project !== project) throw new Error("Project ID does not match the folder.");
     return structuredClone(one[1]);
   }
   // The ID of a board that did not change is with its summary, so a start does not read the board for it.
   async identify(file) {
-    const [key, item, id] = this.summaries.get(file) || [];
+    const [key, item, said] = this.summaries.get(file) || [];
     if (!key) return super.identify(file);
     const { mtimeMs, ctimeMs, size } = await fs.stat(file);
-    return key === `${mtimeMs}:${ctimeMs}:${size}` ? { id, title: item.title, saved: item.saved_as, updated: item.updated } : super.identify(file);
+    return key === `${mtimeMs}:${ctimeMs}:${size}` ? { ...boardSays(said, path.basename(file, ".canvas")), title: item.title, saved: item.saved_as, updated: item.updated } : super.identify(file);
   }
   // A new path of a file is no change of the board: what the Canvas changed must still show, and the undo log of a server stays.
   repathed(source, text, project) {

@@ -296,3 +296,83 @@ test("the log of the names is whole after a stop while it drops old lines", asyn
     assert.equal(await store.taken("Projects/p-garden01/tasks/t-new00001.md", "Dig"), true, `stop ${stop}`);
   }
 });
+
+const B = `${P}/boards`, objects = (text) => JSON.parse(text).nodes.map(({ id }) => id).sort();
+const without = (text, id) => { const canvas = JSON.parse(text); canvas.nodes = canvas.nodes.filter((node) => node.id !== id); return JSON.stringify(canvas, null, "\t"); }; // as Obsidian's Canvas
+
+test("a file that nobody can correct stays away, and the healthy one joins in the same turn", async (t) => {
+  quiet(t);
+  const { devices: [desk, phone] } = await world();
+  for (const id of ["one", "two"]) await phone.change(`/p-garden01/tasks/t-${id}00001`, { body: `From the phone ${id}.` });
+  await desk.change(CARD, { title: "Dig the beds" });
+  await desk.change("/p-garden01/tasks/t-two00001", { title: "Sow" });
+  await desk.sync(); await phone.sync(); await desk.sync();
+  const file = `${P}/tasks/Sow.md`;
+  await desk.put({ [file]: read(desk.memory, file).replace("due: null\n", "due: null\nmine: 1\nmine: 2\n") });
+  await desk.store.tidy();
+  assert.deepEqual(desk.names().filter((name) => /^(Dig|Plant)\.md$/.test(name)), []);
+  assert.match(read(desk.memory, `${P}/tasks/Dig the beds.md`), /From the phone one\./);
+  assert.equal(await desk.store.tidy(), false, "nothing is left to do");
+});
+
+test("a copy of a board or a card with an earlier name of it is a file of the person", async () => {
+  const { devices: [desk] } = await world();
+  await desk.draw("n-first");
+  await desk.change("/p-garden01/boards/b-plan0001", { title: "Route" });
+  await desk.change(CARD, { title: "Dig the beds" });
+  const text = read(desk.memory, `${B}/Route.canvas`), card = read(desk.memory, `${P}/tasks/Dig the beds.md`);
+  await desk.put({ [`${B}/Plan.canvas`]: without(text, "n-first"), [`${P}/tasks/Dig.md`]: card });
+  await desk.store.tidy();
+  assert.ok(objects(read(desk.memory, `${B}/Route.canvas`)).includes("n-first"));
+  assert.deepEqual(desk.names("boards"), ["Plan.canvas", "Route.canvas"]);
+  const { boards, warnings } = await desk.ask("GET", "/p-garden01");
+  assert.equal(new Set(boards.map(({ id }) => id)).size, 2);
+  assert.match(warnings.join("\n"), /"Dig" and "Dig the beds" are the same card/);
+});
+
+test("nobody knows if an earlier file of a board is a copy: the version that goes stays in the hidden folder, and a message says so", async () => {
+  const { devices: [desk] } = await world();
+  await desk.draw("n-first");
+  const text = read(desk.memory, `${B}/Plan.canvas`);
+  await desk.put({ [`${B}/Plan.canvas`]: undefined, [`${B}/Roadmap.canvas`]: text });
+  await desk.ask("GET", "/p-garden01");
+  await desk.put({ [`${B}/Plan.canvas`]: without(text, "n-first") });
+  await desk.store.tidy();
+  assert.deepEqual(desk.names("boards"), ["Roadmap.canvas"]);
+  assert.ok([...desk.memory.files.keys()].some((path) => path.includes("/.pencils/old/") && read(desk.memory, path).includes("n-first")));
+  assert.deepEqual(desk.said, [{ title: "Plan", copy: null }]);
+});
+
+test("a list of the boards before the store knows of a new file does not change the ID of the board", async () => {
+  const { devices: [desk] } = await world(), text = read(desk.memory, `${B}/Plan.canvas`);
+  desk.memory.put(`${B}/Roadmap.canvas`, text);
+  await desk.store.migrateBoards("p-garden01");
+  desk.store.changed(`/${B}/Roadmap.canvas`);
+  await desk.ask("GET", "");
+  await desk.put({ [`${B}/Plan.canvas`]: undefined });
+  assert.equal((await desk.ask("GET", "/p-garden01/boards/b-plan0001")).on_disk, "Projects/Garden/boards/Roadmap.canvas");
+});
+
+test("a person draws on the new name of a board before Sync takes the old file away: the board keeps its ID on each device", async () => {
+  const { devices } = await world();
+  for (const device of devices) {
+    device.store.patience = 60_000;
+    await device.put({ [`${B}/Roadmap.canvas`]: read(device.memory, `${B}/Plan.canvas`) });
+    const { boards } = await device.ask("GET", "/p-garden01");
+    await device.draw("n-new", boards.find(({ on_disk: file }) => file.endsWith("Roadmap.canvas")).id);
+    await device.put({ [`${B}/Plan.canvas`]: undefined });
+    await device.index.save();
+    await device.open(device.at === 0, 60_000);
+    const board = await device.ask("GET", "/p-garden01/boards/b-plan0001");
+    assert.ok(board.nodes.some(({ id }) => id === "n-new"), `device ${device.at}`);
+  }
+});
+
+test("a copy of a board and a copy of its project: the home device goes on with its work", async (t) => {
+  const said = quiet(t), { devices: [desk] } = await world(), text = read(desk.memory, `${B}/Plan.canvas`);
+  await desk.put({ [`${B}/Archive.canvas`]: text });
+  await desk.ask("GET", "/p-garden01");
+  await desk.put(Object.fromEntries(visible(desk.memory).filter((path) => path.startsWith(P)).map((path) => [path.replace(P, `${P} copy`), read(desk.memory, path)])));
+  await desk.store.tidy();
+  assert.deepEqual(said, []);
+});

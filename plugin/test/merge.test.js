@@ -215,3 +215,20 @@ test("a wrong value that needs no other note gets its correction at once", async
   await store.tidy();
   assert.match(read(memory, path), /priority: medium/);
 });
+
+test("the home device corrects a note when a merge damages the line after its properties", async () => {
+  const memory = garden(), store = makeStore({ adapter: memory.adapter, vault: memory.vault }, "Pencils", { home: true, device: "desk", person: "Ada" }), file = `${P}/project.md`, text = read(memory, file);
+  await cards(store);
+  for (const end of ["841---", "17Z---", ".5---"]) {
+    memory.put(file, text.replace(/\n---\n$/, `\nupdated: 2027-01-01T19:17:02.80Z\n${end}\n`));
+    store.changed(`/${file}`);
+    assert.equal((await ask(store, "GET", "")).status, 422);
+    await store.tidy();
+    await cards(store);
+  }
+  const body = read(memory, file).replace(/\n---\n$/, "\n---\nLines: 5---\n17---\n");
+  memory.put(file, body);
+  store.changed(`/${file}`);
+  await store.tidy();
+  assert.equal(read(memory, file), body, "a line of the text is no end of the properties");
+});

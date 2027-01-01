@@ -89,6 +89,7 @@ export function readableName(title) {
   return name.replace(/^(con|prn|aux|nul|com[\d¹²³]|lpt[\d¹²³])(?=\.|$)/i, "$1_").replace(/^([tdbpoa])-(?=[\w-]+$)/, "$1 ") || "Untitled"; // "t-shirt" looks like an ID
 }
 export const boardID = (name) => (idPattern.test(name) ? name : `b-${hash(name).slice(0, 16)}`); // of a canvas that Pencils did not write
+export const boardSays = (id, name) => (typeof id === "string" && idPattern.test(id) ? { id, written: true } : { id: boardID(name), written: false }); // `id` is what the file says
 export const gone = () => new Problem(404, "This file no longer exists. Refresh the workspace.");
 // The text has titles and names of files. Only an administrator gets it (server/http/application.ts).
 const double = (text) => Object.assign(new Problem(409, text), { shown: "Pencils found the same record in two places, and changes neither. Ask an administrator to open the project and read the message there." });
@@ -171,7 +172,7 @@ export function installNames(Store) {
       const names = (await this.entries(path.relative(this.root, folder))).filter((entry) => entry.isFile() && entry.name.endsWith(end)).map(({ name }) => name.slice(0, -end.length));
       const others = names.filter((name) => !OWN.test(name));
       for (let start = 0; start < others.length; start += 16) await Promise.all(others.slice(start, start + 16).map(async (name) => {
-        const file = path.join(folder, name + end), before = !dirty.has(file) && old?.all.get(name), key = before && !doubt ? before.key : await keyOfFile(file);
+        const file = path.join(folder, name + end), before = !dirty.has(file) && old?.all.get(name), key = before && !doubt && before.written !== false ? before.key : await keyOfFile(file); // the first save of a canvas writes its ID
         all.set(name, before && before.key === key ? { ...before, id: before.said ?? before.id, copy: false } : { key, ...await this.identify(file).catch(() => ({})) });
       }));
       for (const name of others) one.folded.set(fold(name), name);
@@ -180,27 +181,34 @@ export function installNames(Store) {
       for (const [id, files] of groups) {
         const same = owned.has(id) ? [id, ...files] : files.sort();
         // A canvas that Obsidian copied is a board of its own. The name that Pencils gave tells the board from its copies.
-        const right = kind === "boards" && same.length > 1 ? same.filter((name) => name === id || plain(String(all.get(name).saved ?? "")) === plain(name)) : same;
+        const right = kind === "boards" && same.length > 1 ? same.filter((name) => owned.has(name) || plain(String(all.get(name).saved ?? "")) === plain(name)) : same;
         if (right.length > 1) { one.twins.set(id, sameText(same, what, files.map((name) => all.get(name).title).find(Boolean) || id)); continue; }
-        const before = old?.names.get(id), name = same.find((name) => boardID(name) === id) ?? (same.includes(before) ? before : right[0]) ?? await this.original(folder, same, all);
+        // An ID that is in the file is stronger than one that comes only from the name.
+        const sure = same.filter((name) => owned.has(name) || all.get(name).written), those = owned.has(id) ? [id] : sure.length ? sure : same, before = old?.names.get(id);
+        const name = (those.includes(before) ? before : those.find((name) => boardID(name) === id) ?? those.find((name) => right.includes(name))) ?? await this.original(folder, those, all);
         if (name !== id) one.names.set(id, name);
-        for (const copy of same) if (copy !== name) { Object.assign(all.get(copy), { said: id, id: boardID(copy), copy: true, since: all.get(copy).since ?? Date.now() }); one.names.set(boardID(copy), copy); }
+        for (const copy of same) if (copy !== name) {
+          let own = boardID(copy);
+          for (let n = 2; groups.has(own) || owned.has(own); n++) own = boardID(`${copy}/${n}`); // another board has this ID, and no file has a name with "/"
+          Object.assign(all.get(copy), { said: id, id: own, copy: true, since: all.get(copy).since ?? Date.now() });
+          one.names.set(own, copy);
+        }
       }
       for (const [name, file] of all) { if (file.id) claim(one.ids, name, file.id); if (!file.copy) file.since = undefined; }
       return one;
     },
     // No board has the name that Pencils gave, because a person gave another one. The last save of Pencils went into the
-    // board and not into a copy. Without a save after the copy, the older file is the board.
+    // board and not into a copy. Without a save after the copy, a program made "Plan 1" from "Plan", and the older file is the board.
     async original(folder, same, all) {
       if (same.length === 1) return same[0];
       const born = new Map(await Promise.all(same.map(async (name) => [name, (await fs.stat(path.join(folder, `${name}.canvas`)).catch(() => ({}))).birthtimeMs || 0])));
-      return same.sort((a, b) => String(all.get(b).updated ?? "").localeCompare(String(all.get(a).updated ?? "")) || born.get(a) - born.get(b))[0];
+      return same.sort((a, b) => String(all.get(b).updated ?? "").localeCompare(String(all.get(a).updated ?? "")) || a.includes(b) - b.includes(a) || born.get(a) - born.get(b))[0];
     },
     // A note that a person damaged keeps its ID here, so that the error says what is wrong with it.
     async identify(file) {
       if (file.endsWith(".canvas")) {
         const name = path.basename(file, ".canvas"), { id, title = name, saved_as: saved, updated } = JSON.parse(await fs.readFile(file, "utf8")).pencils || {};
-        return { id: typeof id === "string" && idPattern.test(id) ? id : boardID(name), title, saved, updated };
+        return { ...boardSays(id, name), title, saved, updated };
       }
       try {
         const { data: { id, title, saved_as: saved }, plain } = await this.read(file);
@@ -249,7 +257,7 @@ export function installNames(Store) {
       if (old !== undefined) { one.all.delete(old); one.folded.delete(fold(old)); leave(one.ids, old, id); one.names.delete(id); }
       if (now === id) return void one.own.add(id);
       one.own.delete(id);
-      one.all.set(now, { id, saved: now });
+      one.all.set(now, { id, saved: now, written: true });
       one.folded.set(fold(now), now);
       claim(one.ids, now, id);
       one.names.set(id, now);
@@ -390,12 +398,14 @@ export function installNames(Store) {
     },
     // A copy of a board has its name from a person, and still has the ID and `saved_as` of the first one.
     copied(key) { const [, project, kind] = key.split("/"); return Boolean(kind && this.files.get(`${project}/${kind}`)?.all.get(this.present(key))?.copy); },
+    // The copies of a board that still have its ID in the file. Two folders of one project: nobody writes into them.
     copies() {
-      return [...this.files].filter(([key]) => key.endsWith("/boards")).flatMap(([key, { all }]) => [...all].filter(([, { copy }]) => copy)
-        .map(([name, { since }]) => ({ file: path.join(this.projectDir(key.split("/")[0]), "boards", `${name}.canvas`), rested: Date.now() - since >= this.copyRest })));
+      return [...this.files].filter(([key]) => key.endsWith("/boards") && this.places.has(`Projects/${key.split("/")[0]}`)).flatMap(([key, { all }]) => [...all].filter(([, { copy, written }]) => copy && written)
+        .map(([name, { id, said, since }]) => ({ file: path.join(this.projectDir(key.split("/")[0]), "boards", `${name}.canvas`), id, first: `Projects/${key}/${said}.canvas`, said, rested: Date.now() - since >= this.copyRest })));
     },
-    async ownIDs() {
-      for (const { file, rested } of this.copies()) if (rested) await this.repath(file).catch((error) => { if (!(error.status < 500 || missing(error))) throw error; });
+    // `gone`: the address of a board that a person deletes now. Its copies do not wait, or one of them becomes this board.
+    async ownIDs(gone) {
+      for (const { file, id, first, rested } of this.copies()) if (rested || first === gone) await this.repath(file, { id }).catch((error) => { if (!(error.status < 500 || missing(error))) throw error; });
     },
     // "Dig 2" is right for the title "Dig" while it has this title, also if the other "Dig" is gone.
     async fits(key, name, want, same) { return fold(name) === fold(want) || (numbered(name, want) && (same || await this.taken(key, want))); },
@@ -523,9 +533,9 @@ export function installNames(Store) {
       }
     },
     // Writes the present paths into a board. Nothing else in it changes, so it makes no version and no undo step. `place` is
-    // the folder that its project had, for a canvas that does not say it. A copy of a board gets its own ID here.
-    async repath(file, { place, ...saved } = {}) {
-      const text = await fs.readFile(file, "utf8"), source = JSON.parse(text), address = this.address(file), [base, at] = address.split("/"), project = source.pencils?.project ?? (base === "Projects" ? at : place?.project);
+    // the folder that its project had, for a canvas that does not say it. `id`: the own ID of a copy.
+    async repath(file, { place, id, ...saved } = {}) {
+      const text = await fs.readFile(file, "utf8"), source = JSON.parse(text), [base, at] = this.address(file).split("/"), project = source.pencils?.project ?? (base === "Projects" ? at : place?.project);
       let other = !source.pencils; // a change that an open page of this board must know
       if (!source.pencils && place) source.nodes = source.nodes.map((node) => (node.file?.startsWith(`${place.old}/`) ? { ...node, file: `Projects/${project}/${this.turned(project, node.file.slice(place.old.length + 1).split("/"), "ids").join("/")}` } : node));
       this.addressed(source, project);
@@ -535,7 +545,7 @@ export function installNames(Store) {
         if (this.places.has(address.split("/").slice(0, 2).join("/")) && node.file !== this.pathOf(address)) { node.file = this.pathOf(address); other = true; }
       }
       if ("saved" in saved) source.pencils.saved_as = saved.saved;
-      if (base === "Projects" && typeof source.pencils?.id === "string" && !this.copies().some((one) => one.file === file && !one.rested)) { const id = path.posix.basename(address, ".canvas"); other ||= source.pencils.id !== id; source.pencils.id = id; }
+      if (id && source.pencils) { source.pencils.id = id; other = true; }
       const now = this.repathed(source, text, project);
       if (now === text) return;
       await this.swap(file, now, text);

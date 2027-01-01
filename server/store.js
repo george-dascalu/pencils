@@ -33,7 +33,7 @@ function parse(text, file, store) {
   if (file.endsWith(".canvas") || /^\s*\{/.test(text)) {
     try {
       const address = store.address(file), [base, project] = address.split("/"),
-        source = JSON.parse(text), named = store.addressed(source, base === "Projects" ? project : undefined);
+        source = JSON.parse(text), named = store.addressed(source, base === "Projects" ? project : undefined), said = source.pencils?.id;
       const name = path.basename(file, ".canvas");
       const defaults =
         base === "Projects"
@@ -47,6 +47,7 @@ function parse(text, file, store) {
       return {
         data,
         canvas: true,
+        said, // its ID, as the file says it
         body: source.pencils?.body || "",
         revision: named ? store.boardRevision(source) : hash(text),
         raw: text,
@@ -518,6 +519,9 @@ export class Store {
     }
     if (doc && existing && "saved_as" in data) { if (data.saved_as === undefined) doc.delete("saved_as"); else doc.set("saved_as", data.saved_as); } // the template can be an older version
     const canvasDocument = file.endsWith(".canvas") ? encodeCanvas(data) : null;
+    // This file can be the new name of a board whose old file is still there. So it keeps the ID of the board for some minutes.
+    const copy = canvasDocument && existing && this.copies().find((one) => one.file === file && !one.rested);
+    if (copy) canvasDocument.pencils.id = copy.said;
     const text = canvasDocument
       ? this.canvasText({
           ...canvasDocument,

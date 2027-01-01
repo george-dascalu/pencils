@@ -680,6 +680,7 @@ export function installRecovery(Store) {
       const folder = path.join(this.root, ".trash");
       await this.safe(folder);
       await fs.mkdir(folder, { recursive: true });
+      if (kind === "boards") await this.ownIDs(this.address(file));
       await this.journal.move(kind === "project" ? this.projectDir(project) : file, path.join(folder, trashName(kind === "project" ? project : id, kind === "project" ? path.dirname(file) : file)));
       this.auditRecord(current, null, "deleted");
       this.changed();

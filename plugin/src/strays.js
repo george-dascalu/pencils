@@ -120,6 +120,8 @@ async function strays(store) {
     const like = (one) => (name) => plain(name) === plain(one), given = (name) => all.some(like(name)), newest = all.findLast((one) => names.some(like(one))), right = (last !== null && names.find(like(last)) || undefined) ?? names.find((name) => !given(name)) ?? (newest && names.find(like(newest))), old = names.filter((name) => name !== right && given(name));
     return right !== undefined && old.length === names.length - 1 ? { right, old } : { old: [] };
   };
+  // A file with an earlier name that says the name of today is a copy that a person made later.
+  const copied = async (file, right) => plain(String((await store.identify(file).catch(() => ({}))).saved ?? "")) === plain(right);
   const entries = new Map(await Promise.all(["Projects", "Organisations"].map(async (base) => [base, (await store.entries(base)).map(({ name }) => name)])));
   let wait = false;
   for (const [key, all] of given) if (!store.soon.has(key)) {
@@ -130,17 +132,21 @@ async function strays(store) {
       const names = [...one.all].filter(([, { id, said }]) => (said ?? id) === own).map(([name]) => name);
       if (!names.length) continue;
       if (await exists(path.join(store.root, folder, kind, own + end))) names.push(own);
-      for (const name of split(names, all).old) found.push({ file: path.join(store.root, folder, kind, name + end), address: key });
+      const { right, old } = split(names, all);
+      for (const name of old) { const file = path.join(store.root, folder, kind, name + end); if (!(await copied(file, right))) found.push({ file, address: key }); }
     } else if (base === "Organisations") {
       const names = entries.get(base).filter((name) => name.endsWith(".md")).map((name) => name.slice(0, -3)).filter((name) => store.owners.get(`${base}/${plain(name)}`) === key);
-      for (const name of split(names, all).old) found.push({ file: path.join(store.root, base, `${name}.md`), address: `${key}.md` });
+      const { right, old } = split(names, all);
+      for (const name of old) { const file = path.join(store.root, base, `${name}.md`); if (!(await copied(file, right))) found.push({ file, address: `${key}.md` }); }
     } else {
       const { right } = split(entries.get(base).filter((name) => store.owners.get(`${base}/${plain(name)}`) === key), all);
       if (right === undefined) continue;
       for (const name of entries.get(base)) { // also a folder without its project.md, which Sync did not bring back
         const owner = store.owners.get(`${base}/${plain(name)}`);
         if (name === right || !all.some((one) => one !== null && plain(one) === plain(name)) || ![key, undefined].includes(owner)) continue;
-        const folder = path.join(store.root, base, name), files = await inside(folder);
+        const folder = path.join(store.root, base, name);
+        if (await copied(path.join(folder, "project.md"), right)) continue;
+        const files = await inside(folder);
         if (!owner) { // a person can give this name to a folder of another project, and Sync brings its project.md later
           const owners = new Set(await Promise.all(files.filter((file) => /\.(md|canvas)$/.test(file)).map((file) => projectOf(path.join(folder, file)))));
           owners.delete(undefined);
@@ -244,7 +250,7 @@ async function take(store, address, file, text, known, said) {
   store.cache.delete(file); // the file itself, and not what this device knows of it
   const mine = await store.read(file).catch(() => { // Sync damaged this one too
     const now = mend(raw, (before && [id, project].includes(before.data.id) ? before : opened(text))?.data ?? {}, valid);
-    if (!now) throw Object.assign(new Error(`Pencils cannot read ${file}`), { status: 409 });
+    if (!now) throw Object.assign(new Error(`Pencils cannot read ${file}`), { status: 422 });
     return { ...now.record, damaged: now.record, data: now.data };
   });
   const correct = mend(text, mine.data, valid), theirs = correct && { data: correct.data, body: correct.record.body }, { like: from, week } = theirs ? bases(known, theirs) : { like: [], week: [] };

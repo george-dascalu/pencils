@@ -2,9 +2,10 @@
 // calls to the adapter. `wait` is the time of one call in milliseconds, and the calls wait for each other, as on a phone.
 // `stop` is the number of the write at which the app stops: this write does half of its work, and no later call does any.
 // `fail` is the number of a write that does half of its work and fails, while the app goes on.
+let clock = 1_700_000_000_000; // one for all: after a copy of a vault, no changed file gets the time of its earlier version
 export function memoryVault(start = {}, { wait = 0, stop = Infinity, fail } = {}) {
   const files = new Map(), folders = new Set(["", ".obsidian", ".obsidian/plugins", ".obsidian/plugins/pencils"]), calls = {}, late = new Map(); // late: what the tree still says about a file
-  let clock = 1_700_000_000_000, last = Promise.resolve(), writes = 0;
+  let last = Promise.resolve(), writes = 0;
   const size = (data) => (typeof data === "string" ? new TextEncoder().encode(data).length : data.byteLength);
   const parent = (path) => path.split("/").slice(0, -1).join("/");
   const grow = (path) => { for (let at = path; at; at = parent(at)) folders.add(at); };
