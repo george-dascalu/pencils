@@ -119,7 +119,7 @@ export function documentMarkdown({ documents, project, esc, icon, cards = () => 
         },
         renderer(token) {
           const [ref, alias] = token.reference.split("|");
-          const record = resolveDocument(ref, documents()) || (ref.startsWith('#') ? context.at(-1) : null);
+          const record = resolveDocument(ref, documents(), cards()) || (ref.startsWith('#') ? context.at(-1) : null);
           const label = alias || record?.title || ref;
           if (record && token.embed) {
             const fragment = ref.includes("#") ? ref.slice(ref.indexOf("#")) : "";

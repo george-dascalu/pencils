@@ -221,6 +221,8 @@ export class WriteJournal {
       });
       await this.persist();
     }
+    // shortcut: no file system has a move that fails on a file in the way, so this looks at the last moment.
+    if (await fs.lstat(target).then(() => true, () => false)) throw new Problem(409, `"${path.basename(target)}" is the name of another file now. Save again.`);
     await fs.rename(source, target);
   }
   // On an adapter a stop can leave a part of the new text, or of the old one if it stopped a rollback (`restoring`).

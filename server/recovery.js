@@ -6,7 +6,6 @@ import { createHash, randomUUID } from "node:crypto";
 import { zip, unzip } from "fflate";
 import { Problem } from "./problem.js";
 import { withoutPlans } from "./data-sources.js";
-import { readableName } from "./names.js";
 import { readDocumentTable } from "./document-sheets.js";
 import {
   BACKUP_BYTES,
@@ -133,17 +132,27 @@ function withoutUndoLog(record) {
   delete source.pencils.operations;
   return JSON.stringify(source, null, 2) + "\n";
 }
+// The name in Trash has the ID, so that it is the only one, and the name that the file had: a person can have given it.
+export function trashName(id, file) {
+  const end = path.extname(file) in { ".md": 1, ".canvas": 1 } ? path.extname(file) : "", name = path.basename(file, end), whole = `${Date.now()}-${id} ${name}${end}`;
+  return name === id || Buffer.byteLength(whole) > 255 ? `${Date.now()}-${id}${end}` : whole;
+}
 export function installRecovery(Store) {
   Object.assign(Store.prototype, {
-    resolveFile(relative) {
+    // The path of a file in a backup: its names are not those of the vault now.
+    vaultPath(relative) {
       if (
         typeof relative !== "string" ||
         relative.includes("\\") ||
         relative.includes("\0") ||
         relative.split("/").some((p) => p === ".." || p.startsWith(".")) ||
-        !/^(Projects|Organisations)\//.test(relative)
+        !/^(Projects|Organisations)\//.test(relative) ||
+        !path.resolve(this.root, relative).startsWith(this.root + path.sep)
       )
         throw new Problem(400, "Invalid vault path.");
+    },
+    resolveFile(relative) {
+      this.vaultPath(relative);
       const address = this.address(relative), [, project, kind = "boards", id, board] = /^Projects\/([\w-]+)\/(?:(tasks|documents)\/([\w-]+)\.md|boards\/([\w-]+)\.canvas)$/.exec(address) || [];
       const file = project ? this.file(project, kind, id ?? board) : path.resolve(this.root, this.placeOf(address));
       if (!file.startsWith(this.root + path.sep))
@@ -382,7 +391,7 @@ export function installRecovery(Store) {
       if (bytes.length > BACKUP_BYTES)
         throw new Problem(413, "Upload a backup ZIP up to 220 MB.");
       const files = await unpack(bytes);
-      for (const name of Object.keys(files)) this.resolveFile(name);
+      for (const name of Object.keys(files)) this.vaultPath(name);
       if (
         !Object.keys(files).some((name) =>
           /^Organisations\/[^/]+\.md$/.test(name),
@@ -416,7 +425,7 @@ export function installRecovery(Store) {
           await this.safe(file);
           const relative = path.relative(dir, file).split(path.sep).join("/");
           if (entry.isFile()) {
-            this.resolveFile(relative); files++; bytes += (await fs.stat(file)).size;
+            this.vaultPath(relative); files++; bytes += (await fs.stat(file)).size;
             if (/^Organisations\/[^/]+\.md$/.test(relative)) organisations++;
           }
         }
@@ -424,7 +433,7 @@ export function installRecovery(Store) {
         return { ok: true, files, bytes };
       }
       const entries = await unpack(await this.backupBytes(id));
-      for (const name of Object.keys(entries)) this.resolveFile(name);
+      for (const name of Object.keys(entries)) this.vaultPath(name);
       if (
         !Object.keys(entries).some((name) =>
           /^Organisations\/[^/]+\.md$/.test(name),
@@ -526,7 +535,7 @@ export function installRecovery(Store) {
         )
       )
         throw new Problem(400, "Backup has no organisations.");
-      for (const name of Object.keys(entries || {})) this.resolveFile(name);
+      for (const name of Object.keys(entries || {})) this.vaultPath(name);
       const backup = await this.createBackup("before restore");
       const staging = path.join(this.journal.root, this.journal.active.id, "restore"),
         old = path.join(staging, "old");
@@ -668,12 +677,7 @@ export function installRecovery(Store) {
       const folder = path.join(this.root, ".trash");
       await this.safe(folder);
       await fs.mkdir(folder, { recursive: true });
-      const source = kind === "project" ? this.projectDir(project) : file;
-      const target = path.join(
-        folder,
-        `${Date.now()}-${kind === "project" ? path.basename(source) : `${id}${path.extname(file)}`}`,
-      );
-      await this.journal.move(source, target);
+      await this.journal.move(kind === "project" ? this.projectDir(project) : file, path.join(folder, trashName(kind === "project" ? project : id, kind === "project" ? path.dirname(file) : file)));
       this.auditRecord(current, null, "deleted");
       this.changed();
       if (kind === "project") await this.locate();
@@ -693,17 +697,15 @@ export function installRecovery(Store) {
     async restoreTrash(key) {
       const item = (await this.trash()).find((t) => t.key === key);
       if (!item) throw new Problem(404, "Trash item not found.");
-      let target;
-      if (item.kind === "project") {
-        await this.getOrganisation(item.organisation);
-        target = this.projectDir(item.id);
-        if (!this.places.has(`Projects/${item.id}`)) target = await this.freePlace(`Projects/${item.id}`, key.slice(key.indexOf("-") + 1));
-      } else {
-        await this.read(this.file(item.project, "project"));
-        const kind = item.kind === "board" ? "boards" : item.kind === "document" ? "documents" : "tasks", { saved_as: saved, title } = (await this.read(path.join(this.root, ".trash", key))).data;
-        target = this.file(item.project, kind, item.id);
-        // A file that had its ID as the name has it again.
-        if (this.givesNames && saved && path.parse(target).name === item.id && !(await fs.stat(target).catch(() => null))) target = await this.freePlace(`Projects/${item.project}/${kind}/${path.basename(target)}`, readableName(title));
+      const source = path.join(this.root, ".trash", key), whole = item.kind === "project", note = whole ? path.join(source, "project.md") : source;
+      const kind = { task: "tasks", document: "documents", board: "boards" }[item.kind], [, name] = key.slice(0, whole ? undefined : -path.extname(key).length).split(`-${item.id} `);
+      if (whole) await this.getOrganisation(item.organisation); else await this.read(this.file(item.project, "project"));
+      let target = whole ? this.projectDir(item.id) : this.file(item.project, kind, item.id);
+      // It gets its name back, or this name with a number. An old file has its ID as the name again.
+      if (name && this.givesNames && !(await fs.stat(target).catch(() => null))) {
+        target = await this.freePlace(whole ? `Projects/${item.id}` : `Projects/${item.project}/${kind}/${item.id}${path.extname(key)}`, name);
+        const now = path.basename(target, whole ? "" : path.extname(key));
+        if (now !== name && (await this.read(note)).data.saved_as === name) await this.resave(note, now);
       }
       await this.safe(target);
       try {
@@ -713,7 +715,7 @@ export function installRecovery(Store) {
         if (error.code !== "ENOENT") throw error;
       }
       await fs.mkdir(path.dirname(target), { recursive: true });
-      await this.journal.move(path.join(this.root, ".trash", key), target);
+      await this.journal.move(source, target);
       if (item.kind !== "project") this.auditRecord(null, await this.read(target), "restored");
       this.changed();
       await this.locate();

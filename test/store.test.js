@@ -339,7 +339,7 @@ test("files Pencils can't trust are reported and left out: broken frontmatter, t
     "t-open": "---\nid: t-open\ntitle: Never closed\n",
     "t-list": "---\n- a list\n---\n",
     "t-json": "{ not a canvas",
-    "t-renamed": raw,
+    "t-0123abcd": raw, // it has the name of an ID from Pencils, and another ID
     "t-moved": raw.replaceAll(good.id, "t-moved").replace(`project: ${project.id}`, "project: p-elsewhere"),
     "t-shipped": raw.replaceAll(good.id, "t-shipped").replace("status: todo", "status: shipped"),
   };
@@ -350,7 +350,7 @@ test("files Pencils can't trust are reported and left out: broken frontmatter, t
   assert.match(reasons["t-open"], /Invalid YAML frontmatter/);
   assert.match(reasons["t-list"], /must be a YAML mapping/);
   assert.match(reasons["t-json"], /Invalid canvas/);
-  assert.match(reasons["t-renamed"], /ID must match the filename/);
+  assert.match(reasons["t-0123abcd"], /ID must match the filename/);
   assert.match(reasons["t-moved"], /Project ID does not match the folder/);
   assert.match(reasons["t-shipped"], /status/i);
   const document = await store.createDocument(project.id, { title: "Notes" }), file = onDisk(root, document.file);

@@ -44,7 +44,7 @@ test("the address of a record has the ID, not the name of the folder, so an open
   await rename(`Organisations/${organisation.id}.md`, "Organisations/Home.md");
   const { projects: [listed] } = await store.list(), { tasks: [now], boards: [board] } = await store.snapshot(project.id);
   assert.equal(listed.file, `Projects/${project.id}/project.md`);
-  assert.equal(listed.place, "Projects/Garden", "where a person finds it");
+  assert.equal(listed.on_disk, "Projects/Garden", "where a person finds it");
   assert.equal(now.file, `Projects/${project.id}/tasks/${card.id}.md`);
   assert.equal(board.file, `Projects/${project.id}/boards/${board.id}.canvas`);
   assert.equal((await store.getOrganisation(organisation.id)).file, `Organisations/${organisation.id}.md`);
@@ -109,9 +109,10 @@ test("a copy of the note of an organisation gives an error too", async (t) => {
   const { store, organisation, at } = await vault(t);
   await fs.copyFile(at(`Organisations/${organisation.id}.md`), at("Organisations/Copy.md"));
   const { organisations, warnings } = await store.listOrganisations();
-  assert.deepEqual(organisations.map(({ id }) => id), ["o-default"]);
+  assert.deepEqual(organisations.map(({ id }) => id).sort(), ["o-default", organisation.id].sort(), "its projects need it");
   assert.match(warnings.join("\n"), /^Organisations: "Copy" and "o-\w+" are the same organisation \(Home\)\./);
-  await assert.rejects(store.getOrganisation(organisation.id), { status: 409 });
+  const { revision } = await store.getOrganisation(organisation.id);
+  await assert.rejects(store.mutate(() => store.updateOrganisation(organisation.id, { title: "House", revision })), { status: 409 });
 });
 
 test("the name of a folder is never an ID of its own", async (t) => {
@@ -283,7 +284,7 @@ test("cards, boards and documents open from files with any name, and each save g
   const { tasks: [task], boards: [canvas], documents: [text], warnings } = await store.snapshot(project.id);
   assert.deepEqual([task.id, canvas.id, text.id, warnings], [card.id, board.id, document.id, []]);
   assert.deepEqual([task.file, canvas.file, text.file], [`Projects/${project.id}/tasks/${card.id}.md`, `Projects/${project.id}/boards/${board.id}.canvas`, `Projects/${project.id}/documents/${document.id}.md`]);
-  assert.deepEqual([task.place, canvas.place, text.place], ["Projects/Garden/tasks/Buy seeds 🌱.md", "Projects/Garden/boards/Project canvas.canvas", "Projects/Garden/documents/Brief.md"]);
+  assert.deepEqual([task.on_disk, canvas.on_disk, text.on_disk], ["Projects/Garden/tasks/Buy seeds 🌱.md", "Projects/Garden/boards/Project canvas.canvas", "Projects/Garden/documents/Brief.md"]);
   assert.deepEqual(canvas.nodes.map(({ task, file }) => task || file), [card.id, document.file]);
   await store.mutate(() => store.updateTask(project.id, card.id, { body: "New text.", revision: task.revision }));
   await store.mutate(() => store.updateDocument(project.id, document.id, { body: "New plan.", revision: text.revision }));
@@ -328,22 +329,10 @@ test("the revision of a board does not depend on the names of the files", async 
   assert.doesNotMatch(await read(store.file(project.id, "boards", board.id)), /"place"|"files"/);
 });
 
-test("a copy of a card in Obsidian gives a warning, and the card still works", async (t) => {
-  const { store, project, card, at } = await named(t);
-  const file = at("Projects/Garden/tasks/Buy seeds 🌱.md"), copy = at("Projects/Garden/tasks/Buy seeds 🌱 1.md");
-  await fs.writeFile(file, (await read(file)).replace(/^saved_as: .*$/m, "saved_as: Buy seeds 🌱")); // the name that Pencils gave
-  await fs.copyFile(file, copy);
-  store.changed();
-  const before = await read(copy), { tasks, warnings } = await store.snapshot(project.id);
-  assert.deepEqual(tasks.map(({ id }) => id), [card.id]);
-  assert.deepEqual(warnings, ['tasks/Buy seeds 🌱 1.md: This is a copy of "Buy seeds 🌱". Pencils does not use it. Remove it, or move it out of this folder.']);
-  await store.mutate(() => store.updateTask(project.id, card.id, { title: "Order seeds", revision: tasks[0].revision }));
-  assert.equal(await read(copy), before);
-});
-
 test("two files that can both be the card give an error, and Pencils changes neither", async (t) => {
   const { store, project, card, at } = await named(t);
   const files = ["Buy seeds 🌱", "Seeds to buy"].map((name) => at("Projects/Garden/tasks", `${name}.md`));
+  await fs.writeFile(files[0], (await read(files[0])).replace(/^saved_as: .*$/m, "saved_as: Buy seeds 🌱")); // also with the name that Pencils gave
   await fs.copyFile(...files);
   store.changed();
   const before = await Promise.all(files.map(read)), { tasks, warnings } = await store.snapshot(project.id);
@@ -406,7 +395,7 @@ test("a copy of a board in Obsidian is a board of its own", async (t) => {
   assert.ok(boards.some(({ id }) => id === board.id));
   const copy = boards.find(({ id }) => id !== board.id);
   await store.mutate(() => store.updateBoard(project.id, copy.id, { title: "The copy", revision: copy.revision }));
-  assert.equal(JSON.parse(await read(at(copy.place))).pencils.title, "The copy");
+  assert.equal(JSON.parse(await read(at(copy.on_disk))).pencils.title, "The copy");
   assert.equal((await store.snapshot(project.id)).boards.find(({ id }) => id === board.id).title, "Project canvas");
   assert.equal((await files("boards")).length, 2);
 });

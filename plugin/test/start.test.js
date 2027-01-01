@@ -11,7 +11,7 @@ const vaultOf = (cards) => memoryVault({
   "Pencils/Projects/p-garden01/documents/d-plan0001.md": "---\nid: d-plan0001\nkind: document\nproject: p-garden01\ntitle: The plan\n---\n# Spring\n\n- [ ] Beans\n",
   "Pencils/Projects/p-garden01/boards/b-plan0001.canvas": board("b-plan0001", "The beds"),
   "Pencils/Projects/p-garden01/boards/My sketch.canvas": "{\"nodes\":[],\"edges\":[]}",
-  "Pencils/Projects/p-garden01/boards/b-broken01.canvas": "{\"nodes\":",
+  "Pencils/Projects/p-garden01/boards/b-0bad0001.canvas": "{\"nodes\":",
   ...Object.fromEntries(Array.from({ length: cards }, (_, n) => [`Pencils/Projects/p-garden01/tasks/t-${String(n + 1).padStart(8, "0")}.md`, card(n + 1)])),
 });
 const plain = ({ status, body }) => { const { version, ...rest } = JSON.parse(body); return [status, rest]; }; // each store has its own count

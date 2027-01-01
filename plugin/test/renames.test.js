@@ -208,7 +208,7 @@ test("a stop in the middle of the log of the names spoils only its own line", as
   desk.store.renamed = null; // the next start
   await change(phone.store, "/p-garden01/tasks/t-one00001", { status: "done" });
   const { tasks: [one] } = await sync();
-  assert.deepEqual([one.title, one.status, one.place], ["Dig the beds", "done", "Projects/Garden/tasks/Dig the beds.md"]);
+  assert.deepEqual([one.title, one.status, one.on_disk], ["Dig the beds", "done", "Projects/Garden/tasks/Dig the beds.md"]);
 });
 
 test("two devices change the same thing on a board that gets a new name: one second board, and no more with each Sync", async () => {

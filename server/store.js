@@ -8,7 +8,7 @@ import { documentFolders, documentFolder } from "./document-folders.js";
 import { hierarchyError } from "../public/hierarchy-model.js";
 import { directory, projectPeople, membersForProject } from "./teams.js";
 import { installIdentity } from "./identity.js";
-import { KINDS, boardID, installNames } from "./names.js";
+import { KINDS, OWN, boardID, installNames, keyOf } from "./names.js";
 import { sourceList, sourcesOf } from "./source-join.js";
 import { dataSourceID, outsideSources, publicSource, withoutPlans } from "./data-sources.js";
 import fs from "node:fs/promises";
@@ -94,7 +94,6 @@ function parse(text, file, store) {
   return { data, doc, body: match[2], revision: hash(text), raw: text };
 }
 
-const keyOf = (stat) => `${stat.mtimeNs}:${stat.ctimeNs}:${stat.size}:${stat.ino}`; // another one when the file changed
 const readOnly = () => new Problem(403, "This copy is read-only.");
 
 export class Store {
@@ -124,7 +123,7 @@ export class Store {
     this.recentWrites=new Map();
     this.journal=new WriteJournal(this);
     // The names on the disk (names.js). `stale`: they can be others now.
-    Object.assign(this, { places: new Map(), owners: new Map(), twins: new Map(), found: { warnings: [] }, names: null, files: new Map(), turn: 0, stale: true, dirty: new Set() });
+    Object.assign(this, { places: new Map(), owners: new Map(), twins: new Map(), found: { warnings: [] }, names: null, files: new Map(), turn: 0, stale: true, doubt: false, dirty: new Set() });
     // The names that files get at the end of this save, the count of renames, and the folders that got another name a moment ago.
     Object.assign(this, { coming: new Map(), renames: 0, shifts: [], watchFiles: new Set() });
   }
@@ -161,6 +160,7 @@ export class Store {
   }
   // The first organisation, the present form of older projects, and the card numbers.
   async defaultOrganisation() {
+    if (this.places.has(`Organisations/${DEFAULT_ORGANISATION}`)) return; // also with two notes of it
     const defaultFile = this.organisationFile(DEFAULT_ORGANISATION);
     await this.safe(defaultFile);
     try {
@@ -250,7 +250,7 @@ export class Store {
       if (!this.places.has(`${base}/${value.id}`)) this.know(`${base}/${value.id}`, `${base}/${value.kind === "project" ? path.basename(path.dirname(file)) : path.basename(file, ".md")}`);
     }
     if (!value) {
-      if (!file) this.stale = true;
+      if (!file) this.stale = this.doubt = true;
       else if (this.unsure(file)) file = null;
     }
     const relative=file?this.address(file):"";
@@ -500,7 +500,7 @@ export class Store {
   async write(file, data, markdown, existing) {
     if (this.readOnly) throw readOnly();
     ({ file, data } = await this.named(file, data, existing));
-    if (this.coming.size) markdown = this.relinked(markdown, data.project); // a link of a document to itself
+    markdown = this.relinked(markdown, this.address(file)); // a link of a document to itself
     await this.safe(file);
     await fs.mkdir(path.dirname(file), { recursive: true });
     // The card number register in its usual form is written without the YAML library (F0.22-51).
@@ -585,7 +585,7 @@ export class Store {
   }
   async getOrganisation(id) {
     await this.init();
-    const file = this.organisationFile(id),
+    const file = `${this.spot("Organisations", id, true)}.md`,
       record = await this.read(file);
     if (record.data.id !== id || record.data.kind !== "organisation")
       throw new Problem(422, "Organisation ID and kind must match its file.");
@@ -750,13 +750,13 @@ export class Store {
         : null;
     const [end] = KINDS[kind], files = entries.filter(entry => entry.isFile() && !entry.name.startsWith(".") && entry.name.endsWith(end));
     const names = () => this.files.get(`${project}/${kind}`), nameIn = (entry) => entry.name.slice(0, -end.length);
-    if (files.some((entry) => !/^[tdb]-[\w-]+$/.test(nameIn(entry)) && !names()?.all.has(nameIn(entry)))) { this.stale = true; await this.locate(); }
-    const { all, copies, twins } = names() || { all: new Map(), copies: new Map(), twins: new Map() };
+    if (files.some((entry) => !OWN.test(nameIn(entry)) && !names()?.all.has(nameIn(entry)))) { this.stale = true; await this.locate(); }
+    const { all, twins } = names() || { all: new Map(), twins: new Map() };
+    for (const entry of entries) if (entry.isDirectory() && !entry.name.startsWith(".") && (await this.entries(path.relative(this.root, dir), entry.name)).some(({ name }) => name.endsWith(end))) warnings.push(`${kind}/${entry.name}: Pencils does not read a folder in this folder. Move its files up.`);
     // Bounded parallel reads avoid serial stat/realpath round trips for every file.
     for (let start = 0; start < files.length; start += 16) {
       const results = await Promise.all(files.slice(start, start + 16).map(async entry => {
       const name = nameIn(entry), id = all.get(name)?.id ?? name;
-      if (copies.has(name)) return { warning: `${kind}/${entry.name}: ${copies.get(name)}` };
       if (twins.has(id)) return {};
       try {
         const file = path.join(dir, entry.name),
@@ -797,15 +797,18 @@ export class Store {
     finally { if (this.snapshots.get(id) === entry) this.snapshots.delete(id); }
   }
   // A folder or a file can get another name while this reads. Then the answer has no holes, because it reads again.
-  async readSnapshot(id, options = {}) {
+  // `whole`: also an answer without an error can have holes.
+  async steady(read, whole = false) {
     for (;;) {
-      const { renames } = this;
+      const { renames } = this, same = () => renames === this.renames && renames % 2 === 0; // an odd count: a file gets its name now
       try {
-        const value = await this.readProject(id, options);
-        if (renames === this.renames) return value;
-      } catch (error) { if (renames === this.renames) throw error; }
+        const value = await read();
+        if (!whole || same()) return value;
+      } catch (error) { if (same()) throw error; }
+      await new Promise((done) => setTimeout(done, 1));
     }
   }
+  async readSnapshot(id, options = {}) { return this.steady(() => this.readProject(id, options), true); }
   async readProject(id, options) {
     await this.init();
     await this.relocate();

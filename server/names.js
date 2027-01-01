@@ -14,13 +14,20 @@ import { hash, idPattern, validId } from "./values.js";
 
 const BASES = { Projects: "project", Organisations: "organisation" };
 export const KINDS = { tasks: [".md", "card"], documents: [".md", "document"], boards: [".canvas", "board"] };
-const OWN = /^[tdb]-[\w-]+$/; // an ID as the name: the file is not read to find its ID
+export const OWN = /^[tdb]-[\da-f]{8}[\da-f-]*$/; // an ID from Pencils as the name: the file is not read to find its ID. "t-shirt" has a file with an ID
 const OURS = /^(?:.*\/)?(?=Projects\/p-[\w-]+\/(?:tasks|documents|boards|attachments)\/)/; // what stands before an address in a board
 const missing = (error) => error.code === "ENOENT" || error.status === 404;
 const plain = (name) => name.normalize("NFC");
+// A disk can have "Café" with two forms of the accent, and these are two files. A name from another place finds its file with each form.
+const known = (map, name) => map.get(name) ?? map.get(plain(name));
+const claim = (map, name, id) => { map.set(name, id); if (!map.has(plain(name))) map.set(plain(name), id); };
+const leave = (map, name, id) => { for (const one of [name, plain(name)]) if (map.get(one) === id) map.delete(one); };
+export const keyOf = (stat) => `${stat.mtimeNs}:${stat.ctimeNs}:${stat.size}:${stat.ino}`; // another one when the file changed
+const keyOfFile = (file) => fs.stat(file, { bigint: true }).then(keyOf, () => null);
 export const fold = (name) => plain(name).toLowerCase(); // Windows, macOS and iOS read "Dig" and "dig" as one name
 export const numbered = (name, base) => fold(name).startsWith(`${fold(base)} `) && /^\d+$/.test(fold(name).slice(fold(base).length + 1)); // "Dig 2"
 const size = (text) => Buffer.byteLength(text);
+const AT_ONCE = 200; // files that get a name in one save
 const LONGEST = 120; // bytes: a disk permits 255, and the name of a new text during a save is longer than that of its file
 // The place of a record in `coming`, and in "know": a folder, a note without its ".md", or a file with its end.
 const RECORD = /^(?:(Projects\/[\w-]+)\/project\.md|(Organisations\/[\w-]+)\.md|(Projects\/[\w-]+\/(?:tasks|documents)\/[\w-]+\.md|Projects\/[\w-]+\/boards\/[\w-]+\.canvas))$/;
@@ -28,7 +35,25 @@ const recordOf = (address) => (RECORD.exec(address) || []).slice(1).find(Boolean
 const endOf = (key) => KINDS[key.split("/")[2]]?.[0] ?? "";
 const idOf = (key) => path.posix.basename(key, endOf(key));
 const exists = (file) => fs.lstat(file).then(() => true, (error) => { if (missing(error)) return false; throw error; });
-const LINK = /(\[\[)([^\]\n|#]+)(?=[^\]\n]*\]\])/g;
+// The parts of a Markdown text: a block of code, code in a line, "[[a link" and "[a link](with its path".
+const PARTS = new RegExp([
+  String.raw`^[ \t>]*(?:(?:[-*+]|\d+[.)])[ \t]+)*(?<fence>${"`"}{3,}(?=[^${"`"}\n]*$)|~{3,})[^\n]*(?:\n[\s\S]*?^[ \t>]*\k<fence>[${"`"}~]*[ \t]*$|[\s\S]*)`,
+  String.raw`(?<!${"`"})(?<ticks>${"`"}+)(?!${"`"})(?:(?!\n[ \t]*\n)[\s\S])*?(?<!${"`"})\k<ticks>(?!${"`"})`,
+  String.raw`\[\[(?<wiki>[^\]\n|#\\]+)(?=[^\]\n]*\]\])`,
+  String.raw`\]\((?<path><[^>\n]+>|[^()\s<>]+)(?=(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?\))`,
+].join("|"), "gm");
+// `change` gets the target of each link that can be a file of Pencils, and gives another target or null. Code stays as it is.
+export const relink = (text, change) => text.replace(PARTS, (whole, ...rest) => {
+  const { wiki, path: link } = rest.at(-1);
+  if (wiki) { const now = change(wiki.trim()); return now ? whole.replace(wiki.trim(), () => now) : whole; }
+  const quoted = link?.startsWith("<"), [target, ...after] = (quoted ? link.slice(1, -1) : link || "").split("#");
+  if (!/\.(?:md|canvas)$/i.test(target) || /^[a-z][\w+.-]*:/i.test(target)) return whole;
+  let now = null;
+  try { now = change(quoted ? target : decodeURIComponent(target)); } catch (error) { if (!(error instanceof URIError)) throw error; }
+  if (!now) return whole;
+  if (!quoted) now = now.replace(/[%\s()<>?"]/g, (one) => `%${one.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`);
+  return `](${quoted ? "<" : ""}${[now, ...after].join("#")}${quoted ? ">" : ""}`;
+});
 
 // The title as the name of a file, with only what Obsidian, Windows, macOS and iOS permit, and what a link can hold.
 export function readableName(title) {
@@ -40,6 +65,7 @@ export function readableName(title) {
     for (const { segment } of new Intl.Segmenter().segment(clean)) { if (size(name + segment) > LONGEST) break; name += segment; }
     name = trim(name);
   }
+  name = trim(name.replace(/(?:\.(?:md|canvas))+$/i, "")); // "README.md" is no name of "README.md.md": a link would not find it
   return name.replace(/^(con|prn|aux|nul|com[\d¹²³]|lpt[\d¹²³])(?=\.|$)/i, "$1_").replace(/^([tdbpoa])-(?=[\w-]+$)/, "$1 ") || "Untitled"; // "t-shirt" looks like an ID
 }
 export const boardID = (name) => (idPattern.test(name) ? name : `b-${hash(name).slice(0, 16)}`); // of a canvas that Pencils did not write
@@ -68,19 +94,19 @@ export function installNames(Store) {
     },
     async look() {
       do {
-        const { turn, dirty } = this;
-        Object.assign(this, { stale: false, dirty: new Set() });
+        const { turn, dirty, doubt } = this;
+        Object.assign(this, { stale: false, dirty: new Set(), doubt: false });
         const places = await this.folders();
         if (turn === this.turn) Object.assign(this, places); else this.stale = true;
         let moved = false;
         for (const id of this.found.projects) for (const kind of Object.keys(KINDS)) {
-          const key = `${id}/${kind}`, now = this.turn, old = this.files.get(key), one = await this.fileNames(id, kind, old, dirty);
+          const key = `${id}/${kind}`, now = this.turn, old = this.files.get(key), one = await this.fileNames(id, kind, old, dirty, doubt);
           moved ||= [...one.all.keys()].sort().join("/") !== [...(old?.all.keys() || [])].sort().join("/");
           if (now === this.turn) this.files.set(key, one); else this.stale = true;
         }
         // A board that was read before has the paths of files that had no ID then.
         if (moved) for (const file of this.cache.keys()) if (file.endsWith(".canvas")) this.cache.delete(file);
-        if (this.stale) for (const file of dirty) this.dirty.add(file);
+        if (this.stale) { this.doubt ||= doubt; for (const file of dirty) this.dirty.add(file); }
       } while (this.stale);
     },
     async folders() {
@@ -92,48 +118,47 @@ export function installNames(Store) {
           if (project ? !entry.isDirectory() : !(entry.isFile() && entry.name.endsWith(".md"))) continue;
           const name = project ? entry.name : entry.name.slice(0, -3), file = path.join(this.root, base, entry.name, project ? "project.md" : ""), warn = (text) => found.warnings.push(`${project ? "" : `${base}/`}${entry.name}: ${text}`);
           try {
-            const { id, title } = await this.identify(file);
+            const { id, title, saved } = await this.identify(file);
             if (!id) { warn(project ? "This project has no ID. Put its ID into project.md, or move the folder out of Projects." : "This note has no organisation ID. Move it out of this folder."); continue; }
-            owners.set(`${base}/${plain(name)}`, `${base}/${id}`);
-            all.set(id, [...(all.get(id) || []), { name, title }]);
+            claim(owners, `${base}/${name}`, `${base}/${id}`);
+            all.set(id, [...(all.get(id) || []), { name, title, given: plain(String(saved ?? "")) === plain(name) }]);
           } catch (error) { warn(missing(error) ? "This folder has no project.md. Pencils does not use it." : error.message); }
         }
         for (const [id, same] of all) {
           if (same.length === 1) { places.set(`${base}/${id}`, `${base}/${same[0].name}`); found[`${kind}s`].push(id); continue; }
+          same.sort((a, b) => (a.name < b.name ? -1 : 1));
           const text = sameText(same.map(({ name }) => name), kind, same[0].title || id);
           twins.set(`${base}/${id}`, text);
+          // The projects of an organisation need it, so Pencils still reads one of its two notes. It writes into neither.
+          if (!project) { places.set(`${base}/${id}`, `${base}/${(same.find(({ name, given }) => given || name === id) ?? same[0]).name}`); found.organisations.push(id); }
           found.warnings.push(`${base}: ${text}`);
         }
       }
       return { places, owners, twins, found, names: JSON.stringify(names) };
     },
-    // The files of one kind in a project. `all` has each name that is not an ID: a file that was read before is not read again.
-    async fileNames(project, kind, old, dirty) {
-      const [end, what] = KINDS[kind], folder = path.join(this.projectDir(project), kind), all = new Map(), groups = new Map(), one = { all, folded: new Map(), ids: new Map(), names: new Map(), copies: new Map(), twins: new Map(), own: new Set() };
+    // The files of one kind in a project. `all` has each name that is not an ID: a file that was read before is not read
+    // again. In doubt, nobody said which files changed, so each file that changed is.
+    async fileNames(project, kind, old, dirty, doubt) {
+      const [end, what] = KINDS[kind], folder = path.join(this.projectDir(project), kind), all = new Map(), groups = new Map(), one = { all, folded: new Map(), ids: new Map(), names: new Map(), twins: new Map(), own: new Set() };
       const names = (await this.entries(path.relative(this.root, folder))).filter((entry) => entry.isFile() && entry.name.endsWith(end)).map(({ name }) => name.slice(0, -end.length));
       const others = names.filter((name) => !OWN.test(name));
       for (let start = 0; start < others.length; start += 16) await Promise.all(others.slice(start, start + 16).map(async (name) => {
-        const file = path.join(folder, name + end), before = !dirty.has(file) && old?.all.get(name);
-        all.set(name, before || await this.identify(file).catch(() => ({})));
+        const file = path.join(folder, name + end), before = !dirty.has(file) && old?.all.get(name), key = before && !doubt ? before.key : await keyOfFile(file);
+        all.set(name, before && before.key === key ? before : { key, ...await this.identify(file).catch(() => ({})) });
       }));
       for (const name of others) one.folded.set(fold(name), name);
       for (const name of others) { const { id } = all.get(name); if (id) groups.set(id, [...(groups.get(id) || []), name]); }
       const owned = one.own = new Set(names.filter((name) => OWN.test(name)));
       for (const [id, files] of groups) {
-        for (const name of files) one.ids.set(plain(name), id);
-        const same = owned.has(id) ? [id, ...files] : files;
-        // The name that Pencils gave tells the file from a copy of it.
-        const given = same.filter((name) => name === id || plain(String(all.get(name).saved ?? "")) === plain(name));
-        const name = given.length === 1 ? given[0] : same.find((name) => kind === "boards" && boardID(name) === id) ?? same[0];
+        const same = owned.has(id) ? [id, ...files] : files.sort();
+        // A canvas that Obsidian copied is a board of its own. The name that Pencils gave tells the board from its copies.
+        const right = kind === "boards" && same.length > 1 ? same.filter((name) => name === id || plain(String(all.get(name).saved ?? "")) === plain(name)) : same;
+        if (right.length > 1) { one.twins.set(id, sameText(same, what, files.map((name) => all.get(name).title).find(Boolean) || id)); continue; }
+        const name = right[0] ?? same.find((name) => boardID(name) === id) ?? same[0];
         if (name !== id) one.names.set(id, name);
-        if (same.length === 1) continue;
-        if (given.length > 1 || (given.length < 1 && kind !== "boards")) { one.twins.set(id, sameText(same, what, files.map((name) => all.get(name).title).find(Boolean) || id)); continue; }
-        for (const copy of same) if (copy !== name) {
-          one.ids.delete(plain(copy));
-          if (kind === "boards") { one.ids.set(plain(copy), boardID(copy)); one.names.set(boardID(copy), copy); all.get(copy).id = boardID(copy); } // a board of its own
-          else one.copies.set(copy, `This is a copy of "${name}". Pencils does not use it. Remove it, or move it out of this folder.`);
-        }
+        for (const copy of same) if (copy !== name) { all.get(copy).id = boardID(copy); one.names.set(boardID(copy), copy); }
       }
+      for (const [name, { id }] of all) if (id) claim(one.ids, name, id);
       return one;
     },
     // A note that a person damaged keeps its ID here, so that the error says what is wrong with it.
@@ -161,7 +186,7 @@ export function installNames(Store) {
     unsure(file) {
       const [base, name = "", kind, ...rest] = path.relative(this.root, file).split(path.sep);
       if (!(base in BASES)) return false;
-      const owner = this.owners.get(`${base}/${plain(base === "Projects" ? name : name.replace(/\.md$/, ""))}`);
+      const owner = known(this.owners, `${base}/${base === "Projects" ? name : name.replace(/\.md$/, "")}`);
       if (base === "Organisations" || !owner || !kind || kind === "project.md") { this.stale = true; return !owner; }
       const [end] = KINDS[kind] || [], own = end && rest.length === 1 && rest[0].endsWith(end) ? rest[0].slice(0, -end.length) : null;
       if (own === null) return false;
@@ -169,7 +194,7 @@ export function installNames(Store) {
       if (OWN.test(own)) { this.stale ||= Boolean(one?.names.has(own) || one?.twins.has(own)); return false; } // there is, or was, a second file with this ID
       this.stale = true;
       this.dirty.add(file);
-      return !one?.ids.has(plain(own));
+      return !one || known(one.ids, own) === undefined;
     },
     // Pencils itself made a file in this place, or gave it this name. A look that runs now is too late.
     know(address, place) {
@@ -177,26 +202,26 @@ export function installNames(Store) {
       const [base, project, kind, name] = address.split("/");
       if (!kind) {
         const old = this.places.get(address);
-        if (old) this.owners.delete(plain(old));
+        if (old) leave(this.owners, old, address);
         this.places.set(address, place);
-        this.owners.set(plain(place), address);
+        claim(this.owners, place, address);
         return;
       }
       const key = `${project}/${kind}`, [end] = KINDS[kind], id = name.slice(0, -end.length), now = place.split("/").pop().slice(0, -end.length);
-      if (!this.files.has(key)) this.files.set(key, { all: new Map(), folded: new Map(), ids: new Map(), names: new Map(), copies: new Map(), twins: new Map(), own: new Set() });
+      if (!this.files.has(key)) this.files.set(key, { all: new Map(), folded: new Map(), ids: new Map(), names: new Map(), twins: new Map(), own: new Set() });
       const one = this.files.get(key), old = one.names.get(id);
-      if (old !== undefined) { one.all.delete(old); one.folded.delete(fold(old)); one.ids.delete(plain(old)); one.names.delete(id); }
+      if (old !== undefined) { one.all.delete(old); one.folded.delete(fold(old)); leave(one.ids, old, id); one.names.delete(id); }
       if (now === id) return void one.own.add(id);
       one.own.delete(id);
       one.all.set(now, { id, saved: now });
       one.folded.set(fold(now), now);
-      one.ids.set(plain(now), id);
+      claim(one.ids, now, id);
       one.names.set(id, now);
     },
     // The folder of a project, or the note of an organisation without its ".md".
-    spot(base, id) {
+    spot(base, id, reads = false) {
       const address = `${base}/${validId(id)}`, twins = this.twins.get(address), place = this.places.get(address);
-      if (twins) throw new Problem(409, twins);
+      if (twins && !reads) throw new Problem(409, twins);
       if (!place && this.owners.has(address)) throw gone(); // the name of another one
       return path.join(this.root, place ?? address);
     },
@@ -204,19 +229,19 @@ export function installNames(Store) {
     nameOf(project, kind, id) {
       const one = this.files.get(`${project}/${kind}`), twins = one?.twins.get(validId(id)), name = one?.names.get(id);
       if (twins) throw new Problem(409, twins);
-      if (!name && one?.ids.has(id)) throw gone();
+      if (!name && (one?.ids.get(id) ?? id) !== id) throw gone(); // the name of another one
       return name ?? id;
     },
     // The address of a file on the disk. An address, and a file with no record of Pencils, stay as they are.
     address(file) {
       const [base, name = "", ...rest] = (path.isAbsolute(file) ? path.relative(this.root, file) : file).split(path.sep), note = base === "Organisations" && !rest.length && name.endsWith(".md");
-      const owner = this.owners.get(`${base}/${plain(note ? name.slice(0, -3) : name)}`);
+      const owner = known(this.owners, `${base}/${note ? name.slice(0, -3) : name}`);
       return owner ? [note ? `${owner}.md` : owner, ...this.turned(owner.slice(9), rest, "ids")].join("/") : [base, ...(name ? [name] : []), ...rest].join("/");
     },
     // The address of a record, and its path where that is another one: a person finds the file there.
     whereabouts(file, kind) {
       const address = this.address(file), place = this.placeOf(kind === "project" ? path.posix.dirname(address) : address, true);
-      return { file: address, ...((kind === "project" || place !== address) && { place }) };
+      return { file: address, ...((kind === "project" || place !== address) && { on_disk: place }) };
     },
     // The path of an address on the disk, from the folder of Pencils. `soon`: the one that it has after this save.
     placeOf(address, soon = false) {
@@ -228,7 +253,7 @@ export function installNames(Store) {
     turned(project, rest, way, soon) {
       const [kind, file = ""] = rest, [end] = KINDS[kind] || [];
       if (!end || rest.length !== 2 || !file.endsWith(end)) return rest;
-      const name = file.slice(0, -end.length), other = (soon && this.coming.get(`Projects/${project}/${kind}/${file}`)) || this.files.get(`${project}/${kind}`)?.[way].get(way === "ids" ? plain(name) : name);
+      const name = file.slice(0, -end.length), one = this.files.get(`${project}/${kind}`), other = (soon && this.coming.get(`Projects/${project}/${kind}/${file}`)) || (one && known(one[way], name));
       return other ? [kind, other + end] : rest;
     },
     // A board on the disk names a card, a document or a picture by its path, so that Obsidian's own Canvas finds it. In
@@ -264,12 +289,13 @@ export function installNames(Store) {
     boardRevision({ pencils: { sum, ...pencils } = {}, ...source }) { return hash(JSON.stringify({ ...source, pencils }, null, 2) + "\n"); },
     // The name of a record now, without its end.
     present(key) { return path.posix.basename(this.placeOf(key), endOf(key)); },
-    // Another record has this name in memory, or gets it at the end of this save.
+    // Another record has this name in memory, or gets it at the end of this save. A card and a document of one project
+    // have two names too, because a link has only the name.
     holds(key, name) {
-      const [base, project, kind] = key.split("/"), own = fold(this.present(key)), folder = path.posix.dirname(key), same = (one) => fold(one) === fold(name);
-      for (const [other, now] of this.coming) if (other !== key && path.posix.dirname(other) === folder && same(now)) return true;
+      const [base, project, kind] = key.split("/"), own = fold(this.present(key)), end = endOf(key), same = (one) => fold(one) === fold(name);
+      for (const [other, now] of this.coming) if (other !== key && other.split("/").length === key.split("/").length && other.startsWith(kind ? `${base}/${project}/` : `${base}/`) && endOf(other) === end && same(now)) return true;
       if (own === fold(name)) return false;
-      if (kind) return Boolean(this.files.get(`${project}/${kind}`)?.folded.has(fold(name)));
+      if (kind) return Object.keys(KINDS).some((one) => KINDS[one][0] === end && this.files.get(`${project}/${one}`)?.folded.has(fold(name)));
       return [...this.places].some(([other, place]) => other !== key && other.startsWith(`${base}/`) && same(path.posix.basename(place)));
     },
     async taken(key, name) {
@@ -316,7 +342,7 @@ export function installNames(Store) {
     // Pencils gave the present name, and no person changed it after that.
     gaveName(key, saved) {
       const present = this.present(key);
-      return typeof saved === "string" && (present === idOf(key) || fold(present) === fold(saved) || numbered(present, saved));
+      return typeof saved === "string" && (present === idOf(key) || fold(present) === fold(saved));
     },
     // "Dig 2" is right for the title "Dig" while it has this title, also if the other "Dig" is gone.
     async fits(key, name, want, same) { return fold(name) === fold(want) || (numbered(name, want) && (same || await this.taken(key, want))); },
@@ -325,6 +351,7 @@ export function installNames(Store) {
     // the ID as the name again, for an older version of Pencils. `only`: says if a file can have a new name now.
     async misnamed({ within = "", old = false, back = false, only = () => true } = {}) {
       const list = [], look = async (key, { title, saved_as: saved }) => {
+        if (this.twins.has(key)) return;
         const id = idOf(key), present = this.present(key), want = readableName(title), own = back ? present !== id && boardID(present) !== id : this.gaveName(key, saved) || (old && present === id);
         if (!own || (!back && await this.fits(key, present, want, true)) || !(await only(key))) return;
         let to = id;
@@ -348,11 +375,14 @@ export function installNames(Store) {
       this.queue = next.catch(() => {});
       return next;
     },
-    // Gives these files their names, a project at a time: a stop leaves each project with all its old names or all its new ones.
+    // Gives these files their names, a project at a time: a stop leaves each project with all its old names or all its new
+    // ones. A big project needs more than one save, because the journal writes its whole record at each step.
     async giveNames(options) {
       const done = [], groups = new Set((await this.namePlan(options)).map(({ key }) => (key.startsWith("Projects/") ? key.split("/").slice(0, 2).join("/") : "Organisations")));
-      for (const within of groups) done.push(...await this.mutate(async () => {
-        const list = await this.misnamed({ ...options, within });
+      for (const within of groups) for (let more = true; more;) done.push(...await this.mutate(async () => {
+        const all = await this.misnamed({ ...options, within }), list = all.slice(0, AT_ONCE);
+        more = all.length > list.length;
+        for (const { key } of all.slice(AT_ONCE)) this.coming.delete(key);
         for (const { key, to } of list) {
           const file = path.join(this.root, this.placeOf(key), /^Projects\/[^/]+$/.test(key) ? "project.md" : "") + (key.startsWith("Organisations/") ? ".md" : "");
           if (file.endsWith(".canvas")) { await this.repath(file, options?.back ? undefined : to); continue; }
@@ -363,20 +393,26 @@ export function installNames(Store) {
       }));
       return done;
     },
-    // A link to a file that gets another name follows it: "[[Brief]]", "[[Brief#Plan|the plan]]" and a link with folders.
-    relinked(text, project) {
-      return this.coming.size && text.includes("[[") ? text.replace(LINK, (whole, open, target) => { const now = this.linked(target.trim(), project); return now ? open + now : whole; }) : text;
-    },
-    linked(target, project) {
-      const end = /\.(?:md|canvas)$/i.exec(target)?.[0] ?? "", file = end ? target : `${target}.md`;
-      if (target.includes("/")) {
-        const own = file.startsWith(this.prefix) ? file.slice(this.prefix.length) : file, now = this.placeOf(this.address(own), true);
-        return own.startsWith("Projects/") && now !== own ? file.slice(0, file.length - own.length) + (end ? now : now.slice(0, -3)) : null;
+    // A link to a file that gets another name follows it: "[[Brief]]", "[[../tasks/Dig#Plan|the plan]]" and "[the brief](Brief.md)".
+    // `from` is the address of the file with this text.
+    relinked(text, from) { return this.coming.size ? relink(text, (target) => this.linked(target, from)) : text; },
+    linked(target, from) {
+      const end = /\.(?:md|canvas)$/i.exec(target)?.[0] ?? "", file = end ? target : `${target}.md`, parts = file.split("/"), short = (name) => (end ? name : name.slice(0, -3)), [, project] = from.split("/");
+      if (parts.length > 1) {
+        const here = this.placeOf(from).split("/").slice(0, -1);
+        // The path starts at the vault, at the project or at the folder of this file.
+        for (const start of [[], here.slice(0, 2), here]) {
+          const whole = path.posix.join(...start, file).replace(/^\//, ""), old = !start.length && whole.startsWith(this.prefix) ? whole.slice(this.prefix.length) : whole, now = this.placeOf(this.address(old), true);
+          if (!old.startsWith("Projects/") || now === old) continue;
+          const [was, is] = [old, now].map((one) => one.split("/").reverse());
+          return short(parts.reverse().map((part, i) => (is[i] !== was[i] && part === was[i] ? is[i] : part)).reverse().join("/"));
+        }
+        return null;
       }
       const name = fold(file.slice(0, -(end || ".md").length));
       for (const [key, now] of this.coming) if (key.startsWith(`Projects/${project}/`) && endOf(key) === (end.toLowerCase() || ".md") && fold(this.present(key)) === name) {
-        const other = Object.keys(KINDS).some((kind) => KINDS[kind][0] === endOf(key) && kind !== key.split("/")[2] && this.files.get(`${project}/${kind}`)?.folded.has(name));
-        return other ? null : now + end; // a card and a document can have one name, and the link stays with the other one
+        // A person can give a card and a document one name. In the app the link opens the document.
+        if (key.split("/")[2] !== "tasks" || !this.files.get(`${project}/documents`)?.folded.has(name)) return now + end;
       }
       return null;
     },
@@ -390,13 +426,13 @@ export function installNames(Store) {
       this.renaming = true;
       for (const project of projects) {
         const records = (await Promise.all(["tasks", "documents"].map((kind) => this.children(project, kind, { shared: true })))).flatMap(({ items }) => items);
-        for (const { body, file: address } of [...records, { file: `Projects/${project}/project.md`, body: "[[" }]) if (body.includes("[[")) {
-          const file = path.join(this.root, this.placeOf(address)), record = await this.read(file), now = this.relinked(record.body, project);
+        for (const { body, file: address } of [...records, { file: `Projects/${project}/project.md`, body: "[[" }]) if (/\[\[|\]\(/.test(body)) {
+          const file = path.join(this.root, this.placeOf(address)), record = await this.read(file), now = this.relinked(record.body, address);
           if (now !== record.body) await this.write(file, record.data, now, record);
         }
       }
-      for (const project of folders ? this.found.projects : projects) for (const { name } of await this.entries(this.placeOf(`Projects/${project}`), "boards")) if (name.endsWith(".canvas")) {
-        const file = path.join(this.projectDir(project), "boards", name), text = await fs.readFile(file, "utf8");
+      for (const project of folders ? this.found.projects : projects) for (const entry of await this.entries(this.placeOf(`Projects/${project}`), "boards")) if (entry.isFile() && entry.name.endsWith(".canvas")) {
+        const file = path.join(this.projectDir(project), "boards", entry.name), text = await fs.readFile(file, "utf8");
         if (old.some((place) => text.includes(place))) await this.repath(file).catch((error) => { if (!(error instanceof SyntaxError)) throw error; });
       }
       // The files go before the folder that they are in.
@@ -406,7 +442,6 @@ export function installNames(Store) {
     baseFile(key) { return key.startsWith("Organisations/") ? `${key}.md` : key; },
     async rename(key, name) {
       const address = this.baseFile(key), end = path.posix.extname(address), from = path.join(this.root, this.placeOf(address)), to = path.join(path.dirname(from), name + end);
-      if (await exists(to)) throw new Problem(409, `"${name}" is the name of another file now. Save again.`);
       this.renames++; // a read of the whole project starts again (store.js)
       try {
         await this.journal.move(from, to);
@@ -423,6 +458,11 @@ export function installNames(Store) {
       for (const kept of [this.cache, this.recentWrites]) for (const [file, value] of [...kept]) if (follow(file)) { kept.delete(file); kept.set(follow(file), value); }
       if (path.extname(from)) this.recentWrites.set(from, { gone: true }); else this.shifts = [...this.shifts.slice(-9), { from, to, at: Date.now() }];
       this.rewatch(follow);
+    },
+    // The name that Pencils gave, in a file that gets another one with its next move.
+    async resave(file, name) {
+      if (file.endsWith(".canvas")) return this.repath(file, name);
+      await this.swap(file, (await fs.readFile(file, "utf8")).replace(/^saved_as: .*$/m, () => `saved_as: ${JSON.stringify(name)}`));
     },
     // Writes the present paths into a board. Nothing else in it changes, so it makes no version and no undo step.
     async repath(file, ...saved) {

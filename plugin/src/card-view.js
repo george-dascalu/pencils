@@ -63,7 +63,7 @@ export function cardView(plugin, pencils) {
       if (!fields) continue;
       const { project: id, kind } = fields, store = await pencils.store(), load = () => store.snapshot(id, { summaries: true }).catch(() => null), project = await load();
       if (off || view.file !== file) continue; // the note can change while the store answers
-      const mine = (one) => `${pencils.folder}/${one.place || one.file}` === file.path, item = project?.[kind].find(mine); // a copy of the file has the same ID
+      const mine = (one) => `${pencils.folder}/${one.on_disk || one.file}` === file.path, item = project?.[kind].find(mine); // a copy of the file has the same ID
       const wrong = !item && project?.warnings.find((text) => text.startsWith(`${kind}/${file.name}: `));
       if (!item && !wrong) { undress(leaf); continue; }
       const edit = (change) => pencils.edit(id, kind, item.id, change), after = () => dress();

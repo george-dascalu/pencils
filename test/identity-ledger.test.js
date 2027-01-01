@@ -256,7 +256,7 @@ test("a failed save, an attachment or a note saved from a board doesn't make the
   await fs.writeFile(onDisk(root, note), "Old text\n");
   await store.editCanvasNote(p.id, { file: note, revision: (await store.canvasNote(p.id, note)).revision, body: "New text\n" });
   // Another app saves a document.
-  store.changed(onDisk(root, "Projects", p.id, "documents", "d-elsewhere.md"));
+  store.changed(onDisk(root, "Projects", p.id, "documents", "d-0123abcd.md"));
   let lists = 0;
   const read = store.readChildren.bind(store);
   store.readChildren = (project, kind, ...rest) => { if (kind === "tasks") lists++; return read(project, kind, ...rest); };

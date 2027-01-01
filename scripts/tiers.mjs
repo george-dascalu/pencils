@@ -72,6 +72,8 @@ export const TIERS = [
     "test/stopped-save.test.js", // a save that stops at any write leaves whole notes
     "test/read-only-store.test.js", // a read-only copy changes no file
     "test/names.test.js", // a folder or a note with any name keeps its project or organisation
+    "test/name-cases.test.js", // a restored backup, two files of one record and unusual names keep each text with its record (data safety)
+    "test/name-links.test.js", // a link still opens the same card or document after a new title
     "test/readable-names.test.js", // a file has its title as its name, and a save that stops takes a new name back (data safety)
     "test/adapter-store.test.js", // what the store does for an app such as Obsidian
     "test/markdown-links.test.js", // [[links]] to cards and documents

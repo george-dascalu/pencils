@@ -11,7 +11,7 @@ import { panelCategories } from "./document-insert.js";
 import { markdownDocumentEditor } from "./document-editor.js";
 import { documentReadingSearch } from "./document-reading-search.js";
 import { documentMarkdown } from "./document-markdown.js";
-import { documentHeadings, documentOutline, documentReference, documentSection, resolveDocument, resolveCard, obsidianDocumentURI } from "./document-model.js";
+import { documentHeadings, documentOutline, documentReference, documentSection, resolveDocument, resolveCard, linkPath, obsidianDocumentURI } from "./document-model.js";
 import { statusLabel, canTransition, initialStatus, transitionError } from "./workflow-model.js";
 import { priorityLabel } from "./task-priority.js";
 import { parseTaskQuery, runTaskQuery } from "./document-task-query.js";
@@ -746,7 +746,7 @@ export function projectDocuments(ctx) {
     else toast(`Card ${task.key || task.id} created.`);
   }
   function followLink(reference) {
-    const target = resolveDocument(reference, all());
+    const target = resolveDocument(reference, all(), state.tasks);
     const card = !target && resolveCard(reference, state.tasks || []);
     if (card) { ctx.taskDialog(card.id); return; }
     if (!target) { toast("No matching document or card in this project. Use [[ to choose one.", true); return; }
@@ -769,7 +769,7 @@ export function projectDocuments(ctx) {
       const data = new FormData(event.target);
       const value = { vault: data.get("vault").trim(), folder: data.get("folder").trim() };
       try {
-        obsidianDocumentURI(current, { ...value, place: state.project?.place });
+        obsidianDocumentURI(current, { ...value, place: state.project?.on_disk });
         storage.set("obsidian-documents", value);
         closePanel(true); updateObsidianLink(); toast("Obsidian vault saved. Use Open in Obsidian to open this document.");
       } catch (error) {
@@ -781,7 +781,7 @@ export function projectDocuments(ctx) {
     if (!form) return;
     const button = form.querySelector('[data-document-action="obsidian"]');
     const prefs = storage.get("obsidian-documents", {});
-    const uri = obsidianDocumentURI(current, { ...prefs, place: state.project?.place });
+    const uri = obsidianDocumentURI(current, { ...prefs, place: state.project?.on_disk });
     button.href = uri || "#";
     button.dataset.configured = String(!!uri);
   }
@@ -1369,7 +1369,7 @@ export function projectDocuments(ctx) {
         ].join(""), 280, { menu: true });
       } else if (action === "links") {
         const unlinked = unlinkedMentions(all(), current.title, current.id);
-        const backlinks = all().filter(d => d.id !== current.id && [...(d.body || "").matchAll(/\[\[([^\]\n]+)\]\]|\[[^\]]*\]\(([^)\s]+)\)/g)].some(m => resolveDocument(m[1] || m[2], all())?.id === current.id));
+        const backlinks = all().filter(d => d.id !== current.id && [...(d.body || "").matchAll(/\[\[([^\]\n]+)\]\]|\[[^\]]*\]\(([^)\s]+)\)/g)].some(m => resolveDocument(m[1] || linkPath(m[2]), all(), state.tasks)?.id === current.id));
         showPanel(button, "Backlinks and mentions", `<h3>Backlinks (${backlinks.length})</h3>${backlinks.map(d => `<button type="button" class="document-panel-item" data-document-open="${esc(d.id)}">${icon("file")}${esc(d.title)}</button>`).join("") || "<p>No documents link here yet.</p>"}<h3>Unlinked mentions (${unlinked.length})</h3>${unlinked.map(({ document: d, mentions }) => `<div class="document-mention-row"><button type="button" class="document-panel-item" data-document-open="${esc(d.id)}" title="${mentions.length} mention${mentions.length === 1 ? "" : "s"}">${icon("file")}<span>${esc(d.title)}<span class="field-hint document-mention-context">${esc(mentionContext(d.body || "", mentions[0]))}</span></span></button><button type="button" class="button small" data-document-action="link-mentions" data-document-id="${esc(d.id)}" aria-label="Link mentions in ${esc(d.title)}">Link</button></div>`).join("") || "<p>No other document names this one without a link.</p>"}`);
       } else if (action === "comments") {
         const threads = threadsNow();
