@@ -2,6 +2,12 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Fixed
+- **F0.24-80** On a board, a double-click on the title of a card or a note puts the cursor in the title. Before, the cursor went to the text below it.
+  - Each key now types in the title. Before, a space was lost, `n` opened the New card form, and an arrow key left the title.
+
 ## 0.24.75 — 2027-01-01
 
 ### Changed

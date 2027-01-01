@@ -84,7 +84,6 @@ for (const place of EDIT)
     await page.evaluate(() => document.fonts.ready);
     const before = await measure(title);
     await title[place.start || "click"]();
-    await edited.evaluate((el) => el.focus());
     await expectEditLook(edited);
     await page.evaluate(() => window.PencilsAppearance.write({ theme: "dark" }));
     await expectEditLook(edited);
@@ -106,6 +105,57 @@ for (const place of EDIT)
       return "";
     }), "no part of the page cuts the fill").toBe("");
   });
+
+test("on a board, a double-click on the title edits the title, and one on the text edits the text", { tag: "@gate" }, async ({ page }) => {
+  await open("board", '[data-node="card"] .task-title')(page);
+  for (const [node, title, text] of [["card", ".task-title", ".canvas-markdown"], ["note", ".note-title", ".note-body"]]) {
+    const at = (part) => page.locator(`[data-node="${node}"] ${part}`.trim());
+    await at(title).dblclick();
+    await expect(at(title)).toBeFocused();
+    await page.keyboard.type("Now: ");
+    await page.keyboard.press("Control+Enter");
+    await expect(page.locator("#canvas-inline-form")).toHaveCount(0);
+    await expect(at(title)).toHaveText(/^Now: /);
+    await at("").first().dblclick({ position: { x: 60, y: 125 } });
+    await expect(at("#canvas-inline-form .inline-rich")).toBeFocused();
+    await expect(at("#canvas-inline-form .inline-rich")).toHaveClass(new RegExp(text.slice(1)));
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#canvas-inline-form")).toHaveCount(0);
+  }
+});
+
+test("in a board title every key types, and none is a shortcut of the board", async ({ page }) => {
+  await open("board", '[data-node="card"] .task-title')(page);
+  for (const [node, part] of [["card", ".task-title"], ["note", ".note-title"]]) {
+    const title = page.locator(`[data-node="${node}"] ${part}`);
+    await title.dblclick();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type("no / new one");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Delete");
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Delete");
+    await page.keyboard.type("N");
+    await expect(title).toHaveText("No / new on");
+    await expect(title).toBeFocused();
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await page.keyboard.press("Control+Enter");
+    await expect(page.locator("#canvas-inline-form")).toHaveCount(0);
+    await expect(title).toHaveText("No / new on");
+  }
+});
+
+onDevices(["ipad"], () => {
+  test("on a board, a double-click opens the edit without the keyboard, and a tap on the title brings it", async ({ page }) => {
+    await open("board", '[data-node="card"] .task-title')(page);
+    const title = page.locator('[data-node="card"] .task-title');
+    await title.dblclick();
+    await expect(page.locator("#canvas-inline-form")).toBeVisible();
+    expect(await page.evaluate(() => document.activeElement.isContentEditable), "no text field has the focus").toBe(false);
+    await title.tap();
+    await expect(title).toBeFocused();
+  });
+});
 
 test("a new card in Week and in Planner has the same look, and Week uses the colour of the card", { tag: "@gate" }, async ({ page }) => {
   await calendar("week")(page);
