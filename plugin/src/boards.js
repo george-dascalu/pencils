@@ -181,6 +181,7 @@ export class BoardStore extends Store {
     const log = start.filter(({ save }) => save <= base); // a board from a server has its changes in its file
     this.pending.set(at, { ...earlier, log: start }); // a reader must not take this save for a complete one
     await super.write(file, { ...board, saves, without: out.length ? Object.fromEntries(out) : undefined }, markdown, existing);
+    file = path.join(this.root, this.placeOf(at)); // a new board has its name now
     const fresh = earlier?.added || (old ? [] : log); // with no log yet, the changes that a server wrote are new lines too
     this.pending.set(at, { ...earlier, log: [...log, added], added: [...fresh.filter(({ save }) => save <= base), added], whole: earlier?.whole || log.length !== old?.length, text: this.text, saves });
     return this.public(await this.read(file), file);
@@ -241,6 +242,22 @@ export class BoardStore extends Store {
     const last = await this.read(file);
     await this.write(file, last.data, last.body, last); // counts one more, so this happens once
     if (own && !whole) this.pending.get(this.address(file)).said = this.said;
+  }
+  // A board that Sync brings back under its old name (strays.js) is the version of another device. Each device then puts
+  // its own changes back. Gives the saves of that version, or null if it has nothing new.
+  async takeBoard(file, text) {
+    const now = await this.read(file), source = JSON.parse(text), { saves = {}, sum } = source.pencils || {};
+    if (!later(saves, now.data.saves || {}) && (!sum || sum === drawing(text))) return null;
+    this.addressed(source, now.data.project);
+    Object.assign(source.pencils, { title: now.data.title, saved_as: now.data.saved_as });
+    await this.swap(file, this.repathed(source, text));
+    return saves;
+  }
+  // This device looked at both files before, so that version would look like an old one here.
+  async news(file, saves) {
+    const one = await this.knows(file);
+    Object.assign(one, { old: false, high: most(one.high, saves), last: saves });
+    await this.returned(file);
   }
   // At the start, and when another device is the home device: the boards that this device changed.
   async settleAll() {

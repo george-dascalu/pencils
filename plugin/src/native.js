@@ -61,6 +61,7 @@ export function native(plugin) {
         store.events.on("change", () => { if (!taking) tell(); });
         store.events.on("board-copy", ({ board, copy, old }) => new Notice(old ? `An older version of the board "${board}" came back. The version before it is in the board "${copy}".`
           : `Two devices changed the same part of the board "${board}". The version of this device is in the board "${copy}".`, 0));
+        store.events.on("joined", ({ title, copy }) => new Notice(`Two devices changed "${title}" while one of them had no connection. ${copy ? `The text of the other device is in "${copy}".` : "The text of the other device is in the hidden folder .pencils/old."}`, 0));
         setTimeout(() => home.open(store).catch(console.error)); // after this answer, which a claim needs
       }
       return store;

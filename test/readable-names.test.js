@@ -251,3 +251,78 @@ test("a store that gives no names leaves the ID as the name, and a store that gi
   assert.deepEqual([await names("Projects"), await names("Projects/Garden/tasks")], [["Garden"], ["Plant.md"]]);
   assert.ok(at);
 });
+
+// A vault from before F0.24-77: each file has its ID as the name, and nothing says that Pencils gave it.
+async function oldVault(t) {
+  const made = await vault(t), { store, root, make, card, at } = made;
+  store.givesNames = false;
+  const beds = await make("Garden"), twin = await make("Garden"), first = await card(beds, "Dig the beds"), second = await card(beds, "Dig the beds");
+  const note = await store.mutate(() => store.createDocument(beds.id, { title: "The plan", body: `See [[${first.id}]] and [[${first.id}|this card]].` }));
+  await store.mutate(() => store.createDocument(beds.id, { title: "More", body: `![[${note.id}#Top]] and [[Projects/${beds.id}/documents/${note.id}|the plan]]` }));
+  const board = await store.mutate(() => store.createBoard(beds.id, { title: "Sketch", canvas: { nodes: [{ id: "n-1", type: "file", file: `Projects/${beds.id}/tasks/${first.id}.md`, x: 0, y: 0, width: 200, height: 80 }], edges: [] } }));
+  store.givesNames = true;
+  for (const file of (await fs.readdir(root, { recursive: true })).filter((name) => /^(Projects|Organisations).*\.(md|canvas)$/.test(name))) {
+    const text = await read(at(file));
+    await fs.writeFile(at(file), text.replace(/^saved_as: .*\n/m, "").replace(/,\s*"saved_as": "[^"]*"/, ""));
+  }
+  await fs.rename(at("Organisations/Our organisation.md"), at("Organisations/o-default.md"));
+  store.changed();
+  for (const { id } of [beds, twin]) await store.snapshot(id); // makes the register of the card numbers
+  return { ...made, beds, twin, first, second, note, board };
+}
+
+test("the plan for old files changes nothing, the change gives all of them names, and the way back gives the old files", async (t) => {
+  const { root, store, names, at, beds, first, second, note, board } = await oldVault(t), before = await tree(root);
+  assert.deepEqual(await store.namePlan(), [], "without a wish of the person, an old file keeps its name");
+  const plan = await store.namePlan({ old: true });
+  assert.deepEqual(await tree(root), before);
+  assert.deepEqual(plan.map(({ to }) => to).sort(), ["Dig the beds", "Dig the beds 2", "Garden", "Garden 2", "More", "Our organisation", "Project canvas", "Project canvas", "Sketch", "The plan"]);
+  assert.ok(plan.every(({ key, from }) => key.includes(from)));
+
+  assert.deepEqual(await store.giveNames({ old: true }), plan);
+  const folder = plan.find(({ key }) => key === `Projects/${beds.id}`).to;
+  assert.deepEqual([await names("Projects"), await names("Organisations"), await names("Projects", folder, "tasks"), await names("Projects", folder, "documents"), await names("Projects", folder, "boards")],
+    [["Garden", "Garden 2"], ["Our organisation.md"], ["Dig the beds 2.md", "Dig the beds.md"], ["More.md", "The plan.md"], ["Project canvas.canvas", "Sketch.canvas"]]);
+  const card = plan.find(({ key }) => key.endsWith(`${first.id}.md`)).to;
+  assert.match(await read(at("Projects", folder, "documents", "The plan.md")), new RegExp(`See \\[\\[${card}\\]\\] and \\[\\[${card}\\|this card\\]\\]\\.`));
+  assert.match(await read(at("Projects", folder, "documents", "More.md")), new RegExp(`!\\[\\[The plan#Top\\]\\] and \\[\\[Projects/${folder}/documents/The plan\\|the plan\\]\\]`));
+  assert.deepEqual(await filesOf(at("Projects", folder, "boards", "Sketch.canvas")), [`Projects/${folder}/tasks/${card}.md`]);
+  const fresh = new Store(root), { tasks, documents, boards, warnings } = await fresh.snapshot(beds.id);
+  t.after(() => fresh.close());
+  assert.deepEqual([tasks.map(({ id }) => id).sort(), documents.length, boards.find(({ id }) => id === board.id).nodes[0].task, warnings], [[first.id, second.id].sort(), 2, first.id, []]);
+  assert.equal((await fresh.read(fresh.file(beds.id, "documents", note.id))).data.title, "The plan");
+  assert.deepEqual(await store.giveNames({ old: true }), [], "a second change has nothing to do");
+
+  await store.giveNames({ back: true });
+  assert.deepEqual(await tree(root), before);
+});
+
+test("the change of old files that stops at any write leaves each project with all its old names or all its new ones", async (t) => {
+  const { root, store, beds, first, board } = await oldVault(t), plan = await store.namePlan({ old: true }), all = plan.filter(({ key }) => key.startsWith(`Projects/${beds.id}`)).length;
+  store.close();
+  const seen = new Set();
+  for (let step = 1; ; step += 3) {
+    const copy = `${root}-${step}`;
+    await fs.cp(root, copy, { recursive: true });
+    t.after(() => fs.rm(copy, { recursive: true, force: true }));
+    const broken = new Store(copy), { rename } = fs;
+    await broken.init();
+    let left = step;
+    fs.rename = (...values) => (--left > 0 ? rename(...values) : Promise.reject(new Error("The server is gone.")));
+    const failed = await broken.giveNames({ old: true }).then(() => false, () => true).finally(() => { fs.rename = rename; });
+    broken.close();
+    await fs.rm(path.join(copy, ".pencils/writer.lock"), { recursive: true, force: true });
+    const after = new Store(copy);
+    await after.init();
+    const { tasks, documents, boards, warnings } = await after.snapshot(beds.id);
+    assert.deepEqual([tasks.length, documents.length, boards.find(({ id }) => id === board.id).nodes[0].task, warnings], [2, 2, first.id, []]);
+    const open = (await after.namePlan({ old: true })).filter(({ key }) => key.startsWith(`Projects/${beds.id}`)).length;
+    assert.ok([0, all].includes(open), `${open} of ${all} names are missing after step ${step}`);
+    seen.add(open);
+    await after.giveNames({ old: true });
+    assert.deepEqual(await after.namePlan({ old: true }), []);
+    after.close();
+    if (!failed) break;
+  }
+  assert.deepEqual([...seen].sort(), [0, all].sort());
+});

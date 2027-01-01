@@ -294,21 +294,71 @@ export function installNames(Store) {
       const key = recordOf(this.address(file));
       if (!key || existing?.plain || typeof data.title !== "string") return { file, data };
       const id = idOf(key), present = this.present(key), want = readableName(data.title), { saved_as: saved, title } = existing?.data || {};
+      if (this.coming.get(key) === id) return { file, data: { ...data, saved_as: undefined } }; // the way back
       if (!existing) {
         if (present !== id) return { file, data };
         if (!this.givesNames) return { file, data: { ...data, saved_as: id } };
         const place = await this.freePlace(key, want);
         return { file: { Projects: path.join(place, "project.md"), Organisations: `${place}.md` }[path.posix.dirname(key)] ?? place, data: { ...data, saved_as: this.present(key) } };
       }
-      const soon = this.coming.get(key), given = soon || (typeof saved === "string" && (present === id || fold(present) === fold(saved) || numbered(present, saved))), { active } = this.journal;
-      if (!given || !this.givesNames || !active || active.closing || this.journal.foreign(active) || (this.settling && !soon)) return { file, data: { ...data, saved_as: saved } };
-      const fits = async (name) => fold(name) === fold(want) || (numbered(name, want) && (data.title === title || await this.taken(key, want)));
+      const soon = this.coming.get(key), { active } = this.journal;
+      if (!(soon || this.gaveName(key, saved)) || !this.givesNames || !active || active.closing || this.journal.foreign(active) || (this.renaming && !soon)) return { file, data: { ...data, saved_as: saved } };
       let name = soon;
-      if (!soon || !(await fits(soon))) {
+      if (!soon || !(await this.fits(key, soon, want, data.title === title))) {
         this.coming.delete(key);
-        name = await fits(present) ? present : await this.freeName(key, want, (name) => this.coming.set(key, name));
+        name = await this.fits(key, present, want, data.title === title) ? present : await this.freeName(key, want, (name) => this.coming.set(key, name));
       }
       return { file, data: { ...data, saved_as: name } };
+    },
+    // Pencils gave the present name, and no person changed it after that.
+    gaveName(key, saved) {
+      const present = this.present(key);
+      return typeof saved === "string" && (present === idOf(key) || fold(present) === fold(saved) || numbered(present, saved));
+    },
+    // "Dig 2" is right for the title "Dig" while it has this title, also if the other "Dig" is gone.
+    async fits(key, name, want, same) { return fold(name) === fold(want) || (numbered(name, want) && (same || await this.taken(key, want))); },
+    // The files that do not have the name of their title, of one project ("Projects/p-1a2b3c4d") or of all: a program or
+    // another device changed the title. `old`: also those with the ID as the name from before F0.24-77. `back`: all get
+    // the ID as the name again, for an older version of Pencils. `only`: says if a file can have a new name now.
+    async misnamed({ within = "", old = false, back = false, only = () => true } = {}) {
+      const list = [], look = async (key, { title, saved_as: saved }) => {
+        const id = idOf(key), present = this.present(key), want = readableName(title), own = back ? present !== id && boardID(present) !== id : this.gaveName(key, saved) || (old && present === id);
+        if (!own || (!back && await this.fits(key, present, want, true)) || !(await only(key))) return;
+        let to = id;
+        if (back) this.coming.set(key, id); else to = await this.freeName(key, want, (name) => this.coming.set(key, name));
+        list.push({ key, title, from: present, to });
+      };
+      if (!within || within === "Organisations") for (const one of (await this.listOrganisations()).organisations) await look(`Organisations/${one.id}`, one);
+      for (const project of (await this.list()).projects) if (!within || within === `Projects/${project.id}`) {
+        for (const kind of Object.keys(KINDS)) for (const one of (await this.children(project.id, kind, { summaries: true, shared: true })).items) await look(`Projects/${project.id}/${kind}/${one.id}${KINDS[kind][0]}`, one);
+        await look(`Projects/${project.id}`, project);
+      }
+      return list;
+    },
+    // What `giveNames` does, with no change of a file: [{ key, title, from, to }].
+    namePlan(options) {
+      const next = this.queue.then(async () => {
+        await this.init();
+        await this.relocate();
+        try { return await this.misnamed(options); } finally { this.coming.clear(); }
+      });
+      this.queue = next.catch(() => {});
+      return next;
+    },
+    // Gives these files their names, a project at a time: a stop leaves each project with all its old names or all its new ones.
+    async giveNames(options) {
+      const done = [], groups = new Set((await this.namePlan(options)).map(({ key }) => (key.startsWith("Projects/") ? key.split("/").slice(0, 2).join("/") : "Organisations")));
+      for (const within of groups) done.push(...await this.mutate(async () => {
+        const list = await this.misnamed({ ...options, within });
+        for (const { key, to } of list) {
+          const file = path.join(this.root, this.placeOf(key), /^Projects\/[^/]+$/.test(key) ? "project.md" : "") + (key.startsWith("Organisations/") ? ".md" : "");
+          if (file.endsWith(".canvas")) { await this.repath(file, options?.back ? undefined : to); continue; }
+          const record = await this.read(file);
+          await this.write(file, record.data, record.body, record);
+        }
+        return list;
+      }));
+      return done;
     },
     // A link to a file that gets another name follows it: "[[Brief]]", "[[Brief#Plan|the plan]]" and a link with folders.
     relinked(text, project) {
@@ -334,7 +384,7 @@ export function installNames(Store) {
       const projects = new Set([...this.coming.keys()].filter((key) => key.startsWith("Projects/")).map((key) => key.split("/")[1]));
       const old = [...this.coming.keys()].map((key) => JSON.stringify(this.placeOf(key)).slice(1, -1) + (key.split("/").length === 2 ? "/" : ""));
       const folders = [...this.coming.keys()].some((key) => /^Projects\/[^/]+$/.test(key));
-      this.settling = true;
+      this.renaming = true;
       for (const project of projects) {
         const records = (await Promise.all(["tasks", "documents"].map((kind) => this.children(project, kind, { shared: true })))).flatMap(({ items }) => items);
         for (const { body, file: address } of [...records, { file: `Projects/${project}/project.md`, body: "[[" }]) if (body.includes("[[")) {
@@ -372,9 +422,10 @@ export function installNames(Store) {
       this.rewatch(follow);
     },
     // Writes the present paths into a board. Nothing else in it changes, so it makes no version and no undo step.
-    async repath(file) {
+    async repath(file, ...saved) {
       const text = await fs.readFile(file, "utf8"), source = JSON.parse(text);
       this.addressed(source, this.address(file).split("/")[1]);
+      if (saved.length) source.pencils.saved_as = saved[0];
       const now = this.repathed(source, text);
       if (now !== text) await this.swap(file, now);
     },

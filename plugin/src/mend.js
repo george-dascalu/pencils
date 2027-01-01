@@ -3,7 +3,8 @@
 import YAML from "yaml";
 import { hash, now } from "../../server/values.js";
 
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const NOTE = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/;
 const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,3})?Z$/;
 
 // The lines of each property.
@@ -19,16 +20,22 @@ function parts(text) {
   });
 }
 // Two lists of the same property, for example the comments of two devices, become one list.
-function joined(lists) {
+export function joined(lists) {
   const found = new Map();
   for (const one of lists.flat()) { const key = one?.id ?? JSON.stringify(one); if (!found.has(key)) found.set(key, one); }
   return [...found.values()];
 }
 
+// The properties and the text of a note that the store wrote.
+export function opened(text) {
+  const [, top, body] = NOTE.exec(text.replace(/^\uFEFF/, "")) || [];
+  return top === undefined ? null : { data: YAML.parse(top), body };
+}
+
 // Gives the record as the store reads it and its correct data, or null if the note cannot be corrected. `before` is the
 // data of the last correct version. `valid` throws for data that the store refuses.
 export function mend(text, before, valid) {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/.exec(text.replace(/^\uFEFF/, ""));
+  const match = NOTE.exec(text.replace(/^\uFEFF/, ""));
   if (!match) return null;
   const all = parts(match[1]), kept = [], repaired = {};
   for (const part of all) {

@@ -226,7 +226,7 @@ export class Store {
         }
         return result;}
       catch(error){const touched=!tx||tx.files.length||tx.moves.length;await this.journal.finish(false);if(touched)this.changed();throw error;}
-      finally { this.coming.clear(); this.settling = false; this.auditPending = null; this.auditUser = null; this.auditAction = null; }
+      finally { this.coming.clear(); this.renaming = false; this.auditPending = null; this.auditUser = null; this.auditAction = null; }
     });
     this.queue = next.catch(() => {});
     return next;
