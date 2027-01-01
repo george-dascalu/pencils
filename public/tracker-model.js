@@ -38,7 +38,7 @@ export const isNumber = (field) => ["number", "scale"].includes(field.kind);
 
 /** What is wrong with the settings of a tracker, or "". @param {Tracker} card */
 export function trackerFault({ log, show, goal, per }) {
-  if (log != null && (!Array.isArray(log) || log.length > 8 || log.some((text) => typeof text !== "string" || text.length > 400))) return "A tracker logs up to 8 fields, each a text.";
+  if (log != null && (!Array.isArray(log) || log.length > 8 || log.some((text) => typeof text !== "string" || text.length > 400))) return 'A tracker logs up to 8 fields. In a file, each one is a text in quotes, such as "Weight: kg".';
   const fields = readFields(log), names = fields.map(({ name }) => name.toLowerCase());
   if (new Set(names).size !== names.length) return "A tracker cannot have two fields with one name.";
   for (const { name, kind, unit = "", options = [], min = 0, max = 0 } of fields) {
@@ -57,7 +57,7 @@ export function trackerFault({ log, show, goal, per }) {
 /** @param {string} day */
 const realDay = (day) => !Number.isNaN(Date.parse(day)) && new Date(day).toISOString().slice(0, 10) === day;
 /** @param {Field} field @param {string} text @returns {string | number | undefined} */
-function readValue(field, text) {
+export function readValue(field, text) {
   if (field.kind === "text") return text || undefined;
   if (field.kind === "choice") return field.options?.find((one) => one.toLowerCase() === text.toLowerCase());
   const found = /^([-−]?\d+(?:[.,]\d+)?) ?(.*)$/.exec(text);

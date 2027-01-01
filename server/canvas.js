@@ -345,7 +345,7 @@ export function installCanvas(Store) {
       if (from.task === to.task) throw new Problem(400, "A card cannot depend on itself.");
       const dependencies = target.data.dependencies || [];
       if (dependencies.includes(from.task) === !input.remove)
-        return this.public(target, file);
+        return this.taskOf(project, this.public(target, file));
       return this.updateTask(project, to.task, {
         revision: target.revision,
         dependencies: input.remove ? dependencies.filter((task) => task !== from.task) : [...dependencies, from.task],

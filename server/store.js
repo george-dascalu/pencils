@@ -989,6 +989,8 @@ export class Store {
       "body" in input ? body(input.body) : current.body,
       current,
     );
+    // The switch of a type gives each of its cards another status, and only the files of some change.
+    if (String(data.schema?.types_no_status) !== String(current.data.schema?.types_no_status)) this.announce(null);
     if (data.key !== current.data.key) await this.ensureTaskIdentities(id);
     return saved;
   }

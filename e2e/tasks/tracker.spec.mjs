@@ -1,4 +1,5 @@
 // A tracker is a card that holds entries over time. A person says what an entry holds, logs with a few taps, and sees a chart.
+import fs from "node:fs/promises";
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { localDate } from "../../public/task-visibility.js";
 import { addDays } from "../../public/tracker-model.js";
@@ -12,6 +13,7 @@ const app = useApp(async (store) => {
     rain: await make("Rain", { log: ["Rain: mm"], show: "line", goal: 20, body: `The gauge is on the fence.\n\n- ${ago(9)} 07:00 4 mm\n- ${ago(1)} 07:00 6 mm, a storm\n- ${ago(1)} 08:00 2 inch\n` }),
     work: await make("Work", { log: ["Kind: Dig | Water", "Time: min", "Beds: number"], show: "total", goal: 90, per: "week", body: `- ${ago(1)} 18:30 Kind: Water, Time: 25 min\n` }),
     walk: await make("Walk", { log: [], show: "days", goal: 5, per: "week", body: `- ${ago(1)} 09:00 done\n` }),
+    bad: await make("By hand", { log: ["Height: cm"], show: "line", body: `- ${ago(1)} 3 cm\n` }),
     dig: await store.createTask(id, { title: "Dig the bed" }),
   };
 });
@@ -135,6 +137,36 @@ test("an entry that a person types in the text is in the chart and the list", as
   await expect(entries(page)).toHaveCount(count + 1);
 });
 
+test("a number with an unclear comma and an entry that is there already are not logged", async ({ page }) => {
+  await open(page, "Work");
+  const before = await text(app.work);
+  await card(page).getByRole("button", { name: "Log" }).click();
+  for (const wrong of ["1,234", "much", "3 h"]) {
+    await log(page).getByLabel("Time").first().fill(wrong);
+    await log(page).getByRole("button", { name: "Log" }).click();
+    await expect(log(page).getByRole("alert")).toHaveText(`Pencils cannot read “${wrong}” as Time. Write a number such as 1234 or 12.5.`);
+  }
+  await log(page).getByRole("radio", { name: "Water" }).check();
+  await log(page).getByLabel("Time").first().fill("25");
+  await log(page).locator("[name=day]").fill(ago(1));
+  await log(page).getByLabel("Time").last().fill("18:30");
+  await log(page).getByRole("button", { name: "Log" }).click();
+  await expect(log(page).getByRole("alert")).toHaveText("This entry is there already. Change its time, or close this panel.");
+  expect(await text(app.work)).toBe(before);
+});
+
+test("a wrong setting from a hand-made file is named, and Overview still opens", async ({ page }) => {
+  const file = app.store.file(app.project, "tasks", app.bad.id), old = await fs.readFile(file, "utf8");
+  await fs.writeFile(file, old.replace(/^show:.*$/m, "show: pie\ngoal: much"));
+  app.store.cache.clear();
+  await go(page);
+  await expect(tile(page, "By hand")).toContainText("Show is line, total or days.");
+  await expect(tile(page, "Walk")).toBeVisible();
+  await tile(page, "By hand").getByRole("button", { name: "Correct" }).click();
+  await page.locator("#tracker-form").getByRole("button", { name: "Save" }).click();
+  await expect(card(page)).toContainText("3 cm");
+});
+
 test("the chart has its colours, its goal and its choices", { tag: "@gate" }, async ({ page }) => {
   await open(page, "Rain");
   const style = (selector, name) => card(page).locator(selector).first().evaluate((el, key) => getComputedStyle(el)[key], name);
@@ -164,6 +196,9 @@ test("the form changes a tracker, copies one, and says what is wrong", async ({ 
   await fields.last().getByLabel("Name of the field").fill("time");
   await form.getByRole("button", { name: "Save" }).click();
   await expect(form.getByRole("alert")).toHaveText("A tracker cannot have two fields with one name.");
+  await fields.last().getByLabel("Name of the field").fill("Effort: hard");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form.getByRole("alert")).toHaveText("Write the name or the unit of “Effort: hard” in a different way. A name has no colon.");
   await fields.last().getByLabel("Name of the field").fill("Effort");
   await fields.last().getByLabel("Kind of the field").selectOption("scale");
   await fields.last().getByLabel("Unit or choices").fill("1-5");
@@ -196,7 +231,7 @@ test.describe("without the server", () => {
     await card(page).getByRole("button", { name: "Log" }).click();
     await log(page).getByLabel("Rain").fill("x");
     await log(page).getByRole("button", { name: "Log" }).click();
-    await expect(log(page).getByRole("alert")).toHaveText("Rain is not a number.");
+    await expect(log(page).getByRole("alert")).toContainText("Pencils cannot read “x” as Rain.");
     await log(page).getByLabel("Rain").fill("11");
     await log(page).getByRole("button", { name: "Log" }).click();
     await expect(log(page).getByRole("alert")).toHaveText("The server is not ready.");

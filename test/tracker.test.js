@@ -47,6 +47,22 @@ test("the settings of a tracker change and go, and wrong ones are refused", () =
   await assert.rejects(rain({ show: "line", log: [] }), /number/);
 }));
 
+test("a property that a person typed by hand blocks no card", () => garden(async ({ store, id, rain, file }) => {
+  const task = await store.createTask(id, { title: "Dig", type: "task" }), card = await rain();
+  for (const [one, text] of [[task, "goal: A good garden\nlog: yes\nshow: all\n"], [card, "goal: much\n"]]) {
+    const name = file(one), old = await fs.readFile(name, "utf8");
+    await fs.writeFile(name, old.replace(/^goal:.*\n/m, "").replace(/^title:/m, `${text}title:`));
+  }
+  store.cache.clear();
+  const now = async ({ id: one }) => (await store.children(id, "tasks")).items.find((item) => item.id === one);
+  assert.equal((await now(task)).goal, "A good garden");
+  assert.equal((await store.updateTask(id, task.id, { revision: (await now(task)).revision, title: "Dig it" })).title, "Dig it");
+  // A tracker with a wrong setting takes a new title and an entry. Only a change of its settings is checked.
+  const next = await store.updateTask(id, card.id, { revision: (await now(card)).revision, title: "Rain now" });
+  assert.match((await store.logTask(id, card.id, { add: "- 2027-01-01 4 mm" })).body, /4 mm/);
+  await assert.rejects(store.updateTask(id, card.id, { revision: (await now(next)).revision, per: "year" }), /goal/);
+}));
+
 test("a log adds one line, a second send adds none, and it can be changed and taken back", () => garden(async ({ store, id, rain }) => {
   const card = await rain({ body: "The gauge is on the fence.\n" }), log = (change) => store.mutate(() => store.logTask(id, card.id, change)), line = "- 2027-01-01 07:12 4.5 mm";
   const one = await log({ add: line });

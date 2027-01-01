@@ -1,5 +1,5 @@
 import { schema } from "./model.js";
-import { canTransition, hasStatus, transitionError } from "../public/workflow-model.js";
+import { canTransition, transitionError } from "../public/workflow-model.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
@@ -265,11 +265,9 @@ export function installRecovery(Store) {
           old.data.parent,
         );
         await this.validateHierarchy(current.data.project, old.data, config);
-        if ([current, old].every(({ data }) => hasStatus(config, data.type)) && !canTransition(config, current.data.status, old.data.status))
-          throw new Problem(
-            400,
-            transitionError(config, current.data.status, old.data.status),
-          );
+        const [now, then] = [current, old].map(({ data }) => this.shownTask(data, config).status);
+        if (now && then && !canTransition(config, now, then))
+          throw new Problem(400, transitionError(config, now, then));
       }
       // Use the old document as the template so removed properties are restored exactly.
       // The card number register has no updated time: one would keep it out of its quick-to-read

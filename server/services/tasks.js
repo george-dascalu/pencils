@@ -1,7 +1,7 @@
 import { defaultPriority } from "../../public/task-priority.js";
 import { localSourceFields, sourceReadOnly } from "../../public/source-model.js";
 import { hierarchyError } from "../../public/hierarchy-model.js";
-import { TRACKER, TRACKER_KEYS, changeLog, isTracker, readFields } from "../../public/tracker-model.js";
+import { TRACKER, TRACKER_KEYS, changeLog, isTracker, readFields, trackerFault } from "../../public/tracker-model.js";
 import {
   canTransition,
   hasStatus,
@@ -33,7 +33,7 @@ export const tasksMethods = {
     validId(data.id);
     title(data.title);
     choice(data.type, config.types, "type");
-    if (hasStatus(config, data.type)) choice(data.status, config.statuses, "status");
+    if (data.status && hasStatus(config, data.type)) choice(data.status, config.statuses, "status");
     validateExtras(data, config);
     choice(data.priority, PRIORITIES, "priority");
     date(data.due ?? null);
@@ -56,9 +56,11 @@ export const tasksMethods = {
     )
       throw new Problem(400, "Assignee must be text, up to 100 characters.");
   },
-  // A card as the page gets it. Its file can keep a status from before its type had none.
+  // A card as the page gets it. Its file can keep a status from before its type had none, and it has none
+  // if its type got its statuses while the card was in Trash, in an old version or in another program.
   shownTask(card, config) {
-    return hasStatus(config, card.type) ? card : { ...card, status: "" };
+    const status = hasStatus(config, card.type) ? card.status || initialStatus(config) : "";
+    return status === card.status ? card : { ...card, status };
   },
   async taskOf(project, card) {
     return this.shownTask(card, schema((await this.read(this.file(project, "project"))).data.schema));
@@ -266,7 +268,7 @@ export const tasksMethods = {
       project,
       title: title(input.title),
       type,
-      status: hasStatus(config, type) ? input.status ?? initialStatus(config) : undefined,
+      status: hasStatus(config, type) ? input.status || initialStatus(config) : undefined,
       priority: input.priority ?? defaultPriority,
       parent: input.parent || null,
       assignee: input.assignee ?? "",
@@ -293,7 +295,7 @@ export const tasksMethods = {
       "archived",
     ])
       if (key in input) data[key] = input[key];
-    for (const key of TRACKER_KEYS) data[key] = input[key] ?? undefined;
+    this.setTracker(data, input);
     data.aliases = [data.title];
     if (internal.recurrenceSource)
       data.recurrence_source = internal.recurrenceSource;
@@ -366,7 +368,7 @@ export const tasksMethods = {
       "backlog",
     ])
       if (key in input) data[key] = input[key];
-    for (const key of TRACKER_KEYS) if (key in input) data[key] = input[key] ?? undefined;
+    this.setTracker(data, input);
     data.title = title(data.title);
     data.parent ||= null;
     data.due ||= null;
@@ -375,8 +377,8 @@ export const tasksMethods = {
     );
     // A type without a status takes none: the file keeps the one from before.
     const before = this.shownTask(current.data, config);
-    if (hasStatus(config, data.type)) data.status ||= current.data.status || initialStatus(config);
-    else data.status = current.data.status;
+    if (!hasStatus(config, data.type)) data.status = current.data.status;
+    else if (!input.status) data.status = config.statuses.includes(current.data.status) ? current.data.status : initialStatus(config);
     if (before.status && hasStatus(config, data.type) && !canTransition(config, before.status, data.status))
       throw new Problem(
         400,
@@ -414,11 +416,18 @@ export const tasksMethods = {
       "body" in input ? body(input.body) : current.body,
       current,
     ), config);
-    if (this.automations && before.status !== saved.status) {
+    if (this.automations && before.status && saved.status && before.status !== saved.status) {
       await this.automations.onStatus(project, before, saved);
       return this.shownTask(this.public(await this.read(file), file), config);
     }
     return saved;
+  },
+  // Only a change of the settings is checked: a file can have a property of its own with one of these names.
+  setTracker(data, input) {
+    const keys = TRACKER_KEYS.filter((key) => key in input);
+    for (const key of keys) data[key] = input[key] ?? undefined;
+    const fault = keys.length && isTracker(data) && trackerFault(data);
+    if (fault) throw new Problem(400, fault);
   },
   // The first tracker of a project adds its card type, whose cards have no status.
   async addTrackerType(project, config) {

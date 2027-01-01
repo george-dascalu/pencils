@@ -1,6 +1,6 @@
 // Trackers: a card that holds entries over time, such as a weight, a workout or a habit. The person says what an entry holds.
 // This module has the form, the Log panel, the part of the card with the chart, and the tiles of Overview.
-import { PRESETS, TRACKER, addDays, counts, dayCount, fieldText, isNumber, isTracker, periods, readEntries, readFields, readLine, shownNumber, shownTrend, trackerFault, trend, weekChange, writeLine } from "./tracker-model.js";
+import { PRESETS, TRACKER, addDays, counts, dayCount, fieldText, isNumber, isTracker, periods, readEntries, readFields, readLine, readValue, shownNumber, shownTrend, trackerFault, trend, weekChange, writeLine } from "./tracker-model.js";
 import { barChart, dayChart, lineChart } from "./tracker-chart.js";
 import { anchoredPanel } from "./anchored-panel.js";
 import { allowsTextAutofocus } from "./open-focus.js";
@@ -24,12 +24,13 @@ export function trackers(ctx) {
   const openCard = (id) => document.querySelector("#task-form")?.dataset.id === id;
 
   function facts(card) {
-    const fields = readFields(card.log), look = looks.get(card.id) || {}, { entries, unread } = readEntries(card.body, fields), today = localDate();
+    const fault = trackerFault(card), { log, show: shown, per: each, goal } = fault ? {} : card;
+    const fields = readFields(log), look = looks.get(card.id) || {}, { entries, unread } = readEntries(card.body, fields), today = localDate();
     const numbers = fields.filter(isNumber), field = numbers.find(({ name }) => name === look.field) || numbers[0] || null;
-    const show = card.show === "line" && !field ? "days" : card.show || (field ? "line" : "days"), per = show === "days" && card.per === "day" ? "week" : card.per || "week";
+    const show = shown || (field ? "line" : "days"), per = show === "days" && each === "day" ? "week" : each || "week";
     const points = field ? entries.filter(({ values }) => Object.hasOwn(values, field.name)).map(({ at, values }) => ({ at, value: values[field.name] })) : [], levels = trend(points);
     points.forEach((point, i) => { point.trend = levels[i]; });
-    return { card, fields, look, entries, unread, today, numbers, field, show, per, points, unit: field ? field.unit || "" : "", goal: card.goal ?? null };
+    return { card, fault, fields, look, entries, unread, today, numbers, field, show, per, points, unit: field ? field.unit || "" : "", goal: goal ?? null };
   }
   // The number that a person looks for, and the words below it.
   function now({ show, per, points, field, fields, entries, unit, goal, today }, short) {
@@ -55,9 +56,14 @@ export function trackers(ctx) {
   const logButton = (primary) => `<button type="button" class="button${primary ? " primary" : ""}" data-tracker="log" aria-haspopup="dialog" aria-expanded="false">${icon("plus")}Log</button>`;
   const choices = (key, list, chosen, name) => `<div class="tracker-choices" role="group" aria-label="${esc(name)}">${list.map(([value, text]) => `<button type="button" data-tracker="look" data-key="${key}" data-value="${esc(value)}" aria-pressed="${value === chosen}">${esc(text)}</button>`).join("")}</div>`;
 
+  // A file that a person changed by hand can have a wrong setting. The form corrects it.
+  const faultHTML = (fault) => `<p class="field-hint" role="note">${esc(fault)}</p><button type="button" class="button" data-tracker="edit">${icon("settings")}Correct</button>`;
+
   // The part of an open card between its fields and its text.
   function cardHTML(card) {
-    const one = facts(card), { fields, entries, unread, numbers, field, show, look, points } = one, last = [...entries].reverse(), rows = look.all ? last : last.slice(0, 5);
+    const one = facts(card);
+    if (one.fault) return `<section class="tracker" data-tracker-card="${esc(card.id)}" aria-label="Entries">${faultHTML(one.fault)}</section>`;
+    const { fields, entries, unread, numbers, field, show, look, points } = one, last = [...entries].reverse(), rows = look.all ? last : last.slice(0, 5);
     return `<section class="tracker" data-tracker-card="${esc(card.id)}" aria-label="Entries">
       <div class="tracker-head">${nowHTML(one)}<button type="button" class="icon-button" data-tracker="edit" aria-label="Change this tracker" title="Change this tracker">${icon("settings")}</button>${logButton(true)}</div>
       ${show !== "days" && numbers.length > 1 ? choices("field", numbers.map(({ name }) => [name, name]), field.name, "Field of the chart") : ""}
@@ -73,7 +79,7 @@ export function trackers(ctx) {
     const list = state.tasks.filter((card) => isTracker(card) && !card.archived && !fromSource(state, card));
     return list.length ? `<div class="tracker-tiles">${list.map((card) => {
       const one = facts(card), last = one.entries.at(-1);
-      return `<section class="tracker-tile" data-tracker-card="${esc(card.id)}" aria-label="${esc(card.title)}"><header><button type="button" data-action="task-open" data-id="${esc(card.id)}" title="Open the card">${typeIcon(icon, state.config, card.type)}<span>${esc(card.title)}</span></button><small>${last ? esc(when(last.at)) : ""}</small></header><div class="tracker-middle">${nowHTML(one, true)}<div class="tracker-small">${chart(one, true)}</div></div>${logButton(false)}</section>`;
+      return `<section class="tracker-tile" data-tracker-card="${esc(card.id)}" aria-label="${esc(card.title)}"><header><button type="button" data-action="task-open" data-id="${esc(card.id)}" title="Open the card">${typeIcon(icon, state.config, card.type)}<span>${esc(card.title)}</span></button><small>${last ? esc(when(last.at)) : ""}</small></header>${one.fault ? faultHTML(one.fault) : `<div class="tracker-middle">${nowHTML(one, true)}<div class="tracker-small">${chart(one, true)}</div></div>${logButton(false)}`}</section>`;
     }).join("")}</div>` : "";
   }
 
@@ -118,22 +124,22 @@ export function trackers(ctx) {
       fields.forEach((field, i) => {
         const given = text(`value-${i}`);
         if (!given) return;
-        const number = Number(given.replace("−", "-").replace(",", "."));
-        if (isNumber(field) && !Number.isFinite(number)) throw new Error(`${field.name} is not a number.`);
-        if (field.kind === "scale" && (number < field.min || number > field.max)) throw new Error(`${field.name} goes from ${field.min} to ${field.max}.`);
+        const value = readValue(field, given);
+        if (value === undefined) throw new Error(`Pencils cannot read “${given}” as ${field.name}. ${field.kind === "scale" ? `Write a number from ${field.min} to ${field.max}.` : "Write a number such as 1234 or 12.5."}`);
         if (field.kind === "text" && given.includes(",")) throw new Error(`Use no comma in ${field.name}.`);
-        values[field.name] = isNumber(field) ? number : given;
+        values[field.name] = value;
       });
       if (fields.length && !Object.keys(values).length) throw new Error("Give a value.");
       const next = { at: `${text("day")} ${text("time")}`.trim(), values, note: text("note") }, line = writeLine(next, fields), back = readLine(line, fields);
-      if (!back || back.unread.length || back.note !== next.note || JSON.stringify(back.values) !== JSON.stringify(values)) throw new Error("Write the note in a different way: a part of it reads as a value.");
+      if (!back || back.unread.length || back.note !== next.note || JSON.stringify(back.values) !== JSON.stringify(values)) throw new Error("Pencils cannot read this entry back. Write the value or the note in a different way.");
+      if (!entry && entries.some((one) => writeLine(one, fields) === line)) throw new Error("This entry is there already. Change its time, or close this panel.");
       return line;
     };
     const send = async (change, message, back) => {
       const buttons = el.querySelectorAll(".tracker-log-foot button"), fault = form.querySelector(".form-error");
       for (const one of buttons) one.disabled = true;
       try { await save(card.id, change()); told?.(); told = toast(message, false, false, undo(card.id, back())); }
-      catch (error) { fault.textContent = error.message; fault.classList.remove("hidden"); }
+      catch (error) { if (panel.element !== el) toast(error.message, true); fault.textContent = error.message; fault.classList.remove("hidden"); }
       finally { for (const one of buttons) one.disabled = false; }
     };
     const old = entry && writeLine(entry, fields);
@@ -149,14 +155,15 @@ export function trackers(ctx) {
   const perHTML = (show, per) => (show === "days" ? ["week", "month"] : ["day", "week", "month"]).map((one) => `<option value="${one}" ${one === per ? "selected" : ""}>each ${one}</option>`).join("");
   // The same form makes a tracker and changes one.
   function form(card = null) {
-    const { log, show, per } = card ? facts(card).card.log ? { log: card.log, show: facts(card).show, per: facts(card).per } : PRESETS.Habit : PRESETS.Empty;
+    const old = card && facts(card), fields = readFields(card ? card.log : PRESETS.Empty.log), per = old?.per || "week";
+    const show = old && !old.fault ? old.show : fields.some(isNumber) ? "line" : "days";
     const own = card ? [] : state.tasks.filter((one) => isTracker(one) && one.log && !one.archived);
     showDialog(`<dialog class="dialog tracker-dialog" aria-label="${card ? "Change tracker" : "New tracker"}"><form id="tracker-form" data-id="${esc(card?.id || "")}">${dialogHead(card ? "Change tracker" : "New tracker")}<div class="dialog-body"><div class="form-error hidden" role="alert"></div>
       ${card ? "" : group("Start from", `${pills("start", Object.keys(PRESETS).map((name) => [name, name]), "Empty")}${own.length ? `<select name="copy" class="tracker-copy" aria-label="Start from one of your trackers"><option value="">One of your trackers…</option>${own.map((one) => `<option value="${esc(one.id)}">${esc(one.title)}</option>`).join("")}</select>` : ""}`)}
       <label class="field">Name<input name="title" value="${esc(card?.title || "")}" required maxlength="300" autocomplete="off" autofocus></label>
-      <div class="field tracker-what" role="group" aria-labelledby="tracker-what"><span id="tracker-what">What do you log?</span><div data-tracker-fields>${readFields(log).map(rowHTML).join("")}</div><button type="button" class="button small" data-tracker="field-add">${icon("plus")}Add a field</button><p class="field-hint">${card ? "Entries from before keep their old names and units. An entry that no longer fits stays in the text." : "With no field, each entry only says that you did it."}</p></div>
+      <div class="field tracker-what" role="group" aria-labelledby="tracker-what"><span id="tracker-what">What do you log?</span><div data-tracker-fields>${fields.map(rowHTML).join("")}</div><button type="button" class="button small" data-tracker="field-add">${icon("plus")}Add a field</button><p class="field-hint">${card ? "Entries from before keep their old names and units. An entry that no longer fits stays in the text." : "With no field, each entry only says that you did it."}</p></div>
       ${group("Show", pills("show", SHOWS, show))}
-      <div class="field tracker-goal-row" role="group" aria-labelledby="tracker-goal"><span id="tracker-goal">Goal, if you have one</span><div><input name="goal" value="${esc(card?.goal ?? "")}" inputmode="decimal" aria-label="Goal" autocomplete="off"><select name="per" aria-label="Goal for each">${perHTML(show, per)}</select></div></div>
+      <div class="field tracker-goal-row" role="group" aria-labelledby="tracker-goal"><span id="tracker-goal">Goal, if you have one</span><div><input name="goal" value="${esc(Number.isFinite(card?.goal) ? card.goal : "")}" inputmode="decimal" aria-label="Goal" autocomplete="off"><select name="per" aria-label="Goal for each">${perHTML(show, per)}</select></div></div>
     </div><div class="dialog-foot"><button type="button" class="button" data-action="dialog-close">Cancel</button><button type="submit" class="button primary">${card ? "Save" : "Create tracker"}</button></div></form></dialog>`, "tracker");
     followShow();
   }
@@ -170,7 +177,11 @@ export function trackers(ctx) {
     button.disabled = true;
     try {
       const log = [...el.querySelectorAll(".tracker-field")].map((row) => [...row.querySelectorAll("input, select")].map((one) => one.value.trim())).filter(([name, , detail]) => name || detail)
-        .map(([name, kind, detail]) => kind === "choice" ? `${name}: ${detail.split(",").map((one) => one.trim()).filter(Boolean).join(" | ")}${detail.includes(",") ? "" : " |"}` : kind === "scale" ? `${name}: ${/^\d+ ?[-–] ?\d+$/.test(detail) ? detail : "0-0"}` : fieldText({ name, kind, unit: detail }));
+        .map(([name, kind, detail]) => {
+          const text = kind === "choice" ? `${name}: ${detail.split(",").map((one) => one.trim()).filter(Boolean).join(" | ")}${detail.includes(",") ? "" : " |"}` : kind === "scale" ? `${name}: ${/^\d+ ?[-–] ?\d+$/.test(detail) ? detail : "0-0"}` : fieldText({ name, kind, unit: detail }), [read] = readFields([text]);
+          if (read.kind !== kind || read.name !== name) throw new Error(`Write the name or the unit of “${name}” in a different way. A name has no colon.`);
+          return text;
+        });
       const goal = el.elements.goal.value.trim(), data = { title: el.elements.title.value.trim(), log, show: el.elements.show.value, goal: goal ? Number(goal.replace(",", ".")) : null, per: el.elements.per.value }, wrong = trackerFault(data);
       if (wrong) throw new Error(wrong);
       if (id && openCard(id) && !(await flushTask())) throw new Error("The text of this card is not saved yet. Save it, and then try again.");

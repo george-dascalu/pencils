@@ -69,7 +69,7 @@ export function runTaskQuery(tasks, query, { config, configFor = () => config, m
     const c = configFor(t);
     return !t.archived && matcher(c)(t) && (query.done == null || (query.done ? isDone(c, t) : isOpen(c, t)));
   });
-  const rank = { priority: (t) => priorityOptions.indexOf(t.priority || "none"), status: (t) => configFor(t).statuses.indexOf(t.status) };
+  const rank = { priority: (t) => priorityOptions.indexOf(t.priority || "none"), status: (t) => (t.status ? configFor(t).statuses.indexOf(t.status) : "") };
   const compare = (a, b) => {
     for (const { key, reverse } of query.sort) {
       const x = rank[key] ? rank[key](a) : a[key] || "", y = rank[key] ? rank[key](b) : b[key] || "";

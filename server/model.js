@@ -3,7 +3,6 @@ import { validTablePreferences } from "../public/table-model.js";
 import { Problem } from "./problem.js";
 import { DEFAULT_TASK_TYPES, TYPE_ICONS } from "../public/task-types.js";
 import { hasStatus } from "../public/workflow-model.js";
-import { trackerFault } from "../public/tracker-model.js";
 import { PRIORITIES } from "./values.js";
 import { CARD_FIELDS, VIEW_GROUPS, NEW_CARD_PARTS } from "../public/card-fields.js";
 import {validTaskBoards} from './task-board-links.js';
@@ -287,8 +286,6 @@ export function validateExtras(data, config) {
     fail('Notes must be up to 200 unique notes, each with a note ID and Markdown text up to 200,000 characters (1,000,000 total).');
   if (data.recurrence != null && !validRepeat(data.recurrence))
     fail("Recurrence needs a day, week or month interval between 1 and 365.");
-  const fault = trackerFault(data);
-  if (fault) fail(fault);
   const fields = data.fields ?? {};
   if (
     !fields ||

@@ -10,6 +10,11 @@ import { schema, progress } from "../server/model.js";
 import { calendarFeed } from "../server/icalendar.js";
 import { hasStatus, isDone, isOpen } from "../public/workflow-model.js";
 import { joinedConfig } from "../public/source-join.js";
+import { Sources } from "../server/sources.js";
+import { Auth } from "../server/auth.js";
+import { preparePaste } from "../public/table-paste.js";
+import { parseTaskQuery, runTaskQuery } from "../public/document-task-query.js";
+import { weekBoardCellDefaults } from "../public/calendar-create-model.js";
 
 const types = ["task", "idea"];
 async function project(run, config = { types, types_no_status: ["idea"] }) {
@@ -121,6 +126,75 @@ test("over more projects, a type has no status only if no project gives it one",
   assert.deepEqual(joinedConfig(schema(), [one("p-1", { types_no_status: ["idea"] }), one("p-2", { types_no_status: ["idea", "task"] })]).types_no_status, ["idea"]);
   assert.deepEqual(joinedConfig(schema(), [one("p-1", { types_no_status: ["idea"] }), one("p-2", {})]).types_no_status, []);
 });
+
+test("a change of the switch reaches an open page with all its cards", () => project(async ({ store, id, settings }) => {
+  await store.createTask(id, { title: "Pond", type: "idea" });
+  const { version } = await store.snapshot(id);
+  await settings({ types_no_status: undefined });
+  assert.equal((await store.delta(id, version)).full, true);
+  const next = (await store.snapshot(id)).version;
+  await settings({ status_labels: { todo: "Next" } });
+  assert.equal((await store.delta(id, next)).full, false, "another setting sends the project only");
+}));
+
+test("a card that never had a status is readable after Trash, in an old version and after a change by hand", () => project(async ({ store, id, settings, card, text }) => {
+  const [gone, old, hand] = [await store.createTask(id, { title: "Gone", type: "idea" }), await store.createTask(id, { title: "Old", type: "idea" }), await store.createTask(id, { title: "Hand", type: "idea" })];
+  const next = await store.updateTask(id, old.id, { revision: old.revision, title: "Old pond" }), where = `Projects/${id}/tasks/${old.id}.md`;
+  await store.deleteTask(id, gone.id, gone.revision);
+  await settings({ types_no_status: undefined });
+  const [item] = await store.trash();
+  await store.restoreTrash(item.key);
+  assert.equal((await card(gone)).status, "todo");
+  const version = (await store.history(where)).find(({ title }) => title === "Old");
+  await store.restoreVersion(where, version.revision, (await card(next)).revision);
+  assert.deepEqual([(await card(old)).title, (await card(old)).status], ["Old", "todo"]);
+  await settings({ types_no_status: ["idea"] });
+  const file = store.file(id, "tasks", hand.id);
+  await fs.writeFile(file, (await text(hand)).replace("type: idea", "type: task").replace(/^status:.*\n/m, ""));
+  store.changed(file);
+  assert.equal((await card(hand)).status, "todo");
+  assert.deepEqual((await store.children(id, "tasks")).warnings, []);
+}));
+
+test("an old status that the project no longer has gives way to the default one", () => project(async ({ store, id, settings, card }) => {
+  const made = await store.createTask(id, { title: "Pond", type: "task", status: "review" }), idea = await store.updateTask(id, made.id, { revision: made.revision, type: "idea" });
+  const { schema: now } = (await store.snapshot(id)).project;
+  await settings({ statuses: now.statuses.filter((one) => one !== "review") });
+  assert.equal((await store.updateTask(id, made.id, { revision: (await card(idea)).revision, type: "task" })).status, "todo");
+  assert.equal((await store.createTask(id, { title: "Empty", type: "task", status: "" })).status, "todo");
+}));
+
+test("a source, a paste, a board and a query take a card without a status as it is", () => project(async ({ store, id, settings, text }) => {
+  const notes = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-status-notes-"));
+  try {
+    const write = (title, status) => fs.writeFile(path.join(notes, "one.md"), `---\nid: n-1\ntitle: ${title}\nstatus: ${status}\ntype: idea\n---\n`);
+    const sources = new Sources(store, new Auth(store, true), { env: { OBSIDIAN_ROOT: notes } });
+    await write("Pond", "todo");
+    const source = await sources.configure(id, { username: "owner", admin: true, organisations: {} }, { provider: "obsidian", scope: { folder: "." } });
+    await sources.sync(id, source.id);
+    const [pond] = (await store.children(id, "tasks")).items;
+    assert.equal(pond.status, "");
+    await write("Big pond", "done");
+    await sources.sync(id, source.id);
+    assert.match(await text(pond), /^status: done$/m);
+    assert.deepEqual((await sources.load(id)).sources[0].conflicts, []);
+  } finally { await fs.rm(notes, { recursive: true, force: true }); }
+  const config = schema({ types, types_no_status: ["idea"], fields: [] }), idea = { id: "t-1", type: "idea", status: "", title: "Pond" }, dig = { id: "t-2", type: "task", status: "done", title: "Dig" };
+  const paste = preparePaste("Lake\t", [idea], ["title", "status"], config, [idea]);
+  assert.deepEqual([paste.errors, [...paste.patches.values()]], [[], [{ title: "Lake" }]]);
+  assert.match(preparePaste("Dig\t", [dig], ["title", "status"], config, [dig]).errors[0], /choose/);
+  for (const text of ["sort by status", "sort by status reverse"]) assert.deepEqual(runTaskQuery([idea, dig], parseTaskQuery(text), { config }).tasks.map(({ id: one }) => one), ["t-2", "t-1"], text);
+  assert.equal(weekBoardCellDefaults({ config, project: {}, data: {} }, "2027-01-01", "status", "").type, "idea");
+}));
+
+test("a change of the type is no change of the status for an automation", () => project(async ({ store, id }) => {
+  const seen = [];
+  store.automations = { onStatus: async (project, before, after) => { seen.push([before.status, after.status]); } };
+  const made = await store.createTask(id, { title: "Pond", type: "task", status: "todo" }), idea = await store.updateTask(id, made.id, { revision: made.revision, type: "idea" });
+  const task = await store.updateTask(id, made.id, { revision: idea.revision, type: "task" });
+  await store.updateTask(id, made.id, { revision: task.revision, status: "done" });
+  assert.deepEqual(seen, [["todo", "done"]]);
+}));
 
 test("no code asks for a done card by its status alone", async () => {
   // `isOpen` and `isDone` know a card without a status. A list of statuses can still be read.

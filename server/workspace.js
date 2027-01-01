@@ -164,7 +164,7 @@ export function installWorkspace(Store) {
           ],
           imported_from: name,
         };
-        imported.push(await this.write(file, combined, record.body, record));
+        imported.push(await this.taskOf(project, await this.write(file, combined, record.body, record)));
       }
       return { tasks: imported };
     },
