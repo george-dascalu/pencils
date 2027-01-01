@@ -51,7 +51,8 @@ export async function notice(store) {
   const names = {}, now = present(store);
   for (const [key, all] of store.namesSeen) {
     const [, id, kind] = key.split("/"), has = now.get(key) || [], gone = all.filter((name) => !has.includes(name));
-    if (kind && !store.found.projects.includes(id)) { now.set(key, all); continue; } // nobody knows yet
+    const files = store.files.get(`${id}/${kind}`)?.all, part = (name) => files?.has(name) && !files.get(name).id; // Sync writes this file now
+    if (kind && (!store.found.projects.includes(id) || gone.some(part))) { now.set(key, all); continue; } // nobody knows yet
     if (gone.length) names[key] = [...gone, has.length === 1 ? has[0] : null];
   }
   for (const [key, [from, to]] of store.soon) if (now.get(key)?.length) { // more than one: Sync brought an earlier name back
@@ -134,11 +135,11 @@ async function strays(store) {
       if (!names.length) continue;
       if (await exists(path.join(store.root, folder, kind, own + end))) names.push(own);
       const { right, old } = split(names, all);
-      for (const name of old) { const file = path.join(store.root, folder, kind, name + end); if (!(await copied(file, right))) found.push({ file, address: key }); }
+      for (const name of old) { const file = path.join(store.root, folder, kind, name + end); if (!(await copied(file, right))) found.push({ file, address: key, beside: true }); }
     } else if (base === "Organisations") {
       const names = entries.get(base).filter((name) => name.endsWith(".md")).map((name) => name.slice(0, -3)).filter((name) => store.owners.get(`${base}/${plain(name)}`) === key);
       const { right, old } = split(names, all);
-      for (const name of old) { const file = path.join(store.root, base, `${name}.md`); if (!(await copied(file, right))) found.push({ file, address: `${key}.md` }); }
+      for (const name of old) { const file = path.join(store.root, base, `${name}.md`); if (!(await copied(file, right))) found.push({ file, address: `${key}.md`, beside: true }); }
     } else {
       const { right } = split(entries.get(base).filter((name) => store.owners.get(`${base}/${plain(name)}`) === key), all);
       if (right === undefined) continue;
@@ -207,6 +208,7 @@ export async function join(store) {
         const { file, address, place } = one, target = path.join(store.root, store.placeOf(address));
         try {
           if (!(await exists(target))) { // made on the other device, in the old folder
+            if (one.beside) throw LATER; // the record had its file a moment ago: Sync writes it now
             const end = path.extname(file), name = path.basename(file, end), own = one.record ? await store.freePlace(address, name) : target, now = path.basename(own, end);
             await fs.mkdir(path.dirname(own), { recursive: true });
             // With the name from Pencils and now a number, the file says so, or it would not follow its title. The journal permits no write after a move.

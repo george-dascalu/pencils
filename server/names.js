@@ -373,6 +373,17 @@ export function installNames(Store) {
     arrived(key, place) {
       this.know(key, path.relative(this.root, place).split(path.sep).join("/"));
     },
+    // Gives a file its new text. An app writes it in place, so a look at the names in that moment saw a part of it, with no ID.
+    async replace(temporary, file) {
+      const address = this.address(file), key = recordOf(address), place = path.relative(this.root, file).split(path.sep).join("/");
+      await fs.rename(temporary, file);
+      if (!this.adapter || !key) return;
+      this.turn++; // a look that runs now starts again
+      if (this.placeOf(address) === place) return;
+      this.know(key, key.startsWith("Projects/") && !endOf(key) ? path.posix.dirname(place) : key.startsWith("Organisations/") ? place.slice(0, -3) : place);
+      this.stale = true;
+      this.dirty.add(file);
+    },
     // The file and the properties that a save writes. A new record gets its name here. Another one gets it at the end of
     // the save (settleNames), because the journal permits no write after a move.
     async named(file, data, existing) {
@@ -569,7 +580,7 @@ export function installNames(Store) {
         await this.journal.stage(file, text, temporary);
         if (await fs.readFile(file, "utf8").catch((error) => { if (missing(error)) return null; throw error; }) !== before) throw new Problem(409, "This file changed while the save was being prepared. Your edit is retained for review.");
         this.recentWrites.set(file, { hash: hash(text) });
-        await fs.rename(temporary, file);
+        await this.replace(temporary, file);
         this.cache.delete(file);
       } finally { await this.journal.drop(temporary); }
     },
