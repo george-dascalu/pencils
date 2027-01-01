@@ -19,6 +19,8 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 - **F0.24-90** A link that you choose from the list, "Link mentions" and Alt+Enter in Search write the name of the file: `[[Brief|the brief]]`. So the link opens in Obsidian too. Old links still work.
 - **F0.24-90** A link to a card or a document follows its new title in each form: `[[name]]`, `[[../tasks/name|text]]` and `[text](name.md)`. Links in code stay as they are.
 
+## 0.24.88 — 2027-01-01
+
 ### Changed
 - **F0.24-85** On a phone, the Calendar and Capacity have one bar in place of two or three.
   - In the Calendar the period is at the left: tap it to choose a date. Today, Group by (Planner) and Layout are buttons at the right. Before, Layout was a menu inside View options.
