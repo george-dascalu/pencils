@@ -164,3 +164,17 @@ test("on a desktop the Calendar keeps its search in its bar, and the header has 
   await expect(page.locator(`${active} .view-action[aria-label="Search and filter"]`)).toBeHidden();
   noFaults();
 });
+
+// Owner request, 1 January 2027: in Obsidian the bar started 12px inside the calendar, and Week had two scrollbars (F0.24-95).
+test("the Calendar bar lines up with the calendar, and a part without a scrollbar in the app has none in a tab", async () => {
+  await openPlace("Calendar");
+  await inTab().locator("#calendar-mode").selectOption("week", { force: true });
+  const hours = inTab().locator(".calendar-hours-scroll");
+  await hours.waitFor({ timeout: 8000 });
+  await expect(hours).toHaveCSS("scrollbar-width", "none");
+  const [view, search, layout] = await Promise.all(["#view-content > *", "#search", "#calendar-mode-button > .icon"].map((part) => inTab().locator(part).filter({ visible: true }).first().boundingBox()));
+  expect(Math.abs(search.x - view.x), "the search starts with the calendar").toBeLessThanOrEqual(1);
+  expect(Math.abs(layout.x + layout.width - view.x - view.width), "the last icon ends with the calendar").toBeLessThanOrEqual(1);
+  await shot(page, "calendar-bar");
+  noFaults();
+});

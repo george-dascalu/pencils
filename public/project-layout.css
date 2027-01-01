@@ -708,7 +708,7 @@ html.table-viewport-view body {
   top: 0;
 }
 .main.project-main .toolbar {
-  padding: 7px 16px;
+  padding: 7px 12px; /* the margin of #view-content, so the bar starts with the view */
   min-height: 49px;
   gap: 7px;
   flex-wrap: wrap;
@@ -1231,11 +1231,19 @@ html.table-viewport-view body {
 .toolbar .view-controls:empty { display: none; }
 .toolbar .view-controls { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: var(--control-bar-gap, 8px); margin-inline-start: auto; }
 .view-controls :is(.planning-head, .table-view-tools, .grid-tools) { display: flex; align-items: center; gap: var(--control-bar-gap, 8px); margin: 0; padding: 0; }
-.view-controls .planning-period h2 { margin: 0; font-size: var(--type-section, 16px); white-space: nowrap; }
+.view-controls .planning-period h2 { margin: 0; font-size: 14px; font-weight: 600; white-space: nowrap; }
 /* In the toolbar the menus show their value; their labels and the timeline hint stay for screen readers. */
 .view-controls :is(.control-label, .timeline-hint) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .view-controls label { display: inline-flex; align-items: center; }
 #view-toolbar .toolbar-left .search { flex: 1 1 160px; min-width: 120px; max-width: 260px; }
+@media (min-width: 601px) {
+  #view-toolbar .toolbar-left .search { width: 218px; max-width: 218px; margin-inline-end: 8px; }
+  #view-toolbar .search input { width: 100%; }
+}
+/* In edit the search has the soft fill of a title (title-states.css) and keeps its line. */
+#search:focus { border-color: var(--control-border); outline: none; background: var(--edit-fill); caret-color: var(--green); }
+[data-theme="dark"] #search:focus { border-color: var(--line); }
+@media (forced-colors: active) { #search:focus { outline: 1px solid; } }
 .view-controls select { width: auto; max-width: 220px; }
 
 /* The Sort button wears the active sort's icon, tinted, with a small direction arrow; Manual order
@@ -1243,7 +1251,7 @@ html.table-viewport-view body {
 #sort-button { position: relative; }
 /* Sort looks like the Filters button it follows (F0.21-92); phones keep it like View options. */
 @media (min-width: 601px) {
-  :where(#view-toolbar, .topbar-view-tools) :is(:where(#sort-button), .icon-button[data-card-ids], .board-menu > summary.icon-summary) { border: 1px solid transparent; border-radius: var(--control-radius); background: transparent; color: var(--ink); }
+  :where(#view-toolbar, .topbar-view-tools) :is(:where(#sort-button), .icon-button[data-card-ids], .board-menu > summary.icon-summary) { border: 1px solid transparent; border-radius: var(--control-radius); background: transparent; color: var(--muted); font-weight: 400; }
   :where(#view-toolbar, .topbar-view-tools) :is(:where(#sort-button):is(:hover, [aria-expanded="true"]), .icon-button[data-card-ids]:hover, .board-menu > summary.icon-summary:hover, .board-menu[open] > summary.icon-summary) { background: var(--surface-soft); }
 }
 /* Card IDs stays visibly on even under the pointer, with the shared look of a chosen control. */

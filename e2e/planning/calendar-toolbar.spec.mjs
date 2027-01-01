@@ -34,15 +34,51 @@ onDevices(['desktop','ipad','ipad-portrait','phone'],()=>test('calendar centres 
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
   }
   await reveal(page.locator('#calendar-mode'));
-  for(const theme of ['light','dark']) {
-    await page.evaluate(theme=>{document.documentElement.dataset.look='paper';document.documentElement.dataset.theme=theme;},theme);
-    await expect.poll(()=>page.evaluate(()=>{
-      const root=getComputedStyle(document.documentElement), swatch=document.createElement('div');
-      swatch.style.backgroundColor=root.getPropertyValue('--surface');document.body.append(swatch);
-      const expected=getComputedStyle(swatch).backgroundColor;swatch.remove();
-      return [...document.querySelectorAll('[data-calendar-unscheduled], #calendar-mode-button')].filter(el=>innerWidth>600||!el.matches('#calendar-mode-button')).every(el=>getComputedStyle(el).backgroundColor===expected);
-    })).toBe(true);
+}));
+
+// Owner request, 1 January 2027: the bar had mixed styles and did not line up with the calendar (F0.24-95).
+onDevices(['desktop','ipad'],()=>test('the Calendar bar has one style and lines up with the calendar, and only the search has a line',{tag:'@gate'},async({page,device})=>{
+  await page.goto(`${app.base}/#project/${app.project.id}/calendar`);
+  await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;},device==='desktop'?'light':'dark');
+  const bar=page.locator('#view-toolbar'), box=selector=>page.locator(selector).filter({visible:true}).first().boundingBox();
+  for(const mode of ['month','week','board','agenda']) {
+    await page.locator('#calendar-mode').selectOption(mode);
+    await expect(page.locator('#calendar-mode-button')).toHaveAttribute('aria-label',new RegExp(`^Layout: ${{month:'Month',week:'Week',board:'Planner',agenda:'Agenda'}[mode]}`));
+    const grid=await page.locator('#view-content').evaluate(one=>{const r=one.getBoundingClientRect(),{paddingLeft,paddingRight}=getComputedStyle(one);return {x:r.x+Number.parseFloat(paddingLeft),width:r.width-Number.parseFloat(paddingLeft)-Number.parseFloat(paddingRight)};});
+    const search=await box('#view-toolbar #search'), layout=await box('#calendar-mode-button > .icon'), filters=await box('[data-board-menu="filters"] > summary');
+    expect(search.x,`${mode}: the search starts with the calendar`).toBeCloseTo(grid.x,0);
+    expect(Math.abs(layout.x+layout.width-grid.x-grid.width),`${mode}: the last icon ends with the calendar`).toBeLessThanOrEqual(device==='desktop'?1:3);
+    expect(filters.x-search.x-search.width,`${mode}: no hole after the search`).toBeCloseTo(12,0);
+    const looks=await bar.locator('button,summary,.calendar-zoom > span:not(.control-label)').filter({visible:true}).evaluateAll(all=>all.filter(one=>!one.closest('.board-menu-panel,.period-field')).map(one=>{
+      const style=getComputedStyle(one), lines=Number.parseFloat(style.borderTopWidth)&&style.borderTopColor!=='rgba(0, 0, 0, 0)';
+      return {name:one.getAttribute('aria-label')||one.textContent,line:Boolean(lines),fill:style.backgroundColor,size:one.innerText.trim()?style.fontSize:'13px',weight:style.fontWeight,color:getComputedStyle(one.querySelector(':scope > .icon')??one).color};
+    }));
+    expect(looks.length).toBeGreaterThan(4);
+    for(const look of looks) expect(look,mode).toMatchObject({line:false,fill:'rgba(0, 0, 0, 0)',size:'13px',weight:'400'});
+    expect(new Set(looks.map(({color})=>color)).size,`${mode}: one colour`).toBe(1);
+    await expect(page.locator('.planning-period > h2')).toHaveCSS('font-size','14px');
+    await expect(page.locator('.planning-period > h2')).toHaveCSS('font-weight','600');
   }
+  // The search and Filters keep their place in the next view, and its bar stays one row.
+  const before=await box('#view-toolbar #search');
+  if(device==='desktop') {
+    const filters=await box('[data-board-menu="filters"] > summary');
+    for(const view of ['list','table','kanban','timeline','capacity']) {
+      await page.goto(`${app.base}/#project/${app.project.id}/${view}`);
+      await expect(page.locator('.main')).toHaveAttribute('data-layout-view',view);
+      expect(await box('#view-toolbar #search'),view).toEqual(before);
+      expect((await box('[data-board-menu="filters"] > summary')).x,view).toBe(filters.x);
+      const tops=await page.locator('#view-toolbar .toolbar-left').locator('#search,summary,button').filter({visible:true}).evaluateAll(all=>all.map(one=>{const r=one.getBoundingClientRect();return r.y+r.height/2;}));
+      expect(Math.max(...tops)-Math.min(...tops),`${view}: one row`).toBeLessThan(2);
+    }
+  }
+  // In edit the search has the soft fill of a title, and its line stays as it was.
+  const search=page.locator('#search'), line=await search.evaluate(one=>getComputedStyle(one).borderTopColor);
+  await search.click();
+  await expect(search).toBeFocused();
+  await expect(search).not.toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await expect(search).toHaveCSS('border-top-color',line);
+  await expect(search).toHaveCSS('outline-style','none');
 }));
 
 // Owner request: the period remains readable on hover, and compact icon menus leave room

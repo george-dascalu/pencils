@@ -214,12 +214,15 @@
 .calendar-hours-day > .calendar-hour-slot { display: block; width: 100%; height: var(--hour-height) !important; min-height: 0 !important; border-radius: 0; border-top: 1px solid var(--line); padding: 0; background: transparent; touch-action: auto; user-select: none; -webkit-touch-callout: none; }
 .calendar-hourly[data-compact-hours] .calendar-hour-labels > span:nth-child(even) { visibility: hidden; }
 .calendar-zoom { display: inline-flex; align-items: center; gap: 2px; }
-.calendar-zoom > [data-calendar-zoom-value] { min-width: 4ch; text-align: center; font-size: var(--type-small); font-variant-numeric: tabular-nums; }
+.calendar-zoom > [data-calendar-zoom-value] { min-width: 4ch; text-align: center; color: var(--muted); font-size: var(--control-font-size); font-variant-numeric: tabular-nums; }
 .calendar-zoom > .control-label { margin-right: auto; }
 .calendar-icon-select { position: relative; display: flex; align-items: center; gap: 4px; }
 .calendar-icon-select > select.sr-only { width: 1px !important; min-width: 0 !important; height: 1px !important; min-height: 0 !important; padding: 0 !important; }
-.calendar-icon-select > button { border: 1px solid var(--line); background: var(--surface); }
-#calendar-mode-button { border: 1px solid var(--line); justify-content: center; }
+#calendar-mode-button { justify-content: center; }
+/* The bar has one style (F0.24-95): only the search has a line, because a person writes there. */
+#view-toolbar :is(.calendar-today, [data-calendar-unscheduled], .calendar-icon-select summary, .agenda-range-menu > .range-trigger) { border-color: transparent; background: transparent; color: var(--muted); font-size: var(--control-font-size); font-weight: 400; }
+.main[data-layout-view="calendar"] #view-toolbar .planning-head .icon-button:not(:hover) { color: var(--muted); }
+#view-toolbar :is(.calendar-today, [data-calendar-unscheduled], .calendar-icon-select summary, .agenda-range-menu > .range-trigger):is(:hover, [aria-expanded="true"], [open] > *) { background: var(--surface-soft); }
 .calendar-icon-select > .board-menu > .board-menu-panel { width: 200px !important; }
 /* On a phone, Calendar and Capacity have one bar (F0.24-85): the period, then its buttons. The search and the filters
    open below it (view-tools.js), and stay while one of them is on. */
@@ -235,13 +238,10 @@
   /* Below the menu button, the search has the whole width of the screen. A tab of Obsidian (data-tab) has no menu button. */
   html:not([data-tab]) .toolbar:has([data-view-tools]) > .toolbar-left { flex: none; width: calc(100% + var(--control-height) + 8px); max-width: none; margin-inline-start: calc(-8px - var(--control-height)); }
   #view-toolbar > .toolbar:has([data-view-tools]) > .toolbar-left > .search { max-width: none; }
-  .view-controls :is(.calendar-today, .calendar-icon-select > button, #calendar-mode-button):not([aria-expanded="true"], [open] > summary) { border-color: transparent; background: transparent; }
-  .planning-separator { display: none; }
   /* A swipe moves the days. Agenda has no swipe, so it keeps its arrows, and its range has the place of the period. */
   .planning-period:has(> .period-field) > [data-feature^="month-"], .planning-period:has(~ .planning-options > .agenda-range-menu) > h2 { display: none; }
   .planning-options > .agenda-range-menu { order: -1; flex: 1 1 0; min-width: 0; }
-  .agenda-range-menu > .range-trigger { --control-font-size: 14px; --control-padding: 4px; justify-content: flex-start; width: 100%; border-color: transparent; background: transparent; font-weight: 600; line-height: 1.2; text-align: start; text-wrap: balance; white-space: normal; }
-  .agenda-range-menu[open] > .range-trigger { background: var(--surface-soft); }
+  #view-toolbar .agenda-range-menu > .range-trigger { --control-font-size: 14px; --control-padding: 4px; justify-content: flex-start; width: 100%; color: var(--ink); font-weight: 600; line-height: 1.2; text-align: start; text-wrap: balance; white-space: normal; }
   .agenda-range-menu > .range-trigger > .icon { display: none; }
   /* A square icon button with today's number. */
   .calendar-today { width: var(--control-height); min-width: var(--control-height); justify-content: center; padding: 0; }
@@ -257,7 +257,8 @@
   .main[data-layout-view="calendar"] #view-toolbar .toolbar-right { display: none; }
   .main[data-layout-view="calendar"] #view-toolbar :is(.view-controls, .planning-head) { display: contents; }
   .main[data-layout-view="calendar"] #view-toolbar .planning-period { grid-area: 1 / 2; justify-self: center; flex-wrap: nowrap; }
-  .main[data-layout-view="calendar"] #view-toolbar .planning-options { grid-area: 1 / 3; justify-self: end; flex-wrap: nowrap; }
+  /* The last icon ends with the calendar, and its button goes into the margin of the page. */
+  .main[data-layout-view="calendar"] #view-toolbar .planning-options { grid-area: 1 / 3; justify-self: end; flex-wrap: nowrap; gap: 12px; margin-inline-end: max(-12px, (var(--control-icon-size) - var(--control-height)) / 2); }
 }
 @media (min-width: 601px) and (max-width: 959px) {
   .main[data-layout-view="calendar"] #view-toolbar > .toolbar { grid-template-columns: minmax(0, 1fr) auto; }
@@ -341,9 +342,7 @@
 }
 
 .calendar-timed-card.calendar-resize-sibling { visibility: hidden; }
-@media (max-width: 374px) { .agenda-range-menu > .range-trigger { --control-font-size: 12px; --control-padding: 0px; } }
-/* A layout's own controls come first; a divider sets them apart from the ones every layout shares. */
-.planning-separator { flex: none; align-self: center; width: 1px; height: calc(var(--control-height) - 8px); margin-inline: 4px; background: var(--line); }
+@media (max-width: 374px) { #view-toolbar .agenda-range-menu > .range-trigger { --control-font-size: 12px; --control-padding: 0px; } }
 /* Agenda's and Timeline's range (range-menu.js): dates on the left, quick ranges on the right. */
 .range-trigger { gap: 6px; white-space: nowrap; }
 .range-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); width: min(420px, calc(100vw - 32px)); }
