@@ -2,6 +2,11 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Fixed
+- **F0.24-95** The full release check passes again. Four tests measured the page before it was ready: the date picker of the Calendar on a phone, the top row of a narrow card editor, the width of a column in a table, and the position of the Tree. They wait for the page now. The app itself is the same.
+
 ## 0.24.94 — 2027-01-01
 
 ### Added
