@@ -80,12 +80,22 @@ onDevices(["desktop", "phone"], () => {
     await page.locator("#tracker-form").getByRole("button", { name: "Add a field" }).click();
     await expect(page.locator("#tracker-form .tracker-field")).toHaveCount(4);
     expect(await typing()).toBe(false);
+    // The form is longer than the phone, and Save stays in view.
+    const save = await page.locator("#tracker-form").getByRole("button", { name: "Save" }).boundingBox(), dialog = await page.locator(".tracker-dialog").boundingBox();
+    expect(save.y + save.height).toBeLessThanOrEqual(dialog.y + dialog.height);
+    // From a tile in the middle of the page too, the panel shows all its parts with no scroll.
+    await page.locator("#tracker-form").getByRole("button", { name: "Cancel" }).click();
+    await go(page);
+    await tile(page, "Work").getByRole("button", { name: "Log" }).click();
+    await expect.poll(() => page.locator(".document-panel").evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
   });
 });
 
 test("a log from Overview starts with the last values and opens no card", async ({ page }) => {
   await go(page);
   await expect(tile(page, "Work")).toContainText("of 90 this week");
+  // The tiles keep the order in which a person made the trackers.
+  expect((await page.locator(".tracker-tile header button").allInnerTexts()).map((one) => one.trim()).slice(0, 4)).toEqual(["Rain", "Work", "Walk", "By hand"]);
   await tile(page, "Work").getByRole("button", { name: "Log" }).click();
   await expect(log(page).getByRole("radio", { name: "Water" })).toBeChecked();
   await expect(log(page).getByLabel("Time").first()).toHaveValue("25");
@@ -256,7 +266,18 @@ test("the form changes a tracker, copies one, and says what is wrong", async ({ 
 });
 
 test.describe("without the server", () => {
-  test.use({ allowErrors: [/Failed to load resource|503/] });
+  test.use({ allowErrors: [/Failed to load resource|503|ERR_/] });
+  test("a changed tracker waits for the server, and the page says what is wrong", async ({ page }) => {
+    await open(page, "By hand");
+    await card(page).getByRole("button", { name: "Change this tracker" }).click();
+    await page.locator("#tracker-form").getByLabel("Goal", { exact: true }).fill("9");
+    await page.route("**/api/**", (route) => route.abort());
+    await page.locator("#tracker-form").getByRole("button", { name: "Save" }).click();
+    await expect(page.locator("#tracker-form")).toHaveCount(0);
+    await expect(page.locator(".toast.error")).toBeVisible();
+    await page.unroute("**/api/**");
+    await expect.poll(async () => (await app.store.children(app.project, "tasks")).items.find(({ id }) => id === app.bad.id).goal, { timeout: 20000 }).toBe(9);
+  });
   test("a log that fails keeps its values, and a second try is one entry", async ({ page }) => {
     await open(page, "Rain");
     const before = await text(app.rain);

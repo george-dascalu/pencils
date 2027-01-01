@@ -39,8 +39,12 @@ test("a line that a person wrote is read, or it is reported and never guessed", 
   for (const [line, fields, wrong] of [["- 2027-01-01 80.6 lb", weight, "80.6 lb"], ["- 2027-01-01 1,234", weight, "1,234"], ["- 2027-01-01 Mood: 9", of("Mood: 1-5"), "Mood: 9"], ["- 2027-01-01 Kind: Bike", run, "Kind: Bike"]])
     assert.deepEqual(values(line, fields), [{}, [wrong]], line);
   // A number with the unit of a field is a value, and the line says to which field it belongs.
-  for (const [line, fields, wrong] of [["- 2026-12-28 18:30 Run, 35 min, 5.2 km", run, ["35 min", "5.2 km"]], ["- 2027-01-01 +3 kg", weight, ["+3 kg"]], ["- 2027-01-01 .5 kg", weight, [".5 kg"]], ["- 2027-01-01 about 80 kg", weight, ["about 80 kg"]]])
+  for (const [line, fields, wrong] of [["- 2026-12-28 18:30 Run, 35 min, 5.2 km", run, ["35 min", "5.2 km"]], ["- 2027-01-01 +3 kg", weight, ["+3 kg"]], ["- 2027-01-01 .5 kg", weight, [".5 kg"]], ["- 2027-01-01 about 80 kg", weight, ["about 80 kg"]],
+    ["- 2026-12-28 Kind: Run, Time 35 min", run, ["Time 35 min"]], ["- 2026-12-28 Time: 35 min, Time: 40 min", run, ["Time: 40 min"]], ["- 2027-01-01 weight 80", weight, ["weight 80"]]])
     assert.deepEqual(readLine(line, fields).unread, wrong, line);
+  assert.equal(readLine("- 2026-12-28 Kind: Run, time well spent", run).note, "time well spent");
+  // In a habit, a date with a colon starts a plan, unless it says "done".
+  assert.deepEqual(readEntries("- 2027-01-10: buy new shoes\n- 2027-01-02: done\n- 2027-01-03 read\n", []), { entries: [readLine("- 2027-01-02: done", []), readLine("- 2027-01-03 read", [])], unread: [] });
   assert.equal(readLine("- 2027-01-01 80 kg, lost 2 kg", weight).note, "lost 2 kg");
   assert.deepEqual(values("- 2027-01-01: 80 kg", weight), [{ Weight: 80 }, []]);
   // The text editor of a card writes a backslash before a low line too.

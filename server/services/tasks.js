@@ -368,7 +368,7 @@ export const tasksMethods = {
       "backlog",
     ])
       if (key in input) data[key] = input[key];
-    this.setTracker(data, input);
+    this.setTracker(data, input, current.data);
     data.title = title(data.title);
     data.parent ||= null;
     data.due ||= null;
@@ -423,8 +423,9 @@ export const tasksMethods = {
     return saved;
   },
   // Only a change of the settings is checked: a file can have a property of its own with one of these names.
-  setTracker(data, input) {
-    const keys = TRACKER_KEYS.filter((key) => key in input && JSON.stringify(input[key] ?? null) !== JSON.stringify(data[key] ?? null));
+  // The page sends a whole card, and the empty log that it shows for a card without one is no change (shownTask).
+  setTracker(data, input, old = null) {
+    const keys = TRACKER_KEYS.filter((key) => key in input && !(key === "log" && old && old.log == null && !input.log?.length) && JSON.stringify(input[key] ?? null) !== JSON.stringify(data[key] ?? null));
     for (const key of keys) data[key] = input[key] ?? undefined;
     const fault = keys.length && isTracker(data) && trackerFault(data);
     if (fault) throw new Problem(400, fault);

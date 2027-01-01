@@ -73,6 +73,16 @@ test("a card of the type without a log is a habit, and a type of the project wit
     assert.deepEqual(walk.log, []);
     assert.equal((await store.logTask(id, walk.id, { add: "- 2027-01-01 done" })).body, "- 2027-01-01 done\n");
   });
+  // A type of the project itself, with its status off for some time: no edit writes a log into the file.
+  await garden(async ({ store, id, file }) => {
+    const bug = await store.createTask(id, { title: "Broken gate", type: "tracker" }), now = async () => (await store.children(id, "tasks")).items[0];
+    await fs.writeFile(file(bug), (await fs.readFile(file(bug), "utf8")).replace(/^title:/m, "goal: much\ntitle:"));
+    store.cache.clear();
+    store.changed();
+    const next = await store.updateTask(id, bug.id, { ...(await now()), title: "Broken fence" });
+    assert.deepEqual([next.title, next.log], ["Broken fence", []]);
+    assert.doesNotMatch(await fs.readFile(file(bug), "utf8"), /^log:/m);
+  }, { types: ["task", "tracker"], types_no_status: ["tracker"] });
   await garden(async ({ store, id }) => {
     const bug = await store.createTask(id, { title: "Broken gate", type: "tracker" });
     assert.deepEqual([bug.log, bug.status], [undefined, "todo"]);

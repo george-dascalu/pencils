@@ -77,7 +77,7 @@ export function trackers(ctx) {
   }
   // The trackers of this project, first on Overview.
   function tilesHTML() {
-    const list = state.tasks.filter((card) => isTracker(card) && !card.archived && !fromSource(state, card));
+    const list = state.tasks.filter((card) => isTracker(card) && !card.archived && !fromSource(state, card)).sort((a, b) => (a.created < b.created ? -1 : 1)); // a new one comes last
     return list.length ? `<div class="tracker-tiles">${list.map((card) => {
       const one = facts(card), last = one.entries.at(-1);
       return `<section class="tracker-tile" data-tracker-card="${esc(card.id)}" aria-label="${esc(card.title)}"><header><button type="button" data-action="task-open" data-id="${esc(card.id)}" title="Open the card">${typeIcon(icon, state.config, card.type)}<span>${esc(card.title)}</span></button><small>${last ? esc(when(last.at)) : ""}</small></header>${one.fault ? faultHTML(one.fault) : `<div class="tracker-middle">${nowHTML(one, true)}<div class="tracker-small">${chart(one, true)}</div></div>${logButton(card)}`}</section>`;
@@ -120,7 +120,7 @@ export function trackers(ctx) {
       <div class="tracker-when"><label class="field"><span>Day</span><input type="date" name="day" value="${esc(day)}" required></label><label class="field"><span>Time</span><input type="time" name="time" value="${esc(time)}"></label></div>
       <label class="field"><span>Note</span><input name="note" value="${esc(entry?.note || "")}" maxlength="500" autocomplete="off"></label>
       <p class="form-error hidden" role="alert"></p>
-      <div class="tracker-log-foot">${entry ? `<button type="button" class="button" data-tracker-delete>${icon("trash")}Delete</button>` : ""}<button type="submit" class="button primary">${entry ? "Save" : "Log"}</button></div></form>`, 340);
+      <div class="tracker-log-foot">${entry ? `<button type="button" class="button" data-tracker-delete>${icon("trash")}Delete</button>` : ""}<button type="submit" class="button primary">${entry ? "Save" : "Log"}</button></div></form>`, 340, { at: button.getBoundingClientRect() }); // it can lie over its button, so a phone shows it whole
     if (!el) return;
     const form = el.querySelector("form"), first = form.querySelector('.tracker-values input:not([type="radio"])');
     if (first && allowsTextAutofocus()) { first.focus({ preventScroll: true }); first.select(); }
@@ -198,6 +198,7 @@ export function trackers(ctx) {
       await refresh();
       taskDialog(saved.id);
     } catch (error) {
+      if (!el.isConnected) return toast(error.message, true); // the change waits in the save queue
       fault.textContent = error.message;
       fault.classList.remove("hidden");
       fault.scrollIntoView({ block: "nearest" });

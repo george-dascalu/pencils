@@ -87,8 +87,14 @@
 .tracker-copy { margin-top: 6px; }
 @media (max-width: 600px) {
   .tracker-dialog :is(.dialog-head, .dialog-body) { padding: 14px 16px; }
-  .tracker-field input { padding-inline: 8px; }
+  /* Two rows for each field: its name, and then its kind with the unit or the choices. */
+  .tracker-field { grid-template-columns: minmax(0, 112px) minmax(0, 1fr) var(--control-height); margin-bottom: 12px; }
+  .tracker-field [name="field-name"] { grid-column: span 2; }
+  .tracker-field [name="field-kind"] { grid-area: 2 / 1; }
+  .tracker-field [name="field-detail"] { grid-area: 2 / 2 / auto / span 2; }
 }
+/* Save stays in view while the fields scroll. */
+.tracker-dialog .dialog-foot { position: sticky; bottom: 0; background: var(--surface); }
 .tracker-what > .button { align-self: flex-start; }
 .tracker-goal-row > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tracker-goal-row[data-line] > div { grid-template-columns: 1fr; }

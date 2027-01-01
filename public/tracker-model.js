@@ -66,17 +66,18 @@ export function readValue(field, text) {
   const value = Number(found[1].replace("−", "-").replace(",", "."));
   return field.kind === "scale" && (value < Number(field.min) || value > Number(field.max)) ? undefined : value;
 }
-/** Words that hold a value of some field, but not in a form that says so. They are reported. @param {string} part @param {Field[]} fields @param {boolean} first */
-const unclear = (part, fields, first) => (first && /^[-−+.]?\d/.test(part)) || fields.some(({ unit }) => unit && part.toLowerCase().endsWith(unit.toLowerCase()) && (first ? /\d$/ : /^[-−+]?[\d.,]*\d$/).test(part.slice(0, -unit.length).trim()));
+/** Words that hold a value of some field, but not in a form that says so: they are reported. Such words start with the name of a number, or end with its unit. @param {string} part @param {Field[]} fields @param {boolean} first */
+const unclear = (part, fields, first) => (first && /^[-−+.]?\d/.test(part)) || fields.filter(isNumber).some(({ name, unit }) => (/\d/.test(part) && /^[: ]/.test(part.slice(name.length)) && part.toLowerCase().startsWith(name.toLowerCase())) || (unit && part.toLowerCase().endsWith(unit.toLowerCase()) && (first ? /\d$/ : /^[-−+]?[\d.,]*\d$/).test(part.slice(0, -unit.length).trim())));
 /** One line of the text as an entry, or null if it is none. @param {string} raw @param {Field[]} fields @returns {Entry | null} */
 export function readLine(raw, fields) {
-  const line = raw.replace(/[\u00a0\u202f]/g, " ").replace(/\\([^\w\s]|_)/g, "$1").trimEnd(), found = /^ {0,3}[-*+] {1,4}(\d{4}-\d\d-\d\d)(?:[ T]([01]\d|2[0-3]):([0-5]\d))?(?::?(?: (.*)))?$/.exec(line);
-  if (!found || !realDay(found[1]) || /^\d\d:/.test(found[4] || "")) return null;
+  const line = raw.replace(/[\u00a0\u202f]/g, " ").replace(/\\([^\w\s]|_)/g, "$1").trimEnd(), found = /^ {0,3}[-*+] {1,4}(\d{4}-\d\d-\d\d)(?:[ T]([01]\d|2[0-3]):([0-5]\d))?(:)?(?: (.*))?$/.exec(line), rest = found?.[5] || "";
+  // "2027-01-10: new shoes" is a plan and no entry of a habit.
+  if (!found || !realDay(found[1]) || /^\d\d:/.test(rest) || (found[4] && !fields.length && !/^done\b/i.test(rest))) return null;
   /** @type {Entry} */
   const entry = { at: found[2] ? `${found[1]} ${found[2]}:${found[3]}` : found[1], values: {}, note: "", unread: [], raw: raw.trimEnd() };
   /** @type {string[]} */
   const note = [];
-  (found[4] || "").trim().split(", ").forEach((part, index) => {
+  rest.trim().split(", ").forEach((part, index) => {
     const field = fields.find(({ name }) => !Object.hasOwn(entry.values, name) && part.toLowerCase().startsWith(`${name.toLowerCase()}:`)), first = index === 0 && !field ? fields[0] : undefined;
     const value = field ? readValue(field, part.slice(field.name.length + 1).trim()) : first && readValue(first, part);
     if (value !== undefined) entry.values[/** @type {Field} */ (field || first).name] = value;
@@ -105,7 +106,7 @@ export function readEntries(body, fields) {
   const entries = new Map(), unread = [];
   for (const line of String(body || "").split("\n")) {
     const entry = readLine(line, fields);
-    if (entry ? entry.unread.length : /^ {0,3}[-*+] {1,4}\d{4}-\d\d-\d\d/.test(line)) unread.push(line.trimEnd());
+    if (entry ? entry.unread.length : (fields.length ? /^ {0,3}[-*+] {1,4}\d{4}-\d\d-\d\d/ : /^ {0,3}[-*+] {1,4}\d{4}-\d\d-\d\d(?!:)/).test(line)) unread.push(line.trimEnd());
     else if (entry && counts(entry, fields) && !entries.has(meaning(entry))) entries.set(meaning(entry), entry);
   }
   return { entries: /** @type {Entry[]} */ ([...entries.values()]).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)), unread };
