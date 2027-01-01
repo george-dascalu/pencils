@@ -17,15 +17,19 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 - **F0.24-78** In Week, a new event opens from the line under the mouse, and has one colour from the line to the card.
   - The name and the buttons then fade in, and the time stays in its place. Before, a green line became a green box, and then a blue form.
   - With reduced motion nothing moves.
+
+### Fixed
+- **F0.24-79** The New card form keeps its Project field when a project turns off Assignee, Status and Priority. Before, the field went away with them, and you could not choose the project of the card.
+
+## 0.24.75 — 2027-01-01
+
+### Changed
 - **F0.24-75** A title has no outline when you change it. It has a soft fill with room round the words, and the text cursor has the accent colour.
   - This is the same in the card, List, Tree, Table, a new card in the Calendar, boards, document tabs, and the names of card types, statuses and tags in Settings.
   - The words of a title do not move when you start to change it. Only the title of a note on a board still moves up a little.
   - With the keyboard, the ring goes round the whole card or row, and not round the words: Kanban, Planner, Agenda, Capacity and relationships.
   - The card that is open is now marked in each view: also in Kanban, Table, Timeline and all Calendar views. Before, only List and Tree showed it.
   - In Table, a selected cell has a clear ring in the accent colour. Before, the line was hard to see.
-
-### Fixed
-- **F0.24-79** The New card form keeps its Project field when a project turns off Assignee, Status and Priority. Before, the field went away with them, and you could not choose the project of the card.
 
 ## 0.24.74 — 2027-01-01
 
