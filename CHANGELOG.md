@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.24.90 — 2027-01-01
 
 ### Added
 - **F0.24-89** A project chooses for each card type if its cards have a status: Settings → Card types, the column Status.
