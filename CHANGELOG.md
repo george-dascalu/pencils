@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.24.73 — 2027-01-01
 
 ### Added
 - **F0.24-73** In the Calendar, Week scrolls left and right through the days, and does not stop at Sunday.
