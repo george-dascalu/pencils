@@ -196,15 +196,17 @@ vault/
 
 Tasks have YAML properties and a normal Markdown body. Titles are also stored as Obsidian aliases. Keep the identifiers and the project references intact. Unknown frontmatter and YAML comments are preserved when editing existing notes in Pencils. **Import notes** copies selected `.md` files into new task notes, preserving body text and foreign properties except reserved Pencils properties; it does not modify the originals.
 
-The title of a project, an organisation, a card, a document or a board is the name of its folder or file. So you can search for a file by its title. When you change the title in Pencils, the name follows, with the links in the cards, documents and boards of the project. A link in a note outside Pencils does not change. Characters that Obsidian, Windows or iOS do not permit become spaces, a long name becomes shorter, and a second file with the same name gets a number. You can give a file or a folder another name: Pencils finds it by the ID in the file, and then leaves its name alone. An attachment keeps its name.
+The title of a project, an organisation, a card, a document or a board is the name of its folder or file. So you can search for a file by its title. When you change the title in Pencils, the name follows, with the links in the cards, documents and boards of the project. A link in a note outside Pencils does not change. Characters that Obsidian, Windows or iOS do not permit become spaces, a long name becomes shorter, and a second file with the same name gets a number. A card and a document of one project do not have the same name, so that a link opens the right one. You can give a file or a folder another name: Pencils finds it by the ID in the file, and then leaves its name alone. An attachment keeps its name.
 
-Files from before 0.24.81 have their ID as the name, and keep it. To give them the names of their titles, stop the server, and run this script, which shows the new names and changes nothing:
+If you copy the file of a card or a document, both files have the same ID. Pencils then shows an error for this card and changes neither file, until you remove one of them. A copy of a board is a board of its own.
+
+Files from before 0.24.85 have their ID as the name, and keep it. To give them the names of their titles, stop the server, and run this script, which shows the new names and changes nothing:
 
 ```bash
 node scripts/readable-names.mjs /path/to/vault
 ```
 
-To change the names, add `--apply --copy /path/to/a/new/folder`. The script first makes a copy of the vault there and checks each file of it. `--back` gives each file its ID as the name again. An earlier version of Pencils cannot open files that have names, so use `--back` before you install an earlier version. In the Obsidian plugin, use **Settings → Pencils → Names of the files** on the home device.
+To change the names, add `--apply --copy /path/to/a/new/folder`. The script first makes a copy of the vault there and checks each file of it. `--back` gives each file its ID as the name again. An earlier version of Pencils cannot open files that have names, so use `--back` before you install an earlier version. In the Obsidian plugin, use **Settings → Pencils → Names of the files** on the home device. Before you install an earlier version of the plugin, click **Back to IDs** there, and then change `format: 2` to `format: 1` in `Home device.md`.
 
 The preview supports GFM Markdown, tables, fenced code, task lists, wiki links and local attachment images. Raw HTML is displayed as text and output is sanitized. Remote images are displayed as a text reference rather than fetched, so opening notes never requires internet access. Cross-project wiki links resolve when those tasks have been loaded by global search or the overview; Obsidian plugins are not executed. Heading and paragraph/list block references are supported in live cards; advanced plugin-specific Markdown syntax is preserved as source.
 
