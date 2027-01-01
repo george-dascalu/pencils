@@ -129,14 +129,14 @@ test("two cards that changed names stay in the list before the app hears of it",
   assert.deepEqual([tasks.map(({ id }) => id).sort(), warnings], [[dig.id, water.id].sort(), []]);
 });
 
-test("a project whose folder gets another name while the app reads it shows no empty list", async (t) => {
+for (const last of ["documents", "boards"]) test(`a project whose folder gets another name while the app reads its ${last} shows no empty list`, async (t) => {
   const { store, garden } = await setUp(t), inner = store.of(garden.id), children = inner.children, server = createServer(store), done = [];
   await store.mutate(() => store.createDocument(garden.id, { title: "Plan" }), { project: garden.id });
   await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
   t.after(() => server.close());
   inner.children = async function (...all) {
-    if (all[1] === "documents") {
-      await until(() => done.length === 2); // the cards and the boards are read
+    if (all[1] === last) {
+      await until(() => done.length === 2); // the two other lists are read
       inner.children = children;
       const dir = inner.projectDir(garden.id);
       await fs.rename(dir, path.join(path.dirname(dir), "Yard"));
@@ -145,9 +145,48 @@ test("a project whose folder gets another name while the app reads it shows no e
     done.push(all[1]);
     return value;
   };
-  const answer = await fetch(`http://127.0.0.1:${server.address().port}/api/projects/${garden.id}`), { documents, warnings } = await answer.json();
+  const answer = await fetch(`http://127.0.0.1:${server.address().port}/api/projects/${garden.id}`), { documents, boards, warnings } = await answer.json();
   assert.equal(inner.children, children);
-  assert.deepEqual([answer.status, documents?.map(({ title }) => title), warnings], [200, ["Plan"], []]);
+  assert.deepEqual([answer.status, documents?.map(({ title }) => title), boards?.length, warnings], [200, ["Plan"], 1, []]);
+});
+
+test("a board that gets another name while the app reads the list stays in the list", async (t) => {
+  const { store, garden } = await setUp(t), inner = store.of(garden.id), summary = inner.summary;
+  const [before] = (await store.snapshot(garden.id)).boards;
+  inner.changed(null);
+  inner.summary = async (project, file) => {
+    inner.summary = summary;
+    await fs.rename(file, path.join(path.dirname(file), "Another name.canvas"));
+    return summary.call(inner, project, file);
+  };
+  const { boards, warnings } = await store.snapshot(garden.id);
+  assert.equal(inner.summary, summary);
+  assert.deepEqual([boards.map(({ id }) => id), warnings], [[before.id], []]);
+});
+
+test("Home shows all projects when one folder gets another name while the app reads them", async (t) => {
+  const { store, garden } = await setUp(t), inner = store.of(garden.id), children = inner.children, server = createServer(store);
+  await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
+  t.after(() => server.close());
+  inner.children = async (...all) => {
+    inner.children = children;
+    const dir = inner.projectDir(garden.id);
+    await fs.rename(dir, path.join(path.dirname(dir), "Yard"));
+    return children.apply(inner, all);
+  };
+  const answer = await fetch(`http://127.0.0.1:${server.address().port}/api/overview`), { error, projects } = await answer.json();
+  assert.equal(inner.children, children);
+  assert.deepEqual([answer.status, error, projects?.length], [200, undefined, 2]);
+});
+
+test("a note without an ID does not make the app look at all names for each list", async (t) => {
+  const { store, garden, dig } = await setUp(t), inner = store.of(garden.id), look = inner.look;
+  await fs.writeFile(path.join(path.dirname(inner.file(garden.id, "tasks", dig.id)), "Idea.md"), "---\ntags: [x]\n---\nAn idea\n");
+  await store.snapshot(garden.id);
+  let looks = 0;
+  inner.look = function () { looks++; return look.call(this); };
+  const { tasks } = await store.snapshot(garden.id);
+  assert.deepEqual([tasks.map(({ id }) => id), looks], [[dig.id], 0]);
 });
 
 test("a change in Obsidian comes to the open page as a small change", async (t) => {
@@ -660,6 +699,19 @@ test("two fast changes of the app stay when Sync brings back the version between
   await desk.tidy();
   const { status, tags, priority } = (await desk.children(garden.id, "tasks")).items[0];
   assert.deepEqual({ status, tags, priority }, { status: "done", tags: ["soil"], priority: "high" });
+});
+
+test("a version that the full disk did not take is in the log after the next try", async (t) => {
+  const { store, desk, folder, garden, dig } = await setUp(t, { adapter: true }), { appendFile } = fs, inner = store.of(garden.id), versions = path.join(folder, ".pencils", "versions");
+  await desk.tidy();
+  const { revision } = (await store.snapshot(garden.id)).tasks[0], save = () => store.mutate(() => store.updateTask(garden.id, dig.id, { status: "done", revision }), { project: garden.id });
+  t.after(() => { fs.appendFile = appendFile; });
+  fs.appendFile = async () => { throw Object.assign(new Error("ENOSPC: no space left"), { code: "ENOSPC" }); };
+  await assert.rejects(save);
+  fs.appendFile = appendFile;
+  await save();
+  const text = (await Promise.all((await fs.readdir(versions)).map((name) => fs.readFile(path.join(versions, name), "utf8")))).join("");
+  assert.match(text, new RegExp(`"address":"[^"]+${dig.id}[^"]*","text":"${revision}"`), inner.root);
 });
 
 // Sync can bring a new name of a board before it takes the old file away, and only the plugin knows that (strays.js).

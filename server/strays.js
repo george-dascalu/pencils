@@ -55,8 +55,8 @@ export async function notice(store) {
     if (kind && (!store.found.projects.includes(id) || gone.some(part))) { now.set(key, all); continue; } // nobody knows yet
     if (gone.length) names[key] = [...gone, has.length === 1 ? has[0] : null];
   }
-  for (const [key, [from, to]] of store.soon) if (now.get(key)?.length) { // more than one: Sync brought an earlier name back
-    names[key] ??= now.get(key).includes(to) ? [from, to] : [from]; // or that save did not complete, and the log says so for the next start too
+  for (const [key, [from, to, undone]] of store.soon) if (now.get(key)?.length) { // more than one: Sync brought an earlier name back
+    names[key] ??= now.get(key).includes(to) && !(undone && now.get(key).includes(from)) ? [from, to] : [from]; // or that save did not complete, and the log says so for the next start too
     store.soon.delete(key);
   }
   await log(store, { names });
@@ -93,14 +93,16 @@ const version = ({ data, body, revision }) => ({ text: revision, body: hash(body
 export const recordOfText = (text) => { const one = opened(text); return one && { ...one, revision: hash(text) }; };
 export async function keepVersions(store, records) {
   if (store.readOnly) return;
-  const all = records.filter(([address, one]) => one && store.versioned.get(address) !== one.revision).map(([address, one]) => { store.versioned.set(address, one.revision); return { at: Date.now(), address, ...version(one) }; }), folder = versionsOf(store), file = path.join(folder, `${now().slice(0, 7)}.jsonl`);
-  if (!store.complete && store.home) { all.unshift({ at: Date.now(), gap: true }); store.complete = true; }
+  const all = records.filter(([address, one]) => one && store.versioned.get(address) !== one.revision).map(([address, one]) => ({ at: Date.now(), address, ...version(one) })), gap = !store.complete && store.home, folder = versionsOf(store), file = path.join(folder, `${now().slice(0, 7)}.jsonl`);
+  if (gap) all.unshift({ at: Date.now(), gap: true });
   if (!all.length) return;
   if (!(await exists(file))) {
     await fs.mkdir(folder, { recursive: true });
     for (const name of await fs.readdir(folder)) if (name < new Date(Date.now() - (DAYS + 31) * 86_400_000).toISOString().slice(0, 7)) await fs.rm(path.join(folder, name), { force: true });
   }
   await fs.appendFile(file, all.map(line).join(""));
+  for (const { address, text } of all) if (address) store.versioned.set(address, text);
+  if (gap) store.complete = true;
 }
 async function versions(store, addresses) {
   const folder = versionsOf(store), found = new Map(addresses.map((address) => [address, { all: [], first: 0, since: 0 }]));
@@ -207,6 +209,7 @@ export async function join(store) {
       const note = ({ address }) => address.endsWith("/project.md"); // first the note of the project: a new card or document needs a correct one
       for (const one of moved.sort((a, b) => note(b) - note(a))) {
         const { file, address, place } = one, target = path.join(store.root, store.placeOf(address));
+        if (address.startsWith("Projects/") && !store.places.has(address.split("/", 2).join("/"))) throw LATER; // Sync brought the old folder again
         try {
           if (!(await exists(target))) { // made on the other device, in the old folder
             if (one.beside) throw LATER; // the record had its file a moment ago: Sync writes it now

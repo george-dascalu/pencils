@@ -797,7 +797,7 @@ export class Store {
         const file = path.join(dir, entry.name),
           record = await this.read(file);
         if (kind !== "boards" && record.data.id !== id)
-          throw Object.assign(new Problem(422, "ID must match the filename."), { moved: !OWN.test(name) });
+          throw Object.assign(new Problem(422, "ID must match the filename."), { moved: !OWN.test(name) && idPattern.test(record.data.id ?? "") });
         if (record.data.project !== project)
           throw new Problem(422, "Project ID does not match the folder.");
         if (kind === "tasks") this.validateTask(record.data, config);

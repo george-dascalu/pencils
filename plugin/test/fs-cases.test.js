@@ -54,6 +54,15 @@ for (const { name, run } of cases(nodeFs, path.join(root, "node"))) test(`node: 
 for (const { name, run } of cases(vaultFs(fakeAdapter(path.join(root, "shim"))), "/cases")) test(`shim: ${name}`, run);
 for (const { name, run } of cases(vaultFs(fakeAdapter(path.join(root, "tree")), fakeTree(path.join(root, "tree"))), "/cases")) test(`shim with the list of Obsidian: ${name}`, run);
 
+test("rmdir keeps a folder with a file that Obsidian does not know yet", async () => {
+  const folder = path.join(root, "late/Garden");
+  await nodeFs.mkdir(folder, { recursive: true });
+  await nodeFs.writeFile(path.join(folder, "Dig.md"), "x");
+  const late = vaultFs(fakeAdapter(path.join(root, "late")), { getAbstractFileByPath: (file) => ({ path: file, children: [] }), getRoot: () => null });
+  await assert.rejects(late.rmdir("/Garden"), { code: "ENOTEMPTY" });
+  assert.equal(await nodeFs.readFile(path.join(folder, "Dig.md"), "utf8"), "x");
+});
+
 test("the path shim gives what node:path gives", () => {
   process.chdir("/"); // the shim's current folder is the root of the vault
   const values = ["/", "/a/b.md", "a/b/", "../x", "/a/../../b", "a//b/./c", ".hidden", "x.tar.gz", "", "/a/b/", "Pencils"];

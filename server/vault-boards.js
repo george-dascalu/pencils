@@ -331,12 +331,20 @@ export class BoardStore extends Store {
       const file = path.join(folder, name);
       try {
         return { file, item: await this.summary(project, file) };
-      } catch ({ message }) { return { file, warning: `boards/${name}: ${message}` }; }
+      } catch ({ message, code, status }) { return { file, warning: `boards/${name}: ${message}`, gone: code === "ENOENT" || status === 404 }; }
     }));
   }
   async readChildren(project, kind, options = {}) {
     if (kind !== "boards") return super.readChildren(project, kind, options);
-    const all = await this.migrateBoards(project), { twins = new Map() } = this.files.get(`${project}/boards`) || {}, good = all.filter(({ item }) => item && !twins.has(item.id));
+    const dir = this.projectDir(project), all = await this.migrateBoards(project);
+    // As in the store: another program can have given the project or a board a new name.
+    if (!all.length) await this.read(path.join(dir, "project.md"));
+    if (!options.again && all.some(({ gone }) => gone)) {
+      this.stale = this.doubt = true;
+      await this.locate();
+      return this.readChildren(project, kind, { ...options, again: true });
+    }
+    const { twins = new Map() } = this.files.get(`${project}/boards`) || {}, good = all.filter(({ item }) => item && !twins.has(item.id));
     const items = good.map(async ({ file, item }) => (!options.summaries || item.id === options.board ? this.public(await this.read(file), file) : item));
     return { items: await Promise.all(items), warnings: [...all.flatMap(({ warning }) => warning || []), ...[...twins.values()].map((text) => `boards: ${text}`)] };
   }

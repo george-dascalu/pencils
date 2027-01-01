@@ -177,6 +177,7 @@ export function withFolder(main, root, place) {
     of,
     async init() { await main.init(); await look(); },
     async ready() { await main.ready(); await look(); },
+    missed: async () => Boolean(folder && !away && (await folder.missed())), // for a page that reads all projects
     steady: (read, whole) => main.steady(() => (folder && !away ? folder.steady(read, whole) : read()), whole),
     watch() { watching = true; main.watch(); folder?.watch(); },
     close() { watching = false; main.close(); folder?.close(); },

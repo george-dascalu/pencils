@@ -51,6 +51,9 @@ export class VaultStore extends BoardStore {
     const done = super.mutate(() => { this.earlier.clear(); return work(); }, options).then(async (result) => {
       if (this.adapter) await notice(this).catch(console.error); // the save is complete, so this is no error for the person
       return result;
+    }, (error) => {
+      for (const [key, [from, to]] of this.soon) this.soon.set(key, [from, to, true]); // Sync can have brought a file with the new name
+      throw error;
     });
     this.queue = done.catch(() => {});
     return done;

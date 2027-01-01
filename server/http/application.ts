@@ -304,7 +304,8 @@ export function createServer(
       };
       try { await answer(); } catch (error) {
         // Obsidian on this computer can have given the file another name a moment ago. A save that failed changed nothing.
-        if (resource !== "projects" || (error as Problem).status !== 404 || !(await store.of(project).missed?.())) throw error;
+        const place = resource === "projects" ? store.of(project) : ctx.write ? null : store;
+        if ((error as Problem).status !== 404 || !(await place?.missed?.())) throw error;
         await answer();
       }
       // SSE and streamed redirects deliberately use the raw response.
