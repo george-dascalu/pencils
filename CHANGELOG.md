@@ -19,6 +19,9 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - The card stays under the pointer where you pressed it, and its old place becomes faint. A short click still opens it.
 - **F0.24-73** In Week, Ctrl or ⌘ and the wheel, or a pinch on a trackpad, now zoom the hours. Before, this was Shift and the wheel, which now moves the days, as on boards.
 
+### Fixed
+- **F0.24-70** On a phone, Settings → Debug does not scroll sideways when an error has a long file path. The path breaks over lines.
+
 ## 0.24.69 — 2027-01-01
 
 ### Added

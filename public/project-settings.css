@@ -533,6 +533,7 @@
   color: var(--muted);
   font-size: var(--type-small);
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 .settings-action-row button {
   flex-shrink: 0;
