@@ -2,6 +2,21 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Added
+- **F0.24-81** You can find a card, a document or a board by its title in the file list and the search of Obsidian, because the title is the name of its file.
+  - This is the same for the folder of a project and the note of an organisation: `Projects/Garden` and not `Projects/p-1a2b3c4d`.
+  - When you change a title in Pencils, the name of the file follows. The links in the cards, documents and boards of the project follow too.
+  - Two files with the same title get a number: `Dig` and `Dig 2`. Characters that Obsidian, Windows or iOS do not permit become spaces.
+  - New files get a name at once. Files from before keep their ID as the name until you change them. In Obsidian: **Settings → Pencils → Names of the files**, on the home device. For a server: `scripts/readable-names.mjs`. Both show the new names first, and both have a way back.
+  - In Obsidian, only the home device gives names. A new card of a phone has its ID as the name for a few minutes.
+  - An earlier version of Pencils does not show the projects and the files that have names. It deletes nothing. Go back to the IDs before you install an earlier version. A plugin with an earlier version saves no change, so give each device the new version.
+- **F0.24-80** You can give the folder of a project, the note of an organisation, and the file of a card, a document or a board another name in Obsidian or in your file program. Pencils finds them by the ID in the file, and then leaves the name alone.
+
+### Changed
+- **F0.24-81** A link that you choose from the list, "Link mentions" and Alt+Enter in Search write the name of the file: `[[Brief|the brief]]`. So the link opens in Obsidian too. Old links still work.
+
 ## 0.24.75 — 2027-01-01
 
 ### Changed

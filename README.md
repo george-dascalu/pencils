@@ -166,9 +166,9 @@ Select words and choose **Insert → Comment on text** (or `/comment`) to discus
 
 **Bookmarks** keep the things you return to at the top of Search. The star beside a card's ID in the card editor, in the document bar, beside the board name and after a view's filters (List, Tree, Table, Kanban, Calendar, Timeline or Capacity; in View options on phones) bookmarks that card, document, board or view; press it again to remove it. Search lists your bookmarks first: all of them before you type, the matching ones as you do. Bookmarks belong to your account (up to 200, kept on the server in `.pencils/bookmarks.json`), show their current names, and leave out anything deleted or no longer open to you.
 
-**Personal**, at the top of the sidebar, is your own space for documents outside every project. Only your account can open it in Pencils, administrators included. Its Markdown files still sit in the vault (`Projects/<id>/`), so anyone with access to the server's files or backups can read them. **Today** (sidebar, or Ctrl/⌘ K) opens or makes today's note (`YYYY-MM-DD`) in its Daily folder, using a "Daily" template when there is one. Task queries in the personal space list cards from every project you can open.
+**Personal**, at the top of the sidebar, is your own space for documents outside every project. Only your account can open it in Pencils, administrators included. Its Markdown files still sit in the vault (a folder in `Projects/`), so anyone with access to the server's files or backups can read them. **Today** (sidebar, or Ctrl/⌘ K) opens or makes today's note (`YYYY-MM-DD`) in its Daily folder, using a "Daily" template when there is one. Task queries in the personal space list cards from every project you can open.
 
-Use **Style**, the formatting buttons or **Insert** for headings, lists, checklists, quotes, code blocks, tables, callouts, footnotes, highlights, math and Mermaid diagrams. Live-preview checkboxes update their Markdown markers. List callouts (`- ! item`, `- ? item`, and `&`, `~`, `@`, `$`, `%`, as in Obsidian's List Callouts plugin) tint the item and show an icon; type `/` and the callout's name to add one. Comments (`%%…%%`) stay in the source and are hidden in Reading. HTML is sanitised; executable scripts and remote image requests are excluded. Unknown plugin syntax stays intact in the source. **Document outline** jumps to headings; **Document tools** contains backlinks, unlinked mentions (with **Link**), undo/redo, export and Obsidian settings. A card's Documents section lists the documents that mention its key. Type `[[` to choose another project document or a card: generated links use stable vault paths with readable labels, and `[[WEB-12]]` shows the card as a chip that opens it. **Card from text** (Insert or `/card`) turns the selection or the current line into a card linked to the document. `![[…]]` embeds a document, heading or block, with bounded nesting. Duplicate document titles require a stable path. Attach local files through **Insert → Attach file**, or drop them onto the editor. Images render inline; other files open from their links.
+Use **Style**, the formatting buttons or **Insert** for headings, lists, checklists, quotes, code blocks, tables, callouts, footnotes, highlights, math and Mermaid diagrams. Live-preview checkboxes update their Markdown markers. List callouts (`- ! item`, `- ? item`, and `&`, `~`, `@`, `$`, `%`, as in Obsidian's List Callouts plugin) tint the item and show an icon; type `/` and the callout's name to add one. Comments (`%%…%%`) stay in the source and are hidden in Reading. HTML is sanitised; executable scripts and remote image requests are excluded. Unknown plugin syntax stays intact in the source. **Document outline** jumps to headings; **Document tools** contains backlinks, unlinked mentions (with **Link**), undo/redo, export and Obsidian settings. A card's Documents section lists the documents that mention its key. Type `[[` to choose another project document or a card: generated links have the name of the file, so they open in Obsidian too, and `[[WEB-12]]` shows the card as a chip that opens it. **Card from text** (Insert or `/card`) turns the selection or the current line into a card linked to the document. `![[…]]` embeds a document, heading or block, with bounded nesting. Two documents with one title have two file names, such as `Brief` and `Brief 2`. Attach local files through **Insert → Attach file**, or drop them onto the editor. Images render inline; other files open from their links.
 
 **Document tools → Open in Obsidian** opens the same Markdown file in the installed Obsidian app. On first use, enter the vault name as shown in Obsidian. If Pencils' data directory is a subfolder of that vault, enter its relative folder too. These settings are saved only in this browser. The vault must be accessible to Obsidian on the device opening the link; a browser connection to Pencils does not copy or sync the server's files. Pending edits must finish saving before opening. Obsidian's plugins run in Obsidian, not in the Pencils browser editor; desktop-only plugins still require Obsidian desktop.
 
@@ -178,13 +178,13 @@ Open `VAULT_PATH` as an Obsidian vault:
 
 ```text
 vault/
-  Organisations/o-….md
-  Projects/p-…/
+  Organisations/Family.md      the title is the name of the file
+  Projects/Garden/             the title is the name of the folder
     project.md
     identity.md              reserved task numbers and next sequence
-    tasks/t-….md
-    documents/d-….md           project documents with Markdown content
-    boards/b-….canvas
+    tasks/Dig the beds.md
+    documents/Plan.md          project documents with Markdown content
+    boards/Sketch.canvas
     notes/… .md               optional ordinary project notes
     attachments/a-….*
   .history/                  previous note versions
@@ -194,7 +194,17 @@ vault/
   .pencils/legacy-boards/     exact sources retained during canvas migration
 ```
 
-Tasks have YAML properties and a normal Markdown body. Titles are also stored as Obsidian aliases. Keep identifiers, paths and project references intact. Unknown frontmatter and YAML comments are preserved when editing existing notes in Pencils. **Import notes** copies selected `.md` files into new task notes, preserving body text and foreign properties except reserved Pencils properties; it does not modify the originals.
+Tasks have YAML properties and a normal Markdown body. Titles are also stored as Obsidian aliases. Keep the identifiers and the project references intact. Unknown frontmatter and YAML comments are preserved when editing existing notes in Pencils. **Import notes** copies selected `.md` files into new task notes, preserving body text and foreign properties except reserved Pencils properties; it does not modify the originals.
+
+The title of a project, an organisation, a card, a document or a board is the name of its folder or file. So you can search for a file by its title. When you change the title in Pencils, the name follows, with the links in the cards, documents and boards of the project. A link in a note outside Pencils does not change. Characters that Obsidian, Windows or iOS do not permit become spaces, a long name becomes shorter, and a second file with the same name gets a number. You can give a file or a folder another name: Pencils finds it by the ID in the file, and then leaves its name alone. An attachment keeps its name.
+
+Files from before 0.24.81 have their ID as the name, and keep it. To give them the names of their titles, stop the server, and run this script, which shows the new names and changes nothing:
+
+```bash
+node scripts/readable-names.mjs /path/to/vault
+```
+
+To change the names, add `--apply --copy /path/to/a/new/folder`. The script first makes a copy of the vault there and checks each file of it. `--back` gives each file its ID as the name again. An earlier version of Pencils cannot open files that have names, so use `--back` before you install an earlier version. In the Obsidian plugin, use **Settings → Pencils → Names of the files** on the home device.
 
 The preview supports GFM Markdown, tables, fenced code, task lists, wiki links and local attachment images. Raw HTML is displayed as text and output is sanitized. Remote images are displayed as a text reference rather than fetched, so opening notes never requires internet access. Cross-project wiki links resolve when those tasks have been loaded by global search or the overview; Obsidian plugins are not executed. Heading and paragraph/list block references are supported in live cards; advanced plugin-specific Markdown syntax is preserved as source.
 
