@@ -61,7 +61,24 @@ test("a property that a person typed by hand blocks no card", () => garden(async
   const next = await store.updateTask(id, card.id, { revision: (await now(card)).revision, title: "Rain now" });
   assert.match((await store.logTask(id, card.id, { add: "- 2027-01-01 4 mm" })).body, /4 mm/);
   await assert.rejects(store.updateTask(id, card.id, { revision: (await now(next)).revision, per: "year" }), /goal/);
+  // The page sends the whole card with a new title.
+  const whole = await now(card);
+  assert.equal((await store.updateTask(id, card.id, { ...whole, title: "Rain today" })).title, "Rain today");
 }));
+
+test("a card of the type without a log is a habit, and a type of the project with a status is no tracker", async () => {
+  await garden(async ({ store, id, rain }) => {
+    await rain();
+    const task = await store.createTask(id, { title: "Walk", type: "task" }), walk = await store.updateTask(id, task.id, { revision: task.revision, type: "tracker" });
+    assert.deepEqual(walk.log, []);
+    assert.equal((await store.logTask(id, walk.id, { add: "- 2027-01-01 done" })).body, "- 2027-01-01 done\n");
+  });
+  await garden(async ({ store, id }) => {
+    const bug = await store.createTask(id, { title: "Broken gate", type: "tracker" });
+    assert.deepEqual([bug.log, bug.status], [undefined, "todo"]);
+    await assert.rejects(store.logTask(id, bug.id, { add: "- 2027-01-01 done" }), /not a tracker/);
+  }, { types: ["task", "tracker"] });
+});
 
 test("a log adds one line, a second send adds none, and it can be changed and taken back", () => garden(async ({ store, id, rain }) => {
   const card = await rain({ body: "The gauge is on the fence.\n" }), log = (change) => store.mutate(() => store.logTask(id, card.id, change)), line = "- 2027-01-01 07:12 4.5 mm";

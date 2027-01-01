@@ -59,8 +59,8 @@ export const tasksMethods = {
   // A card as the page gets it. Its file can keep a status from before its type had none, and it has none
   // if its type got its statuses while the card was in Trash, in an old version or in another program.
   shownTask(card, config) {
-    const status = hasStatus(config, card.type) ? card.status || initialStatus(config) : "";
-    return status === card.status ? card : { ...card, status };
+    if (!hasStatus(config, card.type)) return { ...card, status: "", ...(card.type === TRACKER && { log: card.log ?? [] }) };
+    return card.status ? card : { ...card, status: initialStatus(config) };
   },
   async taskOf(project, card) {
     return this.shownTask(card, schema((await this.read(this.file(project, "project"))).data.schema));
@@ -424,7 +424,7 @@ export const tasksMethods = {
   },
   // Only a change of the settings is checked: a file can have a property of its own with one of these names.
   setTracker(data, input) {
-    const keys = TRACKER_KEYS.filter((key) => key in input);
+    const keys = TRACKER_KEYS.filter((key) => key in input && JSON.stringify(input[key] ?? null) !== JSON.stringify(data[key] ?? null));
     for (const key of keys) data[key] = input[key] ?? undefined;
     const fault = keys.length && isTracker(data) && trackerFault(data);
     if (fault) throw new Problem(400, fault);
@@ -441,10 +441,10 @@ export const tasksMethods = {
   // One entry of a tracker: a line comes, goes or changes in the text that the file has now, so an older page cannot overwrite the others.
   async logTask(project, id, change) {
     for (let tries = 1; ; tries++) {
-      const current = await this.read(this.file(project, "tasks", id));
-      if (!isTracker(current.data)) throw new Problem(400, "This card is not a tracker.");
+      const current = await this.read(this.file(project, "tasks", id)), card = await this.taskOf(project, current.data);
+      if (!isTracker(card)) throw new Problem(400, "This card is not a tracker.");
       let text;
-      try { text = changeLog(current.body, change, readFields(current.data.log)); }
+      try { text = changeLog(current.body, change, readFields(card.log)); }
       catch (error) { throw new Problem(error.gone ? 409 : 400, error.message); }
       if (text === current.body) return this.taskOf(project, this.public(current, this.file(project, "tasks", id)));
       try { return await this.updateTask(project, id, { revision: current.revision, body: text }); }

@@ -1,6 +1,6 @@
 // Trackers: a card that holds entries over time, such as a weight, a workout or a habit. The person says what an entry holds.
 // This module has the form, the Log panel, the part of the card with the chart, and the tiles of Overview.
-import { PRESETS, TRACKER, addDays, counts, dayCount, fieldText, isNumber, isTracker, periods, readEntries, readFields, readLine, readValue, shownNumber, shownTrend, trackerFault, trend, weekChange, writeLine } from "./tracker-model.js";
+import { PRESETS, TRACKER, addDays, dayCount, fieldText, isNumber, isTracker, lastChange, periods, readEntries, readFields, readLine, readValue, shownNumber, shownTrend, trackerFault, trend, writeLine } from "./tracker-model.js";
 import { barChart, dayChart, lineChart } from "./tracker-chart.js";
 import { anchoredPanel } from "./anchored-panel.js";
 import { allowsTextAutofocus } from "./open-focus.js";
@@ -17,9 +17,9 @@ const RANGES = [[30, "30 days"], [90, "90 days"], [365, "1 year"], [0, "All"]];
 const NOW = { day: "today", week: "this week", month: "this month" };
 
 export function trackers(ctx) {
-  const { state, esc, icon, api, route, task, toast, refresh, taskDialog, showDialog, closeDialog, dialogHead, flushTask } = ctx;
+  const { state, esc, icon, api, route, task, toast, refresh, taskDialog, showDialog, closeDialog, dialogHead, flushTask, patchTask } = ctx;
   const panel = anchoredPanel(ctx), looks = new Map(); // what a person chose to see in a card: the field, the range, all entries
-  const pills = (name, choices, chosen, extra = "") => `<div class="tracker-pills">${choices.map(([value, text]) => `<label><input type="radio" name="${esc(name)}" value="${esc(value)}" ${String(value) === String(chosen) ? "checked" : ""} ${extra}><span>${esc(text)}</span></label>`).join("")}</div>`;
+  const pills = (name, choices, chosen) => `<div class="tracker-pills">${choices.map(([value, text]) => `<label><input type="radio" name="${esc(name)}" value="${esc(value)}" ${String(value) === String(chosen) ? "checked" : ""}><span>${esc(text)}</span></label>`).join("")}</div>`;
   const group = (name, html) => `<fieldset class="field tracker-group"><legend>${esc(name)}</legend>${html}</fieldset>`;
   const openCard = (id) => document.querySelector("#task-form")?.dataset.id === id;
 
@@ -33,18 +33,18 @@ export function trackers(ctx) {
     return { card, fault, fields, look, entries, unread, today, numbers, field, show, per, points, unit: field ? field.unit || "" : "", goal: goal ?? null };
   }
   // The number that a person looks for, and the words below it.
-  function now({ show, per, points, field, fields, entries, unit, goal, today }, short) {
+  function now({ show, per, points, field, entries, unit, goal, today }, short) {
     if (show === "line") {
       if (!points.length) return ["–", unit, "No entries yet"];
-      const { value, trend: level } = points.at(-1), week = weekChange(points), change = week == null ? "" : `${week >= 0.05 ? "+" : ""}${shownTrend(week)} in 7 days`;
+      const { value, trend: level } = points.at(-1), since = lastChange(points), change = since ? `${since.value >= 0.05 ? "+" : ""}${shownTrend(since.value)} in ${since.days} days` : "";
       return [shownNumber(value), field.kind === "scale" ? `of ${field.max}` : unit, short ? change : [points.length > 1 && `Trend ${shownTrend(level)}${unit ? ` ${unit}` : ""}`, change].filter(Boolean).join(", ")];
     }
-    const value = show === "days" ? dayCount(entries, fields, per, today) : periods(entries, field, per, 1, today)[0].value, one = value === 1;
+    const value = show === "days" ? dayCount(entries, per, today) : periods(entries, field, per, 1, today)[0].value, one = value === 1;
     return [shownNumber(value), show === "days" ? (one ? "day" : "days") : field ? unit : one ? "entry" : "entries", `${goal ? `of ${shownNumber(goal)} ` : ""}${NOW[per]}`];
   }
-  function chart({ card, show, per, points, field, fields, entries, unit, goal, today, look }, small = false) {
+  function chart({ card, show, per, points, field, entries, unit, goal, today, look }, small = false) {
     const name = `${card.title}: ${show === "line" ? `${field.name} over time` : show === "total" ? `${field ? field.name : "entries"} for each ${per}` : "days with an entry"}`;
-    if (show === "days") return dayChart({ days: new Set(entries.filter((entry) => counts(entry, fields)).map(({ at }) => at.slice(0, 10))), today, name, small });
+    if (show === "days") return dayChart({ days: new Set(entries.map(({ at }) => at.slice(0, 10))), today, name, small });
     if (show === "total") return barChart({ list: periods(entries, field, per, small ? 8 : per === "day" ? 30 : 12, today), goal, unit: field ? unit : "", name, small });
     const range = small ? 90 : look.range ?? 90, from = range ? addDays(today, 1 - range) : points[0]?.at.slice(0, 10) || today, seen = points.filter(({ at }) => at.slice(0, 10) >= from);
     const to = seen.length && seen.at(-1).at.slice(0, 10) > today ? seen.at(-1).at.slice(0, 10) : today;
@@ -53,7 +53,8 @@ export function trackers(ctx) {
   const when = (at) => `${formatDayTitle(`${at.slice(0, 10)}T12:00`)}${at.length > 10 ? ` ${at.slice(11)}` : ""}`;
   const said = ({ values }, fields) => fields.filter(({ name }) => Object.hasOwn(values, name)).map(({ name, unit }) => `${typeof values[name] === "number" ? shownNumber(values[name]) : values[name]}${unit ? ` ${unit}` : ""}`).join(", ") || (fields.length ? "" : "Done");
   const nowHTML = (one, short = false) => { const [value, unit, words] = now(one, short); return `<div class="tracker-now"><div><strong>${esc(value)}</strong>${unit ? ` <span>${esc(unit)}</span>` : ""}</div><small>${esc(words)}</small></div>`; };
-  const logButton = (primary) => `<button type="button" class="button${primary ? " primary" : ""}" data-tracker="log" aria-haspopup="dialog" aria-expanded="false">${icon("plus")}Log</button>`;
+  // On Overview the button has an address, so the focus finds it again after a log, and a name of its own.
+  const logButton = (tile = null) => `<button type="button" class="button${tile ? `" id="log-${esc(tile.id)}" aria-label="Log ${esc(tile.title)}"` : ' primary"'} data-tracker="log" aria-haspopup="dialog" aria-expanded="false">${icon("plus")}Log</button>`;
   const choices = (key, list, chosen, name) => `<div class="tracker-choices" role="group" aria-label="${esc(name)}">${list.map(([value, text]) => `<button type="button" data-tracker="look" data-key="${key}" data-value="${esc(value)}" aria-pressed="${value === chosen}">${esc(text)}</button>`).join("")}</div>`;
 
   // A file that a person changed by hand can have a wrong setting. The form corrects it.
@@ -65,7 +66,7 @@ export function trackers(ctx) {
     if (one.fault) return `<section class="tracker" data-tracker-card="${esc(card.id)}" aria-label="Entries">${faultHTML(one.fault)}</section>`;
     const { fields, entries, unread, numbers, field, show, look, points } = one, last = [...entries].reverse(), rows = look.all ? last : last.slice(0, 5);
     return `<section class="tracker" data-tracker-card="${esc(card.id)}" aria-label="Entries">
-      <div class="tracker-head">${nowHTML(one)}<button type="button" class="icon-button" data-tracker="edit" aria-label="Change this tracker" title="Change this tracker">${icon("settings")}</button>${logButton(true)}</div>
+      <div class="tracker-head">${nowHTML(one)}<button type="button" class="icon-button" data-tracker="edit" aria-label="Change this tracker" title="Change this tracker">${icon("settings")}</button>${logButton()}</div>
       ${show !== "days" && numbers.length > 1 ? choices("field", numbers.map(({ name }) => [name, name]), field.name, "Field of the chart") : ""}
       ${show === "line" && points.length ? `<div class="tracker-tools">${choices("range", RANGES, look.range ?? 90, "Time of the chart")}<div class="tracker-key" aria-hidden="true"><span><i class="line"></i>Trend</span><span><i class="dot"></i>${esc(field.name)}</span></div></div>` : ""}
       ${chart(one)}
@@ -79,7 +80,7 @@ export function trackers(ctx) {
     const list = state.tasks.filter((card) => isTracker(card) && !card.archived && !fromSource(state, card));
     return list.length ? `<div class="tracker-tiles">${list.map((card) => {
       const one = facts(card), last = one.entries.at(-1);
-      return `<section class="tracker-tile" data-tracker-card="${esc(card.id)}" aria-label="${esc(card.title)}"><header><button type="button" data-action="task-open" data-id="${esc(card.id)}" title="Open the card">${typeIcon(icon, state.config, card.type)}<span>${esc(card.title)}</span></button><small>${last ? esc(when(last.at)) : ""}</small></header>${one.fault ? faultHTML(one.fault) : `<div class="tracker-middle">${nowHTML(one, true)}<div class="tracker-small">${chart(one, true)}</div></div>${logButton(false)}`}</section>`;
+      return `<section class="tracker-tile" data-tracker-card="${esc(card.id)}" aria-label="${esc(card.title)}"><header><button type="button" data-action="task-open" data-id="${esc(card.id)}" title="Open the card">${typeIcon(icon, state.config, card.type)}<span>${esc(card.title)}</span></button><small>${last ? esc(when(last.at)) : ""}</small></header>${one.fault ? faultHTML(one.fault) : `<div class="tracker-middle">${nowHTML(one, true)}<div class="tracker-small">${chart(one, true)}</div></div>${logButton(card)}`}</section>`;
     }).join("")}</div>` : "";
   }
 
@@ -89,20 +90,24 @@ export function trackers(ctx) {
     if (section && isTracker(card) && !panel.element && !section.contains(document.activeElement)) section.outerHTML = cardHTML(card);
   }
   // One change of the entries goes to the server, which changes that line in the file of now.
-  async function save(id, change) {
-    if (openCard(id) && !(await flushTask())) throw new Error("The text of this card is not saved yet. Save it, and then log again.");
-    await api(`${route("tasks", id)}/log`, { method: "POST", body: change });
-    panel.close(true);
-    await refresh();
+  async function save(id, url, change) {
+    const form = openCard(id) && document.querySelector("#task-form");
+    if (form) form.inert = true; // words typed now would be saved with the text from before, without the new line
+    try {
+      if (form && !(await flushTask())) throw new Error("The text of this card is not saved yet. Save it, and then log again.");
+      await api(url, { method: "POST", body: change });
+      panel.close(true);
+      await refresh();
+    } finally { if (form) form.inert = false; }
     if (!openCard(id)) return;
     taskDialog(id, {}, true);
     if (allowsTextAutofocus()) document.querySelector('.tracker [data-tracker="log"]')?.focus({ preventScroll: true });
   }
   let told = null; // the last message: a new one takes its place, so there is one Undo
-  const undo = (id, change) => ({ label: "Undo", run: () => save(id, change).catch((error) => toast(error.message, true)) });
+  const undo = (id, url, change) => ({ label: "Undo", run: () => save(id, url, change).catch((error) => toast(error.message, true)) });
 
   function logPanel(button, card, entry = null) {
-    const fields = readFields(card.log), { entries } = readEntries(card.body, fields), moment = new Date(), day = entry ? entry.at.slice(0, 10) : localDate(moment);
+    const url = `${route("tasks", card.id)}/log`, fields = readFields(card.log), { entries } = readEntries(card.body, fields), moment = new Date(), day = entry ? entry.at.slice(0, 10) : localDate(moment);
     const time = entry ? entry.at.slice(11) : `${String(moment.getHours()).padStart(2, "0")}:${String(moment.getMinutes()).padStart(2, "0")}`;
     // A new entry starts with the last number and choice. A person gives a new answer to a scale and a text.
     const value = (field) => entry ? entry.values[field.name] ?? "" : ["scale", "text"].includes(field.kind) ? "" : entries.findLast(({ values }) => Object.hasOwn(values, field.name))?.values[field.name] ?? "";
@@ -138,7 +143,7 @@ export function trackers(ctx) {
     const send = async (change, message, back) => {
       const buttons = el.querySelectorAll(".tracker-log-foot button"), fault = form.querySelector(".form-error");
       for (const one of buttons) one.disabled = true;
-      try { await save(card.id, change()); told?.(); told = toast(message, false, false, undo(card.id, back())); }
+      try { await save(card.id, url, change()); told?.(); told = toast(message, false, false, undo(card.id, url, back())); }
       catch (error) { if (panel.element !== el) toast(error.message, true); fault.textContent = error.message; fault.classList.remove("hidden"); }
       finally { for (const one of buttons) one.disabled = false; }
     };
@@ -172,6 +177,7 @@ export function trackers(ctx) {
     per.innerHTML = perHTML(show, show === "days" && per.value === "day" ? "week" : per.value);
     per.closest(".tracker-goal-row").toggleAttribute("data-line", show === "line");
   }
+  const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
   async function submit(el) {
     const fault = el.querySelector(".form-error"), button = el.querySelector('[type="submit"]'), { id } = el.dataset;
     button.disabled = true;
@@ -182,10 +188,12 @@ export function trackers(ctx) {
           if (read.kind !== kind || read.name !== name) throw new Error(`Write the name or the unit of “${name}” in a different way. A name has no colon.`);
           return text;
         });
-      const goal = el.elements.goal.value.trim(), data = { title: el.elements.title.value.trim(), log, show: el.elements.show.value, goal: goal ? Number(goal.replace(",", ".")) : null, per: el.elements.per.value }, wrong = trackerFault(data);
+      const given = el.elements.goal.value.trim(), goal = given ? readValue({ name: "", kind: "number" }, given) : null;
+      if (goal === undefined) throw new Error(`Pencils cannot read “${given}” as the goal. Write a number such as 1234 or 12.5.`);
+      const data = { title: el.elements.title.value.trim(), log, show: el.elements.show.value, goal, per: el.elements.per.value }, wrong = trackerFault(data);
       if (wrong) throw new Error(wrong);
-      if (id && openCard(id) && !(await flushTask())) throw new Error("The text of this card is not saved yet. Save it, and then try again.");
-      const saved = id ? await api(route("tasks", id), { method: "PATCH", body: { ...data, revision: task(id).revision } }) : await api(route("tasks"), { method: "POST", body: { ...data, type: TRACKER, creation_request: el.dataset.request ||= randomUUID() } });
+      // The save queue joins a change with what came from another device while the form was open.
+      const saved = id ? await patchTask(id, Object.fromEntries(Object.entries(data).filter(([key, value]) => !same(value, task(id)[key]))), false) : await api(route("tasks"), { method: "POST", body: { ...data, type: TRACKER, creation_request: el.dataset.request ||= randomUUID() } });
       closeDialog(true);
       await refresh();
       taskDialog(saved.id);
@@ -201,12 +209,12 @@ export function trackers(ctx) {
     if (!el) return;
     const { tracker } = el.dataset, section = el.closest("[data-tracker-card]"), card = section && task(section.dataset.trackerCard);
     if (tracker === "new") { el.closest("details")?.removeAttribute("open"); form(); }
-    else if (tracker === "field-add") { const list = document.querySelector("[data-tracker-fields]"); list.insertAdjacentHTML("beforeend", rowHTML()); list.lastElementChild.querySelector("input").focus(); }
+    else if (tracker === "field-add") { const list = document.querySelector("[data-tracker-fields]"); list.insertAdjacentHTML("beforeend", rowHTML()); if (allowsTextAutofocus()) list.lastElementChild.querySelector("input").focus(); }
     else if (tracker === "field-remove") { el.closest(".tracker-field").remove(); document.querySelector('[data-tracker="field-add"]').focus(); }
     else if (!card) return;
     else if (tracker === "log") logPanel(el, card);
     else if (tracker === "entry") logPanel(el, card, readLine(el.dataset.line, readFields(card.log)));
-    else if (tracker === "edit") void Promise.resolve(flushTask()).then(() => form(task(card.id)));
+    else if (tracker === "edit") void Promise.resolve(!openCard(card.id) || flushTask()).then((saved) => (saved ? form(task(card.id)) : toast("The text of this card is not saved yet. Save it, and then try again.", true)));
     else if (tracker === "look") {
       const { key, value } = el.dataset;
       looks.set(card.id, { ...looks.get(card.id), [key]: key === "field" ? value : Number(value) });

@@ -39,8 +39,9 @@ export function lineChart({ points, from, to, goal = null, unit = "", name, smal
 export function barChart({ list, goal = null, unit = "", name, small = false }) {
   const height = small ? 54 : 168, pad = small ? 2 : 8, scale = ticks(0, Math.max(goal || 0, ...list.map(({ value }) => value), 0) || 1), high = small ? Math.max(goal || 0, ...list.map(({ value }) => value), 1) : scale.at(-1);
   const y = (value) => pad + (1 - value / high) * (height - 2 * pad), step = 1 / list.length, wide = step * 0.66;
+  // shortcut: a total below 0 has no bar, only its number. Give the scale a part below 0 when someone needs it.
   // The bar goes on below the base line, where the picture ends, so only its top is round.
-  const bars = list.map(({ start, value }, i) => `<rect class="tracker-bar${i === list.length - 1 ? " now" : ""}" x="${pc(i * step + (step - wide) / 2)}" width="${pc(wide)}" y="${px(y(value))}" height="${px(value ? height - pad - y(value) + 4 : 0)}" rx="3"><title>${esc(`${formatDay(start)}: ${shownNumber(value)} ${unit}`.trim())}</title></rect>`).join("");
+  const bars = list.map(({ start, value }, i) => `<rect class="tracker-bar${i === list.length - 1 ? " now" : ""}" x="${pc(i * step + (step - wide) / 2)}" width="${pc(wide)}" y="${px(y(value))}" height="${px(value > 0 ? height - pad - y(value) + 4 : 0)}" rx="3"><title>${esc(`${formatDay(start)}: ${shownNumber(value)} ${unit}`.trim())}</title></rect>`).join("");
   const picture = `<div class="tracker-clip" style="height:${height - pad}px">${svg(height - pad, name, `${small ? "" : grid(scale, y)}${bars}${goal ? goalLine(y(goal)) : ""}`)}</div>`;
   return small ? picture : framed(height, scale, y, picture, [list[0], list[Math.floor((list.length - 1) / 2)], list.at(-1)].map(({ start }) => start), goal ? `<span style="top:${px(y(goal))}px">Goal</span>` : "");
 }

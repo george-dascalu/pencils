@@ -1743,7 +1743,7 @@ const features = installFeatures({ welcomePage,
   flushBoard: () => boardQueue,
 });
 kanbanDrag({ state, task, patchTask, renderView, storage, toast, statusNames });
-const tracker = trackers({ state, esc, icon, api, route, task, toast, refresh, taskDialog, showDialog, closeDialog, dialogHead, flushTask: () => features.flushTask() });
+const tracker = trackers({ state, esc, icon, api, route, task, toast, refresh, taskDialog, showDialog, closeDialog, dialogHead, patchTask, flushTask: () => features.flushTask() });
 // New organisations are created in a dialog; the current one is edited on the Settings page.
 // A new organisation. Settings edits one (organisationForm in project-settings.js).
 function organisationDialog() {

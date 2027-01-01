@@ -9,8 +9,8 @@
 /** @typedef {{ type?: string, log?: string[], show?: string, goal?: number | null, per?: string, body?: string }} Tracker */
 
 export const TRACKER = "tracker";
-/** @param {Tracker | null | undefined} card */
-export const isTracker = (card) => card?.type === TRACKER;
+/** A project can have a card type of its own with this name: only a card that says what it logs is a tracker. @param {Tracker | null | undefined} card */
+export const isTracker = (card) => card?.type === TRACKER && card.log != null;
 export const TRACKER_KEYS = ["log", "show", "goal", "per"];
 // A start for the form. Each part can change after that.
 export const PRESETS = {
@@ -42,7 +42,7 @@ export function trackerFault({ log, show, goal, per }) {
   const fields = readFields(log), names = fields.map(({ name }) => name.toLowerCase());
   if (new Set(names).size !== names.length) return "A tracker cannot have two fields with one name.";
   for (const { name, kind, unit = "", options = [], min = 0, max = 0 } of fields) {
-    if (!/^[^\d\s,|\n][^,|\n]{0,39}$/.test(name)) return "Give each field a name of up to 40 characters that starts with a letter and has no comma.";
+    if (!/^[^\d\s,|\n][^,|\n]{0,39}$/.test(name) || name in {}) return "Give each field a name of up to 40 characters that starts with a letter and has no comma.";
     if (kind === "choice" && (options.length > 20 || options.some((one) => !/^[^,\n]{1,40}$/.test(one)) || new Set(options.map((one) => one.toLowerCase())).size !== options.length)) return `Give ${name} 2 to 20 different choices without a comma.`;
     if (kind === "scale" && (min >= max || max > 100)) return `Give ${name} a scale such as 1-5, up to 100.`;
     if (kind === "number" && !/^([^\d,\n][^,\n]{0,19})?$/.test(unit)) return `Give ${name} a unit of up to 20 characters without a comma.`;
@@ -66,9 +66,11 @@ export function readValue(field, text) {
   const value = Number(found[1].replace("−", "-").replace(",", "."));
   return field.kind === "scale" && (value < Number(field.min) || value > Number(field.max)) ? undefined : value;
 }
+/** Words that hold a value of some field, but not in a form that says so. They are reported. @param {string} part @param {Field[]} fields @param {boolean} first */
+const unclear = (part, fields, first) => (first && /^[-−+.]?\d/.test(part)) || fields.some(({ unit }) => unit && part.toLowerCase().endsWith(unit.toLowerCase()) && (first ? /\d$/ : /^[-−+]?[\d.,]*\d$/).test(part.slice(0, -unit.length).trim()));
 /** One line of the text as an entry, or null if it is none. @param {string} raw @param {Field[]} fields @returns {Entry | null} */
 export function readLine(raw, fields) {
-  const line = raw.replace(/[\u00a0\u202f]/g, " ").replace(/\\([^\w\s])/g, "$1").trimEnd(), found = /^ {0,3}[-*+] {1,4}(\d{4}-\d\d-\d\d)(?:[ T]([01]\d|2[0-3]):([0-5]\d))?(?: (.*))?$/.exec(line);
+  const line = raw.replace(/[\u00a0\u202f]/g, " ").replace(/\\([^\w\s]|_)/g, "$1").trimEnd(), found = /^ {0,3}[-*+] {1,4}(\d{4}-\d\d-\d\d)(?:[ T]([01]\d|2[0-3]):([0-5]\d))?(?::?(?: (.*)))?$/.exec(line);
   if (!found || !realDay(found[1]) || /^\d\d:/.test(found[4] || "")) return null;
   /** @type {Entry} */
   const entry = { at: found[2] ? `${found[1]} ${found[2]}:${found[3]}` : found[1], values: {}, note: "", unread: [], raw: raw.trimEnd() };
@@ -78,7 +80,7 @@ export function readLine(raw, fields) {
     const field = fields.find(({ name }) => !Object.hasOwn(entry.values, name) && part.toLowerCase().startsWith(`${name.toLowerCase()}:`)), first = index === 0 && !field ? fields[0] : undefined;
     const value = field ? readValue(field, part.slice(field.name.length + 1).trim()) : first && readValue(first, part);
     if (value !== undefined) entry.values[/** @type {Field} */ (field || first).name] = value;
-    else if (field || (first && /^[-−]?\d/.test(part))) entry.unread.push(part);
+    else if (field || unclear(part, fields, !!first)) entry.unread.push(part);
     else if (part && !(index === 0 && !fields.length && part.toLowerCase() === "done")) note.push(part);
   });
   entry.note = note.join(", ");
@@ -95,19 +97,19 @@ export function writeLine({ at, values, note }, fields) {
 }
 
 /** Two lines with one meaning are one entry. The text editor can write other marks for the same words. @param {Entry} entry */
-const meaning = ({ at, values, note }) => JSON.stringify([at, values, note.replace(/[*_]/g, "")]);
-/** The entries in the order of time. A line with a value that is not clear is in `unread`. @param {string | undefined} body @param {Field[]} fields */
+const meaning = ({ at, values, note, unread }) => JSON.stringify([at, values, unread, note.replace(/[*_]/g, "")]);
+/** An entry has a value. Without fields each line with a date is one. @param {Entry} entry @param {Field[]} fields */
+const counts = (entry, fields) => !fields.length || Object.keys(entry.values).length > 0;
+/** The entries in the order of time. A line with a date or a value that is not clear is in `unread`. @param {string | undefined} body @param {Field[]} fields */
 export function readEntries(body, fields) {
   const entries = new Map(), unread = [];
   for (const line of String(body || "").split("\n")) {
     const entry = readLine(line, fields);
-    if (entry?.unread.length) unread.push(entry.raw);
-    else if (entry && !entries.has(meaning(entry))) entries.set(meaning(entry), entry);
+    if (entry ? entry.unread.length : /^ {0,3}[-*+] {1,4}\d{4}-\d\d-\d\d/.test(line)) unread.push(line.trimEnd());
+    else if (entry && counts(entry, fields) && !entries.has(meaning(entry))) entries.set(meaning(entry), entry);
   }
   return { entries: /** @type {Entry[]} */ ([...entries.values()]).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)), unread };
 }
-/** An entry that counts. Without fields each line does. @param {Entry} entry @param {Field[]} fields */
-export const counts = (entry, fields) => !fields.length || Object.keys(entry.values).length > 0;
 
 /**
  * The text after one change: `add` is a new line, `remove` is a line that is there now, and both together change an entry.
@@ -119,11 +121,12 @@ export function changeLog(body, { add, remove }, fields) {
     return entry ? lines.findIndex((one) => { const other = readLine(one, fields); return other && meaning(other) === meaning(entry); }) : -1;
   };
   if (add !== undefined) {
-    const entry = typeof add === "string" && add.length <= 1000 && !/[\r\n]/.test(add) ? readLine(add, fields) : null;
+    const entry = typeof add === "string" && add.length <= 4000 && !/[\r\n]/.test(add) ? readLine(add, fields) : null;
     if (!entry || entry.unread.length || !counts(entry, fields) || writeLine(entry, fields) !== add) throw new Error("This is not an entry of this tracker. Give a date and a value.");
   } else if (remove === undefined) throw new Error("Give an entry to add or to remove.");
   if (remove !== undefined) {
     const index = find(remove);
+    if (index < 0 && add !== undefined && find(add) >= 0) return body; // the same change a second time, after a lost answer
     if (index < 0) throw Object.assign(new Error("This entry is not in the card now."), { gone: true });
     lines.splice(index, 1, ...(add === undefined ? [] : [String(add)]));
     return lines.join("\n");
@@ -139,15 +142,16 @@ const time = (at) => Date.parse(`${at.replace(" ", "T")}${at.length > 10 ? ":00Z
 export function trend(points) {
   let level = points[0]?.value, last = points.length ? time(points[0].at) : 0;
   return points.map(({ at, value }) => {
-    level += (1 - Math.exp(-(time(at) - last) / 86_400_000 / 9.5)) * (value - level);
-    last = time(at);
+    const now = Math.max(last, time(at));
+    level += (1 - Math.exp(-(now - last) / 86_400_000 / 9.5)) * (value - level);
+    last = now;
     return level;
   });
 }
-/** The change of the trend in 7 days, or null without an entry from before. @param {{ at: string, value: number }[]} points */
-export function weekChange(points) {
+/** The change of the trend from the last entry that is 7 days old or older, and the days between, or null without one. @param {{ at: string, value: number }[]} points */
+export function lastChange(points) {
   const line = trend(points), end = points.length ? time(points[points.length - 1].at) : 0, before = points.findLastIndex(({ at }) => end - time(at) >= 7 * 86_400_000);
-  return before < 0 ? null : line[line.length - 1] - line[before];
+  return before < 0 ? null : { value: line[line.length - 1] - line[before], days: Math.round((end - time(points[before].at)) / 86_400_000) };
 }
 /** @param {string} day @param {number} days */
 export const addDays = (day, days) => new Date(Date.parse(day) + days * 86_400_000).toISOString().slice(0, 10);
@@ -165,5 +169,5 @@ export function periods(entries, field, per, count, today) {
   }
   return list;
 }
-/** How many days of this period have an entry. @param {Entry[]} entries @param {Field[]} fields @param {string} per @param {string} today */
-export const dayCount = (entries, fields, per, today) => new Set(entries.filter((entry) => counts(entry, fields)).map(({ at }) => at.slice(0, 10)).filter((day) => periodStart(day, per) === periodStart(today, per))).size;
+/** How many days of this period have an entry. @param {Entry[]} entries @param {string} per @param {string} today */
+export const dayCount = (entries, per, today) => new Set(entries.map(({ at }) => at.slice(0, 10)).filter((day) => periodStart(day, per) === periodStart(today, per))).size;

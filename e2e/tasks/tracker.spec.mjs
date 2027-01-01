@@ -72,8 +72,14 @@ onDevices(["desktop", "phone"], () => {
     if (device !== "phone") return;
     for (const control of [log(page).getByRole("button", { name: "Log" }), log(page).locator(".tracker-pills label").first(), log(page).getByLabel("Time").first(), card(page).getByRole("button", { name: "Log" }), card(page).locator(".tracker-choices button").first(), entries(page).first().getByRole("button")])
       expect((await control.boundingBox()).height).toBeGreaterThanOrEqual(44);
-    // A tap on Log opens no keyboard.
-    expect(await page.evaluate(() => document.activeElement.matches("input"))).toBe(false);
+    // A tap on Log or on Add a field opens no keyboard.
+    const typing = () => page.evaluate(() => document.activeElement.matches("input"));
+    expect(await typing()).toBe(false);
+    await page.keyboard.press("Escape");
+    await card(page).getByRole("button", { name: "Change this tracker" }).click();
+    await page.locator("#tracker-form").getByRole("button", { name: "Add a field" }).click();
+    await expect(page.locator("#tracker-form .tracker-field")).toHaveCount(4);
+    expect(await typing()).toBe(false);
   });
 });
 
@@ -90,6 +96,8 @@ test("a log from Overview starts with the last values and opens no card", async 
   await expect(page.locator(".task-dialog")).toHaveCount(0);
   await expect.poll(() => text(app.work)).toMatch(new RegExp(`\n- ${today} \\d\\d:\\d\\d Kind: Dig, Time: 40 min\n$`));
   await expect(tile(page, "Work")).toContainText("Today");
+  // The page is drawn again, and the keyboard stays at its place.
+  await expect(tile(page, "Work").getByRole("button", { name: "Log Work", exact: true })).toBeFocused();
   // A habit has no field: two taps.
   await tile(page, "Walk").getByRole("button", { name: "Log" }).click();
   await log(page).getByRole("button", { name: "Log" }).click();
@@ -99,7 +107,7 @@ test("a log from Overview starts with the last values and opens no card", async 
 test("an entry can change and go, and the words of the card stay", async ({ page }) => {
   await open(page, "Rain");
   await expect(card(page).getByRole("note")).toContainText(`1 line is not read. Correct it in the text: - ${ago(1)} 08:00 2 inch`);
-  await expect(card(page)).toContainText("+1.1 in 7 days");
+  await expect(card(page)).toContainText("+1.1 in 8 days");
   // Words that are not saved yet stay with the log.
   await page.locator(".task-dialog .task-description [contenteditable='true'] p").first().click();
   await page.keyboard.press("End");
@@ -118,6 +126,25 @@ test("an entry can change and go, and the words of the card stay", async ({ page
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(entries(page)).toHaveCount(2);
   expect(await text(app.rain)).toContain("7 mm, a storm");
+});
+
+test("no words go into the card while a log is on its way", async ({ page }) => {
+  await open(page, "Walk");
+  const words = page.locator(".task-dialog .task-description [contenteditable='true']"), before = await text(app.walk);
+  let go = null;
+  await page.route("**/log", async (route) => { await new Promise((resolve) => { go = resolve; }); await route.continue(); });
+  await card(page).getByRole("button", { name: "Log" }).click();
+  await log(page).getByLabel("Note").fill("slow");
+  await log(page).getByRole("button", { name: "Log" }).click();
+  await expect.poll(() => !!go).toBe(true);
+  await expect(page.locator("#task-form")).toHaveAttribute("inert", "");
+  go();
+  await expect(entries(page).filter({ hasText: "slow" })).toHaveCount(1);
+  await words.locator("li").last().click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" and far");
+  await expect.poll(() => text(app.walk)).toContain("slow and far");
+  expect((await text(app.walk)).match(/done/g).length).toBe(before.match(/done/g).length + 1);
 });
 
 test("an entry that a person types in the text is in the chart and the list", async ({ page }) => {
@@ -202,8 +229,14 @@ test("the form changes a tracker, copies one, and says what is wrong", async ({ 
   await fields.last().getByLabel("Name of the field").fill("Effort");
   await fields.last().getByLabel("Kind of the field").selectOption("scale");
   await fields.last().getByLabel("Unit or choices").fill("1-5");
-  await form.getByLabel("Goal", { exact: true }).fill("120");
+  await form.getByLabel("Goal", { exact: true }).fill("1,200");
   await form.getByRole("button", { name: "Save" }).click();
+  await expect(form.getByRole("alert")).toHaveText("Pencils cannot read “1,200” as the goal. Write a number such as 1234 or 12.5.");
+  await form.getByLabel("Goal", { exact: true }).fill("120");
+  // An entry from another device comes while the form is open.
+  await app.store.mutate(() => app.store.logTask(app.project, app.work.id, { add: `- ${ago(2)} 06:00 Time: 5 min, from the phone` }));
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(entries(page).filter({ hasText: "from the phone" })).toHaveCount(1);
   await expect(card(page)).toContainText("of 120 this week");
   await card(page).getByRole("button", { name: "Log" }).click();
   await expect(log(page).getByRole("group", { name: "Effort" }).getByRole("radio")).toHaveCount(5);
@@ -235,6 +268,7 @@ test.describe("without the server", () => {
     await log(page).getByLabel("Rain").fill("11");
     await log(page).getByRole("button", { name: "Log" }).click();
     await expect(log(page).getByRole("alert")).toHaveText("The server is not ready.");
+    await expect(page.locator("#task-form")).not.toHaveAttribute("inert");
     await expect(log(page).getByLabel("Rain")).toHaveValue("11");
     expect(await text(app.rain)).toBe(before);
     await page.unroute("**/log");
