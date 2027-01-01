@@ -263,6 +263,8 @@ function bases({ all, first, since }, { data, body }) {
   const like = counts.filter(([count]) => count === least).map(([, one]) => one);
   return { like, week: [...like, ...past.filter(({ at }) => at > from)] };
 }
+// A repair gives a damaged time the value of the present file, and this file would then be its newest version.
+const timeOf = (text, time) => (text.includes(`\nupdated: ${time}`) ? time : "");
 // Joins the text of a file that came back with the file of its record.
 async function take(store, address, file, text, known, said) {
   const raw = await fs.readFile(file, "utf8");
@@ -275,7 +277,7 @@ async function take(store, address, file, text, known, said) {
     return { ...now.record, damaged: now.record, data: now.data };
   });
   if (![id, project].includes(mine.data.id)) throw LATER; // Sync writes it now
-  const correct = mend(text, mine.data, valid), theirs = correct && { data: correct.data, body: correct.record.body }, { like: from, week } = theirs ? bases(known, theirs) : { like: [], week: [] };
+  const correct = mend(text, mine.data, valid), theirs = correct && { data: { ...correct.data, updated: timeOf(text, correct.data.updated) }, body: correct.record.body }, { like: from, week } = theirs ? bases(known, theirs) : { like: [], week: [] };
   // A title that the file had its name from is no change, also if this device was not the home device then.
   if (theirs && !from.some((one) => one.data.saved_as === theirs.data.saved_as)) { const { title, saved_as: saved } = theirs.data, name = readableName(title); if (saved && (fold(name) === fold(saved) || numbered(saved, name))) theirs.data.title = mine.data.title; }
   const unsure = from.some((one) => !differs(theirs.data, one.data).length && one.body === hash(theirs.body.trim())) && differs(theirs.data, version(mine).data).length > 0;
@@ -289,9 +291,10 @@ async function take(store, address, file, text, known, said) {
   }
   if (body !== mine.body || Object.keys(data).some((key) => !same(data[key], mine.data[key])) || mine.damaged) {
     await store.old(file, raw);
-    await store.holding(file, mine.damaged ?? mine, () => store.write(file, { ...data, updated: now() }, body, mine.damaged ?? mine));
+    try { await store.holding(file, mine.damaged ?? mine, () => store.write(file, { ...data, updated: now() }, body, mine.damaged ?? mine)); }
+    catch (error) { throw (await fs.readFile(file, "utf8").catch(() => null)) === raw ? error : LATER; } // Sync writes it now, and its time can be an old one
   }
-  const name = ` (another device, ${formatDateTime(theirs?.data.updated ?? now())})`, title = `${mine.data.title.slice(0, 299 - name.length)}${name}`, { type, status, priority, folder, parent } = data;
+  const name = ` (another device, ${formatDateTime(theirs?.data.updated || now())})`, title = `${mine.data.title.slice(0, 299 - name.length)}${name}`, { type, status, priority, folder, parent } = data;
   let copy = null;
   if (second !== null && address.startsWith("Projects/") && !project.startsWith("o-")) try {
     if (kind === "tasks") await store.createTask(project, { title, body: second, type, status, priority, ...(parent && { parent }), ...Object.fromEntries(TRACKER_KEYS.filter((key) => data[key] != null).map((key) => [key, data[key]])) });

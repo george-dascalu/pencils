@@ -730,6 +730,34 @@ test("Sync writes an old file of a card again while it joins: the join waits, an
   assert.match(one.body, /From the phone/);
 });
 
+for (const [what, part] of Object.entries({ "a part of it": (text) => text.slice(0, text.indexOf("\nkind:")), "all of it": (text) => text }))
+  test(`Sync writes the right file of a card while the join saves it, and the save finds ${what}: the next turn joins them`, async () => {
+    const { desk, memory, right, old, list } = await comesBack(), { adapter } = memory, { write, remove } = adapter;
+    await desk.put(old);
+    const next = read(memory, right).replace("priority: medium", "priority: high"); // from Sync, with an older time than now
+    let turn = 0;
+    adapter.write = async (to, data) => { await write.call(adapter, to, data); if (to.includes(".pencils/tmp/") && data.includes("From the phone") && !turn++) memory.put(right, part(next)); };
+    adapter.remove = async (path) => { await remove.call(adapter, path); if (path.includes(".pencils/tmp/") && turn === 1) { turn++; memory.put(right, next); } };
+    const wait = await desk.store.tidy();
+    Object.assign(adapter, { write, remove });
+    assert.deepEqual([turn, wait], [2, true]);
+    await desk.store.tidy();
+    assert.deepEqual(list().filter((path) => path.includes("Dig") || path.startsWith("Garden")), ["Beds/tasks/Dig the beds.md"]);
+    const one = await desk.ask("GET", CARD);
+    assert.equal(one.priority, "high");
+    assert.match(one.body, /From the phone/);
+  });
+
+test("a join that cannot save, for example on a full disk, says so and puts the old file back", async (t) => {
+  const { desk, memory, old } = await comesBack(), { adapter } = memory, { write } = adapter, said = quiet(t), file = Object.keys(old).find((path) => path.endsWith("/Dig.md"));
+  await desk.put(old);
+  adapter.write = async (to, data) => { if (to.includes(".pencils/tmp/") && data.includes("From the phone")) throw new Error("No space left"); await write.call(adapter, to, data); };
+  assert.equal(await desk.store.tidy(), true);
+  adapter.write = write;
+  assert.ok(said.some((one) => /No space left/.test(one?.message)));
+  assert.match(read(memory, file), /From the phone/);
+});
+
 for (const [what, copies] of Object.entries({ "another name": ["Dig copy"], "an earlier name": ["Dig"], "an earlier name, and Sync brings an old file": ["Dig", "Dig it"] }))
   test(`a person copies a card under ${what}: the join of the old folder ends, and nothing is lost`, async () => {
     const { desk, memory, tasks, right, old, dig, list } = await comesBack();
@@ -742,3 +770,39 @@ for (const [what, copies] of Object.entries({ "another name": ["Dig copy"], "an 
     assert.ok([...memory.files.keys()].some((path) => path.includes(".pencils/old/") && read(memory, path).includes("From the phone")));
     assert.deepEqual(desk.said.filter(({ title }) => title !== "Plan"), [{ title: "Dig", copy: null }]);
   });
+
+for (const [what, time] of Object.entries({ "a time that is no date": "updated: 20277-001-01T22:22:11:39.351Z", "no time": "", "a damaged time": "updated: [2026-12-02T10", "two times": "updated: 2026-12-02T10:00:00.000Z\nupdated: 2026-12-03T10:00:00.000Z" }))
+  test(`an old file with ${what} is not the newest version of its card: the later text of the home device stays`, async () => {
+    const { devices: [desk, phone], settle } = await world(), { memory } = desk, file = `${P}/tasks/Dig.md`;
+    await phone.change(CARD, { body: "First line.\n\nFrom the phone.\n\nLast line." });
+    await desk.change(CARD, { title: "Dig the beds" });
+    await desk.change(CARD, { body: "First line.\n\nFrom the desk.\n\nLast line." });
+    await desk.change("/p-garden01", { title: "Beds" }); // the log of the versions has the present one now
+    const text = read(phone.memory, file).replace(/^updated: .*$/m, time);
+    assert.ok(!text.includes(read(phone.memory, file).match(/^updated: (.*)$/m)[1]));
+    await phone.put({ [file]: text });
+    await desk.put({ [file]: text });
+    await desk.store.tidy();
+    const copies = desk.names().filter((name) => name.includes("another device"));
+    assert.equal(copies.length, 1);
+    assert.match(copies[0], /another device, \d+ \w+, \d\d \d\d\)\.md$/);
+    const { tasks } = await settle(), all = tasks.map(({ body }) => body).join("\n");
+    assert.deepEqual(["From the desk.", "From the phone."].filter((line) => !all.includes(line)), []);
+  });
+
+test("the time of an old file says which version the other device changed: a value that the home device had for a while after it is a change of that device", async () => {
+  const { devices: [desk, phone], settle } = await world(), file = `${P}/tasks/Dig.md`;
+  await phone.change(CARD, { priority: "high" });
+  await phone.change(CARD, { body: "First line.\n\nFrom the phone.\n\nLast line." });
+  const text = read(phone.memory, file);
+  await new Promise((done) => setTimeout(done, 5)); // the next version has a later time
+  await desk.change(CARD, { priority: "high" });
+  await desk.change(CARD, { priority: "medium" });
+  await desk.change(CARD, { title: "Dig the beds" });
+  await phone.put({ [file]: text });
+  await desk.put({ [file]: text });
+  await desk.store.tidy();
+  const { tasks } = await settle(), one = tasks.find(({ id }) => id === "t-one00001");
+  assert.equal(one.priority, "high");
+  assert.match(one.body, /From the phone/);
+});
