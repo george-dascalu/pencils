@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.24.68 — 2027-01-01
 
 ### Added
 - **F0.24-68** Each view of a project chooses which of its data sources it shows.
