@@ -40,6 +40,7 @@ async function drag(page, id, target) {
   await page.mouse.down();
   await page.mouse.move(from.x + from.width / 2 + 10, from.y + from.height / 2 + 10, { steps: 3 });
   await target.scrollIntoViewIfNeeded();
+  await expect(target).toHaveJSProperty('inert', false); // a day that comes into view takes a card from the next frame on
   const to = await target.boundingBox();
   await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
   await page.mouse.up();

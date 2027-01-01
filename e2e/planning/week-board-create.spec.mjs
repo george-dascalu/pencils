@@ -23,7 +23,7 @@ const saved = async title => (await app.store.snapshot(app.project.id)).tasks.fi
 onDevices(['desktop', 'ipad', 'phone'], () => {
   test('each cell has a plus that creates inline with its date and time of day', { tag: '@gate' }, async ({ page, device }) => {
     await open(page);
-    expect(await page.locator('[data-week-board-add]').count()).toBe(await page.locator('.week-board-cell').count());
+    await expect(page.locator('[data-week-board-add]')).toHaveCount(await page.locator('.week-board-cell').count());
     const target = cell(page, 'afternoon'), plus = target.getByRole('button', { name: /Add card/ });
     await plus.click();
     const form = target.locator('form'), input = form.getByRole('textbox', { name: 'Card title', exact: true });
@@ -123,7 +123,8 @@ onDevices(['ipad', 'phone'], () => {
   test('opening the editor keeps a scrolled Week board where it was', async ({ page }) => {
     await open(page);
     const target = page.locator('.week-board-cell[data-calendar-date="2026-11-05"][data-week-board-value="evening"]');
-    await target.scrollIntoViewIfNeeded();
+    // The last row comes above the bottom bar: a tap on a plus behind the bar makes Playwright scroll the board itself.
+    await page.locator('.week-board-scroll').evaluate(el => { el.scrollTop = el.scrollHeight; });
     await page.locator('.week-board-day-head[data-calendar-date="2026-11-04"]').evaluate(el => el.scrollIntoView({ inline: 'start', block: 'nearest' }));
     await expect(page.locator('.planning-period h2')).toHaveText('4 Nov – 10 Nov 2026');
     // Scroll snap settles with no event to wait on.
