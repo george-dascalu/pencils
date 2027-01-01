@@ -49,11 +49,11 @@ test("rows, Kanban and board cards and the card editor hold the fields in one pl
   await page.goto(url("list"));
   await row(page, app.high).locator('[data-action="task-open"]').first().click();
   const editor = page.locator("#task-form");
-  await grouped(editor.locator(".task-metadata-main .field-box"), [".task-assignee", 'select[name="status"]'], ".task-picker-trigger", HIGH, "card editor");
+  await grouped(editor.locator(".task-metadata > .field-box"), [".task-assignee", 'select[name="status"]'], ".task-picker-trigger", HIGH, "card editor");
   await grouped(editor.locator(".task-relationship-metadata.field-box"), [".task-assignee", ".task-relationship-status .field-chip", ".due"], ".task-relationship-priority .field-chip", LOW, "relationship row");
   await editor.locator('[data-task-picker="priority"] .task-picker-trigger').click();
   await editor.locator('[data-task-picker="priority"] [data-picker-value="urgent"]').click();
-  await grouped(editor.locator(".task-metadata-main .field-box"), [".task-assignee", 'select[name="status"]'], ".task-picker-trigger", URGENT, "card editor after a priority change");
+  await grouped(editor.locator(".task-metadata > .field-box"), [".task-assignee", 'select[name="status"]'], ".task-picker-trigger", URGENT, "card editor after a priority change");
 });
 
 onDevices(["phone"], () => test("phone summaries hold the fields in one plain group", async ({ page }) => {

@@ -167,9 +167,8 @@
 .document-tab-open span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .document-tab-open .icon { display: none; }
 .topbar .document-tab .document-tab-name {
-  flex: 1; min-width: 0; width: 100%; padding: 0 4px;
-  border: 0; border-bottom: 2px solid var(--accent); border-radius: 0;
-  background: transparent; color: var(--text); font: inherit;
+  flex: 1; min-width: 0; width: 100%; padding: 0 8px;
+  border: 0; border-radius: var(--field-radius); color: var(--green); font-size: 14px; font-weight: 600;
 }
 .document-tab .icon-button { flex-shrink: 0; }
 /* Like the title, the tabs sit on the bar itself: plain close buttons, shown on the open tab or on

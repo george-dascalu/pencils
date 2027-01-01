@@ -10,6 +10,7 @@ import { test, expect, useApp } from "../fixtures.mjs";
 import { clickControl, reveal, selectProjectView, selectSettingsPage, openSettingsPage, settingsSaved } from "../helpers/menu-controls.mjs";
 import { newCard } from "../helpers/new-card.mjs";
 import { onDisk } from "../../test/on-disk.js";
+import { openDates } from "../helpers/card-fields.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.demo();
@@ -104,6 +105,7 @@ test("a custom type and a typed field reach new cards, the table, calendar and t
   await (await reveal(page.locator("#filter-assignee"))).selectOption("");
   await selectProjectView(page, "list");
   await page.locator(`[data-action="task-open"][data-id="${created.id}"]`).first().click();
+  await openDates(page);
   await page.locator("#task-form [name=start]").fill("2026-10-14");
   await page.locator("#task-form [name=due]").fill("2026-10-16");
   await saveAndClose(page);

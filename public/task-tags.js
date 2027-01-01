@@ -26,7 +26,7 @@ const chip = (config, name, esc, remove = "") => `<span class="tag-chip" ${tagSt
 
 export function taskTagsHTML(state, tags, esc, icon) {
   const full = tags.length >= MAX_TAGS, remove = (name) => `<button type="button" class="tag-combo-button" data-tag-remove="${esc(name)}" aria-label="Remove tag ${esc(name)}" title="Remove tag">${icon("close")}</button>`;
-  return `<div class="task-tags" role="group" aria-label="Tags" data-task-tags><div class="tag-combo" data-tag-combo><div class="tag-combo-body">${tags.map((name) => chip(state.config, name, esc, remove(name))).join("")}<input type="text" class="tag-combo-input" data-tag-input role="combobox" aria-label="Add tag" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" autocomplete="off" spellcheck="false" placeholder="${tags.length ? "" : "Add tag"}" ${full ? `disabled title="A card has at most ${MAX_TAGS} tags."` : ""}></div><div class="tag-combo-end">${tags.length ? `<button type="button" class="tag-combo-button" data-tag-clear aria-label="Clear all tags" title="Clear all tags">${icon("close")}</button>` : ""}<button type="button" class="tag-combo-button" data-tag-toggle aria-label="Show all tags" title="Show all tags" aria-haspopup="listbox" aria-expanded="false" ${full ? "disabled" : ""}>${icon("chevron")}</button></div></div></div>`;
+  return `<div class="task-tags" role="group" aria-label="Tags" data-task-tags><span class="field-name">Tags</span><div class="tag-combo" data-tag-combo>${tags.map((name) => chip(state.config, name, esc, remove(name))).join("")}<div class="tag-combo-end"><input type="text" class="tag-combo-input" data-tag-input role="combobox" aria-label="Add tag" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" autocomplete="off" spellcheck="false" placeholder="+ Add" ${full ? `disabled title="A card has at most ${MAX_TAGS} tags."` : ""}>${tags.length ? `<button type="button" class="tag-combo-button" data-tag-clear aria-label="Clear all tags" title="Clear all tags">${icon("close")}</button>` : ""}<button type="button" class="tag-combo-button" data-tag-toggle aria-label="Show all tags" title="Show all tags" aria-haspopup="listbox" aria-expanded="false" ${full ? "disabled" : ""}>${icon("chevron")}</button></div></div></div>`;
 }
 
 export function installTaskTags(getState, esc, icon, toast) {
@@ -141,6 +141,7 @@ export function installTaskTags(getState, esc, icon, toast) {
       }
       return;
     }
+    if (!event.target.closest("[data-tag-combo]")) return; // the name of the field
     // A tap on the field's empty part is a tap on its input.
     if (event.target.closest("input")) openMenu(g);
     else if (!event.target.closest(".tag-chip")) { g.querySelector("[data-tag-input]")?.focus({ preventScroll: true }); openMenu(g); }

@@ -629,8 +629,7 @@
 .structure-name { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
 .structure-icon > .icon { display: block; width: 16px; height: 16px; }
 :is(.structure-editor .structure-name, #settings-panel .project-tag) > input { flex: 1; min-width: 0; height: var(--control-height); padding: 0 8px; border: 1px solid transparent; border-radius: var(--control-radius, 6px); background: none; font-size: var(--control-font-size); font-weight: 600; }
-:is(.structure-editor .structure-name, #settings-panel .project-tag) > input:hover { border-color: var(--line); }
-:is(.structure-editor .structure-name, #settings-panel .project-tag) > input:focus { border-color: var(--green); background: var(--surface); }
+:is(.structure-editor .structure-name, #settings-panel .project-tag) > input:hover:not(:focus) { background: var(--surface-soft); }
 .structure-name > .type-icon-choice { flex: none; gap: 2px; width: calc(var(--control-height) + 14px); height: var(--control-height); padding-inline: 8px 6px; border: 1px solid var(--line); border-radius: var(--control-radius, 6px); background: var(--surface); }
 .type-icon-choice .icon { width: 16px; height: 16px; }
 .type-icon-choice > .icon { width: 11px; height: 11px; color: var(--muted); }

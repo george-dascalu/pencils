@@ -21,24 +21,24 @@ test("a cut-off Table title ends with an ellipsis and shows in full on hover", a
   const short = page.locator(`.spreadsheet input[data-task-field="title"][value="Short"]`);
   await short.hover();
   await expect(short, "a title that fits gets no tooltip").not.toHaveAttribute("title");
+  // The tooltip follows the value, and a title that the app set stays.
+  await title.evaluate((el) => { el.value = "Short again"; el.dispatchEvent(new Event("input", { bubbles: true })); });
+  await expect(title, "the tooltip goes once the title fits").not.toHaveAttribute("title");
+  await title.evaluate((el, long) => { el.value = long; el.title = "Set by the app"; el.dispatchEvent(new Event("input", { bubbles: true })); }, long);
+  await page.mouse.move(0, 0);
+  await title.hover();
+  await expect(title, "a title the app set stays").toHaveAttribute("title", "Set by the app");
   const status = page.locator(".spreadsheet select").first();
   expect(await status.evaluate((el) => getComputedStyle(el).textOverflow), "other cells keep their own text").not.toBe("ellipsis");
 });
 
-onDevices(["desktop", "phone"], () => test("the card editor's title ends with an ellipsis and shows in full on hover", async ({ page }) => {
+// Since F0.24-74 the card editor shows it whole, on as many lines as it needs.
+onDevices(["desktop", "phone"], () => test("the card editor's title shows whole, with no need of a tooltip", async ({ page }) => {
   await page.goto(url("list"));
   await page.locator(`[data-action="task-open"][data-id="${app.card.id}"]:visible`).first().click();
-  const input = page.locator('#task-form [name="title"]');
-  await input.waitFor();
-  await input.blur();
-  expect(await cut(input)).toEqual({ ellipsis: true, over: true });
-  await input.hover();
-  await expect(input).toHaveAttribute("title", long);
-  await input.fill("Short again");
-  await expect(input, "the tooltip goes once the title fits").not.toHaveAttribute("title");
-  await input.fill(long);
-  await input.evaluate((el) => (el.title = "Set by the app"));
-  await page.mouse.move(0, 0);
-  await input.hover();
-  await expect(input, "a title the app set stays").toHaveAttribute("title", "Set by the app");
+  const title = page.locator('#task-form [name="title"]');
+  await expect(title).toHaveValue(long);
+  expect(await title.evaluate((el) => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight].map((n) => n > 1))).toEqual([false, false]);
+  await title.hover();
+  await expect(title).not.toHaveAttribute("title");
 }));

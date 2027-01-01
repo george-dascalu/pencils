@@ -2,6 +2,7 @@
 // repeat mark beside its date everywhere, and its next card appears when it is done.
 import { test, expect, useApp, onDevices } from "../fixtures.mjs";
 import { reveal } from "../helpers/menu-controls.mjs";
+import { openDates } from "../helpers/card-fields.mjs";
 
 const app = useApp();
 const DAY = "2026-11-04", NEXT = "2026-11-11", LABEL = "Repeats every week";
@@ -27,6 +28,7 @@ onDevices(["desktop", "phone"], () => test("a card set to repeat every week show
   await expect(mark).toHaveCount(0);
   await openCard(page, it.card.id);
   const form = page.locator("#task-form"), repeat = form.locator("[data-task-repeat]"), every = repeat.locator('[name="repeat_interval"]');
+  await openDates(page);
   await expect(every).toBeHidden();
   await choose(page, repeat, "Every week");
   await expect.poll(() => rule(it)).toEqual({ unit: "week", interval: 1 });
@@ -75,6 +77,7 @@ onDevices(["desktop", "phone"], () => test("a card set to repeat every week show
 
   // Cleared, the mark goes.
   await nextCard.locator(".week-board-title").click();
+  await openDates(page);
   await choose(page, form.locator("[data-task-repeat]"), "Does not repeat");
   await expect.poll(async () => (await it.tasks()).find((t) => t.id === next.id).recurrence).toBe(null);
   await page.locator('.task-dialog [data-action="dialog-close"]:visible').click();
@@ -145,7 +148,7 @@ test("the card menu's Dates reaches Repeat, and untimed, Agenda, Kanban and boar
   await expect(page.locator(`.task-row[data-task-order-row="${it.card.id}"]`)).toBeVisible();
   await expect(page.locator(".task-repeat-mark:visible")).toHaveCount(0);
   await openCard(page, it.card.id);
-  await expect(page.locator("#task-form [data-task-repeat]")).toBeHidden();
+  await expect(page.locator("#task-form [data-task-dates-open]")).toBeHidden();
 });
 
 // The Repeat row follows the dates and its own two controls. It redrew on each keystroke anywhere
@@ -163,6 +166,7 @@ test("typing in the description leaves the Repeat row alone; a date still update
   await form.locator(".inline-rich").fill("A line\nAnother line");
   await form.locator('[name="title"]').fill("Gym again");
   expect(await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(window.repeatChanges))))).toBe(0);
+  await openDates(page);
   await form.locator('[name="due"]').fill(DAY);
   await expect(unit).toBeEnabled();
 });

@@ -1,53 +1,55 @@
-// A grip at the bottom of the card editor's description: drag it (mouse, pen, touch) or press
-// Arrow Up/Down to change its height; the height is kept in this browser (F0.21-99).
-const KEY = "pencils:description-height", MIN = 80, MAX = 1200, STEP = 24;
+// A grip between the text and the sections of the card editor: drag it (mouse, pen, touch) or press
+// Arrow Up/Down. The sections take the height that it leaves them, in each card of this browser, and the
+// text takes the rest (F0.21-99, F0.24-74). Until a person moves it, the sections have room for three files.
+const KEY = "pencils:card-sections-height", MIN_TEXT = 180, MIN_SECTIONS = 72, STEP = 24;
 const read = () => { try { return Number(localStorage.getItem(KEY)) || 0; } catch { return 0; } };
 const write = (value) => { try { localStorage.setItem(KEY, String(value)); } catch { /* kept for this card only */ } };
 
 export function installDescriptionResize(section) {
   if (!section) return;
-  const grip = document.createElement("div");
+  const body = section.parentElement, grip = document.createElement("div");
   grip.className = "description-resize";
   grip.tabIndex = 0;
   grip.setAttribute("role", "separator");
   grip.setAttribute("aria-orientation", "horizontal");
   grip.setAttribute("aria-label", "Resize description");
-  grip.setAttribute("aria-valuemin", MIN);
-  grip.setAttribute("aria-valuemax", MAX);
   grip.innerHTML = "<span></span>";
   section.append(grip);
-  const visible = () => section.querySelector(":is(.inline-rich, .inline-preview, .markdown-source):not(.hidden)");
-  const current = () => Math.round(visible()?.getBoundingClientRect().height || 0);
+  const height = (el) => Math.round(el?.getBoundingClientRect().height || 0);
+  const sections = () => body.querySelector(":scope > .task-sections");
+  const apply = (value) => { body.style.setProperty("--sections-height", `${value}px`); body.toggleAttribute("data-sections-sized", true); };
+  // Its value is the height of the text.
+  const sync = () => {
+    grip.setAttribute("aria-valuemin", MIN_TEXT);
+    grip.setAttribute("aria-valuemax", Math.max(MIN_TEXT, height(section) + height(sections()) - MIN_SECTIONS));
+    grip.setAttribute("aria-valuenow", height(section));
+  };
   const set = (value) => {
-    const height = Math.round(Math.min(MAX, Math.max(MIN, value)));
-    section.style.setProperty("--description-height", `${height}px`);
-    section.dataset.resized = "";
-    grip.setAttribute("aria-valuenow", height);
-    return height;
+    const room = height(section) + height(sections()) - MIN_TEXT, size = Math.round(Math.max(MIN_SECTIONS, Math.min(room, value)));
+    apply(size);
+    sync();
+    return size;
   };
   const saved = read();
-  if (saved) set(saved);
-  const sync = () => grip.setAttribute("aria-valuenow", current());
-  sync();
+  if (saved) apply(saved);
+  requestAnimationFrame(sync); // the sections are there then
   grip.addEventListener("focus", sync);
   let drag = null;
   grip.addEventListener("pointerdown", (event) => {
     if (event.button) return;
-    sync();
-    drag = { y: event.clientY, height: current() };
+    drag = { y: event.clientY, from: height(sections()) };
     grip.setPointerCapture(event.pointerId);
     event.preventDefault();
   });
-  grip.addEventListener("pointermove", (event) => { if (drag) set(drag.height + event.clientY - drag.y); });
-  const end = () => { if (drag) { drag = null; write(current()); } };
+  grip.addEventListener("pointermove", (event) => { if (drag) drag.size = set(drag.from + drag.y - event.clientY); });
+  const end = () => { if (drag?.size) write(drag.size); drag = null; };
   grip.addEventListener("pointerup", end);
   grip.addEventListener("pointercancel", end);
   grip.addEventListener("keydown", (event) => {
-    const dir = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+    const dir = { ArrowUp: 1, ArrowDown: -1 }[event.key];
     if (!dir) return;
     event.preventDefault();
     event.stopPropagation();
-    sync();
-    write(set(current() + dir * STEP * (event.shiftKey ? 4 : 1)));
+    write(set(height(sections()) + dir * STEP * (event.shiftKey ? 4 : 1)));
   });
 }

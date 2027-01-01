@@ -126,6 +126,24 @@ const expectAboveKeyboard = async (page, message) => {
     return box.y >= 24 && box.y + box.height <= 295;
   }, { message }).toBe(true);
 };
+// The caret after the last words of a text that scrolls in its own place (F0.24-74).
+const caretAtEnd = (text) => text.evaluate((el) => {
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let last;
+  while (walk.nextNode()) if (walk.currentNode.data.trim()) last = walk.currentNode;
+  getSelection().setPosition(last, last.data.trimEnd().length);
+  el.scrollTop = el.scrollHeight;
+});
+const caretInView = (page) => page.waitForFunction(() => {
+  const selection = getSelection();
+  if (!selection.rangeCount) return false;
+  const caret = selection.getRangeAt(0).getBoundingClientRect();
+  const phone = document.querySelector(".task-editor-page");
+  const body = document.querySelector(phone ? "#task-form" : ".task-editor-content > .dialog-body").getBoundingClientRect();
+  const top = phone ? Math.max(body.top, document.querySelector(".task-editor-header-row").getBoundingClientRect().bottom) : body.top;
+  const text = document.activeElement.getBoundingClientRect();
+  return caret.top >= Math.max(top, text.top) && caret.bottom <= Math.min(body.bottom, text.bottom) + 1;
+});
 const touchTests = (device) => {
   const touch = touchDevices.has(device);
   const rich = (page) => form(page).getByRole("textbox", { name: "Card description", exact: true });
@@ -198,17 +216,10 @@ const touchTests = (device) => {
       await openCard(page, device, app.touch);
       await rich(page).tap();
       await expect(rich(page)).toBeFocused();
+      await caretAtEnd(rich(page));
       await showKeyboard(page);
       await expectAboveKeyboard(page, "Card panel fits above the keyboard");
-      await page.waitForFunction(() => {
-        const selection = getSelection();
-        if (!selection.rangeCount) return false;
-        const caret = selection.getRangeAt(0).getBoundingClientRect();
-        const phone = document.querySelector(".task-editor-page");
-        const body = document.querySelector(phone ? "#task-form" : ".task-editor-content > .dialog-body").getBoundingClientRect();
-        const top = phone ? Math.max(body.top, document.querySelector(".task-editor-header-row").getBoundingClientRect().bottom) : body.top;
-        return caret.top >= top && caret.bottom <= body.bottom;
-      });
+      await caretInView(page);
       await page.evaluate(() => {
         delete visualViewport.height;
         delete visualViewport.offsetTop;
@@ -248,3 +259,13 @@ test.describe("landscape phone", () => {
   test.use({ device: "phone", viewportSize: { width: 844, height: 390 } });
   touchTests("phone");
 });
+onDevices(["ipad-portrait"], () => test("on iPad the keyboard leaves the caret of a long text in view", async ({ page }) => {
+  await openCard(page, "ipad-portrait", app.touch);
+  const text = form(page).getByRole("textbox", { name: "Card description", exact: true });
+  await text.tap();
+  await expect(text).toBeFocused();
+  await caretAtEnd(text);
+  await showKeyboard(page);
+  await expectAboveKeyboard(page, "The panel fits above the keyboard");
+  await caretInView(page);
+}));

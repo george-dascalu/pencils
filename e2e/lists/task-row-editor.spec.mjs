@@ -70,7 +70,7 @@ async function phoneTaskFields(page, taskRow) {
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
   }
-  await expect(page.locator("#task-form [name=due]")).toBeVisible();
+  await expect(page.locator("#task-form [data-task-dates-open]")).toBeVisible();
   await expect(page.locator("#task-form [name=title]")).toHaveValue((await saved()).title);
   await page.locator("[data-action=dialog-close]").click();
   await page.waitForFunction(() => document.activeElement?.matches(".phone-task-open"));

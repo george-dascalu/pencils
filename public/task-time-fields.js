@@ -1,9 +1,10 @@
 import { localDate } from './task-visibility.js';
 import { minuteTime, timeMinutes } from './calendar-time.js';
 import { repeatText, validRepeat } from './recurrence-model.js';
+import { formatDay } from './format-date.js';
 
 // One date range for the card editor and the List row's date popover (F0.23-11): each time beside its
-// date, start → due on one line where there is room, the fields as wide as their values and their names
+// date, the due pair under the start pair, the fields as wide as their values and their names
 // for screen readers. A due date a source manages has no times.
 // Four-digit years, as the calendar offers: without a max, a date input leaves room for six (F0.23-50).
 // Alt+Down opens the calendar, which a click on a date opens too: the range has no button (F0.23-57).
@@ -48,6 +49,23 @@ function installRepeat(form) {
 export function repeatMarkHTML(task, esc, icon) {
   const label = repeatLabel(task);
   return label && `<span class="task-repeat-mark" role="img" aria-label="${esc(label)}" title="${esc(label)}">${icon('repeat')}</span>`;
+}
+// A card's dates, times included, as one text: "15 Jan, 09:00 – 17:30", or "Due 15 Jan" with one date.
+export function dateRangeText({ start, due, start_time: from, due_time: to }) {
+  if (!start || !due) return start ? `Start ${formatDay(start)}` : due ? `Due ${formatDay(due)}` : '';
+  const at = (...parts) => parts.filter(Boolean).join(', ');
+  return start === due ? at(formatDay(start), from && to && `${from} – ${to}`) : `${at(formatDay(start), from)} – ${at(formatDay(due), to)}`;
+}
+// In a panel, the All day button leads the header, with its state in words beside it.
+export function allDayInHeader(panel, id) {
+  const allDay = panel.querySelector('[data-task-allday]');
+  if (!allDay) return;
+  const label = document.createElement('label');
+  allDay.id = label.htmlFor = id;
+  label.className = 'task-dates-all-day-label';
+  label.dataset.taskTimeMode = '';
+  label.setAttribute('aria-live', 'polite');
+  panel.querySelector('header').prepend(allDay, label);
 }
 export const repeatLabel = task => (task.start || task.due) && validRepeat(task.recurrence) ? `Repeats ${repeatText(task.recurrence)}` : '';
 

@@ -6,6 +6,7 @@
 // release gate (Firefox, WebKit).
 import { test, expect, useApp } from "../fixtures.mjs";
 import { acceptConfirm } from "../helpers/menu-controls.mjs";
+import { expectFieldRows, openDates } from "../helpers/card-fields.mjs";
 
 const body = "## Scope\n\n**Keep this** and [[Reference]]\n\n- First item";
 const app = useApp(async (store) => {
@@ -67,7 +68,7 @@ test("metadata saves from the compact editor without changing the Markdown descr
   expect(await icon(page, "priority"), "Priority has a distinct icon").not.toBe(priorityIcon);
   await page.getByLabel("Status", { exact: true }).selectOption("review");
   await page.locator("#task-form").getByLabel("Assignee", { exact: true }).selectOption("George");
-  await page.getByLabel("Due date", { exact: true }).fill("2026-11-01");
+  await (await openDates(page)).getByLabel("Due date", { exact: true }).fill("2026-11-01");
   await expect(page.locator('[name="tags"]')).toBeHidden();
   await expect(rich(page)).toBeVisible();
   await expect(rich(page).locator("h2")).toBeVisible();
@@ -120,7 +121,6 @@ test("the rich description edits bullets and Markdown, previews, fits every widt
             const r = rect(s);
             return r.top + r.height / 2;
           }),
-          fields: [...form.querySelectorAll(".task-fields [name], .task-date-range [name]")].map((el) => el.closest(".field").getBoundingClientRect().top),
           overflow: form.scrollWidth > form.clientWidth,
           iconOnly: form.querySelector('[data-task-picker="type"]').classList.contains("icon-only"),
         };
@@ -128,9 +128,7 @@ test("the rich description edits bullets and Markdown, previews, fits every widt
       const where = `${width}px ${theme}`;
       if (width === 1400)
         expect(Math.max(...layout.identity) - Math.min(...layout.identity), `Type, ID and the actions share one row (${where})`).toBeLessThanOrEqual(2);
-      expect(Math.max(...layout.fields.slice(0, 3)) - Math.min(...layout.fields.slice(0, 3)), `Assignee, priority and status share the first metadata row (${where})`).toBeLessThan(2);
-      expect(Math.abs(layout.fields[3] - layout.fields[4]), `Dates share a row (${where})`).toBeLessThan(2);
-      if (width === 1400) expect(Math.max(...layout.fields) - Math.min(...layout.fields), "All five metadata fields share a row on desktop").toBeLessThan(2);
+      await expectFieldRows(page, ["Assignee", "Status", "Priority", "Dates", "Tags"], where);
       expect(layout.iconOnly, `Card type remains icon-only (${where})`).toBe(true);
       expect(layout.overflow, `Dialog fields do not overflow (${where})`).toBe(false);
       expect(await rich(page).evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeLessThanOrEqual(14);

@@ -5,6 +5,7 @@ import {chooseCardPane} from '../helpers/card-panes.mjs';
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { clickControl } from "../helpers/menu-controls.mjs";
 import { presetCamera } from "../helpers/board-canvas.mjs";
+import { expectFieldRows } from "../helpers/card-fields.mjs";
 
 const app = useApp();
 
@@ -36,13 +37,10 @@ const title = (page) => page.locator("#task-form [name=title]");
 const typeTrigger = (page) => page.locator("[data-task-picker=type] .task-picker-trigger");
 const card = (page) => page.locator('[data-node="card"]');
 
+// One row for each field, in the shared order (0.19.9, F0.24-74); each time follows its date (F0.23-11).
 async function checkMetadataLayout(page) {
-  const fields = await page.locator(".task-fields [name], .task-date-range [name]").evaluateAll((fields) => fields.map((el) => ({ name: el.name, x: el.closest(".field").getBoundingClientRect().x, y: el.closest(".field").getBoundingClientRect().y })));
-  // Field order is assignee, status, priority (0.19.9); each time follows its date in the date range (F0.23-11).
-  expect(fields.map((f) => f.name)).toEqual(["assignee", "status", "priority", "start", "start_time", "due", "due_time"]);
-  expect(fields[0].x < fields[1].x && fields[1].x < fields[2].x, "assignee, status and priority left to right").toBe(true);
-  expect(Math.abs(fields[0].y - fields[2].y), "assignee and priority share a row").toBeLessThan(2);
-  expect(Math.abs(fields[3].y - fields[5].y), "start and due share a row").toBeLessThan(2);
+  await expectFieldRows(page, ["Assignee", "Status", "Priority", "Dates", "Tags"]);
+  expect(await page.locator(".task-fields [name], .task-date-range [name]").evaluateAll((fields) => fields.map((el) => el.name))).toEqual(["assignee", "status", "priority", "start", "start_time", "due", "due_time"]);
 }
 const noHorizontalOverflow = (locator) => expect.poll(() => locator.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 // The focus ring: 1px inset outline in the shared green, no shadow.
@@ -53,7 +51,7 @@ function focusStyle(el) {
   el.parentElement.append(probe);
   const expected = getComputedStyle(probe).color;
   probe.remove();
-  return { color: style.outlineColor, width: style.outlineWidth, offset: style.outlineOffset, shadow: style.boxShadow, expected };
+  return { outline: style.outlineStyle, color: style.outlineColor, width: style.outlineWidth, offset: style.outlineOffset, shadow: style.boxShadow, expected };
 }
 
 onDevices(["desktop", "phone"], () => test("the new card panel fits the screen with the shared field order and focus ring in both themes", async ({ page, device }) => {
@@ -75,9 +73,8 @@ onDevices(["desktop", "phone"], () => test("the new card panel fits the screen w
     expect(titleBox.width, "the title spans the panel width").toBeGreaterThan(typeBox.width * 3);
     await title(page).evaluate((el) => el.focus({ focusVisible: true }));
     const focused = await title(page).evaluate(focusStyle);
-    expect(focused.width).toBe("1px");
-    expect(focused.offset).toBe("-1px");
-    expect(focused.color).toBe(focused.expected);
+    // A title in edit has a fill and no ring (F0.24-75; e2e/ui/title-states.spec.mjs).
+    expect(focused.outline).toBe("none");
     expect(focused.shadow).toBe("none");
     // Keyboard order follows the visible title layout.
     await page.keyboard.press("Shift+Tab");

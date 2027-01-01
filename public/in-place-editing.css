@@ -209,8 +209,7 @@
   > :is(.inline-rich, .inline-preview) {
   align-content: var(--note-text-alignment, safe center);
 }
-#canvas-inline-form .inline-rich:focus,
-[data-inline-title][contenteditable="true"]:focus {
+#canvas-inline-form .inline-rich:focus {
   outline: var(--focus-ring);
   outline-offset: -1px;
 }

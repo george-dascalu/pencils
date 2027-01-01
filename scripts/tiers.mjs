@@ -229,6 +229,7 @@ export const TIERS = [
     "e2e/tasks/stale-fields.spec.mjs", // an edit of a card field that a merged save left old (data safety)
     "e2e/tasks/create-another.spec.mjs", // create cards, failed create, Create another
     "e2e/tasks/task-all-day.spec.mjs", // toggle All day on a card
+    "e2e/tasks/card-field-list.spec.mjs", // the card editor: one row for each field, nothing moves with the width, the dates are one value
     "e2e/tasks/compact-dates.spec.mjs", // set a card's dates and times on one compact line
     "e2e/tasks/card-panel-slim.spec.mjs", // a slim card panel keeps its header and dates box in place
     "e2e/tasks/task-autosave.spec.mjs", // edit a card and let it autosave
@@ -656,6 +657,7 @@ export const TIERS = [
     "e2e/ui/popup-motion.spec.mjs", // open card editor and date popups
     "e2e/ui/recovery-copy.spec.mjs", // read backup action names
     "e2e/ui/toolbar-scroll.spec.mjs", // scroll overflowing toolbars
+    "e2e/ui/title-states.spec.mjs", // edit a title, go through the cards with the keyboard, see the open card
     "e2e/ui/type-scale.spec.mjs", // read headings and menus
     "e2e/ui/ui-assessment.spec.mjs", // UI assessment findings
     "e2e/ui/visual-rules.spec.mjs", // edit workflow diagram
