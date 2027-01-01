@@ -10,7 +10,7 @@ import { version } from "../../package.json";
 import { BODIES, BODY } from "../../server/http/bodies.js";
 import { workspaceRoutes } from "../../server/http/routes/workspace.js";
 
-const IN_PROJECT = { tasks: recordsRoutes, documents: documentsRoutes, notes: documentsRoutes, attachments: attachmentsRoutes, sketches: attachmentsRoutes, delta: importsRoutes, trash: projectsRoutes };
+const IN_PROJECT = { tasks: recordsRoutes, documents: documentsRoutes, notes: documentsRoutes, attachments: attachmentsRoutes, sketches: attachmentsRoutes, delta: importsRoutes, trash: projectsRoutes, events: projectsRoutes };
 const OUTSIDE = { projects: projectsRoutes, "project-key": projectsRoutes, organisations: workspaceRoutes, overview: workspaceRoutes, history: workspaceRoutes, changes: workspaceRoutes };
 // One person uses this device, so each question about access gets a yes.
 const auth = { enabled: false, allow: () => true, require() {}, admin() {} };
@@ -50,7 +50,7 @@ export async function dispatch(store, { method = "GET", url: address, body }, pe
   try {
     await store.init(); // after a stop, the repair comes before the first read; the server does this at its start
     const ctx = {
-      store, auth: { ...auth, user: async () => user }, user, url, method, parts, resource, project, kind, id, json, rooms: new Map(), headers: {}, write: method !== "GET",
+      store, wells: store.wells, auth: { ...auth, user: async () => user }, user, url, method, parts, resource, project, kind, id, json, rooms: new Map(), headers: {}, write: method !== "GET",
       req: { headers: { "x-pencils-name": encodeURIComponent(person) }, pencilsInput: method === "GET" ? {} : parse(resource === "projects" ? kind : null, body) },
       bytes: (data, type) => { answer = { status: 200, type, body: data }; },
       mutate: (work) => store.mutate(work, { user: person }),

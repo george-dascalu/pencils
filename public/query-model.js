@@ -30,7 +30,7 @@ export function validQuery(root) {
       );
     return (
       typeof node.field === "string" &&
-      /^(key|created|updated|title|body|type|status|priority|parent|assignee|start|due|estimate|tags|fields\.[a-zA-Z][a-zA-Z0-9_-]*)$/.test(
+      /^(key|project|created|updated|title|body|type|status|priority|parent|assignee|start|due|estimate|tags|fields\.[a-zA-Z][a-zA-Z0-9_-]*)$/.test(
         node.field,
       ) &&
       ops.has(node.op) &&
@@ -43,7 +43,7 @@ export function validQuery(root) {
 export function compileQuery(
   query,
   fields,
-  { today = localDate(), me = "", done = [] } = {},
+  { today = localDate(), me = "", done = [], isDone = (task) => done.includes(task.status) } = {},
 ) {
   if (!query) return () => true;
   if (!validQuery(query)) return () => false;
@@ -88,7 +88,7 @@ export function compileQuery(
     if (node.op === "after") return date > (node.value || "9999");
     if (node.op === "today") return date === today;
     if (node.op === "overdue")
-      return date < today && !done.includes(task.status);
+      return date < today && !isDone(task);
     if (node.op === "next7") {
       const end = new Date(`${today}T12:00:00`);
       end.setDate(end.getDate() + 7);

@@ -15,6 +15,8 @@ import { DETAILS, PANEL, TAB, samePlace } from "./views.js";
 import { placeAt, places } from "./places.js";
 import { dispatch } from "./dispatch.js";
 import { Settings, DEFAULTS } from "./settings.js";
+import { wellHost } from "./well-host.js";
+import { Wells } from "../../server/wells.js";
 
 const STARTED = "pencils-ready"; // in the storage of the device, not in data.json: Sync takes that file to a new phone
 const SAVED = /\.(csv|json|md|svg|png|pdf|txt)$/i; // what the page exports
@@ -51,6 +53,7 @@ export function native(plugin) {
         plugin.last = null;
         index = file;
         store.openedAt = at;
+        store.wells = new Wells(store, wellHost(app));
         store.flush = flush;
         store.events.on("change", () => { if (!taking) tell(); });
         store.events.on("board-copy", ({ board, copy, old }) => new Notice(old ? `An older version of the board "${board}" came back. The version before it is in the board "${copy}".`

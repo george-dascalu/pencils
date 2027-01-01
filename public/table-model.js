@@ -1,6 +1,6 @@
 import { fieldOn } from "./card-fields.js";
 import { projectTags } from "./project-tags.js";
-import { projectName } from "./leaves.js";
+import { configOf, projectName } from "./leaves.js";
 import { validQuery, compileQuery } from "./query-model.js";
 // Shared table rules: no task mutations, stable ordering, and empty values last.
 export const tableFieldKeys =
@@ -172,7 +172,7 @@ export function compareTableValues(a, b, key, dir, config, tasks) {
 }
 export function tableResult(tasks, p, config, allTasks = tasks, context = {}) {
   const fields = tableFields(config);
-  const query=compileQuery(p.query,fields,{...context,done:config.done || []});
+  const query=compileQuery(p.query,fields,{...context,isDone:(t)=>(configOf(config,t).done || []).includes(t.status)});
   const lookup = new Map(allTasks.map((t) => [t.id, t]));
   const filtered = tasks.filter(
     (t) =>
@@ -230,7 +230,7 @@ export function tableResult(tasks, p, config, allTasks = tasks, context = {}) {
         unestimated: 0,
       };
       summary.count++;
-      summary.done += config.done?.includes(t.status) ? 1 : 0;
+      summary.done += configOf(config, t).done?.includes(t.status) ? 1 : 0;
       if (t.estimate == null) summary.unestimated++;
       else summary.estimate += Number(t.estimate) || 0;
       summaries.set(key, summary);

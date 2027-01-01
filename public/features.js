@@ -382,6 +382,7 @@ export function installFeatures(ctx) {
         });
         clearDraft();
         await refresh(false);
+        if (!task(t.id)) return closeDialog(true); // a Leaf can leave the restored version out, for example a done one
         taskDialog(t.id, {}, true);
         await taskModal.history();
       });
@@ -1082,6 +1083,11 @@ export function installFeatures(ctx) {
       const form =
           $("dialog form") || $("#project-form") || $("#organisation-form"),
         draft = storage.get(activeDraft, null);
+      // In a Leaf, the draft can be for another project: the form needs the statuses and the people of that one.
+      if (draft?.data.project && form.elements.project && form.elements.project.value !== draft.data.project) {
+        taskDialog(null, { project: draft.data.project }, true);
+        return $('[data-feature="form-restore"]')?.click();
+      }
       if (draft) {
         for (const input of form.elements) {
           if (!(input.name in draft.data)) continue;

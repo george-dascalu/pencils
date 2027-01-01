@@ -8,7 +8,11 @@ import { kanbanDropChanges, kanbanDropError, kanbanLanes } from "../public/kanba
 import { relationshipChanges } from "../public/task-relationship-model.js";
 import { matchesProjectFilters } from "../public/project-filters.js";
 import { filterTasks } from "../public/task-filter.js";
-import { tableFields, tableFieldKeys } from "../public/table-model.js";
+import { tableFields, tableFieldKeys, tableResult } from "../public/table-model.js";
+import { validQuery } from "../public/query-model.js";
+import { preparePaste } from "../public/table-paste.js";
+import { capacityData } from "../public/capacity.js";
+import { cardTile } from "../public/card-tile.js";
 
 // A garden and a house in one Leaf. Each has a status and a type that the other does not have.
 const garden = { title: "Garden", statuses: ["todo", "growing", "done"], types: ["task", "bed"], done: ["done"], fields: [], transitions: { todo: ["growing"], growing: ["done"], done: [] } };
@@ -85,6 +89,7 @@ test("a Leaf can filter, sort and show its cards by project", () => {
   assert.ok(tableFields(config).some((field) => field.key === "project"));
   assert.ok(!tableFields(garden).some((field) => field.key === "project"), "an ordinary project has no such column");
   assert.match("project", tableFieldKeys);
+  assert.ok(validQuery({ match: "all", rules: [{ field: "project", op: "eq", value: "garden" }] }), "the filters of the Table know the project");
 });
 
 test("a new card goes to a project that has its status", () => {
@@ -97,4 +102,42 @@ test("a new card goes to a project that has its status", () => {
   state.wells[1].write = false;
   assert.equal(newCardProject(state), "garden", "no right to change the house");
   assert.equal(newCardProject({ ...state, wells: [] }), "");
+});
+
+// A Well that shows its open cards leaves the done parent and the done blocker of a card out of the page.
+test("a paste and a move accept a card whose parent is not on the page", () => {
+  const state = page(), paint = card(state, "paint"), tasks = state.tasks.filter((task) => task.id !== "kitchen");
+  const mapping = ["title"];
+  assert.deepEqual(preparePaste("Paint the door", [paint], mapping, config, tasks).errors, []);
+  assert.match(preparePaste("elsewhere", [paint], ["parent"], config, tasks).errors.join(), /parent must be a card ID/, "a new parent must be on the page");
+  assert.match(preparePaste("Paint the door", [paint], mapping, house, tasks).errors.join(), /parent must be a card ID/, "an ordinary project has all its cards");
+  assert.equal(hierarchyError(config, paint, null), "", "the server knows the parent");
+  assert.match(hierarchyError(house, paint, null), /requires an allowed parent/);
+});
+test("the filter Blocked leaves out a card whose blocker is done and not on the page", () => {
+  const { tasks } = page(), blocked = (dependencies) => matchesProjectFilters({ ...tasks[0], dependencies }, { blocked: true }, { config, taskById: (id) => tasks.find((task) => task.id === id) || null });
+  assert.equal(blocked(["gone"]), false);
+  assert.equal(blocked(["gone", "paint"]), true);
+});
+test("a card is done by the rules of its own project", () => {
+  // "built" is done in the house only, and "todo" is the last step of the garden.
+  const rules = { ...config, homes: { garden: { ...garden, done: ["todo"] }, house } }, { tasks } = page(), [dig, , paint] = tasks;
+  assert.match(cardTile(rules, dig, "article", "kanban-card", "", ""), /card-done/);
+  assert.doesNotMatch(cardTile(rules, paint, "article", "kanban-card", "", ""), /card-done/);
+  const late = tasks.map((task) => ({ ...task, due: "2020-01-02" })), find = { match: "all", rules: [{ field: "due", op: "overdue", value: "" }] };
+  const table = (preferences) => tableResult(late, { filters: [], sorts: [], groups: [], ...preferences }, rules, late, { today: "2026-11-02" });
+  assert.deepEqual(table({ query: find }).tasks.map((task) => task.id).sort(), ["kitchen", "paint"]);
+  assert.deepEqual([...table({ groups: ["project"] }).summaries.values()].map((group) => group.done).sort(), [0, 1]);
+});
+test("Capacity puts the work of a person with two IDs in one row", () => {
+  const people = [{ id: "p1", name: "Ada" }], work = [{ id: "a", assignee: "Ada", assignee_id: "p1" }, { id: "b", assignee: "Ada", assignee_id: "p3" }].map((task) => ({ ...task, status: "todo", due: "2026-11-02", estimate: 1 }));
+  const rows = capacityData(work, people, "2026-11-02", config).rows;
+  assert.deepEqual(rows[0].tasks.map((task) => task.id), ["a", "b"]);
+});
+test("a new card goes to a project that has its type and its person", () => {
+  const state = { ...page(), project: { leaf: { new_cards: "garden" } } };
+  state.wells = state.wells.map((well) => ({ ...well, write: true }));
+  assert.equal(newCardProject(state, { type: "room", status: "todo" }), "house");
+  assert.equal(newCardProject(state, { assignee: "Bo" }), "house");
+  assert.equal(newCardProject(state, { type: "nothing" }), "garden");
 });

@@ -5,6 +5,12 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Added
+- **F0.24-61** A Leaf can show the events of your calendars beside its cards.
+  - In the settings of a Leaf, open Wells and press "Add a calendar". Give it the iCal link of a calendar, for example from Google Calendar, Outlook or iCloud. Each Leaf of the organisation can then use this calendar.
+  - The events show in the Calendar of the Leaf: in Month, Week and Agenda, and in a row "Events" of the Planner. Press an event to see its place, its text and its link.
+  - The events are read-only, and they are not cards. They do not show in List, Kanban or the other views.
+  - Pencils reads a calendar again after 15 minutes. Without the network, the events of the last time stay.
+  - The link is a secret. The server keeps it encrypted, and Obsidian keeps it on your device. It is in no note, so each device with Obsidian needs the link one time.
 - **F0.24-59** A **Leaf** shows the cards of several projects in one view. Each project in it is a **Well** (a data well).
   - Press + beside "Leaves" in the sidebar, give the Leaf a name, and choose its projects. For each one, choose open cards or all cards.
   - A Leaf has Overview, List, Tree, Table, Kanban, Calendar, Timeline and Capacity. You can filter, group and sort by project.
@@ -14,6 +20,7 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - In Obsidian, the panel has a button "New Leaf", and the Leaves are below the projects.
 
 ### Fixed
+- **F0.24-62** Ten browser tests use a fixed day. In a new year, a row shows the year of a date, and the tests expected it without the year. You see no difference in Pencils.
 - **F0.24-60** In Obsidian, the tab of a new project shows its List. Before, the tab stayed empty until you opened another view.
 - **F0.24-58** The browser test for the button at the bottom of a board card rounds the distance that it measures. On a phone, a board now opens at the zoom that fits its first frame, and Safari's engine then gives 1.99997 and not 2. You see no difference in Pencils.
 

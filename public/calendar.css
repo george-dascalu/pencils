@@ -111,6 +111,23 @@
 .calendar-drag-hint { justify-self: start; max-width: calc(100vw - 16px); padding: 2px 8px; border: 1px solid var(--line); border-radius: var(--field-radius, 6px); background: var(--surface); color: var(--muted); font-size: var(--type-small); }
 /* Even a short or narrow event needs room for its title and live hours while it moves. */
 .calendar-drag-preview .calendar-timed-card { min-height: calc(var(--control-height) * 2); min-width: min(200px, calc(100vw - 16px)); }
+/* An event of a calendar link: the colour of its calendar on its left edge, and no grips, because nobody can move it here. */
+.calendar-event, .calendar .calendar-event.calendar-task { --task-field-color: var(--event-color); cursor: pointer; }
+.calendar-event:not(.calendar-timed-card) { border: 1px solid var(--line); border-left: 3px solid var(--event-color); border-radius: 4px; background: var(--surface); }
+.calendar-event > .calendar-card-title { width: 100%; min-height: var(--control-height); touch-action: auto; }
+.calendar-event.calendar-timed-card > .calendar-card-title { background: var(--surface); }
+.calendar-event.calendar-task > .calendar-card-title { min-height: 0; padding-inline: 8px; }
+.calendar-event:hover > .calendar-card-title { background: var(--surface-soft); }
+.calendar-event strong { font-weight: 500; }
+.calendar-event .calendar-event-time { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.agenda-event { margin-top: 4px; }
+@media (max-width: 600px) { .calendar-task .calendar-event-time { display: none; } } /* a day of Month has space for the name only */
+.week-board-cell > .calendar-event { flex: none; margin-top: 4px; }
+.calendar-note { margin: 0; padding: 4px 8px; }
+.calendar-event-details { display: grid; gap: 8px; padding: 8px; overflow-wrap: anywhere; }
+.calendar-event-details > p { margin: 0; }
+.calendar-event-details > .button { justify-self: start; }
+.calendar-event-text { white-space: pre-line; color: var(--muted); }
 /* A day is a heading with a line, as a group in List is, and its cards lie on the page (F0.24-31). */
 .calendar-agenda { display: grid; gap: 16px; }
 .agenda-day { min-width: 0; }
@@ -348,6 +365,8 @@
 /* The row names run up the side (F0.22-73), so their column is as narrow as the row's handle. */
 .week-board { display: grid; grid-template-columns: var(--week-board-names) repeat(var(--week-board-days), minmax(var(--week-board-column), 1fr)); grid-template-rows: var(--week-board-head) repeat(var(--week-board-rows), auto); min-height: 100%; min-width: calc(var(--week-board-names) + var(--week-board-days) * var(--week-board-column)); }
 .week-board[data-rows="daypart"] { grid-template-rows: var(--week-board-head) max-content repeat(var(--week-board-rows), auto); }
+.week-board[data-events] { grid-template-rows: var(--week-board-head) max-content repeat(var(--week-board-rows), auto); }
+.week-board[data-events][data-rows="daypart"] { grid-template-rows: var(--week-board-head) max-content max-content repeat(var(--week-board-rows), auto); }
 .week-board-row, .week-board-head-row { display: contents; }
 /* The Planner sits on the page: a day's number leads its column, over a 2px line (F0.24-24). */
 .week-board-corner, .week-board-day-head { position: sticky; top: 0; z-index: 2; height: var(--week-board-head); background: var(--paper); border-bottom: 2px solid var(--control-border); }

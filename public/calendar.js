@@ -27,6 +27,7 @@ import { slideMoves } from "./slide-moves.js";
 import { backlogPosition, placeOnBoard, nextLayer } from "./calendar-backlog.js";
 import { backlogArrangement } from "./calendar-arrange.js";
 import { calendarCreate } from "./calendar-create.js";
+import { calendarEvents } from "./calendar-events.js";
 import { closePopup } from "./popup-motion.js";
 import { stepIn } from "./motion.js";
 import { snapTranslation, paintAlignmentGuides } from "./alignment-guides.js";
@@ -37,7 +38,7 @@ export function calendarView(ctx) {
   const dateEditor = taskDateEditor(ctx);
   const unscheduled = anchoredPanel(ctx);
   const arrangement = backlogArrangement(ctx);
-  const create = calendarCreate(ctx);
+  const create = calendarCreate(ctx), outside = calendarEvents(ctx);
   const eventControls = calendarEventControls(state);
   calendarHourSelection(ctx, eventControls, create.startWeek);
   const now = calendarNow();
@@ -135,6 +136,7 @@ export function calendarView(ctx) {
     return `<button type="button" class="button small calendar-dates" data-calendar-dates="${esc(t.id)}" aria-label="Edit dates for ${esc(t.title)}" aria-haspopup="dialog" aria-expanded="false">${icon("calendar")}<span>${esc(rangeLabel(t))}</span></button>`;
   }
   function row(t, unscheduled = false) {
+    if (t.well) return outside.tile(t, { className: "agenda-event", time: true });
     const grip = unscheduled && !sourceReadOnly(t,"due") ? `<button type="button" class="icon-button calendar-move" data-calendar-move aria-label="Schedule ${esc(t.title)}" title="Drag onto a day, or tap to set dates">${icon("drag")}</button>` : "";
     return cardTile(state.config, t, "div", `agenda-row ${grip ? "calendar-draggable-row" : ""}`, `data-calendar-card="${esc(t.id)}"`, `${grip}<button type="button" class="agenda-task" data-action="task-open" data-id="${esc(t.id)}" title="${esc(title(t))}">${taskColorDot(state, "status", t.status)}<span>${titleHTML(t)}</span></button>${unscheduled ? dateButton(t) : ctx.inlineTaskFields(t, "agenda-fields", rangeLabel(t))}`);
   }
@@ -173,8 +175,11 @@ export function calendarView(ctx) {
     return `<time datetime="${day}"><span class="week-board-weekday">${esc(format(day, { weekday: "short", day: undefined, month: undefined }))}</span><span class="week-board-number">${Number(day.slice(-2))}</span>${note ? `<small>${esc(note)}</small>` : ""}</time>`;
   };
   // Days as columns and a row per value of the chosen field; a card shows on its first day here.
-  function weekBoard(tasks, from, to) {
+  function weekBoard(tasks, from, to, events) {
     const field = rowField(), days = shownDays();
+    // The events of calendars have one row of their own, above the cards (F0.24-61).
+    const eventDays = new Map(agendaGroups(events, from, to, weekends));
+    const eventRow = eventDays.size ? `<div class="week-board-row" role="row"><div class="week-board-row-head" role="rowheader">${field === "none" ? '<span class="sr-only">Events</span>' : "<span>Events</span>"}</div>${days.map(day => `<div class="week-board-cell${day === localDate() ? " today" : ""}${isWeekend(day) ? " weekend" : ""}" role="cell">${(eventDays.get(day) || []).map(event => outside.tile(event, { time: true })).join("")}</div>`).join("")}</div>` : "";
     const byDay = new Map(agendaGroups(tasks, from, to, weekends)), placed = [...byDay.values()].flat();
     // A card without a priority has priority None; statuses no longer in the workflow keep a row.
     const value = t => field === "none" ? "" : field === "priority" ? t.priority || "none" : field === "daypart" ? daypart(t) : t[field] || "";
@@ -204,7 +209,7 @@ export function calendarView(ctx) {
     const far = axis => Math.max(0, ...kept.map(t => at.get(t.id)[axis])), flow = dockCards.filter(t => !at.get(t.id));
     const backlog = `<section class="week-board-backlog" aria-labelledby="week-board-backlog-title" style="height:${backlogHeight}px"${backlogOpen ? "" : " data-closed"}><div class="week-board-backlog-head"><h3 id="week-board-backlog-title">Unscheduled</h3><div class="week-board-backlog-resize" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="Resize Unscheduled" aria-valuemin="${BACKLOG_MIN}" aria-valuemax="${BACKLOG_MAX}" aria-valuenow="${backlogHeight}" title="Drag, or press Up and Down, to resize"><span></span></div>${arrangement.buttons(dockCards.length)}${backlogToggle()}</div><div class="week-board-backlog-board" id="week-board-backlog-board"><div class="week-board-backlog-canvas" style="--backlog-right:${far("x")}px;--backlog-bottom:${far("y")}px">${arrangement.headings(dockCards)}${flow.length ? `<div class="week-board-backlog-flow">${flow.map(t => card(t, { keys: backlogKeys, dated: !!calendarRange(t) })).join("")}</div>` : ""}${kept.map(t => { const p = at.get(t.id); return card(t, { keys: backlogKeys, dated: !!calendarRange(t), place: `;left:${p.x}px;top:${p.y}px;z-index:${p.z}` }); }).join("")}${flow.length || kept.length ? "" : '<p class="field-hint week-board-backlog-empty">Drop a card here to take it off the calendar.</p>'}</div></div></section>`;
     // A table to assistive technology: days are column headers, rows' names row headers.
-    return `${placed.length ? "" : '<p class="field-hint week-board-empty">No cards scheduled this week.</p>'}<div class="calendar-scroll week-board-scroll" role="region" aria-label="Planner" tabindex="0"><div class="week-board" role="table" aria-label="Planner" data-rows="${field}" style="--week-board-days:${days.length};--week-board-rows:${rows.length - (field === "daypart" ? 1 : 0)}"><div class="week-board-head-row" role="row"><div class="week-board-corner" role="columnheader"><span class="sr-only">${field === "none" ? "Cards" : esc(ROW_FIELDS.find(([key]) => key === field)[1])}</span></div>${days.map(day => `<div class="week-board-day-head${day === localDate() ? " today" : ""}${isWeekend(day) ? " weekend" : ""}" role="columnheader" data-calendar-date="${day}" aria-label="${esc(format(day, { weekday: "long", month: "long" }))}"${day === localDate() ? ' aria-current="date"' : ""}>${dayHead(day)}</div>`).join("")}</div>${rows.map(row => {
+    return `${placed.length ? "" : '<p class="field-hint week-board-empty">No cards scheduled this week.</p>'}<div class="calendar-scroll week-board-scroll" role="region" aria-label="Planner" tabindex="0"><div class="week-board" role="table" aria-label="Planner" data-rows="${field}"${eventRow ? " data-events" : ""} style="--week-board-days:${days.length};--week-board-rows:${rows.length - (field === "daypart" ? 1 : 0)}"><div class="week-board-head-row" role="row"><div class="week-board-corner" role="columnheader"><span class="sr-only">${field === "none" ? "Cards" : esc(ROW_FIELDS.find(([key]) => key === field)[1])}</span></div>${days.map(day => `<div class="week-board-day-head${day === localDate() ? " today" : ""}${isWeekend(day) ? " weekend" : ""}" role="columnheader" data-calendar-date="${day}" aria-label="${esc(format(day, { weekday: "long", month: "long" }))}"${day === localDate() ? ' aria-current="date"' : ""}>${dayHead(day)}</div>`).join("")}</div>${eventRow}${rows.map(row => {
       const allDay = field === "daypart" && row === "";
       return `<div class="week-board-row${allDay ? " week-board-all-day" : ""}" role="row"${allDay ? "" : ` data-week-board-value="${esc(row)}"`}><div class="week-board-row-head" role="rowheader"${field === "none" ? "" : ` aria-label="${esc(name(row))}"`}>${field === "none" ? '<span class="sr-only">All cards</span>' : `${allDay ? "" : groupReorderHandle(row, name(row), esc)}<span>${esc(name(row))}</span>`}</div>${days.map(day => `<div class="week-board-cell${day === localDate() ? " today" : ""}${isWeekend(day) ? " weekend" : ""}" role="cell" data-calendar-date="${day}" data-week-board-value="${esc(row)}">${inTimeOrder((byDay.get(day) || []).filter(t => inRow(t, row)), day).map(t => card(t, { cell: true })).join("")}${create.html(day, field, row, field === "none" ? "" : name(row))}</div>`).join("")}</div>`;
     }).join("")}</div></div>${backlog}`;
@@ -227,7 +232,7 @@ export function calendarView(ctx) {
   }
   document.addEventListener("click", e => {
     const more = e.target.closest("[data-calendar-more]"), el = more?.closest(".calendar-week"), start = el?.dataset.week, day = openWeeks.get(start);
-    const week = el && calendarWeeks(shownTasks, anchor, weekends, span).find(w => w.days[0] === start);
+    const week = el && calendarWeeks(monthItems(), anchor, weekends, span).find(w => w.days[0] === start);
     if (!week) return;
     dropped = null;
     if (!openWeeks.delete(start)) openWeeks.set(start, more.dataset.calendarMore);
@@ -235,8 +240,10 @@ export function calendarView(ctx) {
     const now = document.querySelector(`.calendar-week[data-week="${start}"]`);
     (now.querySelector(`[data-calendar-more="${day}"]`) || now.querySelector("[data-calendar-more]")).focus({ preventScroll: true });
   });
+  const monthItems = () => [...shownTasks, ...outside.between(span.from, shiftDate(span.from, span.count * 7))];
   const weekHTML = (week, draft) => `<div class="calendar-week ${mode === "week" ? "calendar-all-day" : ""}" data-week="${week.days[0]}" style="--calendar-lanes:${mode === "week" && !week.segments.length ? 0 : weekRows(week)}">${mode === "month" ? `<span class="calendar-week-number" title="Week ${isoWeek(week.days[0])}" aria-label="Week ${isoWeek(week.days[0])}">${isoWeek(week.days[0])}</span>` : ""}${week.days.map((day, i) => `<div class="calendar-day ${isWeekend(day) ? "weekend" : ""} ${day === localDate() ? "today" : ""} ${mode === "month" && (Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7))) % 2 ? "month-alt" : ""}" data-calendar-date="${day}" style="grid-column:${i + 1};grid-row:1 / span ${week.lanes + 1}"><button type="button" data-feature="date-task" data-date="${day}"${draft?.day === day ? ' data-drafting' : ''} aria-label="Add card on ${day}">${mode === "week" ? `${esc(format(day, { weekday: "short", day: undefined, month: undefined }))} ` : ""}<span class="calendar-date">${Number(day.slice(-2))}</span>${mode === "month" && day.endsWith("-01") ? ` ${esc(format(day, { day: undefined }))}` : ""}</button></div>`).join("")}${(cut(week) ? week.segments.filter(s => s.lane < MONTH_ROWS) : week.segments).map(s => {
       const t = s.task;
+      if (t.well) return outside.tile(t, { className: "calendar-task", style: `grid-column:${s.from + 1} / ${s.to + 2};grid-row:${s.lane + 2}`, time: mode === "month" });
       if (t === draft?.task) return draft.html(`grid-column:${s.from + 1};grid-row:${s.lane + 2}`);
       const handle = (end, show) => show && !sourceReadOnly(t,"due") ? `<button type="button" class="calendar-resize" data-calendar-end="${end}" aria-label="Adjust ${end === "start" ? "start" : "end"} date for ${esc(t.title)}" title="Drag to adjust ${end === "start" ? "start" : "end"} date; arrow keys change by one day"><span aria-hidden="true"></span></button>` : "";
       return cardTile(state.config, t, "div", `calendar-task`, `data-calendar-card="${esc(t.id)}" data-id="${esc(t.id)}"${t.id === lifted ? " data-calendar-lifted" : ""} data-task-color="status" style="--task-field-color:${taskFieldColor(state, "status", t.status)};grid-column:${s.from + 1} / ${s.to + 2};grid-row:${s.lane + 2}" title="${esc(title(t))} · ${s.range.start} – ${s.range.end}${sourceReadOnly(t,"due") ? ' · Dates managed by source' : ' · Drag to move'}"`, `${handle("start", s.resizeStart)}<button type="button" class="calendar-card-title" data-action="task-open" data-id="${esc(t.id)}" aria-label="Open ${esc([title(t), repeatLabel(t)].filter(Boolean).join(", "))}">${repeatMarkHTML(t, esc, icon)}${titleHTML(t)}</button>${handle("due", s.resizeEnd)}`);
@@ -244,7 +251,7 @@ export function calendarView(ctx) {
   // The heading opens the shared date picker; choosing a day shows the period holding it.
   const periodHeading = heading => mode === "agenda" ? `<h2>${esc(heading)}</h2>` : `<h2 class="date-field period-field">${esc(heading)}<input type="date" class="period-date" value="${anchor}" aria-label="${esc(heading)}" required hidden><button type="button" class="date-picker-trigger" data-date-picker aria-label="Choose date" title="Choose date" aria-haspopup="dialog" aria-expanded="false"></button></h2>`;
   function render(tasks) {
-    unscheduled.close();
+    unscheduled.close(); outside.close();
     shownTasks = tasks;
     // The Unscheduled board stays scrolled where it was when the project's board is drawn again.
     const board = drawnFor === state.project?.id && document.querySelector(".week-board-backlog-board"), scrolled = board && [board.scrollLeft, board.scrollTop];
@@ -269,7 +276,8 @@ export function calendarView(ctx) {
       : from === to ? format(from, { year: "numeric" }) : `${format(from)} – ${format(to, { year: "numeric" })}`;
     // Unscheduled lists the cards still to plan, as the Week board's does (F0.23-51).
     undated = tasks.filter(t => !calendarRange(t) && !isDone(t));
-    const groups = agendaGroups(tasks, from, to, weekends, localDate());
+    const events = mode === "month" ? [] : outside.between(from, to);
+    const groups = agendaGroups([...events, ...tasks], from, to, weekends, localDate());
     const filtered = !!(state.search?.trim() || (state.status && state.status !== "all") || (state.type && state.type !== "all") || Object.values(state.extraFilters || {}).some(Boolean));
     const noMatches = filtered && !tasks.length;
     const clear = '<button type="button" class="button soft" data-action="filters-reset">Clear filters</button>';
@@ -282,19 +290,19 @@ export function calendarView(ctx) {
     if (mode === "month" && (recenter || !span)) span = monthSpan(anchor);
     recenter = false;
     const draft = create.weekDraft(mode === "week" ? shownDays() : []);
-    const scheduled = draft ? [...tasks, draft.task] : tasks;
-    const weeks = calendarWeeks(mode === "week" ? scheduled.filter(t => !timedCard(t)) : tasks, anchor, weekends, mode === "week" ? { days: shownDays() } : mode === "month" ? span : undefined);
+    const scheduled = [...tasks, ...events, ...(draft ? [draft.task] : [])];
+    const weeks = calendarWeeks(mode === "week" ? scheduled.filter(t => !timedCard(t)) : mode === "month" ? monthItems() : tasks, anchor, weekends, mode === "week" ? { days: shownDays() } : mode === "month" ? span : undefined);
     const landed = dropped && weeks.find(week => week.days.includes(dropped.day));
     if (landed && cut(landed) && landed.segments.some(s => s.task.id === dropped.id && s.lane >= MONTH_ROWS)) openWeeks.set(landed.days[0], dropped.day);
     // The opening scroll is no fling, so weeks it needs load at once.
     if (mode === "month") unplaced = keep || null;
     if (mode === "month") queueMicrotask(() => { unplaced = undefined; if (!(keep && scrollToWeek(keep))) { scrollToWeek({ week: pinned || monthStartWeek() }); showTodayWeek(); } const sc = monthScroll(); if (sc) monthExtend(sc); });
-    const month = `<div class="calendar-scroll"${mode === "month" ? ' data-keep-scroll="month"' : ""} role="region" aria-label="Calendar ${mode === "week" ? "week" : "month"}" tabindex="0"><div class="calendar ${mode === "week" ? "calendar-hourly" : ""}" data-layout="${mode}" data-weekends="${weekends}" style="--calendar-columns:${mode === "week" ? shownDays().length : weekends ? 7 : 5}">${mode === "week" ? "" : `<div class="calendar-weekdays">${["Mon", "Tue", "Wed", "Thu", "Fri", ...(weekends ? ["Sat", "Sun"] : [])].map(day => `<strong>${day}</strong>`).join("")}</div>`}${mode === "week" ? '<div class="calendar-all-day-scroll">' : ""}${weeks.map(week => weekHTML(week, draft)).join("")}${mode === "week" ? "</div>" : ""}${mode === "week" ? calendarHoursHTML(scheduled, weeks[0].days, { ...ctx, titleHTML, draft }) : ""}</div></div>`;
+    const month = `<div class="calendar-scroll"${mode === "month" ? ' data-keep-scroll="month"' : ""} role="region" aria-label="Calendar ${mode === "week" ? "week" : "month"}" tabindex="0"><div class="calendar ${mode === "week" ? "calendar-hourly" : ""}" data-layout="${mode}" data-weekends="${weekends}" style="--calendar-columns:${mode === "week" ? shownDays().length : weekends ? 7 : 5}">${mode === "week" ? "" : `<div class="calendar-weekdays">${["Mon", "Tue", "Wed", "Thu", "Fri", ...(weekends ? ["Sat", "Sun"] : [])].map(day => `<strong>${day}</strong>`).join("")}</div>`}${mode === "week" ? '<div class="calendar-all-day-scroll">' : ""}${weeks.map(week => weekHTML(week, draft)).join("")}${mode === "week" ? "</div>" : ""}${mode === "week" ? calendarHoursHTML(scheduled, weeks[0].days, { ...ctx, titleHTML, draft, eventTile: outside.tile }) : ""}</div></div>`;
     zoom.restore(mode === "week" ? `${from}|${to}` : null); now.restore(); eventControls.reset();
     if (draft) create.restoreWeek();
     const extra = mode === "week" ? zoom.controls() : mode === "agenda" ? rangePicker(range, heading) : mode === "board" ? iconSelect("week-board-rows", "Group by", rowField(), ROW_FIELDS.filter(([key]) => rowOn(key))) : "";
     const unscheduledButton = mode === "board" ? "" : `<button type="button" class="button small" data-calendar-unscheduled data-after-filters aria-label="Cards with no date: ${undated.length}" title="Cards with no date: ${undated.length}" aria-haspopup="dialog" aria-expanded="false">${icon("calendar-minus")}<span>${undated.length}</span></button>`;
-    return { controls: `${unscheduledButton}<div class="planning-head"><div class="planning-period"><button type="button" class="button small calendar-today" data-feature="calendar-today" aria-label="Today" title="Today"><span class="today-word">Today</span><svg class="icon today-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM8 3v4M16 3v4M4 10h16"/><text x="12" y="18.5">${Number(localDate().slice(-2))}</text></svg></button><button class="icon-button" data-feature="month-prev" aria-label="Previous period" title="Previous period">${icon("arrow")}</button>${periodHeading(heading)}<button class="icon-button" data-feature="month-next" aria-label="Next period" title="Next period">${icon("arrow")}</button></div><div class="planning-options" data-phone-options>${extra}${extra ? '<span class="planning-separator" aria-hidden="true"></span>' : ""}<div class="calendar-display-options" role="group" aria-label="Calendar display">${cardIdsButton(storage, icon)}${weekly() ? iconSelect("calendar-days", "Days", String(dayCount), DAYS) : iconSelect("calendar-days", "Days", weekends ? "7" : "5", DAYS.slice(2))}</div>${iconSelect("calendar-mode", "Layout", mode, LAYOUTS)}</div></div>`, html: `${empty}${mode === "agenda" ? agenda : mode === "board" ? weekBoard(tasks, from, to) : month}<span class="sr-only" data-calendar-announcement role="status" aria-live="polite"></span>` };
+    return { controls: `${unscheduledButton}<div class="planning-head"><div class="planning-period"><button type="button" class="button small calendar-today" data-feature="calendar-today" aria-label="Today" title="Today"><span class="today-word">Today</span><svg class="icon today-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM8 3v4M16 3v4M4 10h16"/><text x="12" y="18.5">${Number(localDate().slice(-2))}</text></svg></button><button class="icon-button" data-feature="month-prev" aria-label="Previous period" title="Previous period">${icon("arrow")}</button>${periodHeading(heading)}<button class="icon-button" data-feature="month-next" aria-label="Next period" title="Next period">${icon("arrow")}</button></div><div class="planning-options" data-phone-options>${extra}${extra ? '<span class="planning-separator" aria-hidden="true"></span>' : ""}<div class="calendar-display-options" role="group" aria-label="Calendar display">${cardIdsButton(storage, icon)}${weekly() ? iconSelect("calendar-days", "Days", String(dayCount), DAYS) : iconSelect("calendar-days", "Days", weekends ? "7" : "5", DAYS.slice(2))}</div>${iconSelect("calendar-mode", "Layout", mode, LAYOUTS)}</div></div>`, html: `${empty}${outside.notes()}${mode === "agenda" ? agenda : mode === "board" ? weekBoard(tasks, from, to, events) : month}<span class="sr-only" data-calendar-announcement role="status" aria-live="polite"></span>` };
   }
   function editDates(id, trigger) {
     const project = state.project.id;
@@ -880,7 +888,7 @@ export function calendarView(ctx) {
     const keep = monthPosition(), more = 13, cap = 60, old = span, oldFirst = dateKey(weekStart(old.from)), oldLast = shiftDate(oldFirst, (old.count - 1) * 7);
     span = before ? { from: shiftDate(oldFirst, -more * 7), count: old.count + more } : { ...old, count: old.count + more };
     if (span.count > cap) span = before ? { ...span, count: cap } : { from: shiftDate(dateKey(weekStart(span.from)), (span.count - cap) * 7), count: cap };
-    const all = calendarWeeks(shownTasks, anchor, weekends, span), keys = new Set(all.map(w => w.days[0])), calendar = sc.querySelector(".calendar");
+    const all = calendarWeeks(monthItems(), anchor, weekends, span), keys = new Set(all.map(w => w.days[0])), calendar = sc.querySelector(".calendar");
     const html = weeks => weeks.map(weekHTML).join("");
     calendar.querySelectorAll(".calendar-week").forEach(w => { if (!keys.has(w.dataset.week)) w.remove(); });
     // The old edge week is redrawn too: a card running on past it changes which end has a grip.

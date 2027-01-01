@@ -24,7 +24,9 @@ export function matchesProjectFilters(task, filters = {}, {config = {}, today = 
     const soon = new Date(Date.parse(today) + 7 * 86400000).toISOString().slice(0, 10);
     if (!(filters.due === 'overdue' && task.due && task.due < today && !done || filters.due === 'week' && task.due && task.due >= today && task.due <= soon && !done || filters.due === 'none' && !task.due)) return false;
   }
-  if (filters.blocked && !(task.dependencies || []).some(id => !isDone(taskById(id)))) return false;
+  // A blocker that a Leaf leaves out is done or archived.
+  const blocks = card => (card ? !isDone(card) : !config.homes);
+  if (filters.blocked && !(task.dependencies || []).some(id => blocks(taskById(id)))) return false;
   for (const field of config.fields || []) {
     const choice = filters.fields?.[field.id];
     if (choice == null || choice === '') continue;

@@ -9,6 +9,7 @@ import { hierarchyError } from "../public/hierarchy-model.js";
 import { directory, projectPeople, membersForProject } from "./teams.js";
 import { installIdentity } from "./identity.js";
 import { leaf, leafViews } from "./leaves.js";
+import { outsideWells } from "./wells.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -546,7 +547,7 @@ export class Store {
     title(record.data.title);
     color(record.data.color);
     const members = directory(record.data.people, record.data.teams);
-    return { ...this.public(record, file), ...members };
+    return { ...this.public(record, file), ...members, ...(record.data.wells && { wells: outsideWells(record.data) }) };
   }
   async listOrganisations() {
     await this.init();

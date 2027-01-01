@@ -179,7 +179,8 @@ export function projectSources(ctx) {
   async function publish(id) {
     const t = state.dialogTask;
     if (!t?.source) return;
-    const data = await api(route("sources")),
+    const at = `/projects/${t.project}/sources`, // in a Leaf, the card's own project has the connection
+      data = await api(at),
       s = data.sources.find((s) => s.id === id);
     if (!s) throw Error("Source not found.");
     const actions = Object.entries(s.capabilities)
@@ -201,7 +202,7 @@ export function projectSources(ctx) {
       button.disabled = true;
       state.settingsSaving = !!ctx.settingsCurrent?.();
       try {
-        await api(route("sources", id) + "/write", {
+        await api(`${at}/${id}/write`, {
           method: "POST",
           body: {
             ...Object.fromEntries(new FormData(form)),
@@ -209,7 +210,7 @@ export function projectSources(ctx) {
           },
         });
         toast("Published. Syncing the source…");
-        await api(route("sources", id) + "/sync", { method: "POST", body: {} });
+        await api(`${at}/${id}/sync`, { method: "POST", body: {} });
         await refresh(false);
         await open();
       } catch (error) {

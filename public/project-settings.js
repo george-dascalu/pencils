@@ -11,7 +11,7 @@ import { projectRecords } from "./project-records.js";
 import { debugEntries, clearDebugLog } from "./debug-log.js";
 import { formatDateTime } from "./format-date.js";
 import { settingGroup, settingRow, settingSwitch } from "./setting-rows.js";
-import { wellsSettings, wellsTarget, wellsChanges } from "./leaf-settings.js";
+import { wellsSettings, wellsTarget, wellsCalendars, wellsChanges } from "./leaf-settings.js";
 import { pagesFor, sectionFor, sectionValue, groupTitle } from "./settings-sections.js";
 import { settingEntries, findSettings, markWords, showSetting } from "./settings-find.js";
 
@@ -544,7 +544,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
         defaults();
       }
       if (section === "teams") projectPeopleRows(f, state);
-      if (section === "wells") wellsTarget(f);
+      if (section === "wells") { wellsTarget(f); wellsCalendars(f, ctx); }
       if (section === "general") {
         // Moving to another organisation moves the cards and boards too: ask before it saves. Its
         // people belong to the old organisation, so they are chosen again there.

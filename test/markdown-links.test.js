@@ -48,3 +48,9 @@ test("a card keeps its link before a document of the same name, and an unknown n
   assert.match(render("[[Shared name]]"), /data-action="note-open" data-id="t-1"/);
   assert.match(render("[[Nothing here]]"), /class="unresolved-link"/);
 });
+
+test("the files of a card come from the card's own project (F0.24-59)", () => {
+  assert.match(render("![[attachments/a-1.png]]"), /src="\/api\/projects\/p-1\/attachments\/a-1\.png"/);
+  assert.match(render("![[attachments/a-1.png]]", "p-2"), /src="\/api\/projects\/p-2\/attachments\/a-1\.png"/);
+  assert.match(render("![[attachments/a-1.png]]"), /p-1/, "the next text is of the open project again");
+});

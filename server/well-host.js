@@ -1,0 +1,47 @@
+// What the Wells need from the server (wells.js): a request to another computer, and a place for the secret links.
+// The plugin for Obsidian gives those of the device instead.
+import fs from "node:fs/promises";
+import path from "node:path";
+import { randomUUID } from "node:crypto";
+import { fetchEmbed, publicAddress } from "./embed-check.js";
+import { Problem } from "./problem.js";
+
+const MOST = 20_000_000, WAIT = 20_000;
+export function wellHost(store, sources, { fetch = fetchEmbed, ...options } = {}) {
+  const guard = publicAddress(options), file = path.join(store.root, ".pencils", "well-links.json");
+  const all = async () => { await store.safe(file); return JSON.parse(await fs.readFile(file, "utf8").catch((error) => { if (error.code === "ENOENT") return "{}"; throw error; })); };
+  return {
+    // A link of a person must not reach the computers beside the server, also not after a redirect.
+    async get(link) {
+      const signal = AbortSignal.timeout(WAIT);
+      let url = new URL(link);
+      for (let hop = 0; hop < 5; hop++) {
+        if (url.protocol !== "https:" && !options.allowPrivate) throw new Problem(400, "Use a link that starts with https://.");
+        const response = await fetch(url, { addresses: await guard(url), signal, headers: { accept: "text/calendar,*/*;q=0.5" } }), next = [301, 302, 303, 307, 308].includes(response.status) && response.headers.get("location");
+        if (!next) return { status: response.status, text: response.status === 200 ? await whole(response.body) : "" };
+        response.body?.cancel?.().catch?.(() => {});
+        url = new URL(next, url);
+      }
+      throw new Problem(400, "This link goes on to another address too often.");
+    },
+    links: {
+      get: async (id) => { const link = (await all())[id]; return link ? sources.decrypt(link) : null; },
+      async set(id, link) {
+        const { [id]: _, ...rest } = await all(), temporary = `${file}.${randomUUID()}.tmp`;
+        await fs.mkdir(path.dirname(file), { recursive: true });
+        await fs.writeFile(temporary, JSON.stringify(link ? { ...rest, [id]: await sources.encrypt(link) } : rest), { mode: 0o600 });
+        await fs.rename(temporary, file);
+      },
+    },
+  };
+}
+async function whole(body) {
+  const parts = [];
+  let size = 0;
+  for await (const part of body) {
+    size += part.length;
+    if (size > MOST) throw new Problem(413, "This calendar is larger than 20 MB.");
+    parts.push(part);
+  }
+  return Buffer.concat(parts).toString("utf8");
+}

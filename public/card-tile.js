@@ -3,6 +3,7 @@
 // title through) and data-card (card-root.js: the card menu and the fields on a tile read it). The
 // view gives the tag, its own classes and attributes, and the content.
 import { esc } from "./escape.js";
+import { configOf } from "./leaves.js";
 
 export const cardTile = (config, t, tag, className, attributes, content) =>
-  `<${tag} class="${className}${config.done.includes(t.status) ? " card-done" : ""}" data-card="${esc(t.id)}" ${attributes}>${content}</${tag}>`;
+  `<${tag} class="${className}${configOf(config, t).done.includes(t.status) ? " card-done" : ""}" data-card="${esc(t.id)}" ${attributes}>${content}</${tag}>`;

@@ -75,14 +75,9 @@ export function fetchEmbed(url, { addresses, signal, headers }) {
     request.on("error", reject);
   });
 }
-export async function checkEmbed(url, { fetch: doFetch = fetchEmbed, lookup = (host) => dns.lookup(host, { all: true }), allowPrivate = false, self = "" } = {}) {
-  let target;
-  try {
-    target = new URL(String(url));
-  } catch {
-    throw new Problem(400, "Enter a full web address.");
-  }
-  const guard = async (address) => {
+// The addresses of a public web server; a Well's link (well-host.js) goes through it too.
+export function publicAddress({ lookup = (host) => dns.lookup(host, { all: true }), allowPrivate = false, self = "" } = {}) {
+  return async (address) => {
     if (!["http:", "https:"].includes(address.protocol)) throw new Problem(400, "Only http and https pages can be shown.");
     if (self && address.host.toLowerCase() === self.toLowerCase()) throw new Problem(400, "Pencils' own pages can't be shown in a panel.");
     const host = address.hostname.replace(/^\[|\]$/g, "");
@@ -91,7 +86,15 @@ export async function checkEmbed(url, { fetch: doFetch = fetchEmbed, lookup = (h
     if (!addresses.length || (!allowPrivate && addresses.some((a) => privateAddress(a.address)))) throw new Problem(400, "Private and local addresses can't be shown here.");
     return addresses;
   };
-  const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 6000);
+}
+export async function checkEmbed(url, { fetch: doFetch = fetchEmbed, lookup = undefined, allowPrivate = false, self = "" } = {}) {
+  let target;
+  try {
+    target = new URL(String(url));
+  } catch {
+    throw new Problem(400, "Enter a full web address.");
+  }
+  const guard = publicAddress({ lookup, allowPrivate, self }), controller = new AbortController(), timer = setTimeout(() => controller.abort(), 6000);
   try {
     for (let hop = 0; hop < 4; hop++) {
       const addresses = await guard(target);

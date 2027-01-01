@@ -37,15 +37,20 @@ export function cardContext(ctx, card) {
 // What an empty view says. A Leaf without a place for a new card names what the person can do.
 export function noCards(state) {
   if (!state.wells || newCardProject(state)) return null;
-  if (state.wells.length) return ["No cards", "The projects of this Leaf have no cards for it."];
+  if (state.wells.length || state.outside?.length) return ["No cards", "The projects of this Leaf have no cards for it."];
   return ["This Leaf has no Well", "Choose its projects in Settings → Wells."];
 }
 // The project that gets a new card of this Leaf: the one that is named, or that of its parent, or else the one that the
-// person filters by or the one in the settings, unless only another project has the status of the card. Without a place for a card, this is empty.
-export function newCardProject(state, { project, parent, status } = {}) {
+// person filters by or the one in the settings, unless only another project has the status, the type or the person of the card.
+// Without a place for a card, this is empty.
+export function newCardProject(state, { project, parent, status, type, assignee } = {}) {
   const wells = (state.wells || []).filter((well) => well.write).map((well) => well.id), { new_cards } = state.project?.leaf || {};
   const named = project || state.tasks.find((task) => task.id === parent)?.project;
   if (named) return wells.includes(named) ? named : "";
   const rank = (id) => (id === state.extraFilters?.project) * 2 + (id === new_cards), first = [...wells].sort((a, b) => rank(b) - rank(a));
-  return first.find((id) => !status || state.config.homes[id].statuses.includes(status)) || first[0] || "";
+  const takes = (id) => {
+    const { statuses, types } = state.config.homes[id], { people } = state.wells.find((well) => well.id === id);
+    return (!status || statuses.includes(status)) && (!type || types.includes(type)) && (!assignee || people.some((person) => person.name === assignee));
+  };
+  return first.find(takes) || first[0] || "";
 }

@@ -66,4 +66,21 @@ So a Leaf has an address, an organisation, a name, a colour, bookmarks, an audit
 4. Wells from other notes in the vault.
 5. Changes that go back to the source.
 
-Steps 2 and 3 add Wells that are not projects. Each one gets a record of its own, and its secret stays out of the vault in the plugin (`app.secretStorage`).
+## Wells that are not projects
+
+Steps 2 and 3 add Wells from other programs. All of them have the same three parts.
+
+- **The record** has the name, the kind and the colour. It is in the note of the organisation: `wells: [{ id: "w-…", kind, title, color }]`. So a person sets a Well up one time, and each Leaf of the organisation can use it. A Leaf has the IDs in `leaf.outside`.
+- **The secret** is the link of a calendar. The server keeps it encrypted in `.pencils/well-links.json`. The plugin keeps it in Obsidian's store for secrets (`app.secretStorage`) on the device. No note and no answer of the server has it, so a second device needs it too.
+- **The copy** is the data of the last read. The server has it in its memory. The plugin has it in IndexedDB on the device, and not in the vault, because Sync must not carry data of another program. A copy is fresh for 15 minutes. After an error the old copy stays, with the error beside it.
+
+`server/wells.js` has the rules. `server/well-host.js` and `plugin/src/well-host.js` give it a request to the network and the two stores.
+
+### Calendars
+
+- An event is not a card. It has no status, and nobody can change it in Pencils. It shows only in the Calendar (Month, Week, Agenda, and one row in the Planner).
+- The page asks for the events of the days that it shows: `GET /api/projects/<leaf>/events?from&to&zone`. The answer has each event on the clock of the person.
+- Search finds an event by its name or its place. The filters are about the fields of cards, so they hide no event.
+- `server/calendar-read.js` reads the iCalendar text. A repeat that it does not know shows its first date, and the page says how many of them there are.
+- The server takes only https links to public addresses, also after a redirect. The plugin also takes the addresses of the person's own network, because the request comes from their device.
+- A link is read before it is saved, so a wrong link is never saved.

@@ -26,8 +26,10 @@ export function canParent(config, childType, parentType = null) {
     ).includes(childType)
   );
 }
-/** @param {ProjectConfig} config @param {{ type: string, title: string }} task @param {{ type: string } | null} [parent] */
+/** @param {ProjectConfig} config @param {{ type: string, title: string, parent?: string | null, project?: string }} task @param {{ type: string } | null} [parent] */
 export function hierarchyError(config, task, parent) {
+  // A Leaf can leave the parent of a card out, for example a done one. The server checks it.
+  if (!parent && task.parent && config.homes) return "";
   if (canParent(configOf(config, task), task.type, parent?.type ?? null)) return "";
   return parent
     ? `Cards Hierarchies: ${parent.type} cannot parent ${task.type} (${task.title}).`

@@ -62,11 +62,11 @@ test("every route refuses people without access, and the route list has no unche
     body: method === "GET" ? undefined : JSON.stringify(body),
   });
   // The key check asks about the hidden project's key, which mustn't name it (F0.22-93).
-  const fill = (route, project) => route.replace(/^\/api\/project-key$/, `/api/project-key?key=${secret.key}`).replace(":project", project).replace(":organisation", hidden.id).replace(":provider", "jira").replace(/:(id|action|backup)/g, "x");
+  const fill = (route, project) => route.replace(/^\/api\/project-key$/, `/api/project-key?key=${secret.key}`).replace(":project", project).replace(":organisation", hidden.id).replace(":provider", "jira").replace(/:(id|action|backup|well)/g, "x");
 
   const { routes, methods } = await registered();
   assert.deepEqual(methods, ["GET", "POST", "PATCH", "DELETE"]);
-  const unchecked = routes.filter((r) => !PUBLIC.has(r) && !ADMIN.has(r) && !OWN.has(r) && !r.startsWith("/api/projects/:project") && r !== "/api/organisations/:organisation");
+  const unchecked = routes.filter((r) => !PUBLIC.has(r) && !ADMIN.has(r) && !OWN.has(r) && !r.startsWith("/api/projects/:project") && !r.startsWith("/api/organisations/:organisation"));
   assert.deepEqual(unchecked, [], "add new routes to this test");
 
   // Collect every mismatch, so one run lists them all.
@@ -82,7 +82,7 @@ test("every route refuses people without access, and the route list has no unche
       if (ADMIN.has(route))
         for (const who of ["editor", "viewer", "outsider"]) await expect(who, method, url, label, 403);
       // Another organisation's project and the organisation itself stay closed to everyone but its members.
-      if (route.startsWith("/api/projects/:project") || route === "/api/organisations/:organisation")
+      if (route.startsWith("/api/projects/:project") || route.startsWith("/api/organisations/:organisation"))
         for (const who of ["editor", "viewer", "outsider"]) await expect(who, method, url, label, 403);
       // Events is a live stream: its status is checked above, its content by the events tests.
       if (OWN.has(route) && method === "GET" && route !== "/api/events") {

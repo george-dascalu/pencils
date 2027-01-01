@@ -1,0 +1,130 @@
+// A calendar link is a Well (F0.24-61): a person adds it in the settings of a Leaf, and its events show in the Calendar of
+// that Leaf, in each layout, read-only.
+import http from "node:http";
+import { test, expect, onDevices } from "../fixtures.mjs";
+import { useCustomApp } from "../helpers/custom-server.mjs";
+
+const event = (uid, ...lines) => ["BEGIN:VEVENT", `UID:${uid}`, ...lines, "END:VEVENT"];
+const feed = ["BEGIN:VCALENDAR",
+  ...event("call", "SUMMARY:Team call", "DTSTART:20261102T100000", "DTEND:20261102T110000", "RRULE:FREQ=DAILY;COUNT=3", "LOCATION:Room 4", "DESCRIPTION:Bring <b>notes</b>", "URL:https://meet.example/abc"),
+  ...event("fair", "SUMMARY:Trade fair", "DTSTART;VALUE=DATE:20261104", "DTEND;VALUE=DATE:20261106"),
+  ...event("next", "SUMMARY:Next year", "DTSTART;VALUE=DATE:20270505"),
+  "END:VCALENDAR"].join("\r\n");
+let remote, status = 200;
+const app = useCustomApp({
+  seed: async (store) => {
+    remote = http.createServer((_req, res) => res.writeHead(status, { "content-type": "text/calendar" }).end(feed));
+    await new Promise((done) => remote.listen(0, "127.0.0.1", done));
+    const garden = await store.createProject({ title: "Garden", key: "GAR" });
+    await store.createTask(garden.id, { title: "Dig the bed", status: "todo", start: "2026-11-02", due: "2026-11-02", start_time: "10:00", due_time: "11:00" });
+    await store.createTask(garden.id, { title: "Order seeds", status: "todo", due: "2026-11-03" });
+    const week = await store.createProject({ title: "My week", leaf: { wells: [{ project: garden.id, show: "open" }] } });
+    return { garden, week, link: `http://127.0.0.1:${remote.address().port}/private-7781/basic.ics` };
+  },
+  server: () => ({ wells: { allowPrivate: true } }),
+});
+test.afterAll(() => new Promise((done) => { remote.closeAllConnections(); remote.close(done); }));
+test.describe.configure({ mode: "serial" }); // the first test adds the calendar that the others show
+const event_ = (page, title) => page.locator(".calendar-event", { hasText: title });
+async function calendar(page, mode) {
+  await page.clock.setFixedTime(new Date("2026-11-02T12:00:00"));
+  await page.addInitScript((value) => localStorage.setItem("pencils:calendar-mode", JSON.stringify(value)), mode);
+  await page.goto(`${app.base}/#project/${app.week.id}/calendar`);
+  await expect(page.locator("[data-calendar-announcement]")).toBeAttached();
+}
+
+test("a person adds a calendar by its link in the settings of a Leaf, and a wrong link says why", async ({ page }) => {
+  await page.goto(`${app.base}/#project/${app.week.id}/settings/wells`);
+  await page.getByRole("button", { name: "Add a calendar" }).click();
+  const form = page.locator("#well-form");
+  await form.getByLabel("Calendar name").fill("Work");
+  status = 404;
+  await form.getByLabel("Calendar link").fill(app.link);
+  await form.getByRole("button", { name: "Add the calendar" }).click();
+  await expect(form.getByRole("alert")).toContainText("no calendar at this link");
+  status = 200;
+  await form.getByRole("button", { name: "Add the calendar" }).click();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByRole("switch", { name: "Work" })).toBeChecked();
+  await expect.poll(async () => (await app.store.snapshot(app.week.id)).project.leaf.outside?.length).toBe(1);
+  await expect(page.locator("[data-settings-save]")).toHaveText("Saved");
+});
+test.describe("the events", () => {
+  test("Week shows an event at its hour beside a card, and a press shows its details and not a card", async ({ page }) => {
+    await calendar(page, "week");
+    const call = page.locator('[data-calendar-date="2026-11-02"] .calendar-event', { hasText: "Team call" });
+    await expect(call).toContainText("10:00 – 11:00");
+    const boxes = await Promise.all([call, page.locator(".calendar-timed-card", { hasText: "Dig the bed" })].map((one) => one.boundingBox()));
+    expect(Math.abs(boxes[0].y - boxes[1].y)).toBeLessThan(2);
+    expect(boxes[0].x + boxes[0].width <= boxes[1].x + 1 || boxes[1].x + boxes[1].width <= boxes[0].x + 1).toBe(true);
+    await expect(page.locator(".calendar-all-day .calendar-event")).toHaveText(["Trade fair"]);
+    await call.getByRole("button").click();
+    const panel = page.getByRole("dialog", { name: "Team call" });
+    await expect(panel).toContainText("Room 4");
+    await expect(panel).toContainText("Bring <b>notes</b>");
+    await expect(panel.getByRole("link")).toHaveAttribute("href", "https://meet.example/abc");
+    await expect(page.locator(".task-dialog")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+  });
+  test("nobody can drag an event", async ({ page }) => {
+    await calendar(page, "week");
+    const call = page.locator('[data-calendar-date="2026-11-02"] .calendar-event'), before = await call.boundingBox();
+    await page.mouse.move(before.x + 20, before.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(before.x + 20, before.y + 140, { steps: 6 });
+    await expect(page.locator(".calendar-placement, .calendar-week-draft, .calendar-time-selection")).toHaveCount(0);
+    await page.mouse.up();
+    await page.keyboard.press("Escape");
+    expect(await call.boundingBox()).toEqual(before);
+    await expect(call.locator(".calendar-time-resize")).toHaveCount(0);
+  });
+  test("Month, Agenda and the Planner show the events, and the other views have only cards", async ({ page }) => {
+    await calendar(page, "month");
+    await expect(event_(page, "Team call")).toHaveCount(3);
+    await expect(event_(page, "Trade fair")).toHaveCount(1);
+    await page.locator("#calendar-mode").selectOption("agenda", { force: true });
+    await expect(page.locator('.agenda-day[data-calendar-date="2026-11-02"]')).toContainText("10:00 – 11:00 Team call");
+    await page.locator("#calendar-mode").selectOption("board", { force: true });
+    const events = page.locator(".week-board[data-events] .week-board-row").first();
+    await expect(events.getByRole("rowheader")).toHaveText("Events");
+    await expect(events.locator(".calendar-event")).toHaveCount(4);
+    await page.goto(`${app.base}/#project/${app.week.id}/list`);
+    await expect(page.locator(".task-row")).toHaveCount(2);
+  });
+  test("Search finds an event by its name", async ({ page }) => {
+    await calendar(page, "month");
+    await expect(event_(page, "Trade fair")).toHaveCount(1);
+    await page.locator("#view-toolbar input[type=search]").fill("trade");
+    await expect(event_(page, "Team call")).toHaveCount(0);
+    await expect(event_(page, "Trade fair")).toHaveCount(1);
+  });
+  test("other months get their events too", async ({ page }) => {
+    await calendar(page, "month");
+    await expect(event_(page, "Trade fair")).toHaveCount(1);
+    for (let i = 0; i < 6; i++) await page.getByRole("button", { name: "Next period" }).click();
+    await expect(event_(page, "Next year")).toHaveCount(1);
+  });
+  onDevices(["phone", "ipad"], () => {
+    test("the Agenda and the form of a calendar fit", async ({ page }) => {
+      await calendar(page, "agenda");
+      await expect(event_(page, "Trade fair")).toBeVisible();
+      for (const box of await event_(page, "Team call").getByRole("button").all()) expect((await box.boundingBox()).height).toBeGreaterThanOrEqual(44);
+      await page.goto(`${app.base}/#project/${app.week.id}/settings/wells`);
+      await page.getByRole("button", { name: "Add a calendar" }).click();
+      await expect(page.locator("#well-form")).toBeVisible();
+      expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll(".dialog-body, .settings-content")].filter((el) => el.scrollWidth > el.clientWidth + 1).length)).toBe(0);
+    });
+  });
+});
+
+test("a deleted calendar leaves the Leaf, and the rest of its settings still save", async ({ page }) => {
+  await page.goto(`${app.base}/#project/${app.week.id}/settings/wells`);
+  await page.getByLabel("More for Work").click();
+  await page.getByRole("button", { name: "Delete the calendar" }).click();
+  await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Delete the calendar" }).click();
+  await expect(page.getByRole("switch", { name: "Work" })).toHaveCount(0);
+  await page.getByLabel("Garden").first().selectOption("all");
+  await expect.poll(async () => (await app.store.snapshot(app.week.id)).project.leaf).toEqual({ wells: [{ project: app.garden.id, show: "all" }], new_cards: app.garden.id });
+  await expect(page.locator("[data-settings-save]")).toHaveText("Saved");
+});

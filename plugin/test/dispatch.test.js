@@ -4,8 +4,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import http from "node:http";
 import { Store } from "../../server/store.js";
 import { createServer } from "../../server/http/application.js";
+import { Wells } from "../../server/wells.js";
 import { dispatch } from "../dist/dispatch.mjs";
 
 test("each GET of a tab has the answer of the server", async (t) => {
@@ -105,4 +107,30 @@ test("a Leaf of a tab has the answers of the server, and a new card goes to its 
   assert.equal(made.project, house.id);
   const [delta] = await both("GET", `/delta?since=${here.version}`);
   assert.deepEqual(delta.records.map(({ value }) => value.title), ["Paint"]);
+});
+
+test("a calendar of a Leaf has the same answers in the plugin and on the server, and its link is in no note", async (t) => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-dispatch-")), roots = ["there", "here"].map((name) => path.join(base, name)), first = new Store(roots[0]);
+  const garden = await first.createProject({ title: "Garden" }), week = await first.createProject({ title: "Week", leaf: { wells: [{ project: garden.id }] } });
+  await fs.cp(roots[0], roots[1], { recursive: true });
+  const feed = http.createServer((_req, res) => res.end("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Call\r\nDTSTART;VALUE=DATE:20270105\r\nEND:VEVENT\r\nEND:VCALENDAR"));
+  const server = createServer(new Store(roots[0]), { wells: { allowPrivate: true } }), store = new Store(roots[1], { adapter: true });
+  for (const one of [feed, server]) await new Promise((done) => one.listen(0, "127.0.0.1", done));
+  t.after(async () => { for (const one of [feed, server]) { one.closeAllConnections(); await new Promise((done) => one.close(done)); } await fs.rm(base, { recursive: true, force: true }); });
+  const link = `http://127.0.0.1:${feed.address().port}/private-7781`, links = new Map();
+  store.wells = new Wells(store, { get: async (url) => { const answer = await fetch(url); return { status: answer.status, text: await answer.text() }; }, links: { get: async (id) => links.get(id), set: async (id, text) => links.set(id, text) } });
+  const sides = [
+    async (method, url, body) => { const answer = await fetch(`http://127.0.0.1:${server.address().port}${url}`, { method, body, headers: { "Content-Type": "application/json" } }); return { status: answer.status, data: await answer.json() }; },
+    async (method, url, body) => { const answer = await dispatch(store, { method, url, body }); return { status: answer.status, data: JSON.parse(answer.body) }; },
+  ];
+  const plain = (answer, id) => JSON.parse(JSON.stringify(answer).replaceAll(id, "WELL").replace(/"at":\d+/g, '"at":0'));
+  const answers = await Promise.all(sides.map(async (ask) => {
+    const made = await ask("POST", "/api/organisations/o-default/wells", JSON.stringify({ kind: "calendar", title: "Work", link })), { id } = made.data, { data: leaf } = await ask("GET", `/api/projects/${week.id}`);
+    const saved = await ask("PATCH", `/api/projects/${week.id}`, JSON.stringify({ revision: leaf.project.revision, leaf: { wells: [{ project: garden.id }], outside: [id] } }));
+    const events = await ask("GET", `/api/projects/${week.id}/events?from=2027-01-01&to=2027-01-31&zone=Europe/London`), none = await ask("GET", `/api/projects/${garden.id}/events?from=2027-01-01&to=2027-01-31`);
+    return [made, events, { ...none }].map((answer) => plain(answer, id)).concat(saved.status);
+  }));
+  assert.deepEqual(answers[1], answers[0]);
+  assert.deepEqual(answers[1][1].data.events.map((event) => event.title), ["Call"]);
+  for (const file of await fs.readdir(roots[1], { recursive: true, withFileTypes: true })) if (file.isFile()) assert.doesNotMatch(await fs.readFile(path.join(file.parentPath, file.name), "utf8"), /private-7781/);
 });

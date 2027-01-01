@@ -29,7 +29,7 @@ export const settingsPages = [
 // A Leaf has no workflow, people or tags of its own: its cards have those of their projects.
 const leafPages = [
   ["general", "General", "settings", "project", "The name, the colour and the organisation of this Leaf."],
-  ["wells", "Wells", "link", "project", "The projects that this Leaf shows."],
+  ["wells", "Wells", "link", "project", "The projects and the calendars that this Leaf shows."],
   ["views", "Views", "overview", "project", "The views that this Leaf shows."],
   ["audit", "Audit log", "clock", "project", "Who changed these settings in the last 365 days. The changes of a card are in the log of its project."],
   ["advanced", "Archive & delete", "archive", "project", "Earlier versions of these settings, and the end of the Leaf."],

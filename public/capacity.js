@@ -3,6 +3,7 @@ import { projectPeople } from "./teams.js";
 import { fieldOn } from "./card-fields.js";
 import { offlineCopy } from "./offline-copy.js";
 import { stepIn } from "./motion.js";
+import { configOf } from "./leaves.js";
 const DAY = 86400000;
 const stamp = (value) =>
   /^\d{4}-\d{2}-\d{2}$/.test(value || "")
@@ -13,7 +14,7 @@ export function weekStart(value) {
   const date = stamp(value);
   return key(date - ((new Date(date).getUTCDay() + 6) % 7) * DAY);
 }
-export function capacityData(tasks, people, week, done = ["done"]) {
+export function capacityData(tasks, people, week, config = { done: ["done"] }) {
   const start = stamp(weekStart(week)),
     end = start + 6 * DAY;
   const make = (p) => ({
@@ -46,12 +47,13 @@ export function capacityData(tasks, people, week, done = ["done"]) {
       task.archived ||
       (typeof task.completed === "boolean"
         ? task.completed
-        : done.includes(task.status))
+        : configOf(config, task).done.includes(task.status))
     )
       continue;
     const row =
       rows.find((p) =>
-        task.assignee_id ? p.id === task.assignee_id : p.name === task.assignee,
+        // A person in two organisations has two IDs, and a Leaf has one row for the name.
+        task.assignee_id && !config.homes ? p.id === task.assignee_id : p.name === task.assignee,
       ) || unassigned;
     const a = stamp(task.start || task.due),
       b = stamp(task.due || task.start);
@@ -120,7 +122,7 @@ export function capacityView(ctx) {
         scope === "organisation" ? organisationTasks || [] : tasks,
         projectPeople(state),
         week,
-        state.config.done,
+        state.config,
       ),
       rows = data.rows.filter((p) =>
         people.some((person) => person.id === p.id),

@@ -5,6 +5,7 @@ import { progress, schema } from "./model.js";
 import { sourceAccess } from "./source-access.js";
 import { membersForProject } from "./teams.js";
 import { idPattern } from "./values.js";
+import { outsideWells, wellID } from "./wells.js";
 import { initialStatus } from "../public/workflow-model.js";
 
 const SHOWS = ["open", "all"], MOST = 50;
@@ -19,8 +20,10 @@ export function leaf(value) {
   if (wells.some((well) => !idPattern.test(well?.project || "") || !SHOWS.includes(well.show ?? "open"))) fail("Each Well needs a project, and shows open cards or all cards.");
   const ids = wells.map((well) => well.project);
   if (new Set(ids).size !== ids.length) fail("A Leaf has each Well one time.");
+  const outside = value.outside ?? [];
+  if (!Array.isArray(outside) || outside.length > MOST || !outside.every(wellID) || new Set(outside).size !== outside.length) fail("Choose the calendars of this Leaf again.");
   if (value.new_cards && !ids.includes(value.new_cards)) fail("New cards go to one of the Wells of this Leaf.");
-  return { wells: wells.map(({ project, show = "open" }) => ({ project, show })), new_cards: value.new_cards || ids[0] || null };
+  return { wells: wells.map(({ project, show = "open" }) => ({ project, show })), new_cards: value.new_cards || ids[0] || null, ...(outside.length && { outside }) };
 }
 // A Leaf keeps only the views that are off. Boards and documents belong to a project, so they are always off.
 export const leafViews = (config) => schema({ views_off: unique([["board", "documents"], config?.views_off || []]) });
@@ -67,14 +70,27 @@ async function openWells({ store, auth, user }, value) {
   }));
   return wells.filter(Boolean);
 }
+// The Wells of a Leaf that are not projects. They belong to its organisation, which the person can open.
+async function outsideOf({ store }, record, { outside = [] }) {
+  return outside.length ? outsideWells((await store.read(store.organisationFile(record.data.organisation))).data).filter((well) => outside.includes(well.id)) : [];
+}
 // The Leaf that a person saves. A Well that they cannot open stays, unless they ask to take it out.
 export async function chosenWells(ctx, input, current = null) {
   const { drop_unavailable: drop, ...rest } = input || {}, value = leaf(rest), open = await openWells(ctx, value);
   const old = current && !drop ? current.wells.filter((well) => !value.wells.some((one) => one.project === well.project)) : [];
-  const openOld = (await openWells(ctx, { wells: old })).map((well) => well.id);
+  const openOld = (await openWells(ctx, { wells: old })).map((well) => well.id), wells = [...value.wells];
   if (value.wells.some((well) => !open.some((one) => one.id === well.project) && !current?.wells.some((one) => one.project === well.project)))
     throw new Problem(ctx.auth.enabled ? 403 : 400, "Choose projects that you can open. A Leaf or a personal space cannot be a Well.");
-  return leaf({ ...value, wells: [...value.wells, ...old.filter((well) => !openOld.includes(well.project))] });
+  for (const well of old) if (!openOld.includes(well.project)) wells.splice(current.wells.indexOf(well), 0, well); // in its old place
+  // Without a choice, new cards go where they went, also to a project that this person cannot see.
+  const kept = !rest.new_cards && wells.some((well) => well.project === current?.new_cards) && current.new_cards;
+  return leaf({ ...value, wells, ...(kept && { new_cards: kept }) });
+}
+// The record of a Leaf as this person can know it: without the projects that they cannot open.
+export async function shownLeaf(ctx, project) {
+  if (!project.leaf) return project;
+  const { wells, new_cards, ...rest } = project.leaf, open = (await openWells(ctx, project.leaf)).map((well) => well.id);
+  return { ...project, leaf: { ...rest, wells: wells.filter((well) => open.includes(well.project)), new_cards: open.includes(new_cards) ? new_cards : null } };
 }
 
 const card = ({ order, ...task }) => task; // the order of a card belongs to its project
@@ -96,11 +112,12 @@ async function leafSnapshot(ctx, record, value) {
     if (shows(well, well.config, task)) tasks.push(card(task));
   }
   const newCards = (list.find((well) => well.write && well.id === value.new_cards) || list.find((well) => well.write))?.id || null;
+  const outside = await outsideOf(ctx, record, value);
   const ordered = Object.fromEntries(list.map((well) => [well.id, homes[well.id]])), config = leafSchema(record.data.schema, ordered, newCards);
   return {
     version: Math.min(started, ...parts.map((part) => part.version)),
-    project: { ...store.public(record, file), schema: config, leaf: { wells: list.map(({ id: project, show }) => ({ project, show })), new_cards: newCards } },
-    wells: list.map(({ config: _, ...well }) => well), unavailable: value.wells.length - list.length,
+    project: { ...store.public(record, file), schema: config, leaf: { wells: list.map(({ id: project, show }) => ({ project, show })), new_cards: newCards, outside: outside.map((well) => well.id) } },
+    outside, wells: list.map(({ config: _, ...well }) => well), unavailable: value.wells.length - list.length,
     tasks, taskAvailability: {}, boards: [], documents: [], warnings, progress: progress(tasks, config),
   };
 }
@@ -128,6 +145,7 @@ export async function leafRequest(ctx, record) {
   const { auth, user, method, parts, kind, url, json } = ctx, value = leaf(record.data.leaf);
   if (!kind && method === "GET") { json(200, await leafSnapshot(ctx, record, value)); return true; }
   if (kind === "delta" && method === "GET") { json(200, await leafDelta(ctx, value, Number(url.searchParams.get("since")))); return true; }
+  if (kind === "events" && method === "GET") { json(200, await ctx.wells.events(await outsideOf(ctx, record, value), Object.fromEntries(url.searchParams))); return true; }
   if (!kind || ["audit", "trash"].includes(kind)) return false;
   if (!newCard(ctx)) throw new Problem(400, NO_PLACE);
   const wells = await openWells(ctx, value), { project } = ctx.req.pencilsInput || {};

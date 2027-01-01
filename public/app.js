@@ -628,6 +628,7 @@ function signature(snapshot) {
     snapshot.warnings,
     snapshot.taskAvailability,
     snapshot.wells,
+    snapshot.outside,
     snapshot.unavailable,
   ]);
 }
@@ -796,7 +797,7 @@ async function refresh(render = true, shouldApply = () => true, { quiet = false 
       state.signature=signature(state);
       return;
     }
-    if(!delta.full){snapshot={version:delta.version,project:state.project,tasks:[...state.tasks],boards:[...state.boards],documents:[...(state.documents || [])],warnings:state.warnings,taskAvailability:state.taskAvailability,progress:state.progress,wells:state.wells,unavailable:state.unavailable};for(const record of delta.records){if(record.kind==="project")snapshot.project=record.value;else{const list=snapshot[record.kind],index=list.findIndex(v=>v.id===record.value.id);if(index<0)list.push(record.value);else list[index]=record.value;}}}
+    if(!delta.full){snapshot={version:delta.version,project:state.project,tasks:[...state.tasks],boards:[...state.boards],documents:[...(state.documents || [])],warnings:state.warnings,taskAvailability:state.taskAvailability,progress:state.progress,wells:state.wells,outside:state.outside,unavailable:state.unavailable};for(const record of delta.records){if(record.kind==="project")snapshot.project=record.value;else{const list=snapshot[record.kind],index=list.findIndex(v=>v.id===record.value.id);if(index<0)list.push(record.value);else list[index]=record.value;}}}
   }
   if(!snapshot){workspace=await fetchWorkspace({live:true});snapshot=projectId?await api(`/projects/${projectId}`,{live:true}):null;}
   // A user may start editing or placing an object while these requests are in flight.
@@ -856,6 +857,7 @@ function applySnapshot(snapshot) {
     storage.set(`project:${snapshot.project.organisation}`, snapshot.project.id);
   state.project = snapshot.project;
   state.wells = snapshot.wells || null;
+  state.outside = snapshot.outside || [];
   state.unavailable = snapshot.unavailable;
   state.projects = state.projects.map(p=>p.id===snapshot.project.id?{...p,...snapshot.project}:p);
   state.config = snapshot.project.schema || {

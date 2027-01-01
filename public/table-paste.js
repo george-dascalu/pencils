@@ -132,7 +132,7 @@ export function preparePaste(
     const task = projected.get(id);
     if (!task) continue;
     const seen = new Set([id]);
-    let parent = task.parent;
+    let parent = task.parent, child = task;
     while (parent) {
       if (seen.has(parent)) {
         errors.push(
@@ -142,6 +142,8 @@ export function preparePaste(
       }
       seen.add(parent);
       const ancestor = projected.get(parent);
+      // A Leaf can leave the parent out, for example a done one. The server checks it.
+      if (!ancestor && all.homes && !("parent" in (patches.get(child.id) || {}))) break;
       if (!ancestor || ancestor.project !== task.project) {
         errors.push(
           `${task.key || task.title}: parent must be a card ID in this project.`,
@@ -149,6 +151,7 @@ export function preparePaste(
         break;
       }
       parent = ancestor.parent;
+      child = ancestor;
     }
   }
   for (const task of projected.values()) {

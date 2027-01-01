@@ -128,7 +128,7 @@ test("a deleted project leaves a Leaf that works, and its place stays for a rest
   const { data } = await call("GET", `/projects/${made.id}`);
   assert.deepEqual([titles(data), data.unavailable, data.project.leaf.new_cards], [["Paint"], 1, house.id]);
   await call("PATCH", `/projects/${made.id}`, { revision: made.revision, leaf: { wells: data.project.leaf.wells } });
-  assert.deepEqual((await store.read(store.file(made.id, "project"))).data.leaf.wells.map((well) => well.project), [house.id, garden.id]);
+  assert.deepEqual((await store.read(store.file(made.id, "project"))).data.leaf.wells.map((well) => well.project), [garden.id, house.id]);
 });
 
 test("a person sees and changes only what they can open", async (t) => {
@@ -147,6 +147,20 @@ test("a person sees and changes only what they can open", async (t) => {
   const kept = await call("PATCH", at, { revision: made.revision, leaf: { wells: [{ project: garden.id, show: "all" }] } }, "editor");
   assert.equal(kept.status, 200);
   assert.deepEqual(titles((await call("GET", at, undefined, "boss")).data), ["Dig", "Hidden card", "Planted", "Yes"], "the editor saved only Garden, and Secret stays");
+});
+
+test("the settings of a Leaf keep what another person set and this person cannot see", async (t) => {
+  const { store, call, make, garden, house, secret } = await start(t, { accounts: true });
+  const { data: week } = await make([{ project: secret.id }, { project: garden.id }, { project: house.id }], { new_cards: secret.id }, "boss");
+  const file = async () => (await store.read(store.file(week.id, "project"))).data.leaf, shown = (await call("GET", `/projects/${week.id}`, null, "editor")).data.project;
+  const wells = [{ project: garden.id, show: "open" }, { project: house.id, show: "all" }];
+  const saved = await call("PATCH", `/projects/${week.id}`, { revision: shown.revision, leaf: { wells } }, "editor");
+  assert.equal(saved.status, 200);
+  assert.deepEqual(await file(), { wells: [{ project: secret.id, show: "open" }, ...wells], new_cards: secret.id }, "the place and the choice for new cards stay");
+  await call("PATCH", `/projects/${week.id}`, { revision: saved.data.revision, leaf: { wells, new_cards: house.id } }, "editor");
+  assert.equal((await file()).new_cards, house.id, "a person can still choose");
+  const list = (await call("GET", "/projects", null, "editor")).data.projects.find((project) => project.id === week.id);
+  for (const answer of [list, saved.data]) assert.doesNotMatch(JSON.stringify(answer), new RegExp(secret.id), "no answer names a project that the person cannot open");
 });
 
 test("the live stream of a Leaf carries the changes of its Wells, and of no other project", async (t) => {

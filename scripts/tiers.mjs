@@ -36,6 +36,7 @@ export const TIERS = [
     "test/board-session.test.js", // presence invitation before board loads
     "test/calendar-create-model.test.js", // new Week board cards inherit filters and cell context
     "test/calendar-model.test.js", // move/resize calendar dates across DST
+    "test/calendar-read.test.js", // the events of a calendar file: repeats, clock changes, time zones
     "test/calendar-time.test.js", // hour selection and resize snapping
     "test/calendar-backlog.test.js", // places in the Week board's Unscheduled row
     "test/canvas.test.js", // board persistence, drafts, validation
@@ -82,6 +83,7 @@ export const TIERS = [
     "test/release.test.js", // release versions, rollover, changelog checks
     "test/route-access.test.js", // every API route refuses people without access
     "test/leaves.test.js", // a Leaf shows only the cards that a person can open, and changes only the card's own project
+    "test/wells.test.js", // the link of a calendar stays secret, and only the right people change a Well (access, security)
     "test/save-state.test.js", // save warnings and conflict labels
     "test/search-query.test.js", // search query parsing and typo distance
     "test/search.test.js", // search ranks cards, documents, boards
@@ -149,6 +151,7 @@ export const TIERS = [
     "e2e/lists/card-menu.spec.mjs", // change card fields, copy, duplicate, archive, delete from the right-click menu
     "e2e/navigation/item-window.spec.mjs", // open a card, document or board in its own desktop window
     "e2e/navigation/many-windows.spec.mjs", // a seventh tab or window still loads and saves
+    "e2e/lists/leaf-editor.spec.mjs", // in a Leaf, a card's files, drafts and history are those of its own project (saved data)
     "e2e/lists/leaves.spec.mjs", // one view over several projects; a change goes to the card's own project (saved data)
     "e2e/lists/kanban-cards.spec.mjs", // view Kanban cards and add a card
     "e2e/lists/kanban-plain.spec.mjs", // read columns and cards in Kanban
@@ -184,6 +187,7 @@ export const TIERS = [
     "e2e/planning/calendar-hours.spec.mjs", // create a timed card by dragging hours
     "e2e/planning/calendar-week-header.spec.mjs", // compact day headers retain all-day creation and drops
     "e2e/planning/calendar-days.spec.mjs", // choose how many days Week and Week board show
+    "e2e/planning/calendar-events.spec.mjs", // the events of a calendar link show in the Calendar of a Leaf
     "e2e/planning/calendar-month-order.spec.mjs", // reorder cards within a Month day
     "e2e/planning/calendar-month-more.spec.mjs", // a busy week shows four rows, and a card dropped there keeps its place
     "e2e/planning/calendar-move.spec.mjs", // move a timed card on the calendar

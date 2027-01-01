@@ -15,7 +15,7 @@ export function createMarkdown({ state, esc }) {
     },
   });
   parser.use(checklistMarkdown);
-  let embedDepth = 0;
+  let embedDepth = 0, files = ""; // files: the project that has the attachments of this text
   parser.use({
     extensions: [
       {
@@ -73,13 +73,14 @@ export function createMarkdown({ state, esc }) {
             token.embed &&
             /^attachments\/a-[a-zA-Z0-9-]+\.(png|jpg|jpeg|webp|gif)$/.test(ref)
           )
-            return `<img data-md-source="${esc(token.raw)}" src="/api/projects/${esc(state.project.id)}/${esc(ref)}" alt="${esc(label || name)}">`;
+            return `<img data-md-source="${esc(token.raw)}" src="/api/projects/${esc(files)}/${esc(ref)}" alt="${esc(label || name)}">`;
           return `<span data-md-source="${esc(token.raw)}" class="unresolved-link" title="Unresolved vault link">${esc(label || ref)}</span>`;
         },
       },
     ],
   });
-  return (text) => {
+  return (text, project = state.project?.id) => {
+    files = project;
     const fragment = DOMPurify.sanitize(parser.parse(text || ""), {
       RETURN_DOM_FRAGMENT: true,
       ADD_ATTR: ["data-action", "data-id", "data-project"],
@@ -100,7 +101,7 @@ export function createMarkdown({ state, esc }) {
       );
       link.dataset.mdHref = href;
       if (href.startsWith("attachments/"))
-        link.href = `/api/projects/${state.project.id}/${href}`;
+        link.href = `/api/projects/${project}/${href}`;
       else if (/^https?:/.test(href)) {
         link.target = "_blank";
         link.rel = "noopener noreferrer";
@@ -135,7 +136,7 @@ export function createMarkdown({ state, esc }) {
       );
       img.dataset.mdSrc = src;
       if (src.startsWith("attachments/"))
-        img.src = `/api/projects/${state.project.id}/${src}`;
+        img.src = `/api/projects/${project}/${src}`;
       else if (!/^\/api\/projects\/[^/]+\/attachments\//.test(src))
         img.replaceWith(document.createTextNode(`[Image: ${img.alt || src}]`));
     }

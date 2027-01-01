@@ -29,6 +29,7 @@ export interface Services {
   home: LegacyService;
   visits: LegacyService;
   embed: Record<string, unknown>;
+  wells: LegacyService;
   rooms: Map<string, Map<string, any>>;
   audit: LegacyService;
 }

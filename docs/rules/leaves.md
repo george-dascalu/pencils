@@ -10,4 +10,8 @@ Part of the project rules. `AGENTS.md` has the rules that hold in every area; re
 - A new card goes to `newCardProject(state, defaults)`. An empty answer means that no Well takes one: hide or refuse the action.
 - A Leaf has no manual order, and a card never changes its project by a drag, a group, a paste or a relation.
 - A list of projects to choose from leaves Leaves out (`!project.leaf`), and a count of cards across projects skips them, or it counts each card twice.
+- A Well that is not a project (`server/wells.js`) has a record in the note of its organisation, a secret, and a copy of its data. Never write the secret or the copy into the vault, an answer, a log or an error message. A new kind of Well uses the same three parts.
+- The server and the plugin differ only in their host (`server/well-host.js`, `plugin/src/well-host.js`). The server refuses private addresses; keep the check after each redirect.
+- An event of a calendar is not a card: it has `well`, no `project` and no status. Draw it with `calendarEvents` (`public/calendar-events.js`), and never put it into `state.tasks`. It has no `data-calendar-card`, so drag, resize and the card menu leave it alone.
+- A card can name a parent or a blocker that is not on the page, because a Well shows only its open cards. Treat this as "the server knows", and not as an error.
 - A person sees the cards of the Wells that they can open. The others are only counted (`unavailable`), without a name.

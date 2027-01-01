@@ -32,6 +32,8 @@ import { brotliCompress, gzip, constants } from "node:zlib";
 import { BACKUP_BYTES } from "../../public/backup-limits.js";
 import { authorizeWrite } from "./access.js";
 import { leafRequest, newCard } from "../leaves.js";
+import { Wells } from "../wells.js";
+import { wellHost } from "../well-host.js";
 import { displayName } from "./helpers.js";
 import { mime } from "./helpers.js";
 import type {
@@ -61,6 +63,7 @@ interface ServerOptions {
   auth?: LegacyService;
   sources?: Record<string, unknown>;
   miro?: Record<string, unknown>;
+  wells?: Record<string, unknown>;
   tls?: https.ServerOptions;
   productionAssets?: boolean;
 }
@@ -94,10 +97,12 @@ export function createServer(
   });
   const auth = options.auth || new Auth(store);
   const bookmarks = new Bookmarks(store, auth);
+  const sources = new Sources(store, auth, options.sources);
   const services: Services = {
     store,
     auth,
-    sources: new Sources(store, auth, options.sources),
+    sources,
+    wells: new Wells(store, wellHost(store, sources, options.wells)),
     miro: new MiroImport(store, auth, options.miro),
     automations: new Automations(store, auth),
     index: new RecordIndex(store),
@@ -329,6 +334,8 @@ export function createServer(
       "/api/trash",
       "/api/organisations",
       "/api/organisations/:organisation",
+      "/api/organisations/:organisation/wells",
+      "/api/organisations/:organisation/wells/:well",
       "/api/backups",
       "/api/backups/:backup",
       "/api/backups/:backup/:action",
@@ -347,7 +354,7 @@ export function createServer(
   route(["/api/search-items"], searchItemsRoutes);
   route(["/api/hotkeys"], hotkeysRoutes);
   route(
-    ["/api/projects", "/api/projects/:project", "/api/demo", "/api/projects/:project/trash", "/api/projects/:project/audit", "/api/project-key"],
+    ["/api/projects", "/api/projects/:project", "/api/demo", "/api/projects/:project/trash", "/api/projects/:project/audit", "/api/projects/:project/events", "/api/project-key"],
     projectsRoutes,
   );
   route(
