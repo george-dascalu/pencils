@@ -748,6 +748,27 @@ for (const [what, part] of Object.entries({ "a part of it": (text) => text.slice
     assert.match(one.body, /From the phone/);
   });
 
+for (const end of ["id", "kind", "created"]) for (const looks of Array.from({ length: 16 }, (_, at) => at + 1))
+  test(`Sync writes the right file of a card while the join reads it, first up to "${end}", and the file is complete after ${looks} looks: nothing stays behind`, async () => {
+    const { desk, memory, right, old, list } = await comesBack(), { adapter } = memory, { rename, read: open, stat } = adapter;
+    await desk.put(old);
+    desk.store.patience = 60_000;
+    const next = read(memory, right).replace("priority: medium", "priority: high");
+    let left = 0;
+    adapter.rename = async (from, to) => { await rename.call(adapter, from, to); if (from.endsWith("/Dig.md") && to.includes(".pencils/old/")) { left = looks; memory.put(right, next.slice(0, next.indexOf(`\n${end}:`))); memory.files.get(right).stat.mtime = Date.now(); } }; // a file that Sync writes now has the time of now, and after it the time of the other device
+    const look = (path) => { if (path === right && left && !--left) memory.put(right, next); };
+    adapter.read = async (path) => { const text = await open.call(adapter, path); look(path); return text; };
+    adapter.stat = async (path) => { look(path); return stat.call(adapter, path); };
+    await desk.store.tidy();
+    Object.assign(adapter, { rename, read: open, stat });
+    if (left) memory.put(right, next);
+    await desk.store.tidy();
+    assert.deepEqual(list().filter((path) => path.includes("Dig") || path.startsWith("Garden")), ["Beds/tasks/Dig the beds.md"]);
+    const one = await desk.ask("GET", CARD);
+    assert.equal(one.priority, "high");
+    assert.match(one.body, /From the phone/);
+  });
+
 test("a join that cannot save, for example on a full disk, says so and puts the old file back", async (t) => {
   const { desk, memory, old } = await comesBack(), { adapter } = memory, { write } = adapter, said = quiet(t), file = Object.keys(old).find((path) => path.endsWith("/Dig.md"));
   await desk.put(old);

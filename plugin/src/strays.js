@@ -270,10 +270,12 @@ async function take(store, address, file, text, known, said) {
   const raw = await fs.readFile(file, "utf8");
   if (text === raw || known.all.some((one) => one.text === hash(text))) return; // nobody changed it
   const [, project, kind] = address.split("/"), valid = await store.checks(address), before = store.before.get(file), id = path.posix.basename(address, ".md");
+  // Sync writes it now, or wrote it a moment ago: then its text is another one, and its time can be an old one. So the time comes first.
+  const still = async (error) => ((await rest(store, [file], 5).catch(() => false)) && (await fs.readFile(file, "utf8").catch(() => null)) === raw ? error : LATER);
   store.cache.delete(file); // the file itself, and not what this device knows of it
-  const mine = await store.read(file).catch(() => { // Sync damaged this one too
+  const mine = await store.read(file).catch(async () => { // Sync damaged this one too
     const now = mend(raw, (before && [id, project].includes(before.data.id) ? before : opened(text))?.data ?? {}, valid);
-    if (!now) throw Object.assign(new Error(`Pencils cannot read ${file}`), { status: 422 });
+    if (!now) throw await still(Object.assign(new Error(`Pencils cannot read ${file}`), { status: 422 }));
     return { ...now.record, damaged: now.record, data: now.data };
   });
   if (![id, project].includes(mine.data.id)) throw LATER; // Sync writes it now
@@ -292,7 +294,7 @@ async function take(store, address, file, text, known, said) {
   if (body !== mine.body || Object.keys(data).some((key) => !same(data[key], mine.data[key])) || mine.damaged) {
     await store.old(file, raw);
     try { await store.holding(file, mine.damaged ?? mine, () => store.write(file, { ...data, updated: now() }, body, mine.damaged ?? mine)); }
-    catch (error) { throw (await fs.readFile(file, "utf8").catch(() => null)) === raw ? error : LATER; } // Sync writes it now, and its time can be an old one
+    catch (error) { throw await still(error); }
   }
   const name = ` (another device, ${formatDateTime(theirs?.data.updated || now())})`, title = `${mine.data.title.slice(0, 299 - name.length)}${name}`, { type, status, priority, folder, parent } = data;
   let copy = null;
