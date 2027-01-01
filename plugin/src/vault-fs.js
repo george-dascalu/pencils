@@ -88,11 +88,13 @@ export function vaultFs(adapter, vault = null) {
     // The adapter refuses a rename onto a file that exists. The target is written whole and the source goes
     // last: without the target for a moment, Obsidian and Sync would see a delete.
     // shortcut: not atomic, a stop in the write leaves a part of the file. Phase 2 must repair it at the next start (host.test.js).
-    async rename(from, to) {
+    // `sure` is a last question directly before the change, for the lock of a folder that two programs use. Node does not know it.
+    async rename(from, to, sure) {
       await need(from);
-      const target = await info(to);
-      if (target?.type !== "file") return adapter.rename(at(from), at(to));
-      await put(to, await fs.readFile(from));
+      const target = await info(to), data = target?.type === "file" && await fs.readFile(from);
+      await sure?.();
+      if (!data) return adapter.rename(at(from), at(to));
+      await put(to, data);
       await adapter.remove(at(from));
     },
     async copyFile(from, to, mode = 0) {

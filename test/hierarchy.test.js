@@ -137,10 +137,10 @@ test("Subtask bundles prevalidate, retry without duplicates, and enforce hierarc
     };
     await assert.rejects(
       () =>
-        store.createTask(project.id, {
+        store.mutate(() => store.createTask(project.id, {
           ...input,
           creation_request: "bundle-failure",
-        }),
+        })),
       /disk failure/,
     );
     store.write = write;

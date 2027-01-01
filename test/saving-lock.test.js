@@ -133,6 +133,80 @@ if (process.send && process.argv[2] === "count") {
     await one.give();
   });
 
+  // The program sleeps after it read its lock file, one time, and the other program takes the lock in that time.
+  const asleep = (file, more = () => fs.writeFile(file, "plugin x")) => { let slept = false; return { ...fs, async readFile(...all) {
+    const text = await fs.readFile(...all);
+    if (all[0] === file && !slept) { slept = true; await more(); }
+    return text;
+  } }; };
+
+  test("after a sleep each check looks at the file, also when the pulse looks at the same moment", async (t) => {
+    const { lock, file } = await folder(t), one = lock("server");
+    await one.take();
+    one.touched = -Infinity;
+    await fs.writeFile(file, "plugin x");
+    const both = await Promise.allSettled([one.touch(), one.touch()]);
+    assert.deepEqual(both.map(({ reason }) => reason?.status), [423, 423]);
+    await one.give();
+  });
+
+  test("a sleep in the check itself is no reason to write", async (t) => {
+    const { root, file } = await folder(t), one = new SavingLock(asleep(file, async () => { await fs.writeFile(file, "plugin x"); await wait(60); }), root, "server");
+    one.patience = 100;
+    await one.take();
+    clearInterval(one.beat);
+    await assert.rejects(one.touch(true), { status: 423 });
+  });
+
+  test("a lock file that goes away in the check is a lost lock", async (t) => {
+    const { root, file } = await folder(t), one = new SavingLock(asleep(file, () => fs.rm(file)), root, "server");
+    await one.take();
+    await assert.rejects(one.touch(true), { status: 423 });
+    await assert.rejects(one.touch(), { status: 423 });
+    await one.give();
+  });
+
+  test("a program that sleeps at the end of its save does not take the lock of the other one away", async (t) => {
+    const { root, file } = await folder(t), one = new SavingLock(asleep(file), root, "server");
+    await one.take();
+    await one.give();
+    assert.equal(await fs.readFile(file, "utf8"), "plugin x");
+  });
+
+  test("a program that wakes up at the moment of the takeover keeps its lock", async (t) => {
+    const { root, lock, file } = await folder(t), one = lock("server");
+    await one.take();
+    clearInterval(one.beat);
+    let first = true;
+    const disk = { ...fs, ...Object.fromEntries(["rm", "rename"].map((call) => [call, async (...all) => { if (first && all[0] === file) { first = false; await one.touch(true); } return fs[call](...all); }])) };
+    const other = Object.assign(new SavingLock(disk, root, "plugin"), { patience: 100, longest: 150 });
+    await assert.rejects(other.take(), { status: 423 });
+    await one.touch(true);
+    await one.give();
+    assert.deepEqual(await fs.readdir(path.dirname(file)), ["saving.last"]);
+  });
+
+  test("a start does not write over the lock that the other program took at this moment", async (t) => {
+    const { root, file } = await folder(t), again = Object.assign(new SavingLock(asleep(file), root, "server"), { longest: 100 });
+    await fs.writeFile(file, "server old");
+    await assert.rejects(again.take(), { status: 423 });
+    assert.equal(await fs.readFile(file, "utf8"), "plugin x");
+  });
+
+  test("after a lost lock the next save looks at the files again", async (t) => {
+    const { root, lock, file } = await folder(t), one = lock("server"), plugin = lock("plugin");
+    await one.take();
+    await fs.rm(file);
+    await plugin.take(); await plugin.give();
+    await fs.writeFile(path.join(root, ".pencils", "saving.last"), "server"); // it slept before this write
+    await assert.rejects(one.touch(true), { status: 423 });
+    await one.give();
+    assert.equal(await one.take(), true);
+    await one.give();
+    assert.equal(await one.take(), false);
+    await one.give();
+  });
+
   test("a lock that cannot start its save goes away", async (t) => {
     const { root, lock, file } = await folder(t), full = Object.assign(new Error("ENOSPC"), { code: "ENOSPC" });
     const disk = { ...fs, writeFile: (path, ...more) => (path.endsWith("saving.last") ? Promise.reject(full) : fs.writeFile(path, ...more)) };

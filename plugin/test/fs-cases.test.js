@@ -12,6 +12,25 @@ const root = await nodeFs.realpath(await nodeFs.mkdtemp(path.join(os.tmpdir(), "
 after(() => nodeFs.rm(root, { recursive: true, force: true }));
 for (const name of ["node", "shim", "tree"]) await nodeFs.mkdir(path.join(root, name));
 
+// Two programs can use one folder. The check of the lock comes directly before the change, and not before the reads of a big text.
+test("a rename asks its question directly before it changes a file", async () => {
+  const steps = [], folder = path.join(root, "question"), real = fakeAdapter(folder);
+  await nodeFs.mkdir(folder);
+  const fs = vaultFs(new Proxy(real, { get: (one, name) => (...all) => { steps.push(name); return one[name](...all); } }));
+  for (const [name, text] of [["new.md", "new"], ["old.md", "old"]]) await nodeFs.writeFile(path.join(folder, name), text);
+  const ask = (...change) => async () => { assert.deepEqual(change.filter((one) => steps.includes(one)), []); steps.push("ask"); };
+  await fs.rename("/new.md", "/old.md", ask("write", "writeBinary", "remove"));
+  assert.match(steps.join(), /ask,write(Binary)?,/);
+  steps.length = 0;
+  await fs.rename("/old.md", "/moved.md", ask("rename"));
+  assert.match(steps.join(), /ask,rename$/);
+  const no = async () => { throw new Error("no"); };
+  await nodeFs.writeFile(path.join(folder, "new.md"), "newer");
+  for (const to of ["/moved.md", "/other.md"]) await assert.rejects(fs.rename("/new.md", to, no), /no/);
+  assert.equal(await nodeFs.readFile(path.join(folder, "moved.md"), "utf8"), "new");
+  assert.deepEqual((await nodeFs.readdir(folder)).sort(), ["moved.md", "new.md"]);
+});
+
 // Obsidian's DataAdapter in the strict reading of its documentation: rename and copy refuse a target
 // that exists, mkdir makes one level, append needs a file, and an error has no code.
 function fakeAdapter(base) {

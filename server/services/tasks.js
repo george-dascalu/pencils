@@ -199,31 +199,23 @@ export const tasksMethods = {
         ),
       );
     }
-    const written = [];
-    try {
-      for (const prepared of [parent, ...children]) {
-        const data = prepared.data;
-        Object.assign(data, await this.ensureTaskIdentities(project, data.id, { sweep: false }));
-        if (data.key) data.aliases.unshift(data.key);
-        written.push(
-          this.shownTask(
-            await this.write(
-              this.file(project, "tasks", data.id),
-              data,
-              prepared.body,
-            ),
-            prepared.config,
+    const written = []; // after an error, the journal takes the written cards back
+    for (const prepared of [parent, ...children]) {
+      const data = prepared.data;
+      Object.assign(data, await this.ensureTaskIdentities(project, data.id, { sweep: false }));
+      if (data.key) data.aliases.unshift(data.key);
+      written.push(
+        this.shownTask(
+          await this.write(
+            this.file(project, "tasks", data.id),
+            data,
+            prepared.body,
           ),
-        );
-      }
-      return written[0];
-    } catch (error) {
-      // Validation happens before writing. Undo this bundle if an I/O failure interrupts it.
-      for (const task of written)
-        await fs.rm(this.file(project, "tasks", task.id), { force: true });
-      this.changed();
-      throw error;
+          prepared.config,
+        ),
+      );
     }
+    return written[0];
   },
   async createTask(project, input, internal = {}) {
     if (!internal.prepare && input.creation_request) {

@@ -20,22 +20,26 @@ export class SavingLock {
   // True: the other program saved after the last save of this one, so a file can have another name now.
   async take() {
     const start = performance.now(), token = `${this.owner} ${randomUUID()}`;
-    let seen, since = start;
-    while (!(await this.make(token))) {
+    let seen, since = start, touched;
+    for (;;) {
+      touched = performance.now();
+      if (await this.make(token)) break;
       // From before a stop. The repair of that save comes first, and the other program waits for it.
-      if ((await this.fs.readFile(this.file, "utf8").catch(gone))?.startsWith(`${this.owner} `)) { await this.fs.writeFile(this.file, token); break; }
+      const old = await this.read();
+      if (old?.startsWith(`${this.owner} `) && (await this.renew()) && (await this.read()) === old) { await this.fs.writeFile(this.file, token); break; }
       const look = await this.look(), now = performance.now();
       if (look !== seen) { seen = look; since = now; }
-      else if (look && now - since > this.patience) { await this.fs.rm(this.file, { force: true }); continue; }
+      else if (look && now - since > this.patience) { await this.remove(async (file) => (await this.look(file)) === seen); continue; }
       if (now - start > this.longest) throw new Problem(423, `${this.owner === "server" ? "Obsidian" : "The Pencils app"} saves now. Try again in a moment.`);
       await wait(4);
     }
-    Object.assign(this, { token, lost: false, touched: performance.now(), beat: setInterval(() => this.touch().catch(() => {}), this.pulse) });
+    const missed = this.lost; // it slept, and the other program saved in that time
+    Object.assign(this, { token, lost: false, touched, beat: setInterval(() => this.touch().catch(() => {}), this.pulse) });
     this.beat.unref?.();
     try {
       const other = (await this.fs.readFile(this.last, "utf8").catch(gone)) !== this.owner;
       if (other) await this.fs.writeFile(this.last, this.owner);
-      return other;
+      return other || missed;
     } catch (error) { await this.give().catch(() => {}); throw error; } // such as a full disk: the other program must not wait for this one
   }
   // The folder must be there, so nothing makes an empty one while its disk is away.
@@ -47,19 +51,32 @@ export class SavingLock {
       return false;
     }
   }
-  look() { return this.fs.stat(this.file).then(({ mtimeMs, ino }) => `${mtimeMs} ${ino}`, gone); }
-  held() { return this.fs.readFile(this.file, "utf8").then((text) => text === this.token, gone); }
-  // A long save calls this too, because a window in the background can have slow timers.
+  look(file = this.file) { return this.fs.stat(file).then(({ mtimeMs, ino }) => `${mtimeMs} ${ino}`, gone); }
+  read(file = this.file) { return this.fs.readFile(file, "utf8").catch(gone); }
+  async held(file) { return (await this.read(file)) === this.token; }
+  // False: there is no lock file.
+  renew() { const at = new Date(); return this.fs.utimes(this.file, at, at).then(() => true, (error) => Boolean(gone(error))); }
+  // The program can sleep between a look and a remove, and the lock is then another one. So the file first goes aside, and comes back if `right` says no.
+  async remove(right) {
+    const aside = `${this.file}.${this.owner}`;
+    try { await this.fs.rename(this.file, aside); } catch (error) { return gone(error); }
+    if (await right(aside)) await this.fs.rm(aside, { force: true }); else await this.fs.rename(aside, this.file);
+  }
+  // A save calls this directly before each change of a file, and a long one also because a window in the background can have slow timers.
+  // `touched` is the start of the last complete check, so a sleep at any moment gives a new one.
+  // shortcut: no file system can join this check and the change. A program that sleeps between the two, for longer than the other one waits, can write over its save.
   async touch(now = false) {
     if (!now && !this.lost && performance.now() - this.touched < this.pulse / 2) return;
-    this.touched = performance.now();
-    this.lost ||= !(await this.held()); // the pulse can find it first, and the save must still know
-    if (this.lost) throw new Problem(423, "Another program took over this folder during the save. Nothing is changed. Save again.");
-    const at = new Date();
-    await this.fs.utimes(this.file, at, at);
+    let start;
+    do {
+      start = performance.now();
+      this.lost ||= !(await this.held()) || !(await this.renew()); // the pulse can find it first, and the save must still know
+      if (this.lost) throw new Problem(423, "Another program took over this folder during the save. Nothing is changed. Save again.");
+      this.touched = start;
+    } while (performance.now() - start > this.patience / 2); // it slept in this check
   }
   async give() {
     clearInterval(this.beat);
-    if (await this.held()) await this.fs.rm(this.file, { force: true });
+    if (await this.held()) await this.remove((file) => this.held(file));
   }
 }

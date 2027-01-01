@@ -328,6 +328,30 @@ for (const [what, input] of [["write", { body: "From Obsidian" }], ["move", { ti
   assert.equal(path.basename(inner.file(id, "tasks", dig.id)), "Dig the beds.md");
 });
 
+test("after a lost lock between two new names, the list has the old titles at once", async (t) => {
+  const { store, desk, garden, dig } = await setUp(t), id = garden.id, { journal, saving } = desk, { move } = journal, other = store.of(id).saving;
+  desk.watcher = { close() {} }; // as in Obsidian, which tells of each change: the list is not read again for each look
+  const water = await desk.mutate(() => desk.createTask(id, { title: "Water" })), titles = async () => (await desk.snapshot(id)).tasks.map(({ title }) => title).sort();
+  let moves = 0;
+  journal.move = async (...files) => { if (++moves === 2) { clearInterval(saving.beat); saving.touched = -Infinity; other.patience = 100; await other.take(); await other.give(); } return move.apply(journal, files); };
+  await assert.rejects(desk.mutate(async () => { for (const { id: card, revision } of (await desk.snapshot(id)).tasks) await desk.updateTask(id, card, { title: `New ${card}`, revision }); }), { status: 423 });
+  assert.deepEqual(await titles(), [dig.title, water.title].sort());
+});
+
+test("Obsidian sleeps between the cards of a new card with subtasks, and the app changes the first one: that card stays", async (t) => {
+  const { store, desk, garden } = await setUp(t), id = garden.id, inner = store.of(id), { saving } = desk, { write } = desk;
+  inner.saving.patience = 100;
+  let card, cards = 0;
+  desk.write = async (...all) => {
+    if (all[0].includes(`${path.sep}tasks${path.sep}`) && ++cards === 2) { desk.write = write; clearInterval(saving.beat); saving.touched = -Infinity; inner.changed(null);
+      card = (await inner.snapshot(id)).tasks.find(({ title }) => title === "Plant");
+      await store.mutate(() => store.updateTask(id, card.id, { body: "From the app", revision: card.revision }), { project: id }); }
+    return write.apply(desk, all);
+  };
+  await assert.rejects(desk.mutate(() => desk.createTask(id, { title: "Plant", type: "story", subtasks: [{ title: "Water", type: "task" }] })), { status: 423 });
+  for (const one of [desk, inner]) { one.changed(null); assert.equal((await one.snapshot(id)).tasks.find((task) => task.id === card.id)?.body.trim(), "From the app"); }
+});
+
 test("an organisation in both places is one: a change goes into both notes, from each side", async (t) => {
   const { store, desk, garden, own } = await setUp(t), { organisations } = await store.listOrganisations();
   assert.equal(organisations.length, 1);

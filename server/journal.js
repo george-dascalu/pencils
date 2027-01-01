@@ -18,7 +18,7 @@ async function atomic(file, bytes, beside = file, mode = 0o600, sure) {
     await handle.close();
   }
   await sure?.();
-  await fs.rename(tmp, file);
+  await fs.rename(tmp, file, sure);
   const dir = await fs.open(path.dirname(file), "r");
   try {
     await dir.sync();
@@ -234,8 +234,9 @@ export class WriteJournal {
     }
     // shortcut: no file system has a move that fails on a file in the way, so this looks at the last moment.
     if (await fs.lstat(target).then(() => true, () => false)) throw new Problem(409, `"${path.basename(target)}" is the name of another file now. Save again.`);
-    await this.store.saving?.touch();
-    await fs.rename(source, target).catch((error) => { throw error.code === "ENOENT" ? new Problem(409, `Another program moved "${path.basename(source)}". Save again.`) : error; });
+    const sure = async () => this.store.saving?.touch();
+    await sure();
+    await fs.rename(source, target, sure).catch((error) => { throw error.code === "ENOENT" ? new Problem(409, `Another program moved "${path.basename(source)}". Save again.`) : error; });
   }
   // On an adapter a stop can leave a part of the new text, or of the old one if it stopped a rollback (`restoring`).
   // Without a rollback a shorter old text is the work of a person who deleted lines.
@@ -265,7 +266,7 @@ export class WriteJournal {
         continue;
       }
       if ((await has(target)) && (await this.fingerprint(target)) === move.hash)
-        await sure().then(() => fs.rename(target, source));
+        await sure().then(() => fs.rename(target, source, sure));
       else conflicts.push(move.source);
     }
     for (const item of [...record.files].reverse()) {

@@ -235,7 +235,7 @@ export class Store {
           await this.audit.record(project, { at: Date.now(), user: this.auditUser, ...record });
         }
         return result;}
-      catch(error){const touched=!tx||tx.files.length||tx.moves.length;await this.journal.finish(false);if(touched)this.changed();throw error;}
+      catch(error){const touched=!tx||tx.files.length||tx.moves.length;try{await this.journal.finish(false);}finally{if(touched)this.changed();}throw error;}
       finally { this.coming.clear(); this.renaming = false; this.auditPending = null; this.auditUser = null; this.auditAction = null; }
     });
     this.queue = next.catch(() => {});
@@ -586,7 +586,7 @@ export class Store {
       if(existing && (await this.read(file)).revision!==existing.revision)throw new Problem(409,"This file changed while the save was being prepared. Your edit is retained for review.");
       this.recentWrites.set(file,{hash:hash(text)});if(this.recentWrites.size>2000)this.recentWrites.delete(this.recentWrites.keys().next().value);
       if(existing)await this.replace(temporary,file);
-      else {await fs.link(temporary,file);await fs.rm(temporary,{force:true});arrived?.();}
+      else {await this.saving?.touch();await fs.link(temporary,file);await fs.rm(temporary,{force:true});arrived?.();}
       const directory=await fs.open(path.dirname(file),"r");
       try{await directory.sync();}finally{await directory.close();}
       this.cache.delete(file);
