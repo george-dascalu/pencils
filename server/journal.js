@@ -7,6 +7,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { Problem } from "./problem.js";
 // The records of a transaction, oldest first: one name on the server, a new name for each on an adapter (persist).
 const recordsIn = (names) => names.filter((name) => /^(transaction|tx-\d{8})\.json$/.test(name)).sort();
+const none = (error) => { if (error.code !== "ENOENT") throw error; return []; };
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 async function atomic(file, bytes, beside = file, mode = 0o600, sure) {
   const tmp = `${beside}.${randomUUID()}.tmp`,
@@ -44,9 +45,15 @@ export class WriteJournal {
     return tx.scoped && this.context.getStore() !== tx;
   }
   // `store.saving` is for a folder that two programs use (saving-lock.js). `other`: the other one saved after the last save here, and the store has not looked at that yet.
+  // `owed`: that one can have stopped in its save, or it sleeps. Its half save goes first, or a save here would use a part of it, which the other program takes back later.
   async acquire() {
     await this.acquireOwn();
-    try { if (await this.store.saving?.take()) this.other = true; } catch (error) { await this.releaseOwn(); throw error; }
+    try {
+      const { saving, root } = this.store;
+      if (await saving?.take()) this.other = this.owed = true;
+      if (this.owed) await this.repair(path.join(root, saving.owner === "server" ? ".pencils" : ".pencils-server", "journal"));
+      this.owed = false;
+    } catch (error) { await this.release(); throw error; }
   }
   async acquireOwn() {
     if (this.handle) throw new Problem(423, "Another Pencils process is writing this vault. Retry shortly.");
@@ -146,27 +153,29 @@ export class WriteJournal {
   }
   // An adapter has no atomic replace. There each record has a new name, so that a stop never leaves a part of the only
   // one, and the newest one counts. The server keeps the one name, which an older version finds after a return to it.
-  async persist(record = this.active) {
+  // A record of the other program keeps the form of that one.
+  async persist(record = this.active, root = this.root) {
     await this.store.saving?.touch();
-    const folder = path.join(this.root, record.id), name = (number) => path.join(folder, `tx-${String(number).padStart(8, "0")}.json`);
-    if (!this.store.adapter) return atomic(path.join(folder, "transaction.json"), JSON.stringify(record));
+    const folder = path.join(root, record.id), name = (number) => path.join(folder, `tx-${String(number).padStart(8, "0")}.json`);
+    if (!this.store.adapter && !record.records) return atomic(path.join(folder, "transaction.json"), JSON.stringify(record));
     const number = (record.records = (record.records || 0) + 1);
     await atomic(name(number), JSON.stringify(record));
     if (number > 1) await fs.rm(name(number - 1), { force: true }).catch(() => {}); // the newest one counts, and discard() removes all
   }
   // The newest record of a folder, or null. One that cannot be read is kept as a conflict without files.
-  async record(id) {
-    const folder = path.join(this.root, id), newest = recordsIn(await fs.readdir(folder)).at(-1);
+  async record(id, root = this.root) {
+    const folder = path.join(root, id), newest = recordsIn(await fs.readdir(folder)).at(-1);
     if (!newest) return null;
     await this.store.safe(path.join(folder, newest));
     const text = await fs.readFile(path.join(folder, newest), "utf8");
     try { return JSON.parse(text); } catch { return { id, phase: "conflict", conflicts: [] }; }
   }
   // The oldest record goes first: a stop here must not leave an older "active" one, which would undo a finished save.
-  async discard(id) {
-    const folder = path.join(this.root, id);
-    for (const name of recordsIn(await fs.readdir(folder))) await fs.rm(path.join(folder, name), { force: true });
-    await fs.rm(folder, { recursive: true });
+  async discard(id, root = this.root) {
+    const folder = path.join(root, id);
+    // No folder: this program slept, and the other one took its save back.
+    for (const name of recordsIn(await fs.readdir(folder).catch(none))) await fs.rm(path.join(folder, name), { force: true });
+    await fs.rm(folder, { recursive: true, force: true });
   }
   // A transaction can end while a write waits here (another save finishes); that write then goes
   // unjournaled, as with no transaction, instead of reading the ended transaction.
@@ -240,15 +249,15 @@ export class WriteJournal {
   }
   // On an adapter a stop can leave a part of the new text, or of the old one if it stopped a rollback (`restoring`).
   // Without a rollback a shorter old text is the work of a person who deleted lines.
-  async partOfOurs(record, item, bytes) {
-    if (!this.store.adapter) return false;
-    for (const file of [item.temporary && path.join(this.store.root, item.temporary), record.restoring && path.join(this.root, record.id, item.backup)]) {
+  async partOfOurs(record, item, bytes, root) {
+    if (!this.store.adapter && !record.records) return false;
+    for (const file of [item.temporary && path.join(this.store.root, item.temporary), record.restoring && path.join(root, record.id, item.backup)]) {
       const whole = file && await fs.readFile(file).catch(() => null);
       if (whole && bytes.length < whole.length && bytes.every((byte, at) => byte === whole[at])) return true;
     }
     return false;
   }
-  async rollback(record) {
+  async rollback(record, root = this.root) {
     const conflicts = [], sure = async () => this.store.saving?.touch(); // without the lock this stops, and recover() does it later
     for (const move of [...record.moves].reverse()) {
       const source = path.join(this.store.root, move.source),
@@ -280,17 +289,17 @@ export class WriteJournal {
       }
       const current = bytes ? digest(bytes) : null;
       if (current === item.before) { await this.sweep(item); continue; }
-      if (current && (item.after.includes(current) || await this.partOfOurs(record, item, bytes))) {
+      if (current && (item.after.includes(current) || await this.partOfOurs(record, item, bytes, root))) {
         if (item.before) {
-          const backup = path.join(this.root, record.id, item.backup);
+          const backup = path.join(root, record.id, item.backup);
           await this.store.safe(backup);
           const old = await fs.readFile(backup).catch((error) => { if (error.code !== "ENOENT") throw error; });
           if (!old || digest(old) !== item.before) { conflicts.push(item.path); continue; } // a whole note stays
-          if (this.store.adapter && !record.restoring) { record.restoring = true; await this.persist(record); }
+          if (this.store.adapter && !record.restoring) { record.restoring = true; await this.persist(record, root); }
           // A repair that stops leaves its temporary file beside the backup, and discard() removes it. A rename works only
           // on one disk. The mode is that of a normal save, so a sync program can read the note.
           await atomic(file, old, backup, 0o666, sure).catch((error) => { if (error.code !== "EXDEV") throw error; return atomic(file, old, file, 0o666, sure); });
-        } else await sure().then(() => fs.rm(file, { force: true }));
+        } else await sure().then(() => fs.rm(file, { force: true }, sure));
         await this.sweep(item);
       } else if (!(current === null && item.before === null))
         conflicts.push(item.path);
@@ -336,6 +345,7 @@ export class WriteJournal {
       // The record still says "active", so a start would undo this save. The next read or save repairs first, before
       // people work on notes that a later start takes away.
       failed = true;
+      await this.store.saving?.touch(); // after a long sleep the record is not there: this says why
       throw error;
     } finally {
       this.active = null;
@@ -352,29 +362,34 @@ export class WriteJournal {
     try {
       await this.store.safe(this.root);
       await fs.mkdir(this.root, { recursive: true });
-      for (const id of await fs.readdir(this.root)) {
-        if (!/^[a-f0-9-]{36}$/.test(id)) continue;
-        const record = await this.record(id);
-        if (!record) { await this.discard(id); continue; } // it stopped before its first write, or after its last
-        if (record.id !== id)
-          throw new Problem(
-            409,
-            "Invalid journal identity. Preserve the journal and inspect it before continuing.",
-          );
-        if (record.phase === "conflict") continue;
-        if (record.phase === "active") {
-          const conflicts = await this.rollback(record);
-          if (conflicts.length) {
-            record.phase = "conflict";
-            record.conflicts = conflicts;
-            await this.persist(record);
-            continue;
-          }
-        }
-        await this.discard(id);
-      }
+      await this.repair(this.root);
     } finally {
       await this.release();
+    }
+  }
+  // Takes each save back that did not end.
+  async repair(root) {
+    await this.store.safe(root);
+    for (const id of await fs.readdir(root).catch(none)) {
+      if (!/^[a-f0-9-]{36}$/.test(id)) continue;
+      const record = await this.record(id, root);
+      if (!record) { await this.discard(id, root); continue; } // it stopped before its first write, or after its last
+      if (record.id !== id)
+        throw new Problem(
+          409,
+          "Invalid journal identity. Preserve the journal and inspect it before continuing.",
+        );
+      if (record.phase === "conflict") continue;
+      if (record.phase === "active") {
+        const conflicts = await this.rollback(record, root);
+        if (conflicts.length) {
+          record.phase = "conflict";
+          record.conflicts = conflicts;
+          await this.persist(record, root);
+          continue;
+        }
+      }
+      await this.discard(id, root);
     }
   }
   async issues() {

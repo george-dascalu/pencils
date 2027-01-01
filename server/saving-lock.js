@@ -26,10 +26,14 @@ export class SavingLock {
       if (await this.make(token)) break;
       // From before a stop. The repair of that save comes first, and the other program waits for it.
       const old = await this.read();
-      if (old?.startsWith(`${this.owner} `) && (await this.renew()) && (await this.read()) === old) { await this.fs.writeFile(this.file, token); break; }
+      if (old?.startsWith(`${this.owner} `) && (await this.renew()) && (await this.read()) === old) {
+        await this.fs.writeFile(this.file, token);
+        if (performance.now() - touched > this.patience / 2) await wait(this.pulse); // it slept: the other program perhaps had the lock, and sees in this time that it lost it
+        break;
+      }
       const look = await this.look(), now = performance.now();
       if (look !== seen) { seen = look; since = now; }
-      else if (look && now - since > this.patience) { await this.remove(async (file) => (await this.look(file)) === seen); continue; }
+      else if (look && now - since > this.patience) await this.remove(async (file) => (await this.look(file)) === seen);
       if (now - start > this.longest) throw new Problem(423, `${this.owner === "server" ? "Obsidian" : "The Pencils app"} saves now. Try again in a moment.`);
       await wait(4);
     }
@@ -51,7 +55,7 @@ export class SavingLock {
       return false;
     }
   }
-  look(file = this.file) { return this.fs.stat(file).then(({ mtimeMs, ino }) => `${mtimeMs} ${ino}`, gone); }
+  async look(file = this.file) { const stat = await this.fs.stat(file).catch(gone); return stat && `${stat.mtimeMs} ${await this.read(file)}`; }
   read(file = this.file) { return this.fs.readFile(file, "utf8").catch(gone); }
   async held(file) { return (await this.read(file)) === this.token; }
   // False: there is no lock file.
@@ -70,7 +74,8 @@ export class SavingLock {
     let start;
     do {
       start = performance.now();
-      this.lost ||= !(await this.held()) || !(await this.renew()); // the pulse can find it first, and the save must still know
+      // In this order: a lock that is still here after its new time was here at that time. The pulse can find it first, and the save must still know.
+      this.lost ||= !(await this.renew()) || !(await this.held());
       if (this.lost) throw new Problem(423, "Another program took over this folder during the save. Nothing is changed. Save again.");
       this.touched = start;
     } while (performance.now() - start > this.patience / 2); // it slept in this check

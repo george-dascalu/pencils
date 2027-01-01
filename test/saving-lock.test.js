@@ -158,12 +158,28 @@ if (process.send && process.argv[2] === "count") {
     await assert.rejects(one.touch(true), { status: 423 });
   });
 
-  test("a lock file that goes away in the check is a lost lock", async (t) => {
-    const { root, file } = await folder(t), one = new SavingLock(asleep(file, () => fs.rm(file)), root, "server");
+  for (const [what, change] of [["goes away", (file) => fs.rm(file)], ["gets another owner", (file) => fs.writeFile(file, "plugin x")]]) test(`a lock file that ${what} in the check is a lost lock`, async (t) => {
+    const { root, file } = await folder(t), one = new SavingLock({ ...fs, async utimes(...all) { await change(file); return fs.utimes(...all); } }, root, "server");
     await one.take();
     await assert.rejects(one.touch(true), { status: 423 });
     await assert.rejects(one.touch(), { status: 423 });
     await one.give();
+  });
+
+  test("a start that sleeps before it writes its lock waits until the other program knows that it lost the lock", async (t) => {
+    const { root, lock, file } = await folder(t), other = lock("plugin", { pulse: 200 });
+    await fs.writeFile(file, "server old");
+    const again = Object.assign(new SavingLock({ ...fs, async writeFile(...all) { if (all[0] === file && !all[2]) { await fs.rm(file); await other.take(); clearInterval(other.beat); await wait(60); } return fs.writeFile(...all); } }, root, "server"), { patience: 100, pulse: 200 });
+    await again.take();
+    await assert.rejects(other.touch(), { status: 423 });
+    await again.touch(true);
+    await again.give();
+  });
+
+  test("a disk that gives a moved file another number is no reason to wait", async (t) => {
+    const { root, file } = await folder(t), moved = { ...fs, stat: async (...all) => { const stat = await fs.stat(...all); return Object.assign(stat, { ino: all[0] === file ? 1 : 2 }); } };
+    await fs.writeFile(file, "server old");
+    await Object.assign(new SavingLock(moved, root, "plugin"), { patience: 50, longest: 500 }).take();
   });
 
   test("a program that sleeps at the end of its save does not take the lock of the other one away", async (t) => {

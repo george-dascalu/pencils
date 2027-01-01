@@ -69,8 +69,10 @@ export function vaultFs(adapter, vault = null) {
       else if (parent !== "/") await need(parent);
       await adapter.mkdir(at(folder));
     },
-    async rm(file, { force, recursive } = {}) {
+    // `sure`: as in rename.
+    async rm(file, { force, recursive } = {}, sure) {
       const found = await info(file);
+      await sure?.();
       if (!found) { if (force) return; throw fault("ENOENT", file); }
       if (found.type === "file") return adapter.remove(at(file));
       if (!recursive) throw fault("ERR_FS_EISDIR", file);

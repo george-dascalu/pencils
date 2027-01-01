@@ -13,7 +13,7 @@ after(() => nodeFs.rm(root, { recursive: true, force: true }));
 for (const name of ["node", "shim", "tree"]) await nodeFs.mkdir(path.join(root, name));
 
 // Two programs can use one folder. The check of the lock comes directly before the change, and not before the reads of a big text.
-test("a rename asks its question directly before it changes a file", async () => {
+test("a rename and a remove ask their question directly before they change a file", async () => {
   const steps = [], folder = path.join(root, "question"), real = fakeAdapter(folder);
   await nodeFs.mkdir(folder);
   const fs = vaultFs(new Proxy(real, { get: (one, name) => (...all) => { steps.push(name); return one[name](...all); } }));
@@ -28,7 +28,11 @@ test("a rename asks its question directly before it changes a file", async () =>
   await nodeFs.writeFile(path.join(folder, "new.md"), "newer");
   for (const to of ["/moved.md", "/other.md"]) await assert.rejects(fs.rename("/new.md", to, no), /no/);
   assert.equal(await nodeFs.readFile(path.join(folder, "moved.md"), "utf8"), "new");
+  await assert.rejects(fs.rm("/moved.md", { force: true }, no), /no/);
   assert.deepEqual((await nodeFs.readdir(folder)).sort(), ["moved.md", "new.md"]);
+  steps.length = 0;
+  await fs.rm("/moved.md", { force: true }, ask("remove"));
+  assert.match(steps.join(), /ask,remove$/);
 });
 
 // Obsidian's DataAdapter in the strict reading of its documentation: rename and copy refuse a target

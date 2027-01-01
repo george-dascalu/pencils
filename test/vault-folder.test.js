@@ -300,14 +300,17 @@ for (const moment of ["before", "after"]) for (const same of [true, false]) test
   desk.close();
   await journal.handle.close();
   inner.saving.patience = 100;
-  const card = same ? dig.id : water.id;
-  await store.mutate(async () => store.updateTask(id, card, { body: "From the app", revision: (await now(inner, card)).revision }), { project: id });
+  const card = same ? dig.id : water.id, save = async () => { const { revision } = await now(inner, card); return store.mutate(() => store.updateTask(id, card, { body: "From the app", revision }), { project: id }); };
+  if (same) await assert.rejects(save(), { status: 409 }); // the page showed the half save, which the app takes back first
+  await save();
   const again = await plugin(folder);
   t.after(() => again.close());
   const names = await fs.readdir(path.join(path.dirname(inner.file(id, "tasks", water.id)))), snapshot = await again.snapshot(id);
   assert.equal(names.length, 2, names.join());
   assert.deepEqual([snapshot.warnings, snapshot.tasks.length], [[], 2]);
   for (const one of [again, inner]) assert.equal((await now(one, card)).body.trim(), "From the app");
+  assert.equal((await now(again, dig.id)).title, "Dig the beds");
+  assert.deepEqual(await again.journal.issues(), []);
 });
 
 // A program can sleep for longer than the other one waits for the lock. It must not write over the save of that one.
@@ -317,15 +320,35 @@ for (const [what, input] of [["write", { body: "From Obsidian" }], ["move", { ti
   const sleep = async () => {
     clearInterval(saving.beat);
     Object.assign(saving, { touched: -Infinity });
-    await store.mutate(async () => store.updateTask(id, dig.id, { body: "From the app", revision: (await now(inner)).revision }), { project: id });
+    const save = async () => { const { revision } = await now(inner); return store.mutate(() => store.updateTask(id, dig.id, { body: "From the app", revision }), { project: id }); };
+    if (what === "write") await save(); else { await assert.rejects(save(), { status: 409 }); await save(); } // its page shows the half save, which it takes back first
   };
   inner.saving.patience = 100;
   if (what === "write") { const { replace } = desk; desk.replace = async (...files) => { desk.replace = replace; await sleep(); return replace.apply(desk, files); }; }
   else { const { journal } = desk, { fingerprint } = journal, { lstat } = fs; journal.fingerprint = async (file) => { const hash = await fingerprint.call(journal, file); fs.lstat = async (...all) => { fs.lstat = lstat; await sleep(); return lstat(...all); }; return hash; }; t.after(() => { fs.lstat = lstat; }); }
   if (what === "way back") { const { open } = fs; fs.open = async (...all) => { if (desk.journal.active?.closing && /before-[^/]+\.tmp$/.test(all[0])) { fs.open = open; await sleep(); } return open(...all); }; t.after(() => { fs.open = open; }); }
   await assert.rejects(desk.mutate(async () => { await desk.updateTask(id, dig.id, { ...input, revision }); if (what === "way back") throw new Problem(409, "Another save came first"); }), { status: 423 });
-  for (const one of [desk, inner]) assert.equal((await now(one)).body.trim(), "From the app");
+  for (const one of [desk, inner]) { const { title, body } = await now(one); assert.deepEqual([title, body.trim()], ["Dig the beds", "From the app"]); }
   assert.equal(path.basename(inner.file(id, "tasks", dig.id)), "Dig the beds.md");
+  for (const one of [desk, inner]) assert.deepEqual(await one.journal.issues(), []);
+});
+
+// The next card of the repeat is a half save of Obsidian. The app must not use it, because Obsidian takes it back.
+for (const wakes of [true, false]) test(`Obsidian ${wakes ? "sleeps" : "stops"} after it made the next card of a repeat, and the app completes that card: it has one next card`, async (t) => {
+  const { store, desk, folder, garden } = await setUp(t), id = garden.id, inner = store.of(id), { saving, write } = desk;
+  inner.saving.patience = 100;
+  const daily = await desk.mutate(() => desk.createTask(id, { title: "Water", due: "2027-01-02", recurrence: { unit: "day", interval: 1 } }));
+  const complete = async () => { inner.changed(null); const { revision } = (await inner.snapshot(id)).tasks.find((card) => card.id === daily.id); return store.mutate(() => store.updateTask(id, daily.id, { status: "done", revision }), { project: id }); };
+  let asleep, last = desk;
+  const slept = new Promise((done) => { asleep = done; });
+  desk.write = async (...all) => {
+    if (desk.address(all[0]).endsWith(`${daily.id}.md`)) { desk.write = write; clearInterval(saving.beat); saving.touched = -Infinity; if (wakes) await complete(); else { asleep(); await new Promise(() => {}); } }
+    return write.apply(desk, all);
+  };
+  const save = desk.mutate(() => desk.updateTask(id, daily.id, { status: "done", revision: daily.revision }));
+  if (wakes) await assert.rejects(save, { status: 409 }); // the card has another version now
+  else { await slept; desk.close(); await desk.journal.handle.close(); await complete(); last = await plugin(folder); t.after(() => last.close()); }
+  for (const one of [last, inner]) { one.changed(null); const { tasks } = await one.snapshot(id); assert.deepEqual(tasks.filter((card) => card.recurrence_source === daily.id).map((card) => card.id), [tasks.find((card) => card.id === daily.id).recurrence_next]); }
 });
 
 test("after a lost lock between two new names, the list has the old titles at once", async (t) => {
@@ -338,18 +361,32 @@ test("after a lost lock between two new names, the list has the old titles at on
   assert.deepEqual(await titles(), [dig.title, water.title].sort());
 });
 
-test("Obsidian sleeps between the cards of a new card with subtasks, and the app changes the first one: that card stays", async (t) => {
-  const { store, desk, garden } = await setUp(t), id = garden.id, inner = store.of(id), { saving } = desk, { write } = desk;
+// Obsidian writes a note in place, so a stop can leave a part of the text. Each program can repair the record of the other one.
+for (const who of ["Obsidian", "the app"]) test(`${who} stops in the middle of its write: the other program has the whole old note at its next save`, async (t) => {
+  const { store, desk, garden, dig } = await setUp(t, { adapter: true }), id = garden.id, inner = store.of(id), [stops, other] = who === "Obsidian" ? [desk, inner] : [inner, desk];
+  const save = (one, work) => (one === desk ? desk.mutate(() => work(desk)) : store.mutate(() => work(store), { project: id })), before = await fs.readFile(inner.file(id, "tasks", dig.id), "utf8");
+  const stopped = new Promise((done) => { stops.replace = async (temporary, file) => { const text = await fs.readFile(temporary, "utf8"); await fs.writeFile(file, who === "Obsidian" ? text.slice(0, -9) : text); done(); await new Promise(() => {}); }; });
+  save(stops, (one) => one.updateTask(id, dig.id, { body: "A new text that does not end", revision: dig.revision })).catch(() => {});
+  await stopped;
+  clearInterval(stops.saving.beat);
+  other.saving.patience = 100;
+  await save(other, (one) => one.createTask(id, { title: "Water" }));
+  assert.equal(await fs.readFile(inner.file(id, "tasks", dig.id), "utf8"), before);
+  assert.deepEqual(await fs.readdir(stops.journal.root), []);
+  stops.close();
+  await stops.journal.handle.close();
+});
+
+test("Obsidian sleeps between the cards of a new card with subtasks: the app takes the half save back, and no part of it stays", async (t) => {
+  const { store, desk, garden } = await setUp(t), id = garden.id, inner = store.of(id), { saving, write } = desk;
   inner.saving.patience = 100;
-  let card, cards = 0;
+  let cards = 0;
   desk.write = async (...all) => {
-    if (all[0].includes(`${path.sep}tasks${path.sep}`) && ++cards === 2) { desk.write = write; clearInterval(saving.beat); saving.touched = -Infinity; inner.changed(null);
-      card = (await inner.snapshot(id)).tasks.find(({ title }) => title === "Plant");
-      await store.mutate(() => store.updateTask(id, card.id, { body: "From the app", revision: card.revision }), { project: id }); }
+    if (all[0].includes(`${path.sep}tasks${path.sep}`) && ++cards === 2) { clearInterval(saving.beat); saving.touched = -Infinity; await store.mutate(() => store.createTask(id, { title: "From the app" }), { project: id }); }
     return write.apply(desk, all);
   };
   await assert.rejects(desk.mutate(() => desk.createTask(id, { title: "Plant", type: "story", subtasks: [{ title: "Water", type: "task" }] })), { status: 423 });
-  for (const one of [desk, inner]) { one.changed(null); assert.equal((await one.snapshot(id)).tasks.find((task) => task.id === card.id)?.body.trim(), "From the app"); }
+  for (const one of [desk, inner]) { one.changed(null); assert.deepEqual((await one.snapshot(id)).tasks.map(({ title }) => title).sort(), ["Dig the beds", "From the app"]); assert.deepEqual(await one.journal.issues(), []); }
 });
 
 test("an organisation in both places is one: a change goes into both notes, from each side", async (t) => {
