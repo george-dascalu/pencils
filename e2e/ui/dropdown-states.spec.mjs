@@ -128,6 +128,16 @@ test("the values of a card have boxes of one size", { tag: "@gate" }, async ({ p
   const tags = (await size(".tag-combo"))[0].split(" ").map(Number);
   expect(tags[0], "the tags start in the same place").toBe(Number(boxes[0].split(" ")[0]));
   expect(tags[1], "the tags have the whole row").toBeGreaterThan(500);
+  // A long name of a status, or of the project of a new card, is not cut while the row has room.
+  const long = await page.locator(`${card} .field > select`).evaluate((el) => {
+    const option = el.selectedOptions[0], text = option.text;
+    option.text = "Waiting for the harbour office to answer";
+    const sizes = [el.clientWidth, el.scrollWidth];
+    option.text = text;
+    return sizes;
+  });
+  expect(long[0], "a long name makes its box longer").toBeGreaterThan(240);
+  expect(long[1], "and it is not cut").toBeLessThanOrEqual(long[0]);
   const dates = page.locator(`${card} .task-dates-value`);
   await dates.evaluate((el) => { el.textContent = "31 December 2026, 09:00 – 30 January 2027, 17:30"; });
   expect((await dates.boundingBox()).width, "a long value makes its box longer").toBeGreaterThan(260);

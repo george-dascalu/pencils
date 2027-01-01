@@ -14,7 +14,7 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - Under the pointer, and while its menu is open, a control has a soft fill and no line. Before, some had an accent line, some had a fill, and some had no mark.
   - After you choose with the mouse or a tap, no line stays. Before, a line stayed round Status and Assignee, but not round Priority.
   - With the keyboard, one ring goes round the control, with room round the words. Before, it touched the words in the card, and two rings showed in Table and round the dates.
-  - In the card, the boxes of Assignee, Status, Priority and Dates have one size, which is the width of their menus. The values stay in their place.
+  - In the card, the boxes of Assignee, Status, Priority and Dates have one size, which is the width of their menus, and a long value makes its box longer. The values stay in their place.
   - In a menu, the chosen row has a fill and a tick, and no line.
   - In the dark theme, the two lists in the sidebar show their arrow again.
 - **F0.24-77** Week moves left and right in one smooth movement, also when you scroll many times.

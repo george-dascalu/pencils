@@ -1332,7 +1332,7 @@ html.task-page-open,
 .task-dialog .task-metadata .field-name { align-self: start; line-height: var(--control-height); }
 /* The box of each value is as wide as its menu, and not the whole row (owner request, F0.23-17); only the tags need the row. It has room at the sides, which a margin gives back, so the values start in one line with no box. */
 .task-dialog .task-metadata :is(.field > :is(select, .task-picker), .task-assignee-choice, .task-dates-value, .tag-combo) { box-sizing: border-box; width: min(220px, 100% + 8px); max-width: calc(100% + 8px); margin-inline-start: -8px; }
-.task-dialog .task-metadata .field > .task-dates-value { width: fit-content; min-width: min(220px, 100% + 8px); }
+.task-dialog .task-metadata .field > :is(select, .task-dates-value) { width: fit-content; min-width: min(220px, 100% + 8px); }
 .task-dialog .task-metadata .task-tags > .tag-combo { width: calc(100% + 8px); }
 .task-dialog .task-metadata :is(.field > select, .task-assignee-choice, .task-picker-trigger, .task-dates-value, .tag-combo) { padding-inline: 8px; }
 /* The whole box, not the width of the name: assignee-name.js measures the room, and a short name would keep itself short. */
