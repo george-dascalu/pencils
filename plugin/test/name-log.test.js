@@ -702,3 +702,43 @@ test("a look at the names while Pencils writes a document from a board, or the n
   assert.ok(nodes.length);
   for (const node of nodes) assert.ok(memory.files.has(node.file), node.file);
 });
+
+// The project Garden is now Beds, and the card Dig is now "Dig the beds". Sync brings the old folder back, with a change of the phone.
+const comesBack = async () => {
+  const { devices: [desk, phone] } = await world(), { memory } = desk, tasks = "Pencils/Projects/Beds/tasks", right = `${tasks}/Dig the beds.md`;
+  await phone.change(CARD, { body: "First line.\n\nFrom the phone.\n\nLast line." });
+  const old = Object.fromEntries(visible(phone.memory).filter((path) => path.startsWith(`${P}/`)).map((path) => [path, read(phone.memory, path)])), dig = read(memory, `${P}/tasks/Dig.md`);
+  await desk.change(CARD, { title: "Dig the beds", tags: ["bed"] });
+  await desk.change("/p-garden01", { title: "Beds" });
+  return { desk, memory, tasks, right, old, dig, list: () => visible(memory).filter((path) => path.startsWith("Pencils/Projects/") && path.includes("/tasks/")).map((path) => path.slice(17)) };
+};
+
+test("Sync writes an old file of a card again while it joins: the join waits, and there is no third file", async () => {
+  const { desk, memory, tasks, right, old, dig, list } = await comesBack(), { adapter } = memory, { writeBinary } = adapter, file = `${tasks}/Dig.md`, text = dig.replace("priority: medium", "priority: high");
+  const fresh = old[`${P}/tasks/Plant.md`].replace("t-two00001", "t-new00001").replace("title: Plant", "title: A new card"); // the join reads the names again after it
+  delete old[`${P}/project.md`]; // Sync brings only the files that the phone changed
+  await desk.put({ [`${P}/tasks/A new card.md`]: fresh, ...old, [file]: text });
+  let again = 0;
+  adapter.writeBinary = async (to, data) => { await writeBinary.call(adapter, to, data); if (to === right && !again++) { memory.put(file, text); desk.store.unsure(`/${file}`); } };
+  await desk.store.tidy();
+  adapter.writeBinary = writeBinary;
+  assert.ok(again);
+  await desk.store.tidy();
+  assert.deepEqual(list().filter((path) => path.includes("Dig") || path.startsWith("Garden")), ["Beds/tasks/Dig the beds.md"]);
+  const one = await desk.ask("GET", CARD);
+  assert.deepEqual([one.tags, one.priority], [["bed"], "high"]);
+  assert.match(one.body, /From the phone/);
+});
+
+for (const [what, copies] of Object.entries({ "another name": ["Dig copy"], "an earlier name": ["Dig"], "an earlier name, and Sync brings an old file": ["Dig", "Dig it"] }))
+  test(`a person copies a card under ${what}: the join of the old folder ends, and nothing is lost`, async () => {
+    const { desk, memory, tasks, right, old, dig, list } = await comesBack();
+    if (copies.length > 1) { await desk.change(CARD, { title: "Dig it" }); await desk.change(CARD, { title: "Dig the beds" }); }
+    const text = read(memory, right);
+    await desk.put({ ...old, [`${tasks}/${copies[0]}.md`]: text, ...(copies[1] && { [`${tasks}/${copies[1]}.md`]: dig }) });
+    assert.equal(await desk.store.tidy(), false);
+    assert.deepEqual(list(), ["Dig the beds", ...copies, "Plant"].map((name) => `Beds/tasks/${name}.md`).sort());
+    assert.equal(read(memory, right), text);
+    assert.ok([...memory.files.keys()].some((path) => path.includes(".pencils/old/") && read(memory, path).includes("From the phone")));
+    assert.deepEqual(desk.said.filter(({ title }) => title !== "Plan"), [{ title: "Dig", copy: null }]);
+  });

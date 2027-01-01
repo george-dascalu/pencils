@@ -134,6 +134,10 @@ async function strays(store) {
   };
   // A file with an earlier name that says the name of today is a copy that a person made later.
   const copied = async (file, right) => plain(String((await store.identify(file).catch(() => ({}))).saved ?? "")) === plain(right);
+  const beside = async (names, log, address, fileOf) => {
+    const { right, old } = split(names, log), files = old.map(fileOf);
+    if (!(await Promise.all(files.map((file) => copied(file, right)))).includes(true)) found.push(...files.map((file) => ({ file, address, beside: true })));
+  };
   const entries = new Map(await Promise.all(["Projects", "Organisations"].map(async (base) => [base, (await store.entries(base)).map(({ name }) => name)])));
   let wait = false;
   for (const [key, all] of given) if (!store.soon.has(key)) {
@@ -144,12 +148,10 @@ async function strays(store) {
       const names = [...one.all].filter(([, { id, said }]) => (said ?? id) === own).map(([name]) => name);
       if (!names.length) continue;
       if (await exists(path.join(store.root, folder, kind, own + end))) names.push(own);
-      const { right, old } = split(names, all);
-      for (const name of old) { const file = path.join(store.root, folder, kind, name + end); if (!(await copied(file, right))) found.push({ file, address: key, beside: true }); }
+      await beside(names, all, key, (name) => path.join(store.root, folder, kind, name + end));
     } else if (base === "Organisations") {
       const names = entries.get(base).filter((name) => name.endsWith(".md")).map((name) => name.slice(0, -3)).filter((name) => store.owners.get(`${base}/${plain(name)}`) === key);
-      const { right, old } = split(names, all);
-      for (const name of old) { const file = path.join(store.root, base, `${name}.md`); if (!(await copied(file, right))) found.push({ file, address: `${key}.md`, beside: true }); }
+      await beside(names, all, `${key}.md`, (name) => path.join(store.root, base, `${name}.md`));
     } else {
       if (entries.get(base).some((name) => unread(store, base, name) && all.some((one) => one !== null && plain(one) === plain(name)))) continue; // it can be the right one
       const mine = entries.get(base).filter((name) => store.owners.get(`${base}/${plain(name)}`) === key), { right } = split(mine, all);
@@ -218,7 +220,10 @@ export async function join(store) {
         const { file, address, place } = one, target = path.join(store.root, store.placeOf(address));
         if (address.startsWith("Projects/") && !store.places.has(address.split("/", 2).join("/"))) throw LATER; // Sync brought the old folder again
         try {
-          if (!(await exists(target))) { // made on the other device, in the old folder
+          const [, project, kind] = address.split("/"), twins = store.files.get(`${project}/${kind}`)?.twins.has(path.basename(address, path.extname(address)));
+          if (twins && !(await strays(store)).found.some((next) => next.address === address)) said.push({ title: path.basename(file, path.extname(file)), copy: null }); // a copy from a person: nobody knows the right file
+          else if (twins) throw LATER; // Sync brought another file of this record
+          else if (!(await exists(target))) { // made on the other device, in the old folder
             const end = path.extname(file), name = path.basename(file, end), parts = [name, ...(store.namesSeen.get(address) || [])].filter((one) => part(store, address, one)).map((one) => path.join(path.dirname(target), one + end));
             if (one.beside || !(await rest(store, parts, 5))) throw LATER; // the record had its file a moment ago: Sync writes it now
             const own = one.record ? await store.freePlace(address, name) : target, given = path.basename(own, end);
