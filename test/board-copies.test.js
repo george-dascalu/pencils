@@ -79,9 +79,8 @@ test("the first save in a copy gives it its own ID, and after a start each board
   await draw(plan.id, "first");
   await draw((await store.snapshot(project.id)).boards.find(({ on_disk: file }) => file.endsWith("Archive.canvas")).id, "second");
   assert.deepEqual([await said("Roadmap"), await said("Archive")], [plan.id, "Archive"]);
-  await fs.copyFile(at(`${B}/Archive.canvas`), at(`${B}/Archive 1.canvas`));
   await fs.rm(at(`${B}/Roadmap.canvas`)); // a later deletion gives its ID to nobody
-  store.changed();
+  store.changed(at(`${B}/Roadmap.canvas`));
   const fresh = new Store(root);
   t.after(() => fresh.close());
   for (const one of [store, fresh]) assert.deepEqual([await placeOf(plan.id, one), await placeOf("Archive", one)], [undefined, `${B}/Archive.canvas`]);
