@@ -458,7 +458,6 @@ export function installNames(Store) {
       if (!this.coming.size) return;
       const projects = new Set([...this.coming.keys()].filter((key) => key.startsWith("Projects/")).map((key) => key.split("/")[1]));
       const old = [...this.coming.keys()].map((key) => JSON.stringify(this.placeOf(key)).slice(1, -1) + (key.split("/").length === 2 ? "/" : ""));
-      const folders = [...this.coming.keys()].some((key) => /^Projects\/[^/]+$/.test(key));
       this.renaming = true;
       for (const project of projects) {
         const records = (await Promise.all(["tasks", "documents"].map((kind) => this.children(project, kind, { shared: true })))).flatMap(({ items }) => items);
@@ -467,7 +466,7 @@ export function installNames(Store) {
           if (now !== record.body) await this.write(file, record.data, now, record);
         }
       }
-      for (const project of folders ? this.found.projects : projects) await this.repathAll(this.placeOf(`Projects/${project}`), old);
+      for (const project of this.adapter ? this.found.projects : projects) await this.repathAll(this.placeOf(`Projects/${project}`), old);
       // The files go before the folder that they are in.
       for (const key of [...this.coming.keys()].sort((a, b) => b.split("/").length - a.split("/").length)) await this.rename(key, this.coming.get(key));
     },

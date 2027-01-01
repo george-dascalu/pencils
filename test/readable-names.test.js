@@ -278,6 +278,13 @@ test("the plan for old files changes nothing, the change gives all of them names
 
   await store.giveNames({ back: true });
   assert.deepEqual(await tree(root), before);
+
+  // After the change, each name follows its title.
+  await store.giveNames({ old: true });
+  for (const [kind, id, work] of [["tasks", first.id, "updateTask"], ["documents", note.id, "updateDocument"], ["boards", board.id, "updateBoard"]]) {
+    await store.mutate(async () => store[work](beds.id, id, { title: "Later", revision: (await store.read(store.file(beds.id, kind, id))).revision }));
+    assert.ok((await names("Projects", folder, kind)).some((name) => /^Later( 2)?\./.test(name)), kind);
+  }
 });
 
 test("the script shows the names, and changes them only with a copy that it checked", async (t) => {

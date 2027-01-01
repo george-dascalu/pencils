@@ -275,6 +275,11 @@ test("what comes back from Trash with another name has the right paths in the bo
   assert.deepEqual(await names("Projects/Garden 2/tasks"), ["Dig 2.md", "Dig.md"]);
   assert.deepEqual(await paths("Garden 2"), ["Projects/Garden 2/tasks/Dig 2.md"]);
   assert.equal((await store.snapshot(project.id)).boards.find(({ id }) => id === plan.id).nodes[0].task, dig.id);
+  // A card gets a new name while its board is in Trash.
+  await store.mutate(async () => store.removeRecord(project.id, "boards", plan.id, await revision(store.file(project.id, "boards", plan.id))));
+  await change(dig, { title: "Plant" });
+  await restore(plan.id);
+  assert.deepEqual(await paths("Garden 2"), ["Projects/Garden 2/tasks/Plant.md"]);
 });
 
 test("another program takes a file away directly before its new name: an error that a person understands", async (t) => {

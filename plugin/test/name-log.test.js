@@ -169,6 +169,26 @@ test("a folder that a person gives an earlier name of another project stays a pr
   assert.deepEqual((await desk.ask("GET", "/p-work0001")).tasks.map(({ title }) => title), ["Report"]);
 });
 
+test("a device that saved a note and then is the home device corrects that note after Sync merged two versions of it", async () => {
+  const { devices: [desk, phone], settle } = await world(), url = "/p-garden01/documents/d-brief0001";
+  await phone.change(url, { body: "From the phone.\n\nFirst line.\n\nLast line.\n" });
+  [desk.store.home, phone.store.home] = [false, true];
+  await desk.change(url, { body: "First line.\n\nLast line.\n\nFrom the desk.\n" });
+  const { documents: [brief] } = await settle();
+  for (const line of ["From the phone.", "First line.", "Last line.", "From the desk."]) assert.ok(brief.body.includes(line), brief.body);
+});
+
+test("a board with a card of another project gets its new path, because one person can read both projects", async () => {
+  const { devices: [desk] } = await world(), beds = await desk.ask("POST", "", { title: "Beds" }), path = "Pencils/Projects/Beds/boards/Sketch.canvas", own = "Projects/Work/Spec.md";
+  const files = () => JSON.parse(read(desk.memory, path)).nodes.map(({ file }) => file), sketch = await desk.ask("POST", `/${beds.id}/boards`, { title: "Sketch" }), text = JSON.parse(read(desk.memory, path));
+  await desk.put({ [path]: JSON.stringify({ ...text, nodes: [`${P}/tasks/Dig.md`, own].map((file, n) => ({ id: `n${n}`, type: "file", file, x: 0, y: n * 90, width: 50, height: 50 })) }, null, "\t") });
+  await desk.change(CARD, { title: "Dig the beds" });
+  await desk.change("/p-garden01", { title: "Yard" });
+  assert.deepEqual(files(), ["Pencils/Projects/Yard/tasks/Dig the beds.md", own]);
+  await desk.ask("PATCH", `/${beds.id}/boards/${sketch.id}`, { title: "Plan", revision: (await desk.ask("GET", `/${beds.id}/boards/${sketch.id}`)).revision });
+  assert.deepEqual(JSON.parse(read(desk.memory, path.replace("Sketch", "Plan"))).nodes.map(({ file }) => file), ["Pencils/Projects/Yard/tasks/Dig the beds.md", own]);
+});
+
 test("a name from another home device is newer than the log of this one", async () => {
   const { devices: [desk, phone, pad], settle } = await world(garden(), 3), home = (at) => { for (const one of [desk, phone, pad]) one.store.home = one.at === at; };
   await desk.change(CARD, { title: "Dig the beds" });
