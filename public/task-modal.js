@@ -273,7 +273,8 @@ export function taskModalControls(ctx, form, restoreVersion) {
   }
   paintPickers();
   // A type without a status takes the field out of the form, and the card keeps its status for a next type.
-  const status = form.elements.status, kind = form.elements.type;
+  // A card from a source has a hidden copy beside its locked type, so the name alone finds two fields.
+  const status = form.querySelector('select[name="status"]'), kind = form.querySelector('select[name="type"]');
   function followType() {
     const off = !hasStatus(state.config, kind.value);
     if (off === form.hasAttribute("data-no-status")) return;

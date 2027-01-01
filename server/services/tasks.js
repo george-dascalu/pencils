@@ -1,6 +1,7 @@
 import { defaultPriority } from "../../public/task-priority.js";
 import { localSourceFields, sourceReadOnly } from "../../public/source-model.js";
 import { hierarchyError } from "../../public/hierarchy-model.js";
+import { TRACKER, TRACKER_KEYS, changeLog, isTracker, readFields } from "../../public/tracker-model.js";
 import {
   canTransition,
   hasStatus,
@@ -244,7 +245,8 @@ export const tasksMethods = {
     if (!internal.prepare && input.subtasks !== undefined)
       return this.createTaskBundle(project, input, internal);
     const projectData = (await this.read(this.file(project, "project"))).data;
-    const config = schema(projectData.schema);
+    let config = schema(projectData.schema);
+    if (input.type === TRACKER && input.log && !config.types.includes(TRACKER)) config = await this.addTrackerType(project, config);
     // Cards people make in the app (internal.assign) start with the project's auto-assignee
     // (F0.22-25) when they name nobody, while that person is still in the project and the
     // Assignee field is on.
@@ -291,6 +293,7 @@ export const tasksMethods = {
       "archived",
     ])
       if (key in input) data[key] = input[key];
+    for (const key of TRACKER_KEYS) data[key] = input[key] ?? undefined;
     data.aliases = [data.title];
     if (internal.recurrenceSource)
       data.recurrence_source = internal.recurrenceSource;
@@ -363,6 +366,7 @@ export const tasksMethods = {
       "backlog",
     ])
       if (key in input) data[key] = input[key];
+    for (const key of TRACKER_KEYS) if (key in input) data[key] = input[key] ?? undefined;
     data.title = title(data.title);
     data.parent ||= null;
     data.due ||= null;
@@ -415,6 +419,28 @@ export const tasksMethods = {
       return this.shownTask(this.public(await this.read(file), file), config);
     }
     return saved;
+  },
+  // The first tracker of a project adds its card type, whose cards have no status.
+  async addTrackerType(project, config) {
+    const { revision } = await this.read(this.file(project, "project")), { types, types_no_status = [], type_icons, hierarchy } = config;
+    const saved = await this.updateProject(project, { revision, schema: {
+      ...config, types: [...types, TRACKER], types_no_status: [...types_no_status, TRACKER], type_icons: { ...type_icons, [TRACKER]: "activity" },
+      ...(hierarchy && { hierarchy: { ...hierarchy, roots: [...hierarchy.roots, TRACKER], children: { ...hierarchy.children, [TRACKER]: [] } } }),
+    } });
+    return schema(saved.schema);
+  },
+  // One entry of a tracker: a line comes, goes or changes in the text that the file has now, so an older page cannot overwrite the others.
+  async logTask(project, id, change) {
+    for (let tries = 1; ; tries++) {
+      const current = await this.read(this.file(project, "tasks", id));
+      if (!isTracker(current.data)) throw new Problem(400, "This card is not a tracker.");
+      let text;
+      try { text = changeLog(current.body, change, readFields(current.data.log)); }
+      catch (error) { throw new Problem(error.gone ? 409 : 400, error.message); }
+      if (text === current.body) return this.taskOf(project, this.public(current, this.file(project, "tasks", id)));
+      try { return await this.updateTask(project, id, { revision: current.revision, body: text }); }
+      catch (error) { if (error.status !== 409 || tries === 3) throw error; } // another program saved the file at this moment
+    }
   },
   // Completing a recurring task creates exactly one successor for this task ID; one without dates has
   // nothing to repeat from. Gives the successor's ID, or undefined when this change completes none.

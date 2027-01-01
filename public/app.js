@@ -49,6 +49,8 @@ import { assigneeOptions, assigneeHint, projectPeople } from "./teams.js";
 import { configOf, fromSource, home, installSources, newCardProject, noCards, NO_NEW_CARDS } from "./source-join.js";
 import { sourceNotes } from "./source-settings.js";
 import { installSourceSwitches, sourceMenuHTML } from "./source-switch.js";
+import { trackers } from "./tracker.js";
+import { isTracker } from "./tracker-model.js";
 import { taskTagsHTML, installTaskTags } from "./task-tags.js";
 import { taskPickerHTML } from "./task-modal.js";
 import { updateFrameMembership, orderedFrames } from "./frame-model.js";
@@ -453,7 +455,8 @@ let boardQueue = Promise.resolve(),
   dragging = null,
   spacePressed = false;
 const app = $("#app");
-function toast(message, error = false, stay = false) {
+// `action` is one button in the message, such as Undo: { label, run }. It stays a little longer then.
+function toast(message, error = false, stay = false, action = null) {
   const el = document.createElement("div");
   el.className = `toast${error ? " error" : ""}`;
   el.setAttribute("role", error ? "alert" : "status");
@@ -474,6 +477,14 @@ function toast(message, error = false, stay = false) {
   };
   close.addEventListener("click", remove);
   el.append(text, close);
+  if (action) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "button small";
+    button.textContent = action.label;
+    button.addEventListener("click", () => { remove(); action.run(); });
+    text.after(button);
+  }
   box.append(el);
   // A blocking dialog blurs and covers the page under it, and an open panel can cover it too. A
   // message that stays goes above what is open, into the browser's top layer (`#toasts[popover]` in
@@ -482,7 +493,7 @@ function toast(message, error = false, stay = false) {
     box.setAttribute("popover", "manual");
     box.showPopover();
   }
-  const timer = stay ? 0 : setTimeout(remove, error ? 9000 : 3500);
+  const timer = stay ? 0 : setTimeout(remove, error || action ? 9000 : 3500);
   return remove;
 }
 window.PencilsToast = toast;
@@ -1128,7 +1139,7 @@ function newMenuHTML(phone = false) {
   const config = state.project && state.config;
   // A personal space holds documents only; a project offers what its views show (T39).
   const items = state.project?.personal ? documents : [
-    cardsOn(config) && (!state.data_sources || newCardProject(state)) && `<button type="button" data-action="task-new">${icon("task")}Card</button>`,
+    cardsOn(config) && (!state.data_sources || newCardProject(state)) && `<button type="button" data-action="task-new">${icon("task")}Card</button>${state.data_sources ? "" : `<button type="button" data-tracker="new">${icon("activity")}Tracker</button>`}`,
     viewOn(config, "documents") && documents,
     viewOn(config, "board") && `<button type="button" data-action="board-new">${icon("board")}Board</button>`,
     `<button type="button" data-action="personal-document">${icon("person")}Personal document</button>`,
@@ -1292,7 +1303,7 @@ function renderViewNow(onlyContent) {
     return;
   }
   const renderers = {
-    overview: features.overview,
+    overview: () => tracker.tilesHTML() + features.overview(),
     list: (tasks) => features.groupedList(tasks, listView, taskRow),
     tree: tree.html,
     table: features.table,
@@ -1666,6 +1677,7 @@ const navigation = browserNavigation({
   onError: (error) => toast(error.message, true),
 });
 const features = installFeatures({ welcomePage,
+  cardSaved: (id) => tracker.cardSaved(id),
   ensureBoard,
   assertWritable,
   signedOut,
@@ -1731,6 +1743,7 @@ const features = installFeatures({ welcomePage,
   flushBoard: () => boardQueue,
 });
 kanbanDrag({ state, task, patchTask, renderView, storage, toast, statusNames });
+const tracker = trackers({ state, esc, icon, api, route, task, toast, refresh, taskDialog, showDialog, closeDialog, dialogHead, flushTask: () => features.flushTask() });
 // New organisations are created in a dialog; the current one is edited on the Settings page.
 // A new organisation. Settings edits one (organisationForm in project-settings.js).
 function organisationDialog() {
@@ -1830,11 +1843,12 @@ function taskDialog(id = null, defaults = {}, replace = false) {
         true,
       )}
     </div>${t.key || id ? `<span class="task-id task-key" title="${esc(t.key || id)}">${esc(t.key || id)}</span>` : isDraft ? '<span class="task-id task-key">Draft</span>' : ""}${id ? bookmarks.button("card", t.project || state.project.id, id) : ""}${id && fromSource(state, t) ? `<button type="button" class="button small task-project" data-action="project-open" data-id="${esc(t.project)}" title="Open the project of this card">${esc(own.project.title)}</button>` : ""}</div>`;
-  const html = `<dialog class="dialog task-dialog" aria-label="Card editor"><form id="task-form" class="${id ? "task-edit-form" : "task-create-form"}" data-board="${esc(!id && ["board", "drawing"].includes(state.view) ? state.selectedBoard : "")}" data-draft-node="${esc(t.draftNode || "")}" data-id="${esc(id || "")}"${id ? "" : ` data-create-off="${esc((own.config?.create_off || []).join(" "))}"`} data-revision="${esc(t.revision || "")}">
+  const html = `<dialog class="dialog task-dialog" aria-label="Card editor"><form id="task-form" class="${id ? "task-edit-form" : "task-create-form"}${id && isTracker(t) ? " tracker-form" : ""}" data-board="${esc(!id && ["board", "drawing"].includes(state.view) ? state.selectedBoard : "")}" data-draft-node="${esc(t.draftNode || "")}" data-id="${esc(id || "")}"${id ? "" : ` data-create-off="${esc((own.config?.create_off || []).join(" "))}"`} data-revision="${esc(t.revision || "")}">
     <div class="dialog-head task-editor-head">${id || isDraft ? `<div class="task-editor-header-row">${id && cardTrail.peek() ? (() => { const name = `Back to ${task(cardTrail.peek())?.key || cardTrail.peek()}`; return `<button type="button" class="icon-button" data-action="task-back" aria-label="${esc(name)}" title="${esc(name)}">${icon("arrow-left")}</button>`; })() : ""}${identity}${id ? `<div class="task-editor-actions" role="group" aria-label="Card actions"><button type="button" class="icon-button danger" data-action="task-delete" data-id="${esc(id)}" aria-label="Delete card" title="Delete card">${icon("trash")}</button><button type="button" class="icon-button" data-feature="task-duplicate" aria-label="Duplicate card" title="Duplicate card">${icon("duplicate")}</button><button type="button" class="icon-button" data-feature="task-archive" aria-label="${t.archived ? "Unarchive card" : "Archive card"}" title="${t.archived ? "Unarchive card" : "Archive card"}">${icon("archive")}</button><button type="button" class="icon-button" data-feature="task-history" aria-expanded="false" aria-label="Version history" title="Version history">${icon("clock")}</button><button type="button" class="icon-button" data-feature="task-comments" aria-expanded="false" aria-label="Card comments" title="Comments">${icon("comment")}</button><button type="button" class="icon-button" data-feature="task-board" aria-pressed="false" aria-label="Card board" title="Card board">${icon("board")}</button></div>` : isDraft ? `<div class="task-editor-actions" role="group" aria-label="Draft actions"><button type="button" class="icon-button" data-feature="draft-finalise" aria-label="Finalise card" title="Finalise card">${icon("task")}</button></div>` : ""}${closeButton}</div>` : ""}<div class="task-title-row">${id || isDraft ? "" : identity}${titleHTML(t.title, esc)}${id || isDraft ? "" : closeButton}</div></div>
     <div class="task-editor-content"><div class="dialog-body"><div class="form-error hidden" role="alert"></div>
       <div class="task-metadata"><div class="task-fields field-box">${project && (project !== state.project.id || state.data_sources.filter((dataSource) => dataSource.write).length > 1) ? `<label class="field task-project-field"><span class="field-name">Project</span><select name="project" aria-label="Project">${state.data_sources.filter((dataSource) => dataSource.write).map((dataSource) => `<option value="${esc(dataSource.id)}" ${dataSource.id === project ? "selected" : ""}>${esc(dataSource.title)}</option>`).join("")}</select></label>` : ""}${metadata.assignee}${metadata.status}${metadata.priority}</div><div class="field task-dates"><span class="field-name">Dates</span>${datesValueHTML(icon)}</div>${taskTagsHTML(state, t.tags || [], esc, icon)}</div>
       ${assigneeHint(own) ? `<p id="task-assignee-help" class="sr-only">${esc(assigneeHint(own))}</p>` : ""}
+      ${id && isTracker(t) ? tracker.cardHTML(t) : ""}
       ${taskDescriptionHTML(t.body, { esc, icon })}
       ${id || isDraft ? '<span class="task-autosave-status" data-autosave-status role="status" aria-live="polite"></span>' : ""}
       <input type="hidden" name="parent" value="${esc(t.parent || "")}">

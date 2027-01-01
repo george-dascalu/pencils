@@ -226,6 +226,7 @@ export const TIERS = [
     "e2e/settings/trash-audit.spec.mjs", // restore a deleted item, read audit log
     "e2e/settings/project-archive.spec.mjs", // Archive project asks first and says what it did
     "e2e/settings/workspace-journey.spec.mjs", // new card, Table, Kanban, Tree, canvas end to end
+    "e2e/tasks/tracker.spec.mjs", // make a tracker, log, change and take back an entry (saved data)
     "e2e/tasks/stale-fields.spec.mjs", // an edit of a card field that a merged save left old (data safety)
     "e2e/tasks/create-another.spec.mjs", // create cards, failed create, Create another
     "e2e/tasks/task-all-day.spec.mjs", // toggle All day on a card
@@ -283,6 +284,8 @@ export const TIERS = [
     "test/project-filters.test.js", // assignee and tag filters
     "test/project-frame.test.js", // nested card placement in project frames
     "test/project-people.test.js", // project people lists and teams
+    "test/tracker.test.js", // the entries of a tracker in the card file (saved data)
+    "test/tracker-model.test.js", // the lines of a tracker, its totals and its trend
     "test/card-status.test.js", // card types without a status
     "test/auto-assign.test.js", // new cards take the project's auto-assignee
     "test/project-tags.test.js", // project tag list ordering

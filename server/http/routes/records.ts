@@ -26,6 +26,10 @@ export async function recordsRoutes(ctx: RequestContext): Promise<unknown> {
     const result = await mutate(() => store.restoreTask(project, id));
     return json(200, result);
   }
+  if (kind === "tasks" && id && parts.length === 6 && parts[5] === "log" && method === "POST") {
+    const change = await input(req);
+    return json(200, await mutate(() => store.logTask(project, id, change)));
+  }
   if (
     parts.length === 4 &&
     method === "POST" &&

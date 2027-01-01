@@ -1,0 +1,210 @@
+// A tracker is a card that holds entries over time. A person says what an entry holds, logs with a few taps, and sees a chart.
+import { test, expect, onDevices, useApp } from "../fixtures.mjs";
+import { localDate } from "../../public/task-visibility.js";
+import { addDays } from "../../public/tracker-model.js";
+
+const today = localDate(), ago = (days) => addDays(today, -days);
+const app = useApp(async (store) => {
+  const { id } = await store.createProject({ title: "Garden", key: "GAR" }), make = (title, more) => store.createTask(id, { title, type: "tracker", ...more });
+  return {
+    project: id,
+    first: (await store.createProject({ title: "Empty garden", key: "EMP" })).id,
+    rain: await make("Rain", { log: ["Rain: mm"], show: "line", goal: 20, body: `The gauge is on the fence.\n\n- ${ago(9)} 07:00 4 mm\n- ${ago(1)} 07:00 6 mm, a storm\n- ${ago(1)} 08:00 2 inch\n` }),
+    work: await make("Work", { log: ["Kind: Dig | Water", "Time: min", "Beds: number"], show: "total", goal: 90, per: "week", body: `- ${ago(1)} 18:30 Kind: Water, Time: 25 min\n` }),
+    walk: await make("Walk", { log: [], show: "days", goal: 5, per: "week", body: `- ${ago(1)} 09:00 done\n` }),
+    dig: await store.createTask(id, { title: "Dig the bed" }),
+  };
+});
+const go = (page, view = "overview", project = app.project) => page.goto(`${app.base}/#project/${project}/${view}`);
+const tile = (page, title) => page.getByRole("region", { name: title, exact: true });
+const card = (page) => page.locator(".task-dialog .tracker");
+const entries = (page) => card(page).locator(".tracker-entries li");
+const text = async ({ id }, project = app.project) => (await app.store.children(project, "tasks")).items.find((one) => one.id === id).body;
+const open = async (page, title) => { await go(page); await tile(page, title).getByRole("button", { name: title, exact: true }).click(); await expect(card(page)).toBeVisible(); };
+const log = (page) => page.locator(".tracker-log");
+const newTracker = async (page) => {
+  await page.locator(".topbar .new-menu > summary:visible").first().click();
+  await page.locator('.topbar .new-menu-panel:visible [data-tracker="new"]').click();
+  await expect(page.locator("#tracker-form")).toBeVisible();
+};
+
+onDevices(["desktop", "phone"], () => {
+  test("a person makes a tracker from a start, logs a value, and takes it back", async ({ page }, { project: run, title }) => {
+    const name = `Height ${run.name} ${title.length}${page.viewportSize().width}`;
+    await go(page, "overview", app.first);
+    await newTracker(page);
+    const form = page.locator("#tracker-form");
+    await form.getByRole("radio", { name: "Weight" }).check();
+    await expect(form.getByLabel("Name", { exact: true })).toHaveValue("Weight");
+    await form.getByLabel("Name", { exact: true }).fill(name);
+    await form.getByLabel("Name of the field").fill("Height");
+    await form.getByLabel("Unit or choices").fill("cm");
+    await form.getByRole("button", { name: "Create tracker" }).click();
+    await expect(card(page)).toContainText("No entries yet");
+    // A tracker has no status, person or dates.
+    for (const hidden of [".task-fields", ".task-dates"]) await expect(page.locator(`#task-form ${hidden}`)).toBeHidden();
+    await card(page).getByRole("button", { name: "Log" }).click();
+    await log(page).getByLabel("Height").fill("41,5");
+    await log(page).getByLabel("Note").fill("after rain, in the sun");
+    await log(page).getByRole("button", { name: "Log" }).click();
+    await expect(entries(page)).toHaveCount(1);
+    await expect(entries(page)).toContainText(/41\.5 cm.*after rain, in the sun.*Today/);
+    const { tasks, project } = await app.store.snapshot(app.first), saved = tasks.find((one) => one.title === name);
+    expect(saved.body).toMatch(new RegExp(`^- ${today} \\d\\d:\\d\\d 41.5 cm, after rain, in the sun\\n$`));
+    expect(project.schema.types_no_status).toEqual(["tracker"]);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(entries(page)).toHaveCount(0);
+    expect((await text(saved, app.first)).trim()).toBe("");
+  });
+
+  test("the card and its panel fit the screen", async ({ page, device }) => {
+    await open(page, "Work");
+    const fits = (locator) => locator.evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+    expect(await fits(page.locator(".task-dialog .dialog-body"))).toBe(true);
+    await card(page).getByRole("button", { name: "Log" }).click();
+    await expect(log(page)).toBeVisible();
+    const box = await page.locator(".document-panel").boundingBox(), { width, height } = page.viewportSize();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(box.y + box.height).toBeLessThanOrEqual(height);
+    if (device !== "phone") return;
+    for (const control of [log(page).getByRole("button", { name: "Log" }), log(page).locator(".tracker-pills label").first(), log(page).getByLabel("Time").first(), card(page).getByRole("button", { name: "Log" }), card(page).locator(".tracker-choices button").first(), entries(page).first().getByRole("button")])
+      expect((await control.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    // A tap on Log opens no keyboard.
+    expect(await page.evaluate(() => document.activeElement.matches("input"))).toBe(false);
+  });
+});
+
+test("a log from Overview starts with the last values and opens no card", async ({ page }) => {
+  await go(page);
+  await expect(tile(page, "Work")).toContainText("of 90 this week");
+  await tile(page, "Work").getByRole("button", { name: "Log" }).click();
+  await expect(log(page).getByRole("radio", { name: "Water" })).toBeChecked();
+  await expect(log(page).getByLabel("Time").first()).toHaveValue("25");
+  await log(page).getByRole("radio", { name: "Dig" }).check();
+  await log(page).getByLabel("Time").first().fill("40");
+  await log(page).getByLabel("Time").first().press("Enter");
+  await expect(page.getByText("Logged.")).toBeVisible();
+  await expect(page.locator(".task-dialog")).toHaveCount(0);
+  await expect.poll(() => text(app.work)).toMatch(new RegExp(`\n- ${today} \\d\\d:\\d\\d Kind: Dig, Time: 40 min\n$`));
+  await expect(tile(page, "Work")).toContainText("Today");
+  // A habit has no field: two taps.
+  await tile(page, "Walk").getByRole("button", { name: "Log" }).click();
+  await log(page).getByRole("button", { name: "Log" }).click();
+  await expect.poll(() => text(app.walk)).toMatch(new RegExp(`- ${today} \\d\\d:\\d\\d done\n$`));
+});
+
+test("an entry can change and go, and the words of the card stay", async ({ page }) => {
+  await open(page, "Rain");
+  await expect(card(page).getByRole("note")).toContainText(`1 line is not read. Correct it in the text: - ${ago(1)} 08:00 2 inch`);
+  await expect(card(page)).toContainText("+1.1 in 7 days");
+  // Words that are not saved yet stay with the log.
+  await page.locator(".task-dialog .task-description [contenteditable='true'] p").first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" It is new.");
+  await entries(page).filter({ hasText: "a storm" }).getByRole("button").click();
+  await expect(log(page).getByLabel("Rain")).toHaveValue("6");
+  await log(page).getByLabel("Rain").fill("7");
+  await log(page).getByRole("button", { name: "Save" }).click();
+  await expect(entries(page).filter({ hasText: "a storm" })).toContainText("7 mm");
+  // The text editor puts more spaces after the mark of a list.
+  expect((await text(app.rain)).replace(/^- +/gm, "- ").trim()).toBe(`The gauge is on the fence. It is new.\n\n- ${ago(9)} 07:00 4 mm\n- ${ago(1)} 07:00 7 mm, a storm\n- ${ago(1)} 08:00 2 inch`);
+  await expect(page.locator(".task-dialog .task-description [contenteditable='true']")).toContainText("7 mm, a storm");
+  await entries(page).filter({ hasText: "a storm" }).getByRole("button").click();
+  await log(page).getByRole("button", { name: "Delete" }).click();
+  await expect(entries(page)).toHaveCount(1);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(entries(page)).toHaveCount(2);
+  expect(await text(app.rain)).toContain("7 mm, a storm");
+});
+
+test("an entry that a person types in the text is in the chart and the list", async ({ page }) => {
+  await open(page, "Walk");
+  const count = await entries(page).count();
+  await page.locator(".task-dialog .task-description [contenteditable='true'] li").last().click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type(`${ago(3)} 10:00 done, by the river`);
+  await expect(entries(page)).toHaveCount(count + 1);
+  await expect(entries(page).filter({ hasText: "by the river" })).toBeVisible();
+  // The editor writes its own form of a list, and a log still finds its place there.
+  await entries(page).filter({ hasText: "by the river" }).getByRole("button").click();
+  await log(page).getByLabel("Note").fill("by the lake");
+  await log(page).getByRole("button", { name: "Save" }).click();
+  await expect(entries(page).filter({ hasText: "by the lake" })).toBeVisible();
+  await expect(entries(page)).toHaveCount(count + 1);
+});
+
+test("the chart has its colours, its goal and its choices", { tag: "@gate" }, async ({ page }) => {
+  await open(page, "Rain");
+  const style = (selector, name) => card(page).locator(selector).first().evaluate((el, key) => getComputedStyle(el)[key], name);
+  const green = await page.evaluate(() => { const el = document.createElement("i"); el.style.color = "var(--green)"; document.body.append(el); const { color } = getComputedStyle(el); el.remove(); return color; });
+  expect([await style(".tracker-line", "stroke"), await style(".tracker-line", "strokeWidth"), await style(".tracker-goal", "strokeDasharray")]).toEqual([green, "2px", expect.stringMatching(/^5(px)?, 4(px)?$/)]);
+  await expect(card(page).getByRole("img", { name: "Rain: Rain over time" })).toBeVisible();
+  await expect(card(page).locator("circle.tracker-dot")).toHaveCount(2);
+  await card(page).getByRole("button", { name: "All", exact: true }).click();
+  await expect(card(page).getByRole("button", { name: "All", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.locator('.task-dialog [data-action="dialog-close"]').click();
+  await open(page, "Work");
+  await expect(card(page).getByRole("img", { name: "Work: Time for each week" })).toBeVisible();
+  await expect(card(page).locator(".tracker-bar")).toHaveCount(12);
+  await card(page).getByRole("button", { name: "Beds" }).click();
+  await expect(card(page).getByRole("img", { name: "Work: Beds for each week" })).toBeVisible();
+  await page.locator('.task-dialog [data-action="dialog-close"]').click();
+  await open(page, "Walk");
+  await expect(card(page).locator(".tracker-dots i.on")).not.toHaveCount(0);
+});
+
+test("the form changes a tracker, copies one, and says what is wrong", async ({ page }) => {
+  await open(page, "Work");
+  await card(page).getByRole("button", { name: "Change this tracker" }).click();
+  const form = page.locator("#tracker-form"), fields = form.locator(".tracker-field");
+  await expect(fields).toHaveCount(3);
+  await form.getByRole("button", { name: "Add a field" }).click();
+  await fields.last().getByLabel("Name of the field").fill("time");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form.getByRole("alert")).toHaveText("A tracker cannot have two fields with one name.");
+  await fields.last().getByLabel("Name of the field").fill("Effort");
+  await fields.last().getByLabel("Kind of the field").selectOption("scale");
+  await fields.last().getByLabel("Unit or choices").fill("1-5");
+  await form.getByLabel("Goal", { exact: true }).fill("120");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(card(page)).toContainText("of 120 this week");
+  await card(page).getByRole("button", { name: "Log" }).click();
+  await expect(log(page).getByRole("group", { name: "Effort" }).getByRole("radio")).toHaveCount(5);
+  await page.keyboard.press("Escape");
+  await expect(log(page)).toHaveCount(0);
+  await expect(card(page).getByRole("button", { name: "Log" })).toBeFocused();
+  await page.locator('.task-dialog [data-action="dialog-close"]').click();
+  await newTracker(page);
+  await form.getByLabel("Start from one of your trackers").selectOption({ label: "Work" });
+  await expect(fields).toHaveCount(4);
+  await expect(form.getByLabel("Name", { exact: true })).toHaveValue("");
+  await form.getByLabel("Name", { exact: true }).fill("Work of a friend");
+  await form.getByRole("button", { name: "Create tracker" }).click();
+  await expect(card(page)).toContainText("0 min");
+  const copy = (await app.store.children(app.project, "tasks")).items.find(({ title }) => title === "Work of a friend");
+  expect([copy.log, copy.show, copy.per, copy.body]).toEqual([["Kind: Dig | Water", "Time: min", "Beds: number", "Effort: 1-5"], "total", "week", ""]);
+});
+
+test.describe("without the server", () => {
+  test.use({ allowErrors: [/Failed to load resource|503/] });
+  test("a log that fails keeps its values, and a second try is one entry", async ({ page }) => {
+    await open(page, "Rain");
+    const before = await text(app.rain);
+    await page.route("**/log", (route) => route.fulfill({ status: 503, json: { error: "The server is not ready." } }));
+    await card(page).getByRole("button", { name: "Log" }).click();
+    await log(page).getByLabel("Rain").fill("x");
+    await log(page).getByRole("button", { name: "Log" }).click();
+    await expect(log(page).getByRole("alert")).toHaveText("Rain is not a number.");
+    await log(page).getByLabel("Rain").fill("11");
+    await log(page).getByRole("button", { name: "Log" }).click();
+    await expect(log(page).getByRole("alert")).toHaveText("The server is not ready.");
+    await expect(log(page).getByLabel("Rain")).toHaveValue("11");
+    expect(await text(app.rain)).toBe(before);
+    await page.unroute("**/log");
+    await log(page).getByRole("button", { name: "Log" }).click();
+    await expect(entries(page).first()).toContainText("11 mm");
+    expect((await text(app.rain)).match(/11 mm/g)).toHaveLength(1);
+  });
+});

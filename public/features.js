@@ -441,6 +441,7 @@ export function installFeatures(ctx) {
           formBases.set(form, structuredClone(task(id)));
           state.dirty = false;
           taskModal?.refreshStatuses();
+          ctx.cardSaved(id);
           canvas.saved();
         },
       });
