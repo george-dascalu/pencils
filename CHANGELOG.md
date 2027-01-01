@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.24.88 — 2027-01-01
 
 ### Changed
 - **F0.24-85** On a phone, the Calendar and Capacity have one bar in place of two or three.
