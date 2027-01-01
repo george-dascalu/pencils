@@ -1,5 +1,6 @@
 // Owner request, 2 November 2026: show which filters are active without reopening Filters.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
+import { reveal } from "../helpers/menu-controls.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Active filters", key: "AF" });
@@ -14,6 +15,7 @@ async function openFilters(page, device) {
   const trigger = device === "phone" || device === "small"
     ? page.locator(".mobile-view-options > summary")
     : page.locator('[data-board-menu="filters"] > summary');
+  await reveal(trigger); // phones: the row of search and filters opens first in Calendar and Capacity
   if (!(await trigger.evaluate(el => el.parentElement.open))) await trigger.click();
 }
 async function closeFilters(page, device) {

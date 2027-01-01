@@ -1,4 +1,5 @@
-// Owner request, 29 October 2026 (note-taking item 16): on phones, tapping a List or Tree row's
+// Tree's rows; a phone's List has one line since F0.24-86 (phone-list-line.spec.mjs).
+// Owner request, 29 October 2026 (note-taking item 16): on phones, tapping a row's
 // assignee, status or priority opens that field's picker and saves the choice without opening the
 // card; tapping anywhere else on the row still opens the card.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
@@ -8,16 +9,17 @@ const app = useApp(async (store) => {
   const task = await store.createTask(project.id, { title: "Tap my fields", status: "todo", priority: "low", assignee: "Alex" });
   await store.createTask(project.id, { title: "A very long card title that keeps going well past the width of any phone screen", status: "todo", priority: "low" });
   // Keys of different lengths, statuses, assignees and dates for the aligned boxes.
-  for (let i = 0; i < 10; i++) await store.createTask(project.id, { title: `Row ${i}`, status: i % 2 ? "in-progress" : "todo", assignee: i % 3 ? "Alexandra" : "", due: i % 2 ? "2026-11-28" : "" });
+  const flat = await store.createProject({ title: "Phone boxes", key: "PB" });
+  for (let i = 0; i < 12; i++) await store.createTask(flat.id, { title: `Row ${i}`, status: i % 2 ? "in-progress" : "todo", assignee: i % 3 ? "Alexandra" : "", due: i % 2 ? "2026-11-28" : "" });
   // A deep Tree branch with next year's dates.
   let parent = null;
   for (let depth = 0; depth < 5; depth++) parent = await store.createTask(project.id, { title: `Depth ${depth}`, status: "in-progress", assignee: "Alexandra", due: "2027-02-03", ...(parent ? { parent: parent.id } : {}) });
-  return { project, task };
+  return { project, flat, task };
 });
 const saved = async () => (await app.store.snapshot(app.project.id)).tasks.find((t) => t.id === app.task.id);
 
 onDevices(["phone"], () => test("row fields change from their own picker; the rest of the row opens the card", async ({ page }) => {
-  for (const [view, field, label, option, value] of [["list", "status", "Status", "In progress", "in-progress"], ["tree", "priority", "Priority", "High", "high"], ["list", "assignee", "Assignee", "Unassigned", ""]]) {
+  for (const [view, field, label, option, value] of [["tree", "status", "Status", "In progress", "in-progress"], ["tree", "priority", "Priority", "High", "high"], ["tree", "assignee", "Assignee", "Unassigned", ""]]) {
     await page.goto(`${app.base}/#project/${app.project.id}/${view}`);
     const row = page.locator(`.task-row[data-task-order-row="${app.task.id}"]`);
     const button = row.getByRole("button", { name: `${label} for Tap my fields`, exact: false });
@@ -45,7 +47,7 @@ onDevices(["phone"], () => test("row fields change from their own picker; the re
 // row, so the boxes line up down the list. Since it holds the date too (the same day), it sits at the
 // row's end, leaving the key the rest of the line.
 onDevices(["phone", "small"], () => test("every row's field box has the same width and position, at the row's end", async ({ page, device }) => {
-  await page.goto(`${app.base}/#project/${app.project.id}/list`);
+  await page.goto(`${app.base}/#project/${app.flat.id}/tree`);
   await page.locator(".task-row .phone-task-fields").first().waitFor();
   const boxes = await page.locator(".task-row .phone-task-fields").evaluateAll((els) => els.map((el) => {
     const box = el.getBoundingClientRect(), meta = el.closest(".phone-task-meta").getBoundingClientRect();
@@ -62,7 +64,7 @@ onDevices(["phone", "small"], () => test("every row's field box has the same wid
   expect(clipped, `${device}: short keys show whole`).toEqual([]);
   // Every row, also cramped ones (320px, deep Tree rows, next year's dates), keeps the key, box
   // and date apart, and the status inside its box.
-  for (const [view, width] of [["list", null], ["tree", null], ["list", 320], ["tree", 320]]) {
+  for (const [view, width] of [["tree", null], ["tree", 320]]) {
     if (width) await page.setViewportSize({ width, height: 800 });
     await page.goto(`${app.base}/#project/${app.project.id}/${view}`);
     await page.locator(".task-row .phone-task-fields").first().waitFor();

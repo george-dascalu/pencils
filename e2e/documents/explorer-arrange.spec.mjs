@@ -50,9 +50,13 @@ onDevices(['desktop', 'phone'], () => {
     release = await drag(page, s.row('folder:b').locator(`[data-${kind}-folder]`), s.row('folder:a'), device);
     await expect(s.row('folder:a')).toHaveClass(/document-drop-target/); await release();
     await expect.poll(async () => (await app.store.snapshot(s.project.id)).project[`${kind}_folders`].find(f => f.id === 'b').parent).toBe('a');
+    // The page takes the next drag only after the answer to this save, so wait until its list shows the move.
+    const inFolder = (folder, key) => expect(page.locator(`#${kind}-list li:has(> [data-tree-row="folder:${folder}"]) [data-tree-row="${key}"]`)).toBeVisible();
+    await inFolder('a', 'folder:b');
     release = await drag(page, source, s.row('folder:b'), device);
     await release();
     await expect.poll(async () => (await app.store.snapshot(s.project.id))[`${kind}s`].find(d => d.id === s.last.id).folder).toBe('b');
+    await inFolder('b', 'item:' + s.last.id);
     release = await drag(page, source, page.locator(`[data-${kind}-root]`), device);
     await release();
     await expect.poll(async () => (await app.store.snapshot(s.project.id))[`${kind}s`].find(d => d.id === s.last.id).folder).toBeNull();

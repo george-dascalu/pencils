@@ -43,6 +43,7 @@ onDevices(["desktop", "ipad", "phone"], () => test("zoom buttons fit all 24 hour
   expect(label.y + label.height).toBeLessThanOrEqual(cardBox.y + cardBox.height + .5);
   const fit = await height(page);
   await page.reload();
+  await reveal(page.locator("#search")); // on a phone this row takes a part of the height, and a reload closes it
   await expect.poll(() => height(page)).toBeCloseTo(fit, 1);
   await page.setViewportSize({ width: page.viewportSize().width, height: page.viewportSize().height + 120 });
   await expect.poll(() => height(page)).toBeGreaterThan(fit);

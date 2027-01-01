@@ -267,7 +267,11 @@ onDevices(["phone", "ipad"], () => {
         await phoneTaskFields(page, taskRow);
         // The date sits in the field box and opens the date editor in place, like the other fields (30 Oct).
         const due = taskRow.locator(".phone-task-fields [data-row-dates]");
-        await due.tap();
+        // List has no button for a card without a date (F0.24-86): the menu of the card sets the first one.
+        if (view === "list") {
+          await taskRow.locator(".phone-task-open").press("Shift+F10"); // a long press does the same
+          await page.getByRole("dialog", { name: "Card actions" }).getByRole("button", { name: /^Dates/ }).tap();
+        } else await due.tap();
         await dates(page).locator("[name=due]").fill("2026-11-12");
         await expect.poll(async () => (await saved()).due).toBe("2026-11-12");
         const panel = await page.locator("#task-dates-popover").boundingBox();
@@ -275,9 +279,14 @@ onDevices(["phone", "ipad"], () => {
         await page.locator("#task-dates-form [data-task-dates-close]").tap();
         await dates(page).waitFor({ state: "detached" });
         await expect(due).toContainText("12");
+        if (view === "list") {
+          await due.tap();
+          await page.locator("#task-dates-form [data-task-dates-close]").tap();
+          await dates(page).waitFor({ state: "detached" });
+        }
         await expect(due, "focus returns to the date").toBeFocused();
         const height = (await taskRow.boundingBox()).height;
-        expect(height >= 44 && height <= 76, `phone row height ${height}`).toBe(true);
+        expect(height >= 44 && height <= (view === "list" ? 49 : 76), `phone row height ${height}`).toBe(true);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "no page overflow").toBe(true);
         return;
       }

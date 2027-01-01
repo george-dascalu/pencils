@@ -1536,7 +1536,29 @@ html.task-page-open,
   .phone-task-meta > span:not([class]) { grid-area: 1 / 1; min-width: 0; margin-inline-start: 16px; overflow: hidden; text-overflow: ellipsis; }
   .phone-task-meta > .phone-task-fields { grid-column: 2; display: flex; }
   .phone-task-fields > [data-field="status"] { display: flex; flex: 1 1 auto; justify-content: center; }
+  /* List has one line for a card (F0.24-86). The title takes the width that the values leave. */
+  .task-row:has(> .phone-line) { padding-block: 2px; }
+  .task-row > .phone-line { --phone-date: 56px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 0; min-height: var(--control-height); padding-block: 0; }
+  .phone-line > .phone-task-open { display: flex; flex: 1 1 0; align-items: center; gap: 6px; }
+  .phone-line > .phone-task-open > .icon { flex: none; width: 14px; height: 14px; }
+  /* The title keeps 100px: the ID then shows its number only (card-key.js). */
+  .phone-line .phone-task-title { flex: 1 1 100px; }
+  .phone-line .card-key { flex: 0 1000 auto; min-width: 24px; max-width: 72px; overflow: hidden; color: var(--muted); font-size: var(--type-meta); white-space: nowrap; }
+  .phone-line > :is(.phone-field, .phone-task-fields) { position: relative; z-index: 1; } /* above the target of the title */
+  .phone-line .phone-field { margin-block: 0; }
+  /* The dot of the status has the space of a dot, and the target of a finger. */
+  .phone-line > [data-field="status"] { width: 44px; margin-inline: -16px -8px; }
+  .phone-line > .phone-task-fields { display: flex; flex: none; margin-inline-start: 4px; }
+  /* A value keeps its column when the one after it is not there. A column without any card gives its room to the titles. */
+  #view-content:not(:has(.phone-line [data-field="priority"])) .phone-line { --box-priority: 0; }
+  #view-content:not(:has(.phone-line .phone-due)) .phone-line { --box-date: 0; }
+  .phone-line .phone-field[data-field="assignee"]:not(:has(+ [data-field="priority"])) { margin-inline-end: calc(44px * var(--box-priority)); }
+  .phone-line > .phone-task-fields:not(:empty, :has(> .phone-due)) { margin-inline-end: calc(var(--phone-date) * var(--box-date)); }
+  .phone-line .phone-due { width: var(--phone-date); justify-items: end; } /* Safari does not take the width of the row from flex-basis */
+  .phone-line .phone-due:not(:has(> .task-repeat-mark)) { padding-inline-end: 6px; }
+  .phone-line .due { line-height: 1.15; text-align: end; }
 }
+@media (max-width: 340px) { .phone-line .card-key { display: none; } }
 
 /* Comments and history are panes of the task panel; the panel's own close button is the only one. */
 .task-dialog .task-comments-panel [data-comments-close],

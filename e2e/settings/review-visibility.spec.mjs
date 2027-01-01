@@ -65,9 +65,19 @@ test.describe("phone width", () => {
     await expect(page.locator(".calendar-agenda")).toHaveCount(1);
     await page.keyboard.press("Escape");
     await expect(page.locator("[data-calendar-unscheduled]")).toHaveAttribute("aria-label", "Cards with no date: 1");
-    await page.locator("[data-calendar-unscheduled]").click();
+    await clickControl(page.locator("[data-calendar-unscheduled]"));
     await expect(page.locator(".calendar-unscheduled [data-calendar-card]")).toHaveCount(1);
     await expect(page.locator(".calendar-unscheduled")).toContainText("Parent context");
+  });
+
+  test("Overview names no person when the project has no assignees", async ({ page }) => {
+    const project = await app.store.createProject({ title: "No people", schema: { off: ["assignee"] } });
+    await app.store.createTask(project.id, { title: "Water the beds", due: "2026-10-01" });
+    await page.goto(`${app.base}/#project/${project.id}/overview`);
+    await expect(page.locator(".dashboard-deadlines button")).toContainText("Water the beds");
+    await expect(page.locator(".dashboard-deadlines")).not.toContainText("Unassigned");
+    await page.goto(`${app.base}/#project/${app.project.id}/overview`);
+    await expect(page.locator(".dashboard-deadlines button").first()).toContainText("Unassigned");
   });
 
   test("an Overview metric opens its tasks in the list, paged", async ({ page }) => {

@@ -53,8 +53,10 @@ onDevices(["desktop", "phone"], () => {
     await expect(side).toBeHidden();
   });
 
-  test("the next days come in from the right, and the days before from the left", async ({ page }) => {
+  test("the next days come in from the right, and the days before from the left", async ({ page, device }) => {
     await open(page, "calendar");
+    // A phone has no arrows in Month, Week and the Planner (F0.24-85).
+    if (device === "phone") await (await reveal(page.locator("#calendar-mode"))).selectOption("agenda");
     const next = page.locator('[data-feature="month-next"]:visible');
     await next.waitFor();
     // Each step as the page starts it: which days moved, from where, and for how long.

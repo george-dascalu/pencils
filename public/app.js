@@ -76,6 +76,7 @@ import { kanbanBoard } from "./kanban-view.js";
 import { listRows } from "./list-view.js";
 import { taskFields } from "./task-fields.js";
 import { taskTree } from "./tree-view.js";
+import { showViewTools } from "./view-tools.js";
 import { compareTaskOrder } from "./task-order-model.js";
 import { SaveQueue } from "./sync.js";
 import { setHTML } from "./morph.js";
@@ -3134,6 +3135,7 @@ document.addEventListener("keydown", (event) => {
   }
   if (event.key === "/") {
     event.preventDefault();
+    showViewTools();
     $("#search, #settings-find")?.focus();
   }
   if (["board", "drawing"].includes(state.view) && state.project) {

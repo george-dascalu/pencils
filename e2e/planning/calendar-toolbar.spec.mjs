@@ -7,8 +7,8 @@ onDevices(['desktop','ipad','ipad-portrait','phone'],()=>test('calendar centres 
   await (await reveal(page.locator('#calendar-mode'))).selectOption('week');
   if(await page.locator('.mobile-view-options[open]').count()) await page.getByRole('button',{name:'Close view options',exact:true}).click();
   const period=page.locator('.planning-period');
-  const p=await period.boundingBox();
-  expect(p.x+p.width/2).toBeCloseTo(page.viewportSize().width/2,0);
+  const p=device!=='phone' && await period.boundingBox(); // a phone has the period at the left (phone-bars.spec.mjs)
+  if(p) expect(p.x+p.width/2).toBeCloseTo(page.viewportSize().width/2,0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
   if(device!=='phone') {
     const left=await page.locator('.toolbar-left').boundingBox(), right=await page.locator('.planning-options').boundingBox();
@@ -29,8 +29,8 @@ onDevices(['desktop','ipad','ipad-portrait','phone'],()=>test('calendar centres 
   for(const mode of ['month','agenda']) {
     await (await reveal(page.locator('#calendar-mode'))).selectOption(mode);
     if(await page.locator('.mobile-view-options[open]').count()) await page.getByRole('button',{name:'Close view options',exact:true}).click();
-    const box=await period.boundingBox();
-    expect(box.x+box.width/2).toBeCloseTo(page.viewportSize().width/2,0);
+    const box=device!=='phone' && await period.boundingBox();
+    if(box) expect(box.x+box.width/2).toBeCloseTo(page.viewportSize().width/2,0);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
   }
   await reveal(page.locator('#calendar-mode'));
@@ -40,7 +40,7 @@ onDevices(['desktop','ipad','ipad-portrait','phone'],()=>test('calendar centres 
       const root=getComputedStyle(document.documentElement), swatch=document.createElement('div');
       swatch.style.backgroundColor=root.getPropertyValue('--surface');document.body.append(swatch);
       const expected=getComputedStyle(swatch).backgroundColor;swatch.remove();
-      return ['[data-calendar-unscheduled]','#calendar-mode-button'].every(s=>getComputedStyle(document.querySelector(s)).backgroundColor===expected);
+      return [...document.querySelectorAll('[data-calendar-unscheduled], #calendar-mode-button')].filter(el=>innerWidth>600||!el.matches('#calendar-mode-button')).every(el=>getComputedStyle(el).backgroundColor===expected);
     })).toBe(true);
   }
 }));
@@ -67,7 +67,7 @@ onDevices(['desktop', 'ipad', 'phone'], () => test('calendar icon menus show nam
   await expect(layout).toBeFocused();
   for (const button of [layout, rows]) {
     const r = await button.boundingBox();
-    if (device !== 'phone' || button === rows) expect(r.width).toBe(r.height); // a phone's Layout row also has its words
+    expect(r.width).toBe(r.height);
     expect(r.height).toBe(device === 'desktop' ? 32 : 44);
   }
   await expect(page.locator('[data-card-ids]')).toHaveCount(1);

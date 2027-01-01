@@ -1,6 +1,7 @@
 // A project says for each card type if its cards have a status. A card without one is in no count and no Kanban column.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { newCard } from "../helpers/new-card.mjs";
+import { reveal } from "../helpers/menu-controls.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Garden", key: "GAR", schema: { types: ["task", "idea"] } });
@@ -58,6 +59,16 @@ test.describe("the views", () => {
     await expect(page.locator(`[data-card="${app.dig.id}"]`)).toBeVisible();
     await expect(page.locator(`[data-card="${app.pond.id}"]`)).toHaveCount(0);
   });
+
+  onDevices(["phone"], () => test("on a phone, List shows no dot of a status for them, and the titles stay in line", async ({ page }) => {
+    await open(page, "list");
+    await (await reveal(page.locator("#group-by"))).selectOption("priority");
+    await page.getByRole("button", { name: "Close view options", exact: true }).click();
+    const part = (card, name) => page.locator(`[data-card="${card.id}"] .phone-line ${name}`);
+    await expect(part(app.pond, ".phone-task-title")).toBeVisible();
+    expect([await shown(part(app.pond, ".task-color-dot")), await shown(part(app.dig, ".task-color-dot"))]).toEqual([false, true]);
+    expect((await part(app.pond, ".phone-task-open").boundingBox()).x).toBe((await part(app.dig, ".phone-task-open").boundingBox()).x);
+  }));
 
   test("they are in no count of Overview and Calendar, and in no filter for open or completed cards", async ({ page }) => {
     await open(page, "overview");

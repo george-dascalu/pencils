@@ -5,11 +5,11 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Added
-- **F0.24-85** A project chooses for each card type if its cards have a status: Settings → Card types, the column Status.
+- **F0.24-89** A project chooses for each card type if its cards have a status: Settings → Card types, the column Status.
   - A card of a type without a status is not open and not done. It is in no count, and it blocks no other card.
   - Kanban does not show these cards. List has them in a group of their own, "No status", and Table and Tree keep an empty place.
   - The card page and the menus leave Status out. When you give the type its status back, each card has its old status again.
-- **F0.24-86** Trackers: a card that holds entries over time, such as a weight, a workout, a medicine or a habit.
+- **F0.24-90** Trackers: a card that holds entries over time, such as a weight, a workout, a medicine or a habit.
   - Choose New → Tracker. You say what an entry holds: up to 8 fields, each a number with a unit, a choice, a scale or a text. With no field, an entry only says that you did it.
   - Start from Empty, Weight, Workout, Medicine, Habit or Mood, or from one of your own trackers. You can change each part, also later.
   - Press Log in the card or on Overview. The form has your last values. Undo takes the entry back, and a press on an entry changes or deletes it.
@@ -17,6 +17,26 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - One tracker can hold many things, such as all your exercises: give it a choice with up to 60 options. Choose an exercise above the chart, and the line, the numbers and the list are about it. Log fills in the values of the last entry of that exercise.
   - Each entry is one line in the text of the card, such as `- 2027-01-01 07:12 80.6 kg, late dinner`. You can write such lines yourself, in Pencils or in Obsidian. Pencils tells you about a line that it cannot read.
   - A tracker has no status. The first one adds the card type Tracker to the project.
+
+### Changed
+- **F0.24-85** On a phone, the Calendar and Capacity have one bar in place of two or three.
+  - In the Calendar the period is at the left: tap it to choose a date. Today, Group by (Planner) and Layout are buttons at the right. Before, Layout was a menu inside View options.
+  - In Capacity the week is at the left, with its two arrows at the right. This week, Measure, Scope and Team stay in View options.
+  - The search and the filters are behind the button Search and filter. Their row stays while a search or a filter is on. The button for cards with no date is in this row too.
+  - In Month, Week and the Planner, swipe to move: the two arrows are gone. Agenda and Capacity keep their arrows.
+  - In the Planner, the name and the number of a day are on one line.
+  - In Obsidian on a phone, the button in the header of the tab opens the search and the filters of Calendar, Capacity and Timeline.
+- **F0.24-86** On a phone, each card in List has one line, so the screen shows approximately one and a half times as many cards.
+  - The title is at the left. The assignee, the priority and the date are at the right, and each shows only when it says something: no "Unassigned" and no Medium.
+  - The status is in the heading of the group. When you group by another field, a dot before the title shows the status, and a tap changes it.
+  - To set a value that does not show, press the card for a moment, or open it. Tree keeps its two lines.
+
+### Fixed
+- **F0.24-87** On a phone and an iPad, the page buttons of Tree and Table are above the bar at the bottom. Before, the bar covered them.
+  - Overview no longer shows "Unassigned" on its cards when the project has no assignees.
+- **F0.24-88** Two tests of Documents no longer depend on the speed of the computer. This changes nothing in the app.
+  - The test of the document list waits for the answer to a save before the next drag.
+  - The test of the personal space reads the address, not the header, which shows the open document.
 
 ## 0.24.84 — 2027-01-01
 

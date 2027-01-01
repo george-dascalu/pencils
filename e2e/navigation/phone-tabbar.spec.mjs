@@ -284,10 +284,10 @@ onDevices(["phone", "small"], () => test("the view's row sits beside the floatin
     await expect(page.locator(".sidebar.open")).toHaveCount(1);
     await page.keyboard.press("Escape");
   }
-  // The period under the row keeps its title between its arrows.
+  // The period leads the one bar of Capacity, with its arrows after it.
   await open(page, "capacity");
-  const [prev, title, next] = await Promise.all(["[data-feature$='-prev']", "h2", "[data-feature$='-next']"].map((s) => page.locator(`#view-toolbar .planning-period > ${s}`).boundingBox()));
-  expect(title.x >= prev.x + prev.width - 1 && title.x + title.width <= next.x + 1, `${device}: the period title fits between its arrows`).toBe(true);
+  const [prev, title] = await Promise.all(["[data-feature$='-prev']", "h2"].map((s) => page.locator(`#view-toolbar .planning-period > ${s}`).boundingBox()));
+  expect(title.x + title.width, `${device}: the period title ends before its arrows`).toBeLessThanOrEqual(prev.x + 1);
   const text = await page.locator("#view-toolbar .planning-period > h2").evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().toJSON(); });
-  expect(text.right, `${device}: the title's text stops before the next arrow`).toBeLessThanOrEqual(next.x + 1);
+  expect(text.right, `${device}: the title's text stops before the arrows`).toBeLessThanOrEqual(prev.x + 1);
 }));

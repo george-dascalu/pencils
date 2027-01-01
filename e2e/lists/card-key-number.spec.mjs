@@ -27,11 +27,11 @@ function checkKeys(list, label) {
 
 onDevices(["phone", "small"], () => test("phone rows show the card number when the ID would be cut, and their field boxes fit the status and date", async ({ page, device }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/list`);
-  const meta = page.locator(".task-row .phone-task-meta > span:not([class])");
-  await expect(meta).toHaveCount(4);
+  const line = page.locator(".task-row .phone-line .card-key"), meta = page.locator(".task-row .phone-task-meta > span:not([class])");
+  await expect(line).toHaveCount(4);
   // Keys are fitted in the frame after they are laid out.
-  await expect.poll(async () => (await keys(meta)).every((key) => !key.cut && key.text !== key.full)).toBe(true);
-  checkKeys(await keys(meta), device);
+  await expect.poll(async () => (await keys(line)).every((key) => !key.cut && key.text !== key.full)).toBe(true);
+  checkKeys(await keys(line), device);
   // A Tree row has a toggle and no space for a number: it shows the whole ID or nothing.
   await page.goto(`${app.base}/#project/${app.project.id}/tree`);
   await expect(page.locator(".tree-row")).toHaveCount(4);

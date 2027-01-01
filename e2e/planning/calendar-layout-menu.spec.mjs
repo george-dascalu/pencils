@@ -26,13 +26,8 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
     await expect(page.locator('[data-card-ids]')).toHaveCount(1);
     await expect(page.locator('[data-card-ids]')).toBeHidden();
     await openMenu(page);
-    // The button has the icon of the layout, in the middle. A phone's row in View options has room for the words.
-    const inside = await button(page).evaluate(el => {
-      const r = el.getBoundingClientRect(), icon = el.querySelector('.icon').getBoundingClientRect(), last = [...el.children].filter(c => c.getClientRects().length).at(-1).getBoundingClientRect();
-      return { icon: icon.x + icon.width / 2 - r.x - r.width / 2, end: r.right - last.right, words: !!el.querySelector('.calendar-layout-value').getClientRects().length };
-    });
-    if (device === 'phone') { expect(inside.words).toBe(true); expect(inside.end).toBeGreaterThanOrEqual(6); }
-    else { expect(inside.words).toBe(false); expect(Math.abs(inside.icon)).toBeLessThan(1); }
+    // The button has the icon of the layout, in the middle.
+    expect(Math.abs(await button(page).evaluate(el => { const r = el.getBoundingClientRect(), icon = el.querySelector('.icon').getBoundingClientRect(); return icon.x + icon.width / 2 - r.x - r.width / 2; }))).toBeLessThan(1);
     await expect(panel(page).getByRole('button')).toHaveText(['Month', 'Week', 'Planner', 'Agenda', '1 day', '3 days', '5 days (Mon–Fri)', '7 days', 'Card IDs']);
     await expect.poll(() => chosen(page)).toEqual(['Week', '7 days', 'Card IDs']);
     await expect(panel(page).getByRole('separator')).toHaveCount(2);
@@ -45,7 +40,7 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
     const box = await panel(page).boundingBox(), { width, height } = page.viewportSize();
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width);
-    expect(box.y + Math.min(box.height, height)).toBeLessThanOrEqual(device === 'phone' ? Infinity : height);
+    expect(box.y + box.height).toBeLessThanOrEqual(height);
 
     // The days go with the layout, and a choice closes the menu.
     await row(page, '3 days').click();
@@ -99,19 +94,4 @@ test('the keyboard opens the Layout menu, goes through all its rows and closes i
   await expect(page.locator('.week-board')).toBeVisible();
   await expect(button(page)).toHaveAccessibleName('Layout: Planner, 7 days');
   await expect(button(page)).toBeFocused();
-});
-
-for (const height of [844, 620]) onDevices(['phone'], () => {
-  test(`a tap on Layout in View options brings its choices into view on a screen of ${height}px`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height });
-    await open(page, 'board');
-    if (!await page.locator('.mobile-view-options[open]').count()) await page.locator('.mobile-view-options > summary').click();
-    await expect(panel(page)).toBeHidden();
-    await page.locator('.mobile-view-options-panel').evaluate(el => { el.scrollTop = el.scrollHeight; });
-    const box = await button(page).boundingBox();
-    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
-    // Nothing else scrolls here: the rows that a person sees after the tap.
-    const seen = () => page.evaluate(() => [...document.querySelectorAll('[data-board-menu="calendar-layout"] .board-menu-panel > button')].filter(el => { const r = el.getBoundingClientRect(); return r.height && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }).length);
-    await expect.poll(seen).toBeGreaterThanOrEqual(height > 800 ? 9 : 5);
-  });
 });

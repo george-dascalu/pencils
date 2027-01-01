@@ -14,7 +14,7 @@ const app = useApp(async (store) => {
 });
 
 onDevices(["phone", "ipad", "desktop"], () => test("a tree without subtasks lines up with List", async ({ page, device }) => {
-  const title = device === "phone" ? ".phone-task-title" : "input.task-title";
+  const title = device === "phone" ? ".phone-task-open" : "input.task-title";
   const left = async (project, view) => {
     await page.goto(`${app.base}/#project/${project.id}/${view}`);
     await expect(page.locator(".main")).toHaveAttribute("data-layout-view", view);

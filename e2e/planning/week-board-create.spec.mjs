@@ -1,6 +1,7 @@
 // Owner request: each Week board cell creates a card inline, inheriting its day and group.
 import { test, expect, useApp, onDevices } from '../fixtures.mjs';
 import { reveal } from '../helpers/menu-controls.mjs';
+import { goToDay } from '../helpers/agenda-range.mjs';
 
 test.use({ allowErrors: [/503/] });
 const day = '2026-11-05';
@@ -151,7 +152,7 @@ onDevices(['ipad', 'phone'], () => {
 // edge, and a later redraw of it mustn't bring back the last week's position. Since F0.24-83 the days go on, so the next
 // period starts at the day after the last one in view.
 onDevices(['ipad', 'phone'], () => {
-  test('another week starts at its left edge and stays there across redraws', async ({ page }) => {
+  test('another week starts at its left edge and stays there across redraws', async ({ page, device }) => {
     await open(page);
     // The day right of the row names.
     const first = () => page.locator('.week-board-scroll').evaluate(el => {
@@ -161,12 +162,14 @@ onDevices(['ipad', 'phone'], () => {
     await expect.poll(first).toBe('2026-11-02');
     await page.locator('.week-board-day-head[data-calendar-date="2026-11-05"]').evaluate(el => el.scrollIntoView({ inline: 'start', block: 'nearest' }));
     await expect(page.locator('.planning-period h2')).toHaveText('5 Nov – 11 Nov 2026');
-    await page.locator('[data-feature="month-next"]').click();
-    await expect.poll(first).toBe('2026-11-12');
+    // A phone has the date picker of the period, which goes to the week of the day; the arrow goes on from the last day.
+    const phone = device === 'phone', day = phone ? '2026-11-09' : '2026-11-12';
+    await (phone ? goToDay(page, day) : page.locator('[data-feature="month-next"]').click());
+    await expect.poll(first).toBe(day);
     // Opening a cell's editor redraws the board.
-    const target = page.locator('.week-board-cell[data-calendar-date="2026-11-12"][data-week-board-value="morning"]');
+    const target = page.locator(`.week-board-cell[data-calendar-date="${day}"][data-week-board-value="morning"]`);
     await target.getByRole('button', { name: /Add card/ }).tap();
     await expect(target.locator('form')).toBeVisible();
-    await expect.poll(first, 'no position from the last week').toBe('2026-11-12');
+    await expect.poll(first, 'no position from the last week').toBe(day);
   });
 });

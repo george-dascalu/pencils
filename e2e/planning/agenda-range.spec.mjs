@@ -52,11 +52,11 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
     await dates.locator('input[name="to"]').fill('2026-10-09');
     await dates.getByRole('button', { name: 'Show dates' }).click();
     await closeOptions(page);
-    await expect(page.locator('.planning-period h2')).toHaveText(/1 Oct – 9 Oct 2026/);
+    await expect(page.locator('.planning-period h2')).toHaveText('1 Oct – 9 Oct 2026');
     await expect.poll(() => shown(page)).toEqual(['2026-10-05']);
     // Previous and next keep the range's length.
     await page.locator('[data-feature="month-next"]').click();
-    await expect(page.locator('.planning-period h2')).toHaveText(/10 Oct – 18 Oct 2026/);
+    await expect(page.locator('.planning-period h2')).toHaveText('10 Oct – 18 Oct 2026');
     await expect.poll(() => shown(page)).toEqual(['2026-10-14']);
     // A quick range closes the menu and is remembered.
     await openRange(page);
