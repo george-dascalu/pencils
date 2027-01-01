@@ -71,7 +71,9 @@ async function run(assert, seed, seconds) {
     };
     const stop = async (role) => { const child = children[role]; child.kill("SIGKILL"); await child.failed; };
     await Promise.all(["app", "plugin"].map(start));
-    for (const until = Date.now() + seconds * 1000; Date.now() < until;) {
+    // On a slow computer, a program that sleeps for most of the run needs more time for its saves.
+    const few = async () => { const text = await fs.readFile(logOf(root), "utf8"); return ["app", "plugin"].some((role) => text.split(`"word":"${role}`).length < 8); };
+    for (const until = Date.now() + seconds * 1000; Date.now() < until || (Date.now() < until + 20_000 && await few());) {
       await wait(200 + pick(900));
       const role = ["app", "plugin"][pick(2)];
       if (process.env.SLEEP) { // as a computer that stops the program for longer than the lock waits
