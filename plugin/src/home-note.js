@@ -2,7 +2,7 @@
 export const HOME = "Home device.md";
 // A version that writes another form gets the next number, and puts it into the note before its first save. A device with
 // an older version then changes nothing, because it would damage the new form.
-export const FORMAT = 2; // 2: a file has its title as its name (F0.24-86)
+export const FORMAT = 2; // 2: a file has its title as its name (F0.24-90)
 
 // Without an ID: Sync merged the note from two, or a person changed it. An empty note is no note: Obsidian empties a file
 // before it writes the text, and the app can stop between the two. Without a format: the note says nothing about the files.

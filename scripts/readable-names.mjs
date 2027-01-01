@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Gives the files of a vault from before F0.24-86 the names of their titles (server/names.js). First stop the server that
+// Gives the files of a vault from before F0.24-90 the names of their titles (server/names.js). First stop the server that
 // uses the vault.
 //   node scripts/readable-names.mjs <vault>                          shows the new names and changes nothing
 //   node scripts/readable-names.mjs <vault> --apply --copy <folder>  makes a copy of the vault, checks it, and gives the names

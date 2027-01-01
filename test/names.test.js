@@ -1,4 +1,4 @@
-// A project is a folder and an organisation is a note. A person can give each of them any name: the ID is in the note (F0.24-85).
+// A project is a folder and an organisation is a note. A person can give each of them any name: the ID is in the note (F0.24-89).
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";

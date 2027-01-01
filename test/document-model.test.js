@@ -5,7 +5,7 @@ import { documentHeadings, documentSection, documentReference, resolveDocument, 
 test("document references resolve stable vault paths and avoid ambiguous titles", () => {
   const a = { id: "d-a", file: "Projects/p-a/documents/d-a.md", title: "Brief" };
   const b = { id: "d-b", file: "Projects/p-a/documents/d-b.md", title: "Brief" };
-  // No folder in a new link: a project folder can get another name (F0.24-85).
+  // No folder in a new link: a project folder can get another name (F0.24-89).
   assert.equal(documentReference(a), "d-a");
   assert.equal(resolveDocument("Projects/p-a/documents/d-a#Goals|Plan", [a, b]), a);
   assert.equal(resolveDocument("d-a.md", [a, b]), a);

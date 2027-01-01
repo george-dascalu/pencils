@@ -200,7 +200,7 @@ The title of a project, an organisation, a card, a document or a board is the na
 
 If you copy the file of a card or a document, both files have the same ID. Pencils then shows an error for this card and changes neither file, until you remove one of them. A copy of a board is a board of its own.
 
-Files from before 0.24.86 have their ID as the name, and keep it. To give them the names of their titles, stop the server, and run this script, which shows the new names and changes nothing:
+Files from before 0.24.90 have their ID as the name, and keep it. To give them the names of their titles, stop the server, and run this script, which shows the new names and changes nothing:
 
 ```bash
 node scripts/readable-names.mjs /path/to/vault
