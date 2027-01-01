@@ -104,7 +104,7 @@
 .calendar-drop-target { background: color-mix(in srgb, var(--green) 18%, var(--surface)) !important; }
 .calendar-placement { pointer-events: none; box-sizing: border-box; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border: 1px dashed var(--green) !important; background: color-mix(in srgb, var(--green) 18%, var(--surface)); color: var(--ink); font-size: var(--type-small); }
 .calendar .calendar-task.calendar-placement { padding: 2px 8px; z-index: 3; }
-.calendar-time-selection.calendar-placement { min-height: 0; }
+.calendar-time-selection.calendar-placement { min-height: 0; padding: 2px 4px; }
 .calendar-dragging { opacity: .4; }
 /* Also a .calendar, so the copy of the card keeps its styles; a single column, not the 7-column month. */
 .calendar-drag-preview.calendar { position: fixed; z-index: 220; display: grid; grid-template-columns: none; gap: 4px; pointer-events: none; border: 0; min-width: 0; }
@@ -283,8 +283,9 @@
 /* The pressed range looks as the new event that follows it (.calendar-week-draft), and its time stands where the
    form shows it, in the second row, or higher in a short range. The label is taller than a quarter: hidden
    overflow keeps it from making the hours taller. */
-.calendar-time-selection { position: absolute; z-index: 3; inset-inline: 2px; display: flex; flex-direction: column; min-height: 16px; padding-left: 9px; overflow: hidden; pointer-events: none; border-radius: var(--field-radius); background: color-mix(in srgb, var(--task-field-color) 10%, var(--surface)); box-shadow: inset 3px 0 var(--task-field-color), 0 0 0 1px var(--task-field-color); color: var(--muted); font-size: var(--type-small); font-variant-numeric: tabular-nums; line-height: 1.2; }
-.calendar-time-selection::before { content: ""; flex: 0 1 calc(1.5 * var(--control-height) - .6em); }
+.calendar-time-selection { position: absolute; z-index: 3; inset-inline: 2px; min-height: 16px; overflow: hidden; pointer-events: none; border-radius: var(--field-radius); }
+.calendar-time-selection:not(.calendar-placement) { display: flex; flex-direction: column; padding-left: 9px; outline: 1px solid transparent; background: color-mix(in srgb, var(--task-field-color) 10%, var(--surface)); box-shadow: inset 3px 0 var(--task-field-color), 0 0 0 1px var(--task-field-color); color: var(--muted); font-size: var(--type-small); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.calendar-time-selection:not(.calendar-placement)::before { content: ""; flex: 0 1 calc(1.5 * var(--control-height) - .6em); }
 
 .calendar-timed-card[data-calendar-active], .calendar-timed-card.calendar-time-resizing { z-index: 4; opacity: 1; }
 .calendar-timed-card > .calendar-time-resize { position: absolute; z-index: 2; width: var(--control-height); height: var(--control-height) !important; min-height: 0; padding: 0; border: 0; border-radius: var(--field-radius); background: transparent; color: var(--ink); display: grid; place-items: center; cursor: ns-resize; touch-action: none; opacity: 0; pointer-events: none; }

@@ -235,6 +235,75 @@ test("a swipe that ends between two days goes on to the next one, and never back
   await expect(heading(page)).toHaveText("3 Nov – 9 Nov 2026");
 });
 
+test("a scroll down at the end of the hours does not move the days", async ({ page }) => {
+  await open(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const box = await grid(page).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  for (const [end, down] of [["bottom", 40], ["top", -40]]) {
+    await grid(page).evaluate((el, down) => { el.scrollTop = down > 0 ? el.scrollHeight : 0; }, down);
+    for (let i = 0; i < 10; i++) await page.mouse.wheel(4, down);
+    await expect.poll(async () => await place(page) % 1, `some way aside at the ${end}`).toBeGreaterThan(.1);
+    await expect.poll(() => aligned(page)).toBe(true);
+    await expect(heading(page)).toHaveText("2 Nov – 8 Nov 2026");
+  }
+});
+
+// A busy browser can start the scroll long after the turn of the wheel.
+test("a swipe keeps its direction when its scroll starts late", async ({ page }) => {
+  await open(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await grid(page).evaluate(async (el) => {
+    el.dispatchEvent(new WheelEvent("wheel", { deltaX: 200, bubbles: true, cancelable: true }));
+    await new Promise((done) => setTimeout(done, 130));
+    el.scrollLeft += 1.3 * document.querySelector(".calendar-hours-day").getBoundingClientRect().width;
+  });
+  await expect(heading(page)).toHaveText("4 Nov – 10 Nov 2026");
+  await expect.poll(() => aligned(page)).toBe(true);
+});
+
+const turn = (page) => grid(page).evaluate((el) => el.dispatchEvent(new WheelEvent("wheel", { shiftKey: true, deltaY: 120, bubbles: true, cancelable: true })));
+const pause = async (page) => { await page.emulateMedia({ reducedMotion: "no-preference" }); await page.clock.install({ time: new Date("2026-11-04T12:00:00") }); await page.clock.pauseAt(new Date("2026-11-04T12:00:05")); };
+test("a slow frame in the movement loses no day, also when the all-day rows change", async ({ page }) => {
+  await open(page, async (add) => { for (const title of ["Rent due", "Key handover", "Lamp oil"]) await add(title, { due: "2026-11-03" }); return {}; });
+  await pause(page);
+  const from = await place(page);
+  for (let i = 0; i < 5; i++) await turn(page);
+  for (let frame = 0; frame < 8; frame++) { await page.clock.runFor(16); await place(page); }
+  expect(await place(page), "in the movement").toBeLessThan(from + 4.5);
+  await page.clock.fastForward(120);
+  await page.clock.resume();
+  await expect(heading(page)).toHaveText("7 Nov – 13 Nov 2026");
+  await expect.poll(() => aligned(page)).toBe(true);
+});
+
+test("a press on a day that goes out of view makes the event there, in view", async ({ page }) => {
+  await open(page);
+  await pause(page);
+  const from = await place(page);
+  await turn(page);
+  for (let frame = 0; frame < 60 && await place(page) < from + .6; frame++) await page.clock.runFor(16);
+  const slot = await day(page, "2026-11-02").locator('[data-hour="10"]').boundingBox(), hours = await page.locator(".calendar-hour-labels").boundingBox();
+  await page.mouse.click((slot.x + slot.width + hours.x + hours.width) / 2, slot.y + 4);
+  await page.clock.resume();
+  await expect(page.getByLabel("Event name")).toBeFocused();
+  await expect(page.locator('.calendar-hours-day[data-calendar-date="2026-11-02"] .calendar-week-draft')).toBeVisible();
+  await expect(heading(page)).toHaveText("2 Nov – 8 Nov 2026");
+  await expect.poll(() => aligned(page)).toBe(true);
+});
+
+test.describe("a narrow window", () => {
+  test.use({ viewport: { width: 560, height: 800 } });
+  test("the arrow keys go past the days drawn, also with reduced motion", async ({ page }) => {
+    await open(page);
+    await day(page, "2026-11-03").locator('[data-hour="9"]').focus();
+    // Two frames for each press: a held key is slower than that.
+    for (let i = 0; i < 40; i++) { await page.keyboard.press("ArrowRight"); await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))); }
+    await expect(heading(page)).toHaveText("12 Dec – 18 Dec 2026");
+    await expect.poll(() => place(page).then((at) => Math.abs(at - Math.round(at)))).toBeLessThan(.02);
+  });
+});
+
 test("many quick turns of the wheel, and many presses of an arrow key, each go a day, past the days drawn", async ({ page }) => {
   await open(page);
   await page.emulateMedia({ reducedMotion: "no-preference" });

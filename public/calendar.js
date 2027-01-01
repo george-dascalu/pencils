@@ -41,7 +41,7 @@ export function calendarView(ctx) {
   const arrangement = backlogArrangement(ctx);
   const create = calendarCreate(ctx), outside = calendarEvents(ctx);
   const eventControls = calendarEventControls(state);
-  calendarHourSelection(ctx, eventControls, create.startWeek);
+  calendarHourSelection(ctx, eventControls, startWeek);
   const now = calendarNow();
   const zoom = calendarZoom(ctx);
   let mode = storage.get("calendar-mode", mainWidth() <= 780 ? "agenda" : "month");
@@ -981,7 +981,7 @@ export function calendarView(ctx) {
   }
   // Week's own movement towards a day. A new goal keeps the speed, so turns of the wheel that follow each other
   // are one movement: the browser's smooth scroll starts again from a stop at each of them (F0.24-77).
-  let glide = null, swipe = null;
+  let glide = null, swipe = null; // `swipe`: how far the wheel went each way since its last rest, and when
   function weekStop() { glide?.sc.removeAttribute("data-gliding"); glide = null; }
   function weekGlide(sc, to) {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) { sc.scrollLeft = to; return; }
@@ -993,7 +993,7 @@ export function calendarView(ctx) {
       if (glide !== g) return;
       // Another scroll, a press on a card or a redraw takes over.
       if (!sc.isConnected || drag || Math.abs(sc.scrollLeft - g.at) > 1) return weekStop();
-      // A spring without a bounce: most of the way in a quarter of a second.
+      // It slows down towards its goal and does not go past it: most of the way in a quarter of a second.
       const ms = Math.min(50, Math.max(0, time - g.time)), pull = .012, fade = Math.exp(-pull * ms), far = g.x - g.to, push = g.speed + pull * far;
       g.time = time;
       g.x = g.to + (far + push * ms) * fade;
@@ -1001,24 +1001,34 @@ export function calendarView(ctx) {
       const there = Math.abs(g.x - g.to) < .5 && Math.abs(g.speed) < .02;
       sc.scrollLeft = there ? g.to : g.x;
       g.at = sc.scrollLeft;
-      if (there) weekStop(); else requestAnimationFrame(step);
+      if (there) { weekStop(); settle(sc); } else requestAnimationFrame(step);
     });
   }
   // A scroll came to rest. Between two days a swipe goes on to the next one in its direction, and any other scroll
   // to the nearest. On touch the browser does this itself (scroll-snap-type), together with the fling.
   function weekAlign(sc) {
-    const from = swipe, width = mode === "week" && state.view === "calendar" && sc.isConnected && !drag && !touching && !glide && columnWidth(sc);
-    swipe = null;
+    const width = mode === "week" && state.view === "calendar" && sc.isConnected && !drag && !touching && !glide && columnWidth(sc);
     if (width && getComputedStyle(sc).scrollSnapType === "none") {
-      const at = sc.scrollLeft / width, way = from ? sc.scrollLeft - from.left : 0, aside = from && Math.abs(way) < Math.abs(sc.scrollTop - from.top);
-      const to = (!way || aside ? Math.round(at) : way > 0 ? Math.ceil(at - .1) : Math.floor(at + .1)) * width;
-      if (Math.abs(sc.scrollLeft - to) > 1) { weekGlide(sc, to); return true; }
+      const at = sc.scrollLeft / width, way = swipe && Math.abs(swipe.x) > Math.abs(swipe.y) ? swipe.x : 0;
+      // The last place is not always at a day: there the days wait for more days.
+      const to = Math.min(sc.scrollWidth - sc.clientWidth, (!way ? Math.round(at) : way > 0 ? Math.ceil(at - .1) : Math.floor(at + .1)) * width);
+      if (Math.abs(sc.scrollLeft - to) > 1) { swipe = null; weekGlide(sc, to); return true; }
     }
   }
   // Shift and a notch of the wheel, or an arrow key, go a whole day on.
   function weekTurn(sc, days) {
     const width = columnWidth(sc);
     if (width) weekGlide(sc, (Math.round((glide ? glide.to : sc.scrollLeft) / width) + days) * width);
+  }
+  // A press in the middle of a movement: its day stays in view, or its new event would open out of view.
+  const weekNear = (sc, day) => {
+    const width = columnWidth(sc), i = weekColumns(sc).findIndex(el => el.dataset.calendarDate === day);
+    return Math.min(i, Math.max(i - shownDays().length + 1, Math.round((glide ? glide.to : sc.scrollLeft) / width))) * width;
+  };
+  function startWeek(defaults, shown) {
+    const sc = weekScroll(), to = weekNear(sc, defaults.start || defaults.due);
+    if (to >= 0 && Math.abs(sc.scrollLeft - to) > 1) { weekStop(); sc.scrollLeft = to; weekScrolled(sc); }
+    create.startWeek(defaults, shown);
   }
   function weekWheel(sc, e) {
     const delta = (e.deltaX || e.deltaY) * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 120 : 1);
@@ -1042,7 +1052,7 @@ export function calendarView(ctx) {
     const gap = !strip.contains(document.activeElement) && stripRows(stripWeek([...shownTasks, ...outside.between(days[0], days.at(-1))], days, view), view) < Number(strip.style.getPropertyValue("--calendar-lanes"));
     if (first >= room && days.length - first - view.length >= room && !gap || view.includes(create.draftDay())) {
       // Every write stops a smooth scroll that a slow frame holds up, and would leave the week between two days.
-      if (shift) { sc.scrollTop += shift; weekPlace(sc); }
+      if (shift) { sc.scrollTop += shift; if (!glide) weekPlace(sc); }
       return;
     }
     const draft = create.weekDraft(runDays()), run = weekParts(draft), left = sc.scrollLeft, going = glide, kept = new Map(old.map(el => [el.dataset.calendarDate, el]));
@@ -1063,7 +1073,6 @@ export function calendarView(ctx) {
     const moved = (run.days.indexOf(view[0]) - first) * width;
     sc.scrollLeft = left + moved;
     if (going) Object.assign(going, { x: going.x + moved, to: going.to + moved, at: sc.scrollLeft });
-    if (swipe) swipe.left += moved;
     weekShow(sc, sc.scrollLeft / width, width);
     weekLanes(sc);
     now.restore();
@@ -1100,7 +1109,10 @@ export function calendarView(ctx) {
   }, true);
   // A finger resting mid-scroll is no settled scroll either: weeks wait for it to lift.
   let settled = 0, touching = false, wheeled = false;
-  const settle = sc => { clearTimeout(settled); settled = setTimeout(() => mode === "week" ? weekAlign(sc) || weekSettled(sc) : monthExtend(sc), mode === "week" && wheeled ? 70 : 150); };
+  const settle = sc => { clearTimeout(settled); settled = setTimeout(() => {
+    if (mode !== "week") return monthExtend(sc);
+    if (!glide && !weekAlign(sc)) { weekSettled(sc); weekAlign(sc); } // a glide settles at its end
+  }, mode === "week" && wheeled ? 70 : 150); };
   document.addEventListener("scroll", e => {
     if (!(e.target instanceof Element && e.target.matches(".calendar-scroll, .calendar-hours-scroll"))) return;
     if (!scrollFrame) scrollFrame = requestAnimationFrame(() => (mode === "week" ? weekScrolled : monthScrolled)(e.target));
@@ -1112,14 +1124,20 @@ export function calendarView(ctx) {
     wheeled = true; settle(sc);
     if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !state.toolDragging) { e.preventDefault(); weekWheel(sc, e); return; }
     weekStop();
-    swipe ??= { left: sc.scrollLeft, top: sc.scrollTop };
+    if (!swipe || e.timeStamp - swipe.time > 300) swipe = { x: 0, y: 0 };
+    swipe.x += e.deltaX; swipe.y += e.deltaY; swipe.time = e.timeStamp;
   }, { capture: true, passive: false });
   document.addEventListener("keydown", e => {
     const sc = weekScroll(), days = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (!days || e.defaultPrevented || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || !sc?.contains(e.target) || e.target.matches("input, textarea, select")) return;
     e.preventDefault();
+    wheeled = true;
     weekTurn(sc, days);
   });
+  document.addEventListener("pointerdown", e => {
+    const day = glide && e.target.closest?.(".calendar-hours-day");
+    if (day) weekGlide(glide.sc, weekNear(glide.sc, day.dataset.calendarDate));
+  }, true);
   document.addEventListener("touchstart", e => { if (e.target instanceof Element && e.target.closest(".calendar-scroll")) { touching = true; wheeled = false; weekStop(); } }, { capture: true, passive: true });
   for (const type of ["touchend", "touchcancel"])
     document.addEventListener(type, e => {
@@ -1147,7 +1165,7 @@ export function calendarView(ctx) {
     }
     if (action === "date-task") {
       const defaults = { due: el.dataset.date };
-      if (mode === "week") create.startWeek(defaults);
+      if (mode === "week") startWeek(defaults);
       else ctx.taskDialog(null, defaults);
       return true;
     }
