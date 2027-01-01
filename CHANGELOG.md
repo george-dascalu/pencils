@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.24.94 — 2027-01-01
 
 ### Added
 - **F0.24-94** You can find a card, a document or a board by its title in the file list and the search of Obsidian, because the title is the name of its file.
