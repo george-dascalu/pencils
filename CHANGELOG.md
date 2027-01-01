@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## 0.24.81 — 2027-01-01
+## Unreleased
 
 ### Added
 - **F0.24-85** You can find a card, a document or a board by its title in the file list and the search of Obsidian, because the title is the name of its file.
@@ -18,6 +18,8 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ### Changed
 - **F0.24-85** A link that you choose from the list, "Link mentions" and Alt+Enter in Search write the name of the file: `[[Brief|the brief]]`. So the link opens in Obsidian too. Old links still work.
 - **F0.24-85** A link to a card or a document follows its new title in each form: `[[name]]`, `[[../tasks/name|text]]` and `[text](name.md)`. Links in code stay as they are.
+
+## 0.24.81 — 2027-01-01
 
 ### Added
 - **F0.24-76** In the Obsidian plugin, you choose what a click on a card opens: Settings → Pencils → Open a card in.
