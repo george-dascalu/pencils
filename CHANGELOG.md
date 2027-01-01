@@ -5,19 +5,19 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Added
-- **F0.24-90** You can find a card, a document or a board by its title in the file list and the search of Obsidian, because the title is the name of its file.
+- **F0.24-92** You can find a card, a document or a board by its title in the file list and the search of Obsidian, because the title is the name of its file.
   - This is the same for the folder of a project and the note of an organisation: `Projects/Garden` and not `Projects/p-1a2b3c4d`.
   - When you change a title in Pencils, the name of the file follows. The links in the cards, documents and boards of the project follow too.
   - Two files with the same title get a number: `Dig` and `Dig 2`. A card and a document of one project also get two names, so a link has one target. Characters that Obsidian, Windows or iOS do not permit become spaces.
   - New files get a name at once. Files from before keep their ID as the name until you change them. In Obsidian: **Settings → Pencils → Names of the files**, on the home device. For a server: `scripts/readable-names.mjs`. Both show the new names first, and both have a way back.
   - In Obsidian, only the home device gives names. A new card of a phone has its ID as the name for a few minutes.
   - An earlier version of Pencils does not show the projects and the files that have names. It deletes nothing. Go back to the IDs before you install an earlier version. A plugin with an earlier version saves no change, so give each device the new version.
-- **F0.24-89** You can give the folder of a project, the note of an organisation, and the file of a card, a document or a board another name in Obsidian or in your file program. Pencils finds them by the ID in the file, and then leaves the name alone.
+- **F0.24-91** You can give the folder of a project, the note of an organisation, and the file of a card, a document or a board another name in Obsidian or in your file program. Pencils finds them by the ID in the file, and then leaves the name alone.
   - Two files with the same ID, for example a card and its copy, show an error. Pencils changes neither until you remove one. A copy of a board is a board of its own, as before.
 
 ### Changed
-- **F0.24-90** A link that you choose from the list, "Link mentions" and Alt+Enter in Search write the name of the file: `[[Brief|the brief]]`. So the link opens in Obsidian too. Old links still work.
-- **F0.24-90** A link to a card or a document follows its new title in each form: `[[name]]`, `[[../tasks/name|text]]` and `[text](name.md)`. Links in code stay as they are.
+- **F0.24-92** A link that you choose from the list, "Link mentions" and Alt+Enter in Search write the name of the file: `[[Brief|the brief]]`. So the link opens in Obsidian too. Old links still work.
+- **F0.24-92** A link to a card or a document follows its new title in each form: `[[name]]`, `[[../tasks/name|text]]` and `[text](name.md)`. Links in code stay as they are.
 
 ## 0.24.88 — 2027-01-01
 

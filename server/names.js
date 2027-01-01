@@ -1,10 +1,10 @@
 // A project is a folder in Projects, an organisation is a note in Organisations, and a card, a document and a board are
-// files in the folder of their project. A person can give each of them any name, because the ID is in the file (F0.24-89).
+// files in the folder of their project. A person can give each of them any name, because the ID is in the file (F0.24-91).
 // The rest of Pencils knows a file by its address, which has the ID in place of each name:
 // "Projects/p-1a2b3c4d/tasks/t-5e6f7a8b.md". So history, an open page, a board and a link stay right when a name changes.
 // This module has the two directions, and it is the only one that knows the names on the disk.
 //
-// Pencils gives each file the title as its name, and the name follows a new title (F0.24-90). `saved_as` in the file is
+// Pencils gives each file the title as its name, and the name follows a new title (F0.24-92). `saved_as` in the file is
 // the name that Pencils gave. A file with another name has it from a person, so it stays. An old file with its ID as the
 // name has no `saved_as`, and stays until the person changes the folder (scripts/readable-names.mjs).
 import fs from "node:fs/promises";
@@ -410,7 +410,7 @@ export function installNames(Store) {
     // "Dig 2" is right for the title "Dig" while it has this title, also if the other "Dig" is gone.
     async fits(key, name, want, same) { return fold(name) === fold(want) || (numbered(name, want) && (same || await this.taken(key, want))); },
     // The files that do not have the name of their title, of one project ("Projects/p-1a2b3c4d") or of all: a program or
-    // another device changed the title. `old`: also those with the ID as the name from before F0.24-90. `back`: all get
+    // another device changed the title. `old`: also those with the ID as the name from before F0.24-92. `back`: all get
     // the ID as the name again, for an older version of Pencils. `only`: says if a file can have a new name now. `most`: at most so many files.
     async misnamed({ within = "", old = false, back = false, only = () => true, most = Infinity } = {}) {
       const list = [], look = async (key, { title, saved_as: saved }) => {
