@@ -107,3 +107,36 @@ test("the script keeps the target of each link, also of a card and a document wi
   assert.notEqual(one, brief.id);
   now.close();
 });
+
+test("a document that links to itself follows its new title in the same save, also with a new text", async (t) => {
+  const { store, make, document, change } = await vault(t), project = await make("Garden"), brief = await document(project, "Brief", "See [[Brief#Top]].");
+  await change(brief, { title: "Plan", body: "See [[Brief#Top]] again." });
+  assert.equal(await body(store, project, brief), "See [[Plan#Top]] again.");
+});
+
+test("a canvas from Obsidian that a person imports shows the cards of its project, and no card of another one", async (t) => {
+  const { store, make, card } = await vault(t), project = await make("Garden"), other = await make("House"), dig = await card(project, "Dig");
+  await card(other, "Paint");
+  const node = (id, file) => ({ id, type: "file", file, x: 0, y: 0, width: 200, height: 90 });
+  const made = await store.mutate(() => store.createBoard(project.id, { title: "From Obsidian", canvas: { nodes: [node("n1", "Projects/Garden/tasks/Dig.md"), node("n2", "Projects/House/tasks/Paint.md")], edges: [], pencils: { place: "Projects/Garden" } } }));
+  const { nodes } = (await store.snapshot(project.id)).boards.find(({ id }) => id === made.id);
+  assert.deepEqual(nodes.map(({ task }) => task), [dig.id, undefined]);
+});
+
+test("an answer about a whole project that a new name interrupts is read again", async (t) => {
+  const { store, make, card } = await vault(t), project = await make("Garden"), { readProject } = store;
+  await card(project, "Dig");
+  let times = 0;
+  store.readProject = async function (...values) {
+    const value = await readProject.apply(this, values);
+    if (times++) return value;
+    this.renames += 2; // a file got its name while this read
+    return { ...value, tasks: [] };
+  };
+  assert.deepEqual([(await store.snapshot(project.id)).tasks.length, times], [1, 2]);
+});
+
+test("a path that leaves the vault is no address of a file", async (t) => {
+  const { store } = await vault(t);
+  for (const file of ["Projects/../../outside.md", "/etc/hosts", ".history/x.md"]) assert.throws(() => store.resolveFile(file), { status: 400 }, file);
+});
