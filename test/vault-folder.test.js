@@ -314,17 +314,18 @@ for (const moment of ["before", "after"]) for (const same of [true, false]) test
 });
 
 // A program can sleep for longer than the other one waits for the lock. It must not write over the save of that one.
-for (const [what, input] of [["write", { body: "From Obsidian" }], ["move", { title: "Dig deeper" }], ["way back", { body: "From Obsidian" }]]) test(`Obsidian sleeps just before its ${what}, and the app saves: that save stays`, async (t) => {
+for (const [what, input] of [["backup", { body: "From Obsidian" }], ["write", { body: "From Obsidian" }], ["move", { title: "Dig deeper" }], ["way back", { body: "From Obsidian" }]]) test(`Obsidian sleeps just before its ${what}, and the app saves: that save stays`, async (t) => {
   const { store, desk, garden, dig } = await setUp(t), id = garden.id, inner = store.of(id), { saving } = desk;
   const now = async (one) => { one.changed(null); return (await one.snapshot(id)).tasks[0]; }, { revision } = await now(desk);
   const sleep = async () => {
     clearInterval(saving.beat);
     Object.assign(saving, { touched: -Infinity });
     const save = async () => { const { revision } = await now(inner); return store.mutate(() => store.updateTask(id, dig.id, { body: "From the app", revision }), { project: id }); };
-    if (what === "write") await save(); else { await assert.rejects(save(), { status: 409 }); await save(); } // its page shows the half save, which it takes back first
+    if (what === "write" || what === "backup") await save(); else { await assert.rejects(save(), { status: 409 }); await save(); } // its page shows the half save, which it takes back first
   };
   inner.saving.patience = 100;
-  if (what === "write") { const { replace } = desk; desk.replace = async (...files) => { desk.replace = replace; await sleep(); return replace.apply(desk, files); }; }
+  if (what === "backup") { const { journal } = desk, { stage } = journal; journal.stage = async (...all) => { journal.stage = stage; await sleep(); return stage.apply(journal, all); }; }
+  else if (what === "write") { const { replace } = desk; desk.replace = async (...files) => { desk.replace = replace; await sleep(); return replace.apply(desk, files); }; }
   else { const { journal } = desk, { fingerprint } = journal, { lstat } = fs; journal.fingerprint = async (file) => { const hash = await fingerprint.call(journal, file); fs.lstat = async (...all) => { fs.lstat = lstat; await sleep(); return lstat(...all); }; return hash; }; t.after(() => { fs.lstat = lstat; }); }
   if (what === "way back") { const { open } = fs; fs.open = async (...all) => { if (desk.journal.active?.closing && /before-[^/]+\.tmp$/.test(all[0])) { fs.open = open; await sleep(); } return open(...all); }; t.after(() => { fs.open = open; }); }
   await assert.rejects(desk.mutate(async () => { await desk.updateTask(id, dig.id, { ...input, revision }); if (what === "way back") throw new Problem(409, "Another save came first"); }), { status: 423 });
@@ -346,7 +347,7 @@ for (const wakes of [true, false]) test(`Obsidian ${wakes ? "sleeps" : "stops"} 
     return write.apply(desk, all);
   };
   const save = desk.mutate(() => desk.updateTask(id, daily.id, { status: "done", revision: daily.revision }));
-  if (wakes) await assert.rejects(save, { status: 409 }); // the card has another version now
+  if (wakes) await assert.rejects(save, { status: 423 });
   else { await slept; desk.close(); await desk.journal.handle.close(); await complete(); last = await plugin(folder); t.after(() => last.close()); }
   for (const one of [last, inner]) { one.changed(null); const { tasks } = await one.snapshot(id); assert.deepEqual(tasks.filter((card) => card.recurrence_source === daily.id).map((card) => card.id), [tasks.find((card) => card.id === daily.id).recurrence_next]); }
 });
