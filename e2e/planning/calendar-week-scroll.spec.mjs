@@ -249,17 +249,30 @@ test("a scroll down at the end of the hours does not move the days", async ({ pa
   }
 });
 
-// A busy browser can start the scroll long after the turn of the wheel.
-test("a swipe keeps its direction when its scroll starts late", async ({ page }) => {
+// Each step: a turn of the wheel in days aside and pixels down (Shift goes a day for each notch), how far the page
+// scrolls for it, and the wait before it.
+for (const [name, steps, days] of [
+  ["a swipe keeps its direction when a busy browser starts its scroll late", [{ x: 1 }, { wait: 130, scroll: 1.3 }], "4 Nov – 10 Nov 2026"],
+  ["a swipe soon after a scroll down goes on in its direction", [{ y: 400 }, { wait: 180, x: 1.34, scroll: 1.34 }], "4 Nov – 10 Nov 2026"],
+  ["a swipe that turns back goes on in its last direction", [...Array(10).fill({ wait: 16, x: .3, scroll: .3 }), ...Array(10).fill({ wait: 16, x: -.13, scroll: -.13 })], "3 Nov – 9 Nov 2026"],
+  ["an old swipe does not turn a later scroll", [{ x: -.01 }, { wait: 1100, scroll: .67 }], "3 Nov – 9 Nov 2026"],
+  ["a scroll down that stops a movement does not lose its days", [{ shift: 3 }, { wait: 60, y: 40 }], "5 Nov – 11 Nov 2026"],
+]) test(name, async ({ page }) => {
   await open(page);
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await grid(page).evaluate(async (el) => {
-    el.dispatchEvent(new WheelEvent("wheel", { deltaX: 200, bubbles: true, cancelable: true }));
-    await new Promise((done) => setTimeout(done, 130));
-    el.scrollLeft += 1.3 * document.querySelector(".calendar-hours-day").getBoundingClientRect().width;
-  });
-  await expect(heading(page)).toHaveText("4 Nov – 10 Nov 2026");
+  await grid(page).evaluate(async (el, steps) => {
+    const width = document.querySelector(".calendar-hours-day").getBoundingClientRect().width;
+    const wheel = (more) => el.dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, ...more }));
+    for (const { wait = 0, x = 0, y = 0, shift = 0, scroll = 0 } of steps) {
+      if (wait) await new Promise((done) => setTimeout(done, wait));
+      for (let i = 0; i < shift; i++) wheel({ shiftKey: true, deltaY: 120 });
+      if (x || y) wheel({ deltaX: x * width, deltaY: y });
+      el.scrollTop += y; el.scrollLeft += scroll * width;
+    }
+  }, steps);
+  await expect(heading(page)).toHaveText(days);
   await expect.poll(() => aligned(page)).toBe(true);
+  await expect(heading(page)).toHaveText(days);
 });
 
 const turn = (page) => grid(page).evaluate((el) => el.dispatchEvent(new WheelEvent("wheel", { shiftKey: true, deltaY: 120, bubbles: true, cancelable: true })));
@@ -293,14 +306,28 @@ test("a press on a day that goes out of view makes the event there, in view", as
 });
 
 test.describe("a narrow window", () => {
-  test.use({ viewport: { width: 560, height: 800 } });
+  const narrow = async (page) => { await page.setViewportSize({ width: 560, height: 800 }); await open(page); expect((await grid(page).boundingBox()).width).toBeLessThan(560); };
   test("the arrow keys go past the days drawn, also with reduced motion", async ({ page }) => {
-    await open(page);
+    await narrow(page);
     await day(page, "2026-11-03").locator('[data-hour="9"]').focus();
     // Two frames for each press: a held key is slower than that.
     for (let i = 0; i < 40; i++) { await page.keyboard.press("ArrowRight"); await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))); }
     await expect(heading(page)).toHaveText("12 Dec – 18 Dec 2026");
     await expect.poll(() => place(page).then((at) => Math.abs(at - Math.round(at)))).toBeLessThan(.02);
+  });
+
+  test("a press near the right edge in a movement opens the event in view", async ({ page }) => {
+    await narrow(page);
+    await pause(page);
+    const slot = await day(page, "2026-11-06").locator('[data-hour="10"]').boundingBox();
+    for (let i = 0; i < 3; i++) await grid(page).evaluate((el) => el.dispatchEvent(new WheelEvent("wheel", { shiftKey: true, deltaY: -120, bubbles: true, cancelable: true })));
+    await page.clock.runFor(16);
+    await page.mouse.click(slot.x + 20, slot.y + 4);
+    await page.clock.resume();
+    const name = page.getByLabel("Event name");
+    await expect(name).toBeFocused();
+    await expect.poll(() => page.locator(".calendar-week-draft").evaluate((el) => document.querySelector(".calendar-hours-scroll").getBoundingClientRect().right - el.getBoundingClientRect().left), "its day is in view").toBeGreaterThan(20);
+    await expect.poll(async () => { const a = await name.boundingBox(), b = await grid(page).boundingBox(); return a.x + a.width <= b.x + b.width; }, "all of the name is in view").toBe(true);
   });
 });
 
