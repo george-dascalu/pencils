@@ -704,7 +704,7 @@ export function installRecovery(Store) {
       if (whole) await this.getOrganisation(item.organisation); else await this.read(this.file(item.project, "project"));
       let target = whole ? this.projectDir(item.id) : this.file(item.project, kind, item.id);
       // It gets its name back, or this name with a number. An old file has its ID as the name again.
-      // Only the home device gives names, but it takes the ID of a project folder as a name that a person chose.
+      // Only the home device gives names to files, but a folder that has the ID as its name would keep it.
       if (name && (whole || this.givesNames) && !(await fs.stat(target).catch(() => null))) {
         target = await this.freePlace(whole ? `Projects/${item.id}` : `Projects/${item.project}/${kind}/${item.id}${path.extname(key)}`, name);
         const now = path.basename(target, whole ? "" : path.extname(key));
