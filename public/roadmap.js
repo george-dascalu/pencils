@@ -9,6 +9,7 @@
 // From the 0.21.0 baseline, new features use F<major>.<minor>-<1..100>: F0.21-1 releases
 // as 0.21.1, F0.21-100 as 0.22.0, then F0.22-1 as 0.22.1. Historical T IDs stay intact.
 export const roadmap = [
+  { id: "F0.24-70", title: "A long file path in Settings → Debug breaks over lines on a phone", version: "0.24.70", status: "done", requested: "2027-01-01T13:13:48Z", started: "2027-01-01T13:13:48Z", done: "2027-01-01T13:15:21Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log" },
   { id: "F0.24-69", title: "One line of text makes a card with its project, type, date, time and tags", version: "0.24.69", status: "done", requested: "2027-01-01T12:37:32Z", started: "2027-01-01T12:37:40Z", done: "2027-01-01T12:51:29Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log" },
   { id: "F0.24-68", title: "Each view of a project turns its data sources on and off", version: "0.24.68", status: "done", requested: "2027-01-01T09:39:55.465Z", started: "2027-01-01T10:05:27Z", done: "2027-01-01T10:35:47Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log" },
   { id: "F0.24-67", title: "A project chooses its data sources, also in the New project form", version: "0.24.68", status: "done", requested: "2027-01-01T09:39:55.465Z", started: "2027-01-01T10:05:27Z", done: "2027-01-01T10:35:47Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log" },

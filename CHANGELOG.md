@@ -2,6 +2,11 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Fixed
+- **F0.24-70** On a phone, Settings → Debug does not scroll sideways when an error has a long file path. The path breaks over lines.
+
 ## 0.24.69 — 2027-01-01
 
 ### Added
