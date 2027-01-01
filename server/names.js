@@ -118,16 +118,16 @@ export function installNames(Store) {
       do {
         const { turn, dirty, doubt } = this;
         Object.assign(this, { stale: false, dirty: new Set(), doubt: false });
-        const places = await this.folders();
+        const places = await this.folders(), before = this.places;
         if (turn === this.turn) Object.assign(this, places); else this.stale = true;
-        let moved = false;
+        let other = false;
         for (const id of this.found.projects) for (const kind of Object.keys(KINDS)) {
-          const key = `${id}/${kind}`, now = this.turn, old = this.files.get(key), one = await this.fileNames(id, kind, old, dirty, doubt);
-          moved ||= [...one.all.keys()].sort().join("/") !== [...(old?.all.keys() || [])].sort().join("/");
+          const key = `${id}/${kind}`, now = this.turn, old = this.files.get(key), moved = before.get(`Projects/${id}`) !== this.places.get(`Projects/${id}`), one = await this.fileNames(id, kind, old, dirty, doubt || moved); // in another folder, a name can have another file
+          other ||= [...one.all.keys()].sort().join("/") !== [...(old?.all.keys() || [])].sort().join("/");
           if (now === this.turn) this.files.set(key, one); else this.stale = true;
         }
         // A board that was read before has the paths of files that had no ID then.
-        if (moved) for (const file of this.cache.keys()) if (file.endsWith(".canvas")) this.cache.delete(file);
+        if (other) for (const file of this.cache.keys()) if (file.endsWith(".canvas")) this.cache.delete(file);
         if (this.stale) { this.doubt ||= doubt; for (const file of dirty) this.dirty.add(file); }
       } while (this.stale);
     },

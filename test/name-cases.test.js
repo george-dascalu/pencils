@@ -307,3 +307,15 @@ test("a folder that is no project does not make Pencils read all files at each r
   await fs.writeFile(at("Projects/Broken/project.md"), (await read(at("Projects/Garden/project.md"))).replace(project.id, "p-00000009")); // nobody says that it changed
   assert.ok((await store.list()).projects.some(({ id }) => id === "p-00000009"));
 });
+
+test("a project gets another folder, and in it another card has the name of a deleted one", async (t) => {
+  const { store, make, card, at } = await vault(t), project = await make("Garden"), dig = await card(project, "Dig");
+  await card(project, "Plant");
+  await store.snapshot(project.id);
+  await fs.rm(at("Projects/Garden/tasks/Plant.md"));
+  await fs.rename(at("Projects/Garden"), at("Projects/Beds"));
+  await fs.rename(at("Projects/Beds/tasks/Dig.md"), at("Projects/Beds/tasks/Plant.md"));
+  for (const file of ["Projects/Garden/project.md", "Projects/Garden/tasks/Plant.md", "Projects/Garden/tasks/Dig.md", "Projects/Beds/project.md", "Projects/Beds/tasks/Plant.md"]) store.changed(at(file));
+  const { tasks, warnings } = await store.snapshot(project.id);
+  assert.deepEqual([tasks.map(({ id, on_disk }) => [id, on_disk]), warnings], [[[dig.id, "Projects/Beds/tasks/Plant.md"]], []]);
+});
