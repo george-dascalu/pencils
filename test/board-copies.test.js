@@ -1,4 +1,4 @@
-// A copy of a board is a board of its own, and the first board keeps its ID and its content (F0.24-91).
+// A copy of a board is a board of its own, and the first board keeps its ID and its content (F0.24-93).
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
