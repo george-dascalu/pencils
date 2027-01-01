@@ -4,7 +4,7 @@
 /* Touch screens run the layouts under the bottom bar (project-layout.css); elsewhere a small margin. */
 @media (min-width: 601px) and (pointer: fine) { .main.project-main > #view-content[data-layout-view="calendar"] { padding-bottom: 6px; } }
 #view-content[data-layout-view="calendar"] > :is(.calendar-scroll, .calendar-agenda) { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: none; }
-#view-content[data-layout-view="calendar"] > .calendar-scroll:has(.calendar-hourly) { overflow-y: hidden; }
+#view-content[data-layout-view="calendar"] > .calendar-scroll:has(.calendar-hourly) { overflow: hidden; }
 .calendar-agenda { align-content: start; }
 .calendar-scroll {
   max-width: 100%;
@@ -182,21 +182,32 @@
 .calendar-empty { padding: 8px 0; }
 .calendar-empty p { margin: 0 0 8px; }
 
-/* The hour gutter and all-day strip share the same day columns. */
-.calendar-hourly { --hour-height: 64px; --hour-gutter: 56px; min-width: calc(var(--calendar-columns) * 90px + var(--hour-gutter)); height: 100%; display: flex; flex-direction: column; }
-.calendar-all-day-scroll { flex: none; max-height: 30%; overflow: auto; overscroll-behavior: none; scrollbar-gutter: stable; margin-right: calc(var(--calendar-scrollbar, 0px) - var(--calendar-all-day-scrollbar, 0px)); }
-.calendar-all-day { margin-left: var(--hour-gutter); min-height: 0; padding-bottom: 0; grid-template-rows: var(--control-height) repeat(var(--calendar-lanes), var(--control-height)); }
-/* repeat(0, ...) is invalid: an empty strip contains only its date/header row. */
-.calendar-all-day:not(:has(.calendar-task, .calendar-week-draft)) { grid-template-rows: var(--control-height); }
-.calendar-all-day .calendar-day { margin-bottom: 0; }
+/* Week scrolls both ways in one box, as the Planner does (F0.24-73): the day names and the all-day strip stay on
+   top, and the hours on the left. The run holds more days than the columns in view, each at least 90px wide. */
+.calendar-hourly { --hour-height: 64px; --hour-gutter: 56px; min-width: 0; height: 100%; display: flex; flex-direction: column; }
+.calendar-hours-scroll { flex: 1; min-height: 0; container-type: size; isolation: isolate; overflow: auto; overscroll-behavior: none; overflow-anchor: none; scrollbar-width: none; scroll-snap-type: x mandatory; scroll-padding-left: var(--hour-gutter); }
+.calendar-hours-scroll::-webkit-scrollbar { display: none; }
+/* Not while a card is dragged, which scrolls the days a little at a time. */
+#app:has(~ .calendar-drag-preview) .calendar-hours-scroll { scroll-snap-type: none; }
+.calendar-run { width: calc(var(--hour-gutter) + var(--calendar-run) * max(90px, (100% - var(--hour-gutter)) / var(--calendar-columns))); }
+.calendar-run-head { position: sticky; top: 0; z-index: 7; display: grid; grid-template-columns: var(--hour-gutter) minmax(0, 1fr); background: var(--paper); }
+/* The corner clips its name while the strip has no row of cards. */
+.calendar-run-corner { position: sticky; left: 0; z-index: 3; overflow: clip; background: var(--paper); }
+.calendar-run-corner::before { content: "All day"; position: absolute; inset-inline: 0; top: calc(var(--control-height) + 8px); text-align: center; color: var(--muted); font-size: var(--type-small); }
+.calendar-all-day-scroll { max-height: 30cqh; overflow: hidden auto; overscroll-behavior-y: none; scrollbar-width: none; }
+.calendar-all-day-scroll::-webkit-scrollbar { display: none; }
+.calendar-all-day { --strip-height: calc((1 + var(--calendar-lanes)) * var(--control-height)); min-height: 0; padding-bottom: 0; grid-template-columns: repeat(var(--calendar-run), minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: var(--control-height); box-sizing: content-box; height: var(--strip-height); overflow: clip; }
+.calendar-all-day > .calendar-task[inert] { display: none; }
+/* A card that starts before the days in view keeps its title beside the hours. */
+.calendar-all-day > .calendar-task > .calendar-card-title { margin-left: var(--calendar-cut, 0px); }
+.calendar-all-day .calendar-day { grid-row: 1 !important; height: var(--strip-height); margin-bottom: 0; }
 .calendar-all-day .calendar-day > button:first-child { position: sticky; top: 0; z-index: 2; width: 100%; height: var(--control-height); padding: 0 8px; border-radius: 0; border-bottom: 1px solid var(--line); background: var(--surface-soft); text-align: left; white-space: nowrap; }
-.calendar-all-day::before { content: "All day"; position: absolute; right: 100%; top: calc(var(--control-height) + 8px); width: var(--hour-gutter); text-align: center; color: var(--muted); font-size: var(--type-small); }
-.calendar-all-day:not(:has(.calendar-task, .calendar-week-draft))::before { display: none; }
-.calendar-hours-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior: none; }
-.calendar-hours { display: grid; grid-template-columns: var(--hour-gutter) repeat(var(--calendar-columns), minmax(0, 1fr)); }
-.calendar-hour-labels { display: grid; grid-template-rows: repeat(24, var(--hour-height)); position: sticky; left: 0; background: var(--surface); z-index: 2; overflow: hidden; }
+.calendar-hours { display: grid; grid-template-columns: var(--hour-gutter) repeat(var(--calendar-run), minmax(0, 1fr)); }
+.calendar-hour-labels { display: grid; grid-template-rows: repeat(24, var(--hour-height)); position: sticky; left: 0; background: var(--surface); z-index: 6; overflow: hidden; }
 .calendar-hour-labels > span { font-size: var(--type-small); color: var(--muted); text-align: right; padding: 2px 8px; }
-.calendar-hours-day { position: relative; height: calc(24 * var(--hour-height)); border-right: 1px solid var(--line); }
+.calendar-hours-day { position: relative; scroll-snap-align: start; height: calc(24 * var(--hour-height)); border-right: 1px solid var(--line); }
+/* The browser draws no cards and hours of a day out of view until it comes near. */
+.calendar-hours-day[inert] { content-visibility: auto; }
 .calendar-hours-day > .calendar-hour-slot { display: block; width: 100%; height: var(--hour-height) !important; min-height: 0 !important; border-radius: 0; border-top: 1px solid var(--line); padding: 0; background: transparent; touch-action: auto; user-select: none; -webkit-touch-callout: none; }
 .calendar-hourly[data-compact-hours] .calendar-hour-labels > span:nth-child(even) { visibility: hidden; }
 .calendar-zoom { display: inline-flex; align-items: center; gap: 2px; }
@@ -248,7 +259,10 @@
   .main[data-layout-view="calendar"] #view-toolbar .planning-period:has(~ .planning-options .agenda-range-menu) { grid-area: 2 / 1 / auto / -1; }
   .main[data-layout-view="calendar"] #view-toolbar .planning-options:has(.agenda-range-menu) { grid-column: 2; }
 }
-.calendar-hour-slot:hover { background: var(--surface-soft); }
+/* Where a click of the mouse starts a card, at each quarter of an hour (calendar-hours.js). */
+.calendar-quarter-line { position: absolute; z-index: 0; inset-inline: 2px; height: 0; border-top: 1px solid color-mix(in srgb, var(--green) 50%, transparent); pointer-events: none; }
+.calendar-quarter-line > span { position: absolute; right: 2px; top: 1px; padding: 0 3px; color: var(--muted); font-size: var(--type-small); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.calendar-quarter-line[data-near-midnight] > span { top: auto; bottom: 2px; }
 .calendar-timed-card { position: absolute; z-index: 1; box-sizing: border-box; padding: 1px 2px; container-type: size; cursor: grab; }
 .calendar-timed-card > .calendar-card-title { display: flex; flex-direction: column; align-items: flex-start; width: 100%; height: 100%; min-height: 0 !important; padding: 4px 8px; border: 1px solid var(--line); border-left: 3px solid var(--task-field-color); background: color-mix(in srgb, var(--task-field-color) 10%, var(--surface)); border-radius: var(--field-radius); font-size: var(--type-small); overflow: hidden; }
 .calendar-timed-card :is(strong,span) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
@@ -275,6 +289,11 @@
 .calendar-time-resize:is(:hover, :focus-visible)::after { border-color: var(--green); background: var(--green); }
 .calendar-timed-card[data-calendar-active] > .calendar-time-resize { opacity: 1; pointer-events: auto; }
 .calendar-timed-card[data-calendar-active] > .calendar-card-title { border-color: var(--task-field-color); box-shadow: 0 0 0 1px color-mix(in srgb, var(--task-field-color) 40%, transparent); }
+/* In Week a press lifts a card, and then the card follows the pointer (F0.24-72). */
+.calendar-hourly :is(.calendar-timed-card > .calendar-card-title, .calendar-task) { transition: box-shadow var(--motion-quick) var(--ease-enter); }
+.calendar-hourly :is(.calendar-timed-card, .calendar-task).calendar-armed { z-index: 4; cursor: grabbing; }
+.calendar-hourly :is(.calendar-timed-card.calendar-armed:not(.calendar-dragging) > .calendar-card-title, .calendar-task.calendar-armed:not(.calendar-dragging)) { box-shadow: var(--shadow-popover); }
+.calendar-hourly .calendar-timed-card.calendar-dragging:not(.calendar-time-resizing) { opacity: .4; }
 .calendar-timed-card strong { font-weight: 600; }
 .calendar-timed-card .calendar-event-fields { display: none; flex: none; width: 100%; margin-block: 4px; }
 .calendar-event-assignee { flex: 1; min-width: 0; }
@@ -290,7 +309,7 @@
   border-radius: var(--field-radius);
 }
 .calendar-hours-day > .calendar-week-draft { position: absolute; margin: 0; }
-.calendar-all-day-scroll:has(.calendar-week-draft) { max-height: max(30%, 2 * var(--control-height)); }
+.calendar-all-day-scroll:has(.calendar-week-draft) { max-height: max(30cqh, 2 * var(--control-height)); }
 .calendar-all-day .calendar-week-draft { z-index: 1; }
 .calendar-all-day .calendar-day > button[data-drafting]:first-child { background: var(--green); color: var(--surface); }
 .calendar-event-create {

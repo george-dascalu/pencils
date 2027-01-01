@@ -51,7 +51,7 @@ onDevices(['desktop','ipad','phone'], () => test('drag to draft an event in the 
 // pointer instead of starting below it: 9:53 gives 09:45, not the nearest quarter, 10:00.
 test('a click starts the new card at the quarter under the pointer', async({ page })=>{
   await open(page);
-  const slot=page.locator('.calendar-hours-day').first().locator('[data-hour="9"]');
+  const slot=page.locator('.calendar-hours-day:not([inert])').first().locator('[data-hour="9"]');
   await slot.scrollIntoViewIfNeeded();
   const a=await slot.boundingBox();
   await page.mouse.click(a.x+a.width/2,a.y+a.height*53/60);
@@ -65,7 +65,7 @@ test('a press on the last quarter leaves the calendar where it is @gate', async(
   await expect.poll(()=>scroll.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
   await scroll.evaluate(el=>el.scrollTop=el.scrollHeight);
   const size=()=>scroll.evaluate(el=>[el.scrollTop,el.scrollHeight]);
-  const before=await size(), box=await page.locator('.calendar-hours-day').last().locator('[data-hour="23"]').boundingBox();
+  const before=await size(), box=await page.locator('.calendar-hours-day:not([inert])').last().locator('[data-hour="23"]').boundingBox();
   await page.mouse.move(box.x+30,box.y+53);
   await page.mouse.down();
   const selection=page.locator('.calendar-time-selection');
@@ -81,13 +81,14 @@ test('a press on the last quarter leaves the calendar where it is @gate', async(
 onDevices(['desktop','phone'],()=>test('the last quarter of the week stays editable above the bottom bar and ends at midnight @gate', async({page,device})=>{
   const project=await app.store.createProject({title:`Last slot ${device}`});
   await open(page,project);
-  const scroll=page.locator('.calendar-hours-scroll'), week=page.locator('.calendar-scroll');
+  const scroll=page.locator('.calendar-hours-scroll'), sunday=page.locator('.calendar-hours-day[data-calendar-date="2026-11-08"]');
   await expect.poll(()=>scroll.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
-  await week.evaluate(el=>el.scrollLeft=el.scrollWidth);
+  // A phone shows fewer days than seven: Sunday comes to the first column.
+  if (device==='phone') await sunday.evaluate(el=>{ const grid=el.closest('.calendar-hours-scroll'); grid.scrollLeft=([...grid.querySelectorAll('.calendar-hours-day')].indexOf(el))*el.offsetWidth; });
   await scroll.evaluate(el=>el.scrollTop=el.scrollHeight);
-  const slot=page.locator('.calendar-hours-day').last().locator('[data-hour="23"]');
-  await slot.scrollIntoViewIfNeeded();
-  const position=()=>page.evaluate(()=>[document.querySelector('.calendar-scroll').scrollLeft,document.querySelector('.calendar-hours-scroll').scrollTop]);
+  const slot=sunday.locator('[data-hour="23"]');
+  const position=()=>sunday.evaluate(el=>{ const r=el.getBoundingClientRect(); return [Math.round(r.left),Math.round(r.top)]; });
+  if (device==='phone') await expect(page.locator('.planning-period h2')).toHaveText('8 Nov – 14 Nov 2026');
   const before=await position();
   const tap={position:{x:30,y:53}};
   if (device==='phone') await slot.tap(tap); else await slot.click(tap);
@@ -123,7 +124,7 @@ test('a failed save keeps the draft for one safe retry, with no writes before Sa
     await route.fetch();
     await route.fulfill({status:503,json:{error:'Please retry this event'}});
   });
-  const slot=page.locator('.calendar-hours-day').first().locator('[data-hour="10"]');
+  const slot=page.locator('.calendar-hours-day:not([inert])').first().locator('[data-hour="10"]');
   await slot.press('Enter');
   const input=page.getByLabel('Event name');
   await input.fill('  ');
@@ -144,7 +145,7 @@ test('a failed save keeps the draft for one safe retry, with no writes before Sa
 test('choosing another slot moves the unsaved name and leaving Week never creates a card',async({page})=>{
   const project=await app.store.createProject({title:'Move a draft'});
   await open(page, project);
-  const day=page.locator('.calendar-hours-day').first();
+  const day=page.locator('.calendar-hours-day:not([inert])').first();
   await day.locator('[data-hour="10"]').press('Enter');
   const input=page.getByLabel('Event name');
   await input.fill('New time');
@@ -180,7 +181,7 @@ test('the date editor stays put when Timed switches to All day', async({ page })
 });
 test('keyboard creates an hour and Escape cancels a drag without opening a card', async({ page })=>{
   await open(page);
-  const slot=page.locator('.calendar-hours-day').first().locator('[data-hour="11"]');
+  const slot=page.locator('.calendar-hours-day:not([inert])').first().locator('[data-hour="11"]');
   await slot.focus(); await page.keyboard.press('Enter');
   const draft=page.locator('.calendar-week-draft');
   await expect(draft).toContainText('11:00 – 12:00');
@@ -199,7 +200,7 @@ test('keyboard creates an hour and Escape cancels a drag without opening a card'
 
 onDevices(['ipad','phone'],()=>test('a tap chooses an hour without opening the keyboard',async({page})=>{
   await open(page);
-  const slot=page.locator('.calendar-hours-day').first().locator('[data-hour="12"]');
+  const slot=page.locator('.calendar-hours-day:not([inert])').first().locator('[data-hour="12"]');
   // 12:41: the card starts at the quarter under the finger, 12:30, not the nearest quarter, 12:45 (F0.23-49).
   await slot.scrollIntoViewIfNeeded(); await slot.tap({position:{x:20,y:44}});
   const draft=page.locator('.calendar-week-draft');
@@ -213,7 +214,7 @@ onDevices(['ipad'],()=>test('a swipe scrolls hours; holding then dragging select
   test.skip(browserName!=='chromium','Raw touches need Chromium DevTools');
   await open(page);
   const cdp=await page.context().newCDPSession(page), scroll=page.locator('.calendar-hours-scroll');
-  const slot=page.locator('.calendar-hours-day').first().locator('[data-hour="9"]');
+  const slot=page.locator('.calendar-hours-day:not([inert])').first().locator('[data-hour="9"]');
   await slot.scrollIntoViewIfNeeded();
   let r=await slot.boundingBox(); const before=await scroll.evaluate(el=>el.scrollTop);
   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:r.x+r.width/2,y:r.y+40}]});
@@ -237,7 +238,7 @@ onDevices(['ipad'],()=>test('a time range held just above the bottom bar scrolls
   await open(page);
   const cdp=await page.context().newCDPSession(page), scroll=page.locator('.calendar-hours-scroll');
   // A redraw can still move the hours after they show, so aim once the point is on the 01:00 slot.
-  const slot=page.locator('.calendar-hours-day').first().locator('[data-hour="1"]');
+  const slot=page.locator('.calendar-hours-day:not([inert])').first().locator('[data-hour="1"]');
   let at;
   await expect.poll(async()=>{
     await scroll.evaluate(el=>el.scrollTop=0);

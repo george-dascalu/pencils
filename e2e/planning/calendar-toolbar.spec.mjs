@@ -22,11 +22,11 @@ onDevices(['desktop','ipad','ipad-portrait','phone'],()=>test('calendar centres 
   await expect(button).toHaveAttribute('aria-label','Days: 5 days (Mon–Fri)');
   await expect(button).toHaveText('');
   await expect(button).toHaveCSS('height',device==='desktop'?'32px':'44px');
-  await expect(page.locator('.calendar-hours-day')).toHaveCount(5);
+  await expect(page.locator('.calendar-hours-day:not([inert])')).toHaveCount(5);
   await page.reload();
   await expect(button).toHaveAttribute('aria-label','Days: 5 days (Mon–Fri)');
   await (await reveal(days)).selectOption('7');
-  await expect(page.locator('.calendar-hours-day')).toHaveCount(7);
+  await expect(page.locator('.calendar-hours-day:not([inert])')).toHaveCount(7);
   for(const mode of ['month','agenda']) {
     await (await reveal(page.locator('#calendar-mode'))).selectOption(mode);
     if(await page.locator('.mobile-view-options[open]').count()) await page.getByRole('button',{name:'Close view options',exact:true}).click();

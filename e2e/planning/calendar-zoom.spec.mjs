@@ -1,4 +1,5 @@
-// Owner request, 2 November 2026: zoom the hourly calendar vertically with buttons or Shift + scroll.
+// Owner request, 2 November 2026: zoom the hourly calendar vertically with buttons or the wheel. The wheel took
+// Shift then; since F0.24-73 it takes Ctrl or ⌘, as on boards, because Shift moves the days.
 import { test, expect, useApp, onDevices } from "../fixtures.mjs";
 import { reveal } from "../helpers/menu-controls.mjs";
 
@@ -57,17 +58,17 @@ onDevices(["desktop", "ipad", "phone"], () => test("zoom buttons fit all 24 hour
   await expect(page.locator(".calendar-zoom")).toHaveCount(0);
 }));
 
-test("Shift + wheel zooms around the pointer, including horizontal wheel deltas; ordinary scroll stays scroll", { tag: "@gate" }, async ({ page }) => {
+test("Ctrl + wheel and a pinch zoom around the pointer; ordinary scroll stays scroll", { tag: "@gate" }, async ({ page }) => {
   await open(page);
   const box = await scroll(page).boundingBox(), y = Math.min(160, box.height / 2);
-  const timeAtPointer = () => scroll(page).evaluate((el, y) => (el.scrollTop + y) / (el.querySelector(".calendar-hours-day").getBoundingClientRect().height / 24), y);
+  const timeAtPointer = () => scroll(page).evaluate((el, y) => (el.scrollTop + y - el.querySelector(".calendar-run-head").offsetHeight) / (el.querySelector(".calendar-hours-day").getBoundingClientRect().height / 24), y);
   const before = await timeAtPointer();
   await page.mouse.move(box.x + 100, box.y + y);
-  await page.keyboard.down("Shift"); await page.mouse.wheel(0, -120); await page.keyboard.up("Shift");
+  await page.keyboard.down("Control"); await page.mouse.wheel(0, -120); await page.keyboard.up("Control");
   await expect.poll(() => height(page)).toBeGreaterThan(64);
   expect(await timeAtPointer()).toBeCloseTo(before, 1);
   const bigger = await height(page);
-  await scroll(page).dispatchEvent("wheel", { shiftKey: true, deltaX: 80, deltaY: 0, clientY: box.y + y, bubbles: true, cancelable: true });
+  await scroll(page).dispatchEvent("wheel", { ctrlKey: true, deltaX: 0, deltaY: 80, clientY: box.y + y, bubbles: true, cancelable: true });
   await expect.poll(() => height(page)).toBeLessThan(bigger);
   expect(await timeAtPointer()).toBeCloseTo(before, 1);
   const size = await height(page), top = await scroll(page).evaluate(el => el.scrollTop);
@@ -92,15 +93,14 @@ test("dragging a range after zooming still opens the correct start and end times
   await expect(page.locator('.calendar-week-draft')).toContainText("09:00 – 10:30");
 });
 
-// F0.23-49: zoomed out, a click snaps to the same larger step as moves and resizes, so the start
-// isn't finer than the eye can place.
-test("zoomed out, a click starts the card on the larger step", async ({ page }) => {
+// F0.23-49: zoomed out, a tap snaps to the same larger step as moves and resizes, so the start isn't
+// finer than a finger can place. A mouse has a line at each quarter (F0.24-71, calendar-quarter-line.spec.mjs).
+onDevices(["ipad"], () => test("zoomed out, a tap starts the card on the larger step", async ({ page }) => {
   await open(page);
   for (let i = 0; i < 12 && await button(page, "out").isEnabled(); i++) await button(page, "out").click();
   await expect(button(page, "out")).toBeDisabled();
   const hour = await height(page);
   expect(hour >= 16 && hour < 32, `half-hour steps at ${hour}px an hour`).toBe(true);
-  const a = await page.locator(".calendar-hours-day").nth(1).locator('[data-hour="9"]').boundingBox();
-  await page.mouse.click(a.x + a.width / 2, a.y + a.height * 0.8);
+  await page.locator('.calendar-hours-day[data-calendar-date="2026-11-03"] [data-hour="9"]').tap({ position: { x: 40, y: hour * 0.8 } });
   await expect(page.locator('.calendar-week-draft')).toContainText("09:30 – 10:30");
-});
+}));

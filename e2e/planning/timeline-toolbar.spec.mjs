@@ -159,8 +159,8 @@ test("Week board and Week shade their weekend days with Timeline's weekend colou
   }
   await page.evaluate(() => (document.documentElement.dataset.theme = "light"));
   await page.locator("#calendar-mode").selectOption("week");
-  await page.locator(".calendar-hours-day").first().waitFor();
-  const days = await page.locator(".calendar-hours-day").evaluateAll((els) => els.map((el) => [new Date(`${el.dataset.calendarDate}T12:00:00Z`).getUTCDay(), getComputedStyle(el).backgroundColor]));
+  await page.locator(".calendar-hours-day:not([inert])").first().waitFor();
+  const days = await page.locator(".calendar-hours-day:not([inert])").evaluateAll((els) => els.map((el) => [new Date(`${el.dataset.calendarDate}T12:00:00Z`).getUTCDay(), getComputedStyle(el).backgroundColor]));
   expect(days.filter(([day]) => [0, 6].includes(day)).map(([, colour]) => colour)).toEqual([shade, shade]);
 });
 

@@ -14,6 +14,26 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - Drag the handle above them to give them more or less height. The next card keeps it. A height that you gave the description before does not apply now.
   - Also with a long ID, the type, the ID and the star stay on the first line beside the buttons. On a phone they are below the buttons, as before.
 
+## 0.24.73 — 2027-01-01
+
+### Added
+- **F0.24-73** In the Calendar, Week scrolls left and right through the days, and does not stop at Sunday.
+  - Swipe with a trackpad or a finger, or hold Shift and turn the wheel. One step of the wheel is one day.
+  - The hours stay on the left. The day names and the all-day cards move with the days.
+  - The dates at the top show the days in view. The arrows go on from there, and Today goes back to this week.
+  - It works with 1 day, 3 days, Monday to Friday and the whole week.
+  - Hold a card at the left or right edge to take it to the week before or after.
+- **F0.24-71** In Week, a faint line follows the mouse over the empty hours. It shows the time of a new card, in steps of 15 minutes.
+  - A click makes the card at the line, at each zoom. The line replaces the shade of the full hour.
+
+### Changed
+- **F0.24-72** In Week, a card lifts when you press it, and then it follows the pointer. On a touch screen, hold it first.
+  - The card stays under the pointer where you pressed it, and its old place becomes faint. A short click still opens it.
+- **F0.24-73** In Week, Ctrl or ⌘ and the wheel, or a pinch on a trackpad, now zoom the hours. Before, this was Shift and the wheel, which now moves the days, as on boards.
+
+### Fixed
+- **F0.24-70** On a phone, Settings → Debug does not scroll sideways when an error has a long file path. The path breaks over lines.
+
 ## 0.24.69 — 2027-01-01
 
 ### Added

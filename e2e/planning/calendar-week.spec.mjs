@@ -21,14 +21,14 @@ onDevices(["desktop", "phone"], () => test("the Week layout shows one week and m
   const heading = page.locator(".planning-period h2");
   await expect(heading, device).toHaveText("26 Oct – 1 Nov 2026");
   await expect(page.locator(".calendar-week")).toHaveCount(1);
-  await expect(page.locator(".calendar-week .calendar-day")).toHaveCount(7);
-  await expect(page.locator(".calendar-task")).toHaveText([/Spanning card/, /This week/]);
+  await expect(page.locator(".calendar-week .calendar-day:not([inert])")).toHaveCount(7);
+  await expect(page.locator(".calendar-task:not([inert])")).toHaveText([/Spanning card/, /This week/]);
   // Taller than a week in the month grid, so each day has room for its cards.
   const height = (await page.locator(".calendar-hours").boundingBox()).height;
   expect(height, `${device}: a tall week`).toBeGreaterThan(300);
   await page.locator('[data-feature="month-next"]').click();
   await expect(heading).toHaveText("2 Nov – 8 Nov 2026");
-  await expect(page.locator(".calendar-task")).toHaveText([/Next week/]);
+  await expect(page.locator(".calendar-task:not([inert])")).toHaveText([/Next week/]);
   await page.reload();
   await expect(heading, "the layout is remembered").toHaveText("26 Oct – 1 Nov 2026");
 }));
@@ -44,7 +44,7 @@ test("the Week heading ignores the Agenda's range, and a card moved out of the w
   const card = page.locator(".calendar-task", { hasText: "This week" }).locator('[data-action="task-open"]');
   await card.focus();
   for (let i = 0; i < 3; i++) await page.keyboard.press("Alt+ArrowRight");
-  await expect(page.locator(".calendar-task", { hasText: "This week" })).toHaveCount(0);
+  await expect(page.locator(".calendar-task:not([inert])", { hasText: "This week" })).toHaveCount(0);
   await expect(page.locator("[data-calendar-announcement]")).toHaveText(/This week.*2026-11-02/);
   await expect(page.locator(".calendar-scroll"), "focus stays on the calendar").toBeFocused();
 });

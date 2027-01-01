@@ -6,7 +6,7 @@ test('Week keeps a live local-time line aligned through zoom, midnight and navig
   await page.clock.install({ time: new Date('2026-11-06T23:58:00') });
   await page.goto(`${app.base}/#project/${app.project.id}/calendar`);
   await (await reveal(page.locator('#calendar-mode'))).selectOption('week');
-  const now = page.locator('[data-calendar-now]');
+  const now = page.locator('.calendar-hours-day:not([inert]) [data-calendar-now]');
   await expect(now).toHaveCount(1);
   await expect(now).toHaveAttribute('aria-label', 'Current time 23:58');
   await expect(now.locator('..')).toHaveAttribute('data-calendar-date', '2026-11-06');
