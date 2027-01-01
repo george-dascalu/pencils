@@ -78,9 +78,8 @@ test("a card is a pastel fill with a thin line, and only an event from another c
     await calendar(page, mode);
     await page.reload();
     const own = page.locator(card).first(), other = page.locator(event).first();
-    await expect(own).toBeVisible();
+    await expect(other, "the events are there, so the view is not drawn again").toBeVisible();
     expect(await look(own), `${mode}: a card`).toEqual({ left: "1px", right: "1px", oneLine: true, fill: await fill(own) });
-    await expect(other).toBeVisible();
     expect(await look(other), `${mode}: an event`).toMatchObject({ left: "3px", right: "1px", oneLine: false });
   }
   await page.goto(`${app.base}/#project/${app.garden.id}/timeline`);

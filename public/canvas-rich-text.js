@@ -2,7 +2,7 @@ import DOMPurify from "/vendor/purify.js";
 import { alignmentButtons, textAlignments } from "./text-alignment.js";
 import { positionToolbarPopover } from "./selection-toolbar.js";
 import { focusOnOpen } from "./open-focus.js";
-import { installToolbarScroll, floatMenuPanel } from "./rich-toolbar-scroll.js";
+import { installToolbarScroll, installToolbarFit, floatMenuPanel } from "./rich-toolbar-scroll.js";
 import TurndownService from "/vendor/turndown.js";
 import { gfm } from "/vendor/turndown-gfm.js";
 import { checkboxChanges } from './checklist.js';
@@ -28,14 +28,17 @@ export function canvasRichText(
   const source = form.elements?.[sourceName] || form.querySelector(`[name="${sourceName}"]`);
   const formats = controls.querySelector(".rich-format-menu");
   const alignment = controls.querySelector(".rich-align-menu");
-  const menus = [formats, alignment].filter(Boolean);
-  const scrolling = installToolbarScroll(controls.querySelector(".rich-toolbar-shell"));
+  const more = controls.querySelector(".rich-more-menu");
+  const menus = [formats, alignment, more].filter(Boolean);
+  const scrolling = (more ? installToolbarFit : installToolbarScroll)(controls.querySelector(".rich-toolbar-shell"));
   const linkField = controls.querySelector(".rich-link-field");
   const linkButton = controls.querySelector("[data-rich-link]");
+  // The control that stays in view: a button in a closed menu cannot take the focus.
+  const shown = (button) => button.closest("details")?.querySelector("summary") || button;
   function closeMenus(focus = false) {
     const openMenu = menus.find((menu) => menu.open);
     const open = !!openMenu || !linkField.classList.contains("hidden");
-    const trigger = openMenu ? openMenu.querySelector("summary") : linkButton;
+    const trigger = openMenu ? openMenu.querySelector("summary") : shown(linkButton);
     menus.forEach((menu) => { menu.open = false; floatMenuPanel(menu); });
     linkField.classList.add("hidden");
     linkButton.setAttribute("aria-expanded", "false");
@@ -45,7 +48,7 @@ export function canvasRichText(
   function positionMenus() {
     // Menus float in the top layer wherever the toolbar lives; the link field
     // stays anchored inside its canvas or dialog.
-    for (const menu of menus) floatMenuPanel(menu, { width: 200, maxHeight: 320 });
+    for (const menu of menus) floatMenuPanel(menu, { width: 200, maxHeight: 420 });
     const canvas = controls.closest("#canvas, .dialog-body, .document-editor, .board-comments, .task-comments-panel");
     if (!canvas) return;
     if (!linkField.classList.contains("hidden"))
@@ -175,7 +178,7 @@ export function canvasRichText(
     form.dataset.editorMode = next;
     reposition();
     if (next !== "preview" && (!opening || focusOnMount))
-      focusOnOpen(next === "rich" ? rich : source, opening ? null : modeButton.closest("details")?.querySelector("summary") || modeButton);
+      focusOnOpen(next === "rich" ? rich : source, opening ? null : shown(modeButton));
   }
   const remember = () => {
     const s = window.getSelection();
@@ -424,7 +427,7 @@ export function canvasRichText(
       linkField.classList.remove("hidden");
       linkButton.setAttribute("aria-expanded", "true");
       positionMenus();
-      focusOnOpen(controls.querySelector("[name=rich-url]"), linkButton);
+      focusOnOpen(controls.querySelector("[name=rich-url]"), shown(linkButton));
     }
     if (el.hasAttribute("data-rich-link-save")) {
       const input = controls.querySelector("[name=rich-url]"),
@@ -555,6 +558,8 @@ export function richToolbar(
   // One control set for every surface. The rich editor runs execCommand names
   // (plus a few custom verbs); documents run their Markdown editor's names.
   const rich = adapter === "rich";
+  // The text of a card, a note and a comment: one row that does not scroll, and a "…" menu (rich-toolbar-scroll.js).
+  const fits = rich && alignment === null;
   const COMMANDS = {
     paragraph: ["formatBlock", "p", "paragraph"],
     h1: ["formatBlock", "h1", "h1"],
@@ -574,37 +579,45 @@ export function richToolbar(
   };
   const action = (label, glyph, attributes = "") =>
     `<button type="button" class="selection-action" aria-label="${label}" title="${label}" ${attributes}>${icon(glyph)}<span class="selection-action-label">${label}</span></button>`;
-  const control = (key, label, glyph, pressed = true) => {
+  const spill = (place) => (fits ? ` data-spill="${place}"` : "");
+  const control = (key, label, glyph, pressed = true, attributes = "") => {
     const [command, value, documentCommand] = COMMANDS[key];
     return action(
       label,
       glyph,
-      rich
+      (rich
         ? `data-rich-command="${command}" ${value ? `data-value="${value}"` : pressed ? 'aria-pressed="false"' : ""}`
-        : `data-document-format="${documentCommand}"`,
+        : `data-document-format="${documentCommand}"`) + attributes,
     );
   };
   const group = (label, content, className = "") =>
     `<div class="selection-group ${className}" role="group" aria-label="${label}">${content}</div>`;
   const menu = (className, label, glyph, items) =>
-    `<details class="selection-menu ${className}"><summary aria-label="${label}" title="${label}">${glyph}${icon("chevron")}</summary><div class="selection-popover" role="group" aria-label="${label}">${items}</div></details>`;
+    `<details class="selection-menu ${className}"><summary aria-label="${label}" title="${label}">${glyph}</summary><div class="selection-popover" role="group" aria-label="${label}">${items}</div></details>`;
   const link = rich
-    ? action("Link", "link", 'data-rich-link aria-expanded="false"')
+    ? action("Link", "link", `data-rich-link aria-expanded="false"${spill(2)}`)
     : action("Link", "link", 'data-document-format="link"');
+  const markdownMode = action("Markdown", "markdown", 'data-rich-mode="source" aria-pressed="false"');
+  const previewMode = preview ? action("Preview", "preview", `${previewAction} aria-pressed="false"`) : "";
+  const modeGroups = fits ? group("Text editing mode", markdownMode + previewMode, "rich-modes")
+    : group("Text editing mode", markdownMode, "rich-modes") + (previewMode && group("Text preview", previewMode));
+  const strike = control("strike", "Strikethrough", "strike"), code = control("code", "Inline code", "code");
+  const blocks = control("codeblock", "Code block", "codeblock") + control("divider", "Divider", "divider", false);
   return `<div class="rich-toolbar-shell">
-    <button type="button" class="rich-scroll" data-rich-scroll="start" aria-label="Scroll formatting tools back" title="More tools" hidden>${icon("chevron-left")}</button>
-    <div class="rich-toolbar" role="group" aria-label="Format text">
+    ${fits ? "" : `<button type="button" class="rich-scroll" data-rich-scroll="start" aria-label="Scroll formatting tools back" title="More tools" hidden>${icon("chevron-left")}</button>`}
+    <div class="rich-toolbar${fits ? " rich-toolbar-fit" : ""}" role="group" aria-label="Format text">
       <div class="rich-format-groups">
-        ${inlineOnly ? '' : group("Text style", menu("rich-format-menu", "Text style", icon("text"), `${control("paragraph", "Paragraph", "paragraph", false)}${control("h1", "Heading 1", "heading", false)}${control("h2", "Heading 2", "heading", false)}${control("h3", "Heading 3", "heading", false)}${control("quote", "Quote", "quote", false)}`))}
-        ${group("Text emphasis", `${control("bold", "Bold", "bold")}${control("italic", "Italic", "italic")}${control("strike", "Strikethrough", "strike")}${control("highlight", "Highlight", "highlighter")}${control("code", "Inline code", "code")}`)}
-        ${inlineOnly ? '' : group("Lists", `${control("bullet", "Bullet list", "list")}${control("number", "Numbered list", "numbered")}${control("check", "Checklist", "checklist")}`)}
-        ${group("Insert", `${link}${inlineOnly ? '' : control("codeblock", "Code block", "codeblock") + control("divider", "Divider", "divider", false)}`)}
+        ${inlineOnly ? '' : group("Text style", menu("rich-format-menu", "Text style", icon("text") + icon("chevron"), `${control("paragraph", "Paragraph", "paragraph", false)}${control("h1", "Heading 1", "heading", false)}${control("h2", "Heading 2", "heading", false)}${control("h3", "Heading 3", "heading", false)}${control("quote", "Quote", "quote", false)}`))}
+        ${group("Text emphasis", `${control("bold", "Bold", "bold", true, spill(6))}${control("italic", "Italic", "italic", true, spill(4))}${fits ? "" : strike}${control("highlight", "Highlight", "highlighter", true, spill(3))}${fits ? "" : code}`)}
+        ${inlineOnly ? '' : group("Lists", `${control("bullet", "Bullet list", "list", true, spill(5))}${control("number", "Numbered list", "numbered", true, spill(1))}${control("check", "Checklist", "checklist")}`)}
+        ${group("Insert", `${link}${inlineOnly || fits ? '' : blocks}`)}
+        ${fits ? group("More tools", menu("rich-more-menu", "More tools", icon("more"), strike + code + blocks)) : ""}
       </div>
-      ${rich && alignment !== null ? group("Text alignment", menu("rich-align-menu", "Text alignment", icon(`text-${alignment || "left"}`), alignmentButtons(icon, alignment))) : ""}
-      ${rich && modes ? `${group("Text editing mode", action("Markdown", "markdown", 'data-rich-mode="source" aria-pressed="false"'), "rich-modes")}${preview ? group("Text preview", action("Preview", "preview", `${previewAction} aria-pressed="false"`)) : ""}` : ""}
+      ${rich && alignment !== null ? group("Text alignment", menu("rich-align-menu", "Text alignment", icon(`text-${alignment || "left"}`) + icon("chevron"), alignmentButtons(icon, alignment))) : ""}
+      ${rich && modes ? modeGroups : ""}
       ${extra}
     </div>
-    <button type="button" class="rich-scroll" data-rich-scroll="end" aria-label="Scroll formatting tools forward" title="More tools" hidden>${icon("chevron-right")}</button>
+    ${fits ? "" : `<button type="button" class="rich-scroll" data-rich-scroll="end" aria-label="Scroll formatting tools forward" title="More tools" hidden>${icon("chevron-right")}</button>`}
   </div>
   ${rich ? `<div class="selection-popover rich-link-field hidden" role="group" aria-label="Insert link"><label for="${idPrefix}-rich-url">Link address</label><div class="rich-link-input"><input id="${idPrefix}-rich-url" name="rich-url" aria-label="Link URL" placeholder="https://…"><button type="button" class="selection-action rich-save" data-rich-link-save aria-label="Apply link" title="Apply link">${icon("check")}</button></div></div>` : ""}
   ${restored ? '<span class="rich-draft" role="status">Draft restored</span>' : ""}<p class="inline-error" role="alert"></p>`;

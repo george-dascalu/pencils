@@ -1,4 +1,5 @@
 import { test, expect, useApp, onDevices } from '../fixtures.mjs';
+import { richTool } from "../helpers/rich-tools.mjs";
 
 const app = useApp(async store => ({ project: await store.createProject({ title: 'Checklists' }) }));
 const rich = page => page.getByRole('textbox', { name: 'Card description', exact: true });
@@ -103,7 +104,7 @@ test('Enter splits a completed checklist into an unchecked next item while Shift
 
 test('Ctrl+L operates on selected lines in Markdown mode and leaves unrelated text intact @gate', async ({ page }) => {
   await open(page, 'Pack\nBring keys\nLeave this');
-  await page.locator('.task-description [data-rich-mode="source"]').click();
+  await richTool(page.locator('.task-description'), 'Markdown');
   await source(page).evaluate(el => { el.focus(); el.setSelectionRange(0, 16); });
   await page.keyboard.press('Control+l');
   await expect(source(page)).toHaveValue('- [ ] Pack\n- [ ] Bring keys\nLeave this');

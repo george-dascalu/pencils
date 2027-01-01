@@ -1,4 +1,5 @@
 import { test, expect, useApp, onDevices } from '../fixtures.mjs';
+import { richTool } from "../helpers/rich-tools.mjs";
 
 const app = useApp(async store => ({ project: await store.createProject({ title: 'Typed checklists' }) }));
 const rich = page => page.getByRole('textbox', { name: 'Card description', exact: true });
@@ -84,7 +85,7 @@ test('composition, pasted text and source mode do not run the typing conversion 
   }
   await page.keyboard.press('Space');
   await expect(rich(page).getByRole('checkbox')).toHaveCount(1);
-  await page.locator('.task-description [data-rich-mode="source"]').click();
+  await richTool(page.locator('.task-description'), 'Markdown');
   await source(page).fill(''); await source(page).focus();
   await page.keyboard.type('- [ ] Literal source');
   await expect(source(page)).toHaveValue('- [ ] Literal source');
@@ -96,8 +97,8 @@ onDevices(['desktop', 'phone'], () => test('saved tasks with browser spaces and 
   for (const item of await rich(page).locator('li').all()) await expect(item).toHaveCSS('list-style-type', 'none');
   await edge(rich(page).locator('li').last()); await page.keyboard.type('Last task');
   await expect(source(page)).not.toHaveValue(/\u00a0|\\\[/);
-  await page.locator('.task-description [data-rich-mode="source"]').click();
-  await page.locator('.task-description [data-rich-mode="rich"]').click();
+  await richTool(page.locator('.task-description'), 'Markdown');
+  await richTool(page.locator('.task-description'), 'Rich text');
   await expect(rich(page).getByRole('checkbox')).toHaveCount(5);
 }));
 

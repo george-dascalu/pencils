@@ -123,8 +123,6 @@ onDevices(["desktop", "phone"], () => {
     await expect(button).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("button", { name: "Restore description" }), "one name, not a name and a state").toHaveCount(0);
     await expect(button).toHaveAttribute("title", "Restore description");
-    // Scroll the toolbar to its start: the toggle must still be on screen.
-    await page.locator("#task-form .rich-toolbar").evaluate((el) => (el.scrollLeft = 0));
     const inView = async (locator) => { const b = await locator.boundingBox(); const v = page.viewportSize(); return b && b.x >= 0 && b.y >= 0 && b.x + b.width <= v.width && b.y + b.height <= v.height; };
     await expect.poll(() => inView(button)).toBe(true);
     await expect.poll(() => inView(page.locator("#task-form button[type=submit]"))).toBe(true);

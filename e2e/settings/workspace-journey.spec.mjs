@@ -9,6 +9,7 @@ import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { clickControl, selectProjectView, selectSettingsPage, openSettingsPage, openSidebar, settingsSaved } from "../helpers/menu-controls.mjs";
 import { newCard } from "../helpers/new-card.mjs";
 import { chooseCardSection } from "../helpers/card-panes.mjs";
+import { richTool } from "../helpers/rich-tools.mjs";
 
 const app = useApp();
 // One journey: each step works on the sample project, card, canvases and organisations the
@@ -71,7 +72,7 @@ test("a new card saves its type, priority and parent, and its Markdown preview d
   await relationships.locator(`[data-relationship-add="${epic.id}"]`).click();
   await relationships.locator(`[data-relationship-remove="${epic.id}"][data-relationship-kind="parent"]`).waitFor();
 
-  await page.locator('#task-form [data-rich-mode="source"]').click();
+  await richTool(page.locator("#task-form .task-description"), "Markdown");
   await page.locator('#task-form [name="body"]').fill("# Browser notes\n\n- [ ] Persist this task\n\n<script>window.__pwned=true</script>");
   expect(await page.evaluate(() => window.__pwned)).toBeUndefined();
   await page.locator('#task-form [type="submit"]').click();

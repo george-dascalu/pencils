@@ -9,6 +9,7 @@ import {chooseCardSection} from '../helpers/card-panes.mjs';
 // linked card is in card-back.spec.mjs.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { newCard } from "../helpers/new-card.mjs";
+import { richTool } from "../helpers/rich-tools.mjs";
 
 const app = useApp(async (store) => {
   // Relationship review (from task-editor-phone).
@@ -44,7 +45,8 @@ const reviewTests = (device, phone) => {
     test("the phone header, toolbar and relationships stay compact with 44px controls", async ({ page }) => {
       await openCard(page, device, app.review);
       await chooseCardSection(page, "Relationships");
-      const tools = form(page).locator(".task-rich-tools");
+      const tools = form(page).locator(".task-description > .task-rich-tools");
+      await form(page).locator(".task-description .inline-rich").tap(); // the tools show while a person writes (F0.24-94)
       const identity = await form(page).locator(".task-identity-row").boundingBox();
       const title = await form(page).locator('[name="title"]').boundingBox();
       expect(identity.y + identity.height, "Type/ID are above the title").toBeLessThanOrEqual(title.y);
@@ -65,13 +67,13 @@ const reviewTests = (device, phone) => {
       await page.keyboard.press("Escape");
       await expect(page.locator(".confirm-popover")).toHaveCount(0);
       await expect(form(page)).toBeVisible();
-      // The toolbar scrolls sideways (0.19.6): the mode controls sit past the end indicator.
+      // Nothing scrolls (F0.24-93): Markdown is in the "…" menu.
+      await form(page).locator(".task-description .inline-rich").tap();
       await tools.locator(".rich-format-menu > summary").tap();
       await page.keyboard.press("Escape");
       await expect(form(page), "Escape closes formatting before the task").toBeVisible();
       await expect(tools.locator(".rich-format-menu")).not.toHaveAttribute("open");
-      await expect(tools.locator('[data-rich-scroll="end"]'), "end indicator shows more tools").toBeVisible();
-      await tools.getByRole("button", { name: "Markdown", exact: true }).tap();
+      await richTool(form(page).locator(".task-description"), "Markdown", "tap");
       await expect(form(page).locator('[name="body"]')).toBeVisible();
       await expect(form(page).locator('[name="body"]')).not.toBeFocused();
       await tools.getByRole("button", { name: "Rich text", exact: true }).tap();

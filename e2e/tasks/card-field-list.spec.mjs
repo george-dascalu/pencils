@@ -60,8 +60,9 @@ test.describe("the card panel", () => {
   test("the text takes the free height and the tabs keep their place from section to section @gate", async ({ page }) => {
     await open(page);
     const dialog = await box(page.locator("dialog.task-dialog")), text = form(page).locator(".task-description .inline-rich"), tabs = form(page).locator(".task-section-tabs");
-    const t = await box(text), sections = await box(form(page).locator(".task-sections"));
-    expect(sections.y - t.y - t.height, "the text ends at the sections").toBeLessThanOrEqual(24);
+    const t = await box(text), tools = await box(form(page).locator(".task-description > .task-rich-tools")), sections = await box(form(page).locator(".task-sections"));
+    expect(tools.y - t.y - t.height, "the text ends at the place of its tools").toBeLessThanOrEqual(1);
+    expect(sections.y - tools.y - tools.height, "the tools end at the sections").toBeLessThanOrEqual(24);
     expect(t.height, "it is the largest part of the card").toBeGreaterThan(sections.height * 2.5);
     const at = (await box(tabs)).y;
     for (const tab of ["notes", "relationships", "documents", "boards", "attachments"]) {

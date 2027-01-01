@@ -58,10 +58,10 @@ onDevices(["desktop", "ipad", "phone"], () => {
     await expect((await openDates(page)).locator("[data-task-allday]")).toHaveCSS("background-color", await token(page, "--selected"));
   });
 
-  test("the description's tools and text share one box, and a link stays in its sentence @gate", async ({ page }) => {
+  test("the description's text and tools share one box, and a link stays in its sentence @gate", async ({ page }) => {
     await open(page);
     const tools = await box(form(page).locator(".task-description > .task-rich-tools")), text = form(page).locator(".task-description :is(.inline-rich, .inline-preview):visible").first(), t = await box(text);
-    expect(Math.abs(tools.y + tools.height - t.y), "no gap between them").toBeLessThanOrEqual(1);
+    expect(Math.abs(t.y + t.height - tools.y), "no gap between them").toBeLessThanOrEqual(1);
     expect(Math.abs(tools.x - t.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(tools.width - t.width)).toBeLessThanOrEqual(1);
     await expect(text).toHaveCSS("border-top-width", "0px");

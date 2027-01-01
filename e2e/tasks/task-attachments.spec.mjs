@@ -10,6 +10,7 @@ import { test as base, expect, useApp } from "../fixtures.mjs";
 import { newCard } from "../helpers/new-card.mjs";
 import { cardSection } from "../helpers/card-panes.mjs";
 import { expectFieldRows } from "../helpers/card-fields.mjs";
+import { richTool } from "../helpers/rich-tools.mjs";
 
 // Content Security Policy violations fail the test, like page errors.
 const test = base.extend({
@@ -163,7 +164,7 @@ test("description edits keep the attachments, listed apart and in portable Markd
   expect(task.body).toMatch(/!\[preview.png\]/);
   expect(task.body).toMatch(/design \\\[v1\\\]\.txt/);
   await expect(form(page).locator(".task-attachment-open")).toHaveCount(3);
-  await form(page).getByRole("button", { name: "Markdown", exact: true }).click();
+  await richTool(form(page).locator(".task-description"), "Markdown");
   await expect(form(page).locator("[name=body]")).toHaveValue(/attachments\//);
   await form(page).getByRole("button", { name: "Rich text", exact: true }).click();
   await expect(form(page).locator(".inline-rich")).toHaveText("Updated notes");

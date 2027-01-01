@@ -5,6 +5,7 @@ import {chooseCardPane} from '../helpers/card-panes.mjs';
 // title and editor autofocus.
 import { test, expect, useApp } from "../fixtures.mjs";
 import { newCard } from "../helpers/new-card.mjs";
+import { richTool } from "../helpers/rich-tools.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.demo();
@@ -50,13 +51,14 @@ for (const [device, width] of [["phone", 390], ["ipad-portrait", 834], ["desktop
       await click(title);
       await expect(title, "Direct taps can edit task titles").toBeFocused();
       expect(await page.evaluate(() => window.textFocusEvents), "the focus recorder sees text fields").not.toEqual([]);
-      if (await page.locator(".task-rich-tools .rich-more-menu").isVisible()) await click(page.locator(".task-rich-tools .rich-more-menu > summary"));
-      await passive(page, () => click(page.locator(".task-rich-tools [data-rich-mode]")), "Task Markdown mode");
+      const description = page.locator("#task-form .task-description");
+      await click(description.locator(".inline-rich")); // its tools show while a person writes in it (F0.24-94)
+      await passive(page, () => richTool(description, "Markdown", touch ? "tap" : "click"), "Task Markdown mode");
       await passive(page, async () => { await chooseCardPane(page, 'comments'); await page.locator(".task-comments-panel").waitFor(); }, "Open comments");
       const comment = page.locator(".task-comments-panel .inline-rich");
       await click(comment);
       await focused(comment);
-      await passive(page, () => click(page.locator(".task-comments-panel [data-rich-mode]")), "Comment Markdown mode");
+      await passive(page, () => richTool(page.locator(".task-comments-panel"), "Markdown", touch ? "tap" : "click"), "Comment Markdown mode");
       await closeTask();
       await passive(page, async () => { await newCard(page, { tap: touch }); await page.locator("#task-form").waitFor(); }, "New card");
       await closeTask();

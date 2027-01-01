@@ -18,7 +18,8 @@ const TAB_STYLE = `
 html[data-tab] :is(.topbar, .sidebar, .sidebar-overlay, .hero, .stats-strip) { display: none !important; }
 html[data-tab] { color: var(--ink); background: var(--paper); --tabbar-clearance: max(0px, var(--inset-bottom, 0px)); }
 html[data-tab] :is(.count, .kanban-column) { background: var(--surface-soft); }
-html[data-tab] * { scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent; }
+html[data-tab] * { scrollbar-color: var(--scrollbar) transparent; }
+:where(html[data-tab] *) { scrollbar-width: thin; } /* weak, so a part that hides its scrollbar in the app hides it here too */
 html[data-tab] .task-id { color: var(--muted); }
 html[data-tab] .main.project-main { box-sizing: border-box; padding-top: var(--inset-top, 0px); }
 html[data-tab] .canvas { --board-paper: var(--paper); --board-line: var(--line); background-color: var(--paper); }
