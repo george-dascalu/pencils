@@ -434,7 +434,12 @@ export function installFeatures(ctx) {
         sync,
         url,
         onSaved: ({ disposed }) => {
-          storage.set(savedDraftKey, null);
+          // The card can be open again, or closed again with a draft of its own, which this save does not have.
+          const draft = storage.get(savedDraftKey, null);
+          if (!disposed || !draft || shows(draft)) {
+            storage.set(savedDraftKey, null);
+            if (activeDraft === savedDraftKey) $(".draft-notice")?.remove();
+          }
           if (state.project?.id !== projectId || !task(id)) return;
           if (["board", "drawing"].includes(state.view)) canvas.taskSaved(id);
           else if (state.view !== "settings") renderView(true);
@@ -519,13 +524,16 @@ export function installFeatures(ctx) {
     const key = draftKey(form),
       draft = storage.get(key, null);
     activeDraft = key;
-    if (draft && Date.now() - draft.time < 30 * 86400000) {
+    // A draft that the form already shows is no offer. It stays while a save is on its way: the server can refuse it.
+    if (draft && shows(draft)) {
+      if (!sync.entries.size) storage.set(key, null);
+    } else if (draft && Date.now() - draft.time < 30 * 86400000) {
       $(".dialog-body", form)?.insertAdjacentHTML(
         "afterbegin",
         `<div class="draft-notice">A browser draft is available. ${button("form-restore", "Restore draft")}${button("form-discard", "Discard draft")}</div>`,
       );
     }
-    const save = () => {
+    function formData() {
       const data = {};
       for (const input of form.elements) {
         if (!input.name) continue;
@@ -540,8 +548,12 @@ export function installFeatures(ctx) {
         const values = new FormData(form);
         for (const key of ['documents', 'boards']) data[key] = values.getAll(key);
       }
-      storage.set(key, { time: Date.now(), data, base: formBases.get(form) });
-    };
+      return data;
+    }
+    function shows(draft) {
+      return JSON.stringify(draft.data) === JSON.stringify(formData());
+    }
+    const save = () => storage.set(key, { time: Date.now(), data: formData(), base: formBases.get(form) });
     form.addEventListener("input", save);
     form.addEventListener("change", save);
   }

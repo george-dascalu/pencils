@@ -313,6 +313,15 @@ test("a merged save that a newer edit follows gives the page what the merge repl
   await retry.started;const second=edit({title:'Mine again'},base);retry.release();await first;await second;
   assert.deepEqual(given,['Original',undefined]);
 });
+test("an editor that opens while a merged save is in flight shows the edit, and for the rest what the queue's marks say",async t=>{
+  const {queue,remote,retry,first}=flying(t,{...base,priority:'low'},{body:'Their text',priority:'high'});await retry.started;
+  const opened=queue.coming(url),marks=editorShown(queue,url),typed={priority:'medium'};
+  assert.deepEqual([opened.title,opened.body,opened.priority],['Mine','Original','low']);
+  // An edit from what the editor shows is never dropped: both writers changed this value, so it goes to review.
+  const second=queue.enqueue(url,opened,typed,{shown:marks.old(typed)});retry.release();await first;await second;
+  assert.deepEqual(queue.entries.get(url)?.conflict?.conflicts,[{path:'priority',base:'low',local:'medium',remote:'high'}]);
+  assert.equal(queue.coming(url),undefined);assert.equal(remote.now.title,'Mine');
+});
 test("'Use server edits' after an edit made while a merged save was in flight takes the other writer's text",async t=>{
   const {queue,remote,retry,edit,first}=flying(t,{...base,fields:{a:1,b:1}},{body:'Their text',fields:{a:1,b:2}});await retry.started;
   const second=edit({body:'Original and more'},base);retry.release();await first;await second;

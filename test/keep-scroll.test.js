@@ -31,7 +31,7 @@ const MOVES = {
   "navigation.js": [9, "Back and Forward return to the place"],
   "project-create.js": [1, "a step starts at the top"],
   "project-documents.js": [2, "followed while it scrolls: the editor is built later than the page"],
-  "project-settings.js": [4, "followed while it scrolls: a section loads later than the page, and a phone goes back to its list of the sections"],
+  "project-settings.js": [3, "followed while it scrolls: a section loads later than the page, and a phone goes back to its list of the sections"],
   "scroll-gestures.js": [3, "a drag that scrolls"],
   "search-items.js": [1, "a drag scrolls at the edges"],
   "selection-toolbar.js": [1, "followed while the selection lasts: the canvas can remove the toolbar first"],

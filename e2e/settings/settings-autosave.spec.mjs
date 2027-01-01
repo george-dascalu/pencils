@@ -2,7 +2,7 @@
 // Discard buttons. A change saves its section, a change made while a save is under way is kept and
 // saved after it, leaving the page saves a field still being typed in, and moving the project to
 // another organisation asks first.
-import { test, expect, useApp } from "../fixtures.mjs";
+import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 
 const app = useApp(async (store) => {
   const other = await store.createOrganisation({ title: "Elsewhere" });
@@ -312,3 +312,26 @@ test("after a conflict, the button loads what the other person saved", async ({ 
   await name.blur();
   await expect(status(page)).toHaveText("Saved");
 });
+
+// A save draws the page again. The control under a press stays in the page, so the click counts (F0.24-92).
+for (const [name, path, file] of [
+  ["a project", () => `#project/${app.project.id}/settings/hierarchy`, /\/api\/projects\/[^/]+$/],
+  ["an organisation", () => `#organisation/${app.other.id}/settings/organisation`, /\/api\/organisations\/[^/]+$/],
+]) onDevices(["desktop", "phone"], () => test(`a press that begins before the save of ${name} ends still counts`, async ({ page }) => {
+  await page.goto(`${app.base}/${path()}`);
+  const panel = page.locator("#settings-panel"), target = panel.locator("summary, input[type=checkbox]").locator("visible=true").last();
+  await expect(target).toBeVisible();
+  let release;
+  const held = new Promise((done) => (release = done));
+  await page.route((url) => file.test(url.pathname), async (route) => { if (route.request().method() === "PATCH") await held; await route.continue(); });
+  await target.evaluate((el) => { el.addEventListener("click", () => (window.clicked = true)); });
+  if (name === "a project") await panel.getByRole("checkbox", { name: /cards have a status/ }).first().click();
+  else { await panel.locator('[name="title"]').fill(`Elsewhere ${Date.now()}`); await panel.locator('[name="title"]').blur(); }
+  await expect(status(page)).toHaveText("Saving…");
+  await target.hover();
+  await page.mouse.down();
+  release();
+  await expect(status(page)).toHaveText("Saved");
+  await page.mouse.up();
+  expect(await page.evaluate(() => window.clicked)).toBe(true);
+}));
