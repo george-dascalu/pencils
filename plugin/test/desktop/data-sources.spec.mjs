@@ -6,7 +6,7 @@ import http from "node:http";
 import path from "node:path";
 import { Store } from "../../../server/store.js";
 import { EMAIL, TOKEN, fakeJira } from "../../../test/helpers/fake-jira.mjs";
-import { inTab, noFaults, page, panel, rows, settingsWindow, shot, tabTitle, useObsidian, vault } from "./obsidian.mjs";
+import { inTab, noFaults, openCardsIn, page, panel, rows, settingsWindow, shot, tabTitle, useObsidian, vault } from "./obsidian.mjs";
 
 let garden, house, kitchen;
 useObsidian(async (vault) => {
@@ -152,6 +152,9 @@ test("a list of notes shows notes of the vault, a press opens the note, and a ch
   await expect(card("Free")).toBeVisible({ timeout: 8000 });
   await card("Dune").locator('[data-action="task-open"]:visible').first().click();
   await expect.poll(tabs).toEqual(["Reading/Dune.md"]);
+  await openCardsIn("A panel in the view"); // a note of the vault has no card editor, so it still opens as itself
+  await card("Free").locator('[data-action="task-open"]:visible').first().click();
+  await expect.poll(tabs).toEqual(["Free.md"]);
   await page.evaluate(() => app.fileManager.processFrontMatter(app.vault.getFileByPath("Reading/Dune.md"), (props) => { props.status = "Finished"; }));
   await expect(card("Dune").locator(".row-status .field-chip")).toHaveText("Finished", { timeout: 8000 });
   await page.evaluate(() => app.vault.delete(app.vault.getFileByPath("Free.md")));
