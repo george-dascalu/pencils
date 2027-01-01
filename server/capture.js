@@ -3,6 +3,7 @@ import path from "node:path";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { Problem } from "./problem.js";
 import { sourceAccess } from "./source-access.js";
+import { lineReader, lineTags } from "./card-line.js";
 
 // Phone quick capture (owner request, 29 Oct 2026): an iOS Shortcut posts text with a token made in
 // Settings → Account & phone, and the text becomes a card in the token's project. Tokens are kept only as
@@ -25,14 +26,16 @@ export function addressLimit(message) {
     if (attempts.size > 10000) attempts.delete(attempts.keys().next().value);
   };
 }
-const TAG = /(?:^|\s)#([\p{L}\p{N}_/-]+)/gu;
 
-// The first line is the title (without its #tags), the rest the description; #tags and "inbox" tag it.
-export function captureCard(text) {
+// The first line is the title, with a type, a date, a time and #tags as in card-line.js; the rest is the
+// description. #tags and "inbox" tag the card. The project of the token takes each line: a token adds to one only.
+// shortcut: "today" is the day of the server, until a phone sends its own time.
+export function captureCard(text, project) {
   const [first, ...rest] = text.replace(/\r\n?/g, "\n").trim().split("\n");
-  const tags = [...new Set([...text.matchAll(TAG)].map((m) => m[1]).filter((t) => t.length <= 80))].slice(0, 29);
-  const title = first.replace(TAG, "").trim() || first.trim();
+  const { project: _, title, tags: named, ...fields } = lineReader(project ? [project] : [], project?.id)(first);
+  const tags = [...new Set([...named, ...lineTags(rest.join("\n"))])].slice(0, 29);
   return {
+    ...fields,
     title: title.slice(0, 300),
     body: title.length > 300 ? text.trim() : rest.join("\n").trim(),
     tags: [...tags.filter((t) => t !== "inbox"), "inbox"],
@@ -102,9 +105,9 @@ export class Capture {
       const account = entry && (await tokenOwner(this.auth, entry.username));
       if (!account) throw new Problem(401, "Unknown capture token. Make a new one in Settings → Account & phone.");
       if (typeof text !== "string" || !text.trim() || text.length > 50_000) throw new Problem(400, "Send the text to capture, up to 50,000 characters.");
-      await this.project(account, entry.project);
+      const project = await this.project(account, entry.project);
       this.store.auditUser = account.username;
-      const card = await this.store.createTask(entry.project, captureCard(text));
+      const card = await this.store.createTask(entry.project, captureCard(text, project));
       return { id: card.id, key: card.key, title: card.title, project: entry.project };
     });
   }

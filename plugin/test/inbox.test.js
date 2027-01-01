@@ -37,6 +37,21 @@ test("the lines become cards and leave the note, and a line that Sync brings bac
   assert.equal(await takeInbox(store, "p-garden01"), 0);
 });
 
+test("a line names its project, its type, a date and a time, and the day counts from the time of the line", async () => {
+  const memory = garden("- 2026-12-30 14:05 HOUS bug: Fix the door tomorrow 14:00-15:30 #tools\n- House: Paint the wall on 3 January\n\tin white\n- GARD: Weed\n- Secret: Sleep\n- Old: Dust\n- Docs: Read\n- Water the bed today\n");
+  const note = (id, key, title, more = "") => `---\nid: ${id}\nkind: project\nkey: ${key}\norganisation: o-default\ntitle: ${title}\ncolor: "#587563"\n${more}---\n`, registry = (id) => `---\nkind: task-identities\nproject: ${id}\nnext: 1\ntasks: {}\n---\nTask number registry.\n`;
+  for (const [id, ...more] of [["p-house001", "HOUS", "House"], ["p-secret01", "SEC", "Secret", "personal: ada\n"], ["p-old00001", "OLD", "Old", "archived: true\n"], ["p-docs0001", "DOCS", "Docs", "schema:\n  views_off: [list, tree, table, kanban, calendar, timeline, capacity]\n"]]) {
+    memory.put(`Pencils/Projects/${id}/project.md`, note(id, ...more));
+    memory.put(`Pencils/Projects/${id}/identity.md`, registry(id));
+  }
+  const store = open(memory);
+  assert.equal(await takeInbox(store, "p-garden01", new Date(2027, 0, 1, 9)), 7);
+  const of = async (id) => (await store.children(id, "tasks")).items.map(({ title, type, start = null, start_time = null, due, due_time = null, tags, body }) => [title, type, start, start_time, due, due_time, tags.join(), body]).sort();
+  assert.deepEqual(await of("p-house001"), [["Fix the door", "bug", "2026-12-31", "14:00", "2026-12-31", "15:30", "tools", "2026-12-30 14:05"], ["Paint the wall", "task", null, null, "2027-01-03", null, "", "in white"]]);
+  assert.deepEqual((await of("p-garden01")).map(([title, , , , due]) => [title, due]), [["Docs: Read", null], ["Old: Dust", null], ["Secret: Sleep", null], ["Water the bed", "2027-01-01"], ["Weed", null]], "a personal space, an archived project and one that shows no cards take no line");
+  assert.equal(read(memory, NOTE).trim(), "");
+});
+
 test("a stop at any write leaves the lines or the cards, and never both or none", async () => {
   const base = garden("Buy soil\nCall Ada\n"), whole = base.copy();
   await takeInbox(open(whole), "p-garden01");

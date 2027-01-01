@@ -13,6 +13,8 @@ import { captureCard } from "../server/capture.js";
 test("captured text becomes a card: first line the title, the rest its description, #tags its tags", () => {
   assert.deepEqual(captureCard("Buy milk #home\n\nFrom the corner shop #errand #home"), { title: "Buy milk", body: "From the corner shop #errand #home", tags: ["home", "errand", "inbox"] });
   assert.deepEqual(captureCard("  #idea  "), { title: "#idea", body: "", tags: ["idea", "inbox"] }, "a line of tags stays the title");
+  const garden = { id: "p-garden01", key: "GARD", title: "Garden", schema: { statuses: ["todo", "done"], done: ["done"], types: ["task", "bug"] } };
+  assert.deepEqual(captureCard("Garden bug: Fix the gate 2027-02-03 14:00 #tools\nat the back", garden), { type: "bug", title: "Fix the gate", body: "at the back", tags: ["tools", "inbox"], start: "2027-02-03", start_time: "14:00", due: "2027-02-03", due_time: "15:00" });
   const long = "x".repeat(400);
   assert.deepEqual(captureCard(long), { title: "x".repeat(300), body: long, tags: ["inbox"] }, "a long first line is kept whole in the description");
 });
@@ -65,6 +67,12 @@ test("capture tokens add cards to one project as their owner, and nothing else",
   const card = await sent.json();
   const saved = await store.read(store.file(inbox.id, "tasks", card.id));
   assert.deepEqual([saved.data.title, saved.body.trim(), saved.data.tags], ["Call the plumber", "About the boiler", ["home", "inbox"]]);
+
+  // A line that names another project stays in the project of the token.
+  const garden = await store.createProject({ title: "Garden", key: "GARD" });
+  const other = await (await capture(token, { text: "GARD: Weed the bed 2027-02-03" })).json();
+  assert.deepEqual([other.project, other.title, (await store.read(store.file(inbox.id, "tasks", other.id))).data.due], [inbox.id, "GARD: Weed the bed", "2027-02-03"]);
+  assert.equal((await store.children(garden.id, "tasks")).items.length, 0);
 
   for (const [bad, body, type] of [["wrong", { text: "x" }], [token, { text: "  " }], [token, { text: 5 }], [token, { text: "x" }, "text/plain"]])
     assert.notEqual((await capture(bad, body, type)).status, 201, JSON.stringify([bad === token, body, type]));

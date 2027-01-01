@@ -2,6 +2,17 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Added
+- **F0.24-69** One line of text makes a card with its project, type, date, time and tags, for example "Garden bug: Fix the gate tomorrow 14:00-15:30 #tools".
+  - In Obsidian, write the line in the inbox note. A line can go to each project, and not only to the one in the settings.
+  - Text that an iPhone Shortcut sends with a capture token can have a type, a date and a time too. The token still adds cards to its own project only.
+  - Put the project and the type before a colon, and the date and the time at the end. Each part is optional.
+  - If Pencils is not sure, the words stay in the title. Examples are "every Monday" and "next Friday".
+  - A number after # is not a tag now: "Fix issue #12" keeps its title.
+  - The help page "A card from one line" has all the words.
+
 ## 0.24.68 — 2027-01-01
 
 ### Added
