@@ -3,6 +3,7 @@
 // its own (e2e/home/home-redraw.spec.mjs), and live-redraw.spec.mjs covers List and Tree.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { chooseProject } from "../helpers/menu-controls.mjs";
+import { goToDay } from "../helpers/agenda-range.mjs";
 
 const today = new Intl.DateTimeFormat("en-CA").format(new Date());
 const lines = (name, count) => Array.from({ length: count }, (_, i) => `${name} ${i + 1}`).join("\n\n");
@@ -111,7 +112,7 @@ onDevices(["phone"], () => {
     await page.reload();
     const month = page.locator(".calendar-scroll"), top = await month.evaluate((el) => el.scrollTop);
     await scroll(month, 60, top);
-    await page.locator('[data-feature="month-next"]').click();
+    await goToDay(page, "2027-02-10");
     await expect.poll(async () => (await place(month))[0], "Month").toBe(0);
   });
 

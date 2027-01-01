@@ -7,6 +7,8 @@ export async function reveal(locator) {
   // Phones keep the board's tools in the dock's Navigate and Add rows (0.20.82).
   const row = await locator.evaluate((el) => el.closest(".phone-board-row[hidden]")?.id);
   if (row) await locator.page().locator(`.phone-board-category[aria-controls="${row}"]`).click();
+  // Phones keep the search and the filters of Calendar and Capacity behind a button (F0.24-85).
+  if (await locator.evaluate((el) => !!el.closest("#view-toolbar .toolbar-left"))) await openViewTools(locator.page());
   const options = locator.locator('xpath=ancestor::details[contains(@class,"mobile-view-options")]');
   if ((await options.count()) && !(await options.evaluate(el => el.open)))
     await options.locator(":scope > summary").click();
@@ -16,6 +18,10 @@ export async function reveal(locator) {
   if ((await menu.count()) && !(await menu.evaluate((el) => el.open)))
     await menu.locator("summary").click();
   return locator;
+}
+export async function openViewTools(page) {
+  const button = page.locator("[data-view-tools]");
+  if (await button.isVisible() && (await button.getAttribute("aria-expanded")) === "false") await button.click();
 }
 // The document or board list (0.20.96) opens from the open Documents or Boards tab, or on touch
 // screens with a document open, from the Documents button in that tab's tray.

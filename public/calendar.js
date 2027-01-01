@@ -23,6 +23,7 @@ import { taskColorDot, taskFieldColor } from "./task-colors.js";
 import { taskDateEditor } from "./task-date-editor.js";
 import { typeIcon } from "./task-types.js";
 import { rangeChoicesHTML, rangeLabelHTML } from "./range-menu.js";
+import { viewToolsButton } from "./view-tools.js";
 import { slideMoves } from "./slide-moves.js";
 import { backlogPosition, placeOnBoard, nextLayer } from "./calendar-backlog.js";
 import { backlogArrangement } from "./calendar-arrange.js";
@@ -101,7 +102,7 @@ export function calendarView(ctx) {
     const days = weekly() ? DAYS : DAYS.slice(2), count = String(weekly() ? dayCount : weekends ? 7 : 5), layout = LAYOUTS.find(([key]) => key === mode);
     const value = `${layout[1]}, ${days.find(([key]) => key === count)[1]}`, divider = '<span class="board-menu-divider" role="separator"></span>';
     const rows = (id, chosen, options) => options.map(([key, text, symbol]) => `<button type="button" data-calendar-choice="${id}" value="${key}" aria-pressed="${key === chosen}">${icon(symbol)}${text}</button>`).join("");
-    return `<div class="calendar-icon-select">${hiddenSelect("calendar-mode", "Layout", mode, LAYOUTS)}${hiddenSelect("calendar-days", "Days", count, days)}<details class="board-menu" data-board-menu="calendar-layout" ${state.headerMenu === "calendar-layout" ? "open" : ""}><summary id="calendar-mode-button" class="icon-button" aria-label="Layout: ${value}" title="Layout: ${value}"><span class="control-label">Layout</span>${icon(layout[2])}<span class="calendar-layout-value">${value}</span><svg class="icon menu-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg></summary><div class="board-menu-panel" role="group" aria-label="Layout">${rows("calendar-mode", mode, LAYOUTS)}${divider}${rows("calendar-days", count, days)}${divider}${cardIdsRow(storage, icon)}</div></details></div>`;
+    return `<div class="calendar-icon-select">${hiddenSelect("calendar-mode", "Layout", mode, LAYOUTS)}${hiddenSelect("calendar-days", "Days", count, days)}<details class="board-menu" data-board-menu="calendar-layout" ${state.headerMenu === "calendar-layout" ? "open" : ""}><summary id="calendar-mode-button" class="icon-button" aria-label="Layout: ${value}" title="Layout: ${value}"><span class="control-label">Layout</span>${icon(layout[2])}</summary><div class="board-menu-panel" role="group" aria-label="Layout">${rows("calendar-mode", mode, LAYOUTS)}${divider}${rows("calendar-days", count, days)}${divider}${cardIdsRow(storage, icon)}</div></details></div>`;
   };
   // Times of day need both dates (F0.22-48).
   const rowOn = key => key === "none" || (key === "daypart" ? fieldOn(state.config, "start") && fieldOn(state.config, "due") : fieldOn(state.config, key));
@@ -144,7 +145,8 @@ export function calendarView(ctx) {
     if (el && el.getBoundingClientRect().bottom > Math.min(sc.getBoundingClientRect().bottom, bottomBarTop()) && scrollToWeek({ week })) pinned = week;
   }
   const format = (day, options = {}) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", ...options });
-  const daysText = (from, to) => from === to ? format(from, { year: "numeric" }) : `${format(from)} – ${format(to, { year: "numeric" })}`;
+  // On a phone the words can take two lines: the break comes after the dash, not inside a date.
+  const daysText = (from, to) => (from === to ? [format(from, { year: "numeric" })] : [format(from), format(to, { year: "numeric" })]).map(day => day.replaceAll(" ", "\u00a0")).join(" – ");
   const rangeLabel = t => { const r = calendarRange(t); return r ? `${r.start === r.end ? format(r.start) : `${format(r.start)} – ${format(r.end)}`}${timedCard(t) ? ` · ${t.start_time} – ${t.due_time}` : ""}` : "Set dates"; };
   const title = t => `${t.key ? `${t.key} ` : ""}${t.title}`;
   // The key apart, so the Card IDs button can hide it (F0.22-61).
@@ -385,7 +387,7 @@ export function calendarView(ctx) {
     if (draft) create.restoreWeek();
     const extra = mode === "week" ? zoom.controls() : mode === "agenda" ? rangePicker(range, heading) : mode === "board" ? iconSelect("week-board-rows", "Group by", rowField(), ROW_FIELDS.filter(([key]) => rowOn(key))) : "";
     const unscheduledButton = mode === "board" ? "" : `<button type="button" class="button small" data-calendar-unscheduled data-after-filters aria-label="Cards with no date: ${undated.length}" title="Cards with no date: ${undated.length}" aria-haspopup="dialog" aria-expanded="false">${icon("calendar-minus")}<span>${undated.length}</span></button>`;
-    return { controls: `${unscheduledButton}<div class="planning-head"><div class="planning-period"><button type="button" class="button small calendar-today" data-feature="calendar-today" aria-label="Today" title="Today"><span class="today-word">Today</span><svg class="icon today-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM8 3v4M16 3v4M4 10h16"/><text x="12" y="18.5">${Number(localDate().slice(-2))}</text></svg></button><button class="icon-button" data-feature="month-prev" aria-label="Previous period" title="Previous period">${icon("arrow")}</button>${periodHeading(heading)}<button class="icon-button" data-feature="month-next" aria-label="Next period" title="Next period">${icon("arrow")}</button></div><div class="planning-options" data-phone-options>${extra}${extra ? '<span class="planning-separator" aria-hidden="true"></span>' : ""}${layoutMenu()}</div></div>`, html: `${empty}${outside.notes()}${mode === "agenda" ? agenda : mode === "board" ? weekBoard() : month}<span class="sr-only" data-calendar-announcement role="status" aria-live="polite"></span>` };
+    return { controls: `${unscheduledButton}<div class="planning-head"><div class="planning-period"><button type="button" class="button small calendar-today" data-feature="calendar-today" aria-label="Today" title="Today"><span class="today-word">Today</span><svg class="icon today-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM8 3v4M16 3v4M4 10h16"/><text x="12" y="18.5">${Number(localDate().slice(-2))}</text></svg></button><button class="icon-button" data-feature="month-prev" aria-label="Previous period" title="Previous period">${icon("arrow")}</button>${periodHeading(heading)}<button class="icon-button" data-feature="month-next" aria-label="Next period" title="Next period">${icon("arrow")}</button></div><div class="planning-options">${extra}${extra ? '<span class="planning-separator" aria-hidden="true"></span>' : ""}${layoutMenu()}</div></div>${viewToolsButton(icon)}`, html: `${empty}${outside.notes()}${mode === "agenda" ? agenda : mode === "board" ? weekBoard() : month}<span class="sr-only" data-calendar-announcement role="status" aria-live="polite"></span>` };
   }
   function editDates(id, trigger) {
     const project = state.project.id;

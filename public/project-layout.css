@@ -201,6 +201,9 @@
   .main.project-main > #view-content > :is(.table-scroll, .tree-wrapper, .kanban-swimlanes),
   .main.project-main > #view-content > .task-timeline > .timeline-scroll,
   .main.project-main > #view-content > .kanban > .kanban-column { padding-bottom: var(--page-end, var(--tabbar-clearance)); }
+  /* The page buttons of Tree and Table stay below the rows, so they have that room instead (F0.24-87). */
+  .main.project-main > #view-content > :is(.table-scroll, .tree-wrapper):has(~ .pagination) { padding-bottom: 0; }
+  .main.project-main > #view-content > :is(.table-scroll, .tree-wrapper) ~ .pagination { margin: 4px 0 var(--page-end, var(--tabbar-clearance)); }
   /* Calendar's layouts run under the bar the same way: the scroller ends with room to lift the last week, row or hour clear of it. */
   .main.project-main > #view-content[data-layout-view="calendar"] > :is(.calendar-agenda, .calendar-scroll:not(:has(.calendar-hourly, .week-board))),
   .main.project-main > #view-content[data-layout-view="calendar"] .calendar-hours-scroll,

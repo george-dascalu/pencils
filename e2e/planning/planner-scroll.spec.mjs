@@ -323,7 +323,7 @@ test("a press on the plus of a day that goes out of view opens the new card ther
   await page.clock.pauseAt(new Date("2026-11-04T12:00:05"));
   // The days go back: more than half of Sunday is out of view, and its plus button, on the left of the day, is not.
   await grid(page).evaluate((el) => { el.scrollLeft -= el.querySelector(".week-board-day-head").getBoundingClientRect().width * .53; });
-  await expect.poll(async () => { await page.clock.runFor(16); return heading(page).textContent(); }).toContain("1 Nov – 7 Nov 2026");
+  await expect.poll(async () => { await page.clock.runFor(16); return (await heading(page).textContent()).replace(/\s/g, " "); }).toContain("1 Nov – 7 Nov 2026");
   await cell(page, "2026-11-08").locator("[data-week-board-add]").click();
   await page.clock.resume();
   await expect(page.getByLabel("Card title")).toBeFocused();

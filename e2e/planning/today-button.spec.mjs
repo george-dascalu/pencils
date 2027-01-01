@@ -3,6 +3,7 @@
 // range, with today marked by a small triangle in the header only.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { reveal } from "../helpers/menu-controls.mjs";
+import { goToDay } from "../helpers/agenda-range.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Today", key: "TD" });
@@ -58,13 +59,14 @@ onDevices(["phone"], () => {
 });
 
 onDevices(["desktop", "phone"], () => {
-  test("Today returns every Calendar layout to the period of today", async ({ page }) => {
+  test("Today returns every Calendar layout to the period of today", async ({ page, device }) => {
     await open(page, "calendar");
     for (const mode of ["month", "week", "board", "agenda"]) {
       await layout(page, mode);
       await expect(page.locator(mode === "agenda" ? ".calendar-agenda" : `[data-layout="${mode}"], .week-board`).first()).toBeVisible();
       const start = await heading(page).innerText();
-      for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Next period", exact: true }).click();
+      if (device === "phone" && mode !== "agenda") await goToDay(page, "2027-01-20");
+      else for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Next period", exact: true }).click();
       await expect(heading(page), mode).not.toHaveText(start);
       await press(page.getByRole("button", { name: "Today", exact: true }));
       await expect(heading(page), mode).toHaveText(start);

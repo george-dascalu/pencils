@@ -14,14 +14,23 @@ onDevices(['desktop','phone'],()=>{
     await page.goto(`${app.base}/#project/${app.project.id}/${view}`);
     const row=page.locator(`[data-task-order-row="${task.id}"]`);
     const saved=async()=> (await app.store.snapshot(app.project.id)).tasks.find(t=>t.id===task.id);
+    // A phone's List shows no field without a value (F0.24-86): there the menu of the card has them all.
+    const line=device==='phone'&&view==='list', menu=page.getByRole('dialog',{name:'Card actions'});
     for(const [field,choice,value] of [['assignee','George','George'],['status','Done','done'],['priority','High','high']]) {
       const button=row.locator(device==='phone'?`.phone-field[data-field="${field}"]`:`[data-row-field="${field}"]`);
-      await button.click();
-      await page.locator('#shared-select-menu').getByRole('option',{name:choice,exact:true}).click();
+      if(line) {
+        await row.locator('.phone-task-open').press('Shift+F10'); // a long press does the same
+        await menu.getByRole('button',{name:new RegExp(`^${field}`,'i')}).click();
+        await menu.locator('.card-menu-choices, [role="group"]').getByRole('button',{name:choice}).click();
+      } else {
+        await button.click();
+        await page.locator('#shared-select-menu').getByRole('option',{name:choice,exact:true}).click();
+      }
       await expect.poll(async()=> (await saved())[field]).toBe(value);
       await expect(row.locator(`[data-row-field="${field}"]`)).toHaveValue(value);
     }
-    await row.locator('[data-row-dates]:visible').click();
+    if(line) { await row.locator('.phone-task-open').press('Shift+F10'); await menu.getByRole('button',{name:/^Dates/}).click(); }
+    else await row.locator('[data-row-dates]:visible').click();
     await page.locator('#task-dates-form [name="due"]').fill('2026-12-20');
     await expect.poll(async()=> (await saved()).due).toBe('2026-12-20');
     await page.getByRole('button',{name:'Close date editor',exact:true}).click();

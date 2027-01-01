@@ -7,6 +7,7 @@ import { placeAt } from "./places.js";
 import { DETAILS, TAB, iconOf, samePlace } from "./views.js";
 
 const FILTERED = ["list", "tree", "table", "kanban"]; // page.js hides their search, filters and sort until the button shows them
+const PLANS = ["calendar", "timeline", "capacity"]; // on a phone, these views too
 const NO_MENU = ["settings", "new"]; // Obsidian opens no menu that has no lines
 // The actions of a board, in place of the menu in its page. Obsidian has its own windows and stars, one person needs no
 // session, and the board is a file of this vault already, so there are no copies for it.
@@ -92,7 +93,7 @@ export class TabView extends ItemView {
   // What the header has for this place.
   dress() {
     const page = !(this.form && Platform.isPhone);
-    this.tools.toggle(page && FILTERED.includes(this.place.view));
+    this.tools.toggle(page && this.hidesTools);
     this.add.toggle(page && !NO_CARD.includes(this.place.view));
     this.all.toggle(this.place.view === "settings" && this.frame?.clientWidth <= 780); // a narrow page shows one section, without the list
     this.moreOptionsButtonEl?.toggle(!NO_MENU.includes(this.place.view)); // not in the published API
@@ -102,10 +103,8 @@ export class TabView extends ItemView {
     super.onPaneMenu(menu, source);
     if (source !== "more-options") return;
     const add = (section, title, icon, run) => menu.addItem((item) => item.setSection(section).setTitle(title).setIcon(icon).onClick(run));
-    if (FILTERED.includes(this.place.view)) {
-      add("view", "Search and filter", "list-filter", () => this.send({ tools: true }));
-      add("view", "Sort", "arrow-up-down", () => this.send({ sort: true }));
-    }
+    if (this.hidesTools) add("view", "Search and filter", "list-filter", () => this.send({ tools: true }));
+    if (FILTERED.includes(this.place.view)) add("view", "Sort", "arrow-up-down", () => this.send({ sort: true }));
     if (this.place.view === "tree") add("view", "Open or close all subtasks", "list-tree", () => this.send({ press: '[data-action="tree-cycle"]' }));
     if (this.place.view === "board") {
       for (const [section, title, icon, press] of BOARD) add(section, title, icon, () => this.send({ press: `[data-board-menu="tools"] ${press}` }));
@@ -113,6 +112,7 @@ export class TabView extends ItemView {
     if (!NO_MENU.includes(this.place.view)) add("project", "Settings of the project", "settings", () => this.pencils.openSettings(this.place.project));
     if (this.place.view === "board") menu.addItem((item) => item.setSection("delete").setTitle("Delete board").setIcon("trash-2").setWarning(true).onClick(() => this.send({ press: '[data-board-menu="tools"] [data-feature="canvas-delete"]' }))); // the last line
   }
+  get hidesTools() { return FILTERED.includes(this.place.view) || (Platform.isPhone && PLANS.includes(this.place.view)); }
   get takesCards() { return !["overview", ...NO_CARD].includes(this.place.view); }
   newCard() { this.send({ press: '[data-action="task-new"]' }); }
   clear() {
@@ -149,7 +149,7 @@ export class TabView extends ItemView {
       this.sendInsets();
       for (const message of this.early.splice(0)) port1.postMessage(message);
     });
-    frame.srcdoc = pageDocument({ hash: this.address(), tab: { look: look(), saved: this.saved(), kind: this.kind, card: this.place.card, panel: this.panel } });
+    frame.srcdoc = pageDocument({ hash: this.address(), tab: { look: look(), saved: this.saved(), kind: this.kind, phone: Platform.isPhone, card: this.place.card, panel: this.panel } });
     if (this.kind === "new") this.send({ press: '[data-action="project-new"]' });
     this.watch = new ResizeObserver(() => { this.sendInsets(); this.dress(); });
     this.watch.observe(frame);

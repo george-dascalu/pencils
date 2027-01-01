@@ -57,7 +57,7 @@ test("rows, Kanban and board cards and the card editor hold the fields in one pl
 });
 
 onDevices(["phone"], () => test("phone summaries hold the fields in one plain group", async ({ page }) => {
-  await page.goto(url("list"));
+  await page.goto(url("tree")); // List has one line (phone-list-line.spec.mjs)
   await grouped(row(page, app.low).locator(".phone-task-meta .field-box"), [".task-assignee", ".phone-task-status", "[data-row-dates] .due"], ".phone-task-priority", LOW, "phone summary");
 }));
 

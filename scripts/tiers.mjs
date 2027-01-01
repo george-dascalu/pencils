@@ -167,6 +167,7 @@ export const TIERS = [
     "e2e/lists/kanban-touch-drag.spec.mjs", // drag a Kanban card by touch on phone/iPad
     "e2e/lists/kanban-viewport.spec.mjs", // use Kanban full window, drag saves status
     "e2e/lists/phone-row-fields.spec.mjs", // change status/assignee/priority from a phone row
+    "e2e/lists/phone-list-line.spec.mjs", // read and change a card in the one line of a phone's List
     "e2e/lists/quiet-cell-saves.spec.mjs", // edit a Table cell; save fails or is pending
     "e2e/lists/source-local-fields.spec.mjs", // edit imported source card fields locally (data safety)
     "e2e/lists/task-reorder.spec.mjs", // reorder cards by drag or Alt+Arrow in List/Tree/Table
@@ -202,6 +203,7 @@ export const TIERS = [
     "e2e/planning/calendar-lift.spec.mjs", // a press lifts a card in Week, and a swipe or a click does not move it
     "e2e/planning/calendar-week-scroll.spec.mjs", // scroll Week sideways through the days
     "e2e/planning/planner-scroll.spec.mjs", // scroll the Planner sideways through the days
+    "e2e/planning/phone-bars.spec.mjs", // one bar for the Calendar and Capacity on phones
     "e2e/planning/calendar-month-touch.spec.mjs", // a finger's swipe on a Month bar never changes saved dates
     "e2e/planning/timeline-touch.spec.mjs", // a finger's swipe on a Timeline bar never changes saved dates
     "e2e/planning/today-button.spec.mjs", // Today in Calendar and Timeline, and both open at today

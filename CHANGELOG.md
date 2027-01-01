@@ -2,6 +2,28 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Changed
+- **F0.24-85** On a phone, the Calendar and Capacity have one bar in place of two or three.
+  - In the Calendar the period is at the left: tap it to choose a date. Today, Group by (Planner) and Layout are buttons at the right. Before, Layout was a menu inside View options.
+  - In Capacity the week is at the left, with its two arrows at the right. This week, Measure, Scope and Team stay in View options.
+  - The search and the filters are behind the button Search and filter. Their row stays while a search or a filter is on. The button for cards with no date is in this row too.
+  - In Month, Week and the Planner, swipe to move: the two arrows are gone. Agenda and Capacity keep their arrows.
+  - In the Planner, the name and the number of a day are on one line.
+  - In Obsidian on a phone, the button in the header of the tab opens the search and the filters of Calendar, Capacity and Timeline.
+- **F0.24-86** On a phone, each card in List has one line, so the screen shows approximately one and a half times as many cards.
+  - The title is at the left. The assignee, the priority and the date are at the right, and each shows only when it says something: no "Unassigned" and no Medium.
+  - The status is in the heading of the group. When you group by another field, a dot before the title shows the status, and a tap changes it.
+  - To set a value that does not show, press the card for a moment, or open it. Tree keeps its two lines.
+
+### Fixed
+- **F0.24-87** On a phone and an iPad, the page buttons of Tree and Table are above the bar at the bottom. Before, the bar covered them.
+  - Overview no longer shows "Unassigned" on its cards when the project has no assignees.
+- **F0.24-88** Two tests of Documents no longer depend on the speed of the computer. This changes nothing in the app.
+  - The test of the document list waits for the answer to a save before the next drag.
+  - The test of the personal space reads the address, not the header, which shows the open document.
+
 ## 0.24.84 — 2027-01-01
 
 ### Changed
