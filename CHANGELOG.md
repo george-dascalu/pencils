@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## 0.24.94 — 2027-01-01
+## Unreleased
 
 ### Added
 - **F0.24-95** You can open one project in two places: in the Pencils plugin in Obsidian, and in the app. Both use the same files.
@@ -12,6 +12,10 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - An organisation that is in both places is one: a new title, a person or a team on one side goes to the other one.
   - Obsidian needs the plugin of this version or a later one. Until then, the app shows the projects of the folder but does not change them.
   - It is off until you turn it on. The README has the steps: "One project in Obsidian and in the app".
+
+## 0.24.94 — 2027-01-01
+
+### Added
 - **F0.24-94** You can find a card, a document or a board by its title in the file list and the search of Obsidian, because the title is the name of its file.
   - This is the same for the folder of a project and the note of an organisation: `Projects/Garden` and not `Projects/p-1a2b3c4d`.
   - When you change a title in Pencils, the name of the file follows. The links in the cards, documents and boards of the project follow too.
