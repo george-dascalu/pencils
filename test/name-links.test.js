@@ -116,10 +116,11 @@ test("a document that links to itself follows its new title in the same save, al
 });
 
 test("a canvas from Obsidian that a person imports shows the cards of its project, and no card of another one", async (t) => {
-  const { store, make, card } = await vault(t), project = await make("Garden"), other = await make("House"), dig = await card(project, "Dig");
+  const { store, make, card, rename } = await vault(t), project = await make("Garden"), other = await make("House"), dig = await card(project, "Dig");
   await card(other, "Paint");
   const node = (id, file) => ({ id, type: "file", file, x: 0, y: 0, width: 200, height: 90 });
   const made = await store.mutate(() => store.createBoard(project.id, { title: "From Obsidian", canvas: { nodes: [node("n1", "Projects/Garden/tasks/Dig.md"), node("n2", "Projects/House/tasks/Paint.md")], edges: [] } }));
+  await rename("Projects/Garden/tasks/Dig.md", "Projects/Garden/tasks/My digging.md");
   const { nodes } = (await store.snapshot(project.id)).boards.find(({ id }) => id === made.id);
   for (const all of [made.nodes, nodes]) assert.deepEqual(all.map(({ task }) => task), [dig.id, undefined]);
 });
