@@ -2,6 +2,7 @@
 // checkbox and no separate open button (the ID opens the card), the card view
 // shows no field captions, and iPad keeps the card's secondary actions inline.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
+import { expectFieldRows } from "../helpers/card-fields.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Owner project", key: "OW" });
@@ -162,12 +163,11 @@ test("the card view names each field once and keeps accessible names", async ({ 
     }
     return texts;
   });
-  // The names came back with F0.24-23, over plain values; the description still has none.
+  // The names came back with F0.24-23, beside plain values since F0.24-74; the description still has none.
   for (const caption of CAPTIONS) expect(visibleText.filter((text) => text === caption).length, `${caption}: ${visibleText.join(" | ")}`).toBe(caption === "Description" ? 0 : 1);
   for (const [selector, name] of [['select[name="status"]', "Status"], ['select[name="assignee"]', "Assignee"], ['input[name="start"]', "Start date"], ['input[name="due"]', "Due date"], ['.inline-rich[role="textbox"]', "Card description"]])
     await expect(form.locator(selector), `${selector} keeps its accessible name`).toHaveAttribute("aria-label", name);
-  const tops = await form.evaluate(() => [...document.querySelectorAll(".task-metadata-main > *")].map((el) => Math.round(el.getBoundingClientRect().top)));
-  expect(Math.max(...tops) - Math.min(...tops), `fields share one line: ${tops}`).toBeLessThanOrEqual(2);
+  await expectFieldRows(page, ["Assignee", "Status", "Priority", "Dates", "Tags"]);
 });
 
 onDevices(["ipad"], () => test("iPad keeps the card's secondary actions in the header row without the More button", async ({ page }) => {
@@ -185,7 +185,7 @@ onDevices(["ipad"], () => test("iPad keeps the card's secondary actions in the h
   }
   const actions = await form.locator(".task-editor-actions").evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
   expect(actions.scroll, `actions fit the header: ${JSON.stringify(actions)}`).toBeLessThanOrEqual(actions.client + 1);
-  // The groups and Close keep the 10px spacing of the rows below (29 Oct).
-  const group = await form.locator(".task-secondary-actions").boundingBox();
-  expect(Math.round(close.x - group.x - group.width), "spacing before Close").toBe(10);
+  // A line stands in the middle of the space before Close (F0.24-74).
+  const last = await form.locator('[data-action="task-delete"]').boundingBox();
+  expect(Math.round(close.x - last.x - last.width), "spacing before Close").toBe(13);
 }));

@@ -100,11 +100,12 @@ onDevices(["desktop", "ipad", "phone"], (device) => {
       status: await px(page, '#task-form select[name="status"]'),
       start: await px(page, '#task-form input[name="start"]'),
       due: await px(page, '#task-form input[name="due"]'),
+      dates: await px(page, '#task-form [data-dates-text]'),
       relationship: await px(page, ".task-relationship-title"),
     };
     expect(sizes.title, `title ${JSON.stringify(sizes)}`).toBe(s.title);
     // Relationship rows use the one title size every list shares (owner request, 1 Nov).
-    for (const key of ["description", "status", "start", "due", "relationship"]) expect(sizes[key], `${key} ${JSON.stringify(sizes)}`).toBe(s.body);
+    for (const key of ["description", "status", "start", "due", "dates", "relationship"]) expect(sizes[key], `${key} ${JSON.stringify(sizes)}`).toBe(s.body);
     await chooseCardPane(page, 'comments');
     await page.locator(".task-comments-panel .comment-body").first().waitFor();
     expect(await px(page, ".task-comments-panel .comment-body"), "posted comment matches the description").toBe(s.body);

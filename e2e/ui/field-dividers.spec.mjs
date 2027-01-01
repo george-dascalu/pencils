@@ -18,7 +18,7 @@ async function apart(groups) {
     border: getComputedStyle(group).borderTopWidth,
     fields: [...group.children].filter((el) => el.getClientRects().length && !el.matches(".sr-only")).map((el) => {
       const cs = getComputedStyle(el);
-      return { field: el.className, shadow: cs.boxShadow, line: cs.backgroundImage.includes("linear-gradient"), left: Math.round(el.getBoundingClientRect().left), right: Math.round(el.getBoundingClientRect().right) };
+      return { field: el.className, shadow: cs.boxShadow, line: cs.backgroundImage.includes("linear-gradient"), top: Math.round(el.getBoundingClientRect().top), bottom: Math.round(el.getBoundingClientRect().bottom), left: Math.round(el.getBoundingClientRect().left), right: Math.round(el.getBoundingClientRect().right) };
     }),
   })));
   expect(paint.length).toBeGreaterThan(0);
@@ -26,7 +26,8 @@ async function apart(groups) {
     expect(border, `${group}: no border`).toBe("0px");
     for (const [index, field] of fields.entries()) {
       expect([field.shadow, field.line], `${group}/${field.field}: no divider`).toEqual(["none", false]);
-      if (index) expect(field.left, `${group}/${field.field}: clear of the field before it`).toBeGreaterThanOrEqual(fields[index - 1].right - 1);
+      // Beside the field before it, or below it in the list of the card editor (F0.24-74).
+      if (index) expect(field.left >= fields[index - 1].right - 1 || field.top >= fields[index - 1].bottom - 1, `${group}/${field.field}: clear of the field before it`).toBe(true);
     }
   }
 }

@@ -4,6 +4,7 @@
 // makes or removes the dependency, and deleting the arrow keeps the dependency.
 import fs from "node:fs/promises";
 import { test, expect, useApp } from "../fixtures.mjs";
+import { openDates } from "../helpers/card-fields.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Dependency lab" });
@@ -51,9 +52,10 @@ const hideSidebar = (page) =>
     document.querySelector(".sidebar-overlay")?.classList.remove("visible");
   });
 
-test("the card editor keeps start and due side by side and leaves dependencies alone", async ({ page }) => {
+test("the card editor keeps its dates in one value and leaves dependencies alone", async ({ page }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/list`);
   await page.locator(`[data-action=task-open][data-id="${app.second.id}"]`).first().click();
+  await openDates(page);
   await page.getByLabel("Start date", { exact: true }).fill("2026-10-16");
   await page.getByLabel("Due date", { exact: true }).fill("2026-10-20");
   await expect.poll(async () => {
@@ -63,12 +65,10 @@ test("the card editor keeps start and due side by side and leaves dependencies a
   // The open editor is resized from desktop to phone.
   for (const width of [1400, 390]) {
     await page.setViewportSize({ width, height: 1000 });
-    // Measured once the layout the resize brings (the phone page) has applied.
-    await expect.poll(async () => {
-      const start = await page.getByLabel("Start date", { exact: true }).boundingBox();
-      const due = await page.getByLabel("Due date", { exact: true }).boundingBox();
-      return start.x < due.x && Math.abs(start.y - due.y) < 1;
-    }, { message: `Dates stay beside each other at ${width}px` }).toBe(true);
+    const value = page.locator("#task-form [data-dates-text]");
+    await expect(value).toBeVisible();
+    await expect(value).toHaveText(/16.* – .*20/);
+    expect(await value.evaluate((el) => el.getClientRects().length), `The dates are on one line at ${width}px`).toBe(1);
   }
   await page.setViewportSize({ width: 1400, height: 1000 });
   await expect(page.locator(".task-dependencies,.task-parent-field,#task-form .file-path")).toHaveCount(0);

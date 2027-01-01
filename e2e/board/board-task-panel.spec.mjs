@@ -9,6 +9,7 @@ import { test, expect, useApp } from "../fixtures.mjs";
 import { legacySubtasks } from "../helpers/task-editor-helpers.mjs";
 import { selectProjectView, acceptConfirm, clickControl } from "../helpers/menu-controls.mjs";
 import { newCard } from "../helpers/new-card.mjs";
+import { expectFieldRows, openDates } from "../helpers/card-fields.mjs";
 
 const app = useApp();
 
@@ -41,13 +42,10 @@ const title = (page) => page.locator("#task-form [name=title]");
 const typeTrigger = (page) => page.locator("[data-task-picker=type] .task-picker-trigger");
 const card = (page) => page.locator('[data-node="card"]');
 
+// One row for each field, in the shared order (0.19.9, F0.24-74); each time follows its date (F0.23-11).
 async function checkMetadataLayout(page) {
-  const fields = await page.locator(".task-fields [name], .task-date-range [name]").evaluateAll((fields) => fields.map((el) => ({ name: el.name, x: el.closest(".field").getBoundingClientRect().x, y: el.closest(".field").getBoundingClientRect().y })));
-  // Field order is assignee, status, priority (0.19.9); each time follows its date in the date range (F0.23-11).
-  expect(fields.map((f) => f.name)).toEqual(["assignee", "status", "priority", "start", "start_time", "due", "due_time"]);
-  expect(fields[0].x < fields[1].x && fields[1].x < fields[2].x, "assignee, status and priority left to right").toBe(true);
-  expect(Math.abs(fields[0].y - fields[2].y), "assignee and priority share a row").toBeLessThan(2);
-  expect(Math.abs(fields[3].y - fields[5].y), "start and due share a row").toBeLessThan(2);
+  await expectFieldRows(page, ["Assignee", "Status", "Priority", "Dates", "Tags"]);
+  expect(await page.locator(".task-fields [name], .task-date-range [name]").evaluateAll((fields) => fields.map((el) => el.name))).toEqual(["assignee", "status", "priority", "start", "start_time", "due", "due_time"]);
 }
 
 test("a new card opens as a compact panel, the board stays usable, and the recovered draft saves with all its fields", async ({ page }) => {
@@ -71,7 +69,7 @@ test("a new card opens as a compact panel, the board stays usable, and the recov
   await page.locator("[data-task-picker=type] [data-picker-value=story]").click();
   await page.locator("[data-task-picker=priority] .task-picker-trigger").click();
   await page.locator("[data-task-picker=priority] [data-picker-value=high]").click();
-  await page.locator('[data-date-range] [name="start"]').click();
+  await (await openDates(page)).locator('[name="start"]').click();
   await page.locator("[data-date-phase=due]").click();
   await page.locator("[data-date-clear]").click();
   await page.getByRole("button", { name: "Close new card", exact: true }).click();

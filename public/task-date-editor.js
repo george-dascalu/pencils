@@ -1,5 +1,5 @@
 import { readOnlyCard, sourceReadOnly } from "./source-model.js";
-import { taskDateRangeHTML, installTaskTimes, readRepeat } from "./task-time-fields.js";
+import { allDayInHeader, taskDateRangeHTML, installTaskTimes, readRepeat } from "./task-time-fields.js";
 import { positionPopover } from "./popover-position.js";
 import { focusOnOpen } from "./open-focus.js";
 import { closePopup, finishPopupExits } from "./popup-motion.js";
@@ -87,11 +87,7 @@ export function taskDateEditor(ctx) {
     panel.showPopover();
     const form = panel.querySelector("form");
     const allDay = form.querySelector('[data-task-allday]');
-    if (allDay) {
-      allDay.id='task-dates-all-day';
-      const label=document.createElement('label');label.htmlFor=allDay.id;label.className='task-dates-all-day-label';label.dataset.taskTimeMode='';label.setAttribute('aria-live','polite');
-      form.querySelector('header').prepend(allDay,label);
-    }
+    allDayInHeader(panel, "task-dates-all-day");
     installTaskTimes(form);
     if (outside) form.querySelector("[data-task-repeat]").hidden = true;
     const start = form.elements.start,

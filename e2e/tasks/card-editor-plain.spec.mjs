@@ -1,7 +1,8 @@
 // Owner request, 30 December 2026 (F0.24-23): the card editor looks like the preview of the interface
 // review. Its header holds the type, the ID and the star; the title has a line of its own; each field is
-// a plain value under its name; the description is one box; and the card's row shows which card is open.
+// a plain value, beside its name since F0.24-74; the description is one box; and the card's row shows which card is open.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
+import { expectFieldRows, openDates } from "../helpers/card-fields.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Plain editor", key: "PLAIN" });
@@ -43,21 +44,18 @@ onDevices(["desktop", "ipad", "phone"], () => {
     if (device === "desktop") expect(Math.abs(middle(close) - middle(parts[0])), "on the header's one line with Close").toBeLessThanOrEqual(2);
   });
 
-  test("each field is a plain value under its name @gate", async ({ page }) => {
+  test("each field is a plain value beside its name @gate", async ({ page }) => {
     await open(page);
-    for (const [name, value] of [["Assignee", ".task-assignee-choice"], ["Status", 'select[name="status"]'], ["Priority", '[data-task-picker="priority"] .task-picker-trigger'], ["Dates", '[name="start"]']]) {
+    for (const [name, value] of [["Assignee", ".task-assignee-choice"], ["Status", 'select[name="status"]'], ["Priority", '[data-task-picker="priority"] .task-picker-trigger'], ["Dates", "[data-task-dates-open]"]]) {
       const label = form(page).locator(".task-metadata .field-name", { hasText: name });
       await expect(label).toBeVisible();
-      const l = await box(label), v = await box(form(page).locator(value));
-      expect(l.y + l.height, `${name} is above its value`).toBeLessThanOrEqual(v.y + 1);
-      const inset = await form(page).locator(value).evaluate((el) => el.matches("input") ? parseFloat(getComputedStyle(el).paddingInlineStart) : 0);
-      expect(Math.abs(l.x - v.x - inset), `${name} starts with its value`).toBeLessThanOrEqual(1);
       expect(await form(page).locator(value).evaluate((el) => { const s = getComputedStyle(el); return s.borderTopWidth === "0px" || s.borderTopColor === "rgba(0, 0, 0, 0)"; }), `${name} has no border`).toBe(true);
     }
+    await expectFieldRows(page, ["Assignee", "Status", "Priority", "Dates", "Tags"]);
     await expect(form(page).locator('[data-task-picker="priority"] [data-picker-label]'), "the priority says its name").toHaveText("High");
     await expect(form(page).locator('[data-task-picker="priority"] [data-picker-label]')).toBeVisible();
     // All day is on: a pale switch like the open tab.
-    await expect(form(page).locator("[data-task-allday]")).toHaveCSS("background-color", await token(page, "--selected"));
+    await expect((await openDates(page)).locator("[data-task-allday]")).toHaveCSS("background-color", await token(page, "--selected"));
   });
 
   test("the description's tools and text share one box, and a link stays in its sentence @gate", async ({ page }) => {

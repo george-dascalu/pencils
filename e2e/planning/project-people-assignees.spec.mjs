@@ -4,6 +4,7 @@
 import { test, expect, useApp } from "../fixtures.mjs";
 import { selectSettingsPage, openSettingsPage, settingsSaved } from "../helpers/menu-controls.mjs";
 import { newCard } from "../helpers/new-card.mjs";
+import { openDates } from "../helpers/card-fields.mjs";
 
 const today = new Date().toLocaleDateString("en-CA");
 const app = useApp(async (store) => {
@@ -66,7 +67,7 @@ test("adding a person to the project, with no team, makes them assignable on a n
   await page.locator("#task-form [name=title]").fill("Planned work");
   await expect(page.locator("#task-form [name=assignee] option")).toHaveText(["Unassigned", "Alice"]);
   await page.locator("#task-form").getByLabel("Assignee", { exact: true }).selectOption("Alice");
-  await page.getByLabel("Due date", { exact: true }).fill(today);
+  await (await openDates(page)).getByLabel("Due date", { exact: true }).fill(today);
   await page.getByRole("button", { name: "Create card", exact: true }).click();
   await page.locator("dialog").waitFor({ state: "detached" });
   await expect.poll(async () => (await app.store.snapshot(project.id)).tasks[0]?.assignee_id).toBe(org.people[0].id);

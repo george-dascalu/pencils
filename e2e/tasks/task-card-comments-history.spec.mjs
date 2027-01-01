@@ -7,6 +7,7 @@ import {chooseCardPane} from '../helpers/card-panes.mjs';
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect, useApp } from "../fixtures.mjs";
 import { APP_VERSION } from "../../public/app-version.js";
+import { expectFieldRows } from "../helpers/card-fields.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Card details" });
@@ -117,12 +118,11 @@ test("the card editor is compact and its history shows before and after values",
     return {
       head: rect(".task-editor-header-row"),
       title: rect("[name=title]"),
-      fields: [...form.querySelectorAll(".task-metadata-main > .field")].map((el) => el.getBoundingClientRect().y),
       tools: [...form.querySelectorAll(".task-description .task-rich-tools > .selection-group,.task-description .rich-toolbar")].filter((el) => el.getClientRects().length).map((el) => el.getBoundingClientRect().y),
     };
   });
   expect(geometry.title.y).toBeGreaterThanOrEqual(geometry.head.y + geometry.head.height);
-  expect(Math.max(...geometry.fields) - Math.min(...geometry.fields)).toBeLessThan(2);
+  await expectFieldRows(page, ["Assignee", "Status", "Priority", "Dates", "Tags"]);
   expect(Math.max(...geometry.tools) - Math.min(...geometry.tools)).toBeLessThan(5);
   await page.getByRole("button", { name: "Version history", exact: true }).click();
   const history = page.getByLabel("Card version history", { exact: true });

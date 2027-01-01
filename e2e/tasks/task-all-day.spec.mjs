@@ -1,5 +1,6 @@
 import { test, expect, useApp, onDevices } from '../fixtures.mjs';
 import { newCard } from '../helpers/new-card.mjs';
+import { openDates } from '../helpers/card-fields.mjs';
 
 const app = useApp();
 async function seed() {
@@ -8,11 +9,12 @@ async function seed() {
   return { project, card };
 }
 onDevices(['desktop', 'ipad', 'phone'], () => {
-  test('All day is an icon at the end of the dates box, toggles times and saves without changing dates @gate', async ({ page, device }) => {
+  test('All day is an icon that leads the dates of the card, toggles times and saves without changing dates @gate', async ({ page, device }) => {
     const { project, card } = await seed();
     await page.goto(`${app.base}/#project/${project.id}/list`);
     await page.locator(`[data-action="task-open"][data-id="${card.id}"]:visible`).first().click();
     const form = page.locator('#task-form'), toggle = form.getByRole('button', { name: 'All day', exact: true });
+    await openDates(page);
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
     await expect(toggle).toHaveAttribute('title', 'Timed — switch to all day');
     await expect(toggle.locator('svg:visible')).toHaveCount(1);
@@ -22,12 +24,11 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
     for (const width of device === 'phone' ? [390, 320] : [page.viewportSize().width]) {
       await page.setViewportSize({ width, height: 844 });
       await expect.poll(async () => (await form.boundingBox()).width).toBeLessThanOrEqual(width);
+      // First in the header, above the dates, as in the panel of a List row (F0.24-74).
+      await expect.poll(async () => { const panel = await form.locator('.task-dates-popover').boundingBox(); return panel.x >= 0 && panel.x + panel.width <= width; }).toBe(true);
       const dates = await form.locator('.task-date-range').boundingBox(), button = await toggle.boundingBox();
-      // Inside the box, at its end (F0.23-57).
-      expect(button.x + button.width).toBeLessThanOrEqual(dates.x + dates.width + 1);
-      expect(dates.x + dates.width - (button.x + button.width)).toBeLessThanOrEqual(6);
-      expect(button.x + button.width).toBeLessThanOrEqual(width);
-      expect(button.y + button.height / 2).toBeCloseTo(dates.y + dates.height / 2, 0);
+      expect(button.x).toBeLessThanOrEqual(dates.x + 1);
+      expect(button.y + button.height).toBeLessThanOrEqual(dates.y + 1);
       expect(button.width).toBe(button.height);
       expect(button.height).toBeGreaterThanOrEqual(device === 'desktop' ? 32 : 44);
     }
@@ -57,6 +58,7 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
     await page.screenshot({ path: test.info().outputPath(`all-day-${device}.png`) });
     await form.locator('[data-action="dialog-close"]').click();
     await newCard(page);
+    await openDates(page);
     await expect(page.locator('#task-form').getByRole('button', { name: 'All day', exact: true })).toHaveAttribute('aria-pressed', 'true');
   });
 

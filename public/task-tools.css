@@ -453,7 +453,7 @@ body:is(.task-reordering, .task-group-reordering), body:is(.task-reordering, .ta
   width: 15px;
   height: 15px;
 }
-.board-task-editor
+.task-dialog.card-board
   .task-description
   :is(.inline-rich, .inline-preview, .markdown-source) {
   min-height: 95px;
@@ -589,7 +589,7 @@ body:is(.task-reordering, .task-group-reordering), body:is(.task-reordering, .ta
 .task-pane-title { display: none; }
 .task-dialog.board-task-editor[data-pane-layout="split"]:is(.with-task-history, .with-task-comments) .task-title-row > .task-pane-title {
   display: block; flex: 0 0 268px; box-sizing: border-box; margin-inline-end: 4px; padding-inline-start: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: var(--type-section); font-weight: 600; line-height: 1.3;
+  font-size: var(--type-section); font-weight: 600; line-height: var(--control-height);
 }
 /* Hidden visually, not removed: it still names the pane for screen readers, and the history heading takes focus. */
 .task-dialog.board-task-editor[data-pane-layout="split"] :is(.task-comments-panel .board-comments-head, .task-history-panel .task-history-head, .board-comments-head > strong, .task-history-head > h3) {
@@ -768,15 +768,25 @@ body:is(.task-reordering, .task-group-reordering), body:is(.task-reordering, .ta
   color: var(--danger, #b64132);
 }
 .task-autosave-status {
-  font-size: 12px;
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: block;
+  overflow: hidden;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 16px;
+  margin-inline-start: auto;
+  background: var(--surface);
   color: var(--muted);
+  font-size: var(--type-meta);
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
 }
 .task-autosave-status.is-error {
   color: var(--danger, #b64132);
-}
-.task-edit-form .task-editor-foot {
-  min-height: 28px;
-  padding: 6px 12px;
 }
 .board-task-editor-heading {
   gap: 4px;
@@ -812,12 +822,6 @@ body:is(.task-reordering, .task-group-reordering), body:is(.task-reordering, .ta
   flex: 0 0 28px;
 }
 
-.task-dates {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  min-width: 0;
-}
 .task-dialog .task-metadata-secondary {
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
 }
@@ -1090,8 +1094,7 @@ button.task-relationship-link:not(:disabled):active, .task-relationship-option:n
 /* Board, Versions and Comments are one group of buttons at every width (F0.23-62). */
 .task-pane-switcher, .task-secondary-actions { display: flex; flex: none; align-items: center; }
 .task-secondary-actions::before, .task-secondary-actions::after { content: ""; width: 1px; height: 20px; background: var(--line); }
-.task-secondary-actions::before { margin-inline-end: 8px; }
-.task-secondary-actions::after { margin-inline-start: 8px; }
+.task-secondary-actions::before, .task-secondary-actions::after { margin-inline: 6px; }
 .project-task-editor .task-panel-resizer {
   position: absolute;
   inset: 12px auto 12px -5px;
@@ -1174,14 +1177,6 @@ html.task-page-open,
   width: auto;
   min-width: 0;
 }
-.task-dialog.board-task-editor .task-editor-actions {
-  order: 2;
-  flex-basis: 100%;
-  justify-content: flex-end;
-}
-.task-dialog .task-metadata-main > .task-dates {
-  grid-column: 1 / -1;
-}
 .task-dialog .task-attachment-status {
   margin: 6px 0 0;
   overflow-wrap: anywhere;
@@ -1200,16 +1195,6 @@ html.task-page-open,
   font-weight: 600;
   pointer-events: none;
 }
-@container task-editor (min-width: 640px) {
-  .task-dialog.board-task-editor .task-editor-actions {
-    order: 0;
-    flex-basis: auto;
-  }
-  .task-dialog .task-metadata-main > .task-dates {
-    grid-column: auto;
-  }
-}
-
 /* Stack the key under its type, leaving one row for all task fields. */
 .board-node.task { --card-control-size: var(--control-height); }
 .board-node.task .canvas-task-identity { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: 0 0 auto; gap: 2px; max-width: 76px; }
@@ -1310,32 +1295,53 @@ html.task-page-open,
 .task-editor-page .task-editor-header-row + .task-title-row { padding: 6px 12px 0; background: var(--surface); }
 /* Header groups and Close keep the editor's 10px spacing, as the rows below do. */
 .task-editor-header-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.task-dialog.board-task-editor .task-editor-header-row .task-editor-actions { order: 0; flex: 1 1 auto; flex-basis: auto; min-width: 0; justify-content: flex-end; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: none; }
+.task-dialog.board-task-editor .task-editor-header-row .task-editor-actions { flex: 1 0 auto; justify-content: flex-end; }
+/* The panel keeps its header on one line, so nothing below it moves with the width (F0.24-74). Where the
+   parts cannot fit (the 44px buttons of a narrow iPad panel, or a long ID), the actions go below the ID;
+   Close has a place of its own, so it stays in the corner. */
+.task-dialog.board-task-editor:not(.task-editor-page) .task-editor-header-row { position: relative; flex-wrap: wrap; gap: 0 4px; padding-inline-end: calc(12px + var(--header-button)); }
+.task-dialog.board-task-editor:not(.task-editor-page) .task-editor-header-row > [data-action="dialog-close"] { position: absolute; inset: 0 12px auto auto; }
+.task-dialog.board-task-editor:not(.task-editor-page) .task-editor-actions { gap: 0; }
+.task-dialog.board-task-editor { --header-button: var(--control-height); }
 .task-editor-header-row > button { flex-shrink: 0; }
 .task-editor-header-row:has(> [data-action="task-back"]) { gap: 4px; }
-.task-dialog .task-title-row { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
-.task-dialog.board-task-editor .task-title-row .title-input { display: block; width: 0; flex: 1; min-width: 0; margin-inline-start: -5px; font-size: var(--type-title) !important; font-weight: 600 !important; line-height: 1.4; padding: 5px 4px; }
+.task-dialog .task-title-row { display: flex; align-items: flex-start; gap: 8px; width: 100%; min-width: 0; }
+/* The title shows whole: a copy of its text, which nobody sees, gives the field its height. */
+.task-dialog .title-grow { display: grid; flex: 1; min-width: 0; margin-inline-start: -5px; }
+.task-dialog .title-grow > [data-title-copy] { visibility: hidden; border: 1px solid; }
+.task-dialog.board-task-editor .title-grow > * {
+  grid-area: 1 / 1; box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--control-height); height: auto; margin: 0; padding: calc((var(--control-height) - 1lh) / 2 - 1px) 4px;
+  font-family: var(--app-font) !important; font-size: var(--type-title) !important; font-weight: 600 !important; letter-spacing: -.5px; line-height: 1.3; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+/* A field with the ring of a field, not of a text. A swipe on it scrolls the card. */
+.task-dialog .title-grow > .title-input { --focus-ring: 1px solid var(--green); resize: none; overflow: hidden; }
 /* No dividers between the fields, the description and the sections below (owner request, F0.23-21). */
 .task-dialog .task-metadata { padding-bottom: 0; }
 /* Each field is a plain value under its name, both starting at one place. */
 .field-name { display: block; font-size: var(--type-meta); line-height: 16px; color: var(--muted); }
 .task-dialog .task-metadata .field:hover > .field-name { color: var(--ink); }
-.task-dialog .task-fields.field-box { gap: 16px !important; }
 .task-dialog .task-fields .task-picker-trigger { border-inline-width: 0; }
 .task-dialog .task-fields .task-picker-trigger > .icon { display: none; }
 .task-dialog .task-fields :is(.task-assignee, .task-picker-trigger) { justify-content: flex-start; justify-items: start; padding-inline: 0 !important; }
 .task-dialog .task-fields .task-picker-trigger { gap: 6px; }
 .task-dialog .task-fields [data-picker-label] { color: var(--ink-soft); }
-.task-dialog .task-date-range { margin-inline-start: -4px; padding-inline: 0; border: 0; }
-.task-dialog .task-repeat > .icon { margin-inline-start: 0; }
-.task-dialog .task-repeat[data-task-repeat] > select { border-color: transparent; padding-inline: 0; background-color: transparent; }
 .task-dialog .task-fields :is(select, .task-picker-trigger) { background-color: transparent; }
-.task-dialog .task-metadata-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.task-dialog .task-fields { container: card-fields / inline-size; display: flex; min-width: 0; }
-.task-dialog .task-fields > .field { width: auto; flex: 1 1 auto; min-width: 0; margin: 0; }
-.task-dialog .task-metadata-main { align-items: start; }
-.task-dialog .task-metadata-main > .task-dates { container: task-dates / inline-size; display: flex; flex-flow: row wrap; align-items: center; gap: 4px 24px; grid-column: 1 / -1; margin: 0; }
-.task-dates > .field-name { flex: 1 0 100%; }
+/* Each field is one row, its name at the left and its value at the right, the same at every width (F0.24-74). */
+.task-dialog .task-metadata { --control-height: var(--menu-control-height); --field-name-width: 76px; display: block; max-width: 720px; }
+.task-dialog .task-metadata > .task-fields { display: block; }
+.task-dialog .task-metadata :is(.field, .task-tags) { display: grid; grid-template-columns: var(--field-name-width) minmax(0, 1fr); justify-items: start; gap: 0; width: auto; min-height: var(--control-height); margin: 0; }
+.task-dialog .task-metadata .field-name { align-self: start; line-height: var(--control-height); }
+.task-dialog .task-fields > .field > :last-child { width: auto; max-width: 100%; }
+.task-dialog .task-fields > .field > select { padding-inline-start: 0; }
+/* The whole row, not the width of the name: assignee-name.js measures the room, and a short name would keep itself short. */
+.task-dialog .task-fields > .field > .task-assignee-choice, .task-dialog .task-assignee-choice :is([data-assignee-avatar], .task-assignee) { width: 100%; }
+.task-dates-value { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; max-width: 100%; min-height: var(--control-height); padding: 0; border: 0; border-radius: var(--field-radius); background: none; color: var(--ink-soft); font: inherit; font-size: var(--type-body); text-align: start; cursor: pointer; }
+.task-dates-value:hover { color: var(--ink); }
+.task-dates-value[data-empty] { color: var(--muted); }
+.task-dates-value[data-invalid] { color: var(--danger, #b64132); }
+.task-dates-repeat { display: inline-flex; align-items: center; gap: 4px; }
+.task-dates-repeat > .icon { width: 14px; height: 14px; color: var(--muted); }
+@media (pointer: coarse) { .task-dialog .task-metadata { --field-name-width: 88px; } }
 .icon-button.task-allday-toggle[aria-pressed="true"] { background: var(--selected) !important; border-color: transparent; color: var(--green) !important; }
 .icon-button[data-note-action="edit"][aria-pressed="true"] { background: var(--green) !important; border-color: var(--green); color: var(--paper) !important; }
 .task-allday-toggle [data-task-time-icon] { display: inline-flex; align-items: center; justify-content: center; }
@@ -1345,13 +1351,11 @@ html.task-page-open,
 .task-dates-actions > .task-allday-toggle[aria-pressed="true"] + .task-dates-all-day-label { color: var(--green); }
 .task-assignee-choice { position: relative; display: grid; place-items: center; min-width: var(--control-height); height: var(--control-height); }
 .task-assignee-choice .task-assignee { min-width: var(--control-height); width: auto; height: var(--control-height); padding-inline: 8px; font-size: var(--type-body); }
-.task-assignee-choice { width: 100%; }
-.task-assignee-choice [data-assignee-avatar] { width: 100%; min-width: 0; }
+.task-assignee-choice [data-assignee-avatar] { max-width: 100%; min-width: 0; }
 .task-dialog .task-assignee-choice select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .task-assignee-choice:focus-within { outline: var(--focus-ring); outline-offset: 2px; border-radius: var(--field-radius); }
-/* Start date and time → due date and time, each field as wide as its value (F0.23-11, task-time-fields.js);
-   the due pair moves to a second line when the row is short of room. */
-.task-date-range { display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; min-width: 0; padding-inline: 3px; border: 1px solid var(--line); border-radius: 7px; }
+/* Start date and time → due date and time, each field as wide as its value (F0.23-11, task-time-fields.js). */
+.task-date-range { align-items: center; min-width: 0; padding-inline: 3px; border: 1px solid var(--line); border-radius: 7px; }
 .task-date-time { display: flex; align-items: center; min-width: 0; }
 .task-date-range .date-field { width: auto; flex: none; }
 .task-date-range :is(input, .date-field > input) { width: auto; min-width: 0; flex: none; border: 0; background: transparent; padding-inline: 4px; font-size: var(--type-body) !important; }
@@ -1366,7 +1370,6 @@ html.task-page-open,
 }
 .task-date-range:focus-within { outline: var(--focus-ring); }
 .task-repeat { display: flex; align-items: center; gap: 4px; min-width: 0; margin-top: 5px; color: var(--muted); }
-.task-dates > .task-repeat { margin-top: 0; }
 .task-repeat > .icon { flex: none; width: var(--control-icon-size); height: var(--control-icon-size); margin-inline: 4px; }
 /* Its attribute outweighs .task-dialog .field, which makes every control as wide as its field. */
 .task-repeat[data-task-repeat] > select { width: auto; min-width: 0; flex: 0 1 auto; color: var(--ink); }
@@ -1385,41 +1388,38 @@ html.task-page-open,
   .phone-due:has(> .task-repeat-mark) { gap: 1px; padding-inline: 2px 3px; }
   .phone-due > .task-repeat-mark > .icon { width: 10px; height: 10px; }
 }
-.task-dialog .task-description { margin: 0; padding-block: 16px; }
+/* The text takes the height that is free, without a frame, and the sections lie at the bottom (F0.24-74). */
+.task-dialog .task-description { margin: 0; padding-top: 6px; }
 .task-dialog .task-relationships { margin-top: 20px; }
-@container task-editor (min-width: 580px) {
-  /* Beside the dates, the fields are as wide as what they hold and the dates take the rest (owner
-     request, F0.23-17); a narrower editor spreads them over the full width, up to where Close ends. */
-  .task-dialog .task-metadata-main { grid-template-columns: auto minmax(260px, 1fr); gap: 24px; }
-  .task-dialog .task-fields.field-box { gap: 24px !important; }
-  .task-dialog .task-fields { container-type: normal; justify-self: start; }
-  .task-dialog .task-fields > .field { flex: 0 0 auto; }
-  /* The dates keep their room, so a long name gives way and shows its short form. */
-  .task-dialog .task-fields > .task-assignee-field { flex-shrink: 1; min-width: 52px; }
-  .task-dialog .task-assignee-choice { width: auto; max-width: 128px; }
-  .task-dialog .task-metadata-main > .task-dates { grid-column: auto; }
-  .task-dialog .task-description > .task-rich-tools, .task-dialog .task-description .rich-toolbar { flex-wrap: nowrap; }
-}
-/* Short of room for one line, the type, ID and star go below the actions. */
-@container task-editor (max-width: 560px) {
-  .task-dialog.board-task-editor .task-editor-header-row { flex-wrap: wrap; }
-  /* The line is under the actions. */
-  .task-dialog.board-task-editor .task-editor-header-row { padding-bottom: 0; border-bottom: 0; }
-  .task-editor-header-row > .task-identity { order: 1; flex: 1 0 100%; margin-inline: -12px; padding: 4px 12px 0; border-top: 1px solid var(--line); }
-  .task-secondary-actions::before, .task-secondary-actions::after { display: none; }
-}
+.task-dialog:not(.card-board) #task-form .task-description > .task-rich-tools { border: 0; border-radius: var(--field-radius); background: var(--surface-soft); } /* the id outweighs selection-toolbar.css */
+.task-dialog:not(.card-board) .task-description > :is(.inline-rich, .inline-preview, .markdown-source) { padding: 10px 2px; border: 0; border-radius: 0; background: none; }
+.task-dialog .task-description > :is(.inline-rich, .inline-preview) > :is(p, ul, ol, blockquote, h1, h2, h3, h4, h5, h6) { max-width: 720px; }
+.task-dialog.board-task-editor:not(.task-editor-page, .card-board) .task-editor-content > .dialog-body { display: flex; flex-direction: column; padding: 2px 12px 8px; }
+.task-dialog:not(.task-editor-page, .card-board) .dialog-body > * { flex: none; }
+.task-dialog:not(.task-editor-page, .card-board) .dialog-body > .task-description { flex: 1 0 0; display: flex; flex-direction: column; min-height: 180px; }
+.task-dialog:not(.task-editor-page, .card-board) .task-description > * { flex: none; }
+.task-dialog:not(.task-editor-page, .card-board) .task-description > :is(.inline-rich, .inline-preview, .markdown-source) { flex: 1 1 0; min-height: 0; max-height: none; resize: none; }
+/* One section, without tabs, and the files that then end the text. */
+.task-dialog:not(.task-editor-page, .card-board) :is(.dialog-body > :is(.task-notes, .task-relationships, .task-resources), .task-description > .task-attachments) { max-height: 40%; margin-top: 8px; overflow: auto; overscroll-behavior: none; }
+/* The save status uses the right end of the line that has the grip. */
+.task-dialog:not(.task-editor-page, .card-board) .dialog-body:has(> .task-sections) > .task-autosave-status { margin-top: -16px; }
+/* On the phone's page the actions have the first line; the type, the ID and the star go below it, under a line. */
+.task-dialog.board-task-editor.task-editor-page .task-editor-header-row { flex-wrap: wrap; padding-bottom: 0; border-bottom: 0; }
+.task-editor-page .task-editor-header-row > .task-identity { order: 1; flex: 1 0 100%; margin-inline: -12px; padding: 4px 12px 0; border-top: 1px solid var(--line); }
+.task-editor-page .task-secondary-actions::before, .task-editor-page .task-secondary-actions::after { display: none; }
 @container task-editor (max-width: 440px) {
-  .task-dialog.board-task-editor .task-editor-header-row .task-key { font-size: var(--type-meta); }
   /* A phone's header holds Back, the section buttons, the card's own actions and Close, 2px apart (F0.23-62). */
   .task-dialog.board-task-editor .task-editor-header-row:has(> [data-action="task-back"]),
   .task-dialog.board-task-editor .task-editor-header-row:has(> [data-action="task-back"]) .task-editor-actions { gap: 2px; }
 }
-/* A card panel keeps its actions beside Close however narrow; the first one's auto margin gives way when
-   they overflow, so the row scrolls from its start (F0.23-56). The phone card page and the narrowest
-   panel lay the header out their own way. */
-@container task-editor (min-width: 341px) {
-  .task-dialog.board-task-editor:not(.task-editor-page) .task-editor-header-row .task-editor-actions { justify-content: flex-start; }
-  .task-dialog.board-task-editor:not(.task-editor-page) .task-editor-header-row .task-editor-actions > :first-child { margin-inline-start: auto; }
+/* A narrow panel has narrower buttons for a mouse, as high as the others, so the whole ID still fits beside them. */
+@media not (pointer: coarse) {
+  @container task-editor (max-width: 460px) {
+    .task-dialog.board-task-editor:not(.task-editor-page) .task-editor-header-row { --header-button: 28px; }
+    .task-dialog.board-task-editor:not(.task-editor-page) .task-editor-header-row :is(.icon-button, .task-picker-trigger) { width: 28px !important; min-width: 28px !important; flex-basis: 28px !important; padding-inline: 0 !important; }
+    .task-dialog.board-task-editor:not(.task-editor-page) .task-identity > .task-identity-row { width: 28px; }
+    .task-dialog.board-task-editor .task-secondary-actions::before, .task-dialog.board-task-editor .task-secondary-actions::after { margin-inline: 2px; }
+  }
 }
 .topbar #save-state { flex-shrink: 0; white-space: nowrap; }
 .app-version { flex-wrap: nowrap; }
@@ -1455,7 +1455,6 @@ html.task-page-open,
 }
 @media (max-width: 600px) {
   .task-dialog.board-task-editor .task-editor-header-row .task-editor-actions { justify-content: flex-end; overflow: visible; }
-  .task-dialog.board-task-editor .task-title-row .title-input { min-width: 0; flex: 1; font-size: var(--type-title) !important; }
 }
 .board-node.task .live-card-state { overflow: visible; }
 #canvas .board-node.task .canvas-task-assignee select { height: 100% !important; min-height: 0 !important; }
@@ -1568,25 +1567,15 @@ html.task-page-open,
   .task-editor-header-row:has(> [data-action="task-back"]) .task-pane-switcher { grid-area: 1 / 2; }
   .task-editor-header-row:has(> [data-action="task-back"]) > [data-action="dialog-close"] { grid-area: 1 / 3; }
 }
-/* Short of room for one line (always in the List row's date popover), start and due stack in the same
-   box, the arrow turned down beside them: dates alone below 280px (330px on touch), with their times
-   below 432px (510px). Each date and its time then share the box's columns (a subgrid), so the times
-   line up even where the dates differ in width: a date input with a max draws a narrower year (F0.23-50). */
+/* The dates are in a panel, where the due date stacks under the start date, the arrow turned down beside
+   them. Each date and its time share the box's columns (a subgrid), so the times line up even where the
+   dates differ in width: a date input with a max draws a narrower year (F0.23-50). */
 .task-date-range > .task-date-time { grid-column: 2 / 4; }
 .task-date-time > :is(.date-field, [type="date"]) { grid-column: 1; }
 .task-date-time > [type="time"] { grid-column: 2; }
 .task-date-range > [aria-hidden] { grid-area: 1 / 1 / 3 / 2; rotate: var(--date-arrow-turn, none); }
-/* The Timed/All day toggle follows the dates, beside both rows when they stack (F0.23-57). */
-.task-date-range > .task-allday-toggle { grid-area: 1 / 4 / 3 / 5; align-self: center; margin-inline-start: auto; }
 .task-dates-popover .task-date-range { display: grid; grid-template-columns: 16px max-content max-content; gap: 0; width: max-content; max-width: 100%; --date-arrow-turn: 90deg; }
 .task-dates-popover .task-date-range > .task-date-time { display: grid; grid-template-columns: subgrid; }
-@container task-dates (max-width: 280px) { .task-dialog .task-date-range { display: grid; grid-template-columns: 16px max-content max-content; gap: 0; justify-self: start; --date-arrow-turn: 90deg; } .task-dialog .task-date-range > .task-date-time { display: grid; grid-template-columns: subgrid; } }
-@container task-dates (max-width: 432px) { .task-dialog .task-date-range:has([type="time"]:not([hidden])) { display: grid; grid-template-columns: 16px max-content max-content; gap: 0; justify-self: start; --date-arrow-turn: 90deg; } .task-dialog .task-date-range:has([type="time"]:not([hidden])) > .task-date-time { display: grid; grid-template-columns: subgrid; } }
-@media (pointer: coarse) {
-  @container task-dates (max-width: 330px) { .task-dialog .task-date-range { display: grid; grid-template-columns: 16px max-content max-content; gap: 0; justify-self: start; --date-arrow-turn: 90deg; } .task-dialog .task-date-range > .task-date-time { display: grid; grid-template-columns: subgrid; } }
-  @container task-dates (max-width: 510px) { .task-dialog .task-date-range:has([type="time"]:not([hidden])) { display: grid; grid-template-columns: 16px max-content max-content; gap: 0; justify-self: start; --date-arrow-turn: 90deg; } .task-dialog .task-date-range:has([type="time"]:not([hidden])) > .task-date-time { display: grid; grid-template-columns: subgrid; } }
-}
-
 /* Popover titles share one size; the dates editor header keeps its actions on the right. */
 .popover-title { margin: 0 auto 0 0; font-size: 14px; font-weight: 600; }
 
@@ -1668,24 +1657,27 @@ html.task-page-open,
   .relationship-field-choice > .field-chip-status { width: auto; max-width: 100%; }
 }
 
-/* The tag field (F0.22-1): chips, the input, clear-all and a chevron in one field at control height. */
-.task-dialog .task-tags { margin-top: 8px; }
+/* The tag field (F0.22-1): chips, the input, clear-all and a chevron, as plain as the other rows (F0.24-74). */
 .tag-combo {
-  --tag-chip-height: calc(var(--control-height) - 8px);
+  --tag-chip-height: calc(var(--control-height) - 4px);
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  justify-self: stretch;
+  padding-block: 2px;
   box-sizing: border-box;
   min-height: var(--control-height);
-  border: 1px solid var(--line);
   border-radius: var(--field-radius);
-  background: var(--surface);
   color: var(--ink);
   font-size: var(--type-body);
   cursor: text;
 }
-.tag-combo:focus-within { outline: var(--focus-ring); outline-offset: -1px; }
-.tag-combo-body { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; padding: 3px 4px; }
-.tag-combo-end { display: flex; flex: none; align-items: center; min-height: calc(var(--control-height) - 2px); }
+.tag-combo:focus-within { outline: var(--focus-ring); outline-offset: 1px; }
+/* The input and the two buttons stay together after the last chip, so the chips have the whole width. */
+.tag-combo-end { display: flex; flex: 1 1 auto; align-items: center; }
+/* With a mouse, clear-all and the chevron show when the person comes to the row. */
+@media not (pointer: coarse) { .tag-combo:not(:hover, :focus-within) > .tag-combo-end > button { opacity: 0; } }
 .tag-chip {
   display: inline-flex;
   align-items: center;
@@ -1725,8 +1717,8 @@ html.task-page-open,
 .tag-combo-end [data-tag-toggle][aria-expanded="true"] .icon { transform: rotate(180deg); }
 /* controls.css gives every input the control height with !important. */
 .task-tags .tag-combo input.tag-combo-input {
-  flex: 1 1 6em; min-width: 4em; height: var(--tag-chip-height) !important; min-height: 0 !important;
-  padding: 0 4px !important; border: 0 !important; background: transparent !important; box-shadow: none !important; outline: none !important;
+  flex: auto; width: 52px; min-width: 52px; height: var(--tag-chip-height) !important; min-height: 0 !important;
+  padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; outline: none !important;
 }
 .tag-combo-menu [role="option"] > .tag-chip { flex: none; padding-inline: 8px; max-width: 100%; }
 .tag-combo-menu [role="option"] > .icon:last-child { margin-inline-start: auto; }
@@ -1738,8 +1730,7 @@ html.task-page-open,
 .tag-combo-menu [role="option"] > .tag-chip { height: auto; padding-block: 1px; border: 0; font-size: var(--control-font-size); }
 .tag-combo-empty { margin: 4px; color: var(--muted); font-size: var(--control-font-size); }
 @media (pointer: coarse) {
-  .tag-combo { --tag-chip-height: 36px; }
-  .tag-combo-body { row-gap: 8px; }
+  .tag-combo { --tag-chip-height: 36px; row-gap: 8px; }
   .tag-combo .tag-combo-button { width: 44px; height: 44px; margin-block: -4px; }
   .tag-combo .tag-chip .tag-combo-button { margin-inline-start: -4px; }
 }
@@ -1763,10 +1754,10 @@ html.task-page-open,
   padding: 16px;
   background: transparent;
 }
-.task-dialog.card-board .dialog-body > :not(.task-description, .task-notes, .task-relationships, .task-resources) {
+.task-dialog.card-board .dialog-body > :not(.task-description, .task-notes, .task-relationships, .task-resources, .task-sections) {
   flex: 1 0 100%;
 }
-.task-dialog.card-board .dialog-body > :is(.task-description, .task-notes, .task-relationships, .task-resources) {
+.task-dialog.card-board .dialog-body > :is(.task-description, .task-notes, .task-relationships, .task-resources), .task-dialog.card-board .task-sections > * {
   flex: 1 1 360px;
   min-width: 0;
   margin: 0;
@@ -1776,6 +1767,8 @@ html.task-page-open,
   background: var(--surface);
   box-shadow: var(--shadow-popover);
 }
+.task-dialog.card-board .dialog-body > .task-autosave-status { order: 1; flex: none; }
+.task-dialog.card-board .task-metadata { max-width: none; } /* a row of its own above the panels */
 .task-dialog.card-board .task-editor-head {
   background: var(--surface);
   border-bottom: 1px solid var(--line);
@@ -1793,13 +1786,12 @@ html.task-page-open,
   line-height: 1.3;
 }
 
-/* Resizable description (F0.21-99): the grip sets --description-height, replacing the old caps. */
-.task-dialog:not(.card-board) .task-description[data-resized] :is(.inline-rich, .inline-preview, .markdown-source) { height: min(var(--description-height), 70vh); min-height: 0; max-height: none; }
-.task-dialog.card-board .description-resize { display: none; }
-.description-resize { display: flex; align-items: center; justify-content: center; height: 16px; margin-top: 2px; cursor: ns-resize; touch-action: none; border-radius: var(--field-radius, 6px); }
+/* The grip between the text and the sections (F0.21-99): --sections-height is the height that a person gave them. */
+.task-dialog:is(.card-board, .task-editor-page) .description-resize, .dialog-body:not(:has(> .task-sections)) .description-resize { display: none; }
+.description-resize { display: flex; align-items: center; justify-content: center; height: 16px; cursor: ns-resize; touch-action: none; border-radius: var(--field-radius, 6px); }
 .description-resize > span { width: 40px; height: 4px; border-radius: 2px; background: var(--line-strong, var(--muted)); opacity: .6; }
 .description-resize:is(:hover, :focus-visible) > span { background: var(--accent, var(--muted)); opacity: 1; }
-@media (pointer: coarse) { .description-resize { height: 44px; margin-top: 0; } }
+@media (pointer: coarse) { .description-resize { height: 44px; } }
 
 /* Expanded description: the card editor shows only the description, as a document (owner request, F0.22-95). */
 .task-dialog[data-description-expanded]:not(.card-board) { width: min(900px, calc(100vw - 28px)); height: 94dvh; }
@@ -1808,7 +1800,7 @@ html.task-page-open,
 .task-dialog[data-description-expanded] .task-editor-content > .dialog-body { flex: 1 1 auto; }
 .task-description[data-expanded] > :is(.task-attachments, .task-attachment-status) { display: none; }
 .task-dialog[data-description-expanded] :is(.task-editor-head, .task-history-panel, .task-comments-panel, .task-panel-resizer, .description-resize),
-.task-dialog[data-description-expanded] .dialog-body > :not(.task-description) { display: none !important; }
+.task-dialog[data-description-expanded] .dialog-body > :not(.task-description, .task-autosave-status) { display: none !important; }
 .task-dialog[data-description-expanded] .task-editor-content > .dialog-body { display: flex; flex-direction: column; overflow: hidden; }
 .task-description[data-expanded] { flex: 1 1 auto; min-height: 0; margin: 0; display: flex; flex-direction: column; width: 100%; max-width: 820px; margin-inline: auto; }
 .task-description[data-expanded] .task-rich-tools { flex: none; }
@@ -1821,14 +1813,22 @@ html.task-page-open,
 /* The card's sections as tabs on desktop and iPad (F0.23-10, task-section-tabs.js): one row below the
    description that scrolls sideways in a narrow panel. The tab names its section, so the section's own
    heading is left to screen readers, and its controls keep their row. */
-.view-layout-switcher.task-section-tabs { display: flex; gap: 2px; box-shadow: none; flex: 0 1 auto; width: max-content; max-width: 100%; margin: 0 auto 0 0; overflow-x: auto; overscroll-behavior-x: none; scrollbar-width: none; }
+.view-layout-switcher.task-section-tabs { display: flex; gap: 2px; box-shadow: none; flex: 0 1 auto; min-width: 0; width: max-content; max-width: 100%; margin: 0 auto 0 0; overflow-x: auto; overscroll-behavior-x: none; scrollbar-width: none; }
 .task-section-tabs > [role="tab"] { flex: none; white-space: nowrap; border-radius: var(--control-radius); }
 .task-section-tabs .tab-count { font-size: var(--type-meta); }
+/* The sections lie in one cell with room for three files, whatever is in them. So nothing moves when a person
+   goes from one to another, or when a text in them takes one more line in a narrow panel (F0.24-74). */
+.task-sections { display: contents; }
+.task-dialog:not(.task-editor-page, .card-board) .dialog-body > .task-sections { order: 1; display: grid; grid-template-rows: minmax(0, 1fr); flex: 0 1 var(--sections-height, calc(var(--control-height) * 4 + 24px)); min-height: 72px; max-height: 40%; }
+.task-dialog:not(.task-editor-page, .card-board) .dialog-body[data-sections-sized] > .task-sections { max-height: none; }
+.task-dialog:not(.task-editor-page, .card-board) [data-create-off~="description"] .dialog-body > .task-description { flex: none; min-height: 0; padding: 0; } /* a New card form without the text */
+.task-dialog:not(.task-editor-page, .card-board) [data-create-off~="description"] .dialog-body > .task-sections { flex: 1 1 0; max-height: none; }
+.task-sections > .task-section-panel { min-width: 0; overflow: auto; overscroll-behavior: none; }
 /* The tabs lead the chosen section's heading row and its controls follow on the right (owner request,
-   F0.23-23); a panel too narrow for both puts the controls on a line of their own. Every section's
-   content then starts the same distance below the row. */
+   F0.23-23); in a narrow panel the tabs scroll sideways. Every section's content then starts the same
+   distance below the row. */
 .task-dialog .task-section-panel { margin: 0; }
-.task-section-panel > :first-child { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; min-height: var(--control-height); margin: 0 0 8px; }
+.task-section-panel > :first-child { display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 4px; min-height: var(--control-height); margin: 0 0 8px; }
 .task-section-panel > :first-child > h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* With its heading gone, an empty attachments tab says so, as Documents and Notes do. */
 .task-attachment-empty { display: none; margin: 0; }

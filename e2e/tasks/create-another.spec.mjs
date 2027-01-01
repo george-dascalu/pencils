@@ -7,6 +7,7 @@ import { test, expect, useApp } from "../fixtures.mjs";
 import { newCard } from "../helpers/new-card.mjs";
 import { selectProjectView } from "../helpers/menu-controls.mjs";
 import { legacySubtasks } from "../helpers/task-editor-helpers.mjs";
+import { expectFieldRows, openDates } from "../helpers/card-fields.mjs";
 
 const app = useApp(async (store) => {
   const org = await store.createOrganisation({ title: "Batch studio", people: [{ id: "alice", name: "Alice" }], teams: [{ id: "design", name: "Design", members: ["alice"] }] });
@@ -54,6 +55,7 @@ test("on the board, create another keeps the shared fields and clears the rest, 
   }, parent.id);
   await form.locator("[name=status]").selectOption("review");
   await form.locator("[name=assignee]").selectOption("Alice");
+  await openDates(page);
   await form.locator("[name=due]").fill("2026-10-30");
   await form.locator("[name=title]").fill("Repeat one");
   await form.locator('[aria-label="Card description"]').fill("Only the first description");
@@ -104,23 +106,14 @@ test("on the board, create another keeps the shared fields and clears the rest, 
   expect(await boardTaskCount()).toBe(boardBefore + 2);
 });
 
-test("the board's new card keeps assignee, status and priority in one row with the dates after them, on desktop and phone", async ({ page }) => {
+test("the board's new card has the same row for each field on desktop and phone", async ({ page }) => {
   await page.goto(`${app.base}/#project/${app.project.id}/board`);
   const form = await newBoardCard(page);
   // The open panel is resized from desktop to phone.
   for (const width of [1500, 390]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.waitForFunction(() => document.querySelector(".board-task-editor").getBoundingClientRect().right <= innerWidth);
-    const { priority, status, assignee, start, due } = await form.evaluate((form) => {
-      const rect = (selector) => form.querySelector(selector).getBoundingClientRect().toJSON();
-      return { priority: rect("[data-task-picker=priority]"), status: rect("[name=status]"), assignee: rect("[name=assignee]"), start: rect(".date-field:has([name=start])"), due: rect(".date-field:has([name=due])") };
-    });
-    // Field order is assignee, status, priority (0.19.9).
-    expect(assignee.x < status.x && status.x < priority.x, `${width}px: order`).toBe(true);
-    expect(Math.abs(priority.y - status.y) < 2 && Math.abs(status.y - assignee.y) < 2, JSON.stringify({ width, priority, status, assignee })).toBe(true);
-    // Wide panels put the dates beside the fields, narrow ones below them (this used to pass on a sub-pixel).
-    const after = width > 600 ? start.x > priority.x + priority.width - 1 : start.y > status.y + status.height - 1;
-    expect(after && Math.abs(start.y - due.y) < 2 && start.x < due.x, `${width}px: dates ${width > 600 ? "beside" : "below"}, side by side`).toBe(true);
+    await expectFieldRows(page, ["Assignee", "Status", "Priority", "Dates", "Tags"], `at ${width}px`);
     expect(await form.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `${width}px: no overflow`).toBe(true);
   }
 });

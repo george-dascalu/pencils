@@ -1,5 +1,6 @@
 import { listGroupToggle, listGroupState, installListGroupCollapse } from "./task-group-collapse.js";
-import { installTaskTimes, readRepeat } from "./task-time-fields.js";
+import { readRepeat } from "./task-time-fields.js";
+import { installDates, installTitle } from "./task-editor-fields.js";
 import { finishPopupExits } from "./popup-motion.js";
 import { confirmAction } from "./confirm-popover.js";
 import { deferredController } from "./deferred-controller.js";
@@ -366,7 +367,8 @@ export function installFeatures(ctx) {
       const t = task(form.dataset.id) || state.dialogTask || {};
       own = cardContext(ctx, t);
       formBases.set(form, structuredClone(t));
-      installTaskTimes(form);
+      installTitle(form);
+      installDates(form);
       sources.decorateTask(form,t);
       const description = taskDescription(form, own.markdown, ctx.icon, own.state.project.id);
       taskEditor = {...description, flush() { description.flush(); notesEditor?.flush(); }, reload() { description.reload(); notesEditor?.reload(); }};

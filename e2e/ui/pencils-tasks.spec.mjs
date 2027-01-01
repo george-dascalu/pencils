@@ -5,6 +5,7 @@ import {chooseCardPane, chooseCardSection} from '../helpers/card-panes.mjs';
 // names the card it guards.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { newCard } from "../helpers/new-card.mjs";
+import { expectFieldRows } from "../helpers/card-fields.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Owner project", key: "OW" });
@@ -243,12 +244,9 @@ onDevices(["phone"], () => test("phone card page: section buttons aligned with t
       closeColor: getComputedStyle(document.querySelector('#task-form [data-action="dialog-close"]')).color,
       deleteColor: getComputedStyle(document.querySelector('#task-form [data-action="task-delete"]')).color,
       typeBox: (() => { const r = type.getBoundingClientRect(), d = details.getBoundingClientRect(); return { width: Math.round(r.width), detailsWidth: Math.round(d.width), left: Math.round(r.left), detailsLeft: Math.round(d.left) }; })(),
-      // 29 Oct: priority is a square like the assignee; the metadata row's gap is the editor's spacing.
       priorityWidth: Math.round(document.querySelector('#task-form [data-task-picker="priority"] .task-picker-trigger').getBoundingClientRect().width),
       assigneeWidth: Math.round(document.querySelector("#task-form .task-assignee-choice").getBoundingClientRect().width),
-      spacing: parseFloat(getComputedStyle(document.querySelector("#task-form .task-metadata-main")).columnGap),
-      fieldsRight: document.querySelector("#task-form .task-fields").getBoundingClientRect().right,
-      closeRight: document.querySelector('#task-form [data-action="dialog-close"]').getBoundingClientRect().right,
+      spacing: 10, // of the header: its groups and Close
     };
   });
   await expect(page.getByRole("combobox",{name:"Card section",exact:true})).toHaveCount(0);
@@ -269,8 +267,7 @@ onDevices(["phone"], () => test("phone card page: section buttons aligned with t
   expect(Math.abs(geometry.group.closeLeft - geometry.group.groupRight - geometry.spacing), `Close keeps the editor's spacing from the group: ${JSON.stringify(geometry.group)}`).toBeLessThanOrEqual(1);
   expect(geometry.priorityWidth, "priority has at least a full touch target for its word").toBeGreaterThanOrEqual(44);
   expect(geometry.assigneeWidth, "assignee has at least a full touch target for its name").toBeGreaterThanOrEqual(44);
-  // 29 Oct (item 15): assignee, status and priority share one row, which ends where Close does.
-  expect(Math.abs(geometry.closeRight - geometry.fieldsRight), `the row of fields ends where Close ends: ${geometry.closeRight} vs ${geometry.fieldsRight}`).toBeLessThanOrEqual(1);
+  await expectFieldRows(page, ["Assignee", "Status", "Priority", "Dates", "Tags"]);
   expect(geometry.closeColor, "Close is grey: red means delete").not.toBe(geometry.deleteColor);
   expect(geometry.typeBox.detailsWidth).toBeGreaterThanOrEqual(128);
   expect(Math.abs(geometry.typeBox.left - geometry.typeBox.detailsLeft), "and lines up with them").toBeLessThanOrEqual(2);
