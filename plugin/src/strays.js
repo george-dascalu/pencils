@@ -55,8 +55,8 @@ export async function notice(store) {
     if (kind && (!store.found.projects.includes(id) || gone.some(part))) { now.set(key, all); continue; } // nobody knows yet
     if (gone.length) names[key] = [...gone, has.length === 1 ? has[0] : null];
   }
-  for (const [key, [from, to]] of store.soon) if (now.get(key)?.length) { // more than one: Sync brought an earlier name back
-    names[key] ??= now.get(key).includes(to) ? [from, to] : [from]; // or that save did not complete, and the log says so for the next start too
+  for (const [key, [from, to, undone]] of store.soon) if (now.get(key)?.length) { // more than one: Sync brought an earlier name back
+    names[key] ??= now.get(key).includes(to) && !(undone && now.get(key).includes(from)) ? [from, to] : [from]; // or that save did not complete, and the log says so for the next start too
     store.soon.delete(key);
   }
   await log(store, { names });
@@ -206,6 +206,7 @@ export async function join(store) {
       const note = ({ address }) => address.endsWith("/project.md"); // first the note of the project: a new card or document needs a correct one
       for (const one of moved.sort((a, b) => note(b) - note(a))) {
         const { file, address, place } = one, target = path.join(store.root, store.placeOf(address));
+        if (address.startsWith("Projects/") && !store.places.has(address.split("/", 2).join("/"))) throw LATER; // Sync brought the old folder again
         try {
           if (!(await exists(target))) { // made on the other device, in the old folder
             if (one.beside) throw LATER; // the record had its file a moment ago: Sync writes it now

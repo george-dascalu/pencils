@@ -78,7 +78,9 @@ export function vaultFs(adapter, vault = null) {
     },
     unlink: (file) => fs.rm(file),
     async rmdir(folder) {
-      if ((await fs.readdir(folder)).length) throw fault("ENOTEMPTY", folder);
+      await need(folder);
+      const inside = await orMissing(adapter.list(at(folder)), folder); // not the tree: Sync can have brought a file a moment ago
+      if (inside.files.length || inside.folders.length) throw fault("ENOTEMPTY", folder);
       // Obsidian 1.16.2 on the desktop refuses an empty folder without "recursive" (1.12.7 did not).
       // shortcut: a file that comes between the check and this call goes with the folder.
       await adapter.rmdir(at(folder), true);
