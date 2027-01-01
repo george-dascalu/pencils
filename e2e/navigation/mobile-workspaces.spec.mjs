@@ -65,19 +65,16 @@ onDevices(["phone"], () => {
 
   test("Calendar options, period navigation and agenda cards work on a phone", async ({ page }) => {
     await goto(page, "calendar");
-    await options(page);
+    await (await reveal(page.locator("#calendar-mode"))).selectOption("agenda");
     await agendaDates(page, "2026-10-19", "2026-10-25");
-    await closeOptions(page);
-    await fits(page, page.locator(".planning-period"));
+    await fits(page, page.locator("#view-toolbar .view-controls"));
     await page.getByRole("button", { name: "Next period", exact: true }).tap();
-    await expect(page.locator(".planning-period")).toHaveText(/2026/);
+    await expect(page.locator(".agenda-range-menu > summary")).toHaveText(/2026/);
     await page.getByRole("button", { name: "Previous period", exact: true }).tap();
     await page.locator(".agenda-row [data-action=task-open]").first().tap();
     await page.locator("#task-form").waitFor();
     await page.locator('[data-action="dialog-close"]').first().click();
-    await options(page);
     await page.locator("#calendar-mode").selectOption("month");
-    await closeOptions(page);
     await page.locator(".calendar").waitFor();
   });
 
@@ -105,11 +102,9 @@ onDevices(["phone"], () => {
     await page.locator("#capacity-team").selectOption("team");
     await closeOptions(page);
     await page.locator(".capacity-table").waitFor();
-    await fits(page, page.locator(".planning-period"));
+    await fits(page, page.locator("#view-toolbar .view-controls"));
     await page.getByRole("button", { name: "Next week", exact: true }).click();
-    await options(page);
-    await page.getByRole("button", { name: "This week", exact: true }).click();
-    await closeOptions(page);
+    await (await reveal(page.locator('[data-feature="capacity-today"]'))).click();
   });
 
   test("the Board dock picks Navigate, Add, Pen or Search, and each tool row scrolls sideways on screen", async ({ page }) => {

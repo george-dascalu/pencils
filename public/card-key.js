@@ -5,7 +5,7 @@ export const cardKeyNumber = (key) => /^.+-(\d+)$/.exec(key)?.[1] ?? key;
 export const fitCardKey = (full, width, measure) => (measure(full) <= width ? full : cardKeyNumber(full));
 
 const SELECTOR = [
-  ".task-row .task-id", ".phone-task-meta > span:not([class])", ".task-relationship-key", ".document-card-key",
+  ".task-row .task-id", ".phone-task-meta > span:not([class])", ".phone-line .card-key", ".task-relationship-key", ".document-card-key",
   ".home-task-key", ".canvas-task-key", ".task-editor-header-row .task-key", ".kanban-card .task-id",
 ].join(", ");
 const WHOLE = ".tree-row .phone-task-meta > span";

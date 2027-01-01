@@ -68,8 +68,8 @@ onDevices(["desktop", "narrow", "ipad"], () => test("list and tree rows read typ
   }
 }));
 
-onDevices(["phone"], () => test("phone list summary reads type, ID, assignee, status, priority", async ({ page }) => {
-  await page.goto(url("list"));
+onDevices(["phone"], () => test("phone tree summary reads type, ID, assignee, status, priority", async ({ page }) => {
+  await page.goto(url("tree"));
   const meta = page.locator(`.task-row[data-task-order-row="${app.tasks[1].id}"] .phone-task-meta`);
   await meta.waitFor();
   assertIncreasing(await lefts(meta, [":scope > .icon", ":scope > span:not([class])", ":scope > .field-box .task-assignee", ":scope > .field-box .phone-task-status", ":scope > .field-box .phone-task-priority"]), ["type", "ID", "assignee", "status", "priority"], "phone summary");

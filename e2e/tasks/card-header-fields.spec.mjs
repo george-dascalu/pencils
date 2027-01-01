@@ -9,7 +9,8 @@ onDevices(['desktop','ipad','phone'],()=>{
   for(const view of ['list','tree']){
    await page.goto(`${app.base}/#project/${app.project.id}/${view}`);
    const row=page.locator(`[data-task-order-row="${app.card.id}"]`);
-   for(const field of ['assignee','status','priority']){
+   // On a phone, the heading of the group has the status in List (F0.24-86).
+   for(const field of device==='phone'&&view==='list'?['assignee','priority']:['assignee','status','priority']){
     const target=row.locator(device==='phone'?`.phone-field[data-field="${field}"]`:`[data-row-field="${field}"]`);
     await target.focus();
     const control=device==='phone'?target:target.locator('..');

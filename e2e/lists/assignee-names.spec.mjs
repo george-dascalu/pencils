@@ -14,7 +14,7 @@ onDevices(['desktop','ipad','phone'],()=>test('names use the available space and
   await expect.poll(async()=>name.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   if(device==='desktop') await expect(name).toHaveText('George');
   if(['list','tree'].includes(view)) {
-   const field=page.locator(device==='phone'?'.phone-task-fields .phone-field[data-field="status"]':'.row-fields > .row-status').first();
+   const field=page.locator(device==='phone'?'.phone-task-fields .phone-field[data-field="assignee"]':'.row-fields > .row-status').first();
    const divider=await field.evaluate(el=>({shadow:getComputedStyle(el).boxShadow,content:getComputedStyle(el,'::before').content}));
    expect(divider.shadow).toBe('none');
    expect(divider.content).toBe('none');

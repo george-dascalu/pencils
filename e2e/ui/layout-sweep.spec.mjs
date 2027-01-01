@@ -4,6 +4,7 @@
 // the bottom bar) break one of these rules: the page never scrolls sideways, open panels stay on
 // the screen, nothing covers the bottom bar, and content starts right below the bars.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
+import { openViewTools } from "../helpers/menu-controls.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Sweep", key: "SW" });
@@ -81,10 +82,12 @@ function sweep() {
         await expect.poll(() => problems(page), { message: `${screen} with its list open` }).toEqual([]);
       }
       const options = page.locator(".mobile-view-options > summary");
+      await openViewTools(page);
       // Phones keep the task and planning views' controls in View options.
       if (TABS[screen] && TABS[screen] !== "documents" && page.viewportSize().width <= 600) await expect(options, "View options").toBeVisible();
       if (await options.isVisible()) {
         await open(page, screen);
+        await openViewTools(page);
         await options.click();
         await page.locator(".mobile-view-options-panel").waitFor();
         await expect.poll(() => problems(page), { message: `${screen} with View options open` }).toEqual([]);

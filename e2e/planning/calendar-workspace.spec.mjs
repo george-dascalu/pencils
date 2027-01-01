@@ -17,7 +17,7 @@ async function open(page) {
   await expect(page.locator(".calendar-hours-scroll")).toBeVisible();
 }
 async function begin(page, id) {
-  await toggle(page).click();
+  await (await reveal(toggle(page))).click();
   const grip = panel(page).locator(`[data-calendar-card="${id}"] .calendar-move`);
   await grip.scrollIntoViewIfNeeded();
   const r = await grip.boundingBox();
@@ -39,7 +39,7 @@ onDevices(["desktop", "ipad", "phone"], () => test("calendar scrolls inside its 
   await expect.poll(aligned).toBe(true);
   expect(await page.evaluate(() => document.scrollingElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(1);
   await expect(page.locator('#view-content')).toHaveCSS("overflow-y", "hidden");
-  await toggle(page).waitFor();
+  await reveal(toggle(page));
   const location = await toggle(page).evaluate(el => ({ previous: el.previousElementSibling?.className, fits: el.scrollWidth <= el.clientWidth }));
   expect(location.previous).toContain(device === "phone" ? "mobile-view-options" : "board-menu");
   expect(location.fits).toBe(true);
@@ -141,7 +141,7 @@ onDevices(["ipad", "phone"], () => test("touch dragging from Unscheduled can can
   const cdp = await page.context().newCDPSession(page);
   const card = await app.store.createTask(app.project.id, { title: "Touch scheduling" });
   await open(page);
-  await toggle(page).tap();
+  await (await reveal(toggle(page))).tap();
   for (const cancel of [true, false]) {
     const grip = panel(page).locator(`[data-calendar-card="${card.id}"] .calendar-move`);
     await grip.scrollIntoViewIfNeeded();

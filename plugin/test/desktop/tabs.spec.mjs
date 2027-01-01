@@ -151,7 +151,7 @@ test("on a phone the bars of Obsidian go when the list scrolls, and a card opens
   await expect(body).toHaveClass(/is-hidden-nav/);
   expect(await box(frame), "nothing moves when the bars go").toEqual(place);
   await shot(page, "phone-tab-scrolled");
-  await scroll(60);
+  await scroll(10); // a card has one line, so the list is short
   await expect(body).not.toHaveClass(/is-hidden-nav/);
   const filter = page.locator(`${active} .view-action[aria-label="Search and filter"]`);
   await filter.click();

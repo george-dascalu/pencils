@@ -118,6 +118,7 @@ export function frameHost({ hash, off, phone, tab }) {
   // (e) A tab: Obsidian has the navigation, the colours and the bars.
   const root = document.documentElement;
   root.dataset.tab = tab.kind || "";
+  root.toggleAttribute("data-phone", Boolean(tab.phone)); // the header of a phone has the button of the search, also for the views with a period
   if (tab.kind === "new") { // the person closed the form
     let open = false;
     new MutationObserver(() => { const now = Boolean(document.querySelector("dialog")); if (open && !now) send({ closed: true }); open = now; }).observe(root, { childList: true, subtree: true });

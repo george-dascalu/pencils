@@ -12,8 +12,8 @@ const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Task page scrolling" });
   const tasks = [];
   for (let i = 0; i < 35; i++) tasks.push(await store.createTask(project.id, { title: `Task ${i + 1}`, body: "## Scope\n\nPhone task page." }));
-  const task = tasks[12];
-  await store.updateTask(project.id, task.id, { revision: task.revision, related_records: tasks.slice(16).map((t) => t.id) });
+  const task = tasks[24]; // below the first screen of a phone, where a card has one line
+  await store.updateTask(project.id, task.id, { revision: task.revision, related_records: tasks.slice(0, 19).map((t) => t.id) });
   return { project, task };
 });
 

@@ -33,6 +33,8 @@ html[data-tab] .main[data-layout-view="board"] > #view-toolbar:not(:has([data-fe
 html[data-tab] .toast:not(.error) { border: 1px solid var(--line); background: var(--surface-soft); color: var(--ink); }
 /* A button in Obsidian's header shows the search and the filters. A filter that is on keeps them there. */
 html[data-tab]:not([data-tools]) .main:is([data-layout-view="list"], [data-layout-view="tree"], [data-layout-view="table"], [data-layout-view="kanban"]) > #view-toolbar:not(:has(.filter-active, .filter-count, #search:not(:placeholder-shown))) { display: none; }
+html[data-phone]:not([data-tools]) .main:is([data-layout-view="calendar"], [data-layout-view="capacity"]) .toolbar:not(:has(.filter-active, .filter-count, #search:not(:placeholder-shown))) > .toolbar-left,
+html[data-phone]:not([data-tools]) .main[data-layout-view="timeline"] > #view-toolbar:not(:has(.filter-active, .filter-count, #search:not(:placeholder-shown))) { display: none; }
 /* Settings and the card editor: Obsidian has the look, the keys, the bookmarks, the files and their versions. Nothing here makes cards by itself or writes a log. */
 html[data-tab] :is(.setting-row:has([data-feature="project-history"]), .task-dialog :is([data-feature="task-history"], [data-bookmark])),
 html[data-tab] :is([data-settings-section="personal"], [data-settings-section="bars"], [data-settings-section="hotkeys"], [data-settings-section="account"], [data-settings-section="automation"], [data-settings-section="sources"], [data-settings-section="audit"], [data-settings-section="backups"], [data-settings-section="diagnostics"]) { display: none !important; }

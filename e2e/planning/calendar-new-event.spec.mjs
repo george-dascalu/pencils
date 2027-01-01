@@ -75,7 +75,6 @@ onDevices(["phone"], () => test("a held finger shows the whole time of the range
   await page.clock.setFixedTime(new Date("2026-11-04T12:00:00"));
   await page.goto(`${app.base}/#project/${project.id}/calendar`);
   await (await reveal(page.locator("#calendar-mode"))).selectOption("week");
-  await page.getByRole("button", { name: "Close view options", exact: true }).click();
   await expect.poll(() => page.locator(".calendar-hours-scroll").evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   const slot = await page.locator('.calendar-hours-day[data-calendar-date="2026-11-03"] [data-hour="9"]').boundingBox(), touch = await page.context().newCDPSession(page);
   await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: slot.x + slot.width / 2, y: slot.y + 4 }] });

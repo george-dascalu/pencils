@@ -4,7 +4,7 @@
 // options. (T65: rows and cards already open from their whole area, kanban-viewport and
 // kanban-swimlanes.)
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
-import { clickControl, openSettingsPage, openSidebar } from "../helpers/menu-controls.mjs";
+import { clickControl, openSettingsPage, openSidebar, reveal } from "../helpers/menu-controls.mjs";
 
 const app = useApp(async (store) => {
   const organisation = await store.createOrganisation({ title: "Type studio", people: [{ id: "george", name: "George" }], teams: [{ id: "team", name: "Team", members: ["george"] }] });
@@ -89,8 +89,7 @@ onDevices(["phone"], () => test("phones' View options uses one font size, one ro
   for (const view of ["list", "kanban", "table", "calendar", "timeline"]) {
     await page.goto(url(view));
     const options = page.locator(".mobile-view-options");
-    if (!(await options.evaluate((el) => el.open))) await options.locator(":scope > summary").click();
-    const panel = options.locator(".mobile-view-options-panel");
+    const panel = await reveal(options.locator(".mobile-view-options-panel"));
     await expect(panel).toBeVisible();
     const sizes = await panel.evaluate((root) => [...new Set([...root.querySelectorAll("label, select, summary, button, .control-label")]
       .filter((el) => el.getClientRects().length && el.textContent.trim())

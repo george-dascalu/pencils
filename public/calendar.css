@@ -219,28 +219,30 @@
 .calendar-icon-select { position: relative; display: flex; align-items: center; gap: 4px; }
 .calendar-icon-select > select.sr-only { width: 1px !important; min-width: 0 !important; height: 1px !important; min-height: 0 !important; padding: 0 !important; }
 .calendar-icon-select > button { border: 1px solid var(--line); background: var(--surface); }
-#calendar-mode-button { border: 1px solid var(--line); justify-content: center; padding-inline: 0 !important; }
-@media (min-width: 601px) {
-  .calendar-icon-select > .board-menu > .board-menu-panel { width: 200px !important; }
-  #calendar-mode-button > :is(.calendar-layout-value, .menu-caret) { display: none; }
-}
+#calendar-mode-button { border: 1px solid var(--line); justify-content: center; }
+.calendar-icon-select > .board-menu > .board-menu-panel { width: 200px !important; }
+/* On a phone, Calendar and Capacity have one bar (F0.24-85): the period, then its buttons. The search and the filters
+   open below it (view-tools.js), and stay while one of them is on. */
+[data-view-tools] { display: none; }
 @media (max-width: 600px) {
-  .mobile-view-options-panel .calendar-icon-select { justify-content: space-between; gap: 8px; width: 100%; }
-  .mobile-view-options-panel .calendar-icon-select:has(> button) { padding-inline-start: 8px; }
-  /* In View options the menu reads like the other rows: its name, then its value. */
-  #calendar-mode-button { width: 100% !important; gap: 6px; padding-inline: var(--control-padding) !important; }
-  #calendar-mode-button > .control-label { margin-right: auto; }
-}
-@media (max-width: 600px) {
-  /* Below the menu button, the row has the whole width of the screen. */
-  .main[data-layout-view="calendar"] #view-toolbar .view-controls { flex: none; width: 100%; margin-inline: 0; justify-content: center; }
-  /* A tab of Obsidian (data-tab) has no menu button, so there the row starts at the page's edge. */
-  html:not([data-tab]) .main[data-layout-view="calendar"] #view-toolbar .view-controls { width: calc(100% + var(--control-height) + 8px); margin-inline: calc(-8px - var(--control-height)) 0; }
-  .main[data-layout-view="calendar"] #view-toolbar .planning-head { width: 100%; }
-}
-/* Phones: Today, then the arrows around the period. */
-@media (max-width: 600px) {
-  .planning-period:has(> [data-feature="calendar-today"]) { grid-template-columns: auto var(--control-height) minmax(0, 1fr) var(--control-height); }
+  .toolbar > .view-controls:has(> [data-view-tools]) { order: -1; flex: none; flex-wrap: nowrap; gap: 0; width: 100%; margin: 0; }
+  .view-controls:has(> [data-view-tools]) :is(.planning-head, .planning-period, .planning-options) { display: contents; }
+  .view-controls:has(> [data-view-tools]) .planning-period > h2 { order: -1; flex: 1 1 0; min-width: 0; padding-inline: 4px 8px; font-weight: 600; line-height: 1.25; text-align: start; }
+  .view-controls:has(> [data-view-tools]) > [data-view-tools] { display: inline-flex; }
+  html[data-phone] .view-controls > [data-view-tools],
+  .toolbar:has(.filter-active, .filter-count, #search:not(:placeholder-shown)) > .view-controls > [data-view-tools] { display: none; }
+  html:not([data-tools]) .toolbar:has([data-view-tools]):not(:has(.filter-active, .filter-count, #search:not(:placeholder-shown))) > .toolbar-left { display: none; }
+  /* Below the menu button, the search has the whole width of the screen. A tab of Obsidian (data-tab) has no menu button. */
+  html:not([data-tab]) .toolbar:has([data-view-tools]) > .toolbar-left { flex: none; width: calc(100% + var(--control-height) + 8px); max-width: none; margin-inline-start: calc(-8px - var(--control-height)); }
+  #view-toolbar > .toolbar:has([data-view-tools]) > .toolbar-left > .search { max-width: none; }
+  .view-controls :is(.calendar-today, .calendar-icon-select > button, #calendar-mode-button):not([aria-expanded="true"], [open] > summary) { border-color: transparent; background: transparent; }
+  .planning-separator { display: none; }
+  /* A swipe moves the days. Agenda has no swipe, so it keeps its arrows, and its range has the place of the period. */
+  .planning-period:has(> .period-field) > [data-feature^="month-"], .planning-period:has(~ .planning-options > .agenda-range-menu) > h2 { display: none; }
+  .planning-options > .agenda-range-menu { order: -1; flex: 1 1 0; min-width: 0; }
+  .agenda-range-menu > .range-trigger { --control-font-size: 14px; --control-padding: 4px; justify-content: flex-start; width: 100%; border-color: transparent; background: transparent; font-weight: 600; line-height: 1.2; text-align: start; text-wrap: balance; white-space: normal; }
+  .agenda-range-menu[open] > .range-trigger { background: var(--surface-soft); }
+  .agenda-range-menu > .range-trigger > .icon { display: none; }
   /* A square icon button with today's number. */
   .calendar-today { width: var(--control-height); min-width: var(--control-height); justify-content: center; padding: 0; }
   .calendar-today > .today-word { display: none; }
@@ -354,6 +356,7 @@
 }
 
 .calendar-timed-card.calendar-resize-sibling { visibility: hidden; }
+@media (max-width: 374px) { .agenda-range-menu > .range-trigger { --control-font-size: 12px; --control-padding: 0px; } }
 /* A layout's own controls come first; a divider sets them apart from the ones every layout shares. */
 .planning-separator { flex: none; align-self: center; width: 1px; height: calc(var(--control-height) - 8px); margin-inline: 4px; background: var(--line); }
 /* Agenda's and Timeline's range (range-menu.js): dates on the left, quick ranges on the right. */
@@ -376,10 +379,8 @@
 .range-popover::backdrop { background: transparent; pointer-events: none; }
 @media (max-width: 600px) {
   .range-panel { grid-template-columns: minmax(0, 1fr); }
-  .agenda-range-menu > .range-panel { width: 100%; }
   .range-dates { padding-right: 4px; border-right: 0; border-bottom: 1px solid var(--line); }
   .range-quick { padding-left: 0; }
-  .planning-separator { flex: 1 1 100%; width: auto; height: 1px; margin: 4px 0; }
   /* In View options the range reads like the other rows: its name, then its value. */
   .range-trigger > .control-label { margin-right: auto; }
 }
@@ -529,6 +530,8 @@
 .week-board-card:not(.week-board-dated, .week-board-timed) .week-board-fields .row-date-summary { display: none; } /* a repeating card keeps its mark */
 .week-board-cell > .calendar-placement, .week-board-backlog-canvas > .calendar-placement { min-height: 40px; border: 1px dashed var(--green); border-radius: var(--field-radius, 6px); background: color-mix(in srgb, var(--green) 8%, var(--surface)); color: var(--muted); font-size: var(--type-small); padding: 6px; }
 @media (pointer: coarse) { .week-board, .week-board-backlog { --week-board-column: 232px; } .week-board-scroll { --week-board-names: calc(var(--control-height) + 8px); --week-board-head: 60px; } }
+/* On a phone the name and the number of a day have one line (F0.24-85). */
+@media (max-width: 600px) { .week-board-scroll { --week-board-head: 36px; } .week-board-weekday { display: inline; margin-inline-end: 8px; } }
 /* Month scrolls through the months with no scroll bar (F0.21-96); the weekday row stays on top and
    each week's ISO number sits left of the grid. Alternate months are tinted, a month's first day names it. */
 .calendar-scroll:has(> .calendar[data-layout="month"]) { scrollbar-width: none; overflow-anchor: none; }

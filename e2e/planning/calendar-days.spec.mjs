@@ -19,7 +19,7 @@ async function days(page, count) {
 const shown = (page, selector) => page.locator(selector).evaluateAll(els => els.map(el => el.dataset.calendarDate));
 const step = async (page, direction) => { await (await reveal(page.getByRole('button', { name: `${direction} period`, exact: true }))).click(); await closeOptions(page); };
 
-onDevices(['desktop', 'phone'], () => test('Week shows 1, 3, 5 or 7 days, from today for 1 and 3, and the arrows move by as many', async ({ page }) => {
+onDevices(['desktop', 'ipad'], () => test('Week shows 1, 3, 5 or 7 days, from today for 1 and 3, and the arrows move by as many', async ({ page }) => {
   await open(page, 'week');
   const hours = '.calendar-hours-day:not([inert])'; // the days in view: Week holds more, to scroll to
   await expect.poll(() => shown(page, hours)).toEqual(['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07', '2026-11-08']);

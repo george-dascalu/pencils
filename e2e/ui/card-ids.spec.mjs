@@ -32,7 +32,7 @@ async function calendar(page, layout) {
 onDevices(['desktop', 'ipad', 'phone'], () => {
   test('one Card IDs button in the bar shows and hides the IDs, and keeps the choice', { tag: '@gate' }, async ({ page, device }) => {
     await go(page, 'list');
-    const key = page.locator(device === 'phone' ? '.phone-task-meta > span:not([class])' : '.task-row .task-id');
+    const key = page.locator(device === 'phone' ? '.phone-line .card-key' : '.task-row .task-id');
     await expect(key.first()).toHaveText('CI-1');
     await expect(button(page)).toHaveCount(1);
     // In the bar beside Filters and Sort (on iPad, with them in the top bar); phones list it in View options.

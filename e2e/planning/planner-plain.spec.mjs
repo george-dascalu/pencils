@@ -31,7 +31,7 @@ const paint = (page, name) => page.evaluate((name) => {
 const NONE = "rgba(0, 0, 0, 0)";
 
 onDevices(["desktop", "ipad", "phone"], () => {
-  test("a day's number leads its column, and the month shows on its first day only @gate", async ({ page }) => {
+  test("a day's number leads its column, and the month shows on its first day only @gate", async ({ page, device }) => {
     await open(page);
     await expect(head(page, "2026-12-30").locator("time")).toHaveText(/^Wed\s*30$/);
     await expect(head(page, "2026-12-31").locator("time")).toHaveText(/^Thu\s*31\s*Today$/);
@@ -41,7 +41,8 @@ onDevices(["desktop", "ipad", "phone"], () => {
     const number = head(page, "2026-12-30").locator(".week-board-number"), name = head(page, "2026-12-30").locator(".week-board-weekday");
     expect(await css(number, "fontSize", "fontWeight")).toEqual(["20px", "700"]);
     const [above, below] = [await name.boundingBox(), await number.boundingBox()];
-    expect(above.y + above.height, "the weekday is above the number").toBeLessThanOrEqual(below.y + 2);
+    if (device === "phone") expect(above.x + above.width, "the weekday is before the number").toBeLessThanOrEqual(below.x);
+    else expect(above.y + above.height, "the weekday is above the number").toBeLessThanOrEqual(below.y + 2);
     expect(await css(head(page, "2026-12-30"), "borderBottomWidth", "borderBottomColor")).toEqual(["2px", await paint(page, "--control-border")]);
     // The names of the rows and the days sit on the page.
     for (const selector of [".week-board-corner", ".week-board-row-head", ".week-board-day-head:not(.today, .weekend)"])

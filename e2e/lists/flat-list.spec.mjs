@@ -46,7 +46,7 @@ onDevices(["desktop", "phone"], () => {
   });
 
   test("fields have no box and no dividers, and a status has a dot in its colour @gate", async ({ page, device }) => {
-    await open(page, "list");
+    await open(page, device === "phone" ? "tree" : "list"); // a phone's List says the status in the heading of the group
     const box = page.locator(`.task-row[data-card="${app.card.id}"] ${device === "phone" ? ".phone-task-fields" : ".row-fields"}`);
     const drawn = await box.evaluate((el) => [getComputedStyle(el), getComputedStyle(el, "::before"), getComputedStyle(el, "::after")].map((cs) => cs.content === "none" ? "none" : `${cs.borderTopWidth} ${cs.backgroundColor}`));
     expect(drawn).toEqual([`0px ${NONE}`, "none", "none"]);

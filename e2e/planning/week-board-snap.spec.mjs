@@ -31,7 +31,7 @@ const resting = (page) => scroller(page).evaluate((sc) => {
   return {
     day: lefts.some((x) => Math.abs(x) <= 1),
     row: tops.some((y) => Math.abs(y) <= 1) || sc.scrollTop >= sc.scrollHeight - sc.clientHeight - 1,
-    moved: [document.querySelector('.planning-period h2').textContent !== '2 Nov – 8 Nov 2026', sc.scrollTop > 0],
+    moved: [document.querySelector('.planning-period h2').innerText.replace(/\s/g, ' ') !== '2 Nov – 8 Nov 2026', sc.scrollTop > 0],
     names: [Math.round(names.width), Math.round(names.height), Math.round(box.left), Math.round(box.top)],
   };
 });

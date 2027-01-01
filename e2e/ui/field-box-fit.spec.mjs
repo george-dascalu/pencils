@@ -38,10 +38,10 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
     }
     expect(widths.date).toBeLessThan(widths.two);
     expect(widths.two).toBeLessThan(widths.full);
-    // List rows (phone summaries on phones) follow the same rule.
+    // List rows follow the same rule, and on phones Tree's: a phone's List has no box (phone-list-line.spec.mjs).
     const list = {};
     for (const [name, project] of [['full', full], ['date', dateOnly], ['two', twoFields]]) {
-      await page.goto(`${app.base}/#project/${project.id}/list`);
+      await page.goto(`${app.base}/#project/${project.id}/${device === 'phone' ? 'tree' : 'list'}`);
       await expect(page.locator(`#view-content [data-task-order-row="${project.card}"]`)).toBeVisible();
       const boxes = page.locator(device === 'phone' ? '#view-content .phone-task-fields' : '#view-content .task-row > .row-fields');
       await expect(boxes).toHaveCount(2);
@@ -66,10 +66,9 @@ onDevices(['phone', 'small'], () => {
       await page.goto(`${app.base}/#project/${project.id}/${view}`);
       if (view === 'calendar') {
         await (await reveal(page.locator('#calendar-mode'))).selectOption('agenda');
-        await page.getByRole('button', { name: 'Close view options', exact: true }).click();
       }
       const chips = page.locator(view === 'calendar' ? '.calendar-agenda .field-chip-status:visible' : '#view-content .phone-task-fields .field-chip-status:visible');
-      await expect(chips).toHaveCount(names.length);
+      await expect(chips).toHaveCount(view === 'list' ? 0 : names.length); // List says the status in the headings of its groups
       const dates = page.locator(view === 'calendar' ? '.calendar-agenda .row-due:visible' : '#view-content .phone-task-fields .phone-due:visible');
       await expect(dates).toHaveCount(names.length);
       const cut = (els) => els.flatMap((el) => [el, ...el.querySelectorAll('*')]).filter((el) => el.scrollWidth > el.clientWidth && getComputedStyle(el).overflowX !== 'visible' && getComputedStyle(el).position !== 'absolute').map((el) => `${el.className} ${el.textContent.trim()}: ${el.scrollWidth} in ${el.clientWidth}`);

@@ -3,6 +3,7 @@
 // the month in view.
 import { test, expect, useApp, onDevices } from '../fixtures.mjs';
 import { reveal } from '../helpers/menu-controls.mjs';
+import { goToDay } from '../helpers/agenda-range.mjs';
 
 const app = useApp(async store => {
   const project = await store.createProject({ title: 'Month scroll' });
@@ -26,7 +27,7 @@ async function open(page) {
 }
 
 onDevices(['desktop', 'ipad', 'phone'], () => {
-  test('Month runs on month after month with week numbers, and scrolls without a scroll bar @gate', async ({ page }) => {
+  test('Month runs on month after month with week numbers, and scrolls without a scroll bar @gate', async ({ page, device }) => {
     await open(page);
     const scroll = page.locator('.calendar-scroll');
     await expect(scroll).toHaveCSS('scrollbar-width', 'none');
@@ -56,9 +57,10 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
     // Next and previous period scroll to a month's start.
     await scroll.evaluate(el => { el.scrollTop += el.querySelector('.calendar-week[data-week="2026-11-30"]').getBoundingClientRect().top - el.querySelector('.calendar-weekdays').getBoundingClientRect().bottom; });
     await expect(page.locator('.planning-period h2')).toHaveText('December 2026');
-    await page.getByRole('button', { name: 'Next period', exact: true }).click();
+    const arrows = device !== 'phone'; // a phone has the date picker of the period
+    await (arrows ? page.getByRole('button', { name: 'Next period', exact: true }).click() : goToDay(page, '2027-01-04'));
     await expect(page.locator('.planning-period h2')).toHaveText('January 2027');
-    await page.getByRole('button', { name: 'Previous period', exact: true }).click();
+    await (arrows ? page.getByRole('button', { name: 'Previous period', exact: true }).click() : goToDay(page, '2026-12-01'));
     await expect(page.locator('.planning-period h2')).toHaveText('December 2026');
     await expect.poll(async () => (await page.locator('.calendar-week[data-week="2026-11-30"]').boundingBox()).y - (await page.locator('.calendar-weekdays').boundingBox()).y).toBeLessThan(60);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);

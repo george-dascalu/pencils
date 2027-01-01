@@ -2,7 +2,7 @@ import { test, expect, onDevices, useApp } from '../fixtures.mjs';
 
 const app = useApp(async store => {
   const project = await store.createProject({ title: 'Popup motion', key: 'PM' });
-  const one = await store.createTask(project.id, { title: 'First card' });
+  const one = await store.createTask(project.id, { title: 'First card', due: '2026-11-20' });
   const two = await store.createTask(project.id, { title: 'Second card' });
   return { project, one, two };
 });
