@@ -257,6 +257,8 @@ for (const [name, steps, days] of [
   ["a swipe that turns back goes on in its last direction", [...Array(10).fill({ wait: 16, x: .3, scroll: .3 }), ...Array(10).fill({ wait: 16, x: -.13, scroll: -.13 })], "3 Nov – 9 Nov 2026"],
   ["an old swipe does not turn a later scroll", [{ x: -.01 }, { wait: 1100, scroll: .67 }], "3 Nov – 9 Nov 2026"],
   ["a scroll down that stops a movement does not lose its days", [{ shift: 3 }, { wait: 60, y: 40 }], "5 Nov – 11 Nov 2026"],
+  ["a scroll down that stops a movement past the days drawn does not lose its days", [{ shift: 30 }, { wait: 40, y: 40 }], "2 Dec – 8 Dec 2026"],
+  ["a scroll down and aside in a movement does not go back", [{ x: 1.34, scroll: 1.34 }, { wait: 110, x: 2, y: 700, scroll: 2 }], "6 Nov – 12 Nov 2026"],
 ]) test(name, async ({ page }) => {
   await open(page);
   await page.emulateMedia({ reducedMotion: "no-preference" });

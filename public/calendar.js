@@ -1012,8 +1012,8 @@ export function calendarView(ctx) {
     const width = mode === "week" && state.view === "calendar" && sc.isConnected && !drag && !touching && !glide && columnWidth(sc);
     if (width && getComputedStyle(sc).scrollSnapType === "none") {
       const at = sc.scrollLeft / width, from = swipe && performance.now() - swipe.time < 1000 ? swipe : {}, way = Math.abs(from.x) > Math.abs(from.y) ? from.x : 0;
-      // The last place is not always at a day: there the days wait for more days.
-      const to = Math.min(sc.scrollWidth - sc.clientWidth, !way ? from.goal ?? Math.round(at) * width : (way > 0 ? Math.ceil(at - .1) : Math.floor(at + .1)) * width);
+      // The last place is not always at a day: there the days wait for more days. A glide adds them on its way.
+      const to = !way && Number.isFinite(from.goal) ? Math.round(from.goal / width) * width : Math.min(sc.scrollWidth - sc.clientWidth, (!way ? Math.round(at) : way > 0 ? Math.ceil(at - .1) : Math.floor(at + .1)) * width);
       if (Math.abs(sc.scrollLeft - to) > 1) { weekGlide(sc, to); return true; }
     }
   }
@@ -1075,7 +1075,7 @@ export function calendarView(ctx) {
     // The same place among the new days, also in the middle of a movement, which goes on.
     const moved = (run.days.indexOf(view[0]) - first) * width;
     sc.scrollLeft = left + moved;
-    if (swipe?.goal >= 0) swipe.goal += moved;
+    if (swipe) swipe.goal += moved;
     if (going) Object.assign(going, { x: going.x + moved, to: going.to + moved, at: sc.scrollLeft });
     weekShow(sc, sc.scrollLeft / width, width);
     weekLanes(sc);
@@ -1128,8 +1128,8 @@ export function calendarView(ctx) {
     wheeled = true; settle(sc);
     if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !state.toolDragging) { e.preventDefault(); weekWheel(sc, e); return; }
     // The last movement counts most: what went before fades in a tenth of a second.
-    const time = performance.now(), old = swipe ?? { x: 0, y: 0, time }, fade = Math.exp((old.time - time) / 100), aside = Math.abs(e.deltaX) > Math.abs(e.deltaY);
-    swipe = { x: old.x * fade + e.deltaX, y: old.y * fade + e.deltaY, time, goal: glide ? glide.to : aside ? undefined : old.goal };
+    const time = performance.now(), old = swipe ?? { x: 0, y: 0, time, goal: NaN }, fade = Math.exp((old.time - time) / 100), aside = Math.abs(e.deltaX) > Math.abs(e.deltaY);
+    swipe = { x: old.x * fade + e.deltaX, y: old.y * fade + e.deltaY, time, goal: (glide ? glide.to : aside ? NaN : old.goal) + e.deltaX };
     weekStop();
   }, { capture: true, passive: false });
   document.addEventListener("keydown", e => {
