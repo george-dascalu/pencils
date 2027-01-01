@@ -231,7 +231,7 @@ test("a stop takes back a new name of a project while its earlier folder is ther
   await desk.sync();
   await phone.sync({ last: true });
   for (const path of ["project.md", "tasks/Dig.md"]) desk.memory.put(`${P}/${path}`, read(phone.memory, `${P}/${path}`) ?? project());
-  desk.memory.put(log, `${read(desk.memory, log)}${JSON.stringify({ soon: { "Projects/p-garden01": ["Beds", "Yard"] }, at: Date.now() })}\n`); // and the journal took the save back
+  desk.memory.put(log, `${read(desk.memory, log)}\n${JSON.stringify({ soon: { "Projects/p-garden01": ["Beds", "Yard"] }, at: Date.now() })}\n`); // and the journal took the save back
   await desk.open();
   const { tasks, project: { title } } = await settle();
   assert.deepEqual([title, tasks.find(({ id }) => id === "t-one00001").body.includes("From the phone.")], ["Beds", true]);
@@ -391,4 +391,19 @@ test("a merge damages the note of a project while one of its old files comes bac
   await desk.store.tidy();
   const { documents, warnings } = await desk.ask("GET", "/p-garden01"), all = documents.map(({ body }) => body).join();
   assert.deepEqual([all.includes("From the desk."), all.includes("From the phone."), warnings], [true, true, []]);
+});
+
+test("a save that gave a name and did not complete is forgotten at each later start, not only at the first one", async () => {
+  const { devices: [desk, phone], settle } = await world(), log = "Pencils/.pencils/renames.jsonl";
+  await phone.change(CARD, { body: "First line.\n\nFrom the phone.\n\nLast line.\n" });
+  await desk.change(CARD, { title: "Dig", body: "First line.\n\nFrom the desk.\n\nLast line.\n" });
+  await desk.change(CARD, { title: "Dig the beds" });
+  await desk.index.save();
+  desk.memory.put(log, `${read(desk.memory, log)}\n${JSON.stringify({ soon: { [`Projects${CARD}.md`]: ["Dig the beds", "Dig"] }, at: Date.now() })}\n`); // the journal took the save back
+  await desk.open();
+  desk.memory.put(`${P}/tasks/Dig.md`, read(phone.memory, `${P}/tasks/Dig.md`)); // Sync brings the old file while the app is closed
+  await desk.open();
+  const { tasks } = await settle(), text = tasks.map(({ body }) => body).join();
+  assert.deepEqual([text.includes("From the desk."), text.includes("From the phone.")], [true, true]);
+  assert.ok(desk.names().includes("Dig the beds.md"));
 });

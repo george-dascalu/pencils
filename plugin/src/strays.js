@@ -54,7 +54,7 @@ export async function notice(store) {
     if (gone.length) names[key] = [...gone, has.length === 1 ? has[0] : null];
   }
   for (const [key, [from, to]] of store.soon) if (now.get(key)?.length) { // more than one: Sync brought an earlier name back
-    if (now.get(key).includes(to)) names[key] ??= [from, to];
+    names[key] ??= now.get(key).includes(to) ? [from, to] : [from]; // or that save did not complete, and the log says so for the next start too
     store.soon.delete(key);
   }
   await log(store, { names });

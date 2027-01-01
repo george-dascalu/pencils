@@ -100,6 +100,7 @@ async function run(seed, log = null) {
   assert.deepEqual(lost, [], "lost words");
   for (const device of devices) {
     const { status, data } = await ask(device, "GET", "/p-garden01");
+    if (homes && status === 409 && /are the same project/.test(data.error)) continue; // see `unknown`
     // A note that the home device deleted can come back after a wrong merge, or a new note was wrong before it came to this
     // device, or the app stopped directly after the new name of its project. Nobody knows its last correct version then, so the person decides.
     const unseen = (name) => !devices[home].store.cache.has(`/${[...cloud.keys()].find((path) => path.endsWith(`/${name}`))}`);
