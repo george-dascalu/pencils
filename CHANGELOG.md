@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.24.84 — 2027-01-01
 
 ### Changed
 - **F0.24-82** The Calendar has one Layout menu in its bar, in place of three controls.
