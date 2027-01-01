@@ -202,7 +202,7 @@ export async function join(store) {
             const end = path.extname(file), name = path.basename(file, end), own = one.record ? await store.freePlace(address, name) : target, now = path.basename(own, end);
             await fs.mkdir(path.dirname(own), { recursive: true });
             // With the name from Pencils and now a number, the file says so, or it would not follow its title. The journal permits no write after a move.
-            if (one.record && now !== name && plain(String((await store.identify(place)).saved ?? "")) === plain(name)) { await store.swap(own, await fs.readFile(place, "utf8")); await store.resave(own, now); } else await store.journal.move(place, own);
+            if (one.record && now !== name && plain(String((await store.identify(place)).saved ?? "")) === plain(name)) { await store.swap(own, await fs.readFile(place, "utf8"), null); await store.resave(own, now); } else await store.journal.move(place, own);
             store.changed();
             await store.locate();
           } else if (address.endsWith(".canvas")) boards.push([target, await store.takeBoard(target, await fs.readFile(place, "utf8"))]);

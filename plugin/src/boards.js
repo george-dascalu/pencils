@@ -249,11 +249,11 @@ export class BoardStore extends Store {
   // A board that Sync brings back under its old name (strays.js) is the version of another device. Each device then puts
   // its own changes back. Gives the saves of that version, or null if it has nothing new.
   async takeBoard(file, text) {
-    const now = await this.read(file), source = JSON.parse(text), { saves = {}, sum } = source.pencils || {};
+    const before = await fs.readFile(file, "utf8"), now = await this.read(file), source = JSON.parse(text), { saves = {}, sum } = source.pencils || {};
     if (!later(saves, now.data.saves || {}) && (!sum || sum === drawing(text))) return null;
     this.addressed(source, now.data.project);
     Object.assign(source.pencils, { title: now.data.title, saved_as: now.data.saved_as, saves: most(saves, { [NAMES]: now.data.saves?.[NAMES] || 0 }) });
-    await this.swap(file, this.repathed(source, text));
+    await this.swap(file, this.repathed(source, text), before);
     return (await super.read(file)).data.saves;
   }
   // This device looked at both files before, so that version would look like an old one here.
@@ -298,7 +298,7 @@ export class BoardStore extends Store {
     const [key, item] = this.summaries.get(file) || [];
     if (!key) return super.identify(file);
     const { mtimeMs, ctimeMs, size } = await fs.stat(file);
-    return key === `${mtimeMs}:${ctimeMs}:${size}` ? { id: item.id, title: item.title, saved: item.saved_as } : super.identify(file);
+    return key === `${mtimeMs}:${ctimeMs}:${size}` ? { id: item.id, title: item.title, saved: item.saved_as, updated: item.updated } : super.identify(file);
   }
   // A new path of a file is no change of the board: what the Canvas changed must still show, and the undo log of a server stays.
   repathed(source, text) {

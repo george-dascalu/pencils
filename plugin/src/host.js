@@ -213,7 +213,7 @@ class VaultStore extends BoardStore {
       const now = existing && await this.read(file);
       if (this.home && now?.raw && !this.earlier.has(address)) this.earlier.set(address, now.raw);
       const saved = await super.write(file, data, markdown, now?.revision === existing?.revision ? now : existing);
-      if (this.home) await super.read(path.join(this.root, this.placeOf(address))); // the version before the next change from outside
+      await super.read(path.join(this.root, this.placeOf(address))); // the version before the next change from outside, also for a device that is the home device later
       return saved;
     } finally { this.saves = null; }
   }

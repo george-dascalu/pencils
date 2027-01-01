@@ -5,7 +5,7 @@ import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { zip, unzip } from "fflate";
 import { Problem } from "./problem.js";
-import { gone } from "./names.js";
+import { gone, KINDS } from "./names.js";
 import { withoutPlans } from "./data-sources.js";
 import { readDocumentTable } from "./document-sheets.js";
 import {
@@ -709,6 +709,10 @@ export function installRecovery(Store) {
         target = await this.freePlace(whole ? `Projects/${item.id}` : `Projects/${item.project}/${kind}/${item.id}${path.extname(key)}`, name);
         const now = path.basename(target, whole ? "" : path.extname(key));
         if (now !== name && (await this.read(note)).data.saved_as === name) await this.resave(note, now);
+        // Obsidian opens what is on a board by its path. The journal permits no write after the move, so this is before it.
+        if (whole) for (const kind of Object.keys(KINDS)) this.files.set(`${item.id}/${kind}`, await this.fileNames(item.id, kind, undefined, new Set(), false, source));
+        if (kind === "boards") await this.repath(source);
+        else await this.repathAll(whole ? path.relative(this.root, source) : this.placeOf(`Projects/${item.project}`));
       }
       await this.safe(target);
       try {

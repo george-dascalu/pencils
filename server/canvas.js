@@ -159,7 +159,7 @@ export function installCanvas(Store) {
       const id = `b-${randomUUID().slice(0, 8)}`;
       let data;
       try {
-        this.addressed(input.canvas);
+        this.addressed(input.canvas, project);
         data = decodeCanvas(input.canvas, {
           id,
           project,

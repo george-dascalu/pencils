@@ -29,7 +29,7 @@ export function vaultFs(adapter, vault = null) {
       // The adapter gives milliseconds and no inode.
       return bigint
         ? { ...kind, size: BigInt(size), ino: 0n, mtimeNs: BigInt(Math.round(mtime)) * 1000000n, ctimeNs: BigInt(Math.round(ctime)) * 1000000n }
-        : { ...kind, size, ino: 0, mtimeMs: mtime, ctimeMs: ctime };
+        : { ...kind, size, ino: 0, mtimeMs: mtime, ctimeMs: ctime, birthtimeMs: ctime };
     },
     lstat: (file, options) => fs.stat(file, options),
     async access(file) { await need(file); },
