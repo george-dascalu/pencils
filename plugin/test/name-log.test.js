@@ -459,3 +459,38 @@ test("the phone changes a field of a tracker while it gets a new name: the field
   await desk.change(url, { title: "Training" });
   assert.deepEqual((await settle()).tasks.filter(({ type }) => type === "tracker").map(({ title, log }) => [title, log]), [["Training", ["Kind: Run | Swim | Walk", "Time: min"]]]);
 });
+
+test("a look at the names while this device writes a note in place, as Obsidian does, does not lose the card, the board or the project", async () => {
+  const { devices: [desk] } = await world(), { store, memory: { adapter } } = desk, { writeBinary } = adapter;
+  for (const [path, url, change] of [[`${P}/tasks/Dig.md`, CARD, { status: "done" }], [`${P}/project.md`, "/p-garden01", { color: "#111111" }]]) for (const late of [false, true]) {
+    adapter.writeBinary = async (to, data) => {
+      if (to !== path) return writeBinary.call(adapter, to, data);
+      await adapter.write(to, "");
+      store.stale = store.doubt = true; // the first look of another view
+      const look = store.relocate();
+      if (!late) await look;
+      await writeBinary.call(adapter, to, data);
+    };
+    await desk.change(url, late ? { title: url === CARD ? "Dig" : "Garden" } : change);
+    adapter.writeBinary = writeBinary;
+    assert.deepEqual([store.file("p-garden01", "project"), store.file("p-garden01", "tasks", "t-one00001")], [`/${P}/project.md`, `/${P}/tasks/Dig.md`], `${path}, late: ${late}`);
+    const { tasks, warnings } = await desk.ask("GET", "/p-garden01");
+    assert.deepEqual([tasks.length, warnings], [2, []]);
+  }
+});
+
+test("Sync writes the note of a card while its old file joins: no file gets the ID as its name, and the next turn joins them", async () => {
+  const { devices: [desk, phone] } = await world(), { store, memory } = desk, { adapter } = memory, { rename } = adapter;
+  await phone.change(CARD, { body: "First line.\n\nFrom the phone.\n\nLast line." });
+  await desk.change(CARD, { title: "Dig the beds" });
+  const right = `${P}/tasks/Dig the beds.md`, text = read(memory, right);
+  await desk.put({ [`${P}/tasks/Dig.md`]: read(phone.memory, `${P}/tasks/Dig.md`) });
+  adapter.rename = async (from, to) => { await rename.call(adapter, from, to); if (from.endsWith("/Dig.md")) memory.put(right, ""); };
+  await store.tidy();
+  adapter.rename = rename;
+  assert.deepEqual(desk.names(), ["Dig the beds.md", "Dig.md", "Plant.md"]);
+  await desk.put({ [right]: text });
+  await store.tidy();
+  assert.deepEqual(desk.names(), ["Dig the beds.md", "Plant.md"]);
+  assert.match((await desk.ask("GET", CARD)).body, /From the phone/);
+});

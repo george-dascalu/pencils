@@ -369,3 +369,12 @@ test("a look at the names while the file of a new record is not there yet does n
   assert.equal(path.basename(store.file(project.id, "tasks", card.id)), "Water the plants.md");
   assert.equal(path.basename(store.projectDir(garden.id)), "Second garden");
 });
+
+test("a look at the names while a card, a board or a project comes back from Trash does not lose it", async (t) => {
+  const { store, make, card, board } = await vault(t), project = await make("Garden"), dig = await card(project, "Dig"), plan = await board(project, "Plan"), yard = await make("Yard"), move = store.journal.move.bind(store.journal);
+  for (const [kind, { id }] of [["tasks", dig], ["boards", plan]]) await store.mutate(async () => store.removeRecord(project.id, kind, id, (await store.read(store.file(project.id, kind, id))).revision));
+  await store.mutate(async () => store.removeRecord(yard.id, "project", "", (await store.read(store.file(yard.id, "project"))).revision));
+  store.journal.move = async (...args) => { store.stale = store.doubt = true; await store.relocate(); return move(...args); };
+  for (const { key } of await store.trash()) await store.mutate(() => store.restoreTrash(key));
+  assert.deepEqual([store.file(project.id, "tasks", dig.id), store.file(project.id, "boards", plan.id), store.projectDir(yard.id)].map((file) => path.basename(file)), ["Dig.md", "Plan.canvas", "Yard"]);
+});

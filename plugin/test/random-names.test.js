@@ -106,7 +106,7 @@ async function run(seed, log = null) {
     const unseen = (name) => !devices[home].store.cache.has(`/${[...cloud.keys()].find((path) => path.endsWith(`/${name}`))}`);
     const lost = (text) => { const name = /^(\w+\/.+?\.md): Invalid YAML/.exec(text)?.[1]; return name && (unseen(name) || deleted.has(/^id: (\S+)$/m.exec([...cloud].find(([path]) => path.endsWith(`/${name}`))?.[1])?.[1])); };
     // A new home device does not know a name that a file had only while two folders of the project were there. It changes neither file, and the message says so.
-    const unknown = (text) => homes && /are the same (card|document)/.test(text);
+    const unknown = (text) => homes && /are the same (card|document|board)/.test(text);
     assert.deepEqual([status, data.error, data.warnings?.filter((text) => !lost(text) && !unknown(text))], [200, undefined, []], `device ${device.at}`);
     for (const one of [...data.tasks, ...data.documents, ...data.boards, data.project]) {
       const name = (one.on_disk ?? one.file).split("/").pop().replace(/\.(md|canvas)$/, ""), want = readableName(one.title);
