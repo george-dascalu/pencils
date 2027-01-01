@@ -133,8 +133,8 @@ test("an editor draft recovers after closing without overwriting disk", async ({
   page.once("dialog", (d) => d.accept());
   await page.locator("[data-action=dialog-close]").click();
   await page.locator(`[data-action=task-open][data-id="${card.id}"]`).first().click();
-  if (await feature(page, "form-restore").count()) await clickControl(feature(page, "form-restore"));
   await expect(page.locator("#task-form [name=title]")).toHaveValue("Recover my draft");
+  await expect(feature(page, "form-restore")).toHaveCount(0);
   await saveAndClose(page);
 });
 

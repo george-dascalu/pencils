@@ -59,8 +59,13 @@ test("rmdir keeps a folder with a file that Obsidian does not know yet", async (
   await nodeFs.mkdir(folder, { recursive: true });
   await nodeFs.writeFile(path.join(folder, "Dig.md"), "x");
   const late = vaultFs(fakeAdapter(path.join(root, "late")), { getAbstractFileByPath: (file) => ({ path: file, children: [] }), getRoot: () => null });
-  await assert.rejects(late.rmdir("/Garden"), { code: "ENOTEMPTY" });
+  await nodeFs.mkdir(path.join(root, "late/Yard/tasks"), { recursive: true });
+  for (const one of ["/Garden", "/Yard"]) await assert.rejects(late.rmdir(one), { code: "ENOTEMPTY" });
   assert.equal(await nodeFs.readFile(path.join(folder, "Dig.md"), "utf8"), "x");
+  await nodeFs.rm(path.join(folder, "Dig.md"));
+  await nodeFs.writeFile(path.join(folder, ".DS_Store"), "x"); // macOS makes it in each folder that a person opens
+  await late.rmdir("/Garden");
+  await assert.rejects(nodeFs.stat(folder), { code: "ENOENT" });
 });
 
 test("the path shim gives what node:path gives", () => {

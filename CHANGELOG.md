@@ -5,26 +5,36 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Added
-- **F0.24-93** You can open one project in two places: in the Pencils plugin in Obsidian, and in the app. Both use the same files.
+- **F0.24-95** You can open one project in two places: in the Pencils plugin in Obsidian, and in the app. Both use the same files.
   - The app shows the projects of the folder `Pencils` in your vault beside its own projects. A change on one side shows on the other side in approximately one second.
   - You can change a card in both places at the same moment. Each program waits for the save of the other one. Obsidian can also be closed.
   - The app gets only this folder, and nothing else of the vault. If the folder is not there, the app says so, and your other projects still work.
   - An organisation that is in both places is one: a new title, a person or a team on one side goes to the other one.
   - Obsidian needs the plugin of this version or a later one. Until then, the app shows the projects of the folder but does not change them.
   - It is off until you turn it on. The README has the steps: "One project in Obsidian and in the app".
-- **F0.24-92** You can find a card, a document or a board by its title in the file list and the search of Obsidian, because the title is the name of its file.
+- **F0.24-94** You can find a card, a document or a board by its title in the file list and the search of Obsidian, because the title is the name of its file.
   - This is the same for the folder of a project and the note of an organisation: `Projects/Garden` and not `Projects/p-1a2b3c4d`.
   - When you change a title in Pencils, the name of the file follows. The links in the cards, documents and boards of the project follow too.
   - Two files with the same title get a number: `Dig` and `Dig 2`. A card and a document of one project also get two names, so a link has one target. Characters that Obsidian, Windows or iOS do not permit become spaces.
   - New files get a name at once. Files from before keep their ID as the name until you change them. In Obsidian: **Settings → Pencils → Names of the files**, on the home device. For a server: `scripts/readable-names.mjs`. Both show the new names first, and both have a way back.
   - In Obsidian, only the home device gives names. A new card of a phone has its ID as the name for a few minutes.
   - An earlier version of Pencils does not show the projects and the files that have names. It deletes nothing. Go back to the IDs before you install an earlier version. A plugin with an earlier version saves no change, so give each device the new version.
-- **F0.24-91** You can give the folder of a project, the note of an organisation, and the file of a card, a document or a board another name in Obsidian or in your file program. Pencils finds them by the ID in the file, and then leaves the name alone.
+- **F0.24-93** You can give the folder of a project, the note of an organisation, and the file of a card, a document or a board another name in Obsidian or in your file program. Pencils finds them by the ID in the file, and then leaves the name alone.
   - Two files with the same ID, for example a card and its copy, show an error. Pencils changes neither until you remove one. A copy of a board is a board of its own, as before.
 
 ### Changed
-- **F0.24-92** A link that you choose from the list, "Link mentions" and Alt+Enter in Search write the name of the file: `[[Brief|the brief]]`. So the link opens in Obsidian too. Old links still work.
-- **F0.24-92** A link to a card or a document follows its new title in each form: `[[name]]`, `[[../tasks/name|text]]` and `[text](name.md)`. Links in code stay as they are.
+- **F0.24-94** A link that you choose from the list, "Link mentions" and Alt+Enter in Search write the name of the file: `[[Brief|the brief]]`. So the link opens in Obsidian too. Old links still work.
+- **F0.24-94** A link to a card or a document follows its new title in each form: `[[name]]`, `[[../tasks/name|text]]` and `[text](name.md)`. Links in code stay as they are.
+
+## 0.24.92 — 2027-01-01
+
+### Fixed
+- **F0.24-91** A card that you open again right after a change shows your change at once.
+  - Before, a card that was still saving showed its old values and the button Restore draft. That button could do nothing. The saved file always had your change.
+  - The offer of a draft comes only when the draft is different from what the card shows.
+  - A draft that you keep stays when an earlier save of the same card ends.
+- **F0.24-92** A tap or a click in Settings is no longer lost when the last change is saved at that moment.
+  - After a save, the section that you use stays in place, and only the page around it changes.
 
 ## 0.24.90 — 2027-01-01
 

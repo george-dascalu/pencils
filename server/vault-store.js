@@ -12,7 +12,7 @@ import { KEY_FORMAT, validProjectKey } from "./identity.js";
 import { directory } from "./teams.js";
 import { BoardStore } from "./vault-boards.js";
 import { mend, opened } from "./mend.js";
-import { join, keepVersions, notice, recordOfText, remember, reserved } from "./strays.js";
+import { failed, join, keepVersions, notice, recordOfText, remember, reserved } from "./strays.js";
 
 const NOTE = /^(?:Projects\/([\w-]+)\/(?:(tasks|documents)\/[\w-]+|project)|Organisations\/[\w-]+)\.md$/;
 
@@ -51,8 +51,8 @@ export class VaultStore extends BoardStore {
     const done = super.mutate(() => { this.earlier.clear(); return work(); }, options).then(async (result) => {
       if (this.adapter) await notice(this).catch(console.error); // the save is complete, so this is no error for the person
       return result;
-    }, (error) => {
-      for (const [key, [from, to]] of this.soon) this.soon.set(key, [from, to, true]); // Sync can have brought a file with the new name
+    }, async (error) => {
+      if (this.adapter) await failed(this).catch(console.error);
       throw error;
     });
     this.queue = done.catch(() => {});

@@ -14,6 +14,7 @@ import { settingGroup, settingRow, settingSwitch } from "./setting-rows.js";
 import { sourceChoice } from "./source-join.js";
 import { projectSourcesHTML, sourceListHTML, sourceListActions } from "./source-settings.js";
 import { pagesFor, sectionFor, sectionValue, groupTitle } from "./settings-sections.js";
+import { morphHTML } from "./morph.js";
 import { settingEntries, findSettings, markWords, showSetting } from "./settings-find.js";
 
 const escapeText = (value) => String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -107,8 +108,6 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
     listScroll = 0,
     pageScroll = 0,
     shown = "",
-    panel = null,
-    saveBox = null,
     query = "",
     entries = null,
     found = "";
@@ -434,9 +433,9 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
     const detail = list ? "" : state.settingsDetail || "";
     // A new section starts at the top; saves and refreshes of the same one keep its scroll.
     const key = `${state.project?.id || ""}/${list ? "all" : section}/${detail}`;
-    // After an autosave the page around it is redrawn but the panel is kept as it is, with its open
-    // menus and half-made edits, and its form stays the current one.
-    const keep = state.settingsKeep && key === shown && panel;
+    // After an autosave the page around the panel is patched, and the panel stays in the page as it is: with its
+    // open menus and half-made edits, and with a control that is under a press, or its click would be lost (F0.24-92).
+    const keep = state.settingsKeep && key === shown && document.querySelector("#settings-panel");
     state.settingsKeep = false;
     const serial = keep ? sequence : ++sequence,
       projectId = state.project?.id;
@@ -448,14 +447,21 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
       current(section) &&
       (state.settingsDetail || "") === detail;
     document.querySelector("#view-toolbar").innerHTML = "";
-    const content = document.querySelector("#view-content");
+    let content = document.querySelector("#view-content");
+    // A new element, or the short "Loading…" page reports a scroll to the top before the section is there.
+    if (!keep) {
+      const old = content;
+      old.replaceWith((content = old.cloneNode(false)));
+    }
     content.className = "content project-settings-page project-settings-layout";
     content.toggleAttribute("data-settings-list", list);
     const nav = pages.map(([id, name, glyph, group], i) => {
       const value = list && sectionValue(id, state, window.PencilsAppearance);
       return `${pages[i - 1]?.[3] === group ? "" : `<h2 class="settings-nav-group">${groupHTML(group)}</h2>`}<a href="${href(id)}" data-settings-section="${id}" ${!list && id === section ? 'aria-current="page"' : ""}>${icon(glyph)}<span>${name}</span>${list ? `${value ? `<small>${esc(value)}</small>` : ""}${icon("chevron-right")}` : ""}</a>`;
     });
-    content.innerHTML = `<aside class="settings-navigation"><h1 tabindex="-1">Settings</h1><div class="settings-find" role="search"><input id="settings-find" type="search" value="${esc(query)}" placeholder="Find a setting" aria-label="Find a setting" autocomplete="off" spellcheck="false" enterkeyhint="search"><kbd aria-hidden="true">/</kbd></div><nav aria-label="Settings sections">${nav.join("")}</nav></aside>${list ? "" : `<section class="settings-content"><header class="settings-section-heading">${detail ? link(section, `← Back to ${title}`) : ""}<h2 id="settings-page-title" tabindex="-1">${esc(title)}</h2><span class="settings-scope">${esc(groupTitle(scope, state)[0])}</span>${saveStateHTML(state)}</header><p class="settings-description">${description}</p><div id="settings-panel" aria-live="polite"><p class="settings-loading" role="status">Loading ${esc(title.toLowerCase())}…</p></div></section>`}<section class="settings-results" data-settings-results aria-label="Settings found"><h2><span role="status"></span></h2><div></div></section>`;
+    const html = `<aside class="settings-navigation"><h1 tabindex="-1">Settings</h1><div class="settings-find" role="search"><input id="settings-find" type="search" value="${esc(query)}" placeholder="Find a setting" aria-label="Find a setting" autocomplete="off" spellcheck="false" enterkeyhint="search"><kbd aria-hidden="true">/</kbd></div><nav aria-label="Settings sections">${nav.join("")}</nav></aside>${list ? "" : `<section class="settings-content"><header class="settings-section-heading">${detail ? link(section, `← Back to ${title}`) : ""}<h2 id="settings-page-title" tabindex="-1">${esc(title)}</h2><span class="settings-scope">${esc(groupTitle(scope, state)[0])}</span>${saveStateHTML(state)}</header><p class="settings-description">${description}</p><div id="settings-panel" aria-live="polite"><p class="settings-loading" role="status">Loading ${esc(title.toLowerCase())}…</p></div></section>`}<section class="settings-results" data-settings-results aria-label="Settings found"><h2><span role="status"></span></h2><div></div></section>`;
+    if (keep) return morphHTML(content, html, ["#settings-panel", "[data-settings-save]", "[data-settings-results]"]);
+    content.innerHTML = html;
     paintFound();
     if (list) {
       content.scrollTop = listScroll;
@@ -467,14 +473,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
     rail.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
     const pane = content.querySelector(".settings-content");
     const scroller = phone.matches ? content : pane;
-    if (keep) {
-      document.querySelector("#settings-panel").replaceWith(panel);
-      content.querySelector("[data-settings-save]").replaceWith(saveBox);
-      scroller.scrollTop = pageScroll;
-      return;
-    }
-    const host = (panel = document.querySelector("#settings-panel"));
-    saveBox = content.querySelector("[data-settings-save]");
+    const host = document.querySelector("#settings-panel");
     // Before the form's own listeners, so a save started by this change doesn't count it as a later edit.
     host.addEventListener("input", markDirty, true);
     host.addEventListener("change", markDirty, true);
@@ -662,8 +661,6 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
             clean();
             settingsSettled(f);
             if (valid()) {
-              // A scroll in the last frame has not been reported yet.
-              pageScroll = document.querySelector(phone.matches ? "#view-content" : ".settings-content").scrollTop;
               state.settingsKeep = true;
               renderApp();
               state.settingsKeep = false;

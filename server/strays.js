@@ -44,23 +44,27 @@ function present(store) {
   }
   return now;
 }
+// The note of this project or organisation is there, but it says no ID: Sync writes it now, or a person damaged it.
+const unread = (store, base, name) => !store.owners.has(`${base}/${plain(name)}`) && Boolean(store.doubts.get(path.join(store.root, base, base === "Projects" ? `${name}/project.md` : `${name}.md`)));
+// The file is there, but it says no ID: Sync writes it now, or it stays like this. Nobody knows whose it is.
+const part = (store, key, name) => { const [base, id, kind] = key.split("/"), files = store.files.get(`${id}/${kind}`)?.all; return kind ? Boolean(files?.has(name) && !files.get(name).id) : unread(store, base, name); };
 // A person, a deletion or another device can also take a name away from a record. `store.namesSeen` has the names that this device
 // saw, and the index file keeps it, so a start finds what changed before it. Not in the middle of a save: it can still fail.
 export async function notice(store) {
   if (store.home) await renames(store); // with the names from a save before a stop
-  const names = {}, now = present(store);
+  const names = {}, now = present(store), seen = new Map(now);
   for (const [key, all] of store.namesSeen) {
-    const [, id, kind] = key.split("/"), has = now.get(key) || [], gone = all.filter((name) => !has.includes(name));
-    const files = store.files.get(`${id}/${kind}`)?.all, part = (name) => files?.has(name) && !files.get(name).id; // Sync writes this file now
-    if (kind && (!store.found.projects.includes(id) || gone.some(part))) { now.set(key, all); continue; } // nobody knows yet
+    const [, id, kind] = key.split("/"), has = now.get(key) || [], away = all.filter((name) => !has.includes(name)), parts = away.filter((name) => part(store, key, name)), gone = away.filter((name) => !parts.includes(name));
+    if ((kind && !store.found.projects.includes(id)) || (parts.length && !has.length)) { seen.set(key, all); continue; } // nobody knows yet
+    if (parts.length) seen.set(key, [...has, ...parts]);
     if (gone.length) names[key] = [...gone, has.length === 1 ? has[0] : null];
   }
-  for (const [key, [from, to, undone]] of store.soon) if (now.get(key)?.length) { // more than one: Sync brought an earlier name back
+  for (const [key, [from, to, undone]] of store.soon) if (now.get(key)?.length && !part(store, key, to)) { // more than one: Sync brought an earlier name back
     names[key] ??= now.get(key).includes(to) && !(undone && now.get(key).includes(from)) ? [from, to] : [from]; // or that save did not complete, and the log says so for the next start too
     store.soon.delete(key);
   }
   await log(store, { names });
-  store.namesSeen = now;
+  store.namesSeen = seen;
 }
 // Before a save gives the names: also the versions of the notes that get another path.
 export async function remember(store) {
@@ -76,6 +80,12 @@ export async function remember(store) {
     } else if (!key.endsWith(".canvas")) await add(store.baseFile(key)); // a board counts its saves itself
   }
   await keepVersions(store, [...notes].map(([address, text]) => [address, recordOfText(text)]));
+  await log(store, { soon });
+}
+// The save did not complete. The log says so too, because Sync can have brought a file with the new name before the next start.
+export async function failed(store) {
+  const soon = {};
+  for (const [key, [from, to]] of store.soon) store.soon.set(key, soon[key] = [from, to, true]);
   await log(store, { soon });
 }
 // A name that another file had, or that a deleted file has. Sync would join the text of two records if a new file got it.
@@ -144,14 +154,14 @@ async function strays(store) {
       const { right, old } = split(names, all);
       for (const name of old) { const file = path.join(store.root, base, `${name}.md`); if (!(await copied(file, right))) found.push({ file, address: `${key}.md`, beside: true }); }
     } else {
-      const { right } = split(entries.get(base).filter((name) => store.owners.get(`${base}/${plain(name)}`) === key), all);
-      if (right === undefined) continue;
+      if (entries.get(base).some((name) => unread(store, base, name) && all.some((one) => one !== null && plain(one) === plain(name)))) continue; // it can be the right one
+      const mine = entries.get(base).filter((name) => store.owners.get(`${base}/${plain(name)}`) === key), { right } = split(mine, all);
+      // With a copy from a person the project stays there twice, and no other folder of it can join.
+      if (right === undefined || (await Promise.all(mine.map((name) => name !== right && copied(path.join(store.root, base, name, "project.md"), right)))).includes(true)) continue;
       for (const name of entries.get(base)) { // also a folder without its project.md, which Sync did not bring back
         const owner = store.owners.get(`${base}/${plain(name)}`);
         if (name === right || !all.some((one) => one !== null && plain(one) === plain(name)) || ![key, undefined].includes(owner)) continue;
-        const folder = path.join(store.root, base, name);
-        if (await copied(path.join(folder, "project.md"), right)) continue;
-        const files = await inside(folder);
+        const folder = path.join(store.root, base, name), files = await inside(folder);
         if (!owner) { // a person can give this name to a folder of another project, and Sync brings its project.md later
           const owners = new Set(await Promise.all(files.filter((file) => /\.(md|canvas)$/.test(file)).map((file) => projectOf(path.join(folder, file)))));
           owners.delete(undefined);
@@ -212,18 +222,19 @@ export async function join(store) {
         if (address.startsWith("Projects/") && !store.places.has(address.split("/", 2).join("/"))) throw LATER; // Sync brought the old folder again
         try {
           if (!(await exists(target))) { // made on the other device, in the old folder
-            if (one.beside) throw LATER; // the record had its file a moment ago: Sync writes it now
-            const end = path.extname(file), name = path.basename(file, end), own = one.record ? await store.freePlace(address, name) : target, now = path.basename(own, end);
+            const end = path.extname(file), name = path.basename(file, end), parts = [name, ...(store.namesSeen.get(address) || [])].filter((one) => part(store, address, one)).map((one) => path.join(path.dirname(target), one + end));
+            if (one.beside || !(await rest(store, parts, 5))) throw LATER; // the record had its file a moment ago: Sync writes it now
+            const own = one.record ? await store.freePlace(address, name) : target, given = path.basename(own, end);
             await fs.mkdir(path.dirname(own), { recursive: true });
             // With the name from Pencils and now a number, the file says so, or it would not follow its title. The journal permits no write after a move.
-            if (one.record && now !== name && plain(String((await store.identify(place)).saved ?? "")) === plain(name)) { await store.swap(own, await fs.readFile(place, "utf8"), null); await store.resave(own, now); } else await store.journal.move(place, own);
+            if (one.record && given !== name && plain(String((await store.identify(place)).saved ?? "")) === plain(name)) { await store.swap(own, await fs.readFile(place, "utf8"), null); await store.resave(own, given); } else await store.journal.move(place, own);
             store.changed();
             await store.locate();
           } else if (address.endsWith(".canvas")) boards.push([target, await store.takeBoard(target, await fs.readFile(place, "utf8"), said)]);
           else if (address.endsWith(".md") && !address.endsWith("/identity.md")) await take(store, address, target, await fs.readFile(place, "utf8"), known.get(address), said);
         } catch (error) { // nobody can join this one: it stays in .pencils/old, and the others go on
-          if (error.status === 409) throw LATER; // a person writes in the file now
           if (!(error.status < 500 || error instanceof SyntaxError)) throw error;
+          if (error.status === 409 || (await exists(target) && !(await rest(store, [target], 5)))) throw LATER; // a person or Sync writes in the file now
           said.push({ title: path.basename(target, path.extname(target)), copy: null });
         }
       }
@@ -261,6 +272,7 @@ async function take(store, address, file, text, known, said) {
     if (!now) throw Object.assign(new Error(`Pencils cannot read ${file}`), { status: 422 });
     return { ...now.record, damaged: now.record, data: now.data };
   });
+  if (![id, project].includes(mine.data.id)) throw LATER; // Sync writes it now
   const correct = mend(text, mine.data, valid), theirs = correct && { data: correct.data, body: correct.record.body }, { like: from, week } = theirs ? bases(known, theirs) : { like: [], week: [] };
   // A title that the file had its name from is no change, also if this device was not the home device then.
   if (theirs && !from.some((one) => one.data.saved_as === theirs.data.saved_as)) { const { title, saved_as: saved } = theirs.data, name = readableName(title); if (saved && (fold(name) === fold(saved) || numbered(saved, name))) theirs.data.title = mine.data.title; }

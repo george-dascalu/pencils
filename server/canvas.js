@@ -412,7 +412,7 @@ export function installCanvas(Store) {
           );
         await this.recordHistory(file, { ...current, revision: note.revision, raw });
         await this.journal.stage(file, raw.slice(0, raw.length - note.body.length) + body, temporary);
-        await fs.rename(temporary, file);
+        await this.replace(temporary, file);
         this.cache.delete(file);
         this.auditRecord(current, { data: current.data, body });
         this.changed(file);
