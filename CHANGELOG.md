@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.24.69 — 2027-01-01
 
 ### Added
 - **F0.24-69** One line of text makes a card with its project, type, date, time and tags, for example "Garden bug: Fix the gate tomorrow 14:00-15:30 #tools".
