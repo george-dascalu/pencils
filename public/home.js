@@ -32,7 +32,7 @@ const TYPES = [
   ["document", "Document", "file", { w: 6, h: 6 }],
 ];
 const typeOf = (type) => TYPES.find((t) => t[0] === type) || TYPES[0];
-const KINDS = [["card", "Cards"], ["doc", "Documents"], ["board", "Boards"], ["view", "Layouts"]];
+const KINDS = [["card", "Cards"], ["doc", "Documents"], ["board", "Boards"], ["view", "Views"]];
 const itemIcons = { card: "task", doc: "file", board: "board" };
 const DUE = [["", "Any time"], ["overdue", "Overdue"], ["today", "Due today"], ["next7", "Due in the next 7 days"], ["none", "No due date"]];
 const BY = [["status", "Status"], ["priority", "Priority"], ["assignee", "Assignee"]];
@@ -45,7 +45,7 @@ export function installHome(ctx) {
   let filled = new Map(), draws = 0;
   const panelsUI = anchoredPanel(ctx);
   const me = () => state.session?.user?.name || state.session?.user?.username || "";
-  const projects = () => state.projects.filter((p) => p.organisation === state.organisation?.id && !p.archived && !p.personal && !p.saved_view);
+  const projects = () => state.projects.filter((p) => p.organisation === state.organisation?.id && !p.archived && !p.personal);
   // A panel with no project of its own reads the project Home shows: the one chosen last, or else the first (homeProject in app.js).
   const projectOf = (settings) => projects().find((p) => p.id === settings.project) || projects().find((p) => p.id === ctx.storage.get(`project:${state.organisation?.id}`, null)) || projects()[0] || null;
   const newId = () => `p-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;

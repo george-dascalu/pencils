@@ -31,7 +31,7 @@ import { promisify } from "node:util";
 import { brotliCompress, gzip, constants } from "node:zlib";
 import { BACKUP_BYTES } from "../../public/backup-limits.js";
 import { authorizeWrite } from "./access.js";
-import { savedViewRequest, newCard, dataSourceRequest } from "../saved-views.js";
+import { newCardHome, dataSourceRequest } from "../source-join.js";
 import { DataSources } from "../data-sources.js";
 import { dataSourceHost } from "../data-source-host.js";
 import { displayName } from "./helpers.js";
@@ -282,15 +282,16 @@ export function createServer(
       if (resource === "projects" && (await dataSourceRequest(ctx))) return reply;
       if (resource === "projects" && project) {
         const record = await store.read(store.file(project, "project"));
-        // A new card of a saved view goes to another project: savedViewRequest asks for the right to change that one.
-        auth.require(
-          user,
-          record.data.organisation,
-          ctx.write && parts[5] !== "presence" && kind !== "query" && !(record.data.saved_view && newCard(ctx)),
-        );
+        auth.require(user, record.data.organisation);
         if (!sourceAccess(user, record.data))
           throw new Problem(403, "This project contains private source data.");
-        if (record.data.saved_view && (await savedViewRequest(ctx, record))) return reply;
+        const home = await newCardHome(ctx, record);
+        auth.require(
+          user,
+          (home || record).data.organisation,
+          ctx.write && parts[5] !== "presence" && kind !== "query",
+        );
+        if (home) ctx.project = parts[2] = home.id;
       }
       await handler(ctx);
       // SSE and streamed redirects deliberately use the raw response.

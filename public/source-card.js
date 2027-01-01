@@ -30,7 +30,7 @@ export function sourceCard(ctx) {
     const note = card?.source?.provider === "note";
     if (!readOnlyCard(card) || (note && window.pencilsHost)) return false;
     const { key, status, url, fields: can = [] } = card.source, day = (value) => new Date(`${value}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-    const dataSource = state.data_sources?.find((one) => one.id === card.project)?.title || "";
+    const dataSource = state.sources?.find((one) => one.id === card.project)?.title || "";
     const opener = [document.activeElement, ...document.querySelectorAll('[data-action="task-open"]')].find((el) => el?.dataset.id === card.id && el.getClientRects().length);
     panel.show(opener || document.querySelector("#view-toolbar"), card.title, detailsHTML(ctx, [
       [key, status].filter(Boolean).join(" · "), [!note && label(card.type), card.priority !== "none" && `${label(card.priority)} priority`].filter(Boolean).join(" · "), card.assignee || (!note && "Unassigned"),

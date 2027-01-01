@@ -1,9 +1,11 @@
 import { focusOnOpen } from "./open-focus.js";
+import { sourceChoice } from "./source-join.js";
+import { projectSourcesHTML } from "./source-settings.js";
 
 export function projectCreateHTML({ state, esc, icon, colorPicker, dialogHead }) {
   return `<dialog class="dialog project-create-dialog"><form id="project-form" data-edit="false" data-step="1" novalidate>
     ${dialogHead("New project")}
-    <nav class="project-steps" aria-label="Project setup"><ol>${["Details", "Card types", "Statuses"].map((name, i) => `<li><button type="button" class="button" data-project-goto="${i + 1}" ${i ? "disabled" : 'aria-current="step"'}><span>${i + 1}</span> ${name}</button></li>`).join("")}</ol></nav>
+    <nav class="project-steps" aria-label="Project setup"><ol>${["Details", "Data sources", "Card types", "Statuses"].map((name, i) => `<li><button type="button" class="button" data-project-goto="${i + 1}" ${i ? "disabled" : 'aria-current="step"'}><span>${i + 1}</span> ${name}</button></li>`).join("")}</ol></nav>
     <div class="dialog-body"><div class="form-error hidden" role="alert"></div>
       <section data-project-step="1" class="project-create-details" aria-labelledby="project-step-1"><h3 id="project-step-1" class="sr-only" tabindex="-1">Project details</h3>
         <label class="field">Project name<input name="title" placeholder="What are we working on?" maxlength="300" required autofocus></label>
@@ -12,8 +14,11 @@ export function projectCreateHTML({ state, esc, icon, colorPicker, dialogHead })
         <label class="field">Description<textarea name="body" rows="2" placeholder="What is this project for?"></textarea></label>
         <div class="field">Project colour${colorPicker({ label: "Project colour", value: "#66856f" })}</div>
       </section>
-      <section data-project-step="2" aria-labelledby="project-step-2" hidden><h3 id="project-step-2" tabindex="-1">Card types</h3></section>
-      <section data-project-step="3" aria-labelledby="project-step-3" hidden><h3 id="project-step-3" tabindex="-1">Statuses</h3></section>
+      <section data-project-step="2" class="project-create-sources" aria-labelledby="project-step-2" hidden><h3 id="project-step-2" tabindex="-1">Data sources</h3>
+        <p class="setting-note">A project can show the cards and the events of other places beside its own cards. You can change this later in its settings.</p>
+        <input type="hidden" name="data_sources" value="[]"><div data-project-sources></div></section>
+      <section data-project-step="3" aria-labelledby="project-step-3" hidden><h3 id="project-step-3" tabindex="-1">Card types</h3></section>
+      <section data-project-step="4" aria-labelledby="project-step-4" hidden><h3 id="project-step-4" tabindex="-1">Statuses</h3></section>
     </div>
     <div class="dialog-foot"><button type="button" class="button" data-action="dialog-close">Cancel</button><button type="button" class="button" data-project-back hidden>Back</button><button type="submit" class="button primary">Next ${icon("arrow")}</button></div>
   </form></dialog>`;
@@ -44,11 +49,26 @@ function keyCheck(input, status, api) {
   });
 }
 
-export function projectCreateSteps(form, { icon, api }) {
+const LAST = 4;
+export function projectCreateSteps(form, ctx) {
+  const { icon, api, state } = ctx;
   let step = 1, visited = 1;
   const body = form.querySelector(".dialog-body"), error = form.querySelector(".form-error"), submit = form.querySelector('[type="submit"]');
   keyCheck(form.elements.key, form.querySelector("[data-key-status]"), api);
-  const fieldStep = el => Number(el.closest("[data-project-step]")?.dataset.projectStep || (el.closest("[data-types-section]") ? 2 : 3));
+  const fieldStep = el => Number(el.closest("[data-project-step]")?.dataset.projectStep || (el.closest("[data-types-section]") ? 3 : 4));
+  // The data sources of the organisation that the form names. The hidden field keeps the choice, also in a browser draft.
+  const kept = form.elements.data_sources, host = form.querySelector("[data-project-sources]");
+  function sources() {
+    const organisation = state.organisations.find(({ id }) => id === form.elements.organisation.value), has = ({ id }) => !id.startsWith("ds-") || organisation?.data_sources?.some((one) => one.id === id);
+    const chosen = JSON.parse(kept.value || "[]").filter(has);
+    kept.value = JSON.stringify(chosen);
+    host.innerHTML = projectSourcesHTML(ctx, { organisation, chosen });
+  }
+  // Before the draft of the form reads its fields.
+  form.addEventListener("change", ({ target }) => {
+    if (target.matches("[data-source-choice]")) kept.value = JSON.stringify(sourceChoice(form, JSON.parse(kept.value)));
+    if (target === form.elements.organisation) sources();
+  }, true);
   function show(next, focus = true) {
     step = next;
     visited = Math.max(visited, step);
@@ -60,7 +80,7 @@ export function projectCreateSteps(form, { icon, api }) {
       if (Number(button.dataset.projectGoto) === step) button.setAttribute("aria-current", "step");
       else button.removeAttribute("aria-current");
     }
-    submit.innerHTML = `${step === 3 ? "Create project" : "Next"} ${icon("arrow")}`;
+    submit.innerHTML = `${step === LAST ? "Create project" : "Next"} ${icon("arrow")}`;
     body.scrollTop = 0;
     if (focus) focusOnOpen(form.querySelector(`#project-step-${step}`));
   }
@@ -77,7 +97,7 @@ export function projectCreateSteps(form, { icon, api }) {
     const invalid = [...form.elements].find(el => fieldStep(el) === at && el.willValidate && !el.checkValidity());
     if (invalid) return fail(at, invalid.validationMessage, invalid);
     if (at === 1 && !form.elements.title.value.trim()) return fail(at, "Enter a project name.", form.elements.title);
-    if (at === 3 && !JSON.parse(form.elements.workflowSchema.value).done.length)
+    if (at === LAST && !JSON.parse(form.elements.workflowSchema.value).done.length)
       return fail(at, "Choose at least one completed status.", form.querySelector("[data-status-completed]"));
     return true;
   }
@@ -91,15 +111,16 @@ export function projectCreateSteps(form, { icon, api }) {
     show(next);
   });
   form.addEventListener("submit", event => {
-    const last = step === 3;
+    const last = step === LAST;
     error.classList.add("hidden");
-    const okay = (last ? [1, 2, 3] : [step]).every(valid);
+    const okay = (last ? [1, 2, 3, 4] : [step]).every(valid);
     if (!last || !okay) {
       event.preventDefault();
       event.stopPropagation();
       if (okay) show(step + 1);
     }
   });
+  sources();
   show(1, false);
-  return () => show(1);
+  return () => { sources(); show(1); };
 }

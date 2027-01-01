@@ -84,34 +84,34 @@ test("each write of a tab has the answer of the server, and leaves the same note
   assert.deepEqual(await notes(roots[1]), await notes(roots[0]));
 });
 
-test("a saved view of a tab has the answers of the server, and a new card goes to its project", async (t) => {
+test("a project of a tab has the answers of the server, and a new card goes to its project", async (t) => {
   const base = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-dispatch-")), roots = ["there", "here"].map((name) => path.join(base, name)), first = new Store(roots[0]);
   const garden = await first.createProject({ title: "Garden" }), house = await first.createProject({ title: "House" });
-  const beans = await first.createTask(garden.id, { title: "Plant" }), savedView = await first.createProject({ title: "My week", saved_view: { data_sources: [{ project: garden.id, show: "open" }, { project: house.id, show: "all" }], new_cards: house.id } });
+  const beans = await first.createTask(garden.id, { title: "Plant" }), week = await first.createProject({ title: "My week", data_sources: [{ id: garden.id, show: "open" }, { id: house.id, show: "all" }] });
   await fs.cp(roots[0], roots[1], { recursive: true });
   const server = createServer(new Store(roots[0])), store = new Store(roots[1], { adapter: true });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   t.after(async () => { await new Promise((done) => server.close(done)); await fs.rm(base, { recursive: true, force: true }); });
-  const address = `http://127.0.0.1:${server.address().port}/api/projects/${savedView.id}`;
+  const address = `http://127.0.0.1:${server.address().port}/api/projects/${week.id}`;
   const both = async (method, url, body) => {
-    const there = await fetch(address + url, { method, ...(body && { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }) }), here = await dispatch(store, { method, url: `/api/projects/${savedView.id}${url}`, body: body && JSON.stringify(body) });
+    const there = await fetch(address + url, { method, ...(body && { body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }) }), here = await dispatch(store, { method, url: `/api/projects/${week.id}${url}`, body: body && JSON.stringify(body) });
     assert.equal(here.status, there.status, `${method} ${url}`);
     return [JSON.parse(here.body), await there.json()];
   };
   const same = ({ version, ...rest }) => rest, [here, there] = await both("GET", "");
   assert.deepEqual(same(here), same(there));
-  assert.deepEqual([here.tasks.map(({ title }) => title), here.data_sources.map(({ title }) => title)], [["Plant"], ["Garden", "House"]]);
-  const [refused] = await both("GET", `/tasks/${beans.id}`);
-  assert.match(refused.error, /A view shows the cards of other projects/);
-  const [made] = await both("POST", "/tasks", { title: "Paint" });
+  assert.deepEqual([here.tasks.map(({ title }) => title), here.sources.map(({ title }) => title)], [["Plant"], ["My week", "Garden", "House"]]);
+  const [refused] = await both("PATCH", `/tasks/${beans.id}`, { title: "No" });
+  assert.match(refused.error, /no longer exists/, "a card has one address, in its own project");
+  const [made] = await both("POST", "/tasks", { title: "Paint", project: house.id });
   assert.equal(made.project, house.id);
   const [delta] = await both("GET", `/delta?since=${here.version}`);
   assert.deepEqual(delta.records.map(({ value }) => value.title), ["Paint"]);
 });
 
-test("a calendar of a saved view has the same answers in the plugin and on the server, and its link is in no note", async (t) => {
+test("a calendar of a project has the same answers in the plugin and on the server, and its link is in no note", async (t) => {
   const base = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-dispatch-")), roots = ["there", "here"].map((name) => path.join(base, name)), first = new Store(roots[0]);
-  const garden = await first.createProject({ title: "Garden" }), week = await first.createProject({ title: "Week", saved_view: { data_sources: [{ project: garden.id }] } });
+  const garden = await first.createProject({ title: "Garden" }), week = await first.createProject({ title: "Week", data_sources: [{ id: garden.id }] });
   await fs.cp(roots[0], roots[1], { recursive: true });
   const feed = http.createServer((_req, res) => res.end("BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Call\r\nDTSTART;VALUE=DATE:20270105\r\nEND:VEVENT\r\nEND:VCALENDAR"));
   const server = createServer(new Store(roots[0]), { dataSources: { allowPrivate: true } }), store = new Store(roots[1], { adapter: true });
@@ -125,8 +125,8 @@ test("a calendar of a saved view has the same answers in the plugin and on the s
   ];
   const plain = (answer, id) => JSON.parse(JSON.stringify(answer).replaceAll(id, "SOURCE").replace(/"at":\d+/g, '"at":0'));
   const answers = await Promise.all(sides.map(async (ask) => {
-    const made = await ask("POST", "/api/organisations/o-default/data-sources", JSON.stringify({ kind: "calendar", title: "Work", link })), { id } = made.data, { data: savedView } = await ask("GET", `/api/projects/${week.id}`);
-    const saved = await ask("PATCH", `/api/projects/${week.id}`, JSON.stringify({ revision: savedView.project.revision, saved_view: { data_sources: [{ project: garden.id }], outside: [id] } }));
+    const made = await ask("POST", "/api/organisations/o-default/data-sources", JSON.stringify({ kind: "calendar", title: "Work", link })), { id } = made.data, { data: page } = await ask("GET", `/api/projects/${week.id}`);
+    const saved = await ask("PATCH", `/api/projects/${week.id}`, JSON.stringify({ revision: page.project.revision, data_sources: [{ id: garden.id }, { id }] }));
     const events = await ask("GET", `/api/projects/${week.id}/events?from=2027-01-01&to=2027-01-31&zone=Europe/London`), none = await ask("GET", `/api/projects/${garden.id}/events?from=2027-01-01&to=2027-01-31`);
     return [made, events, { ...none }].map((answer) => plain(answer, id)).concat(saved.status);
   }));
@@ -137,7 +137,7 @@ test("a calendar of a saved view has the same answers in the plugin and on the s
 
 test("the issues of a Jira query have the same answers in the plugin and on the server, and the token is in no note", async (t) => {
   const base = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-dispatch-")), roots = ["there", "here"].map((name) => path.join(base, name)), first = new Store(roots[0]);
-  const garden = await first.createProject({ title: "Garden" }), week = await first.createProject({ title: "Week", saved_view: { data_sources: [{ project: garden.id }] } });
+  const garden = await first.createProject({ title: "Garden" }), week = await first.createProject({ title: "Week", data_sources: [{ id: garden.id }] });
   await fs.cp(roots[0], roots[1], { recursive: true });
   const issue = { id: "10", key: "OPS-10", fields: { summary: "Robot stops", status: { name: "In Review", statusCategory: { key: "indeterminate" } }, issuetype: { name: "Bug" }, duedate: "2027-01-05" } };
   const jira = http.createServer((req, res) => res.writeHead(req.url.endsWith("/serverInfo") || req.headers.authorization === `Basic ${btoa("ada@example.test:private-7781")}` ? 200 : 401).end(JSON.stringify(req.url.includes("/search/") ? { issues: [issue], isLast: true } : { baseUrl: `http://${req.headers.host}` })));
@@ -152,10 +152,10 @@ test("the issues of a Jira query have the same answers in the plugin and on the 
   ];
   const plain = (answer, id) => JSON.parse(JSON.stringify(answer).replaceAll(id, "SOURCE"));
   const answers = await Promise.all(sides.map(async (ask) => {
-    const made = await ask("POST", "/organisations/o-default/data-sources", { kind: "jira", title: "Robots", site: `http://127.0.0.1:${jira.address().port}`, email: "ada@example.test", token: "private-7781", jql: "project = OPS" }), { id } = made.data, { data: savedView } = await ask("GET", `/projects/${week.id}`);
-    await ask("PATCH", `/projects/${week.id}`, { revision: savedView.project.revision, saved_view: { data_sources: [{ project: garden.id }], outside: [id] } });
+    const made = await ask("POST", "/organisations/o-default/data-sources", { kind: "jira", title: "Robots", site: `http://127.0.0.1:${jira.address().port}`, email: "ada@example.test", token: "private-7781", jql: "project = OPS" }), { id } = made.data, { data: page } = await ask("GET", `/projects/${week.id}`);
+    await ask("PATCH", `/projects/${week.id}`, { revision: page.project.revision, data_sources: [{ id: garden.id }, { id }] });
     const { data } = await ask("GET", `/projects/${week.id}`), change = await ask("PATCH", `/projects/${week.id}/tasks/${data.tasks[0].id}`, { title: "No" });
-    return plain([made, data.tasks, data.data_sources.at(-1), change.status], id);
+    return plain([made, data.tasks, data.sources.at(-1), change.status], id);
   }));
   assert.deepEqual(answers[1], answers[0]);
   assert.deepEqual(answers[1][1].map(({ key, status }) => [key, status]), [["OPS-10", "in-progress"]]);
@@ -165,7 +165,7 @@ test("the issues of a Jira query have the same answers in the plugin and on the 
 
 test("the notes of a list have the same answers in the plugin and on the server, and no note of Pencils holds them", async (t) => {
   const base = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-dispatch-")), roots = ["there", "here"].map((name) => path.join(base, name)), vault = path.join(base, "vault"), first = new Store(roots[0]);
-  const garden = await first.createProject({ title: "Garden" }), week = await first.createProject({ title: "Week", saved_view: { data_sources: [{ project: garden.id }] } });
+  const garden = await first.createProject({ title: "Garden" }), week = await first.createProject({ title: "Week", data_sources: [{ id: garden.id }] });
   await fs.cp(roots[0], roots[1], { recursive: true });
   await fs.mkdir(path.join(vault, "Reading"), { recursive: true });
   await fs.writeFile(path.join(vault, "Reading/Dune.md"), "---\nstatus: Reading\ndue: 2027-01-20\ntags: [book]\n---\nA private desert.");
@@ -180,10 +180,10 @@ test("the notes of a list have the same answers in the plugin and on the server,
     async (method, url, body) => { const answer = await dispatch(store, { method, url: `/api${url}`, body: JSON.stringify(body) }); return { status: answer.status, data: JSON.parse(answer.body) }; },
   ];
   const answers = await Promise.all(sides.map(async (ask) => {
-    const made = await ask("POST", "/organisations/o-default/data-sources", { kind: "notes", title: "Books", folder: "Reading", tag: "#book" }), { id } = made.data, { data: savedView } = await ask("GET", `/projects/${week.id}`);
-    await ask("PATCH", `/projects/${week.id}`, { revision: savedView.project.revision, saved_view: { data_sources: [{ project: garden.id }], outside: [id] } });
+    const made = await ask("POST", "/organisations/o-default/data-sources", { kind: "notes", title: "Books", folder: "Reading", tag: "#book" }), { id } = made.data, { data: page } = await ask("GET", `/projects/${week.id}`);
+    await ask("PATCH", `/projects/${week.id}`, { revision: page.project.revision, data_sources: [{ id: garden.id }, { id }] });
     const { data } = await ask("GET", `/projects/${week.id}`);
-    return JSON.parse(JSON.stringify([made, data.tasks, data.data_sources.at(-1), await ask("DELETE", `/organisations/o-default/data-sources/${id}`, {})]).replaceAll(id, "SOURCE"));
+    return JSON.parse(JSON.stringify([made, data.tasks, data.sources.at(-1), await ask("DELETE", `/organisations/o-default/data-sources/${id}`, {})]).replaceAll(id, "SOURCE"));
   }));
   assert.deepEqual(answers[1], answers[0]);
   assert.deepEqual(answers[1][1].map(({ title, status, due }) => [title, status, due]), [["Dune", "in-progress", "2027-01-20"]]);
@@ -196,15 +196,15 @@ test("a change of a card goes to the properties of its note, if the list allows 
   const garden = await store.createProject({ title: "Garden" }), notes = { "R/Dune.md": { status: "Reading", deadline: "2027-01-20" }, "R/Emma.md": { status: "finished" }, "R/Plain.md": {}, "R/Text.md": { start: "after the holidays", due: "2027-01-05", status: "waiting" } };
   store.dataSources = new DataSources(store, { links: { get: async () => null }, notes: async () => ({ vault: "My vault", notes: Object.entries(notes).map(([file, props]) => ({ file, props: { ...props }, created: 1, updated: 2 })) }), changeNote: async (file, work) => work(notes[file]) });
   const ask = async (method, url, body) => { const answer = await dispatch(store, { method, url: `/api${url}`, body: body && JSON.stringify(body) }); return { status: answer.status, data: JSON.parse(answer.body) }; };
-  const dataSource = (await ask("POST", "/organisations/o-default/data-sources", { kind: "notes", title: "Books", folder: "R" })).data, savedView = (await ask("POST", "/projects", { title: "Week", saved_view: { data_sources: [{ project: garden.id }], outside: [dataSource.id] } })).data;
-  const card = async (title) => (await ask("GET", `/projects/${savedView.id}`)).data.tasks.find((task) => task.title === title), change = async (title, body) => ask("PATCH", `/projects/${dataSource.id}/tasks/${(await card(title)).id}`, body);
+  const dataSource = (await ask("POST", "/organisations/o-default/data-sources", { kind: "notes", title: "Books", folder: "R" })).data, week = (await ask("POST", "/projects", { title: "Week", data_sources: [{ id: garden.id }, { id: dataSource.id }] })).data;
+  const card = async (title) => (await ask("GET", `/projects/${week.id}`)).data.tasks.find((task) => task.title === title), change = async (title, body) => ask("PATCH", `/projects/${dataSource.id}/tasks/${(await card(title)).id}`, body);
   assert.deepEqual([(await card("Dune")).source.fields, (await change("Dune", { status: "done" })).status], [[], 403]);
   await ask("PATCH", `/organisations/o-default/data-sources/${dataSource.id}`, { write: true });
   assert.deepEqual((await card("Dune")).source.fields, ["status", "priority", "start", "due"]);
-  const { version } = (await ask("GET", `/projects/${savedView.id}`)).data, { data } = await change("Dune", { status: "done", due: "2027-01-22", priority: "high" });
+  const { version } = (await ask("GET", `/projects/${week.id}`)).data, { data } = await change("Dune", { status: "done", due: "2027-01-22", priority: "high" });
   assert.deepEqual(notes["R/Dune.md"], { status: "finished", deadline: "2027-01-22", priority: "high" });
   assert.deepEqual([data.title, data.status, data.due, data.priority, data.source.status, data.source.url], ["Dune", "done", "2027-01-22", "high", "finished", "obsidian://open?vault=My%20vault&file=R%2FDune.md"]);
-  assert.equal((await ask("GET", `/projects/${savedView.id}/delta?since=${version}`)).data.full, true);
+  assert.equal((await ask("GET", `/projects/${week.id}/delta?since=${version}`)).data.full, true);
   assert.equal((await card("Dune")).status, "done");
   // A page sends both dates and the same status. What the card shows already stays as it is in the note.
   await change("Text", { start: null, due: "2027-01-06", status: "in-progress" });

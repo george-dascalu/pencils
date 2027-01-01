@@ -4,7 +4,7 @@ import { sourceReadOnly } from './source-model.js';
 import { fieldOn } from './card-fields.js';
 import { priorityOptions } from './task-priority.js';
 import { tagMove } from './task-group-order.js';
-import { configOf } from './saved-views.js';
+import { configOf } from './source-join.js';
 
 // A List group represents a field value; changing groups never edits other fields. A tag group
 // (F0.21-91) swaps the tag the card came from (`from`) for the group's.
@@ -30,13 +30,15 @@ export function groupedTaskPatch(all, tasks, id, field, value, from = '') {
   return (card[field] || '') === value ? {} : { [field]: value };
 }
 
-// Manual order is a local task property, including on imported tasks.
+// Manual order is a local task property, including on imported tasks. A card of another data source has no place here (`guest`,
+// source-join.js): it comes after the project's own cards, with the others of its source, the oldest first.
+const source = (task) => (task.guest ? `${task.project} ${task.created || ''}` : '');
 export const compareTaskOrder = (a, b) =>
-  (a.order || 0) - (b.order || 0) || a.id.localeCompare(b.id);
+  source(a).localeCompare(source(b)) || (a.order || 0) - (b.order || 0) || a.id.localeCompare(b.id);
 
 export function reorderTasks(tasks, visibleIds, id, target, after = false) {
-  const byId = new Map(tasks.map(t => [t.id, t]));
-  const visible = [...new Set(visibleIds)].filter(key => byId.has(key));
+  const own = new Set(tasks.filter(t => !t.guest).map(t => t.id));
+  const visible = [...new Set(visibleIds)].filter(key => own.has(key));
   if (id === target || !visible.includes(id) || !visible.includes(target)) return [];
   const moved = visible.filter(key => key !== id);
   moved.splice(moved.indexOf(target) + Number(after), 0, id);
@@ -66,7 +68,8 @@ function longestRising(values) {
 // (F0.23-72): the longest run of them already in order stays, and each other card takes a rank
 // in the gap after the card it now follows. A move writes the moved card (`dragged`) alone.
 // Filtered, archived and other branches' cards keep their ranks.
-export function orderTasks(tasks, ordered, dragged = null) {
+export function orderTasks(all, ordered, dragged = null) {
+  const tasks = all.filter(t => !t.guest);
   const byId = new Map(tasks.map(t => [t.id, t]));
   const named = [...new Set(ordered)].filter(key => byId.has(key));
   const base = [...tasks].sort(compareTaskOrder);

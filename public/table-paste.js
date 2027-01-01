@@ -1,6 +1,6 @@
 import { canTransition, transitionError } from "./workflow-model.js";
 import { hierarchyError } from "./hierarchy-model.js";
-import { configOf } from "./saved-views.js";
+import { configOf } from "./source-join.js";
 import { READ_ONLY, readOnlyCard } from "./source-model.js";
 const dateValid = (value) =>
   !value ||
@@ -147,7 +147,7 @@ export function preparePaste(
       }
       seen.add(parent);
       const ancestor = projected.get(parent);
-      // A saved view can leave the parent out, for example a done one. The server checks it.
+      // A data source can leave the parent out, for example a done one. The server checks it.
       if (!ancestor && all.homes && !("parent" in (patches.get(child.id) || {}))) break;
       if (!ancestor || ancestor.project !== task.project) {
         errors.push(

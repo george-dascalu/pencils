@@ -1,4 +1,4 @@
-// A calendar link is a data source of the organisation: a saved view shows its events, and no note has its link or its data.
+// A calendar link is a data source of the organisation: a project shows its events, and no note has its link or its data.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -44,16 +44,16 @@ async function start(t, { accounts = false, dataSources = { allowPrivate: true }
 const WEEK = "from=2027-01-04&to=2027-01-10&zone=Europe/London";
 const everyFile = async (root, skip) => (await fs.readdir(root, { recursive: true, withFileTypes: true })).filter((one) => one.isFile() && !skip.includes(one.name)).map((one) => path.join(one.parentPath, one.name));
 
-test("a saved view shows the events of a calendar, and no note has its link or its events", async (t) => {
+test("a project shows the events of a calendar, and no note has its link or its events", async (t) => {
   const remote = await calendarServer(t), { root, call, garden, add } = await start(t);
   const dataSource = await add(remote.link);
   assert.equal(dataSource.status, 201);
   assert.deepEqual(Object.keys(dataSource.data).sort(), ["color", "id", "kind", "title"], "the answer does not give the link back");
-  const savedView = (await call("POST", "/projects", { title: "My week", saved_view: { data_sources: [{ project: garden.id }], outside: [dataSource.data.id] } })).data.id;
-  const shown = (await call("GET", `/projects/${savedView}`)).data;
-  assert.deepEqual([shown.outside, shown.project.saved_view.outside], [[dataSource.data], [dataSource.data.id]]);
+  const week = (await call("POST", "/projects", { title: "My week", data_sources: [{ id: garden.id }, { id: dataSource.data.id }] })).data.id;
+  const shown = (await call("GET", `/projects/${week}`)).data;
+  assert.deepEqual([shown.outside, shown.project.data_sources.at(-1)], [[dataSource.data], { id: dataSource.data.id }]);
   assert.deepEqual(shown.tasks, [], "an event is not a card");
-  const { data } = await call("GET", `/projects/${savedView}/events?${WEEK}`);
+  const { data } = await call("GET", `/projects/${week}/events?${WEEK}`);
   assert.deepEqual(data.events.map(({ title, start, start_time, due_time, data_source: dataSource }) => [title, start, start_time, due_time, dataSource]), [["Call with the team", "2027-01-04", "15:00", "15:30", dataSource.data.id]]);
   assert.deepEqual([data.data_sources[0].title, data.data_sources[0].error], ["Work", null]);
   assert.equal(remote.reads, 1, "the copy answers for the next 15 minutes");
@@ -102,20 +102,20 @@ test("a calendar that does not answer keeps its last events and says so", async 
   assert.deepEqual([other.events, /does not have the link/.test(other.data_sources[0].error)], [[], true], "another device needs the link too");
 });
 
-test("a changed name keeps the link, and a deleted calendar leaves its saved views", async (t) => {
+test("a changed name keeps the link, and a deleted calendar leaves its projects", async (t) => {
   const remote = await calendarServer(t), { root, store, call, garden, add } = await start(t), { id } = (await add(remote.link)).data;
-  const savedView = (await call("POST", "/projects", { title: "My week", saved_view: { data_sources: [{ project: garden.id }], outside: [id] } })).data.id;
+  const week = (await call("POST", "/projects", { title: "My week", data_sources: [{ id: garden.id }, { id }] })).data.id;
   const renamed = await call("PATCH", `/organisations/o-default/data-sources/${id}`, { title: "Team", color: "#aa3366" });
   assert.deepEqual(renamed.data, { id, kind: "calendar", title: "Team", color: "#aa3366" });
-  assert.equal((await call("GET", `/projects/${savedView}/events?${WEEK}`)).data.events.length, 1);
+  assert.equal((await call("GET", `/projects/${week}/events?${WEEK}`)).data.events.length, 1);
   const organisation = await store.getOrganisation("o-default");
   await store.mutate(() => store.updateOrganisation("o-default", { title: "New name", revision: organisation.revision }));
   assert.equal((await store.getOrganisation("o-default")).data_sources.length, 1, "a change of the organisation keeps its data sources");
   assert.equal((await call("DELETE", `/organisations/o-default/data-sources/${id}`, {})).status, 200);
   assert.equal((await store.getOrganisation("o-default")).data_sources, undefined);
-  const shown = (await call("GET", `/projects/${savedView}`)).data;
-  assert.deepEqual([shown.outside, shown.project.saved_view.outside, shown.unavailable], [[], [], 0]);
-  assert.deepEqual((await call("GET", `/projects/${savedView}/events?${WEEK}`)).data, { data_sources: [], events: [] });
+  const shown = (await call("GET", `/projects/${week}`)).data;
+  assert.deepEqual([shown.outside, shown.project.data_sources.map((one) => one.id), shown.unavailable], [[], [garden.id], 0]);
+  assert.deepEqual((await call("GET", `/projects/${week}/events?${WEEK}`)).data, { data_sources: [], events: [] });
   assert.equal(await fs.readFile(path.join(root, ".pencils", "data-source-links.json"), "utf8"), "{}");
 });
 
@@ -124,11 +124,11 @@ test("a person who cannot change the organisation cannot add a calendar, and can
   assert.equal((await add(remote.link, "viewer")).status, 403);
   assert.equal(remote.reads, 0);
   const { id } = (await add(remote.link, "editor")).data;
-  const savedView = (await call("POST", "/projects", { title: "My week", organisation: "o-default", saved_view: { data_sources: [{ project: garden.id }], outside: [id] } }, "editor")).data.id;
-  assert.equal((await call("GET", `/projects/${savedView}/events?${WEEK}`, undefined, "viewer")).data.events.length, 1);
-  assert.equal((await call("GET", `/projects/${savedView}/events?${WEEK}`)).status, 401);
-  assert.equal((await call("GET", `/projects/${garden.id}/events?${WEEK}`, undefined, "editor")).status, 404);
-  for (const query of ["", "from=2027-01-01&to=2032-01-01", "from=x&to=y", `${WEEK}&zone=Nowhere/Here`.replace("&zone=Europe/London", "")]) assert.equal((await call("GET", `/projects/${savedView}/events?${query}`, undefined, "editor")).status, 400, query);
+  const week = (await call("POST", "/projects", { title: "My week", organisation: "o-default", data_sources: [{ id: garden.id }, { id }] }, "editor")).data.id;
+  assert.equal((await call("GET", `/projects/${week}/events?${WEEK}`, undefined, "viewer")).data.events.length, 1);
+  assert.equal((await call("GET", `/projects/${week}/events?${WEEK}`)).status, 401);
+  assert.deepEqual((await call("GET", `/projects/${garden.id}/events?${WEEK}`, undefined, "editor")).data.events, [], "this project has no calendar");
+  for (const query of ["", "from=2027-01-01&to=2032-01-01", "from=x&to=y", `${WEEK}&zone=Nowhere/Here`.replace("&zone=Europe/London", "")]) assert.equal((await call("GET", `/projects/${week}/events?${query}`, undefined, "editor")).status, 400, query);
 });
 
 test("a person of one organisation cannot delete a data source of another one", async (t) => {

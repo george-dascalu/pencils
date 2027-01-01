@@ -1,10 +1,11 @@
-// The events of the calendars of a saved view (F0.24-61). They show only in the Calendar, because an event is not a card: it has
+// The events of the calendars of a project (F0.24-61). They show only in the Calendar, because an event is not a card: it has
 // no status, nobody can move it here, and a press on it shows its details.
 import { anchoredPanel } from "./anchored-panel.js";
 import { calendarRange } from "./calendar-model.js";
 import { detailsHTML } from "./source-card.js";
 import { timedCard } from "./calendar-time.js";
 import { shiftDate } from "./timeline-dates.js";
+import { sourceOff } from "./source-join.js";
 
 const MINUTE = 60_000, FRESH = 15 * MINUTE, MARGIN = 31;
 let held = null, asked = "", timer = 0;
@@ -12,7 +13,7 @@ let held = null, asked = "", timer = 0;
 export const forgetEvents = () => { held = null; asked = ""; };
 export function calendarEvents(ctx) {
   const { state, api, esc, safeColor, renderView } = ctx, panel = anchoredPanel(ctx);
-  const calendars = () => (state.outside || []).filter((dataSource) => dataSource.kind === "calendar");
+  const calendars = () => (state.outside || []).filter((dataSource) => dataSource.kind === "calendar" && !sourceOff(state.project, dataSource.id, "calendar"));
   const keyNow = () => JSON.stringify([state.project?.id, calendars().map((dataSource) => dataSource.id)]);
   // The Calendar draws itself again, but not while the person works in it.
   function draw() {
@@ -30,7 +31,7 @@ export function calendarEvents(ctx) {
       const answer = await api(`/projects/${state.project.id}/events?${new URLSearchParams({ ...span, zone: Intl.DateTimeFormat().resolvedOptions().timeZone })}`);
       now = { ...answer, at: answer.data_sources.some((dataSource) => dataSource.reading) ? Date.now() - FRESH + 5000 : Date.now() };
     } catch (error) { now = { events: old, data_sources: [{ title: "Calendars", error: error.message }], at: Date.now() - FRESH + MINUTE }; }
-    if (asked !== name) return; // the person went to other days or to another saved view
+    if (asked !== name) return; // the person went to other days or to another project
     asked = "";
     const before = shown();
     held = { key, ...span, ...now };

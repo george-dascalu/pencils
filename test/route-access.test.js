@@ -62,7 +62,7 @@ test("every route refuses people without access, and the route list has no unche
     body: method === "GET" ? undefined : JSON.stringify(body),
   });
   // The key check asks about the hidden project's key, which mustn't name it (F0.22-93).
-  const fill = (route, project) => route.replace(/^\/api\/project-key$/, `/api/project-key?key=${secret.key}`).replace(":project", project).replace(":organisation", hidden.id).replace(":provider", "jira").replace(/:(id|action|backup|well)/g, "x");
+  const fill = (route, project) => route.replace(/^\/api\/project-key$/, `/api/project-key?key=${secret.key}`).replace(":project", project).replace(":organisation", hidden.id).replace(":provider", "jira").replace(/:(id|action|backup|source)/g, "x");
 
   const { routes, methods } = await registered();
   assert.deepEqual(methods, ["GET", "POST", "PATCH", "DELETE"]);

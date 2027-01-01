@@ -1,4 +1,5 @@
 // Owner request, 2 November 2026: a wider new-project dialog with Details, Card types and Workflow steps.
+// Data sources are step 2 since F0.24-67.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { clickControl } from "../helpers/menu-controls.mjs";
 import { newCard } from "../helpers/new-card.mjs";
@@ -38,6 +39,16 @@ onDevices(["desktop", "ipad", "phone"], () => test("project setup keeps details,
   await form.getByLabel("Description", { exact: true }).fill("A project with its own rules.");
   await next(form);
   await expect(form).toHaveAttribute("data-step", "2");
+  await expect(form.getByText("Cards of this project")).toBeVisible();
+  await expect(form.locator("[data-types-section]")).toBeHidden();
+  await expect(form.locator("[data-workflow-section]")).toBeHidden();
+  for (const step of await form.locator(".project-steps .button").all()) expect(await step.evaluate((el) => el.scrollWidth - el.clientWidth), "the name of a step fits its button").toBeLessThanOrEqual(0);
+  const source = form.locator("[data-source-choice]").first();
+  if (device !== "desktop") expect((await source.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  expect(await form.locator(".dialog-body").evaluate((el) => el.scrollWidth - el.clientWidth), "no sideways scroll").toBeLessThanOrEqual(1);
+  await next(form);
+  await expect(form).toHaveAttribute("data-step", "3");
+  await expect(form.getByText("Cards of this project")).toBeHidden();
   await expect(form.locator("[data-types-section]")).toBeVisible();
   await expect(form.locator("[data-workflow-section]")).toBeHidden();
   if (device !== "desktop") expect(await page.evaluate(() => document.activeElement.matches("input, textarea"))).toBe(false);
@@ -46,7 +57,7 @@ onDevices(["desktop", "ipad", "phone"], () => test("project setup keeps details,
   await form.getByRole("button", { name: "Remove bug", exact: true }).click();
   await form.locator("[data-hierarchy-mode]").selectOption("enforced");
   await next(form);
-  await expect(form).toHaveAttribute("data-step", "3");
+  await expect(form).toHaveAttribute("data-step", "4");
   await expect(form.locator("[data-types-section]")).toBeHidden();
   await expect(form.locator("[data-workflow-section]")).toBeVisible();
   if (device !== "desktop") expect(await page.evaluate(() => document.activeElement.matches("input, textarea"))).toBe(false);
@@ -63,10 +74,10 @@ onDevices(["desktop", "ipad", "phone"], () => test("project setup keeps details,
   await form.getByRole("button", { name: "Back", exact: true }).click();
   await expect(form.locator(".type-table")).toContainText("Initiative");
   await expect(form.locator("[data-hierarchy-mode]")).toHaveValue("enforced");
-  await form.getByRole("button", { name: "Back", exact: true }).click();
+  for (const _ of [1, 2]) await form.getByRole("button", { name: "Back", exact: true }).click();
   for (const name of ["Alice", "Bob"]) await expect(form.getByRole("checkbox", { name, exact: true })).toBeChecked();
   await expect(form.getByLabel("Description", { exact: true })).toHaveValue("A project with its own rules.");
-  await next(form); await next(form);
+  await next(form); await next(form); await next(form);
   expect(posts).toHaveLength(0);
   await form.getByRole("button", { name: "Create project", exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -102,7 +113,7 @@ test("project setup validates each step, resets people on organisation change an
   await form.locator('[data-project-person="alice"]').check();
   await form.locator('[name="organisation"]').selectOption(app.other.id);
   await expect(form.locator('[name="people"]')).toHaveValue("[]");
-  await next(form);
+  await next(form); await next(form);
   // The last type stays.
   while (await form.locator("[data-type-remove]:not(:disabled)").count()) await form.locator("[data-type-remove]").first().click();
   await expect(form.locator("[data-type-remove]")).toHaveCount(1);
@@ -111,8 +122,7 @@ test("project setup validates each step, resets people on organisation change an
   await form.getByRole("button", { name: "Create project", exact: true }).click();
   await expect(form.locator(".dialog-body > .form-error[role=alert]")).toContainText("Project key already used");
   await expect(form.getByRole("button", { name: "Create project", exact: true })).toBeEnabled();
-  await form.getByRole("button", { name: "Back", exact: true }).click();
-  await form.getByRole("button", { name: "Back", exact: true }).click();
+  for (const _ of [1, 2, 3]) await form.getByRole("button", { name: "Back", exact: true }).click();
   await expect(form.locator('[name="title"]')).toHaveValue("Retry project");
 });
 
@@ -123,6 +133,8 @@ test("a project draft restores every step without creating a project", async ({ 
   await form.locator('[data-project-person="bob"]').check();
   await form.locator('[name="title"]').press("Enter");
   await expect(form).toHaveAttribute("data-step", "2");
+  await form.locator("[data-source-choice]").first().selectOption("all");
+  await next(form);
   await form.getByLabel("New type name", { exact: true }).fill("research");
   await form.getByRole("button", { name: "Add a type", exact: true }).click();
   await next(form);
@@ -137,6 +149,8 @@ test("a project draft restores every step without creating a project", async ({ 
   await expect(form.locator('[name="title"]')).toHaveValue("Restored project");
   await expect(form.locator('[data-project-person="bob"]')).toBeChecked();
   await next(form);
+  await expect(form.locator("[data-source-choice]").first()).toHaveValue("all");
+  await next(form);
   await expect(form.locator(".type-table")).toContainText("Research");
   await next(form);
   await expect(form.locator("[data-workflow-rules]")).toBeChecked();
@@ -148,8 +162,8 @@ test("a project draft restores every step without creating a project", async ({ 
 onDevices(["ipad", "desktop"], () => test("the Workflow step's status rows fit the dialog and removing one keeps your place", async ({ page }) => {
   const form = await open(page);
   await form.locator('[name="title"]').fill("Fitting project");
-  await next(form); await next(form);
-  await expect(form).toHaveAttribute("data-step", "3");
+  await next(form); await next(form); await next(form);
+  await expect(form).toHaveAttribute("data-step", "4");
   const body = form.locator(".dialog-body");
   expect(await body.evaluate((el) => el.scrollWidth - el.clientWidth), "no sideways scroll").toBeLessThanOrEqual(1);
   const edge = await body.evaluate((el) => el.getBoundingClientRect().right);

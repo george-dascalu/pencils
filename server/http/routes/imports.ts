@@ -1,4 +1,5 @@
 import { Problem } from "../../problem.js";
+import { deltaWithSources } from "../../source-join.js";
 import { input } from "../helpers.js";
 import type { RequestContext, Input } from "../contracts.js";
 
@@ -61,7 +62,7 @@ export async function importsRoutes(ctx: RequestContext): Promise<unknown> {
   if (kind === "delta" && method === "GET")
     return json(
       200,
-      await store.delta(project, Number(url.searchParams.get("since")), { summaries: url.searchParams.get("boards") === "summary", board: url.searchParams.get("board") }),
+      await deltaWithSources(ctx, Number(url.searchParams.get("since")), { summaries: url.searchParams.get("boards") === "summary", board: url.searchParams.get("board") }),
     );
   if (kind === "query" && method === "POST") {
     const data = await input(req);

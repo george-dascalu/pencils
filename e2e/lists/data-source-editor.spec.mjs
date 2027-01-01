@@ -1,4 +1,4 @@
-// The editor of a card in a saved view, where the card's own project has the files, the connection and the history (F0.24-59).
+// The editor of a card of another project that this one shows. The card's own project has the files, the connection and the history (F0.24-59).
 import { test, expect, useApp } from "../fixtures.mjs";
 
 const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
@@ -6,7 +6,7 @@ const app = useApp(async (store) => {
   const garden = await store.createProject({ title: "Garden", key: "GAR" });
   const house = await store.createProject({ title: "House", key: "HOU", schema: { statuses: ["idea", "todo", "built"], types: ["task", "room"], done: ["built"], fields: [] } });
   const beans = await store.createTask(garden.id, { title: "Plant the beans", status: "todo" });
-  const week = await store.createProject({ title: "My week", saved_view: { data_sources: [{ project: garden.id, show: "open" }, { project: house.id, show: "open" }] } });
+  const week = await store.createProject({ title: "My week", data_sources: [{ id: garden.id, show: "open" }, { id: house.id, show: "open" }] });
   return { garden, house, beans, week };
 });
 const stored = async (project, title) => (await app.store.snapshot(project.id)).tasks.find((card) => card.title === title);
@@ -29,13 +29,13 @@ test("a picture in the text of a card comes from the card's own project", async 
   await expect.poll(() => picture.evaluate((img) => img.naturalWidth)).toBe(1);
 });
 
-test("a restored version that the saved view does not show closes the editor, and no edit is lost", async ({ page }) => {
+test("a restored version that the project does not show closes the editor, and no edit is lost", async ({ page }) => {
   const dialog = await editor(page, "Plant the beans");
   await dialog.locator('[name="status"]').selectOption("done", { force: true });
   await expect.poll(async () => (await stored(app.garden, "Plant the beans")).status).toBe("done");
   await dialog.locator('[name="title"]').fill("Plant the peas");
   await expect.poll(async () => Boolean(await stored(app.garden, "Plant the peas"))).toBe(true);
-  // The version before the last edit is done, and the saved view shows open cards only.
+  // The version before the last edit is done, and the project shows open cards only.
   await dialog.locator('[name="status"]').selectOption("todo", { force: true });
   await expect.poll(async () => (await stored(app.garden, "Plant the peas")).status).toBe("todo");
   await dialog.getByRole("tab", { name: "History" }).or(dialog.getByRole("button", { name: "History" })).first().click();
@@ -64,8 +64,8 @@ test("Publish to source goes to the connection of the card's own project", async
   expect(asked.filter((one) => !one.includes(app.house.id))).toEqual([]);
 });
 
-test("a draft for a project that left the saved view comes back in the project that is chosen", async ({ page }) => {
-  const other = await app.store.createProject({ title: "Other week", saved_view: { data_sources: [{ project: app.garden.id, show: "open" }, { project: app.house.id, show: "open" }] } });
+test("a draft for a project that left the data sources comes back in the project that is chosen", async ({ page }) => {
+  const other = await app.store.createProject({ title: "Other week", data_sources: [{ id: app.garden.id, show: "open" }, { id: app.house.id, show: "open" }] });
   await page.goto(`${app.base}/#project/${other.id}/list`);
   const open = async () => {
     await page.locator(".new-menu > summary:visible").first().click();
@@ -77,15 +77,15 @@ test("a draft for a project that left the saved view comes back in the project t
   await dialog.locator('[name="title"]').fill("Sweep the path");
   await dialog.locator('[name="status"]').selectOption("idea", { force: true });
   await page.waitForFunction(() => Object.values(localStorage).some((value) => value.includes("Sweep the path") && value.includes('"idea"')));
-  await app.store.updateProject(other.id, { saved_view: { data_sources: [{ project: app.garden.id, show: "open" }] }, revision: other.revision });
+  await app.store.updateProject(other.id, { data_sources: [{ id: app.garden.id, show: "open" }], revision: other.revision });
   page.on("dialog", (one) => one.accept());
   await page.reload();
   await open();
   await dialog.getByRole("button", { name: "Restore draft" }).click();
   await expect(dialog.locator('[name="title"]')).toHaveValue("Sweep the path");
-  await expect(dialog.getByLabel("Project", { exact: true }).locator("option:checked")).toHaveText("Garden");
+  await expect(dialog.getByLabel("Project", { exact: true }).locator("option:checked")).toHaveText("Other week");
   await dialog.getByRole("button", { name: "Create card" }).click();
-  await expect.poll(async () => Boolean(await stored(app.garden, "Sweep the path"))).toBe(true);
+  await expect.poll(async () => Boolean(await stored(other, "Sweep the path"))).toBe(true);
 });
 
 test("the draft of a new card comes back with the project that it was for", async ({ page }) => {

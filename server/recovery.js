@@ -280,7 +280,8 @@ export function installRecovery(Store) {
       // Saving compares with the current card, so values it already has are set on the old text here.
       const doc = old.doc?.clone();
       // A data source reads with the token of one person or the notes that an administrator chose, so an older one never comes back.
-      if (current.data.kind === "organisation") kept.data_sources = current.data.data_sources;
+      // Those of a project stay too, or a person takes one out that they cannot see.
+      if (["organisation", "project"].includes(current.data.kind)) kept.data_sources = current.data.data_sources;
       for (const [key, value] of Object.entries(kept)) if (value === undefined) doc?.delete(key); else doc?.set(key, value);
       return withoutPlans(await this.write(
         file,

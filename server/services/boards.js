@@ -1,4 +1,3 @@
-import { holdsCards } from "../saved-views.js";
 import { validBoardCardFields } from "../../public/board-card-fields.js";
 import { BOARD_LIMITS } from "../../public/board-limits.js";
 import { validDependencyStyle } from "../../public/dependency-style.js";
@@ -374,7 +373,6 @@ export const boardsMethods = {
   },
   async createBoard(project, input) {
     const parent = await this.read(this.file(project, "project"));
-    holdsCards(parent.data);
     const id = `b-${randomUUID().slice(0, 8)}`;
     return this.write(
       this.file(project, "boards", id),

@@ -1,4 +1,4 @@
-// The notes of a folder or with a tag are a data source: a saved view shows them as read-only cards (F0.24-64).
+// The notes of a folder or with a tag are a data source: a project shows them as read-only cards (F0.24-64).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -114,15 +114,15 @@ async function start(t, root, accounts = false) {
   return { store, call, garden, add: (more, who) => call("POST", "/organisations/o-default/data-sources", { kind: "notes", title: "Books", ...more }, who) };
 }
 
-test("a saved view shows the notes of the server beside the cards, and a changed note changes its card", async (t) => {
+test("a project shows the notes of the server beside the cards, and a changed note changes its card", async (t) => {
   const root = await vault(t, { "Reading/Dune.md": note("status: Reading\ndue: 2027-01-20\ntags: book") }), { store, call, garden, add } = await start(t, root);
   const { status, data: dataSource } = await add({ folder: "Reading" });
   assert.deepEqual([status, dataSource], [201, { id: dataSource.id, kind: "notes", title: "Books", color: dataSource.color, folder: "Reading", tag: "" }]);
-  const { data: { id } } = await call("POST", "/projects", { title: "My week", saved_view: { data_sources: [{ project: garden.id }], outside: [dataSource.id] } }), shown = async () => (await call("GET", `/projects/${id}`)).data;
+  const { data: { id } } = await call("POST", "/projects", { title: "My week", data_sources: [{ id: garden.id }, { id: dataSource.id }] }), shown = async () => (await call("GET", `/projects/${id}`)).data;
   const first = await shown(), book = first.tasks.find((task) => task.project === dataSource.id);
   assert.deepEqual([book.title, book.status, book.due, book.source.status], ["Dune", "in-progress", "2027-01-20", "Reading"]);
   assert.match(book.id, new RegExp(`^${dataSource.id}-[a-f0-9]{12}$`));
-  assert.deepEqual([first.notes, first.data_sources.at(-1).write, first.project.schema.homes[dataSource.id].statuses], [true, false, ["todo", "in-progress", "done"]]);
+  assert.deepEqual([first.sources.at(-1).write, first.sources.at(-1).config.statuses], [false, ["todo", "in-progress", "done"]]);
   assert.equal((await call("PATCH", `/projects/${id}/tasks/${book.id}`, { title: "No" })).status >= 400, true);
   // The next question after a minute reads the notes again.
   await fs.writeFile(path.join(root, "Reading/Dune.md"), note("status: finished"));
@@ -141,8 +141,9 @@ test("only an administrator chooses which notes of the server other people see",
   assert.equal((await add({ folder: "Private" }, "editor")).status, 403);
   const dataSource = (await add({ folder: "Shared" }, "boss")).data;
   assert.equal((await call("PATCH", `/organisations/o-default/data-sources/${dataSource.id}`, { folder: "Private" }, "editor")).status, 403);
-  const { id } = (await call("POST", "/projects", { title: "Mine", saved_view: { data_sources: [{ project: garden.id }], outside: [dataSource.id] } }, "editor")).data, shown = (await call("GET", `/projects/${id}`, null, "editor")).data;
-  assert.deepEqual([shown.tasks.map((task) => task.title), shown.notes], [["Dig the bed", "Plan"], false]);
+  const { id } = (await call("POST", "/projects", { title: "Mine", data_sources: [{ id: garden.id }, { id: dataSource.id }] }, "editor")).data, shown = (await call("GET", `/projects/${id}`, null, "editor")).data;
+  assert.deepEqual(shown.tasks.map((task) => task.title), ["Dig the bed", "Plan"]);
+  for (const [who, notes] of [["editor", false], ["boss", true]]) assert.equal((await call("GET", "/organisations", null, who)).data.notes, notes);
   assert.equal((await call("DELETE", `/organisations/o-default/data-sources/${dataSource.id}`, {}, "editor")).status, 403);
   // An older version of the organisation does not bring back the notes that an administrator took away.
   assert.equal((await call("PATCH", `/organisations/o-default/data-sources/${dataSource.id}`, { folder: "Private" }, "boss")).status, 200);
@@ -159,6 +160,7 @@ test("only an administrator chooses which notes of the server other people see",
 test("a server without notes says what it needs", async (t) => {
   const { call, garden, add } = await start(t, await vault(t, {}), null), { status, data } = await add({ tag: "book" });
   assert.deepEqual([status, /OBSIDIAN_ROOT/.test(data.error)], [400, true]);
-  const { id } = (await call("POST", "/projects", { title: "Mine", saved_view: { data_sources: [{ project: garden.id }] } })).data;
-  assert.equal((await call("GET", `/projects/${id}`)).data.notes, false);
+  const { id } = (await call("POST", "/projects", { title: "Mine", data_sources: [{ id: garden.id }] })).data;
+  assert.equal((await call("GET", `/projects/${id}`)).status, 200);
+  assert.equal((await call("GET", "/organisations")).data.notes, false, "the page offers no list of notes");
 });

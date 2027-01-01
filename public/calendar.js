@@ -12,7 +12,7 @@ import { calendarRange, clearSchedule, calendarDateChange, calendarWeeks, isoWee
 import { naturalGroups, inGroup, groupPreference, orderGroups, groupReorderHandle, weekBoardGroups } from "./task-group-order.js";
 import { groupedTaskPatch, orderTasks } from "./task-order-model.js";
 import { projectPeople } from "./teams.js";
-import { configOf } from "./saved-views.js";
+import { configOf, fromSource } from "./source-join.js";
 import { fieldOn } from "./card-fields.js";
 import { cardIdsButton } from "./card-ids.js";
 import { priorityLabel } from "./task-priority.js";
@@ -394,7 +394,7 @@ export function calendarView(ctx) {
   // shown: hit-testing again once it's taken out would find the cell below and chase it there.
   function boardSlot(d, x, y) {
     placeInCell(d, x, y);
-    if (state.data_sources) d.slot = null; // a saved view has no manual order
+    if (fromSource(state, d.task)) d.slot = null; // its order belongs to its own project
   }
   function placeInCell(d, x, y) {
     if (mode === "month") return monthSlot(d, x, y);

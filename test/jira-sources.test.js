@@ -1,4 +1,4 @@
-// A Jira query is a data source of the organisation (F0.24-63): a saved view shows its issues as read-only cards beside those of its
+// A Jira query is a data source of the organisation (F0.24-63): a project shows its issues as read-only cards beside those of its
 // projects. No note has the e-mail, the token or an issue.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -11,7 +11,7 @@ import { Auth } from "../server/auth.js";
 import { createServer } from "../server/index.js";
 import { outsideSources, DataSources } from "../server/data-sources.js";
 import { readJira } from "../server/jira-read.js";
-import { savedViewRequest } from "../server/saved-views.js";
+import { withSources } from "../server/source-join.js";
 
 const EMAIL = "person-7781@example.test", TOKEN = "token-7781", QUERY = "assignee = currentUser()";
 const issue = (id, summary, fields = {}) => ({ id: String(id), key: `OPS-${id}`, fields: {
@@ -58,38 +58,30 @@ async function start(t, { accounts = false, dataSources = { allowPrivate: true }
     return { status: answer.status, data: await answer.json() };
   };
   const add = (site, more = {}, who) => call("POST", "/organisations/o-default/data-sources", { kind: "jira", title: "Work", site, email: EMAIL, token: TOKEN, jql: QUERY, ...more }, who);
-  const savedView = async (outside, dataSources = [{ project: garden.id }]) => (await call("POST", "/projects", { title: "My week", saved_view: { data_sources: dataSources, outside } }, accounts ? "editor" : undefined)).data.id;
-  return { root, store, call, garden, add, savedView };
+  const week = async (outside, projects = [{ id: garden.id }]) => (await call("POST", "/projects", { title: "My week", data_sources: [...projects, ...outside.map((id) => ({ id }))] }, accounts ? "editor" : undefined)).data.id;
+  return { root, store, call, garden, add, week };
 }
 const later = async (work) => { for (let i = 0; i < 100; i++) { const value = await work(); if (value) return value; await new Promise((done) => setTimeout(done, 20)); } assert.fail("it did not come"); };
 
-test("a saved view shows the issues of a Jira query as cards of their own project, with the rules of Jira's three groups", async (t) => {
-  const jira = await jiraServer(t), { call, garden, add, savedView } = await start(t), dataSource = (await add(jira.site)).data;
+test("a project shows the issues of a Jira query as cards of their own project, with the rules of Jira's three groups", async (t) => {
+  const jira = await jiraServer(t), { call, garden, add, week } = await start(t), dataSource = (await add(jira.site)).data;
   assert.deepEqual(dataSource, { id: dataSource.id, kind: "jira", title: "Work", color: dataSource.color, site: jira.site, jql: QUERY }, "the answer has no e-mail and no token");
-  const shown = (await call("GET", `/projects/${await savedView([dataSource.id])}`)).data;
+  const shown = (await call("GET", `/projects/${await week([dataSource.id])}`)).data;
   const [stops, order, old] = shown.tasks.filter((task) => task.project === dataSource.id), id = (n) => `${dataSource.id}-${n}`;
   assert.equal(shown.tasks.length, 4);
   assert.deepEqual([stops.id, stops.key, stops.title, stops.type, stops.status, stops.priority, stops.assignee, stops.due, stops.tags, stops.body], [id(1), "OPS-1", "Robot stops", "bug", "in-progress", "urgent", "Ada", "2027-01-08", ["line-3"], "It stops."]);
   assert.deepEqual(stops.source, { provider: "jira", key: "OPS-1", external_id: "1", url: `${jira.site}/browse/OPS-1`, status: "In Review", read_only: true, fields: ["start", "due", "start_time", "due_time"] });
   assert.deepEqual([order.type, order.status, order.priority, order.assignee, order.due], ["epic", "todo", "none", "", null]);
   assert.deepEqual([old.type, old.status, old.parent], ["task", "done", id(2)]);
-  const { homes, statuses, done } = shown.project.schema;
-  assert.deepEqual([homes[dataSource.id].title, homes[dataSource.id].statuses, homes[dataSource.id].done], ["Work", ["todo", "in-progress", "done"], ["done"]]);
-  assert.deepEqual([statuses, done], [homes[garden.id].statuses, ["done"]], "Jira adds no column to those of a usual project");
-  assert.deepEqual(shown.data_sources.map(({ id, write }) => [id, write]), [[garden.id, true], [dataSource.id, false]]);
-  assert.deepEqual(shown.project.saved_view.data_sources.map((one) => one.project), [garden.id], "the settings of the view keep projects and other data sources apart");
-  assert.deepEqual([shown.project.saved_view.new_cards, shown.unavailable], [garden.id, 0]);
-});
-
-test("fields that the projects do not use stay off beside Jira", async (t) => {
-  const jira = await jiraServer(t), { store, call, garden, add, savedView } = await start(t), dataSource = (await add(jira.site)).data, project = (await store.snapshot(garden.id)).project;
-  await store.updateProject(garden.id, { schema: { ...project.schema, off: ["estimate", "priority"] }, revision: project.revision });
-  assert.deepEqual((await call("GET", `/projects/${await savedView([dataSource.id])}`)).data.project.schema.off, ["estimate"], "Jira has a priority and no estimate");
+  const { title, statuses, done } = shown.sources.at(-1).config;
+  assert.deepEqual([title, statuses, done], ["Work", ["todo", "in-progress", "done"], ["done"]]);
+  assert.deepEqual(shown.sources.slice(1).map(({ id, write }) => [id, write]), [[garden.id, true], [dataSource.id, false]]);
+  assert.deepEqual([shown.project.data_sources.map((one) => one.id), shown.unavailable], [[garden.id, dataSource.id], 0]);
 });
 
 test("no note has the e-mail, the token or an issue", async (t) => {
-  const jira = await jiraServer(t), { root, call, add, savedView } = await start(t), dataSource = (await add(jira.site)).data;
-  await call("GET", `/projects/${await savedView([dataSource.id])}`);
+  const jira = await jiraServer(t), { root, call, add, week } = await start(t), dataSource = (await add(jira.site)).data;
+  await call("GET", `/projects/${await week([dataSource.id])}`);
   for (const one of await fs.readdir(root, { recursive: true, withFileTypes: true })) if (one.isFile()) {
     const text = await fs.readFile(path.join(one.parentPath, one.name), "latin1");
     for (const secret of [EMAIL, TOKEN, "Robot stops"]) assert.ok(!text.includes(secret), `${one.name} has ${secret}`);
@@ -153,7 +145,7 @@ test("an answer without an end stops, and long or strange values do no harm", as
 });
 
 test("an open page gets the cards of a changed query and the new name of a data source", async (t) => {
-  const jira = await jiraServer(t), { call, add, savedView } = await start(t), dataSource = (await add(jira.site)).data, id = await savedView([dataSource.id]), url = `/organisations/o-default/data-sources/${dataSource.id}`;
+  const jira = await jiraServer(t), { call, add, week } = await start(t), dataSource = (await add(jira.site)).data, id = await week([dataSource.id]), url = `/organisations/o-default/data-sources/${dataSource.id}`;
   for (const change of [{ jql: "project = OPS" }, { title: "Robots" }]) {
     const { version } = (await call("GET", `/projects/${id}`)).data;
     assert.equal((await call("GET", `/projects/${id}/delta?since=${version}`)).data.full, false);
@@ -163,7 +155,7 @@ test("an open page gets the cards of a changed query and the new name of a data 
 });
 
 test("a data source that fails says so, and the others show", async (t) => {
-  const jira = await jiraServer(t), { root, store, call, add, savedView } = await start(t), [one, two] = [(await add(jira.site)).data, (await add(jira.site, { title: "Other" })).data];
+  const jira = await jiraServer(t), { root, store, call, add, week } = await start(t), [one, two] = [(await add(jira.site)).data, (await add(jira.site, { title: "Other" })).data];
   const dataSources = new DataSources(store, { get: async () => { throw new Error("no network"); }, links: { get: async (id) => (id === one.id ? "https://calendar.example/a.ics" : JSON.stringify({ site: jira.site, email: EMAIL, token: TOKEN })) }, saved: { get: async (id) => (id === two.id ? "{damaged" : null), set: async () => {} } });
   const known = outsideSources((await call("GET", "/organisations/o-default")).data), issues = await dataSources.cards(known);
   assert.deepEqual(issues.map(({ data_source: dataSource, cards }) => [dataSource.title, cards.length, Boolean(dataSource.error)]), [["Work", 0, true], ["Other", 0, true]]);
@@ -171,20 +163,18 @@ test("a data source that fails says so, and the others show", async (t) => {
 });
 
 test("a change that comes while an answer waits for a source reaches the page", async (t) => {
-  const jira = await jiraServer(t), { store, add, savedView, garden } = await start(t), dataSource = (await add(jira.site)).data, id = await savedView([dataSource.id]);
-  let answer;
+  const jira = await jiraServer(t), { store, add, week, garden } = await start(t), dataSource = (await add(jira.site)).data, id = await week([dataSource.id]);
   const slow = { cards: async () => { const [{ id: card, revision }] = (await store.snapshot(garden.id)).tasks; await store.updateTask(garden.id, card, { title: "Plant", revision }); return []; } };
-  const record = await store.read(store.file(id, "project"));
-  await savedViewRequest({ store, dataSources: slow, auth: { allow: () => true }, user: null, method: "GET", project: id, url: new URL("http://x"), json: (_status, data) => { answer = data; } }, record);
+  const answer = await withSources({ store, dataSources: slow, auth: { allow: () => true }, user: null, project: id }, await store.snapshot(id));
   assert.ok(answer.version < store.version, "the page asks for this change again");
 });
 
 test("a change of the query keeps the token, and a change of the site needs it again", async (t) => {
-  const jira = await jiraServer(t), { call, add, savedView } = await start(t), dataSource = (await add(jira.site)).data, id = await savedView([dataSource.id]), url = `/organisations/o-default/data-sources/${dataSource.id}`;
+  const jira = await jiraServer(t), { call, add, week } = await start(t), dataSource = (await add(jira.site)).data, id = await week([dataSource.id]), url = `/organisations/o-default/data-sources/${dataSource.id}`;
   await call("GET", `/projects/${id}`);
   assert.equal((await call("PATCH", url, { title: "Robots", jql: "project = OPS" })).data.jql, "project = OPS");
   assert.equal(jira.asked.at(-1), "project = OPS");
-  assert.equal((await call("GET", `/projects/${id}`)).data.data_sources[1].title, "Robots");
+  assert.equal((await call("GET", `/projects/${id}`)).data.sources[2].title, "Robots");
   assert.match((await call("PATCH", url, { jql: "nonsense = 1" })).data.error, /does not exist/);
   const other = await call("PATCH", url, { site: "https://other.example" });
   assert.deepEqual([other.status, /API token/.test(other.data.error)], [400, true], "a token goes only to the site that it is for");
@@ -192,17 +182,17 @@ test("a change of the query keeps the token, and a change of the site needs it a
 });
 
 test("nobody changes an issue in Pencils, and a new card never goes to Jira", async (t) => {
-  const jira = await jiraServer(t), { call, garden, add, savedView } = await start(t), dataSource = (await add(jira.site)).data, id = await savedView([dataSource.id]);
+  const jira = await jiraServer(t), { call, garden, add, week } = await start(t), dataSource = (await add(jira.site)).data, id = await week([dataSource.id]);
   for (const [method, url] of [["PATCH", `/projects/${dataSource.id}/tasks/${dataSource.id}-1`], ["PATCH", `/projects/${id}/tasks/${dataSource.id}-1`], ["GET", `/projects/${dataSource.id}`]]) assert.ok((await call(method, url, method === "PATCH" ? { title: "x" } : undefined)).status >= 400, url);
   assert.equal((await call("POST", `/projects/${id}/tasks`, { title: "x", project: dataSource.id })).status, 400);
-  assert.equal((await call("POST", `/projects/${id}/tasks`, { title: "x" })).data.project, garden.id);
-  const only = await savedView([dataSource.id], []), shown = (await call("GET", `/projects/${only}`)).data;
-  assert.deepEqual([shown.tasks.length, shown.project.saved_view.new_cards], [3, null], "a view can have Jira only");
-  assert.equal((await call("POST", `/projects/${only}/tasks`, { title: "x" })).status, 400);
+  assert.equal((await call("POST", `/projects/${id}/tasks`, { title: "x" })).data.project, id);
+  const only = await week([dataSource.id], []), shown = (await call("GET", `/projects/${only}`)).data;
+  assert.deepEqual([shown.tasks.length, shown.sources.length], [3, 2], "a project can have Jira only");
+  assert.equal((await call("POST", `/projects/${only}/tasks`, { title: "x" })).data.project, only, "it still has its own cards");
 });
 
 test("the page gets new issues without a wait, and an error keeps the issues of the last time", async (t) => {
-  const jira = await jiraServer(t), { store, call, add, savedView } = await start(t), dataSource = (await add(jira.site)).data, id = await savedView([dataSource.id]);
+  const jira = await jiraServer(t), { store, call, add, week } = await start(t), dataSource = (await add(jira.site)).data, id = await week([dataSource.id]);
   const first = (await call("GET", `/projects/${id}`)).data, now = Date.now, changes = [];
   store.events.on("change", (_version, change) => changes.push(change.project));
   const since = (data) => call("GET", `/projects/${id}/delta?since=${data.version}`).then((answer) => answer.data);
@@ -238,17 +228,17 @@ test("the page gets new issues without a wait, and an error keeps the issues of 
 });
 
 test("a very large query shows its first part and says so", async (t) => {
-  const jira = await jiraServer(t), { call, add, savedView } = await start(t);
+  const jira = await jiraServer(t), { call, add, week } = await start(t);
   jira.page = 100;
   jira.issues = Array.from({ length: 1001 }, (_, i) => issue(i + 1, `Issue ${i + 1}`));
-  const dataSource = (await add(jira.site)).data, shown = (await call("GET", `/projects/${await savedView([dataSource.id], [])}`)).data;
+  const dataSource = (await add(jira.site)).data, shown = (await call("GET", `/projects/${await week([dataSource.id], [])}`)).data;
   assert.deepEqual([shown.tasks.length, shown.outside[0].more], [1000, true]);
 });
 
 test("a viewer sees the issues and cannot change the data source", async (t) => {
-  const jira = await jiraServer(t), { call, add, savedView } = await start(t, { accounts: true });
+  const jira = await jiraServer(t), { call, add, week } = await start(t, { accounts: true });
   assert.equal((await add(jira.site, {}, "viewer")).status, 403);
-  const dataSource = (await add(jira.site, {}, "editor")).data, shown = (await call("GET", `/projects/${await savedView([dataSource.id])}`, undefined, "viewer")).data;
+  const dataSource = (await add(jira.site, {}, "editor")).data, shown = (await call("GET", `/projects/${await week([dataSource.id])}`, undefined, "viewer")).data;
   assert.equal(shown.tasks.filter((task) => task.project === dataSource.id).length, 3);
   assert.equal((await call("PATCH", `/organisations/o-default/data-sources/${dataSource.id}`, { jql: "project = X" }, "viewer")).status, 403);
 });

@@ -1,4 +1,4 @@
-// A Jira query is a data source (F0.24-63): a person adds it in the settings of a saved view, and its issues show as cards in each layout.
+// A Jira query is a data source (F0.24-63): a person adds it in Settings → Data sources, and its issues show as cards in each view of a project that chooses it.
 // Nobody can change them here, and only their dates are open: a plan (source-changes.spec.mjs). A press shows their details and
 // a link to Jira.
 import http from "node:http";
@@ -19,7 +19,7 @@ const app = useCustomApp({
     await new Promise((done) => remote.listen(0, "127.0.0.1", done));
     const garden = await store.createProject({ title: "Garden", key: "GAR" });
     await store.createTask(garden.id, { title: "Dig the bed", status: "todo", due: "2026-11-02" });
-    const week = await store.createProject({ title: "My week", saved_view: { data_sources: [{ project: garden.id, show: "open" }] } });
+    const week = await store.createProject({ title: "My week", data_sources: [{ id: garden.id, show: "open" }] });
     return { garden, week, site: `http://127.0.0.1:${remote.address().port}` };
   },
   server: () => ({ dataSources: { allowPrivate: true } }),
@@ -29,7 +29,7 @@ test.afterAll(() => new Promise((done) => { remote.closeAllConnections(); remote
 test.beforeAll(async () => {
   const send = async (method, url, body) => (await fetch(`${app.base}/api${url}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
   const { id } = await send("POST", "/organisations/o-default/data-sources", { kind: "jira", title: "Robots", site: app.site, email: "ada@example.test", token: "right-7781", jql: "project = OPS" });
-  await send("PATCH", `/projects/${app.week.id}`, { saved_view: { data_sources: [{ project: app.garden.id, show: "open" }], outside: [id] }, revision: app.week.revision });
+  await send("PATCH", `/projects/${app.week.id}`, { data_sources: [{ id: app.garden.id, show: "open" }, { id }], revision: app.week.revision });
 });
 async function open(page, view) {
   await page.clock.setFixedTime(new Date("2026-11-02T12:00:00"));
@@ -37,7 +37,7 @@ async function open(page, view) {
 }
 const details = (page, title = "Robot stops") => page.getByRole("dialog", { name: title });
 
-test("a person adds a Jira query in the settings of a saved view, and a wrong token says why", async ({ page }) => {
+test("a person adds a Jira query in Settings → Data sources, and a wrong token says why", async ({ page }) => {
   await open(page, "settings/data-sources");
   await expect(page.getByRole("button", { name: "Add a note list" })).toHaveCount(0); // this server has no notes
   await page.getByRole("button", { name: "Add a Jira query" }).click();
@@ -53,8 +53,7 @@ test("a person adds a Jira query in the settings of a saved view, and a wrong to
   await form.getByLabel("API token").fill("right-7781");
   await form.getByRole("button", { name: "Add the Jira query" }).click();
   await expect(form).toHaveCount(0);
-  await expect(page.getByRole("switch", { name: "Work" })).toBeChecked();
-  await expect(page.locator("[data-settings-save]")).toHaveText("Saved");
+  await expect(page.locator("[data-source]", { hasText: "Work" })).toContainText("No project");
   // The form shows what the note has, and never the secret.
   await page.locator("summary[aria-label='More for Work']").click();
   await page.getByRole("button", { name: "Change the Jira query" }).click();
@@ -63,12 +62,12 @@ test("a person adds a Jira query in the settings of a saved view, and a wrong to
   await expect(form.getByLabel("E-mail")).toHaveValue("");
   await form.getByLabel("Jira query name").fill("My work");
   await form.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("switch", { name: "My work" })).toBeChecked();
+  await expect(page.locator("[data-source]", { hasText: "My work" })).toBeVisible();
   await page.locator("summary[aria-label='More for My work']").click();
   await page.getByRole("button", { name: "Delete the Jira query" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete the Jira query" }).click();
-  await expect(page.getByRole("switch", { name: "My work" })).toHaveCount(0);
-  await expect(page.getByRole("switch", { name: "Robots" })).toBeChecked();
+  await expect(page.locator("[data-source]", { hasText: "My work" })).toHaveCount(0);
+  await expect(page.locator("[data-source]", { hasText: "Robots" })).toContainText("1 project");
 });
 
 test("List shows the issue with its own status, and a press shows its details and not the editor", async ({ page }) => {
@@ -90,6 +89,14 @@ test("List shows the issue with its own status, and a press shows its details an
   await expect(row.locator(".task-id")).toBeFocused();
   // A card of a project beside it keeps its editor and its fields.
   await expect(page.locator(".row-fields").getByLabel("Status for Dig the bed")).toBeEnabled();
+});
+
+test("Capacity opens the details of an issue", async ({ page }) => {
+  await open(page, "capacity");
+  const item = page.locator(".capacity-task", { hasText: "Robot stops" }).first();
+  await item.evaluate((el) => el.closest("details")?.setAttribute("open", ""));
+  await item.click();
+  await expect(details(page)).toBeVisible();
 });
 
 test("the menu of an issue copies its ID and changes only its dates", async ({ page }) => {

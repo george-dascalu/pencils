@@ -1,0 +1,28 @@
+/* The data sources of a project (source-join.js, source-settings.js, source-switch.js). */
+.data-source-row .project-mark { display: inline-block; margin-inline-end: 4px; vertical-align: -1px; }
+/* The order of a card belongs to its project. In a grouped List the handle moves a card to another group. */
+:is(.spreadsheet, .tree-row) .task-reorder-handle[data-other-source] { visibility: hidden; }
+/* An issue of Jira and an event of a calendar (source-card.js). */
+/* A field of an issue is text that a person reads, and not a control that is off for now. */
+button:is([data-id^="ds-"], [data-row-dates^="ds-"]):disabled { opacity: 1; cursor: default; }
+.source-details { display: grid; gap: 8px; padding: 8px; overflow-wrap: anywhere; }
+.source-details > p { margin: 0; }
+.source-details > .button { justify-self: start; }
+[data-source-steps] > * { margin: 0; }
+.source-text { white-space: pre-line; color: var(--muted); }
+.task-project { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The form of a data source: the switch is at the right of its name, as in Settings. */
+#data-source-form .setting-row { grid-template-columns: minmax(0, 1fr) auto; margin-block-end: 16px; border-bottom: 0; }
+/* Settings → Data sources. */
+.data-source-uses { color: var(--muted); font-size: var(--type-small); white-space: nowrap; }
+.data-source-row > .setting-control { display: flex; align-items: center; gap: 8px; }
+.data-source-add { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 16px; }
+/* The Data sources menu in the bar of a view. */
+.source-menu > .board-menu-panel { width: 300px; }
+/* One left edge for the title, the note and each row, also for a row without a switch. */
+.source-menu > .board-menu-panel > :is(.source-menu-title, .field-hint, .source-switch) { margin: 0; padding-inline: 10px; }
+.source-menu-title { display: block; padding-block-start: 6px; }
+.source-menu > .board-menu-panel > .source-switch { display: flex; align-items: center; justify-content: flex-start; gap: 8px; min-height: var(--control-height); font-size: var(--type-body); }
+.source-switch > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.source-switch > .project-mark { flex: none; }
+.source-switch > small { color: var(--muted); }

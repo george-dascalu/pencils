@@ -16,7 +16,7 @@ import { preparePaste } from "./table-paste.js";
 import { assigneeOptions, projectPeople } from "./teams.js";
 import { taskColorAttributes, refreshTaskControlColors } from "./task-colors.js";
 import { taskAttachmentContent } from "./task-attachment-model.js";
-import { configOf, home, noCards, projectName } from "./saved-views.js";
+import { configOf, home, noCards, projectName } from "./source-join.js";
 export function grid(ctx) {
   const {
     state,
@@ -85,6 +85,8 @@ export function grid(ctx) {
       ? "Unmapped"
       : key === "key"
         ? "ID"
+        : key === "project"
+          ? "Data source"
         : key === "body"
           ? "Description"
           : key.startsWith("fields.")

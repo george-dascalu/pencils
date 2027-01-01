@@ -26,8 +26,8 @@ test("the sections are in four groups, with the names of the project and the org
   await expect(page.locator("#settings-page-title")).toHaveText("General");
   expect(await groups(page)).toEqual([
     YOU,
-    ["Lamp tour project", "General", "People", "Layouts", "Statuses", "Card types", "Card fields", "Tags", "Automation", "Connections", "Trash", "Audit log", "Archive & delete"],
-    ["Harbour Studio organisation", "Details & people"],
+    ["Lamp tour project", "General", "People", "Views", "Project sources", "Statuses", "Card types", "Card fields", "Tags", "Automation", "Connections", "Trash", "Audit log", "Archive & delete"],
+    ["Harbour Studio organisation", "Details & people", "Data sources"],
     WORKSPACE,
   ]);
   // The title says what a change reaches.
@@ -41,7 +41,7 @@ test("the sections are in four groups, with the names of the project and the org
 test("without a project, Settings has the groups that need none", async ({ page }) => {
   await page.goto(`${app.base}/#organisation/${app.studio.id}/settings/personal`);
   await expect(page.locator("#settings-page-title")).toHaveText("Appearance");
-  expect(await groups(page)).toEqual([YOU, ["Harbour Studio organisation", "Details & people"], WORKSPACE]);
+  expect(await groups(page)).toEqual([YOU, ["Harbour Studio organisation", "Details & people", "Data sources"], WORKSPACE]);
   // A section of a project has no meaning here.
   await page.goto(`${app.base}/#organisation/${app.studio.id}/settings/tags`);
   await expect(page.locator("#settings-page-title")).toHaveText("Appearance");

@@ -2461,7 +2461,7 @@ export function canvasPro(ctx, basic) {
             },
           });
         if (state.project?.id !== projectId) return;
-        if (!task(created.id)) state.tasks.push(created);
+        if (!task(created.id)) state.tasks = [...state.tasks, created];
         if (board()?.id !== boardId) return;
         const current = board().nodes.find((node) => node.id === nodeId);
         if (

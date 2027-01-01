@@ -34,7 +34,7 @@ export function installWorkspace(Store) {
       const { projects, warnings } = await this.list();
       const tasks = [],
         summaries = [];
-      for (const project of projects.filter((one) => !one.saved_view && allowed(one))) { // a saved view shows the cards of these projects again
+      for (const project of projects.filter(allowed)) {
         // Home shows no board content: a summary of each board is enough, and a full board can be large.
         const snapshot = await this.snapshot(project.id, { summaries: true }),
           config = schema(project.schema),
@@ -46,6 +46,7 @@ export function installWorkspace(Store) {
           );
         summaries.push({
           ...project,
+          data_sources: undefined, // it can name a project that this person cannot open
           schema: config,
           progress: progress(active, config),
           blocked: active.filter(

@@ -179,7 +179,7 @@ export function projectSources(ctx) {
   async function publish(id) {
     const t = state.dialogTask;
     if (!t?.source) return;
-    const at = `/projects/${t.project}/sources`, // in a saved view, the card's own project has the connection
+    const at = `/projects/${t.project}/sources`, // the card's own project has the connection
       data = await api(at),
       s = data.sources.find((s) => s.id === id);
     if (!s) throw Error("Source not found.");

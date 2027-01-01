@@ -12,7 +12,8 @@ export const settingsPages = [
   ["account", "Account & phone", "person", "you", "Your sign-in, and tokens that send text from your phone."],
   ["general", "General", "settings", "project", "The name, the key, the colour and the organisation of this project."],
   ["teams", "People", "people", "project", "The people who can get cards in this project."],
-  ["views", "Layouts", "overview", "project", "The layouts that this project shows."],
+  ["views", "Views", "overview", "project", "The views that this project shows."],
+  ["project-sources", "Project sources", "layers", "project", "The data sources that this project shows beside its own cards. Each view has a Data sources button to leave some of them out."],
   ["workflow", "Statuses", "status", "project", "The order here is the order of the Kanban columns. A completed status counts in the progress. New cards get the default status."],
   ["hierarchy", "Card types", "tree", "project", "Each type has an icon, a colour for light mode and a colour for dark mode. The first colour that you choose sets the other."],
   ["fields", "Card fields", "table", "project", "What a card shows, and your own fields."],
@@ -23,22 +24,15 @@ export const settingsPages = [
   ["audit", "Audit log", "clock", "project", "Who made, changed, deleted or restored each item in the last 365 days."],
   ["advanced", "Archive & delete", "archive", "project", "Earlier versions of these settings, and the end of the project."],
   ["organisation", "Details & people", "folder", "organisation", "The name, the people and the teams of this organisation."],
+  ["data-sources", "Data sources", "layers", "organisation", "Calendars, Jira queries and notes of Obsidian. Each project of this organisation can show them."],
   ["backups", "Backups & accounts", "upload", "workspace", "Saved versions of all projects, and who can sign in."],
   ["diagnostics", "Debug", "activity", "workspace", "What failed, newest first. Give this list to the person who helps you."],
-];
-// A saved view has no workflow, people or tags of its own: its cards have those of their projects.
-const savedViewPages = [
-  ["general", "General", "settings", "project", "The name, the colour and the organisation of this view."],
-  ["data-sources", "Data sources", "link", "project", "The projects, the calendars, the Jira queries and the notes that this view shows."],
-  ["views", "Layouts", "overview", "project", "The layouts that this view shows."],
-  ["audit", "Audit log", "clock", "project", "Who changed these settings in the last 365 days. The changes of a card are in the log of its project."],
-  ["advanced", "Archive & delete", "archive", "project", "Earlier versions of these settings, and the end of the view."],
 ];
 // Links from before F0.24-16 to a section that is now part of another one.
 const moved = { import: "sources" };
 // Without a project, only the groups that need none; a personal space has no project settings but
 // its Trash, and no organisation.
-export const pagesFor = (project) => project?.saved_view ? settingsPages.flatMap((page) => (page[3] !== "project" ? [page] : page[0] === "general" ? savedViewPages : [])) : settingsPages.filter(([id, , , group]) => (project?.personal ? group === "you" || group === "workspace" || id === "trash" : project || group !== "project"));
+export const pagesFor = (project) => settingsPages.filter(([id, , , group]) => (project?.personal ? group === "you" || group === "workspace" || id === "trash" : project || group !== "project"));
 // The section a link names, where it is offered; else the first one.
 export const sectionFor = (id, project) => {
   const pages = pagesFor(project);
@@ -55,7 +49,8 @@ export function sectionValue(id, state, looks) {
     account: () => state.session?.user?.username || "",
     general: () => project.key,
     teams: () => count(projectPeople(state), "person", "people"),
-    "data-sources": () => count([...(project.saved_view?.data_sources || []), ...(state.outside || [])], "data source"),
+    "project-sources": () => count(project.data_sources?.filter((one) => one.id !== project.id), "data source"),
+    "data-sources": () => count(organisation?.data_sources, "data source"),
     workflow: () => count(config.statuses, "status", "statuses"),
     hierarchy: () => count(config.types, "type"),
     fields: () => count(config.fields, "own field"),
@@ -66,7 +61,7 @@ export function sectionValue(id, state, looks) {
 }
 // What a group is called: the names of the project and the organisation say what a change reaches.
 export function groupTitle(group, state) {
-  if (group === "project") return [state.project?.title || "", state.project?.personal ? "" : state.project?.saved_view ? "view" : "project"];
+  if (group === "project") return [state.project?.title || "", state.project?.personal ? "" : "project"];
   if (group === "organisation") return [state.organisation?.title || "", "organisation"];
   return group === "you" ? ["You", ""] : ["Workspace", "all projects"];
 }

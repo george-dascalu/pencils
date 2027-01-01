@@ -111,7 +111,8 @@ export function projectLayout(ctx) {
       const filtersMenu = toolbar.querySelector(':scope > details.board-menu[data-board-menu="filters"]');
       if (sortButton) (filtersMenu || sort).after(sortButton);
       // Card IDs follows Sort, or Filters where there's no sort (F0.22-61).
-      const ids = toolbar.querySelector(":scope > .card-ids-control");
+      const ids = toolbar.querySelector(":scope > .card-ids-control"), sources = toolbar.querySelector(':scope > [data-board-menu="data-sources"]');
+      if (sources && filtersMenu) (sortButton || filtersMenu).after(sources);
       if (ids && (sortButton || filtersMenu)) (sortButton || filtersMenu).after(ids);
       if (filtersMenu && state.view === "table") moveTo($('.table-view-tools > [data-board-menu="table-sorts"]'), (el) => filtersMenu.after(el));
       // A view's less-used options (Capacity's Measure, Scope and Team) wait in Filters, keeping the
@@ -147,10 +148,13 @@ export function projectLayout(ctx) {
     }
     trayLayouts();
     // Phones list the filters directly instead of behind a Filters dropdown (PEN-9).
-    for (const details of panel.querySelectorAll('details.board-menu[data-board-menu="filters"]')) {
+    for (const details of panel.querySelectorAll('details.board-menu:is([data-board-menu="filters"], [data-board-menu="data-sources"])')) {
       details.open = true;
       details.dataset.expanded = "true";
     }
+    // People filter more often than they change the data sources.
+    const [filters, sources] = ["filters", "data-sources"].map((name) => panel.querySelector(`:scope > [data-board-menu="${name}"]`));
+    if (filters && sources) filters.after(sources);
     // Clear filters sits left of Close as an icon (T34); the filters' own footer keeps it on wider screens.
     if (panel.querySelector('[data-action="filters-reset"]'))
       panel.querySelector("header button").insertAdjacentHTML("beforebegin", `<button type="button" class="icon-button" data-action="filters-reset" aria-label="Clear filters" title="Clear filters">${icon("eraser")}</button>`);
@@ -190,6 +194,7 @@ export function projectLayout(ctx) {
     moveTo(toolbar.querySelector(":scope > .card-ids-control"), (el) => tools.append(el));
     const tableSort = toolbar.querySelector(':scope > [data-board-menu="table-sorts"]');
     if (tableSort) tools.append(tableSort);
+    moveTo(toolbar.querySelector(':scope > [data-board-menu="data-sources"]'), (el) => tools.append(el));
     // Tree's one control goes with them: a row for it alone would take its height from the tree.
     moveTo($("#view-toolbar .view-controls > .tree-cycle-control"), (el) => tools.append(el));
     moveTo(toolbar.querySelector(":scope > .active-filters"), (el) => tools.append(el));
@@ -357,7 +362,7 @@ export function projectLayout(ctx) {
     if (!toolbar.querySelector('[data-board-menu="filters"]')) return [];
     const fields = [
       ["filter-status", "Status", "all", "status"], ["filter-type", "Type", "all", "type"],
-      ["filter-project", "Project", ""], ["filter-assignee", "Assignee", "", "assignee"], ["filter-priority", "Priority", "", "priority"], ["filter-tag", "Tags", "", "tags"],
+      ["filter-project", "Data source", ""], ["filter-assignee", "Assignee", "", "assignee"], ["filter-priority", "Priority", "", "priority"], ["filter-tag", "Tags", "", "tags"],
       ["filter-due", "Deadline", "", "due"], ["filter-completion", "Completion", "", "status"],
       ["filter-blocked", "Blocked", false], ["filter-archived", "Include archived", false],
       ["capacity-scope", "Scope", "project"], ["capacity-team", "Team", ""],

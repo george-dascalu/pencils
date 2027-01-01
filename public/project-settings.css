@@ -418,7 +418,7 @@
 }
 /* On or off. The box around the switch takes a finger. The dark theme colours each field
    (appearance.css), so these rules start at the page. */
-:is(#settings-panel, .project-create-dialog, #data-source-form) .setting-switch {
+:is(#settings-panel, .project-create-dialog, #data-source-form, .source-menu) .setting-switch {
   appearance: none;
   position: relative;
   flex: none;
@@ -450,7 +450,7 @@
   background: var(--muted);
   transition: transform var(--motion-quick, 100ms) var(--ease-move, ease);
 }
-:is(#settings-panel, .project-create-dialog, #data-source-form) .setting-switch:checked {
+:is(#settings-panel, .project-create-dialog, #data-source-form, .source-menu) .setting-switch:checked {
   border-color: var(--green);
   background: var(--green);
 }
@@ -749,7 +749,7 @@
 }
 @media (pointer: coarse) {
   .settings-find > kbd { display: none; }
-  :is(#settings-panel, .project-create-dialog) .setting-switch { width: 46px; height: 28px; border-radius: 14px; }
+  :is(#settings-panel, .project-create-dialog, .source-menu) .setting-switch { width: 46px; height: 28px; border-radius: 14px; }
   .setting-switch::after { width: 20px; height: 20px; }
   .setting-switch:checked::after { transform: translateX(18px); }
   :is(.setting-table, .rule-matrix, .directory-choices) :is([type="checkbox"], [type="radio"]) { width: 20px; height: 20px; }

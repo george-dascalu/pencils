@@ -1,4 +1,4 @@
-// The issues of a Jira Cloud query as read-only cards (F0.24-63). data-sources.js keeps the copy, and saved-views.js shows it in a saved view.
+// The issues of a Jira Cloud query as read-only cards (F0.24-63). data-sources.js keeps the copy, and source-join.js shows it in a project.
 import { Problem } from "./problem.js";
 import { schema } from "./model.js";
 import { CARD_FIELDS } from "../public/card-fields.js";

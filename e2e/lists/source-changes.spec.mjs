@@ -9,7 +9,7 @@ const app = useCustomApp({
     jira = await fakeJira();
     const garden = await store.createProject({ title: "Garden", key: "GAR" });
     await store.createTask(garden.id, { title: "Dig the bed", status: "todo", due: "2027-01-05" });
-    return { garden, week: await store.createProject({ title: "My week", saved_view: { data_sources: [{ project: garden.id, show: "open" }] } }) };
+    return { garden, week: await store.createProject({ title: "My week", data_sources: [{ id: garden.id, show: "open" }] }) };
   },
   server: () => ({ dataSources: { allowPrivate: true } }),
 });
@@ -17,7 +17,7 @@ const send = async (method, url, body) => (await fetch(`${app.base}/api${url}`, 
 let dataSource;
 test.beforeAll(async () => {
   dataSource = await send("POST", "/organisations/o-default/data-sources", { kind: "jira", title: "Robots", site: jira.site, email: EMAIL, token: TOKEN, jql: "project = OPS", write: true });
-  await send("PATCH", `/projects/${app.week.id}`, { saved_view: { data_sources: [{ project: app.garden.id, show: "open" }], outside: [dataSource.id] }, revision: app.week.revision });
+  await send("PATCH", `/projects/${app.week.id}`, { data_sources: [{ id: app.garden.id, show: "open" }, { id: dataSource.id }], revision: app.week.revision });
 });
 test.afterAll(() => jira.close());
 // Each test starts with the first issue in review, without a plan, and with each step.

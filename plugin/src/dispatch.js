@@ -5,7 +5,7 @@ import { documentsRoutes } from "../../server/http/routes/documents.js";
 import { importsRoutes } from "../../server/http/routes/imports.js";
 import { projectsRoutes } from "../../server/http/routes/projects.js";
 import { recordsRoutes } from "../../server/http/routes/records.js";
-import { savedViewRequest, dataSourceRequest } from "../../server/saved-views.js";
+import { newCardHome, dataSourceRequest } from "../../server/source-join.js";
 import { version } from "../../package.json";
 import { BODIES, BODY } from "../../server/http/bodies.js";
 import { workspaceRoutes } from "../../server/http/routes/workspace.js";
@@ -56,8 +56,9 @@ export async function dispatch(store, { method = "GET", url: address, body }, pe
       mutate: (work) => store.mutate(work, { user: person }),
     };
     if (resource === "projects" && (await dataSourceRequest(ctx))) return answer;
-    const record = resource === "projects" && project ? await store.read(store.file(project, "project")) : null;
-    if (!record?.data.saved_view || !(await savedViewRequest(ctx, record))) await routes(ctx);
+    const home = resource === "projects" && project ? await newCardHome(ctx, await store.read(store.file(project, "project"))) : null;
+    if (home) ctx.project = parts[2] = home.id;
+    await routes(ctx);
   } catch (error) {
     json(error.status || 500, { error: error.message });
     if (!error.status) console.error(error);

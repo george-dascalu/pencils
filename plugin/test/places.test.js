@@ -59,18 +59,3 @@ test("a personal space has documents only, and a folder without projects gives n
   assert.deepEqual(await places(store, empty.vault), []);
   assert.deepEqual([...empty.files.keys()], before);
 });
-
-test("a saved view has the layouts of its cards, comes after the projects, and needs no repair", async () => {
-  const views = "schema:\n  views_off:\n    - board\n    - documents\n    - capacity\n";
-  const memory = memoryVault({ ...organisation("o-default", "Ours"), ...project("p-aweek001", "A week", `saved_view:\n  data_sources:\n    - project: p-garden01\n      show: open\n  new_cards: p-garden01\n${views}`), ...project("p-garden01", "Garden") });
-  const file = "Pencils/Projects/p-aweek001/project.md";
-  memory.put(file, memory.files.get(file).text.replace(/^key: .*\n/m, "")); // a saved view gives no numbers
-  const { projects } = await start(memory);
-  assert.deepEqual(projects.map(({ title, saved_view: savedView }) => [title, savedView]), [["Garden", false], ["A week", true]]);
-  assert.deepEqual(titles(projects[1]), ["Overview", "List", "Tree", "Table", "Kanban", "Calendar", "Timeline"]);
-  const home = makeStore({ adapter: memory.adapter, vault: memory.vault }, "Pencils", { home: true });
-  assert.equal(await home.untidy(), true, "the project has no numbers yet");
-  await home.repair();
-  assert.equal(await home.untidy(), false);
-  assert.equal(memory.files.has("Pencils/Projects/p-aweek001/identity.md"), false);
-});

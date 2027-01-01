@@ -33,7 +33,7 @@ export class Settings extends PluginSettingTab {
     // Not after a wait: a list that joins the open page later stops the window of Obsidian 1.16.2.
     if (this.pencils.known) inbox.addDropdown((list) => {
       list.addOption("", "Off");
-      for (const { id, title, saved_view: savedView } of this.pencils.known) if (!savedView) list.addOption(id, title);
+      for (const { id, title } of this.pencils.known) list.addOption(id, title);
       list.setValue(this.plugin.settings.inbox || "").onChange(async (value) => {
         this.plugin.settings.inbox = value;
         await this.plugin.saveData(this.plugin.settings);
@@ -41,6 +41,11 @@ export class Settings extends PluginSettingTab {
         await home.inbox();
       });
     });
+    new Setting(this.containerEl).setName("Data sources").setDesc("Calendars, Jira queries and lists of notes. Each project can show them beside its own cards.")
+      .addButton((button) => button.setButtonText("Open").setDisabled(!this.pencils.started()).onClick(async () => {
+        this.app.setting?.close(); // not in the published API
+        await this.pencils.openDataSources();
+      }));
     const { last } = this.plugin;
     if (last) new Setting(this.containerEl).setDesc(`Last start: ${(last.ms / 1000).toFixed(1)} s, ${last.cards} cards.`)
       .addButton((button) => button.setButtonText("Copy for a report").onClick(async () => {

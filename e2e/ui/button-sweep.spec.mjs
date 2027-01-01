@@ -121,8 +121,7 @@ test("focus stays on a control after Days, closing New project and Restrict stat
   await page.locator('.sidebar [data-action="project-new"]').first().click();
   const restrict = page.locator("dialog[open] [data-workflow-rules]");
   await page.locator('#project-form [name="title"]').fill("Workflow focus");
-  await page.getByRole("button", { name: "Next", exact: true }).click();
-  await page.getByRole("button", { name: "Next", exact: true }).click();
+  for (const _ of ["Details", "Data sources", "Card types"]) await page.getByRole("button", { name: "Next", exact: true }).click();
   await restrict.check();
   await expect(restrict).toBeChecked();
   await expect(restrict).toBeFocused();

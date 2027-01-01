@@ -1,5 +1,6 @@
 import { kanbanDropChanges, kanbanDropError, inLane } from "./kanban-model.js";
 import { reorderTasks } from "./task-order-model.js";
+import { fromSource } from "./source-join.js";
 import { snapKanbanColumns } from "./kanban-layout.js";
 import { slideMoves } from "./slide-moves.js";
 import { bottomBarTop } from "./popover-position.js";
@@ -187,8 +188,9 @@ export function kanbanDrag(ctx) {
     ordered.push(...hidden);
     column.insertBefore(card, placeholder);
     clean();
-    // In a saved view only the fields change: the order of a card belongs to its project.
-    if (!state.data_sources) {
+    // Of a card of another data source only the fields change: its order belongs there.
+    const other = fromSource(state, task(id));
+    if (!other) {
       state.sort = "order";
       state.sortDir = 1;
       storage.set(`sort:${state.project.id}`, "order");
@@ -198,7 +200,7 @@ export function kanbanDrag(ctx) {
       const saving = Promise.all(
         ordered.flatMap((key, order) => {
           const t = task(key);
-          const patch = { ...(!state.data_sources && t?.order !== order ? { order } : {}), ...(key === id ? changes : {}) };
+          const patch = { ...(!other && !fromSource(state, t) && t?.order !== order ? { order } : {}), ...(key === id ? changes : {}) };
           return t && Object.keys(patch).length ? [patchTask(key, patch, false)] : [];
         }),
       );
@@ -327,14 +329,14 @@ export function kanbanDrag(ctx) {
     (e) => {
       if (drag && e.key === "Escape") clean();
       const card = e.target.closest("[data-drag-task]");
-      if (!card || state.view !== "kanban" || state.data_sources || !e.altKey || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
+      if (!card || state.view !== "kanban" || fromSource(state, task(card.dataset.dragTask)) || !e.altKey || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       const ids = [...card.parentElement.querySelectorAll("[data-drag-task]")].map(el => el.dataset.dragTask);
       const id = card.dataset.dragTask;
       const after = e.key === "ArrowDown";
       const target = ids[ids.indexOf(id) + (after ? 1 : -1)];
-      if (!target) return;
+      if (!target || fromSource(state, task(target))) return;
       const changes = reorderTasks(state.tasks, ids, id, target, after);
       state.sort = "order";
       state.sortDir = 1;

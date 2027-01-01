@@ -1370,7 +1370,8 @@ export function canvasFeatures(ctx) {
         !["board", "drawing"].includes(state.view)
       )
         return true;
-      state.tasks = snapshot.tasks;
+      state.allTasks = snapshot.tasks;
+      const cards = state.tasks; // a board has the project's own cards
       const signature = (b) => JSON.stringify([b.nodes, b.edges]);
       const original = structuredClone(board()),
         base = signature(original);
@@ -1380,7 +1381,7 @@ export function canvasFeatures(ctx) {
         updateProjectFrame(
           next,
           next.nodes.find((n) => n.id === frame.id),
-          snapshot.tasks,
+          cards,
           snapshot.project.title,
           {
             preservePlacement:

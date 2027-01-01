@@ -36,9 +36,12 @@ onDevices(["ipad", "phone"], () => {
     await note("Details");
     await form.getByRole("button", { name: "Next", exact: true }).click();
     await expect(form).toHaveAttribute("data-step", "2");
-    await note("Card types");
+    await note("Data sources");
     await form.getByRole("button", { name: "Next", exact: true }).click();
     await expect(form).toHaveAttribute("data-step", "3");
+    await note("Card types");
+    await form.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(form).toHaveAttribute("data-step", "4");
     await note("Workflow");
     await form.locator("[data-workflow-rules]").check();
     await note("Workflow with rules");

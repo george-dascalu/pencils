@@ -13,7 +13,7 @@ export const shortName = (state, name) =>
   letters(name);
 // A project's people (F0.21-72); one saved before then takes its teams' members, as the server does.
 export function projectPeople(state) {
-  // A saved view has the people of all its data sources, each name one time.
+  // A view has the people of all its data sources, each name one time.
   if (state.data_sources) return state.data_sources.flatMap((dataSource) => dataSource.people).filter((person, i, all) => all.findIndex((other) => other.name === person.name) === i);
   const project = state.project || {}, teams = new Set(project.teams || []);
   const ids = new Set(Array.isArray(project.people) ? project.people

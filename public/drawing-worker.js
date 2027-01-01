@@ -102,9 +102,9 @@ async function dropLostProjects(cache, body) {
     known.push(/^\/api\/projects\/([\w-]+)$/.exec(new URL(url).pathname)?.[1]);
   const lost = known.filter((id) => id && !listed.has(id));
   if (!lost.length) return;
-  // The copy of a saved view holds cards of its projects.
-  for (const { id, saved_view: savedView } of before ? (await (await cache.match("/api/projects")).json()).projects || [] : [])
-    if (savedView?.data_sources.some((dataSource) => lost.includes(dataSource.project))) lost.push(id);
+  // The copy of a project holds the cards of its data sources.
+  for (const { id, data_sources: dataSources } of before ? (await (await cache.match("/api/projects")).json()).projects || [] : [])
+    if (dataSources?.some((dataSource) => lost.includes(dataSource.id))) lost.push(id);
   for (const name of [...ACROSS, ...lost.map((id) => `projects/${id}`)])
     await cache.delete(`/api/${name}`);
 }

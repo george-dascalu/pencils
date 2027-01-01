@@ -108,6 +108,7 @@ onDevices(["desktop", "ipad", "phone"], () => {
     const form = page.locator("#project-form"), next = () => form.getByRole("button", { name: "Next", exact: true }).click();
     await form.getByLabel("Project name", { exact: true }).fill("Bridge walk");
     await next();
+    await next(); // past the data sources
     await expect(form.locator(".type-table")).toBeVisible();
     await expect(form.locator(".workflow-statuses")).toBeHidden();
     await form.getByLabel("Story icon").selectOption("star");
@@ -152,7 +153,7 @@ test("New project over Settings has its own controls: no id is on the page two t
   await clickControl(page.locator('.sidebar [data-action="project-new"]'));
   const form = page.locator("#project-form.project-create-form, dialog #project-form");
   await form.getByLabel("Project name", { exact: true }).fill("Bridge walk");
-  await form.getByRole("button", { name: "Next", exact: true }).click();
+  for (const _ of [1, 2]) await form.getByRole("button", { name: "Next", exact: true }).click();
   await expect(form.getByLabel("Rule", { exact: true })).toBeVisible();
   await form.getByRole("button", { name: "Next", exact: true }).click();
   await expect(form.getByRole("switch", { name: "Restrict status changes" })).toBeVisible();

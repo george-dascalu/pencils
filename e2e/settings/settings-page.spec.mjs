@@ -42,7 +42,7 @@ test("without a project open, Settings shows no project section", async ({ page 
   await page.goto(`${app.base}/#home`);
   await openSettingsPage(page);
   await expect(page.locator(".settings-navigation h1")).toHaveText("Settings");
-  await expect(nav(page).locator("a")).toHaveText(["Appearance", "Boards & pen", "Bars & lists", "Hotkeys", "Account & phone", "Details & people", "Backups & accounts", "Debug"]);
+  await expect(nav(page).locator("a")).toHaveText(["Appearance", "Boards & pen", "Bars & lists", "Hotkeys", "Account & phone", "Details & people", "Data sources", "Backups & accounts", "Debug"]);
   await page.locator("[data-action=settings-close]").click();
   await expect(page.locator(".settings-navigation")).toHaveCount(0);
 });

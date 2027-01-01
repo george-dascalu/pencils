@@ -56,7 +56,7 @@ test("turning fields off in Settings hides them and the views that need them, an
     await expect(form.locator(part), part).toBeHidden();
   await expect(form.getByRole('region', {name: 'Notes', exact: true})).toHaveCount(0);
   await page.keyboard.press("Escape");
-  // A saved default layout that's now hidden stays chosen, so saving Layouts keeps it.
+  // A saved default view that's now hidden stays chosen, so saving Views keeps it.
   const { project } = await app.store.snapshot(s.project.id);
   await app.store.updateProject(s.project.id, { revision: project.revision, default_view: "kanban" });
   await page.goto(url(s, "settings/views"));

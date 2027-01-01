@@ -29,7 +29,7 @@ onDevices(["phone"], () => {
   test("Settings opens on the list, a section has the screen, and Back goes to the list, then to the project", async ({ page }) => {
     await page.goto(`${app.base}/#project/${app.project.id}/list`);
     await openSettingsPage(page);
-    await expect(links(page)).toHaveCount(20);
+    await expect(links(page)).toHaveCount(22);
     await expect(title(page)).toHaveCount(0);
     const boxes = await links(page).evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map(({ left, right, height }) => ({ left, right, height })));
     for (const box of boxes) {
@@ -58,14 +58,14 @@ onDevices(["phone"], () => {
 
   test("the browser's Back and a direct link work with the list", async ({ page }) => {
     await page.goto(url("views"));
-    await expect(title(page)).toHaveText("Layouts");
+    await expect(title(page)).toHaveText("Views");
     await back(page, "All settings").tap();
     await links(page).filter({ hasText: "Hotkeys" }).tap();
     await expect(title(page)).toHaveText("Hotkeys");
     await page.goBack();
-    await expect(links(page)).toHaveCount(20);
+    await expect(links(page)).toHaveCount(22);
     await page.reload();
-    await expect(links(page)).toHaveCount(20);
+    await expect(links(page)).toHaveCount(22);
     // A page of a section goes back to its section.
     await page.goto(url("sources/new"));
     await expect(page.locator("#source-config")).toBeVisible();
@@ -75,7 +75,7 @@ onDevices(["phone"], () => {
 
   test("a phone that turns to a wide screen shows the list and a section", async ({ page }) => {
     await page.goto(url("all"));
-    await expect(links(page)).toHaveCount(20);
+    await expect(links(page)).toHaveCount(22);
     await page.setViewportSize({ width: 900, height: 420 });
     await expect(title(page)).toHaveText("General");
     await expect(links(page).first()).toBeVisible();
@@ -84,11 +84,11 @@ onDevices(["phone"], () => {
   test("without a project, the list has the sections that are there", async ({ page }) => {
     await page.goto(`${app.base}/#home`);
     await openSettingsPage(page);
-    await expect(links(page)).toHaveCount(8);
+    await expect(links(page)).toHaveCount(9);
     await links(page).filter({ hasText: "Debug" }).tap();
     await expect(title(page)).toHaveText("Debug");
     await back(page, "All settings").tap();
-    await expect(links(page)).toHaveCount(8);
+    await expect(links(page)).toHaveCount(9);
   });
 });
 

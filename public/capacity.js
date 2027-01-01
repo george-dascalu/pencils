@@ -3,7 +3,7 @@ import { projectPeople } from "./teams.js";
 import { fieldOn } from "./card-fields.js";
 import { offlineCopy } from "./offline-copy.js";
 import { stepIn } from "./motion.js";
-import { configOf } from "./saved-views.js";
+import { configOf } from "./source-join.js";
 const DAY = 86400000;
 const stamp = (value) =>
   /^\d{4}-\d{2}-\d{2}$/.test(value || "")
@@ -14,6 +14,8 @@ export function weekStart(value) {
   const date = stamp(value);
   return key(date - ((new Date(date).getUTCDay() + 6) % 7) * DAY);
 }
+// A person in two organisations has two IDs, and the table has one row for the name.
+const worksOn = (config, person, task) => (task.assignee_id && !config.homes ? person.id === task.assignee_id : person.name === task.assignee);
 export function capacityData(tasks, people, week, config = { done: ["done"] }) {
   const start = stamp(weekStart(week)),
     end = start + 6 * DAY;
@@ -51,10 +53,7 @@ export function capacityData(tasks, people, week, config = { done: ["done"] }) {
     )
       continue;
     const row =
-      rows.find((p) =>
-        // A person in two organisations has two IDs, and a saved view has one row for the name.
-        task.assignee_id && !config.homes ? p.id === task.assignee_id : p.name === task.assignee,
-      ) || unassigned;
+      rows.find((p) => worksOn(config, p, task)) || unassigned;
     const a = stamp(task.start || task.due),
       b = stamp(task.due || task.start);
     if (!Number.isFinite(a) || !Number.isFinite(b) || b < a) {
@@ -144,9 +143,7 @@ export function capacityView(ctx) {
     );
     const visibleTask = (t) =>
       !selected ||
-      people.some((p) =>
-        t.assignee_id ? t.assignee_id === p.id : t.assignee === p.name,
-      );
+      people.some((p) => worksOn(state.config, p, t));
     const amount = (p) => (unit === "hours" ? p.hours : p.count),
       limit = (p) =>
         unit === "hours"

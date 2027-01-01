@@ -72,6 +72,7 @@ test("a link opens a card, a board and the form of a new card, and says what it 
   await rows().first().waitFor({ timeout: 8000 });
   await link({ card: made.now.key });
   await expect(tabTitle()).toHaveText("Buy soil");
+  await expect.poll(() => page.evaluate(() => window.app.workspace.getMostRecentLeaf().working)).toBe(false); // a tab that Obsidian still opens ignores the next request
   await link({ project: made.project.key, view: "board", board: made.board.id });
   await expect(tabTitle()).toHaveText(made.board.title);
   await link({ new: "card", project: "ORCH" });

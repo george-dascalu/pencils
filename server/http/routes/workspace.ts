@@ -3,7 +3,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { Problem } from "../../problem.js";
 import { sourceAccess } from "../../source-access.js";
-import { savedViewFollows, whoOf } from "../../saved-views.js";
+import { followsSource, shownSources, whoOf } from "../../source-join.js";
 import { BACKUP_BYTES } from "../../../public/backup-limits.js";
 import { input } from "../helpers.js";
 import type { RequestContext, Input } from "../contracts.js";
@@ -102,13 +102,13 @@ export async function workspaceRoutes(ctx: RequestContext): Promise<unknown> {
     };
     const follows = async (id: string) => {
       try {
-        return await savedViewFollows({ ...ctx, user: current }, await store.read(store.file(subscription, "project")), id);
+        return await followsSource({ ...ctx, user: current }, await store.read(store.file(subscription, "project")), id);
       } catch {
         return false;
       }
     };
     const changed = async (version: number, change: { project?: string } = {}) => {
-      // A saved view follows the projects that it shows (its data sources).
+      // A project follows its data sources.
       if (subscription && change.project && change.project !== subscription && !(await follows(change.project)))
         return;
       if (!subscription && change.project && !(await opens(change.project)))
@@ -178,9 +178,13 @@ export async function workspaceRoutes(ctx: RequestContext): Promise<unknown> {
       if (!sourceAccess(user, accessProject))
         throw new Problem(403, "This project contains private source data.");
     }
-    if (method === "GET")
-      return json(200, data.version ? await store.historyVersion(data.file, data.version)
-        : await store.historyPage(data.file, { cursor: url.searchParams.get("cursor") || "", limit: url.searchParams.get("limit") }));
+    // An earlier version can name a project that this person cannot open.
+    const shown = (saved: Input) => (record.data.kind === "project" ? shownSources(ctx, saved) : saved);
+    if (method === "GET") {
+      if (!data.version) return json(200, await store.historyPage(data.file, { cursor: url.searchParams.get("cursor") || "", limit: url.searchParams.get("limit") }));
+      const old = await store.historyVersion(data.file, data.version);
+      return json(200, { ...old, data: await shown(old.data) });
+    }
     if (method === "POST") {
       if (record.data.kind === "project") {
         const previous = await store.historyVersion(data.file, data.version);
@@ -188,9 +192,9 @@ export async function workspaceRoutes(ctx: RequestContext): Promise<unknown> {
       }
       return json(
         200,
-        await mutate(() =>
+        await shown(await mutate(() =>
           store.restoreVersion(data.file, data.version, data.revision),
-        ),
+        )),
       );
     }
   }
@@ -271,6 +275,7 @@ export async function workspaceRoutes(ctx: RequestContext): Promise<unknown> {
           auth.allow(user, o.id),
         ),
         warnings: user.admin ? data.warnings : [],
+        notes: Boolean(ctx.dataSources?.notes && user.admin), // this person can add a list of notes
       });
     }
     if (method === "POST") {
@@ -291,7 +296,7 @@ export async function workspaceRoutes(ctx: RequestContext): Promise<unknown> {
       );
     }
   }
-  // A data source that is not a project belongs to the organisation, so each of its saved views can show it (F0.24-61).
+  // A data source that is not a project belongs to the organisation, so each of its projects can show it (F0.24-61).
   if (resource === "organisations" && parts[3] === "data-sources") {
     auth.require(user, project, method !== "GET");
     const { dataSources } = ctx, data = await input(req), who = whoOf(ctx, project);

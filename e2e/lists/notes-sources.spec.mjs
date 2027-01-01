@@ -1,4 +1,4 @@
-// A folder or a tag of Obsidian is a data source (F0.24-64): its notes show as read-only cards in each layout of a saved view.
+// A folder or a tag of Obsidian is a data source (F0.24-64): its notes show as read-only cards in each view of a project that chooses it.
 import fs from "node:fs/promises";
 import path from "node:path";
 import { test, expect, onDevices } from "../fixtures.mjs";
@@ -15,14 +15,14 @@ const app = useCustomApp({
     await fs.writeFile(path.join(vault, "Idea.md"), "An #idea for later.");
     const garden = await store.createProject({ title: "Garden", key: "GAR" });
     await store.createTask(garden.id, { title: "Dig the bed", status: "todo", due: "2026-11-02" });
-    return { garden, week: await store.createProject({ title: "My week", saved_view: { data_sources: [{ project: garden.id, show: "open" }] } }) };
+    return { garden, week: await store.createProject({ title: "My week", data_sources: [{ id: garden.id, show: "open" }] }) };
   },
   server: () => ({ sources: { env: { OBSIDIAN_ROOT: vault } } }),
 });
 test.beforeAll(async () => {
   const send = async (method, url, body) => (await fetch(`${app.base}/api${url}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
   const { id } = await send("POST", "/organisations/o-default/data-sources", { kind: "notes", title: "Books", folder: "Reading" });
-  await send("PATCH", `/projects/${app.week.id}`, { saved_view: { data_sources: [{ project: app.garden.id, show: "open" }], outside: [id] }, revision: app.week.revision });
+  await send("PATCH", `/projects/${app.week.id}`, { data_sources: [{ id: app.garden.id, show: "open" }, { id }], revision: app.week.revision });
 });
 test.afterAll(() => fs.rm(vault, { recursive: true, force: true }));
 async function open(page, view) {
@@ -47,8 +47,7 @@ test("a person adds a list of notes by a folder or a tag, and a wrong folder say
   await form.getByLabel("Folder").fill("Reading");
   await form.getByLabel("Tag").fill("idea");
   await add.click();
-  await expect(page.getByRole("switch", { name: "Ideas" })).toBeChecked();
-  await expect(page.locator("[data-settings-save]")).toHaveText("Saved");
+  await expect(page.locator("[data-source]", { hasText: "Ideas" })).toContainText("Notes of Obsidian in Reading with the tag #idea, read-only");
   // An empty field takes the folder away.
   await page.locator("summary[aria-label='More for Ideas']").click();
   await page.getByRole("button", { name: "Change the note list" }).click();
@@ -56,13 +55,16 @@ test("a person adds a list of notes by a folder or a tag, and a wrong folder say
   await form.getByLabel("Folder").fill("");
   await form.getByRole("button", { name: "Save" }).click();
   await expect(form).toHaveCount(0);
+  await page.locator(".settings-navigation a", { hasText: "Project sources" }).click();
+  await page.getByRole("switch", { name: "Ideas" }).click();
+  await expect(page.locator("[data-settings-save]")).toHaveText("Saved");
   await open(page, "list");
   await expect(page.locator(".task-row", { hasText: "Idea" })).toBeVisible();
   await open(page, "settings/data-sources");
   await page.locator("summary[aria-label='More for Ideas']").click();
   await page.getByRole("button", { name: "Delete the note list" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete the note list" }).click();
-  await expect(page.getByRole("switch", { name: "Ideas" })).toHaveCount(0);
+  await expect(page.locator("[data-source]", { hasText: "Ideas" })).toHaveCount(0);
   expect(await fs.readFile(path.join(vault, "Idea.md"), "utf8")).toBe("An #idea for later.");
 });
 
@@ -81,9 +83,10 @@ test("a text that a person types is safe when the cards of a new list come late"
   await page.evaluate((id) => { location.hash = `project/${id}/list`; }, app.week.id);
   const field = page.locator(".task-row", { hasText: "GAR-1" }).locator(".task-title");
   await field.fill("Dig the bed at");
+  // The list of changes asks for all the cards: the page has them with the second answer.
+  const all = page.waitForResponse((answer) => new RegExp(`/api/projects/${app.week.id}(\\?|$)`).test(answer.url()));
   go();
-  const fresh = await page.waitForResponse((answer) => new RegExp(`/api/projects/${app.week.id}(/delta|\\?|$)`).test(answer.url()));
-  await fresh.finished();
+  await (await all).finished();
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   await expect(field).toHaveValue("Dig the bed at");
   await expect(field).toBeFocused();

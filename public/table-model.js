@@ -1,6 +1,6 @@
 import { fieldOn } from "./card-fields.js";
 import { projectTags } from "./project-tags.js";
-import { configOf, projectName } from "./saved-views.js";
+import { configOf, projectName } from "./source-join.js";
 import { validQuery, compileQuery } from "./query-model.js";
 // Shared table rules: no task mutations, stable ordering, and empty values last.
 export const tableFieldKeys =
@@ -10,7 +10,7 @@ export function tableFields(config) {
     ["type", "Type", "options"],
     ["key", "ID", "text"],
     ["title", "Title", "text"],
-    ...(config.homes ? [["project", "Project", "options"]] : []),
+    ...(config.homes ? [["project", "Data source", "options"]] : []),
     ["assignee", "Assignee", "options"],
     ["status", "Status", "options"],
     ["priority", "Priority", "options"],

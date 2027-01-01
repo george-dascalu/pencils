@@ -15,6 +15,8 @@ export const SECTION_WORDS = {
   trash: "restore deleted",
   audit: "history changes who",
   advanced: "remove version history",
+  "data-sources": "calendar ics ical google outlook jira query token obsidian notes folder tag add delete",
+  "project-sources": "calendar jira notes another project show cards",
   organisation: "teams hours capacity short name time off working days",
   backups: "restore recovery users password access",
   diagnostics: "error problem log search index",

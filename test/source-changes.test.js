@@ -26,19 +26,19 @@ async function start(t, jira, { accounts = false, more = { write: true }, who = 
     return { status: answer.status, data: await answer.json() };
   };
   const dataSource = (await call("POST", "/organisations/o-default/data-sources", { kind: "jira", title: "Work", site: jira.site, email: EMAIL, token: TOKEN, jql: "project = OPS", ...more })).data;
-  const savedView = (await call("POST", "/projects", { title: "My week", saved_view: { data_sources: [{ project: garden.id }], outside: [dataSource.id] } })).data;
-  const shown = async (user) => (await call("GET", `/projects/${savedView.id}`, null, user)).data, card = async (user, n = 1) => (await shown(user)).tasks.find((task) => task.id === `${dataSource.id}-${n}`);
+  const week = (await call("POST", "/projects", { title: "My week", data_sources: [{ id: garden.id }, { id: dataSource.id }] })).data;
+  const shown = async (user) => (await call("GET", `/projects/${week.id}`, null, user)).data, card = async (user, n = 1) => (await shown(user)).tasks.find((task) => task.id === `${dataSource.id}-${n}`);
   const change = async (body, user) => call("PATCH", `/projects/${dataSource.id}/tasks/${dataSource.id}-1`, { revision: (await card(user)).revision, ...body }, user);
-  return { root, store, call, dataSource, savedView, shown, card, change };
+  return { root, store, call, dataSource, week, shown, card, change };
 }
 
 test("a new status goes to Jira by the one step that leads there, and each page gets the answer of Jira", async (t) => {
-  const jira = await jiraServer(t), { call, dataSource, savedView, shown, card, change } = await start(t, jira);
+  const jira = await jiraServer(t), { call, dataSource, week, shown, card, change } = await start(t, jira);
   assert.deepEqual([dataSource.write, (await card()).source.fields], [true, ["start", "due", "start_time", "due_time", "status"]]);
   const { version } = await shown(), searches = jira.searches, { status, data } = await change({ status: "todo" });
   assert.deepEqual([status, data.id, data.project, data.status, data.source.status], [200, `${dataSource.id}-1`, dataSource.id, "todo", "To Do"]);
   assert.deepEqual(jira.writes, [["POST", "/rest/api/3/issue/1/transitions", { transition: { id: "31" } }]]);
-  assert.equal((await call("GET", `/projects/${savedView.id}/delta?since=${version}`)).data.full, true);
+  assert.equal((await call("GET", `/projects/${week.id}/delta?since=${version}`)).data.full, true);
   assert.deepEqual([(await card()).status, jira.searches], ["todo", searches], "the search of Jira can be behind, so Pencils does not ask it again");
 });
 
@@ -82,14 +82,14 @@ test("two steps to one status have the name of the step, and a Jira that does no
 });
 
 test("a server never changes a note, also if the record of the list allows it", async (t) => {
-  const vault = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-changes-")), jira = await jiraServer(t), { call, savedView } = await start(t, jira, { env: { OBSIDIAN_ROOT: vault } }), text = "---\nstatus: reading\n---\n";
+  const vault = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-changes-")), jira = await jiraServer(t), { call, week } = await start(t, jira, { env: { OBSIDIAN_ROOT: vault } }), text = "---\nstatus: reading\n---\n";
   t.after(() => fs.rm(vault, { recursive: true, force: true }));
   await fs.mkdir(path.join(vault, "R"));
   await fs.writeFile(path.join(vault, "R/Dune.md"), text);
   const made = await call("POST", "/organisations/o-default/data-sources", { kind: "notes", title: "Books", folder: "R", write: true });
   assert.deepEqual([made.status, made.data.write], [201, true]);
-  await call("PATCH", `/projects/${savedView.id}`, { saved_view: { ...savedView.saved_view, outside: [made.data.id] }, revision: (await call("GET", `/projects/${savedView.id}`)).data.project.revision });
-  const dune = (await call("GET", `/projects/${savedView.id}`)).data.tasks.find((task) => task.title === "Dune");
+  await call("PATCH", `/projects/${week.id}`, { data_sources: [...week.data_sources, { id: made.data.id }], revision: (await call("GET", `/projects/${week.id}`)).data.project.revision });
+  const dune = (await call("GET", `/projects/${week.id}`)).data.tasks.find((task) => task.title === "Dune");
   assert.deepEqual(dune.source.fields, []);
   assert.equal((await call("PATCH", `/projects/${made.data.id}/tasks/${dune.id}`, { status: "done" })).status, 403);
   assert.equal(await fs.readFile(path.join(vault, "R/Dune.md"), "utf8"), text);
@@ -126,12 +126,12 @@ test("only the person of the token changes an issue, and only if the data source
 });
 
 test("the dates of an issue are a plan that stays in Pencils", async (t) => {
-  const jira = await jiraServer(t), { root, store, call, dataSource, savedView, shown, card, change } = await start(t, jira, { more: {} });
+  const jira = await jiraServer(t), { root, store, call, dataSource, week, shown, card, change } = await start(t, jira, { more: {} });
   const { version } = await shown(), timed = { start: "2027-01-11", due: "2027-01-11", start_time: "09:00", due_time: "10:30" };
   const { data } = await change(timed), dates = ({ start, due, start_time, due_time }) => ({ start, due, start_time, due_time });
   assert.deepEqual([dates(data), data.source.due], [timed, "2027-01-08"]);
   assert.deepEqual([dates(await card()), (await card(undefined, 2)).due], [timed, "2027-01-08"]);
-  assert.equal((await call("GET", `/projects/${savedView.id}/delta?since=${version}`)).data.full, true);
+  assert.equal((await call("GET", `/projects/${week.id}/delta?since=${version}`)).data.full, true);
   assert.match(await fs.readFile(path.join(root, "Organisations/o-default.md"), "utf8"), /2027-01-11/);
   assert.ok(!JSON.stringify((await call("GET", "/organisations/o-default")).data).includes("2027-01-11") && !JSON.stringify((await shown()).outside).includes("2027-01-11"), "only the card has the plan");
   // A part of the dates keeps the others, and a wrong one changes nothing.

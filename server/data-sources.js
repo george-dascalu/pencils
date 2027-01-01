@@ -159,7 +159,7 @@ export class DataSources {
     await this.links.set(id, link);
     await this.saved.set(id, text && JSON.stringify({ at: copy.at, query: copy.query, text }));
   }
-  // A deleted data source leaves each saved view of its organisation too.
+  // A deleted data source leaves each project of its organisation too.
   async remove(organisation, id, { admin = true } = {}) {
     let near;
     await this.change(organisation, (dataSources) => {
@@ -169,10 +169,10 @@ export class DataSources {
       if (near && !admin) throw new Problem(403, "Only an administrator can change the notes of this server.");
       return dataSources.filter((dataSource) => dataSource !== gone);
     });
-    for (const { id: project, saved_view: savedView } of (await this.store.list(organisation)).projects) {
-      if (!Array.isArray(savedView?.outside) || !savedView.outside.includes(id)) continue;
-      const file = this.store.file(project, "project"), record = await this.store.read(file), outside = savedView.outside.filter((one) => one !== id);
-      await this.store.write(file, { ...record.data, saved_view: { ...savedView, outside }, updated: today() }, record.body, record);
+    for (const { id: project, data_sources: list } of (await this.store.list(organisation)).projects) {
+      if (!Array.isArray(list) || !list.some((one) => one?.id === id)) continue;
+      const file = this.store.file(project, "project"), record = await this.store.read(file), left = list.filter((one) => one?.id !== id);
+      await this.store.write(file, { ...record.data, data_sources: left.length ? left : undefined, updated: today() }, record.body, record);
     }
     if (!near) await this.keep(id, null, {});
     this.copies.delete(id);
@@ -205,7 +205,7 @@ export class DataSources {
       if (current() && !KINDS[dataSource.kind].near) await this.saved.set(dataSource.id, JSON.stringify({ at: copy.at, query: copy.query, text }));
     } catch (problem) { Object.assign(copy, { error: problem.message, tried: Date.now() }); }
     if (!current()) return;
-    // The pages ask for the events of a calendar, and get the cards with those of the saved view: they must know of new ones.
+    // The pages ask for the events of a calendar, and get the cards with those of the project: they must know of new ones.
     if (givesCards(dataSource) && (error !== copy.error || JSON.stringify(data) !== JSON.stringify(copy.data))) copy.version = this.store.announce({ project: dataSource.id, kind: "data-source", id: dataSource.id });
   }
   // The path of a note that is a card of this data source.
@@ -215,7 +215,7 @@ export class DataSources {
     for (const [id, dataSource] of this.near) if (this.copies.has(id)) { this.copies.get(id).tried = 0; await this.copy(dataSource); }
   }
   wait(work) { return Promise.race([work, new Promise((done) => setTimeout(done, this.patience))]); }
-  // The cards of these data sources, with what the page must say about each one. A slow Jira does not keep a saved view waiting: the
+  // The cards of these data sources, with what the page must say about each one. A slow Jira does not keep a page waiting: the
   // cards come with the next change. who: { by, write }, the person and whether they can change this organisation.
   cards(dataSources, who) {
     return Promise.all(dataSources.filter(givesCards).map(async (dataSource) => {

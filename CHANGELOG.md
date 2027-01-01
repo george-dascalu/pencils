@@ -5,43 +5,50 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Added
-- **F0.24-65** You can change the cards of Jira and of your notes in a view.
+- **F0.24-68** Each view of a project chooses which of its data sources it shows.
+  - In the bar of List, Tree, Table, Kanban, Calendar, Timeline or Capacity, press "Sources". Turn each source on or off, also the cards of the project itself. On a phone, the switches are in View options.
+  - Each view keeps its own choice. It is the same for each person and on each device.
+  - The events of a calendar show only in the Calendar, and the menu says so.
+- **F0.24-67** A project chooses its data sources: other projects, calendars, Jira queries and lists of notes.
+  - A new project has the step "Data sources". For a project that you have, open Settings → Project sources.
+  - For another project, choose "Open cards" or "All cards".
+  - A new card goes to the open project. The form has a field "Project" if you want it in another one.
+  - The manual order is only for the cards of the project itself. The cards of other sources come after them. The Overview counts only the project's own cards.
+- **F0.24-66** Settings → Data sources is one list of the calendars, the Jira queries and the lists of notes of an organisation.
+  - Add, change and delete them there. Each row says how many projects use the source.
+  - In Obsidian, the settings of the plugin have a button that opens this list.
+  - In the Connections of a project, the group "Data sources" is now "Connected sources", because it imports cards into that one project.
+- **F0.24-65** You can change the cards of Jira and of your notes in Pencils.
   - In Settings → Data sources, open the menu of a Jira query or a note list, and turn on "Allow changes". It is off at first.
   - A new status of an issue goes to Jira, under the name of the person who gave the token. Only this person can change it. If Jira has more than one next step, press the card and choose the step.
   - You can give an issue your own dates, for example with a drag in the Calendar. They are your plan: they stay in Pencils, and Jira does not get them. The details of the issue show the due date of Jira too. Clear the dates to go back to it.
   - In Obsidian, a new status, priority or date of a note goes to its properties. They keep their names, and the text of the note stays as it is. On a server, the notes stay read-only.
   - If an issue changed in Jira after you saw it, Pencils shows the new one first and changes nothing.
-- **F0.24-64** A view can show notes of Obsidian beside its cards.
-  - In the settings of a view, open Data sources and press "Add a note list". Give it a folder, a tag, or both. Each view of the organisation can then use it.
+- **F0.24-64** A project can show notes of Obsidian beside its cards.
+  - In Settings → Data sources, press "Add a note list". Give it a folder, a tag, or both.
   - Each note is a card with the properties of the note: title, status, due, start, priority, assignee and tags. A note without a status is in To do, and a status such as Done, Finished or Read puts it in Done.
-  - In Obsidian, press the card to open its note. A change of a note shows in the view after a moment.
+  - In Obsidian, press the card to open its note. A change of a note shows after a moment.
   - A list shows up to 1,000 notes, and the notes of Pencils itself are not in it.
   - On a server, an administrator adds the list. The server needs `OBSIDIAN_ROOT`. Each person who can open the organisation sees the names and the properties of these notes, and not their text.
-- **F0.24-63** A view can show issues of Jira beside its cards.
-  - In the settings of a view, open Data sources and press "Add a Jira query". Give it the address of your Jira, your e-mail, an API token and a query (JQL). The query at the start finds your open issues. Each view of the organisation can then use it.
-  - The issues show as cards in each layout: in Kanban in the columns To do, In progress and Done, with their own status beside the title. Press an issue to see its details and the button "Open in Jira".
+- **F0.24-63** A project can show issues of Jira beside its cards.
+  - In Settings → Data sources, press "Add a Jira query". Give it the address of your Jira, your e-mail, an API token and a query (JQL). The query at the start finds your open issues.
+  - The issues show as cards in each view: in Kanban in the columns To do, In progress and Done, with their own status beside the title. Press an issue to see its details and the button "Open in Jira".
   - Pencils reads the issues again after 15 minutes. It shows up to 1,000 issues for each query. If Jira does not answer, the issues of the last time stay, and the page says so.
   - The token is a secret. The server keeps it encrypted, and Obsidian keeps it on your device. It goes only to the address that you gave with it, and it is in no note. Another person must give their own token to change your query.
-- **F0.24-61** A view can show the events of your calendars beside its cards.
-  - In the settings of a view, open Data sources and press "Add a calendar". Give it the iCal link of a calendar, for example from Google Calendar, Outlook or iCloud. Each view of the organisation can then use this calendar.
-  - The events show in the Calendar of the view: in Month, Week and Agenda, and in a row "Events" of the Planner. Press an event to see its place, its text and its link.
-  - The events are read-only, and they are not cards. They do not show in List, Kanban or the other layouts.
+- **F0.24-61** A project can show the events of your calendars in its Calendar.
+  - In Settings → Data sources, press "Add a calendar". Give it the iCal link of a calendar, for example from Google Calendar, Outlook or iCloud.
+  - The events show in Month, Week and Agenda, and in a row "Events" of the Planner. Press an event to see its place, its text and its link.
+  - The events are read-only, and they are not cards. They do not show in List, Kanban or the other views.
   - Pencils reads a calendar again after 15 minutes. Without the network, the events of the last time stay.
   - The link is a secret. The server keeps it encrypted, and Obsidian keeps it on your device. It is in no note, so each device with Obsidian needs the link one time.
-- **F0.24-59** A **view** shows the cards of several projects in one place. Each project in it is a **data source**.
-  - Press + beside "Views" in the sidebar, give the view a name, and choose its projects. For each one, choose open cards or all cards.
-  - A view has the layouts Overview, List, Tree, Table, Kanban, Calendar, Timeline and Capacity. You can filter, group and sort by project.
+- **F0.24-59** A project can show the cards of other projects beside its own.
+  - You can filter, group and sort by data source in List, Tree, Table, Kanban, Calendar, Timeline and Capacity.
   - Each card stays in its project. A change goes there, with the statuses, the people and the fields of that project. Each project keeps its own columns in Kanban; equal statuses share a column.
-  - A new card has a field "Project". In Settings → Data sources you choose the project that it starts with.
-  - You see only the cards of the projects that you can open. If you delete a view, no card is deleted.
-  - In Obsidian, the panel has a button "New view", and the views are below the projects.
-  - List, Kanban, Calendar and the others are now called layouts, because a view is now something that you make. In the settings of a project, "Views" is now "Layouts" and "Default view" is now "Default layout". In Search, "Open Kanban view" is now "Open Kanban".
-  - In the Connections of a project, the group "Data sources" is now "Connected sources", because a data source now belongs to a view.
-  - In Obsidian, the command "Open a view, a board or a document" is now "Open a project or a view". It opens the same pages.
+  - You see only the cards of the projects that you can open.
 
 ### Fixed
 - **F0.24-62** Ten browser tests use a fixed day. In a new year, a row shows the year of a date, and the tests expected it without the year. You see no difference in Pencils.
-- **F0.24-60** In Obsidian, the tab of a new project shows its List. Before, the tab stayed empty until you opened another layout.
+- **F0.24-60** In Obsidian, the tab of a new project shows its List. Before, the tab stayed empty until you opened another view.
 - **F0.24-58** The browser test for the button at the bottom of a board card rounds the distance that it measures. On a phone, a board now opens at the zoom that fits its first frame, and Safari's engine then gives 1.99997 and not 2. You see no difference in Pencils.
 
 ## 0.24.57 — 2026-12-31

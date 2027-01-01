@@ -2,78 +2,91 @@
 
 Owner request of 1 January 2027: data sources and views as in Grafana, with several sources in one view.
 
+The first build had a second kind of project, the "saved view", with a list of its own in the sidebar. On the same day the owner asked for this instead: "I want to be able to set data sources in the settings […] And a new project selects multiple sources and can customise the views to show them." This document has the design after that request. Nothing of the first build was in a release.
+
 ## Words
 
-- **Data source**: a source of cards. A Pencils project is a data source. A calendar link, a Jira query and a list of notes are data sources too.
-- **View**: it shows the cards of one or more data sources, and a person saves it under a name. In the code and below, it is a "saved view" (`saved_view`).
-- **Layout**: List, Tree, Table, Kanban, Calendar and so on. Each view has them, and so does each project. Their older name in the code is "view" (`state.view`, `views_off`), and it stays there.
+- **Data source**: a source of cards or events. Each Pencils project is one. A calendar link, a Jira query and a list of notes are data sources too.
+- **View**: List, Tree, Table, Kanban, Calendar, Timeline or Capacity, as before. Each view of a project shows the data sources that are on in it.
+- **Connected source**: an older import of one project (Settings → Connections). It copies its items into the project.
 
-The first names were "Well" and "Leaf". The owner changed them on the same day, before a release, so no file has them.
+## Where a person sets them
 
-## What a saved view is
+| Place | What it does |
+|---|---|
+| Settings → Data sources (organisation) | Adds, changes and deletes the calendars, the Jira queries and the lists of notes. Each row says how many projects use it |
+| New project, step 2; Settings → Project sources | Chooses the sources of one project: a switch for each of the list, and "Off", "Open cards" or "All cards" for each other project |
+| The Data sources menu in the bar of a view | Turns each source of the project, and its own cards, off and on in this view |
+| The settings of the plugin in Obsidian | A button opens Settings → Data sources |
 
-A saved view is a project record (`Projects/<id>/project.md`) with one more property. It holds no cards, no boards and no documents.
+A new data source is on in no project, because it belongs to the organisation. A project always has its own cards.
+
+## The record
+
+The note of the project (`Projects/<id>/project.md`) has one more property.
 
 ```yaml
-kind: project
-saved_view:
-  data_sources:
-    - project: p-1a2b3c4d
-      show: open        # open or all
-    - project: p-5e6f7a8b
-      show: all
-  new_cards: p-1a2b3c4d # the data source that gets a new card
+data_sources:
+  - id: p-1a2b3c4d     # another project
+    show: open         # open or all
+  - id: ds-5e6f7a8b    # a calendar, a Jira query or a list of notes
+    off: [kanban]      # the views that do not show it
+  - id: p-9f8e7d6c     # the project itself, only while its own cards are off in a view
+    off: [timeline]
 ```
 
-So a saved view has an address, an organisation, a name, a colour, bookmarks, an audit log and a backup with no new code. The sidebar, Home and the plugin's panel list it with the projects.
+The choice of a view is in the project, so it is the same for each person and on each device. Sources are not transitive: a project shows the own cards of another project, and not the sources of that project. A personal space is never a data source and has none.
 
 ## How it works
 
-`server/saved-views.js` holds all the rules. The HTTP server and the plugin's `dispatch.js` both call it, so a saved view works the same in the app and in Obsidian.
+`server/source-join.js` holds all the rules. The HTTP server and the plugin's `dispatch.js` both call it, so the app and Obsidian do the same.
 
-| Request | What a saved view does |
+| Request | What a project with data sources does |
 |---|---|
-| `GET /projects/<view>` | Joins the cards of its data sources that this person can open |
-| `GET /projects/<view>/delta` | The cards that changed in its data sources; "load all" if a card left the saved view or a project changed |
-| Any request for one card | Refused. A card has one address, in its own project, and the page uses that one |
-| `POST /projects/<view>/tasks` | Makes the card in the project that the form names, else in `new_cards` |
-| Files of a card | Refused. The page asks the card's own project |
-| Boards, documents, automations, connections, imports | Refused: these belong to a project |
-| `/events?project=<view>` | Sends the changes of its data sources |
+| `GET /projects/<id>` | Gives its own cards, and then the cards of each source that this person can open |
+| `GET /projects/<id>/delta` | The cards that changed in it or in a source; "load all" if a card left or a project changed |
+| A request for one card | A card has one address, in its own project, and the page uses that one |
+| `POST /projects/<id>/tasks` | Makes the card in the project that the form names, else in this project |
+| `GET /projects/<id>/events` | The events of its calendars |
+| `/events?project=<id>` | Sends the changes of the project and of its sources |
+
+The page gets all the cards one time. `public/source-join.js` gives each view its part of them: `state.tasks`, `state.config` and `state.data_sources` follow the open view.
 
 ### Statuses, types and fields
 
-- The saved view shows each status of its projects, in the order of the first project, and then the others. Projects with the same statuses share the columns.
+- A view shows each status of its sources, those of the project itself first. Projects with the same statuses share the columns.
 - A status counts as done only if each project that has it says so. An open card is never shown as done.
 - A change of a card follows the rules of its own project. The page offers only the statuses, the types and the people that the card's project has.
-- A saved view stores only the layouts that it turns off. It takes all the rest from its data sources at each load, so it is never out of date.
-- Own fields join by their ID. If two projects use one ID for different types, the columns and filters of the saved view leave the field out. The card still shows it.
+- The project itself decides what its views show: its card fields, its views and its default view.
+- Own fields join by their ID. If two projects use one ID for different types, the columns and the filters leave the field out. The card still shows it.
 
 ### Access
 
-- A person sees only the cards of the data sources that they can open. The page says how many data sources it leaves out, without their names.
-- A change needs write access to the card's own project. Access to the saved view is not enough.
-- A person can choose only data sources that they can open. A saved view or a personal space cannot be a data source.
-- A data source that a person cannot open stays in the saved view when they save its settings, unless they ask to take it out.
+- A person sees only the cards of the data sources that they can open. The page says how many it leaves out, without their names.
+- A change needs write access to the card's own project. Access to the project that shows it is not enough.
+- A person can choose only projects that they can open.
+- A source that a person cannot open stays when they save the settings, unless they ask to take it out.
 
-### What a saved view does not do
+### What it does not do
 
-- It has no manual order, because the order of a card belongs to its project.
-- It copies no card. If a saved view is deleted, no card is lost.
+- The manual order is only for the own cards, because the order of a card belongs to its project. The other cards come after them.
+- Overview counts only the own cards, so the numbers of two projects never count one card twice.
+- It copies no card. If a project is deleted, no card of another project is lost.
 
 ## Order of the work
 
-1. Saved views over several projects, in the app and in the plugin.
+1. Cards of other projects, in the app and in the plugin.
 2. Calendar data sources: a secret iCal link, read-only.
 3. Jira data sources, read-only.
 4. Data sources from other notes in the vault.
 5. Changes that go back to the source.
+6. One list in Settings, the choice in a project, and the switches in each view.
 
 ## Data sources that are not projects
 
 Steps 2 and 3 add data sources from other programs. All of them have the same three parts.
 
-- **The record** has the name, the kind and the colour. A Jira query also has its address and its query there. It is in the note of the organisation: `data_sources: [{ id: "ds-…", kind, title, color }]`. So a person sets a data source up one time, and each saved view of the organisation can use it. A saved view has the IDs in `saved_view.outside`.
+- **The record** has the name, the kind and the colour. A Jira query also has its address and its query there. It is in the note of the organisation: `data_sources: [{ id: "ds-…", kind, title, color }]`. So a person sets a data source up one time, and each project of the organisation can use it.
 - **The secret** is the link of a calendar, or the e-mail and the API token of Jira. The server keeps it encrypted in `.pencils/data-source-links.json`. The plugin keeps it in Obsidian's store for secrets (`app.secretStorage`) on the device. No note and no answer of the server has it, so a second device needs it too.
 - **The copy** is the data of the last read. The server has it in its memory. The plugin has it in IndexedDB on the device, and not in the vault, because Sync must not carry data of another program. A copy is fresh for 15 minutes. After an error the old copy stays, with the error beside it.
 
@@ -82,7 +95,7 @@ Steps 2 and 3 add data sources from other programs. All of them have the same th
 ### Calendars
 
 - An event is not a card. It has no status, and nobody can change it in Pencils. It shows only in the Calendar (Month, Week, Agenda, and one row in the Planner).
-- The page asks for the events of the days that it shows: `GET /api/projects/<view>/events?from&to&zone`. The answer has each event on the clock of the person.
+- The page asks for the events of the days that it shows: `GET /api/projects/<id>/events?from&to&zone`. The answer has each event on the clock of the person.
 - Search finds an event by its name or its place. The filters are about the fields of cards, so they hide no event.
 - `server/calendar-read.js` reads the iCalendar text. A repeat that it does not know shows its first date, and the page says how many of them there are.
 - The server takes only https links to public addresses, also after a redirect. The plugin also takes the addresses of the person's own network, because the request comes from their device.
@@ -93,7 +106,7 @@ Steps 2 and 3 add data sources from other programs. All of them have the same th
 ### Jira
 
 - A data source is one query (JQL) with the account of one person. Pencils reads `/rest/api/3/myself` first, because Jira answers a wrong token with an empty list and not with an error. Then it reads up to 1,000 issues from `/rest/api/3/search/jql`.
-- An issue is a card that is in no note. Its ID is `<data source>-<ID in Jira>`, and its project is the data source. The snapshot of the saved view has these cards with the others, so each layout, filter and group works for them.
+- An issue is a card that is in no note. Its ID is `<data source>-<ID in Jira>`, and its project is the data source. The snapshot of the project has these cards with the others, so each view, filter and group works for them.
 - Jira can have many statuses. Each one has a category, and the category gives the column: To do, In progress or Done. The card shows the name that Jira uses.
 - Jira gives no start date in its own fields, so an issue has only a due date.
 - Without "Allow changes", nobody can change an issue in Jira from Pencils. See "Changes that go back".
@@ -101,7 +114,7 @@ Steps 2 and 3 add data sources from other programs. All of them have the same th
 - A query reads what the account of the token can see. So only the person who gave the token can change the query with it. Another editor must give their own token.
 - A read has up to 40 pages, and each text of an issue has a limit, because a faulty Jira can answer without an end.
 - The API tokens "with scopes" of Atlassian use another address. Pencils does not read them yet, and the form says so.
-- After a read with other issues, the store makes a new version (`announce`), and the open pages load the saved view again.
+- After a read with other issues, the store makes a new version (`announce`), and the open pages load the project again.
 
 ### Notes of Obsidian
 
@@ -118,7 +131,7 @@ Steps 2 and 3 add data sources from other programs. All of them have the same th
 ### Changes that go back
 
 - A data source of Jira or of notes has one more choice: **Allow changes** (`write: true` in its record). It is off at first, so a data source never changes its source without the word of a person.
-- A card says which of its fields this person can change (`source.fields`). Each layout locks a card by its fields, so no layout needs code of its own.
+- A card says which of its fields this person can change (`source.fields`). Each view locks a card by its fields, so no view needs code of its own.
 - A change goes to `PATCH /api/projects/<data source>/tasks/<card>`, the same address as for a card of a project. The source gets it first. The answer is the card as the source then has it.
 - It needs write access to the organisation of the data source. A change of an issue also needs the person who gave the token, because Jira writes the name of this person beside it.
 
@@ -142,4 +155,4 @@ Not in this step: a new issue or a new note from Pencils, the person, the tags, 
 
 ### Later
 
-- A panel on Home that shows a saved view.
+- A panel on Home that shows a view of a project.

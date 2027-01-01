@@ -104,6 +104,7 @@ onDevices(["desktop", "phone"], () => {
     expect((await organisation()).teams[0].members).toEqual(["mara", "ines"]);
     await expect(member, "the team stays open after the save").toBeVisible();
     await member.uncheck();
+    await settingsSaved(page); // a name typed during the save and put back gives no change to save
     await ines.locator("summary").click();
     await ines.getByLabel("Person name", { exact: true }).fill("Ines O.");
     await expect(ines.locator("summary"), "the row follows the field").toContainText("Ines O.");

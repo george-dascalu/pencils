@@ -5,7 +5,7 @@ import { randomUUID } from './uuid.js';
 import { initialStatus } from './workflow-model.js';
 import { taskFieldColor } from './task-colors.js';
 import { bottomBarTop } from './popover-position.js';
-import { newCardProject } from './saved-views.js';
+import { newCardProject, NO_NEW_CARDS } from './source-join.js';
 
 // The block always marks the chosen range. A narrow column or a short event can
 // borrow room for the controls, including at the last hour and the right edge.
@@ -41,6 +41,7 @@ export function calendarCreate(ctx) {
   window.visualViewport?.addEventListener('resize', fitWeekDraft);
   function open(details) {
     if (draft?.busy) return;
+    if (state.data_sources && !newCardProject(state, details.defaults)) return ctx.toast(NO_NEW_CARDS, true);
     // Selecting another slot changes the schedule of this draft until Save or Cancel.
     const moving = details.week && draft?.week && current(draft);
     draft = moving ? { ...draft, ...details } : { project: state.project.id, title: '', request: randomUUID(), ...details };
@@ -88,10 +89,12 @@ export function calendarCreate(ctx) {
     const title = form.elements.title.value.trim();
     if (!title) { focusOnOpen(form.elements.title, form.querySelector('[type="submit"]')); return; }
     d.title = title; d.busy = true; d.error = '';
-    const fields = { ...d.defaults, title, creation_request: d.request, ...(state.data_sources && { project: newCardProject(state, d.defaults) }) };
+    const project = state.data_sources ? newCardProject(state, d.defaults) : null;
+    const fields = { ...d.defaults, title, creation_request: d.request, ...(project && { project }) };
     const route = ctx.route('tasks');
     renderView(true);
     try {
+      if (project === '') throw new Error(NO_NEW_CARDS); // the last data source went off after this form opened
       const created = await ctx.api(route, { method: 'POST', body: fields });
       if (draft === d) draft = null;
       if (current(d)) {

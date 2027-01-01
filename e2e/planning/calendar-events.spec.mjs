@@ -1,5 +1,5 @@
-// A calendar link is a data source (F0.24-61): a person adds it in the settings of a saved view, and its events show in the Calendar of
-// that saved view, in each layout, read-only.
+// A calendar link is a data source (F0.24-61): a person adds it in Settings → Data sources, and its events show in the Calendar of
+// each project that chooses it, read-only.
 import http from "node:http";
 import { test, expect, onDevices } from "../fixtures.mjs";
 import { useCustomApp } from "../helpers/custom-server.mjs";
@@ -19,7 +19,7 @@ const app = useCustomApp({
     const garden = await store.createProject({ title: "Garden", key: "GAR" });
     await store.createTask(garden.id, { title: "Dig the bed", status: "todo", start: "2026-11-02", due: "2026-11-02", start_time: "10:00", due_time: "11:00" });
     await store.createTask(garden.id, { title: "Order seeds", status: "todo", due: "2026-11-03" });
-    const week = await store.createProject({ title: "My week", saved_view: { data_sources: [{ project: garden.id, show: "open" }] } });
+    const week = await store.createProject({ title: "My week", data_sources: [{ id: garden.id, show: "open" }] });
     return { garden, week, link: `http://127.0.0.1:${remote.address().port}/private-7781/basic.ics` };
   },
   server: () => ({ dataSources: { allowPrivate: true } }),
@@ -30,7 +30,7 @@ test.describe.configure({ mode: "serial" }); // the last test deletes the calend
 test.beforeAll(async () => {
   const send = async (method, url, body) => (await fetch(`${app.base}/api${url}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
   const { id } = await send("POST", "/organisations/o-default/data-sources", { kind: "calendar", title: "Work", link: app.link });
-  await send("PATCH", `/projects/${app.week.id}`, { saved_view: { data_sources: [{ project: app.garden.id, show: "open" }], outside: [id] }, revision: app.week.revision });
+  await send("PATCH", `/projects/${app.week.id}`, { data_sources: [{ id: app.garden.id, show: "open" }, { id }], revision: app.week.revision });
 });
 const event_ = (page, title) => page.locator(".calendar-event", { hasText: title });
 async function calendar(page, mode) {
@@ -40,7 +40,7 @@ async function calendar(page, mode) {
   await expect(page.locator("[data-calendar-announcement]")).toBeAttached();
 }
 
-test("a person adds a calendar by its link in the settings of a saved view, and a wrong link says why", async ({ page }) => {
+test("a person adds a calendar by its link in Settings → Data sources, a project chooses it, and a wrong link says why", async ({ page }) => {
   await page.goto(`${app.base}/#project/${app.week.id}/settings/data-sources`);
   await page.getByRole("button", { name: "Add a calendar" }).click();
   const form = page.locator("#data-source-form");
@@ -52,13 +52,18 @@ test("a person adds a calendar by its link in the settings of a saved view, and 
   status = 200;
   await form.getByRole("button", { name: "Add the calendar" }).click();
   await expect(form).toHaveCount(0);
-  const own = page.getByRole("switch", { name: "Private" });
-  await expect(own).toBeChecked();
-  const shown = async () => (await app.store.snapshot(app.week.id)).project.saved_view.outside?.length;
-  await expect.poll(shown).toBe(2);
+  const row = page.locator("[data-source]", { hasText: "Private" }), own = page.getByRole("switch", { name: "Private" }), shown = async () => (await app.store.snapshot(app.week.id)).project.data_sources.length;
+  await expect(row).toContainText("No project");
+  await page.locator(".settings-navigation a", { hasText: "Project sources" }).click();
+  await expect(own).not.toBeChecked();
+  await own.click();
+  await expect.poll(shown).toBe(3);
   await expect(page.locator("[data-settings-save]")).toHaveText("Saved");
-  await own.uncheck({ force: true }); // the other tests count the events of one calendar
-  await expect.poll(shown).toBe(1);
+  await page.locator(".settings-navigation a", { hasText: /^Data sources/ }).click();
+  await expect(row).toContainText("1 project");
+  await page.locator(".settings-navigation a", { hasText: "Project sources" }).click();
+  await own.click(); // the other tests count the events of one calendar
+  await expect.poll(shown).toBe(2);
 });
 test.describe("the events", () => {
   test("Week shows an event at its hour beside a card, and a press shows its details and not a card", async ({ page }) => {
@@ -110,6 +115,20 @@ test.describe("the events", () => {
     await expect(event_(page, "Team call")).toHaveCount(0);
     await expect(event_(page, "Trade fair")).toHaveCount(1);
   });
+  test("the Calendar can leave the calendar out, and the List says that its events show only in the Calendar", async ({ page }) => {
+    const menu = page.locator('[data-board-menu="data-sources"]'), work = menu.getByRole("switch", { name: "Work" });
+    await calendar(page, "month");
+    await expect(event_(page, "Trade fair")).toHaveCount(1);
+    await menu.locator("summary").click();
+    await work.click();
+    await expect(event_(page, "Trade fair")).toHaveCount(0);
+    await work.click();
+    await expect(event_(page, "Trade fair")).toHaveCount(1);
+    await page.goto(`${app.base}/#project/${app.week.id}/list`);
+    await menu.locator("summary").click();
+    await expect(menu.locator(".source-switch", { hasText: "Work" })).toContainText("Shows only in the Calendar");
+    await expect(work).toHaveCount(0);
+  });
   test("other months get their events too", async ({ page }) => {
     await calendar(page, "month");
     await expect(event_(page, "Trade fair")).toHaveCount(1);
@@ -158,13 +177,14 @@ test.describe("the events", () => {
   });
 });
 
-test("a deleted calendar leaves the saved view, and the rest of its settings still save", async ({ page }) => {
+test("a deleted calendar leaves its projects, and the rest of their settings still save", async ({ page }) => {
   await page.goto(`${app.base}/#project/${app.week.id}/settings/data-sources`);
   await page.getByLabel("More for Work").click();
   await page.getByRole("button", { name: "Delete the calendar" }).click();
   await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Delete the calendar" }).click();
-  await expect(page.getByRole("switch", { name: "Work" })).toHaveCount(0);
+  await expect(page.locator("[data-source]", { hasText: "Work" })).toHaveCount(0);
+  await page.locator(".settings-navigation a", { hasText: "Project sources" }).click();
   await page.getByLabel("Garden").first().selectOption("all");
-  await expect.poll(async () => (await app.store.snapshot(app.week.id)).project.saved_view).toEqual({ data_sources: [{ project: app.garden.id, show: "all" }], new_cards: app.garden.id });
+  await expect.poll(async () => (await app.store.snapshot(app.week.id)).project.data_sources).toEqual([{ id: app.garden.id, show: "all" }]);
   await expect(page.locator("[data-settings-save]")).toHaveText("Saved");
 });

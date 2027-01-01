@@ -10,7 +10,7 @@ import { cardKeyNumber } from "./card-key.js";
 import { relationshipChanges } from "./task-relationship-model.js";
 import { naturalGroups, inGroup } from "./task-group-order.js";
 import { fieldOn } from "./card-fields.js";
-import { configOf, noCards } from "./saved-views.js";
+import { configOf, noCards } from "./source-join.js";
 import { statusLabel } from "./workflow-model.js";
 import { priorityLabel } from "./task-priority.js";
 import { projectPeople } from "./teams.js";

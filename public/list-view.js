@@ -5,7 +5,7 @@ import { groupHeadingLabel, groupReorderHandle } from "./task-group-order.js";
 import { priorityLabel } from "./task-priority.js";
 import { taskReorderHandle } from "./task-reorder.js";
 import { typeIcon } from "./task-types.js";
-import { configOf } from "./saved-views.js";
+import { configOf } from "./source-join.js";
 // The row that List and Tree share, and List's status groups.
 export function listRows({ state, storage, esc, icon, label, statusNames, assigneeHTML, taskDateButton, inlineTaskFields }) {
   // group: the List group this row sits in, as a card with several tags sits in each tag's.

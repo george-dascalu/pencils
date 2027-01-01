@@ -8,8 +8,8 @@ import { documentFolders, documentFolder } from "./document-folders.js";
 import { hierarchyError } from "../public/hierarchy-model.js";
 import { directory, projectPeople, membersForProject } from "./teams.js";
 import { installIdentity } from "./identity.js";
-import { savedView, savedViewLayouts } from "./saved-views.js";
-import { outsideSources, publicSource, withoutPlans } from "./data-sources.js";
+import { sourceList, sourcesOf } from "./source-join.js";
+import { dataSourceID, outsideSources, publicSource, withoutPlans } from "./data-sources.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -841,7 +841,7 @@ export class Store {
       {
         id,
         kind: "project",
-        ...(input.saved_view ? { saved_view: savedView(input.saved_view) } : { key: await this.projectKey(input.key, input.title) }),
+        key: await this.projectKey(input.key, input.title),
         organisation: organisation.id,
         people: projectPeople(input.people, organisation, input.teams),
         teams: [],
@@ -850,14 +850,15 @@ export class Store {
         created: now(),
         updated: now(),
         default_view: personal ? "documents" : "list",
-        schema: input.saved_view ? savedViewLayouts(input.schema) : schema(input.schema),
+        schema: schema(input.schema),
+        ...(!personal && input.data_sources?.length && { data_sources: sourceList(input.data_sources, id) }),
         views: [],
         templates: [],
         ...(personal ? { personal } : {}),
       },
       body(input.body ?? ""),
     );
-    if (!personal && !input.saved_view) await this.createBoard(id, { title: "Project canvas" });
+    if (!personal) await this.createBoard(id, { title: "Project canvas" });
     return project;
   }
   // The account's personal space (an organisation from personalOrganisation and one
@@ -875,11 +876,11 @@ export class Store {
     this.checkRevision(current, input.revision);
     const data = { ...current.data, updated: now() };
     if ("title" in input) data.title = title(input.title);
-    if ("saved_view" in input) {
-      if (!current.data.saved_view) throw new Problem(400, "A project cannot become a view. Make a new view.");
-      data.saved_view = savedView(input.saved_view);
+    if ("data_sources" in input) {
+      if (data.personal) throw new Problem(400, "A personal space has no data sources.");
+      data.data_sources = sourceList(input.data_sources, id);
     }
-    if ("key" in input && !data.saved_view) {
+    if ("key" in input) {
       data.key = await this.projectKey(input.key, data.title, id);
       if (data.key !== current.data.key)
         data.previous_keys = [
@@ -929,14 +930,17 @@ export class Store {
       const organisation = await this.getOrganisation(data.organisation), same = data.organisation === current.data.organisation;
       data.people = projectPeople("people" in input ? input.people : same ? membersForProject(data, organisation).map((p) => p.id) : [], organisation, same ? input.teams : []);
       data.teams = [];
+      // A calendar or a query belongs to its organisation too.
+      if (!same) data.data_sources = sourceList(sourcesOf(data).filter((one) => !dataSourceID(one.id)), id);
     }
+    if (!data.data_sources?.length) data.data_sources = undefined; // takes the property out of the file
     if ("archived" in input) {
       if (typeof input.archived !== "boolean")
         throw new Problem(400, "Archived must be true or false.");
       data.archived = input.archived;
     }
     if ("schema" in input) {
-      data.schema = data.saved_view ? savedViewLayouts(input.schema) : schema(input.schema);
+      data.schema = schema(input.schema);
       const { items, warnings } = await this.children(id, "tasks");
       if (warnings.length)
         throw new Problem(

@@ -100,7 +100,7 @@ test("a new project has its form in a tab, and the tab goes to its List", async 
   const form = inTab().locator("#project-form");
   await form.locator('[name="title"]').fill("Orchard");
   await shot(page, "new-project");
-  for (let step = 0; step < 3; step++) await form.locator('[type="submit"], [data-project-next]').locator("visible=true").first().click();
+  for (let step = 0; step < 4; step++) await form.locator('[type="submit"], [data-project-next]').locator("visible=true").first().click();
   await expect(tabTitle()).toHaveText("List", { timeout: 8000 });
   await expect(panel().locator(".nav-folder-title", { hasText: "Orchard" })).toBeVisible();
   await expect(inTab().getByRole("heading", { name: "Create your first card" })).toBeVisible({ timeout: 8000 });

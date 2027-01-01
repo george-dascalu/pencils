@@ -1,11 +1,12 @@
-// A saved view in Obsidian: one tab over the cards of several projects (F0.24-59).
+// The data sources of a project in Obsidian (F0.24-59, F0.24-66 to F0.24-68): one tab with the cards of several projects, a calendar,
+// a Jira query and the notes of the vault.
 import { test, expect } from "@playwright/test";
 import fs from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
 import { Store } from "../../../server/store.js";
 import { EMAIL, TOKEN, fakeJira } from "../../../test/helpers/fake-jira.mjs";
-import { inTab, noFaults, page, panel, rows, shot, tabTitle, useObsidian, vault } from "./obsidian.mjs";
+import { inTab, noFaults, page, panel, rows, settingsWindow, shot, tabTitle, useObsidian, vault } from "./obsidian.mjs";
 
 let garden, house, kitchen;
 useObsidian(async (vault) => {
@@ -15,66 +16,73 @@ useObsidian(async (vault) => {
   await store.createTask(garden.id, { title: "Dig the bed", status: "todo" });
   await store.createTask(garden.id, { title: "Order seeds", status: "done" });
   kitchen = await store.createTask(house.id, { title: "Kitchen", status: "idea" });
-  await store.createProject({ title: "Diary", saved_view: { data_sources: [{ project: garden.id }] } });
+  await store.createProject({ title: "Diary", data_sources: [{ id: garden.id, show: "open" }] });
   store.close();
 });
 
-test("a person makes a saved view from the panel, works with a card of each project, and a card opens as its note", async () => {
-  await panel().getByRole("button", { name: "New view" }).click();
-  const form = inTab().locator("#saved-view-form");
-  await form.getByLabel("View name").fill("My week");
+// The one list of the organisation, as the settings of the plugin open it.
+async function openList() {
+  await page.evaluate(() => { app.setting.open(); app.setting.openTabById("pencils"); });
+  await (await settingsWindow()).locator(".setting-item", { hasText: "Data sources" }).getByRole("button", { name: "Open" }).click();
+  await expect(inTab().locator("#settings-page-title")).toHaveText("Data sources", { timeout: 8000 });
+}
+const own = (title = "Diary") => panel().locator(".nav-folder", { has: page.locator(":scope > .nav-folder-title", { hasText: title }) }).last();
+// A new source is on in no project: the project chooses it.
+async function choose(name) {
+  await expect(inTab().locator("[data-source]", { hasText: name })).toContainText("No project", { timeout: 8000 });
+  await own().locator(":scope > .nav-folder-title").click({ button: "right" });
+  await page.locator(".menu .menu-item-title", { hasText: "Settings of the project" }).click();
+  await page.locator('.workspace-leaf.mod-active .view-action[aria-label="All settings"]').click(); // the tab is narrow, so it shows one section
+  await inTab().locator(".settings-navigation a", { hasText: "Project sources" }).click();
+  await inTab().getByRole("switch", { name }).click();
+  await expect(inTab().locator("[data-settings-save]")).toHaveText("Saved");
+}
+
+test("a new project chooses other projects, works with a card of each, leaves one out of a view, and a card opens as its note", async () => {
+  await panel().getByRole("button", { name: "New project" }).click();
+  const form = inTab().locator("#project-form"), next = form.locator('.dialog-foot [type="submit"]');
+  await form.getByLabel("Project name").fill("My week");
+  await next.click();
   await form.getByLabel("Garden").selectOption("open");
   await form.getByLabel("House").selectOption("all");
-  await shot(page, "new-view");
-  await form.getByRole("button", { name: "Create view" }).click();
+  await shot(page, "new-project-sources");
+  for (const _ of [1, 2, 3]) await next.click();
   await expect(tabTitle()).toHaveText("List", { timeout: 8000 });
   await expect(rows()).toHaveCount(2);
-  const own = panel().locator(".nav-folder", { has: page.locator(":scope > .nav-folder-title", { hasText: "My week" }) }).last();
-  await expect(own.locator(".nav-file-title")).toHaveText(["Overview", "List", "Tree", "Table", "Kanban", "Calendar", "Timeline", "Capacity"]);
+  await expect(own("My week").locator(".nav-file-title").first()).toHaveText("Overview");
   // A change goes to the note of the card, in its own project.
   const note = path.join(vault, "Pencils", kitchen.file), row = inTab().locator(".task-row", { has: page.locator('[data-row-field="title"][value="Kitchen"]') });
   await row.locator('[data-row-field="status"]').selectOption("built");
   await expect.poll(() => fs.readFile(note, "utf8")).toMatch(/^status: built$/m);
-  await own.scrollIntoViewIfNeeded();
-  await shot(page, "saved-view-list");
-  // The menu of a saved view has no document and no board.
-  await own.locator(":scope > .nav-folder-title").click({ button: "right" });
-  await expect(page.locator(".menu .menu-item-title")).toHaveText(["New card", "Settings of the view"]);
-  await page.keyboard.press("Escape");
+  await shot(page, "project-sources-list");
   await row.locator(".task-id, .task-type").first().click();
   await expect(page.locator(".pencils-card .cm-sizer > .pencils-head h1")).toHaveText("Kitchen", { timeout: 8000 });
   noFaults();
 });
 
-test("a calendar link of a saved view shows its events, the vault has no link, and the events stay without the network", async () => {
+test("a project shows the events of a calendar link, the vault has no link, and the events stay without the network", async () => {
   const day = new Date().toLocaleDateString("sv").replaceAll("-", "");
   const feed = http.createServer((_req, res) => res.end(`BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Team call\r\nDTSTART:${day}T100000\r\nDTEND:${day}T110000\r\nURL:https://meet.example/abc\r\nEND:VEVENT\r\nEND:VCALENDAR`));
   await new Promise((done) => feed.listen(0, "127.0.0.1", done));
   try {
-    const own = panel().locator(".nav-folder", { has: page.locator(":scope > .nav-folder-title", { hasText: "Diary" }) }).last();
-    await own.locator(":scope > .nav-folder-title").click({ button: "right" });
-    await page.locator(".menu .menu-item-title", { hasText: "Settings of the view" }).click();
-    await page.locator(`.workspace-leaf.mod-active .view-action[aria-label="All settings"]`).click(); // the tab is narrow, so it shows one section
-    await inTab().locator(".settings-navigation a", { hasText: "Data sources" }).click();
+    await openList();
     await inTab().getByRole("button", { name: "Add a calendar" }).click();
     const form = inTab().locator("#data-source-form");
     await expect(form).toContainText("The link stays on this device");
     await form.getByLabel("Calendar name").fill("Work");
     await form.getByLabel("Calendar link").fill(`http://127.0.0.1:${feed.address().port}/private-7781.ics`);
     await form.getByRole("button", { name: "Add the calendar" }).click();
-    await expect(inTab().getByRole("switch", { name: "Work" })).toBeChecked({ timeout: 8000 });
-    await expect(inTab().locator("[data-settings-save]")).toHaveText("Saved");
-    await shot(page, "saved-view-calendar-settings");
+    await choose("Work");
+    await shot(page, "data-sources-calendar-settings");
   } finally { feed.closeAllConnections(); await new Promise((done) => feed.close(done)); }
   for (const file of await fs.readdir(vault, { recursive: true, withFileTypes: true })) if (file.isFile()) expect(await fs.readFile(path.join(file.parentPath, file.name), "utf8"), file.name).not.toContain("private-7781");
   // A new start of the plugin has nothing in its memory, and the calendar does not answer now.
   await page.evaluate(async () => { await app.plugins.disablePlugin("pencils"); await app.plugins.enablePlugin("pencils"); });
-  const own = panel().locator(".nav-folder", { has: page.locator(":scope > .nav-folder-title", { hasText: "Diary" }) }).last();
-  await own.locator(".nav-file-title", { hasText: "Calendar" }).click();
+  await own().locator(".nav-file-title", { hasText: "Calendar" }).click();
   await expect(inTab().locator(".calendar-event", { hasText: "Team call" }).first()).toBeVisible({ timeout: 10000 });
   await inTab().locator("[data-calendar-event]").first().click();
   await expect(inTab().getByRole("dialog", { name: "Team call" })).toContainText("Work (calendar, read-only)");
-  await shot(page, "saved-view-calendar");
+  await shot(page, "data-sources-calendar");
   noFaults();
 });
 
@@ -82,12 +90,9 @@ test("the issues of a Jira query show as cards, a press opens their details and 
   const issue = { id: "10", key: "OPS-10", fields: { summary: "Robot stops", status: { name: "In Review", statusCategory: { key: "indeterminate" } }, issuetype: { name: "Bug" } } };
   const jira = http.createServer((req, res) => res.writeHead(req.url.endsWith("/serverInfo") || req.headers.authorization === `Basic ${btoa("ada@example.test:private-7781")}` ? 200 : 401).end(JSON.stringify(req.url.includes("/search/") ? { issues: [issue], isLast: true } : { baseUrl: `http://${req.headers.host}` })));
   await new Promise((done) => jira.listen(0, "127.0.0.1", done));
-  const own = () => panel().locator(".nav-folder", { has: page.locator(":scope > .nav-folder-title", { hasText: "Diary" }) }).last(), card = () => inTab().locator(".task-row", { hasText: "OPS-10" });
+  const card = () => inTab().locator(".task-row", { hasText: "OPS-10" });
   try {
-    await own().locator(":scope > .nav-folder-title").click({ button: "right" });
-    await page.locator(".menu .menu-item-title", { hasText: "Settings of the view" }).click();
-    await page.locator(`.workspace-leaf.mod-active .view-action[aria-label="All settings"]`).click();
-    await inTab().locator(".settings-navigation a", { hasText: "Data sources" }).click();
+    await openList();
     await inTab().getByRole("button", { name: "Add a Jira query" }).click();
     const form = inTab().locator("#data-source-form");
     await expect(form).toContainText("stay on this device");
@@ -96,11 +101,10 @@ test("the issues of a Jira query show as cards, a press opens their details and 
     await form.getByLabel("E-mail of your Atlassian account").fill("ada@example.test");
     await form.getByLabel("API token").fill("private-7781");
     await form.getByRole("button", { name: "Add the Jira query" }).click();
-    await expect(inTab().getByRole("switch", { name: "Robots" })).toBeChecked({ timeout: 8000 });
-    await expect(inTab().locator("[data-settings-save]")).toHaveText("Saved");
+    await choose("Robots");
     await own().locator(".nav-file-title", { hasText: "List" }).click();
     await expect(card()).toBeVisible({ timeout: 8000 });
-    await shot(page, "saved-view-jira");
+    await shot(page, "data-sources-jira");
   } finally { jira.closeAllConnections(); await new Promise((done) => jira.close(done)); }
   for (const file of await fs.readdir(vault, { recursive: true, withFileTypes: true })) if (file.isFile()) expect(await fs.readFile(path.join(file.parentPath, file.name), "utf8"), file.name).not.toMatch(/private-7781|ada@example|Robot stops/);
   // A new start: the copy of this device has the cards also when Jira does not answer.
@@ -110,12 +114,11 @@ test("the issues of a Jira query show as cards, a press opens their details and 
   await card().locator(".task-id, .task-type").first().click();
   await expect(inTab().getByRole("dialog", { name: "Robot stops" })).toContainText("Robots (Jira, read-only)");
   await expect(page.locator(".pencils-card")).toHaveCount(0);
-  await shot(page, "saved-view-jira-details");
+  await shot(page, "data-sources-jira-details");
   noFaults();
 });
 
 test("a list of notes shows notes of the vault, a press opens the note, and a changed note changes its card", async () => {
-  const own = () => panel().locator(".nav-folder", { has: page.locator(":scope > .nav-folder-title", { hasText: "Diary" }) }).last();
   const card = (title) => page.locator("iframe[data-page]:visible").contentFrame().locator(".task-row", { hasText: title }); // the note beside it is the active tab
   await page.evaluate(async () => {
     await app.vault.createFolder("Reading");
@@ -123,10 +126,7 @@ test("a list of notes shows notes of the vault, a press opens the note, and a ch
     await app.vault.create("Loose.md", "Also a #book/novel");
     await app.vault.create("Reading/Other.md", "No tag");
   });
-  await own().locator(":scope > .nav-folder-title").click({ button: "right" });
-  await page.locator(".menu .menu-item-title", { hasText: "Settings of the view" }).click();
-  await page.locator(`.workspace-leaf.mod-active .view-action[aria-label="All settings"]`).click();
-  await inTab().locator(".settings-navigation a", { hasText: "Data sources" }).click();
+  await openList();
   await inTab().getByRole("button", { name: "Add a note list" }).click();
   const form = inTab().locator("#data-source-form"), send = form.getByRole("button", { name: "Add the note list" });
   await form.getByLabel("Note list name").fill("Books");
@@ -136,13 +136,12 @@ test("a list of notes shows notes of the vault, a press opens the note, and a ch
   await form.getByLabel("Folder").fill("");
   await form.getByLabel("Tag").fill("#book");
   await send.click();
-  await expect(inTab().getByRole("switch", { name: "Books" })).toBeChecked({ timeout: 8000 });
-  await expect(inTab().locator("[data-settings-save]")).toHaveText("Saved");
+  await choose("Books");
   await own().locator(".nav-file-title", { hasText: "List" }).click();
   await expect(card("Dune").locator(".row-status .field-chip")).toHaveText("Reading", { timeout: 8000 });
   await expect(card("Loose")).toBeVisible();
   await expect(card("Other")).toHaveCount(0);
-  await shot(page, "saved-view-notes");
+  await shot(page, "data-sources-notes");
   const tabs = () => page.evaluate(() => app.workspace.getLeavesOfType("markdown").map((leaf) => leaf.view.file?.path));
   await card("Dune").locator('[data-action="task-open"]:visible').first().click();
   await expect.poll(tabs).toEqual(["Reading/Dune.md"]);
@@ -161,37 +160,31 @@ test("a list of notes shows notes of the vault, a press opens the note, and a ch
 });
 
 test("with Allow changes, a card changes the properties of its note, and an issue gets its new status in Jira", async () => {
-  const own = () => panel().locator(".nav-folder", { has: page.locator(":scope > .nav-folder-title", { hasText: "Diary" }) }).last(), form = () => inTab().locator("#data-source-form");
+  const form = () => inTab().locator("#data-source-form");
   const row = (title) => page.locator("iframe[data-page]:visible").contentFrame().locator(".task-row", { hasText: title }), status = (title) => row(title).locator(`.row-fields [aria-label="Status for ${title}"]`);
-  const list = async () => { await expect(inTab().locator("[data-settings-save]")).toHaveText("Saved"); await own().locator(".nav-file-title", { hasText: "List" }).click(); };
-  const dataSources = async () => {
-    await own().locator(":scope > .nav-folder-title").click({ button: "right" });
-    await page.locator(".menu .menu-item-title", { hasText: "Settings of the view" }).click();
-    await page.locator(`.workspace-leaf.mod-active .view-action[aria-label="All settings"]`).click();
-    await inTab().locator(".settings-navigation a", { hasText: "Data sources" }).click();
-  };
+  const list = () => own().locator(".nav-file-title", { hasText: "List" }).click();
   const note = path.join(vault, "Reading/Dune.md"), jira = await fakeJira();
   try {
     await page.evaluate(async () => { await app.vault.createFolder("Reading"); await app.vault.create("Reading/Dune.md", "---\nstatus: Want to read\ndeadline: 2027-01-20\n---\nA desert. #book"); });
-    await dataSources();
+    await openList();
     await inTab().getByRole("button", { name: "Add a note list" }).click();
     await form().getByLabel("Note list name").fill("Books");
     await form().getByLabel("Folder").fill("Reading");
     await form().getByRole("switch", { name: "Allow changes" }).click();
     await shot(page, "changes-form");
     await form().getByRole("button", { name: "Add the note list" }).click();
-    await expect(inTab().getByRole("switch", { name: "Books" })).toBeChecked({ timeout: 8000 });
+    await choose("Books");
     await list();
     await status("Dune").selectOption("in-progress", { timeout: 8000 });
     await expect.poll(() => fs.readFile(note, "utf8")).toBe("---\nstatus: In progress\ndeadline: 2027-01-20\n---\nA desert. #book");
     await expect(row("Dune").locator(".row-status .field-chip")).toHaveText("In progress");
 
-    await dataSources();
+    await openList();
     await inTab().getByRole("button", { name: "Add a Jira query" }).click();
     for (const [label, value] of [["Jira query name", "Line"], ["Jira address", jira.site], ["E-mail of your Atlassian account", EMAIL], ["API token", TOKEN]]) await form().getByLabel(label).fill(value);
     await form().getByRole("switch", { name: "Allow changes" }).click();
     await form().getByRole("button", { name: "Add the Jira query" }).click();
-    await expect(inTab().getByRole("switch", { name: "Line" })).toBeChecked({ timeout: 8000 });
+    await choose("Line");
     await list();
     await status("Order belts").waitFor({ state: "attached", timeout: 8000 });
     const first = row("OPS-1");
@@ -235,4 +228,21 @@ test("an address that goes on to another one gets no token there", async () => {
     expect(answer).toContain("goes on to another one");
     expect(seen).toEqual([undefined]); // Obsidian follows the redirect, also with a token
   } finally { for (const server of [other, jira]) { server.closeAllConnections(); await new Promise((done) => server.close(done)); } }
+});
+
+test("with two organisations, the settings of the plugin ask which list to open", async () => {
+  await page.evaluate(async () => {
+    const { store } = app.plugins.plugins.pencils, { id } = await store.createOrganisation({ title: "Village" });
+    await store.createProject({ title: "Well", key: "WEL", organisation: id });
+  });
+  await page.evaluate(() => { app.setting.open(); app.setting.openTabById("pencils"); });
+  const settings = await settingsWindow(), row = settings.locator(".setting-item", { hasText: "Data sources" });
+  await row.scrollIntoViewIfNeeded();
+  await shot(settings, "data-sources-setting");
+  await row.getByRole("button", { name: "Open" }).click();
+  await expect(page.locator(".suggestion-item")).toHaveText(["Our organisation", "Village"]);
+  await page.locator(".suggestion-item", { hasText: "Village" }).click();
+  await expect(inTab().locator("#settings-page-title")).toHaveText("Data sources", { timeout: 8000 });
+  await expect(inTab().locator("#settings-panel")).toContainText("There is no data source yet.");
+  noFaults();
 });
