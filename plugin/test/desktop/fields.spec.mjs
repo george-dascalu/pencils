@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Store } from "../../../server/store.js";
-import { active, inTab, noFaults, openPlace, page, phone, shot, tabTitle, useObsidian, vault } from "./obsidian.mjs";
+import { active, inTab, noFaults, openPlace, page, phone, placeOf, shot, tabTitle, useObsidian, vault } from "./obsidian.mjs";
 
 let made;
 useObsidian(async (vault) => {
@@ -18,9 +18,9 @@ useObsidian(async (vault) => {
   store.close();
 });
 
-const file = (card) => path.join(vault, "Pencils", card.file), text = (card) => fs.readFile(file(card), "utf8");
+const file = (card) => path.join(vault, "Pencils", placeOf(card)), text = (card) => fs.readFile(file(card), "utf8");
 const note = () => page.locator(".pencils-card"), head = () => note().locator(".cm-sizer > .pencils-head"), foot = () => note().locator(".cm-sizer > .pencils-foot"), field = (name) => head().locator(`button[data-field="${name}"]`);
-const open = async (card) => { await page.evaluate((name) => window.app.workspace.getMostRecentLeaf().openFile(window.app.vault.getAbstractFileByPath(name), { active: true }), `Pencils/${card.file}`); await expect(head().locator("h1")).toHaveText(card.title, { timeout: 8000 }); };
+const open = async (card) => { await page.evaluate((name) => window.app.workspace.getMostRecentLeaf().openFile(window.app.vault.getAbstractFileByPath(name), { active: true }), `Pencils/${placeOf(card)}`); await expect(head().locator("h1")).toHaveText(card.title, { timeout: 8000 }); };
 const choose = async (name, value) => { await field(name).click(); await page.locator(".menu-item", { hasText: value }).click(); };
 const panel = () => page.locator('.workspace-leaf-content[data-type="pencils-card"]'), editor = () => panel().locator("iframe[data-page]").contentFrame().locator(".task-dialog");
 
@@ -211,9 +211,9 @@ test("the panel has the rest of the card: a comment, and it follows the card of 
   await shot(page, "card-details");
   await open(made.other);
   await expect(editor().locator("#task-form")).toHaveAttribute("data-id", made.other.id, { timeout: 8000 });
-  await page.evaluate((name) => window.app.vault.delete(window.app.vault.getAbstractFileByPath(name)), `Pencils/${made.other.file}`); // Obsidian returns to the note before
+  await page.evaluate((name) => window.app.vault.delete(window.app.vault.getAbstractFileByPath(name)), `Pencils/${placeOf(made.other)}`); // Obsidian returns to the note before
   await expect(editor().locator("#task-form")).toHaveAttribute("data-id", made.card.id, { timeout: 8000 });
-  await page.evaluate((name) => window.app.vault.delete(window.app.vault.getAbstractFileByPath(name)), `Pencils/${made.card.file}`);
+  await page.evaluate((name) => window.app.vault.delete(window.app.vault.getAbstractFileByPath(name)), `Pencils/${placeOf(made.card)}`);
   await expect(panel()).toContainText("Open a card to see its details.");
   noFaults();
 });

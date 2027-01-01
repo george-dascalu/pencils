@@ -6,7 +6,7 @@ import http from "node:http";
 import path from "node:path";
 import { Store } from "../../../server/store.js";
 import { EMAIL, TOKEN, fakeJira } from "../../../test/helpers/fake-jira.mjs";
-import { inTab, noFaults, openCardsIn, page, panel, rows, settingsWindow, shot, tabTitle, useObsidian, vault } from "./obsidian.mjs";
+import { inTab, noFaults, openCardsIn, page, panel, placeOf, rows, settingsWindow, shot, tabTitle, useObsidian, vault } from "./obsidian.mjs";
 
 let garden, house, kitchen;
 useObsidian(async (vault) => {
@@ -51,7 +51,7 @@ test("a new project chooses other projects, works with a card of each, leaves on
   await expect(rows()).toHaveCount(2);
   await expect(own("My week").locator(".nav-file-title").first()).toHaveText("Overview");
   // A change goes to the note of the card, in its own project.
-  const note = path.join(vault, "Pencils", kitchen.file), row = inTab().locator(".task-row", { has: page.locator('[data-row-field="title"][value="Kitchen"]') });
+  const note = path.join(vault, "Pencils", placeOf(kitchen)), row = inTab().locator(".task-row", { has: page.locator('[data-row-field="title"][value="Kitchen"]') });
   await row.locator('[data-row-field="status"]').selectOption("built");
   await expect.poll(() => fs.readFile(note, "utf8")).toMatch(/^status: built$/m);
   await shot(page, "project-sources-list");

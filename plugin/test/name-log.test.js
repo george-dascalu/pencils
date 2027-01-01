@@ -40,6 +40,19 @@ test("a name stays with its record after a restart, after a new name from a pers
   assert.deepEqual(phone.names("documents"), ["Brief 2.md", "The brief.md"]);
 });
 
+test("a second reader waits while the first one reads the names at the start", async () => {
+  const { devices: [desk] } = await world(), { store } = desk, { fileNames } = store;
+  let open;
+  const gate = new Promise((done) => { open = done; });
+  store.fileNames = async function (...values) { await gate; return fileNames.apply(this, values); };
+  store.stale = store.doubt = true; // as at a start
+  for (const kept of [store.files, store.summaries, store.cache, store.childrenCache]) kept.clear();
+  const first = store.list(), second = store.list().then(() => store.children("p-garden01", "boards", { summaries: true }));
+  setTimeout(open, 20);
+  await first;
+  assert.deepEqual((await second).items.map(({ id }) => id), ["b-plan0001"]);
+});
+
 test("another card under the name of a card that is gone keeps its own ID", async (t) => {
   const said = quiet(t), { devices: [desk] } = await world(), plant = read(desk.memory, `${P}/tasks/Plant.md`);
   await desk.ask("GET", "/p-garden01");
@@ -232,9 +245,14 @@ test("Sync brings the new name of a board before it takes the old file away: the
   desk.store.patience = 60_000;
   await desk.put({ [`${boards}/Roadmap.canvas`]: text });
   assert.equal(await desk.store.tidy(), true, "it looks again later");
+  assert.equal((await desk.ask("GET", "/p-garden01")).boards.length, 2);
+  await desk.index.save();
+  await desk.open(true, 60_000); // the index file has a summary of each
+  assert.equal((await desk.ask("GET", "/p-garden01")).boards.length, 2);
   await desk.put({ [`${boards}/Plan.canvas`]: undefined });
   await desk.store.tidy();
   assert.equal((await desk.ask("GET", "/p-garden01/boards/b-plan0001")).on_disk, "Projects/Garden/boards/Roadmap.canvas");
+  assert.deepEqual((await desk.store.children("p-garden01", "boards", { summaries: true })).items.map(({ id, on_disk }) => [id, on_disk]), [["b-plan0001", "Projects/Garden/boards/Roadmap.canvas"]]);
 });
 
 test("an earlier file of a board comes back while the board has a name from a person: one board, with both changes", async () => {

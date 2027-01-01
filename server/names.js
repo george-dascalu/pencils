@@ -216,7 +216,7 @@ export function installNames(Store) {
     async relocate() {
       const changed = async ([file, key]) => (await keyOfFile(file)) !== key; // `doubts` has the files with a warning: a person can correct one
       if (!this.stale && ((await this.listing()) !== this.names || (await Promise.all([...this.doubts].map(changed))).includes(true))) this.stale = true;
-      if (this.stale) await this.locate();
+      if (this.stale || this.locating) await this.locate();
     },
     // A file changed, and this store did not do it. It can have another name or another ID now. True: nobody knows this file yet.
     unsure(file) {

@@ -454,3 +454,16 @@ test("a path on a canvas finds its card with each form of an accent", async (t) 
   store.changed(file);
   assert.equal((await store.snapshot(project.id)).boards.find(({ id }) => id === plan.id).nodes[0].task, tea.id);
 });
+
+test("Pencils makes a project while the store reads the names for the first time", async (t) => {
+  const { store, make, card, board, at, root } = await vault(t), project = await make("Garden"), dig = await card(project, "Dig"), plan = await board(project, "Plan"), other = new Store(root), { folders } = other;
+  t.after(() => other.close());
+  let times = 0;
+  other.folders = async function () {
+    const found = await folders.call(this);
+    if (!times++) this.know("Projects/p-new00001", "Projects/New"); // it came after this read
+    return found;
+  };
+  const { tasks, boards, warnings } = await other.snapshot(project.id);
+  assert.deepEqual([tasks.map(({ id }) => id), boards.map(({ id }) => id).includes(plan.id), warnings, times], [[dig.id], true, [], 2]);
+});

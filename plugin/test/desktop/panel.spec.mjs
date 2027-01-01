@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Store } from "../../../server/store.js";
-import { active, inTab, noFaults, openPlace, page, panel, rows, shot, tabTitle, useObsidian, vault } from "./obsidian.mjs";
+import { active, inTab, noFaults, openPlace, page, panel, placeOf, rows, shot, tabTitle, useObsidian, vault } from "./obsidian.mjs";
 
 let made;
 useObsidian(async (vault) => {
@@ -69,7 +69,7 @@ test("a document opens as its note, and the panel follows the files", async () =
   await panel().getByText("The plan", { exact: true }).click({ modifiers: ["Control"] });
   await expect.poll(notes).toBe(2);
   await shot(page, "panel-document");
-  const file = path.join(vault, "Pencils", made.document.file), copy = path.join(path.dirname(file), "d-copy0001.md");
+  const file = path.join(vault, "Pencils", placeOf(made.document)), copy = path.join(path.dirname(file), "d-copy0001.md");
   await fs.writeFile(copy, (await fs.readFile(file, "utf8")).replace(made.document.id, "d-copy0001").replace("title: The plan", "title: A second plan"));
   await expect(panel().getByText("A second plan", { exact: true })).toBeVisible();
   await fs.rm(copy);

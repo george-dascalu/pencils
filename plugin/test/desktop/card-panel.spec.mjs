@@ -108,7 +108,7 @@ test("the panel opens from a card in Week, saves its text, and follows a link an
   await words.press("Control+End");
   await words.pressSequentially(" Also the dog.");
   await expect.poll(async () => fs.readFile(await note("Feed the cat"), "utf8"), { timeout: 8000 }).toContain("Also the dog.");
-  const own = path.basename(await note(TITLE), ".md");
+  const own = /^id: (.+)$/m.exec(await fs.readFile(await note(TITLE), "utf8"))[1];
   for (const [feature, project, id, name] of [["note-open", "", own, TITLE], ["global-open", far.project, far.id, "Their card"]]) { // as a comment draws a link, and as Capacity draws a card of another project
     await inTab().locator("body").evaluate((body, { feature, project, id }) => {
       const card = body.appendChild(document.createElement("button"));

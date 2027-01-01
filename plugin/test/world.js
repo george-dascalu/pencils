@@ -41,8 +41,9 @@ export async function world(base = garden(), count = 2) {
   const cloud = new Map(visible(base).map((path) => [path, read(base, path)]));
   const devices = KINDS.slice(0, count).map((kind, at) => {
     const device = { kind, at, memory: base.copy(), seen: new Map(cloud), said: [] };
-    device.open = async (home = at === 0) => {
+    device.open = async (home = at === 0, patience = 0) => {
       device.store = kind.makeStore({ adapter: device.memory.adapter, vault: device.memory.vault }, "Pencils", { home, device: `dev${at}`, person: `Device ${at}` });
+      device.store.patience = patience;
       for (const name of ["joined", "board-copy"]) device.store.events.on(name, (one) => device.said.push(one));
       device.index = kind.indexFile(device.store, device.memory.adapter, ".obsidian/plugins/pencils/index.json");
       await device.index.load();

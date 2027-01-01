@@ -32,7 +32,7 @@ class VaultStore extends BoardStore {
   // With files of a newer version, also the repair of a stopped save waits for that version.
   async init() {
     if (!this.readOnly) return super.init();
-    if (this.stale) await this.locate();
+    if (this.stale || this.locating) await this.locate();
   }
   // A device that only reads makes no folder.
   async initialise() {

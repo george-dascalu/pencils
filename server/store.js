@@ -123,7 +123,7 @@ export class Store {
     this.recentWrites=new Map();
     this.journal=new WriteJournal(this);
     // The names on the disk (names.js). `stale`: they can be others now.
-    Object.assign(this, { places: new Map(), owners: new Map(), twins: new Map(), doubts: new Map(), found: { warnings: [] }, names: null, files: new Map(), turn: 0, stale: true, doubt: false, dirty: new Set() });
+    Object.assign(this, { places: new Map(), owners: new Map(), twins: new Map(), doubts: new Map(), found: { projects: [], organisations: [], warnings: [] }, names: null, files: new Map(), turn: 0, stale: true, doubt: false, dirty: new Set() });
     // The names that files get at the end of this save, the count of renames, and the folders that got another name a moment ago.
     Object.assign(this, { coming: new Map(), renames: 0, shifts: [], watchFiles: new Set() });
   }
@@ -135,7 +135,7 @@ export class Store {
         throw error;
       });
     await this.initialising;
-    if (this.stale) await this.locate();
+    if (this.stale || this.locating) await this.locate(); // another reader can be in the middle of it
   }
   async initialise() {
     if (this.readOnly) return;

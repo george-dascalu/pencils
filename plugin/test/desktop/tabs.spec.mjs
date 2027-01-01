@@ -189,7 +189,7 @@ test("Ctrl-click opens a second tab, and the tabs come back after a restart", as
 
 test("a tab follows its board: a new name, no board, and a project without boards", async () => {
   const folder = path.join(vault, "Pencils", "Projects"), files = await fs.readdir(folder, { recursive: true });
-  const board = path.join(folder, files.find((name) => /boards\/.*\.canvas$/.test(name))), project = path.join(folder, files.find((name) => /^p-[^/]+\/project\.md$/.test(name)));
+  const board = path.join(folder, files.find((name) => /boards\/.*\.canvas$/.test(name))), project = path.join(folder, files.find((name) => /^[^/]+\/project\.md$/.test(name)));
   const whole = await fs.readFile(board, "utf8");
   await openPlace("Project canvas");
   await inTab().locator(".canvas [data-node]").first().waitFor({ timeout: 8000 });

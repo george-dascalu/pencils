@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Store } from "../../../server/store.js";
-import { active, app, command, noFaults, openPlace, page, start, tabTitle, useObsidian, vault } from "./obsidian.mjs";
+import { active, app, command, noFaults, openPlace, page, placeOf, start, tabTitle, useObsidian, vault } from "./obsidian.mjs";
 
 let first, gone, hidden;
 useObsidian(async (vault) => {
@@ -15,7 +15,7 @@ useObsidian(async (vault) => {
     hidden = await store.updateProject(other.id, { revision: other.revision, archived: true });
   });
   store.close();
-  const file = path.join(vault, "Pencils", gone.file);
+  const file = path.join(vault, "Pencils", placeOf(gone));
   await fs.writeFile(file, (await fs.readFile(file, "utf8")).replace(/^---\n/, "---\narchived: true\n"));
 });
 
@@ -46,17 +46,17 @@ test("the command finds a card by its title or its ID, and Enter opens its note"
 
 test("without text, the card that changed last comes first", async () => {
   await openPlace("List");
-  const file = path.join(vault, "Pencils", first.file), later = new Date(Date.now() + 60000);
+  const file = path.join(vault, "Pencils", placeOf(first)), later = new Date(Date.now() + 60000);
   await fs.utimes(file, later, later);
-  await expect.poll(() => page.evaluate((name) => window.app.vault.getAbstractFileByPath(name).stat.mtime, `Pencils/${first.file}`)).toBeGreaterThan(Date.now() + 30000);
+  await expect.poll(() => page.evaluate((name) => window.app.vault.getAbstractFileByPath(name).stat.mtime, `Pencils/${placeOf(first)}`)).toBeGreaterThan(Date.now() + 30000);
   await find("");
   await expect(results().first()).toContainText("Water the quince");
 });
 
 test("with 1,300 cards the list shows its result soon after a key", async () => {
   await app.close();
-  const folder = path.join(vault, "Pencils", "Projects", first.project), key = first.key.split("-")[0];
-  for (let n = 100; n < 1400; n++) await fs.writeFile(path.join(folder, "tasks", `t-${String(n).padStart(8, "0")}.md`), `---\nid: t-${String(n).padStart(8, "0")}\nkind: task\nproject: ${first.project}\ntitle: Card ${n}\ntype: task\nstatus: backlog\npriority: medium\nparent: null\nassignee: ""\ndue: null\ntags: []\ncreated: 2026-12-30T14:43:15.062Z\nupdated: 2026-12-30T14:43:15.063Z\nnumber: ${n}\nkey: ${key}-${n}\n---\nText\n`);
+  const folder = path.join(vault, "Pencils", path.dirname(placeOf(first))), key = first.key.split("-")[0];
+  for (let n = 100; n < 1400; n++) await fs.writeFile(path.join(folder, `Card ${n}.md`), `---\nid: t-${String(n).padStart(8, "0")}\nkind: task\nproject: ${first.project}\ntitle: Card ${n}\ntype: task\nstatus: backlog\npriority: medium\nparent: null\nassignee: ""\ndue: null\ntags: []\ncreated: 2026-12-30T14:43:15.062Z\nupdated: 2026-12-30T14:43:15.063Z\nnumber: ${n}\nkey: ${key}-${n}\n---\nText\n`);
   await start();
   await openPlace("List");
   const from = Date.now();

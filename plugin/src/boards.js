@@ -8,6 +8,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { TRASH_DAYS } from "../../server/recovery.js";
 import { Problem } from "../../server/problem.js";
+import { boardID } from "../../server/names.js";
 import { Store } from "../../server/store.js";
 import { hash } from "../../server/values.js";
 import { applyBoardDelta, boardDifference, equalValue } from "../../public/board-delta.js";
@@ -287,25 +288,26 @@ export class BoardStore extends Store {
   }
 
   // A board can be megabytes, and a list needs only its summary. The index file keeps the summaries between two starts.
-  summaries = new Map(); // path of a board -> [times and size, its summary]
+  summaries = new Map(); // path of a board -> [times and size, its summary, the ID in the file]: a copy has another ID
   async summary(project, file) {
     const { mtimeMs, ctimeMs, size } = await fs.stat(file), key = `${mtimeMs}:${ctimeMs}:${size}`;
+    const id = boardID(path.basename(this.address(file), ".canvas")); // a copy can become the board, with no change of its file
     let one = this.summaries.get(file);
-    if (one?.[0] !== key) {
+    if (one?.[0] !== key || one[1].id !== id) {
       const record = await super.read(file); // without the undo log, which is a file of its own
       this.validateBoard(record.data);
       await this.saw(file, record.data.saves);
-      this.summaries.set(file, one = [key, this.boardSummary(record, file)]);
+      this.summaries.set(file, one = [key, this.boardSummary(record, file), this.files.get(`${project}/boards`)?.all.get(path.basename(file, ".canvas"))?.said ?? id]);
     }
     if (one[1].project !== project) throw new Error("Project ID does not match the folder.");
     return structuredClone(one[1]);
   }
-  // The ID of a board that did not change is in its summary, so a start does not read the board for it.
+  // The ID of a board that did not change is with its summary, so a start does not read the board for it.
   async identify(file) {
-    const [key, item] = this.summaries.get(file) || [];
+    const [key, item, id] = this.summaries.get(file) || [];
     if (!key) return super.identify(file);
     const { mtimeMs, ctimeMs, size } = await fs.stat(file);
-    return key === `${mtimeMs}:${ctimeMs}:${size}` ? { id: item.id, title: item.title, saved: item.saved_as, updated: item.updated } : super.identify(file);
+    return key === `${mtimeMs}:${ctimeMs}:${size}` ? { id, title: item.title, saved: item.saved_as, updated: item.updated } : super.identify(file);
   }
   // A new path of a file is no change of the board: what the Canvas changed must still show, and the undo log of a server stays.
   repathed(source, text, project) {

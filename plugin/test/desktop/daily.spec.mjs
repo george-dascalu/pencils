@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { Store } from "../../../server/store.js";
 import { localDate } from "../../../public/task-visibility.js";
-import { OTHER_HOME, active, command, inTab, noFaults, page, panel, phone, rows, shot, start, app, tabTitle, useObsidian, vault } from "./obsidian.mjs";
+import { active, app, command, inTab, noFaults, OTHER_HOME, page, panel, phone, placeOf, rows, shot, start, tabTitle, useObsidian, vault } from "./obsidian.mjs";
 
 const PICTURE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 let made;
@@ -128,7 +128,7 @@ test("this device does not take the home note while another writer has it empty"
 test("with files of a newer version, this device shows all and changes nothing", async () => {
   await place("list");
   await rows().first().waitFor({ timeout: 8000 });
-  const note = path.join(vault, "Pencils", "Home device.md"), card = path.join(vault, "Pencils", made.now.file);
+  const note = path.join(vault, "Pencils", "Home device.md"), card = path.join(vault, "Pencils", placeOf(made.now));
   await expect.poll(() => fs.readFile(note, "utf8").catch(() => "")).toContain("format: 2");
   await fs.writeFile(note, OTHER_HOME); // a device that is not the home device, such as a phone, also stops
   await expect.poll(() => page.evaluate(() => window.app.plugins.plugins.pencils.store.home)).toBe(false);

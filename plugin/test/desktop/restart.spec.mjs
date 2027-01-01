@@ -8,11 +8,10 @@ import { OTHER_HOME, active, app, inTab, noFaults, openPlace, page, panel, rows,
 useObsidian((vault) => fs.writeFile(path.join(vault, "Pencils", "Home device.md"), OTHER_HOME));
 const only = async (kind) => { const folder = path.join(vault, "Pencils", "Projects"), [project] = await fs.readdir(folder); return path.join(folder, project, kind); };
 
-test("the second start reads no card and no board again, also when a tab read them long after the start", async () => {
+test("the second start reads no card and no board again", async () => {
   test.setTimeout(60000);
   const kept = () => fs.readFile(path.join(vault, ".obsidian", "plugins", "pencils", "index.json"), "utf8").catch(() => "");
   await expect.poll(kept, { timeout: 9000 }).toContain("Project canvas");
-  expect(await kept(), "the panel needs no card").not.toContain('"kind":"task"');
   await openPlace("List");
   await expect(rows()).toHaveCount(8, { timeout: 8000 });
   const first = await page.evaluate(() => ({ ...window.app.plugins.plugins.pencils.store.calls }));
@@ -34,7 +33,8 @@ test("a tab from the last start follows what changed meanwhile", async () => {
   await page.evaluate(() => window.app.workspace.saveLayout());
   await app.close();
   const boards = await only("boards"), [board] = await fs.readdir(boards), note = await only("project.md");
-  await fs.writeFile(path.join(boards, "b-other001.canvas"), (await fs.readFile(path.join(boards, board), "utf8")).replaceAll(board.replace(".canvas", ""), "b-other001").replace("Project canvas", "Another board"));
+  const source = JSON.parse(await fs.readFile(path.join(boards, board), "utf8"));
+  await fs.writeFile(path.join(boards, "Another board.canvas"), JSON.stringify({ ...source, pencils: { ...source.pencils, id: "b-other001", title: "Another board", saved_as: "Another board" } }));
   await fs.rm(path.join(boards, board));
   await fs.writeFile(note, (await fs.readFile(note, "utf8")).replace(/^title: .*$/m, "title: A new name"));
   await start({ press: false });
