@@ -23,5 +23,5 @@ export function follow({ card, project, view, board, new: form }, projects, card
   if (form) return form === "card" ? { form: one?.id } : { error: `Pencils cannot make "${form}" from a link.` };
   if (!one) return { error: "This link has no project and no card." };
   const place = one.places.find((place) => !place.document && (board ? place.view === "board" && same(place.board, board) : same(place.view, view || "list"))) || (!view && !board && one.places[0]);
-  return place ? { place } : { error: `"${one.title}" does not have this view or board.` };
+  return place ? { place } : { error: `"${one.title}" does not have this layout or board.` };
 }

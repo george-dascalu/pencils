@@ -1,5 +1,5 @@
-// A Jira query is a Well (F0.24-63): a person adds it in the settings of a Leaf, and its issues show as cards in each view.
-// Nobody can change them here, and only their dates are open: a plan (well-changes.spec.mjs). A press shows their details and
+// A Jira query is a data source (F0.24-63): a person adds it in the settings of a saved view, and its issues show as cards in each layout.
+// Nobody can change them here, and only their dates are open: a plan (source-changes.spec.mjs). A press shows their details and
 // a link to Jira.
 import http from "node:http";
 import { test, expect, onDevices } from "../fixtures.mjs";
@@ -19,17 +19,17 @@ const app = useCustomApp({
     await new Promise((done) => remote.listen(0, "127.0.0.1", done));
     const garden = await store.createProject({ title: "Garden", key: "GAR" });
     await store.createTask(garden.id, { title: "Dig the bed", status: "todo", due: "2026-11-02" });
-    const week = await store.createProject({ title: "My week", leaf: { wells: [{ project: garden.id, show: "open" }] } });
+    const week = await store.createProject({ title: "My week", saved_view: { data_sources: [{ project: garden.id, show: "open" }] } });
     return { garden, week, site: `http://127.0.0.1:${remote.address().port}` };
   },
-  server: () => ({ wells: { allowPrivate: true } }),
+  server: () => ({ dataSources: { allowPrivate: true } }),
 });
 test.afterAll(() => new Promise((done) => { remote.closeAllConnections(); remote.close(done); }));
-// The Well of these tests. The test of the form adds another one and deletes it.
+// The data source of these tests. The test of the form adds another one and deletes it.
 test.beforeAll(async () => {
   const send = async (method, url, body) => (await fetch(`${app.base}/api${url}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
-  const { id } = await send("POST", "/organisations/o-default/wells", { kind: "jira", title: "Robots", site: app.site, email: "ada@example.test", token: "right-7781", jql: "project = OPS" });
-  await send("PATCH", `/projects/${app.week.id}`, { leaf: { wells: [{ project: app.garden.id, show: "open" }], outside: [id] }, revision: app.week.revision });
+  const { id } = await send("POST", "/organisations/o-default/data-sources", { kind: "jira", title: "Robots", site: app.site, email: "ada@example.test", token: "right-7781", jql: "project = OPS" });
+  await send("PATCH", `/projects/${app.week.id}`, { saved_view: { data_sources: [{ project: app.garden.id, show: "open" }], outside: [id] }, revision: app.week.revision });
 });
 async function open(page, view) {
   await page.clock.setFixedTime(new Date("2026-11-02T12:00:00"));
@@ -37,11 +37,11 @@ async function open(page, view) {
 }
 const details = (page, title = "Robot stops") => page.getByRole("dialog", { name: title });
 
-test("a person adds a Jira query in the settings of a Leaf, and a wrong token says why", async ({ page }) => {
-  await open(page, "settings/wells");
+test("a person adds a Jira query in the settings of a saved view, and a wrong token says why", async ({ page }) => {
+  await open(page, "settings/data-sources");
   await expect(page.getByRole("button", { name: "Add a note list" })).toHaveCount(0); // this server has no notes
   await page.getByRole("button", { name: "Add a Jira query" }).click();
-  const form = page.locator("#well-form");
+  const form = page.locator("#data-source-form");
   await form.getByLabel("Jira query name").fill("Work");
   await form.getByLabel("Jira address").fill(app.site);
   await form.getByLabel("E-mail of your Atlassian account").fill("ada@example.test");

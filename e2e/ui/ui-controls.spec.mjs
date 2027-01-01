@@ -37,7 +37,7 @@ onDevices(["ipad"], () => {
 
   test("tapping the label of a select opens the app menu on touch", async ({ page }) => {
     await open(page, "settings/views", "#project-form");
-    await page.locator("#project-form label", { hasText: "Default view" }).tap({ position: { x: 6, y: 8 } });
+    await page.locator("#project-form label", { hasText: "Default layout" }).tap({ position: { x: 6, y: 8 } });
     await menu(page).waitFor({ timeout: 3000 });
   });
 });

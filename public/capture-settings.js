@@ -7,7 +7,7 @@ import { settingGroup, settingRow } from "./setting-rows.js";
 const LIMIT = 10;
 
 export function captureSettings({ state, api, esc, toast }) {
-  const projects = () => (state.projects || []).filter((p) => !p.personal && !p.leaf && !p.archived);
+  const projects = () => (state.projects || []).filter((p) => !p.personal && !p.saved_view && !p.archived);
   const projectTitle = (id) => projects().find((p) => p.id === id)?.title || "A project you can't open";
   function html() {
     const choices = projects();

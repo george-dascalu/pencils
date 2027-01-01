@@ -79,7 +79,7 @@ export function fetchEmbed(url, { addresses, signal, headers, body = null }) {
     request.end(body ?? undefined);
   });
 }
-// The addresses of a public web server; a Well's link (well-host.js) goes through it too.
+// The addresses of a public web server; a data source's link (data-source-host.js) goes through it too.
 export function publicAddress({ lookup = (host) => dns.lookup(host, { all: true }), allowPrivate = false, self = "" } = {}) {
   return async (address) => {
     if (!["http:", "https:"].includes(address.protocol)) throw new Problem(400, "Only http and https pages can be shown.");

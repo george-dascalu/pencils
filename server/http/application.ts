@@ -31,9 +31,9 @@ import { promisify } from "node:util";
 import { brotliCompress, gzip, constants } from "node:zlib";
 import { BACKUP_BYTES } from "../../public/backup-limits.js";
 import { authorizeWrite } from "./access.js";
-import { leafRequest, newCard, wellRequest } from "../leaves.js";
-import { Wells } from "../wells.js";
-import { wellHost } from "../well-host.js";
+import { savedViewRequest, newCard, dataSourceRequest } from "../saved-views.js";
+import { DataSources } from "../data-sources.js";
+import { dataSourceHost } from "../data-source-host.js";
 import { displayName } from "./helpers.js";
 import { mime } from "./helpers.js";
 import type {
@@ -63,7 +63,7 @@ interface ServerOptions {
   auth?: LegacyService;
   sources?: Record<string, unknown>;
   miro?: Record<string, unknown>;
-  wells?: Record<string, unknown>;
+  dataSources?: Record<string, unknown>;
   tls?: https.ServerOptions;
   productionAssets?: boolean;
 }
@@ -102,7 +102,7 @@ export function createServer(
     store,
     auth,
     sources,
-    wells: new Wells(store, wellHost(store, sources, options.wells)),
+    dataSources: new DataSources(store, dataSourceHost(store, sources, options.dataSources)),
     miro: new MiroImport(store, auth, options.miro),
     automations: new Automations(store, auth),
     index: new RecordIndex(store),
@@ -279,18 +279,18 @@ export function createServer(
           }, { user: !auth.enabled ? displayName(req) : user?.name || user?.username,
             action: resource === "history" ? "restored" : undefined }),
       };
-      if (resource === "projects" && (await wellRequest(ctx))) return reply;
+      if (resource === "projects" && (await dataSourceRequest(ctx))) return reply;
       if (resource === "projects" && project) {
         const record = await store.read(store.file(project, "project"));
-        // A new card of a Leaf goes to another project: leafRequest asks for the right to change that one.
+        // A new card of a saved view goes to another project: savedViewRequest asks for the right to change that one.
         auth.require(
           user,
           record.data.organisation,
-          ctx.write && parts[5] !== "presence" && kind !== "query" && !(record.data.leaf && newCard(ctx)),
+          ctx.write && parts[5] !== "presence" && kind !== "query" && !(record.data.saved_view && newCard(ctx)),
         );
         if (!sourceAccess(user, record.data))
           throw new Problem(403, "This project contains private source data.");
-        if (record.data.leaf && (await leafRequest(ctx, record))) return reply;
+        if (record.data.saved_view && (await savedViewRequest(ctx, record))) return reply;
       }
       await handler(ctx);
       // SSE and streamed redirects deliberately use the raw response.
@@ -335,8 +335,8 @@ export function createServer(
       "/api/trash",
       "/api/organisations",
       "/api/organisations/:organisation",
-      "/api/organisations/:organisation/wells",
-      "/api/organisations/:organisation/wells/:well",
+      "/api/organisations/:organisation/data-sources",
+      "/api/organisations/:organisation/data-sources/:source",
       "/api/backups",
       "/api/backups/:backup",
       "/api/backups/:backup/:action",

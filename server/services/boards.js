@@ -1,4 +1,4 @@
-import { holdsCards } from "../leaves.js";
+import { holdsCards } from "../saved-views.js";
 import { validBoardCardFields } from "../../public/board-card-fields.js";
 import { BOARD_LIMITS } from "../../public/board-limits.js";
 import { validDependencyStyle } from "../../public/dependency-style.js";

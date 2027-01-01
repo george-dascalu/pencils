@@ -4,7 +4,7 @@ export function installHotkeys({ state, api, esc, icon, toast, bookmarks, comman
   let items = [], choices = [], ready = false, loading = null, recording = '', busy = false, message = '', loadRevision = 0;
   const key = hotkeyTarget;
   const title = item => {
-    if (item.type === 'command') return commands(true).find(c => c.id === item.id)?.title || (item.id.startsWith('view-') ? `Open ${viewLabel(item.id.slice(5))} view` : item.id === 'new-task' ? 'New card' : item.id);
+    if (item.type === 'command') return commands(true).find(c => c.id === item.id)?.title || (item.id.startsWith('view-') ? `Open ${viewLabel(item.id.slice(5))}` : item.id === 'new-task' ? 'New card' : item.id);
     return item.kind === 'view' ? `${viewLabel(item.id)} · ${item.project_title}` : `${item.title} · ${item.project_title}`;
   };
   const chordLabel = chord => chord.replace('Mod', /Mac|iPad|iPhone/.test(navigator.platform) ? '⌘' : 'Ctrl').split('+').join(' + ');

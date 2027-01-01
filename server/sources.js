@@ -180,7 +180,7 @@ export class Sources {
     if (!this.auth.enabled)
       throw new Problem(
         400,
-        "Use local automatic sign-in or required authentication before connecting data sources.",
+        "Use local automatic sign-in or required authentication before connecting a source.",
       );
     this.auth.admin(user);
     const data = await this.load(project),

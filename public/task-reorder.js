@@ -6,7 +6,7 @@ import { priorityLabel } from './task-priority.js';
 import { inGroup } from './task-group-order.js';
 import { bottomBarTop } from './popover-position.js';
 import { MOTION } from "./motion.js";
-import { projectName } from "./leaves.js";
+import { projectName } from "./saved-views.js";
 import { readOnlyCard } from "./source-model.js";
 
 export function taskReorderHandle(t, esc) {
@@ -98,8 +98,8 @@ export function taskReorder(ctx, tableTools) {
     const scope = changesGroup
       ? ctx.filteredTasks().filter(t => t.id === id || inGroup(t, destinationGroup.field, destinationGroup.value)).map(t => t.id)
       : orderedScope(id, crossGroup, group(source));
-    const changes = target && !state.wells ? reorderTasks(state.tasks, scope, id, target, after) : [];
-    if (state.wells && !Object.keys(fieldChanges).length) { toast("A Leaf has no manual order: the order of a card belongs to its project."); return; }
+    const changes = target && !state.data_sources ? reorderTasks(state.tasks, scope, id, target, after) : [];
+    if (state.data_sources && !Object.keys(fieldChanges).length) { toast("This view has no manual order: the order of a card belongs to its project."); return; }
     if (!changes.length && !Object.keys(fieldChanges).length) return;
     const updates = new Map(changes.map(({id,order}) => [id,{order}]));
     if (Object.keys(fieldChanges).length) updates.set(id,{...updates.get(id),...fieldChanges});
@@ -107,7 +107,7 @@ export function taskReorder(ctx, tableTools) {
     const scroll = scroller(), position = { top: scroll.scrollTop, left: scroll.scrollLeft };
     const before = new Map(all.map(r => [r.dataset.taskOrderRow, r.getBoundingClientRect().top]));
     if (from != null) before.set(id, from);
-    if (!state.wells) {
+    if (!state.data_sources) {
       state.sort = "order";
       state.sortDir = 1;
       storage.set(`sort:${project}`, "order");

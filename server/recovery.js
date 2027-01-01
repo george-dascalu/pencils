@@ -5,7 +5,7 @@ import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { zip, unzip } from "fflate";
 import { Problem } from "./problem.js";
-import { withoutPlans } from "./wells.js";
+import { withoutPlans } from "./data-sources.js";
 import { readDocumentTable } from "./document-sheets.js";
 import {
   BACKUP_BYTES,
@@ -279,8 +279,8 @@ export function installRecovery(Store) {
       const kept = current.data.kind === "task" ? { number: current.data.number, key: current.data.key, aliases: [...new Set([...list(current.data.aliases), ...list(old.data.aliases)])].slice(0, 20) } : {};
       // Saving compares with the current card, so values it already has are set on the old text here.
       const doc = old.doc?.clone();
-      // A Well reads with the token of one person or the notes that an administrator chose, so an older one never comes back.
-      if (current.data.kind === "organisation") kept.wells = current.data.wells;
+      // A data source reads with the token of one person or the notes that an administrator chose, so an older one never comes back.
+      if (current.data.kind === "organisation") kept.data_sources = current.data.data_sources;
       for (const [key, value] of Object.entries(kept)) if (value === undefined) doc?.delete(key); else doc?.set(key, value);
       return withoutPlans(await this.write(
         file,

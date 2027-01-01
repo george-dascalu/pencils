@@ -3,7 +3,7 @@ import { projectPeople } from "./teams.js";
 import { fieldOn } from "./card-fields.js";
 import { offlineCopy } from "./offline-copy.js";
 import { stepIn } from "./motion.js";
-import { configOf } from "./leaves.js";
+import { configOf } from "./saved-views.js";
 const DAY = 86400000;
 const stamp = (value) =>
   /^\d{4}-\d{2}-\d{2}$/.test(value || "")
@@ -52,7 +52,7 @@ export function capacityData(tasks, people, week, config = { done: ["done"] }) {
       continue;
     const row =
       rows.find((p) =>
-        // A person in two organisations has two IDs, and a Leaf has one row for the name.
+        // A person in two organisations has two IDs, and a saved view has one row for the name.
         task.assignee_id && !config.homes ? p.id === task.assignee_id : p.name === task.assignee,
       ) || unassigned;
     const a = stamp(task.start || task.due),

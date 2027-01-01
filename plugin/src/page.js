@@ -45,8 +45,8 @@ html[data-tab="card"] :is([data-feature="task-history"], .task-identity, .task-t
 html[data-tab="new"] #app { visibility: hidden; }
 /* On a phone the form is the page, between Obsidian's header, which has its name, and Obsidian's bar. */
 @media (max-width: 600px) {
-  html[data-tab="new"] :is(.project-create-dialog, .leaf-dialog) { box-sizing: border-box; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: var(--inset-top, 0px) 0 max(0px, var(--inset-bottom, 0px)); border: 0; border-radius: 0; }
-  html[data-tab="new"] :is(.project-create-dialog, .leaf-dialog) .dialog-head { display: none; }
+  html[data-tab="new"] :is(.project-create-dialog, .saved-view-dialog) { box-sizing: border-box; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: var(--inset-top, 0px) 0 max(0px, var(--inset-bottom, 0px)); border: 0; border-radius: 0; }
+  html[data-tab="new"] :is(.project-create-dialog, .saved-view-dialog) .dialog-head { display: none; }
 }
 /* The List runs under Obsidian's header, because the header goes when the List scrolls. */
 html[data-tab]:not([data-tools]) .main.project-main[data-layout-view="list"] { padding-top: 0; }

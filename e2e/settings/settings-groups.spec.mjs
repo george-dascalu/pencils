@@ -26,7 +26,7 @@ test("the sections are in four groups, with the names of the project and the org
   await expect(page.locator("#settings-page-title")).toHaveText("General");
   expect(await groups(page)).toEqual([
     YOU,
-    ["Lamp tour project", "General", "People", "Views", "Statuses", "Card types", "Card fields", "Tags", "Automation", "Connections", "Trash", "Audit log", "Archive & delete"],
+    ["Lamp tour project", "General", "People", "Layouts", "Statuses", "Card types", "Card fields", "Tags", "Automation", "Connections", "Trash", "Audit log", "Archive & delete"],
     ["Harbour Studio organisation", "Details & people"],
     WORKSPACE,
   ]);

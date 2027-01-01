@@ -5,7 +5,7 @@ import { cardKey, readOnlyCard, sourceLabel, sourceReadOnly } from "./source-mod
 import { taskColorAttributes, taskColorDot } from "./task-colors.js";
 import { priorityLabel } from "./task-priority.js";
 import { typeIcon } from "./task-types.js";
-import { configOf, projectName } from "./leaves.js";
+import { configOf, projectName } from "./saved-views.js";
 // One listener for every card, so cards kept across redraws don't collect more.
 const safariTap = () => {};
 // Kanban's columns, lanes and cards. renderView in app.js calls these in turn when it draws the view.

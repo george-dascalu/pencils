@@ -1,4 +1,4 @@
-// A new status of an issue goes to Jira first (F0.24-65). wells.js then puts the issue that Jira gives back into the copy.
+// A new status of an issue goes to Jira first (F0.24-65). data-sources.js then puts the issue that Jira gives back into the copy.
 import { Problem } from "./problem.js";
 import { ASKED, STATUS, askJira, card } from "./jira-read.js";
 

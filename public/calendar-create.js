@@ -5,7 +5,7 @@ import { randomUUID } from './uuid.js';
 import { initialStatus } from './workflow-model.js';
 import { taskFieldColor } from './task-colors.js';
 import { bottomBarTop } from './popover-position.js';
-import { newCardProject } from './leaves.js';
+import { newCardProject } from './saved-views.js';
 
 // The block always marks the chosen range. A narrow column or a short event can
 // borrow room for the controls, including at the last hour and the right edge.
@@ -88,7 +88,7 @@ export function calendarCreate(ctx) {
     const title = form.elements.title.value.trim();
     if (!title) { focusOnOpen(form.elements.title, form.querySelector('[type="submit"]')); return; }
     d.title = title; d.busy = true; d.error = '';
-    const fields = { ...d.defaults, title, creation_request: d.request, ...(state.wells && { project: newCardProject(state, d.defaults) }) };
+    const fields = { ...d.defaults, title, creation_request: d.request, ...(state.data_sources && { project: newCardProject(state, d.defaults) }) };
     const route = ctx.route('tasks');
     renderView(true);
     try {

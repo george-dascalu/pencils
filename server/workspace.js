@@ -34,7 +34,7 @@ export function installWorkspace(Store) {
       const { projects, warnings } = await this.list();
       const tasks = [],
         summaries = [];
-      for (const project of projects.filter((one) => !one.leaf && allowed(one))) { // a Leaf shows the cards of these projects again
+      for (const project of projects.filter((one) => !one.saved_view && allowed(one))) { // a saved view shows the cards of these projects again
         // Home shows no board content: a summary of each board is enough, and a full board can be large.
         const snapshot = await this.snapshot(project.id, { summaries: true }),
           config = schema(project.schema),

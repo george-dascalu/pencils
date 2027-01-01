@@ -1,10 +1,10 @@
 import { sourceReadOnly } from "./source-model.js";
 import { hierarchyError } from "./hierarchy-model.js";
 import { canTransition, transitionError } from "./workflow-model.js";
-import { configOf } from "./leaves.js";
+import { configOf } from "./saved-views.js";
 import { naturalGroups, tagGroups, tagMove } from "./task-group-order.js";
 
-export const kanbanGroups = ["none", "assignee", "priority", "type", "tags", "project"]; // project: in a Leaf
+export const kanbanGroups = ["none", "assignee", "priority", "type", "tags", "project"]; // project: in a saved view
 export const kanbanGroup = (value) =>
   kanbanGroups.includes(value) ? value : "none";
 export const laneValue = (task, field) =>

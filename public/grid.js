@@ -16,7 +16,7 @@ import { preparePaste } from "./table-paste.js";
 import { assigneeOptions, projectPeople } from "./teams.js";
 import { taskColorAttributes, refreshTaskControlColors } from "./task-colors.js";
 import { taskAttachmentContent } from "./task-attachment-model.js";
-import { configOf, home, noCards, projectName } from "./leaves.js";
+import { configOf, home, noCards, projectName } from "./saved-views.js";
 export function grid(ctx) {
   const {
     state,
@@ -77,7 +77,7 @@ export function grid(ctx) {
   const fieldValue = (t, key) =>
     key.startsWith("fields.") ? t.fields?.[key.slice(7)] : key === "project" ? projectName(state.config, t.project) : t[key];
   const fields = () => [
-    ...standard.filter((key) => (key === "project" ? state.wells : fieldOn(state.config, key))),
+    ...standard.filter((key) => (key === "project" ? state.data_sources : fieldOn(state.config, key))),
     ...(state.config?.fields || []).map((f) => `fields.${f.id}`),
   ];
   const fieldName = (key) =>

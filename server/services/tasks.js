@@ -13,7 +13,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { Problem } from "../problem.js";
 import { schema, validateExtras, nextDate } from "../model.js";
-import { holdsCards } from "../leaves.js";
+import { holdsCards } from "../saved-views.js";
 import {
   PRIORITIES,
   idPattern,
@@ -319,7 +319,7 @@ export const tasksMethods = {
         )
           throw new Problem(
             403,
-            "This field belongs to a data source. Use Publish to source or edit it in the source, then sync.",
+            "This field belongs to a connected source. Use Publish to source or edit it in the source, then sync.",
           );
     }
     const data = { ...current.data, updated: now() };

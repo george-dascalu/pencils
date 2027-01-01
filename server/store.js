@@ -8,8 +8,8 @@ import { documentFolders, documentFolder } from "./document-folders.js";
 import { hierarchyError } from "../public/hierarchy-model.js";
 import { directory, projectPeople, membersForProject } from "./teams.js";
 import { installIdentity } from "./identity.js";
-import { leaf, leafViews } from "./leaves.js";
-import { outsideWells, publicWell, withoutPlans } from "./wells.js";
+import { savedView, savedViewLayouts } from "./saved-views.js";
+import { outsideSources, publicSource, withoutPlans } from "./data-sources.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -274,7 +274,7 @@ export class Store {
     this.changeLog.push({version:this.version,record});if(this.changeLog.length>1000)this.changeLog.shift();
     if(!this.journal.active)this.events.emit("change",this.version,{project:record?.kind!=="project"?record?.project:null});
   }
-  // A change that is in no file, such as a new copy of a Well (wells.js).
+  // A change that is in no file, such as a new copy of a data source (data-sources.js).
   announce(record) {
     this.version++;
     this.addChange(record);
@@ -556,7 +556,7 @@ export class Store {
     title(record.data.title);
     color(record.data.color);
     const members = directory(record.data.people, record.data.teams);
-    return { ...this.public(record, file), ...members, ...(record.data.wells && { wells: outsideWells(record.data).map(publicWell) }) };
+    return { ...this.public(record, file), ...members, ...(record.data.data_sources && { data_sources: outsideSources(record.data).map(publicSource) }) };
   }
   async listOrganisations() {
     await this.init();
@@ -841,7 +841,7 @@ export class Store {
       {
         id,
         kind: "project",
-        ...(input.leaf ? { leaf: leaf(input.leaf) } : { key: await this.projectKey(input.key, input.title) }),
+        ...(input.saved_view ? { saved_view: savedView(input.saved_view) } : { key: await this.projectKey(input.key, input.title) }),
         organisation: organisation.id,
         people: projectPeople(input.people, organisation, input.teams),
         teams: [],
@@ -850,14 +850,14 @@ export class Store {
         created: now(),
         updated: now(),
         default_view: personal ? "documents" : "list",
-        schema: input.leaf ? leafViews(input.schema) : schema(input.schema),
+        schema: input.saved_view ? savedViewLayouts(input.schema) : schema(input.schema),
         views: [],
         templates: [],
         ...(personal ? { personal } : {}),
       },
       body(input.body ?? ""),
     );
-    if (!personal && !input.leaf) await this.createBoard(id, { title: "Project canvas" });
+    if (!personal && !input.saved_view) await this.createBoard(id, { title: "Project canvas" });
     return project;
   }
   // The account's personal space (an organisation from personalOrganisation and one
@@ -875,11 +875,11 @@ export class Store {
     this.checkRevision(current, input.revision);
     const data = { ...current.data, updated: now() };
     if ("title" in input) data.title = title(input.title);
-    if ("leaf" in input) {
-      if (!current.data.leaf) throw new Problem(400, "A project cannot become a Leaf. Make a new Leaf.");
-      data.leaf = leaf(input.leaf);
+    if ("saved_view" in input) {
+      if (!current.data.saved_view) throw new Problem(400, "A project cannot become a view. Make a new view.");
+      data.saved_view = savedView(input.saved_view);
     }
-    if ("key" in input && !data.leaf) {
+    if ("key" in input && !data.saved_view) {
       data.key = await this.projectKey(input.key, data.title, id);
       if (data.key !== current.data.key)
         data.previous_keys = [
@@ -936,7 +936,7 @@ export class Store {
       data.archived = input.archived;
     }
     if ("schema" in input) {
-      data.schema = data.leaf ? leafViews(input.schema) : schema(input.schema);
+      data.schema = data.saved_view ? savedViewLayouts(input.schema) : schema(input.schema);
       const { items, warnings } = await this.children(id, "tasks");
       if (warnings.length)
         throw new Problem(

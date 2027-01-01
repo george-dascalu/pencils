@@ -38,7 +38,7 @@ test('local overrides do not pin source title or other fields that were never ed
   assert.deepEqual(merged.conflicts,[]);
 });
 
-test("an issue of a Jira Well is read-only in each field and has the status of Jira, and an imported one is not",()=>{
+test("an issue of a Jira data source is read-only in each field and has the status of Jira, and an imported one is not",()=>{
   const issue={status:"in-progress",source:{provider:"jira",read_only:true,status:"In Review"}},imported={status:"in-progress",source:{provider:"jira",status:"In Review"}},names={"in-progress":"In progress"};
   for(const field of ["title","status","assignee","due","start","tags","fields.cost"]) assert.equal(sourceReadOnly(issue,field),true,field);
   assert.deepEqual([issue,imported,null].map(readOnlyCard),[true,false,false]);

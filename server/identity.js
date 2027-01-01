@@ -75,7 +75,7 @@ export function installIdentity(Store) {
         const drift = this.drift;
         const file = this.file(project, "project");
         let p = await this.read(file);
-        if (p.data.leaf) return null; // a Leaf has no cards to number
+        if (p.data.saved_view) return null; // a saved view has no cards to number
         if (!p.data.key) {
           await this.autoBackup();
           await this.write(

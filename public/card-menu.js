@@ -22,7 +22,7 @@ import { bottomBarTop } from "./popover-position.js";
 import { focusOnOpen } from "./open-focus.js";
 import { hierarchyError } from "./hierarchy-model.js";
 import { cardRoot } from "./card-root.js";
-import { configOf, home } from "./leaves.js";
+import { configOf, home } from "./saved-views.js";
 
 const FIELDS = [["type", "Type"], ["assignee", "Assignee"], ["status", "Status"], ["priority", "Priority"], ["dates", "Dates"], ["tags", "Tags"]];
 const GLYPHS = { assignee: "person", status: "status", priority: "flag", dates: "calendar", tags: "tag" };
@@ -40,7 +40,7 @@ export function cardMenu(ctx) {
   let sub = null;
   const config = () => state.config;
   const same = (cards, read) => cards.every((t) => read(t) === read(cards[0]));
-  // The choices are those of the cards' project. Cards of several projects have the choices of the Leaf.
+  // The choices are those of the cards' project. Cards of several projects have the choices of the saved view.
   const own = (cards) => (same(cards, (t) => t.project) ? home(state, cards[0]) : state);
   const dateText = (t) => [t.start, t.due].filter(Boolean).map(formatDay).filter((d, i, all) => all.indexOf(d) === i).join(" – ");
   function value(field, cards) {

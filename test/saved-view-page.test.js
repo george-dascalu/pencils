@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { configOf, projectName, home, cardContext, newCardProject } from "../public/leaves.js";
+import { configOf, projectName, home, cardContext, newCardProject } from "../public/saved-views.js";
 import { projectPeople, assigneeOptions } from "../public/teams.js";
 import { hierarchyError } from "../public/hierarchy-model.js";
 import { groupedTaskPatch } from "../public/task-order-model.js";
@@ -14,14 +14,14 @@ import { preparePaste } from "../public/table-paste.js";
 import { capacityData } from "../public/capacity.js";
 import { cardTile } from "../public/card-tile.js";
 
-// A garden and a house in one Leaf. Each has a status and a type that the other does not have.
+// A garden and a house in one saved view. Each has a status and a type that the other does not have.
 const garden = { title: "Garden", statuses: ["todo", "growing", "done"], types: ["task", "bed"], done: ["done"], fields: [], transitions: { todo: ["growing"], growing: ["done"], done: [] } };
 const house = { title: "House", statuses: ["idea", "todo", "built"], types: ["task", "room"], done: ["built"], fields: [], hierarchy: { mode: "enforced", roots: ["room"], children: { room: ["task"], task: [] } } };
 const config = { statuses: ["todo", "growing", "done", "idea", "built"], types: ["task", "bed", "room"], done: ["done", "built"], fields: [], homes: { garden, house } };
 const ada = { id: "p1", name: "Ada" }, bo = { id: "p2", name: "Bo" }, otherAda = { id: "p3", name: "Ada" };
 const page = () => ({
-  config, project: { id: "leaf", title: "Weekend", leaf: {} }, organisation: { id: "org", people: [ada] },
-  wells: [{ id: "garden", title: "Garden", organisation: "org", people: [ada] }, { id: "house", title: "House", organisation: "other", people: [bo, otherAda] }],
+  config, project: { id: "saved-view", title: "Weekend", saved_view: {} }, organisation: { id: "org", people: [ada] },
+  data_sources: [{ id: "garden", title: "Garden", organisation: "org", people: [ada] }, { id: "house", title: "House", organisation: "other", people: [bo, otherAda] }],
   tasks: [
     { id: "dig", project: "garden", title: "Dig", status: "todo", type: "task" },
     { id: "kitchen", project: "house", title: "Kitchen", status: "idea", type: "room" },
@@ -30,7 +30,7 @@ const page = () => ({
 });
 const card = (state, id) => state.tasks.find((task) => task.id === id);
 
-test("a card in a Leaf has the rules, the people and the cards of its own project", () => {
+test("a card in a saved view has the rules, the people and the cards of its own project", () => {
   const state = page(), dig = card(state, "dig"), paint = card(state, "paint");
   assert.equal(configOf(config, dig), garden);
   assert.equal(configOf(garden, dig), garden, "an ordinary project has one set of rules");
@@ -39,25 +39,25 @@ test("a card in a Leaf has the rules, the people and the cards of its own projec
   assert.equal(home(state, dig).project.id, "garden");
   assert.deepEqual(home(state, paint).tasks.map((task) => task.id), ["kitchen", "paint"]);
   assert.deepEqual(projectPeople(home(state, paint)).map((person) => person.name), ["Bo", "Ada"]);
-  assert.deepEqual(projectPeople(state).map((person) => person.name), ["Ada", "Bo"], "the page offers the people of all Wells, each name one time");
+  assert.deepEqual(projectPeople(state).map((person) => person.name), ["Ada", "Bo"], "the page offers the people of all data sources, each name one time");
   assert.match(assigneeOptions(home(state, paint), "", String), /Bo/);
   assert.equal(home(state, dig), home(state, dig), "one object for a project, so the page can compare it");
 });
 
 test("the page of an ordinary project stays as it is", () => {
-  const state = { ...page(), wells: null, config: garden }, ctx = { state };
+  const state = { ...page(), data_sources: null, config: garden }, ctx = { state };
   assert.equal(home(state, card(state, "dig")), state);
   assert.equal(cardContext(ctx, card(state, "dig")), ctx);
 });
 
 test("an editor of a card reads and writes the card's own project, also after a change of the page", () => {
-  const state = page(), ctx = cardContext({ state, route: () => "leaf", markdown: (text, project) => `${text} ${project}` }, card(state, "paint"));
+  const state = page(), ctx = cardContext({ state, route: () => "saved-view", markdown: (text, project) => `${text} ${project}` }, card(state, "paint"));
   assert.equal(ctx.route("attachments"), "/projects/house/attachments");
   assert.equal(ctx.route("tasks", "paint"), "/projects/house/tasks/paint");
   assert.equal(ctx.markdown("text"), "text house");
   ctx.state.tasks = [...ctx.state.tasks, { id: "new", project: "house" }];
   assert.deepEqual(state.tasks.map((task) => task.id).sort(), ["dig", "kitchen", "new", "paint"], "a new card comes into the page, and no other card goes");
-  state.wells = null; state.project = { id: "elsewhere" };
+  state.data_sources = null; state.project = { id: "elsewhere" };
   assert.equal(ctx.state.project.id, "elsewhere", "an editor sees that another project is open");
 });
 
@@ -74,7 +74,7 @@ test("a move follows the rules of the card's own project", () => {
 
 test("a card stays in its project: no drag and no relation takes it to another one", () => {
   const state = page(), { tasks } = state, dig = card(state, "dig");
-  assert.deepEqual(kanbanLanes(tasks, "project", config).map(([id, cards]) => [id, cards.length]), [["garden", 1], ["house", 2]], "the lanes have the order of the Wells");
+  assert.deepEqual(kanbanLanes(tasks, "project", config).map(([id, cards]) => [id, cards.length]), [["garden", 1], ["house", 2]], "the lanes have the order of the data sources");
   const changes = kanbanDropChanges(dig, "todo", "project", "house");
   assert.match(kanbanDropError(config, dig, changes, tasks), /stays in its project/);
   assert.throws(() => groupedTaskPatch(config, tasks, "dig", "project", "house"), /stays in its project/);
@@ -82,7 +82,7 @@ test("a card stays in its project: no drag and no relation takes it to another o
   assert.deepEqual(relationshipChanges(tasks, config, "paint", "blocked-by", "kitchen"), [{ id: "paint", changes: { dependencies: ["kitchen"] } }]);
 });
 
-test("a Leaf can filter, sort and show its cards by project", () => {
+test("a saved view can filter, sort and show its cards by project", () => {
   const { tasks } = page();
   assert.deepEqual(tasks.filter((task) => matchesProjectFilters(task, { project: "garden" }, { config })).map((task) => task.id), ["dig"]);
   assert.deepEqual(filterTasks(tasks, { sort: "project", config, statuses: config.statuses }).map((task) => task.id), ["dig", "kitchen", "paint"]);
@@ -93,18 +93,18 @@ test("a Leaf can filter, sort and show its cards by project", () => {
 });
 
 test("a new card goes to a project that has its status", () => {
-  const state = { ...page(), project: { leaf: { new_cards: "house" } } };
-  state.wells = state.wells.map((well) => ({ ...well, write: true }));
+  const state = { ...page(), project: { saved_view: { new_cards: "house" } } };
+  state.data_sources = state.data_sources.map((dataSource) => ({ ...dataSource, write: true }));
   assert.equal(newCardProject(state), "house");
   assert.equal(newCardProject(state, { status: "growing" }), "garden", "the house has no Growing");
   assert.equal(newCardProject(state, { parent: "dig" }), "garden", "a child stays in the project of its parent");
   assert.equal(newCardProject(state, { project: "garden", status: "idea" }), "garden", "the person chose this one");
-  state.wells[1].write = false;
+  state.data_sources[1].write = false;
   assert.equal(newCardProject(state), "garden", "no right to change the house");
-  assert.equal(newCardProject({ ...state, wells: [] }), "");
+  assert.equal(newCardProject({ ...state, data_sources: [] }), "");
 });
 
-// A Well that shows its open cards leaves the done parent and the done blocker of a card out of the page.
+// A data source that shows its open cards leaves the done parent and the done blocker of a card out of the page.
 test("a paste and a move accept a card whose parent is not on the page", () => {
   const state = page(), paint = card(state, "paint"), tasks = state.tasks.filter((task) => task.id !== "kitchen");
   const mapping = ["title"];
@@ -135,8 +135,8 @@ test("Capacity puts the work of a person with two IDs in one row", () => {
   assert.deepEqual(rows[0].tasks.map((task) => task.id), ["a", "b"]);
 });
 test("a new card goes to a project that has its type and its person", () => {
-  const state = { ...page(), project: { leaf: { new_cards: "garden" } } };
-  state.wells = state.wells.map((well) => ({ ...well, write: true }));
+  const state = { ...page(), project: { saved_view: { new_cards: "garden" } } };
+  state.data_sources = state.data_sources.map((dataSource) => ({ ...dataSource, write: true }));
   assert.equal(newCardProject(state, { type: "room", status: "todo" }), "house");
   assert.equal(newCardProject(state, { assignee: "Bo" }), "house");
   assert.equal(newCardProject(state, { type: "nothing" }), "garden");

@@ -172,8 +172,8 @@ class VaultStore extends BoardStore {
   // True if a card has no number, or another one than the register says. A card from another device has none there.
   async untidy() {
     if (!this.home) return false;
-    for (const { id, key, leaf } of (await this.list()).projects) {
-      if (leaf) continue; // it has no cards of its own
+    for (const { id, key, saved_view: savedView } of (await this.list()).projects) {
+      if (savedView) continue; // it has no cards of its own
       const numbers = (await this.read(this.register(id)).catch(() => null))?.data.tasks, all = Object.values(numbers || {});
       const { items } = await this.children(id, "tasks", { shared: true });
       if (!key || !numbers || new Set(all).size < all.length || items.some((card) => !card.number || numbers[card.id] !== card.number || card.key !== `${key}-${card.number}`)) return true;

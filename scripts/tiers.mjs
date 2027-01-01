@@ -82,11 +82,11 @@ export const TIERS = [
     "test/record-index.test.js", // search index per project and deltas
     "test/release.test.js", // release versions, rollover, changelog checks
     "test/route-access.test.js", // every API route refuses people without access
-    "test/leaves.test.js", // a Leaf shows only the cards that a person can open, and changes only the card's own project
-    "test/jira-wells.test.js", // a Jira token goes only to its own address and is in no note, and nobody changes an issue (access, security)
-    "test/well-changes.test.js", // a change of an issue or a note goes to its source, only from a person who may make it (data, access)
-    "test/notes-wells.test.js", // only an administrator shows notes of the server, and no path leaves its folder (access, security)
-    "test/wells.test.js", // the link of a calendar stays secret, and only the right people change a Well (access, security)
+    "test/saved-views.test.js", // a saved view shows only the cards that a person can open, and changes only the card's own project
+    "test/jira-sources.test.js", // a Jira token goes only to its own address and is in no note, and nobody changes an issue (access, security)
+    "test/source-changes.test.js", // a change of an issue or a note goes to its source, only from a person who may make it (data, access)
+    "test/notes-sources.test.js", // only an administrator shows notes of the server, and no path leaves its folder (access, security)
+    "test/data-sources.test.js", // the link of a calendar stays secret, and only the right people change a data source (access, security)
     "test/save-state.test.js", // save warnings and conflict labels
     "test/search-query.test.js", // search query parsing and typo distance
     "test/search.test.js", // search ranks cards, documents, boards
@@ -154,8 +154,8 @@ export const TIERS = [
     "e2e/lists/card-menu.spec.mjs", // change card fields, copy, duplicate, archive, delete from the right-click menu
     "e2e/navigation/item-window.spec.mjs", // open a card, document or board in its own desktop window
     "e2e/navigation/many-windows.spec.mjs", // a seventh tab or window still loads and saves
-    "e2e/lists/leaf-editor.spec.mjs", // in a Leaf, a card's files, drafts and history are those of its own project (saved data)
-    "e2e/lists/leaves.spec.mjs", // one view over several projects; a change goes to the card's own project (saved data)
+    "e2e/lists/saved-view-editor.spec.mjs", // in a saved view, a card's files, drafts and history are those of its own project (saved data)
+    "e2e/lists/saved-views.spec.mjs", // one view over several projects; a change goes to the card's own project (saved data)
     "e2e/lists/kanban-cards.spec.mjs", // view Kanban cards and add a card
     "e2e/lists/kanban-plain.spec.mjs", // read columns and cards in Kanban
     "e2e/lists/device-review-lists.spec.mjs", // Table, Tree and Kanban layout on phones and iPads
@@ -190,10 +190,10 @@ export const TIERS = [
     "e2e/planning/calendar-hours.spec.mjs", // create a timed card by dragging hours
     "e2e/planning/calendar-week-header.spec.mjs", // compact day headers retain all-day creation and drops
     "e2e/planning/calendar-days.spec.mjs", // choose how many days Week and Week board show
-    "e2e/lists/well-changes.spec.mjs", // a new status of an issue goes to Jira, and its dates stay here as a plan
-    "e2e/lists/notes-wells.spec.mjs", // the notes of a folder or a tag show as read-only cards in each view of a Leaf
-    "e2e/lists/jira-wells.spec.mjs", // the issues of a Jira query show as read-only cards in each view of a Leaf
-    "e2e/planning/calendar-events.spec.mjs", // the events of a calendar link show in the Calendar of a Leaf
+    "e2e/lists/source-changes.spec.mjs", // a new status of an issue goes to Jira, and its dates stay here as a plan
+    "e2e/lists/notes-sources.spec.mjs", // the notes of a folder or a tag show as read-only cards in each layout of a saved view
+    "e2e/lists/jira-sources.spec.mjs", // the issues of a Jira query show as read-only cards in each layout of a saved view
+    "e2e/planning/calendar-events.spec.mjs", // the events of a calendar link show in the Calendar of a saved view
     "e2e/planning/calendar-month-order.spec.mjs", // reorder cards within a Month day
     "e2e/planning/calendar-month-more.spec.mjs", // a busy week shows four rows, and a card dropped there keeps its place
     "e2e/planning/calendar-move.spec.mjs", // move a timed card on the calendar
@@ -269,7 +269,7 @@ export const TIERS = [
     "test/folder-order.test.js", // folder and item ordering
     "test/frame-model.test.js", // frame selection and nesting
     "test/hierarchy.test.js", // card types and subtask validation
-    "test/leaf-page.test.js", // the page of a Leaf uses the rules of each card's own project
+    "test/saved-view-page.test.js", // the page of a saved view uses the rules of each card's own project
     "test/image-retention.test.js", // keeps three Docker images after release
     "test/node-layout.test.js", // board object resize limits
     "test/popup-motion.test.js", // popup exit motion

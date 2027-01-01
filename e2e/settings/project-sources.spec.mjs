@@ -1,4 +1,4 @@
-// Project data sources with required sign-in (README "Integration setup"): a signed-in
+// The connected sources of a project, with required sign-in (README "Integration setup"): a signed-in
 // administrator sets up an Obsidian source from Project settings, previews it without changing
 // tasks, and syncs it. Imported tasks keep provider fields read-only, show the source
 // description separately, accept local annotations, and the task editor fits desktop and phone.

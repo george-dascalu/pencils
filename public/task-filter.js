@@ -3,11 +3,11 @@
 // project's filters, in the chosen sort (moved out of app.js, frontend analysis item 4).
 import { priorityOptions } from "./task-priority.js";
 import { fieldOn } from "./card-fields.js";
-import { projectName } from "./leaves.js";
+import { projectName } from "./saved-views.js";
 /** @typedef {Record<string, any>} Card */
 
-// The Sort menu: Manual order, then the sorts grouped by what they compare. In a Leaf a card has no place of its own,
-// because its order belongs to its project; only a Leaf has more than one project.
+// The Sort menu: Manual order, then the sorts grouped by what they compare. In a saved view a card has no place of its own,
+// because its order belongs to its project; only a saved view has more than one project.
 /** @type {[string, string[]][]} */
 export const sortGroups = [["", ["order"]], ["Card", ["key", "title", "project", "parent", "assignee"]], ["Progress", ["status", "priority"]], ["Dates", ["due", "created"]]];
 /** @type {Record<string, string>} */

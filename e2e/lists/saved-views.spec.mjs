@@ -1,8 +1,8 @@
-// Leaves (F0.24-59): one view over the cards of several projects, its Wells. Each card keeps the rules of its own project,
+// Saved views (F0.24-59): one view over the cards of several projects, its data sources. Each card keeps the rules of its own project,
 // and each change goes there.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 
-const leaf = (app, store, title, wells, rest = {}) => store.createProject({ title, leaf: { wells, new_cards: wells[0]?.project || null }, ...rest });
+const savedView = (app, store, title, dataSources, rest = {}) => store.createProject({ title, saved_view: { data_sources: dataSources, new_cards: dataSources[0]?.project || null }, ...rest });
 const app = useApp(async (store) => {
   const village = await store.createOrganisation({ title: "Village", people: [{ id: "person-zoe", name: "Zoe" }] });
   const garden = await store.createProject({ title: "Garden", key: "GAR", color: "#5b8c5a" });
@@ -14,7 +14,7 @@ const app = useApp(async (store) => {
     kitchen: await store.createTask(house.id, { title: "Kitchen", status: "idea", type: "room" }),
     paint: await store.createTask(house.id, { title: "Paint the wall", status: "todo", assignee: "Zoe" }),
   };
-  const week = await leaf(app, store, "My week", [{ project: garden.id, show: "open" }, { project: house.id, show: "all" }]);
+  const week = await savedView(app, store, "My week", [{ project: garden.id, show: "open" }, { project: house.id, show: "all" }]);
   return { garden, house, cards, week };
 });
 const stored = async (project, title) => (await app.store.snapshot(project.id)).tasks.find((card) => card.title === title);
@@ -26,22 +26,22 @@ const newCard = async (page) => {
   await expect(page.locator(".task-dialog")).toBeVisible();
 };
 
-test("a person makes a Leaf from the sidebar, and it shows the open cards of the projects that they choose", async ({ page }) => {
+test("a person makes a saved view from the sidebar, and it shows the open cards of the projects that they choose", async ({ page }) => {
   await page.goto(app.base);
   await page.locator(".mobile-menu").first().click();
-  await page.getByRole("button", { name: "New Leaf" }).click();
-  const form = page.locator("#leaf-form");
-  await form.getByLabel("Leaf name").fill("Weekend");
-  await form.getByRole("button", { name: "Create Leaf" }).click();
+  await page.getByRole("button", { name: "New view" }).click();
+  const form = page.locator("#saved-view-form");
+  await form.getByLabel("View name").fill("Weekend");
+  await form.getByRole("button", { name: "Create view" }).click();
   await expect(form.getByRole("alert")).toHaveText("Choose one project or more.");
   await form.getByLabel("Garden").selectOption("open");
   await form.getByLabel("House").selectOption("all");
-  await form.getByRole("button", { name: "Create Leaf" }).click();
+  await form.getByRole("button", { name: "Create view" }).click();
   await expect(page.locator(".task-row")).toHaveCount(4);
   await expect(row(page, "Order seeds")).toHaveCount(0);
   await expect(page.locator(".tabs").getByRole("button", { name: /Documents|Boards/ })).toHaveCount(0);
   await page.locator(".mobile-menu").first().click();
-  await expect(page.locator("#leaf-select option:checked")).toHaveText("Weekend");
+  await expect(page.locator("#saved-view-select option:checked")).toHaveText("Weekend");
   await expect(page.locator("#project-select option", { hasText: "Weekend" })).toHaveCount(0);
 });
 
@@ -99,7 +99,7 @@ test("Kanban refuses a column that the card's project does not have, and a move 
   await page.getByLabel("Kanban swimlanes").selectOption("none");
 });
 
-test("the Table has a Project column, and a Leaf can filter and group by project", async ({ page }) => {
+test("the Table has a Project column, and a saved view can filter and group by project", async ({ page }) => {
   await open(page, "table");
   await expect(page.locator('th[data-column-key="project"]')).toBeVisible();
   await expect(page.locator("tbody tr", { hasText: "HOU-" }).first()).toContainText("House");
@@ -114,25 +114,25 @@ test("the Table has a Project column, and a Leaf can filter and group by project
   await expect(page.locator(".list-group > h2")).toHaveText([/Garden/, /House/]);
 });
 
-test("the settings of a Leaf change its Wells, and it has no settings of a workflow", async ({ page }) => {
-  const own = await leaf(app, app.store, "Only the garden", [{ project: app.garden.id, show: "open" }]);
-  await page.goto(`${app.base}/#project/${own.id}/settings/wells`);
+test("the settings of a saved view change its data sources, and it has no settings of a workflow", async ({ page }) => {
+  const own = await savedView(app, app.store, "Only the garden", [{ project: app.garden.id, show: "open" }]);
+  await page.goto(`${app.base}/#project/${own.id}/settings/data-sources`);
   await expect(page.locator(".settings-navigation a", { hasText: /^(Statuses|Card types|People|Tags|Connections)/ })).toHaveCount(0);
   await page.getByLabel("House").selectOption("all");
-  await expect.poll(async () => (await app.store.read(app.store.file(own.id, "project"))).data.leaf.wells).toEqual([{ project: app.garden.id, show: "open" }, { project: app.house.id, show: "all" }]);
+  await expect.poll(async () => (await app.store.read(app.store.file(own.id, "project"))).data.saved_view.data_sources).toEqual([{ project: app.garden.id, show: "open" }, { project: app.house.id, show: "all" }]);
   await expect(page.getByLabel("New cards go to").locator("option")).toHaveText(["Garden", "House"]);
 });
 
 onDevices(["phone", "ipad-portrait"], () => {
-  test("a Leaf fits a touch screen: its form, its list and the sidebar", async ({ page, device }) => {
+  test("a saved view fits a touch screen: its form, its list and the sidebar", async ({ page, device }) => {
     await open(page, "list");
     await expect(row(page, "Plant the beans")).toBeVisible();
     await page.locator(".mobile-menu:visible").first().click();
-    await page.getByRole("button", { name: "New Leaf" }).click();
-    const form = page.locator("#leaf-form"), box = await form.getByLabel("Garden").boundingBox(), name = await form.locator(".well-row .setting-name").first().boundingBox();
+    await page.getByRole("button", { name: "New view" }).click();
+    const form = page.locator("#saved-view-form"), box = await form.getByLabel("Garden").boundingBox(), name = await form.locator(".data-source-row .setting-name").first().boundingBox();
     expect(box.height).toBeGreaterThanOrEqual(44);
     expect(Math.abs(box.y + box.height / 2 - (name.y + name.height / 2)), "one row: the name at the left, the choice at the right").toBeLessThan(8);
-    expect(await page.locator(".leaf-dialog .dialog-body").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    await page.screenshot({ path: test.info().outputPath(`new-leaf-${device}.png`) });
+    expect(await page.locator(".saved-view-dialog .dialog-body").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.screenshot({ path: test.info().outputPath(`new-view-${device}.png`) });
   });
 });

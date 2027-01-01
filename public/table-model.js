@@ -1,6 +1,6 @@
 import { fieldOn } from "./card-fields.js";
 import { projectTags } from "./project-tags.js";
-import { configOf, projectName } from "./leaves.js";
+import { configOf, projectName } from "./saved-views.js";
 import { validQuery, compileQuery } from "./query-model.js";
 // Shared table rules: no task mutations, stable ordering, and empty values last.
 export const tableFieldKeys =

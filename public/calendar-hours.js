@@ -17,7 +17,7 @@ export function calendarHoursHTML(tasks, days, { state, esc, icon, assigneeHTML,
     const position = `top:${s.start/1440*100}%;height:${(s.end-s.start)/1440*100}%;left:${s.lane/s.columns*100}%;width:${100/s.columns}%`;
     const hours = `${minuteTime(s.start)} – ${s.end === 1440 ? '24:00' : minuteTime(s.end)}`;
     if (s.task === draft?.task) return draft.html(position, hours);
-    if (s.task.well) return eventTile(s.task, { className: "calendar-timed-card", style: position });
+    if (s.task.data_source) return eventTile(s.task, { className: "calendar-timed-card", style: position });
     const id = esc(s.task.id), title = esc(s.task.title), repeats = repeatLabel(s.task) && `, ${esc(repeatLabel(s.task))}`;
     return cardTile(state.config, s.task, "div", `calendar-timed-card`, `data-calendar-card="${id}" data-id="${id}" style="${position};--task-field-color:${taskFieldColor(state,'status',s.task.status)}"`, `<button type="button" data-action="task-open" data-id="${id}" class="calendar-card-title" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight" title="${title}, ${hours}${repeats}" aria-label="Open ${title}, ${hours}${repeats}"><strong>${repeatMarkHTML(s.task, esc, icon)}${titleHTML(s.task)}</strong>${fields(s.task)}<span class="calendar-event-time">${hours}</span></button>${grip(s,'start')}${grip(s,'due')}`);
   };

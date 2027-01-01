@@ -67,7 +67,7 @@ onDevices(["desktop", "phone"], () => {
     await expect(toggle).toHaveCount(0);
   });
 
-  test("a data source is a row with Sync now, and its other actions are in its menu", { tag: "@gate" }, async ({ page, device }) => {
+  test("a connected source is a row with Sync now, and its other actions are in its menu", { tag: "@gate" }, async ({ page, device }) => {
     await open(page, "sources");
     await page.getByRole("button", { name: "Add a source", exact: true }).click();
     const name = `Notes ${device}`;

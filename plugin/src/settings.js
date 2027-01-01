@@ -33,7 +33,7 @@ export class Settings extends PluginSettingTab {
     // Not after a wait: a list that joins the open page later stops the window of Obsidian 1.16.2.
     if (this.pencils.known) inbox.addDropdown((list) => {
       list.addOption("", "Off");
-      for (const { id, title, leaf } of this.pencils.known) if (!leaf) list.addOption(id, title);
+      for (const { id, title, saved_view: savedView } of this.pencils.known) if (!savedView) list.addOption(id, title);
       list.setValue(this.plugin.settings.inbox || "").onChange(async (value) => {
         this.plugin.settings.inbox = value;
         await this.plugin.saveData(this.plugin.settings);

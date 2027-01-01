@@ -1,4 +1,4 @@
-// What the Wells need from the server (wells.js): a request to another computer, and a place for the secret links.
+// What the data sources need from the server (data-sources.js): a request to another computer, and a place for the secret links.
 // The plugin for Obsidian gives those of the device instead.
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -8,8 +8,8 @@ import { notesBelow } from "./notes-read.js";
 import { Problem } from "./problem.js";
 
 const MOST = 20_000_000, WAIT = 12_000; // the page waits 15 seconds
-export function wellHost(store, sources, { fetch = fetchEmbed, ...options } = {}) {
-  const guard = publicAddress(options), file = path.join(store.root, ".pencils", "well-links.json");
+export function dataSourceHost(store, sources, { fetch = fetchEmbed, ...options } = {}) {
+  const guard = publicAddress(options), file = path.join(store.root, ".pencils", "data-source-links.json");
   const all = async () => { await store.safe(file); return JSON.parse(await fs.readFile(file, "utf8").catch((error) => { if (error.code === "ENOENT") return "{}"; throw error; })); };
   const { OBSIDIAN_ROOT: root } = sources.env;
   return {

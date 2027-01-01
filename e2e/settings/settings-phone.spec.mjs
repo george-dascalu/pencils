@@ -58,7 +58,7 @@ onDevices(["phone"], () => {
 
   test("the browser's Back and a direct link work with the list", async ({ page }) => {
     await page.goto(url("views"));
-    await expect(title(page)).toHaveText("Views");
+    await expect(title(page)).toHaveText("Layouts");
     await back(page, "All settings").tap();
     await links(page).filter({ hasText: "Hotkeys" }).tap();
     await expect(title(page)).toHaveText("Hotkeys");

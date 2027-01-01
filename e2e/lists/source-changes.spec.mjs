@@ -9,22 +9,22 @@ const app = useCustomApp({
     jira = await fakeJira();
     const garden = await store.createProject({ title: "Garden", key: "GAR" });
     await store.createTask(garden.id, { title: "Dig the bed", status: "todo", due: "2027-01-05" });
-    return { garden, week: await store.createProject({ title: "My week", leaf: { wells: [{ project: garden.id, show: "open" }] } }) };
+    return { garden, week: await store.createProject({ title: "My week", saved_view: { data_sources: [{ project: garden.id, show: "open" }] } }) };
   },
-  server: () => ({ wells: { allowPrivate: true } }),
+  server: () => ({ dataSources: { allowPrivate: true } }),
 });
 const send = async (method, url, body) => (await fetch(`${app.base}/api${url}`, { method, headers: { "Content-Type": "application/json" }, body: body && JSON.stringify(body) })).json();
-let well;
+let dataSource;
 test.beforeAll(async () => {
-  well = await send("POST", "/organisations/o-default/wells", { kind: "jira", title: "Robots", site: jira.site, email: EMAIL, token: TOKEN, jql: "project = OPS", write: true });
-  await send("PATCH", `/projects/${app.week.id}`, { leaf: { wells: [{ project: app.garden.id, show: "open" }], outside: [well.id] }, revision: app.week.revision });
+  dataSource = await send("POST", "/organisations/o-default/data-sources", { kind: "jira", title: "Robots", site: jira.site, email: EMAIL, token: TOKEN, jql: "project = OPS", write: true });
+  await send("PATCH", `/projects/${app.week.id}`, { saved_view: { data_sources: [{ project: app.garden.id, show: "open" }], outside: [dataSource.id] }, revision: app.week.revision });
 });
 test.afterAll(() => jira.close());
 // Each test starts with the first issue in review, without a plan, and with each step.
 test.beforeEach(async () => {
   Object.assign(jira, { status: "2", steps: ["1", "3", "4"], writes: [], slow: 0 });
-  await send("PATCH", `/organisations/o-default/wells/${well.id}`, { jql: `project = OPS AND ${Math.random()} = 1`, write: true });
-  await send("PATCH", `/projects/${well.id}/tasks/${well.id}-1`, { start: null, due: null, start_time: null, due_time: null });
+  await send("PATCH", `/organisations/o-default/data-sources/${dataSource.id}`, { jql: `project = OPS AND ${Math.random()} = 1`, write: true });
+  await send("PATCH", `/projects/${dataSource.id}/tasks/${dataSource.id}-1`, { start: null, due: null, start_time: null, due_time: null });
 });
 async function open(page, view) {
   await page.clock.setFixedTime(new Date("2027-01-04T12:00:00"));
@@ -32,14 +32,14 @@ async function open(page, view) {
 }
 const shot = async (page, name) => { if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/${name}.png` }); };
 const row = (page, title = "Robot stops") => page.locator(".task-row", { hasText: title });
-const plan = async () => { const { tasks } = await send("GET", `/projects/${app.week.id}`), { start = null, due, start_time = null } = tasks.find((task) => task.id === `${well.id}-1`); return [start, due, start_time]; };
+const plan = async () => { const { tasks } = await send("GET", `/projects/${app.week.id}`), { start = null, due, start_time = null } = tasks.find((task) => task.id === `${dataSource.id}-1`); return [start, due, start_time]; };
 
 test("the form has the choice, and it is off at first", async ({ page }) => {
-  await open(page, "settings/wells");
+  await open(page, "settings/data-sources");
   await page.getByRole("button", { name: "Add a Jira query" }).click();
-  const box = page.locator("#well-form").getByRole("switch", { name: "Allow changes" });
+  const box = page.locator("#data-source-form").getByRole("switch", { name: "Allow changes" });
   await expect(box).not.toBeChecked();
-  const [name, control] = await Promise.all([page.locator("#well-form .setting-name").boundingBox(), box.boundingBox()]);
+  const [name, control] = await Promise.all([page.locator("#data-source-form .setting-name").boundingBox(), box.boundingBox()]);
   expect(control.x).toBeGreaterThan(name.x + name.width);
   expect(control.y).toBeLessThan(name.y + name.height);
   await shot(page, "changes-form");
@@ -48,8 +48,8 @@ test("the form has the choice, and it is off at first", async ({ page }) => {
   await page.getByRole("button", { name: "Change the Jira query" }).click();
   await expect(box).toBeChecked();
   await box.click();
-  await page.locator("#well-form").getByRole("button", { name: "Save" }).click();
-  await expect(page.locator("#well-form")).toHaveCount(0);
+  await page.locator("#data-source-form").getByRole("button", { name: "Save" }).click();
+  await expect(page.locator("#data-source-form")).toHaveCount(0);
   await open(page, "list");
   await expect(row(page).locator(".row-fields").getByLabel("Status for Robot stops")).toBeDisabled();
   await expect(row(page).locator("[data-row-dates]:visible")).toBeEnabled();
@@ -91,7 +91,7 @@ test("a status that Jira refuses, or that changed there, leaves the row with wha
 test("a refused change of the dates leaves no part of it, and a value in Table goes back", async ({ page }) => {
   await open(page, "list");
   const dates = page.locator("#task-dates-popover"), fail = (route) => route.request().method() === "PATCH" ? route.fulfill({ status: 400, json: { error: "Jira is closed today." } }) : route.fallback();
-  await page.route("**/tasks/w-*", fail);
+  await page.route("**/tasks/ds-*", fail);
   await row(page).locator("[data-row-dates]:visible").click();
   await dates.getByLabel("Start date", { exact: true }).fill("2027-01-05");
   await dates.getByLabel("Start date", { exact: true }).blur();
@@ -109,7 +109,7 @@ test("a refused change of the dates leaves no part of it, and a value in Table g
   await line.locator('[data-column-key="due"] input').fill("2027-01-15");
   await line.locator('[data-column-key="due"] input').blur();
   await expect(line.locator('[data-column-key="due"] input')).toHaveValue("2027-01-08");
-  await page.unroute("**/tasks/w-*", fail);
+  await page.unroute("**/tasks/ds-*", fail);
   await cell.locator("select").selectOption("todo");
   await expect(cell.locator(".table-cell-value")).toHaveText("To Do");
 });
@@ -148,7 +148,7 @@ test("two fast moves of one card go to Jira one after the other", async ({ page 
 
 test("a place on the Unscheduled board is not for an issue, and a drop there changes nothing", async ({ page }) => {
   jira.bare = true;
-  await send("PATCH", `/organisations/o-default/wells/${well.id}`, { jql: "project = BARE" });
+  await send("PATCH", `/organisations/o-default/data-sources/${dataSource.id}`, { jql: "project = BARE" });
   await open(page, "calendar");
   await page.locator("#calendar-mode").selectOption("board");
   const card = page.locator(".week-board-backlog [data-calendar-card]", { hasText: "Robot stops" }), box = await card.boundingBox();

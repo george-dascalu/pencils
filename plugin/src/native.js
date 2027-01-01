@@ -15,8 +15,8 @@ import { DETAILS, PANEL, TAB, samePlace } from "./views.js";
 import { placeAt, places } from "./places.js";
 import { dispatch } from "./dispatch.js";
 import { Settings, DEFAULTS } from "./settings.js";
-import { wellHost } from "./well-host.js";
-import { Wells } from "../../server/wells.js";
+import { dataSourceHost } from "./data-source-host.js";
+import { DataSources } from "../../server/data-sources.js";
 
 const STARTED = "pencils-ready"; // in the storage of the device, not in data.json: Sync takes that file to a new phone
 const SAVED = /\.(csv|json|md|svg|png|pdf|txt)$/i; // what the page exports
@@ -53,7 +53,7 @@ export function native(plugin) {
         plugin.last = null;
         index = file;
         store.openedAt = at;
-        store.wells = new Wells(store, wellHost(app, folder));
+        store.dataSources = new DataSources(store, dataSourceHost(app, folder));
         store.flush = flush;
         store.events.on("change", () => { if (!taking) tell(); });
         store.events.on("board-copy", ({ board, copy, old }) => new Notice(old ? `An older version of the board "${board}" came back. The version before it is in the board "${copy}".`
@@ -127,7 +127,7 @@ export function native(plugin) {
     async place(project, view, board) { return placeAt(await this.projects(), { project, view, board }); },
     async openSettings(project) { await this.openPlace(await this.place(project, "settings")); },
     newProject() { return this.openPlace({ project: "new", projectTitle: "Pencils", view: "new", title: "New project" }, null, "tab"); }, // this tab closes with its form
-    newLeaf() { return this.openPlace({ project: "new-leaf", projectTitle: "Pencils", view: "new", title: "New Leaf" }, null, "tab"); },
+    newSavedView() { return this.openPlace({ project: "new-view", projectTitle: "Pencils", view: "new", title: "New view" }, null, "tab"); },
     async newCard(project) { // in the open view, or in the first view of the project that shows cards
       const { view } = this.besideCard() || workspace.getMostRecentLeaf() || {};
       if (view instanceof TabView && view.place.project === project && view.takesCards) {
@@ -157,7 +157,7 @@ export function native(plugin) {
     },
     async openAny() {
       const all = (await this.projects()).flatMap(({ title, places }) => places.map((place) => ({ title, place })));
-      new Pick(app, "Open a view, a board or a document", all, ({ title, place }) => `${title} / ${place.title}`, ({ place }, event) => this.openPlace(place, event)).open();
+      new Pick(app, "Open a project or a view", all, ({ title, place }) => `${title} / ${place.title}`, ({ place }, event) => this.openPlace(place, event)).open();
     },
     async openLink(link) {
       const projects = await this.projects(), store = await this.store(), cards = {}; // from the store: at the start, Obsidian's own index can still be empty
@@ -186,7 +186,7 @@ export function native(plugin) {
     },
     // A phone has one place, so the card takes the tab and Back returns. Elsewhere the cards share one tab beside the list.
     async openCard(project, id, from, here = false) {
-      const store = await this.store(), note = store.wells.note(project, id); // a note of a Leaf is a card of no project
+      const store = await this.store(), note = store.dataSources.note(project, id); // a note of a saved view is a card of no project
       const file = vault.getAbstractFileByPath(note || store.file(project, "tasks", id).slice(1));
       if (!file) return void new Notice("The note of this card is not here.");
       const beside = () => workspace.getLeavesOfType("markdown").find((leaf) => (this.card(leaf.view.file) || (leaf === this.note?.leaf && leaf.view.file === this.note.file)) && !leaf.getViewState().pinned) || workspace.createLeafBySplit(from, "vertical");
@@ -244,7 +244,7 @@ export function native(plugin) {
 
   // A change from Obsidian's editor, from Sync or from a tab: the store reads the files again, and each tab asks for them.
   let taking = false; // the store tells of a change that this function gives it
-  const notes = debounce(() => plugin.store?.wells.changed().catch(console.error), 1000); // a Leaf can show other notes of the vault
+  const notes = debounce(() => plugin.store?.dataSources.changed().catch(console.error), 1000); // a saved view can show other notes of the vault
   const files = new Set(), watched = (path) => ["Projects", "Organisations"].some((name) => path?.startsWith(`${pencils.folder}/${name}/`)); // as the watcher of the server
   const refresh = async () => {
     if (!on || !pencils.started()) return void files.clear(); // the start reads all
@@ -302,8 +302,8 @@ export function native(plugin) {
   } });
   const begin = (work) => () => (pencils.started() ? work() : reveal()); // the panel has the button "Start"
   plugin.addCommand({ id: "new-card", name: "New card", callback: begin(() => pencils.askNewCard()) });
-  plugin.addCommand({ id: "new-leaf", name: "New Leaf", callback: begin(() => pencils.newLeaf()) });
-  plugin.addCommand({ id: "open", name: "Open a view, a board or a document", callback: begin(() => pencils.openAny()) });
+  plugin.addCommand({ id: "new-view", name: "New view", callback: begin(() => pencils.newSavedView()) });
+  plugin.addCommand({ id: "open", name: "Open a project or a view", callback: begin(() => pencils.openAny()) });
   plugin.registerObsidianProtocolHandler("pencils", ({ action, vault, ...link }) => begin(() => pencils.openLink(link))());
   plugin.addCommand({ id: "find-card", name: "Find a card", callback: begin(() => pencils.findCard()) });
   plugin.addCommand({ id: "card-details", name: "Card details", callback: () => pencils.openDetails() });

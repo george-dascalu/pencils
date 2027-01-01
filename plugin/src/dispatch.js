@@ -5,7 +5,7 @@ import { documentsRoutes } from "../../server/http/routes/documents.js";
 import { importsRoutes } from "../../server/http/routes/imports.js";
 import { projectsRoutes } from "../../server/http/routes/projects.js";
 import { recordsRoutes } from "../../server/http/routes/records.js";
-import { leafRequest, wellRequest } from "../../server/leaves.js";
+import { savedViewRequest, dataSourceRequest } from "../../server/saved-views.js";
 import { version } from "../../package.json";
 import { BODIES, BODY } from "../../server/http/bodies.js";
 import { workspaceRoutes } from "../../server/http/routes/workspace.js";
@@ -50,14 +50,14 @@ export async function dispatch(store, { method = "GET", url: address, body }, pe
   try {
     await store.init(); // after a stop, the repair comes before the first read; the server does this at its start
     const ctx = {
-      store, wells: store.wells, auth: { ...auth, user: async () => user }, user, url, method, parts, resource, project, kind, id, json, rooms: new Map(), headers: {}, write: method !== "GET",
+      store, dataSources: store.dataSources, auth: { ...auth, user: async () => user }, user, url, method, parts, resource, project, kind, id, json, rooms: new Map(), headers: {}, write: method !== "GET",
       req: { headers: { "x-pencils-name": encodeURIComponent(person) }, pencilsInput: method === "GET" ? {} : parse(resource === "projects" ? kind : null, body) },
       bytes: (data, type) => { answer = { status: 200, type, body: data }; },
       mutate: (work) => store.mutate(work, { user: person }),
     };
-    if (resource === "projects" && (await wellRequest(ctx))) return answer;
+    if (resource === "projects" && (await dataSourceRequest(ctx))) return answer;
     const record = resource === "projects" && project ? await store.read(store.file(project, "project")) : null;
-    if (!record?.data.leaf || !(await leafRequest(ctx, record))) await routes(ctx);
+    if (!record?.data.saved_view || !(await savedViewRequest(ctx, record))) await routes(ctx);
   } catch (error) {
     json(error.status || 500, { error: error.message });
     if (!error.status) console.error(error);

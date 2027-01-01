@@ -1,6 +1,6 @@
 import { Problem } from "../../problem.js";
 import { sourceAccess } from "../../source-access.js";
-import { chosenWells, shownLeaf } from "../../leaves.js";
+import { chosenSources, shownSavedView } from "../../saved-views.js";
 import { input } from "../helpers.js";
 import { moveTree } from "../../folder-tree-moves.js";
 import { editTag } from "../../project-tags.js";
@@ -53,15 +53,15 @@ export async function projectsRoutes(ctx: RequestContext): Promise<unknown> {
         projects: await Promise.all(data.projects.filter(
           (p: Input) =>
             auth.allow(user, p.organisation) && sourceAccess(user, p),
-        ).map((p: Input) => shownLeaf(ctx, p))),
+        ).map((p: Input) => shownSavedView(ctx, p))),
         warnings: user.admin ? data.warnings : [],
       });
     }
     if (method === "POST") {
       const data = await input(req);
       auth.require(user, data.organisation || "o-default", true);
-      if (data.leaf) data.leaf = await chosenWells(ctx, data.leaf);
-      return json(201, await shownLeaf(ctx, await named(() => mutate(() => store.createProject(data)))));
+      if (data.saved_view) data.saved_view = await chosenSources(ctx, data.saved_view);
+      return json(201, await shownSavedView(ctx, await named(() => mutate(() => store.createProject(data)))));
     }
   }
   if (resource === "demo" && method === "POST") {
@@ -90,8 +90,8 @@ export async function projectsRoutes(ctx: RequestContext): Promise<unknown> {
       if ("tree_move" in data) return json(200, await mutate(() => moveTree(store, project, data)));
       if ("tag_edit" in data) return json(200, await mutate(() => editTag(store, project, data)));
       if (data.organisation) auth.require(user, data.organisation, true);
-      if (data.leaf) data.leaf = await chosenWells(ctx, data.leaf, (await store.read(store.file(project, "project"))).data.leaf);
-      return json(200, await shownLeaf(ctx, await named(() => mutate(() => store.updateProject(project, data)))));
+      if (data.saved_view) data.saved_view = await chosenSources(ctx, data.saved_view, (await store.read(store.file(project, "project"))).data.saved_view);
+      return json(200, await shownSavedView(ctx, await named(() => mutate(() => store.updateProject(project, data)))));
     }
     if (method === "DELETE")
       return json(

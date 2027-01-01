@@ -11,7 +11,7 @@ import { projectRecords } from "./project-records.js";
 import { debugEntries, clearDebugLog } from "./debug-log.js";
 import { formatDateTime } from "./format-date.js";
 import { settingGroup, settingRow, settingSwitch } from "./setting-rows.js";
-import { wellsSettings, wellsTarget, wellsOutside, wellsChanges } from "./leaf-settings.js";
+import { dataSourcesSettings, dataSourcesTarget, outsideSettings, dataSourcesChanges } from "./saved-view-settings.js";
 import { pagesFor, sectionFor, sectionValue, groupTitle } from "./settings-sections.js";
 import { settingEntries, findSettings, markWords, showSetting } from "./settings-find.js";
 
@@ -218,26 +218,26 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
       + settingRow("Organisation colour", colorPicker({ label: "Organisation colour", value: o.color })))}</div><button type="submit" hidden></button></form>`;
   }
   function general() {
-    const p = state.project, name = p.leaf ? "Leaf" : "Project";
+    const p = state.project, name = p.saved_view ? "View" : "Project";
     return form(
       settingGroup("", settingRow(`${name} name`, (at) => `<input ${at} name="title" value="${esc(p.title || "")}" required maxlength="300">`, { wide: true })
-        + (p.leaf ? "" : settingRow("Project key", (at) => `<input ${at} name="key" value="${esc(p.key || "")}" required pattern="[A-Za-z][A-Za-z0-9]{1,11}" maxlength="12">`, { wide: true, hint: `Card IDs start with it: <strong data-key-example>${esc(p.key)}-1</strong>. Old IDs continue to work.` }))
-        + settingRow("Description", (at) => `<textarea ${at} name="body" rows="3" placeholder="What is this ${p.leaf ? "Leaf" : "project"} for?">${esc(p.body)}</textarea>`, { wide: true })
+        + (p.saved_view ? "" : settingRow("Project key", (at) => `<input ${at} name="key" value="${esc(p.key || "")}" required pattern="[A-Za-z][A-Za-z0-9]{1,11}" maxlength="12">`, { wide: true, hint: `Card IDs start with it: <strong data-key-example>${esc(p.key)}-1</strong>. Old IDs continue to work.` }))
+        + settingRow("Description", (at) => `<textarea ${at} name="body" rows="3" placeholder="What is this ${p.saved_view ? "view" : "project"} for?">${esc(p.body)}</textarea>`, { wide: true })
         + settingRow(`${name} colour`, colorPicker({ label: `${name} colour`, value: p.color }))
-        + settingRow("Organisation", (at) => `<select ${at} name="organisation" required>${state.organisations.map((o) => `<option value="${esc(o.id)}" ${o.id === p.organisation ? "selected" : ""}>${esc(o.title)}</option>`).join("")}</select>`, { wide: true, hint: p.leaf ? "The people of this organisation can open the Leaf. Each person sees only the cards of the projects that they can open." : "A move takes the project, its cards and its boards. Then choose its people again." })),
+        + settingRow("Organisation", (at) => `<select ${at} name="organisation" required>${state.organisations.map((o) => `<option value="${esc(o.id)}" ${o.id === p.organisation ? "selected" : ""}>${esc(o.title)}</option>`).join("")}</select>`, { wide: true, hint: p.saved_view ? "The people of this organisation can open the view. Each person sees only the cards of the projects that they can open." : "A move takes the project, its cards and its boards. Then choose its people again." })),
     );
   }
   function views() {
     const p = state.project;
-    return form(`${settingGroup("", settingRow("Default view", (at) => `<select ${at} name="default_view">${options(["overview", "documents", "list", "tree", "table", "kanban", "board", "calendar", "timeline", "capacity"].filter((view) => viewOn({ off: state.config?.off }, view) && !(p.leaf && ["documents", "board"].includes(view)) || view === p.default_view), p.default_view === "drawing" ? "board" : p.default_view, { board: "Boards" })}</select>`, { hint: "The view that opens first." }))}${projectViews()}`);
+    return form(`${settingGroup("", settingRow("Default layout", (at) => `<select ${at} name="default_view">${options(["overview", "documents", "list", "tree", "table", "kanban", "board", "calendar", "timeline", "capacity"].filter((view) => viewOn({ off: state.config?.off }, view) && !(p.saved_view && ["documents", "board"].includes(view)) || view === p.default_view), p.default_view === "drawing" ? "board" : p.default_view, { board: "Boards" })}</select>`, { hint: "The layout that opens first." }))}${projectViews()}`);
   }
   // T39: the views and components this project offers; a component's box turns all its views on or off.
   function projectViews() {
     // Ticked while the view shows: a card field it needs being off hides it too (F0.22-68).
     const on = (view) => viewOn(state.config, view), names = { list: "List", tree: "Tree", table: "Table", kanban: "Kanban", calendar: "Calendar", timeline: "Timeline", capacity: "Capacity" };
-    return settingGroup("Views", VIEW_GROUPS.filter(([id]) => !state.project.leaf || !["documents", "boards"].includes(id)).map(([id, name, views]) =>
+    return settingGroup("Layouts", VIEW_GROUPS.filter(([id]) => !state.project.saved_view || !["documents", "boards"].includes(id)).map(([id, name, views]) =>
       settingRow(name, (at) => settingSwitch(`${at} data-view-group="${id}" ${views.some(on) ? "checked" : ""} ${views.length === 1 ? `name="project-view" value="${views[0]}"` : ""}`))
-      + (views.length > 1 ? views.map((view) => settingRow(names[view], (at) => settingSwitch(`${at} name="project-view" value="${view}" data-group="${id}" ${on(view) ? "checked" : ""}`), { className: "part" })).join("") : "")).join(""), { note: "Overview is always on. A view that is off leaves the tabs and the New menu. Nothing is deleted." });
+      + (views.length > 1 ? views.map((view) => settingRow(names[view], (at) => settingSwitch(`${at} name="project-view" value="${view}" data-group="${id}" ${on(view) ? "checked" : ""}`), { className: "part" })).join("") : "")).join(""), { note: "Overview is always on. A layout that is off leaves the tabs and the New menu. Nothing is deleted." });
   }
   function teams() {
     const people = state.organisation?.people || [], inProject = new Set(projectPeople(state).map((p) => p.id));
@@ -278,11 +278,11 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
       ...NEW_CARD_PARTS.filter(([key]) => key !== "dates" && !CARD_FIELDS.some(([field]) => field === key)).map(([key, name]) => [name, none, `<td>${part(key, name)}</td>`]),
     ];
     return settingGroup("", `<table class="setting-table" aria-label="Card fields"><thead><tr><th scope="col">Field</th><th scope="col">On cards</th><th scope="col">In New card</th></tr></thead><tbody>${rows.map(([name, onCards, inForm]) => `<tr><th scope="row">${name}</th><td>${onCards}</td>${inForm}</tr>`).join("")}</tbody></table>`,
-      { note: "Cards always show their ID and title. A field that is off leaves each view, and its values stay in the files. A part that is off in New card keeps its default." });
+      { note: "Cards always show their ID and title. A field that is off leaves each layout, and its values stay in the files. A part that is off in New card keeps its default." });
   }
   function importPage() {
     return settingGroup("Import notes", `<form id="settings-import" data-settings-form>${settingRow("Markdown notes", (at) => `<input ${at} type="file" name="notes" accept=".md,text/markdown" multiple required>`, { wide: true, hint: "200 files at most in one import." })}<div data-import-preview aria-live="polite"></div><div class="form-error hidden" role="alert"></div><button type="submit" class="button primary" disabled>Import selected notes</button></form>`,
-      { note: "Each Markdown file makes one card, one time. Your files do not change. For an Obsidian folder that stays in step, add a data source." });
+      { note: "Each Markdown file makes one card, one time. Your files do not change. For an Obsidian folder that stays in step, add a connected source." });
   }
   function importNotes(f, projectId, valid) {
     f.addEventListener("submit", async (event) => {
@@ -317,10 +317,10 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
     });
   }
   function advanced() {
-    const { archived, leaf } = state.project, thing = leaf ? "Leaf" : "project";
+    const { archived, saved_view: savedView } = state.project, thing = savedView ? "view" : "project";
     return `<div class="settings-page-body">${settingGroup("", settingRow("Version history", '<button type="button" class="button" data-feature="project-history">Version history</button>', { hint: `Go back to an earlier version of the ${thing}'s settings.` }))}${settingGroup(archived ? "Open or delete" : "Archive or delete",
-      settingRow(archived ? `Open this ${thing} again` : `Archive this ${thing}`, `<button type="button" class="button" data-feature="project-archive">${archived ? "Unarchive" : "Archive"} ${thing}</button>`, { hint: archived ? `It comes back to the ${leaf ? "Leaves" : "Projects"} list.` : `It leaves the ${leaf ? "Leaves" : "Projects"} list. You can open it again at any time.` })
-      + settingRow(`Move this ${thing} to Trash`, '<button type="button" class="button danger" data-feature="project-delete">Move to Trash</button>', { hint: `${leaf ? "The cards stay in their projects." : "Its cards and boards go with it."} Restore it from Settings → Backups &amp; accounts.` }), { className: "danger" })}</div>`;
+      settingRow(archived ? `Open this ${thing} again` : `Archive this ${thing}`, `<button type="button" class="button" data-feature="project-archive">${archived ? "Unarchive" : "Archive"} ${thing}</button>`, { hint: archived ? `It comes back to the ${savedView ? "Views" : "Projects"} list.` : `It leaves the ${savedView ? "Views" : "Projects"} list. You can open it again at any time.` })
+      + settingRow(`Move this ${thing} to Trash`, '<button type="button" class="button danger" data-feature="project-delete">Move to Trash</button>', { hint: `${savedView ? "The cards stay in their projects." : "Its cards and boards go with it."} Restore it from Settings → Backups &amp; accounts.` }), { className: "danger" })}</div>`;
   }
   // Settings → Debug (owner request T96): what failed, newest first. This browser's list is for
   // everyone; the server's (failed requests, errors and warnings) is for administrators.
@@ -393,10 +393,10 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
   // The markup of a section that is ready before its page is open, for the page and for Find a setting.
   const markup = {
     organisation, general, views, teams, advanced,
-    wells: () => form(wellsSettings(ctx)),
+    "data-sources": () => form(dataSourcesSettings(ctx)),
     tags: () => form(tagsSettingsHTML(ctx)),
     workflow: () => structure("workflow"), hierarchy: () => structure("hierarchy"), fields: () => structure("fields"),
-    sources: () => `<div class="settings-page-body">${settingGroup("Data sources", '<div data-settings-part><p class="setting-note" role="status">Loading data sources…</p></div>')}${importPage()}${calendarFeed.html()}</div>`,
+    sources: () => `<div class="settings-page-body">${settingGroup("Connected sources", '<div data-settings-part><p class="setting-note" role="status">Loading the connected sources…</p></div>')}${importPage()}${calendarFeed.html()}</div>`,
   };
   const find = (words) => findSettings((entries ||= settingEntries(pagesFor(state.project), (id) => (markup[id] || personal().sections[id])?.() || "")), words);
   // Where a setting is: its group, its section and its heading there.
@@ -527,7 +527,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
       if (!f) return;
       const schema = structuredClone(state.config);
       if (section === "views") {
-        // The default view offers only the views that are on, and moves to Overview when its view goes.
+        // The default layout offers only the layouts that are on, and moves to Overview when its layout goes.
         const defaults = () => {
           const select = f.elements.default_view;
           for (const option of select.options) option.disabled = option.value !== "overview" && viewTurnedOff(f, state.config, option.value);
@@ -544,13 +544,13 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
         defaults();
       }
       if (section === "teams") projectPeopleRows(f, state);
-      if (section === "wells") { wellsTarget(f); wellsOutside(f, ctx); }
+      if (section === "data-sources") { dataSourcesTarget(f); outsideSettings(f, ctx); }
       if (section === "general") {
         // Moving to another organisation moves the cards and boards too: ask before it saves. Its
         // people belong to the old organisation, so they are chosen again there.
         f.addEventListener("change", (event) => {
           const select = f.elements.organisation;
-          if (state.project.leaf || select.value === state.project.organisation || confirm(`Move this project to ${select.selectedOptions[0].text}? Its cards and boards move with it, and you then choose its people there.`)) return;
+          if (state.project.saved_view || select.value === state.project.organisation || confirm(`Move this project to ${select.selectedOptions[0].text}? Its cards and boards move with it, and you then choose its people there.`)) return;
           event.stopImmediatePropagation();
           select.value = state.project.organisation;
         }, true);
@@ -597,7 +597,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
             if (off.join() !== (config.views_off || []).join() || fields.length !== (config.off || []).length)
               changes.schema = { ...config, views_off: off.length ? off : undefined, off: fields.length ? fields : undefined };
           }
-          if (section === "wells") changes = wellsChanges(f);
+          if (section === "data-sources") changes = dataSourcesChanges(f);
           if (section === "teams") {
             changes = { people: JSON.parse(data.get("people")) };
             // A person who leaves the project gets no new cards.

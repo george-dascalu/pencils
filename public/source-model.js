@@ -13,11 +13,11 @@ export const sourceFields = [
 ];
 // Planning edits belong to Pencils; only explicit publication writes to a provider.
 export const localSourceFields = ["assignee", "status", "priority", "due"];
-// A card of a Well from another program (F0.24-63): it is in no project. A person can change only its `source.fields`
+// A card of a data source from another program (F0.24-63): it is in no project. A person can change only its `source.fields`
 // (F0.24-65): sourceReadOnly says it for one field, and readOnlyCard for all that needs the whole card.
 /** @param {SourcedCard | null | undefined} task */
 export const readOnlyCard = (task) => !!task?.source?.read_only;
-export const READ_ONLY = "This card comes from Jira or from a note of Obsidian. Change it there, or see what Settings → Wells allows here.";
+export const READ_ONLY = "This card comes from Jira or from a note of Obsidian. Change it there, or see what Settings → Data sources allows here.";
 // The ID that a person sees. A note of Obsidian has none, and its number here says nothing (F0.24-64).
 /** @param {SourcedCard} task @returns {string} */
 export const cardKey = (task) => String(task.key || (readOnlyCard(task) ? "" : task.id));

@@ -1,6 +1,6 @@
 import { queryEditor } from "./query-editor.js";
 import { priorityOptions, priorityLabel } from "./task-priority.js";
-import { projectName } from "./leaves.js";
+import { projectName } from "./saved-views.js";
 import {
   tableFields,
   offeredFields,

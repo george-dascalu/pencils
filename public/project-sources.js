@@ -40,7 +40,7 @@ export function projectSources(ctx) {
       return;
     }
     showDialog(
-      `<dialog class="dialog wide-dialog">${dialogHead("Project data sources")}<div class="dialog-body"><p class="setting-note">Cards from an Obsidian folder, Jira Cloud or a SharePoint Excel table. A project with a source is private to its owner and the administrators. The app keeps copies of the records in the vault and in its backups, and a person with access to those files can read them. ${setup.authenticated ? "The server keeps the cloud passwords encrypted." : "To connect a source, use the automatic local sign-in or sign in as an administrator."}</p>${sources.map(row).join("") || '<p class="setting-note">This project has no data sources.</p>'}<div class="source-actions setting-add"><button type="button" class="button" data-source-action="new">${icon("plus")}Add a source</button><button type="button" class="button" data-source-action="diagnostics">Export sync diagnostics</button></div></div></dialog>`,
+      `<dialog class="dialog wide-dialog">${dialogHead("Connected sources")}<div class="dialog-body"><p class="setting-note">Cards from an Obsidian folder, Jira Cloud or a SharePoint Excel table. A project with a source is private to its owner and the administrators. The app keeps copies of the records in the vault and in its backups, and a person with access to those files can read them. ${setup.authenticated ? "The server keeps the cloud passwords encrypted." : "To connect a source, use the automatic local sign-in or sign in as an administrator."}</p>${sources.map(row).join("") || '<p class="setting-note">This project has no data sources.</p>'}<div class="source-actions setting-add"><button type="button" class="button" data-source-action="new">${icon("plus")}Add a source</button><button type="button" class="button" data-source-action="diagnostics">Export sync diagnostics</button></div></div></dialog>`,
       "sources",
     );
   }
@@ -179,7 +179,7 @@ export function projectSources(ctx) {
   async function publish(id) {
     const t = state.dialogTask;
     if (!t?.source) return;
-    const at = `/projects/${t.project}/sources`, // in a Leaf, the card's own project has the connection
+    const at = `/projects/${t.project}/sources`, // in a saved view, the card's own project has the connection
       data = await api(at),
       s = data.sources.find((s) => s.id === id);
     if (!s) throw Error("Source not found.");

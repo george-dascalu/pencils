@@ -1,5 +1,5 @@
-// A calendar link is a Well (F0.24-61): a person adds it in the settings of a Leaf, and its events show in the Calendar of
-// that Leaf, in each layout, read-only.
+// A calendar link is a data source (F0.24-61): a person adds it in the settings of a saved view, and its events show in the Calendar of
+// that saved view, in each layout, read-only.
 import http from "node:http";
 import { test, expect, onDevices } from "../fixtures.mjs";
 import { useCustomApp } from "../helpers/custom-server.mjs";
@@ -19,18 +19,18 @@ const app = useCustomApp({
     const garden = await store.createProject({ title: "Garden", key: "GAR" });
     await store.createTask(garden.id, { title: "Dig the bed", status: "todo", start: "2026-11-02", due: "2026-11-02", start_time: "10:00", due_time: "11:00" });
     await store.createTask(garden.id, { title: "Order seeds", status: "todo", due: "2026-11-03" });
-    const week = await store.createProject({ title: "My week", leaf: { wells: [{ project: garden.id, show: "open" }] } });
+    const week = await store.createProject({ title: "My week", saved_view: { data_sources: [{ project: garden.id, show: "open" }] } });
     return { garden, week, link: `http://127.0.0.1:${remote.address().port}/private-7781/basic.ics` };
   },
-  server: () => ({ wells: { allowPrivate: true } }),
+  server: () => ({ dataSources: { allowPrivate: true } }),
 });
 test.afterAll(() => new Promise((done) => { remote.closeAllConnections(); remote.close(done); }));
 test.describe.configure({ mode: "serial" }); // the last test deletes the calendar that the others show
 // Each engine needs the calendar, and WebKit runs only the phone and the iPad tests.
 test.beforeAll(async () => {
   const send = async (method, url, body) => (await fetch(`${app.base}/api${url}`, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
-  const { id } = await send("POST", "/organisations/o-default/wells", { kind: "calendar", title: "Work", link: app.link });
-  await send("PATCH", `/projects/${app.week.id}`, { leaf: { wells: [{ project: app.garden.id, show: "open" }], outside: [id] }, revision: app.week.revision });
+  const { id } = await send("POST", "/organisations/o-default/data-sources", { kind: "calendar", title: "Work", link: app.link });
+  await send("PATCH", `/projects/${app.week.id}`, { saved_view: { data_sources: [{ project: app.garden.id, show: "open" }], outside: [id] }, revision: app.week.revision });
 });
 const event_ = (page, title) => page.locator(".calendar-event", { hasText: title });
 async function calendar(page, mode) {
@@ -40,10 +40,10 @@ async function calendar(page, mode) {
   await expect(page.locator("[data-calendar-announcement]")).toBeAttached();
 }
 
-test("a person adds a calendar by its link in the settings of a Leaf, and a wrong link says why", async ({ page }) => {
-  await page.goto(`${app.base}/#project/${app.week.id}/settings/wells`);
+test("a person adds a calendar by its link in the settings of a saved view, and a wrong link says why", async ({ page }) => {
+  await page.goto(`${app.base}/#project/${app.week.id}/settings/data-sources`);
   await page.getByRole("button", { name: "Add a calendar" }).click();
-  const form = page.locator("#well-form");
+  const form = page.locator("#data-source-form");
   await form.getByLabel("Calendar name").fill("Private");
   status = 404;
   await form.getByLabel("Calendar link").fill(app.link);
@@ -54,7 +54,7 @@ test("a person adds a calendar by its link in the settings of a Leaf, and a wron
   await expect(form).toHaveCount(0);
   const own = page.getByRole("switch", { name: "Private" });
   await expect(own).toBeChecked();
-  const shown = async () => (await app.store.snapshot(app.week.id)).project.leaf.outside?.length;
+  const shown = async () => (await app.store.snapshot(app.week.id)).project.saved_view.outside?.length;
   await expect.poll(shown).toBe(2);
   await expect(page.locator("[data-settings-save]")).toHaveText("Saved");
   await own.uncheck({ force: true }); // the other tests count the events of one calendar
@@ -134,13 +134,13 @@ test.describe("the events", () => {
   test("a new link shows the events of the other calendar at once", async ({ page }) => {
     await calendar(page, "month");
     await expect(event_(page, "Team call")).toHaveCount(3);
-    await page.evaluate((id) => { location.hash = `project/${id}/settings/wells`; }, app.week.id);
+    await page.evaluate((id) => { location.hash = `project/${id}/settings/data-sources`; }, app.week.id);
     await page.getByLabel("More for Work").click();
     await page.getByRole("button", { name: "Change the calendar" }).click();
     extra = event("other", "SUMMARY:Choir", "DTSTART:20261105T190000", "DTEND:20261105T200000");
-    await page.locator("#well-form").getByLabel("Calendar link").fill(`${app.link}?other`);
-    await page.locator("#well-form").getByRole("button", { name: "Save" }).click();
-    await expect(page.locator("#well-form")).toHaveCount(0);
+    await page.locator("#data-source-form").getByLabel("Calendar link").fill(`${app.link}?other`);
+    await page.locator("#data-source-form").getByRole("button", { name: "Save" }).click();
+    await expect(page.locator("#data-source-form")).toHaveCount(0);
     await page.evaluate((id) => { location.hash = `project/${id}/calendar`; }, app.week.id);
     await expect(event_(page, "Choir")).toHaveCount(1);
     extra = [];
@@ -150,21 +150,21 @@ test.describe("the events", () => {
       await calendar(page, "agenda");
       await expect(event_(page, "Trade fair")).toBeVisible();
       for (const box of await event_(page, "Team call").getByRole("button").all()) expect((await box.boundingBox()).height).toBeGreaterThanOrEqual(44);
-      await page.goto(`${app.base}/#project/${app.week.id}/settings/wells`);
+      await page.goto(`${app.base}/#project/${app.week.id}/settings/data-sources`);
       await page.getByRole("button", { name: "Add a calendar" }).click();
-      await expect(page.locator("#well-form")).toBeVisible();
+      await expect(page.locator("#data-source-form")).toBeVisible();
       expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll(".dialog-body, .settings-content")].filter((el) => el.scrollWidth > el.clientWidth + 1).length)).toBe(0);
     });
   });
 });
 
-test("a deleted calendar leaves the Leaf, and the rest of its settings still save", async ({ page }) => {
-  await page.goto(`${app.base}/#project/${app.week.id}/settings/wells`);
+test("a deleted calendar leaves the saved view, and the rest of its settings still save", async ({ page }) => {
+  await page.goto(`${app.base}/#project/${app.week.id}/settings/data-sources`);
   await page.getByLabel("More for Work").click();
   await page.getByRole("button", { name: "Delete the calendar" }).click();
   await page.getByRole("alertdialog").or(page.getByRole("dialog")).getByRole("button", { name: "Delete the calendar" }).click();
   await expect(page.getByRole("switch", { name: "Work" })).toHaveCount(0);
   await page.getByLabel("Garden").first().selectOption("all");
-  await expect.poll(async () => (await app.store.snapshot(app.week.id)).project.leaf).toEqual({ wells: [{ project: app.garden.id, show: "all" }], new_cards: app.garden.id });
+  await expect.poll(async () => (await app.store.snapshot(app.week.id)).project.saved_view).toEqual({ data_sources: [{ project: app.garden.id, show: "all" }], new_cards: app.garden.id });
   await expect(page.locator("[data-settings-save]")).toHaveText("Saved");
 });

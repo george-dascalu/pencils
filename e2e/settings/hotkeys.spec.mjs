@@ -81,7 +81,7 @@ test('failed saves keep the working shortcut and a command unavailable at Home d
 
 test('an assigned shortcut stays editable when its project view is disabled', async ({ page }) => {
   await open(page);
-  const capacity = record(page, 'Open Capacity view');
+  const capacity = record(page, 'Open Capacity');
   await capacity.click(); await page.keyboard.press('Control+Alt+c');
   await expect(capacity).toContainText('Alt + C');
   const { project } = await app.store.snapshot(app.project.id);
@@ -90,6 +90,6 @@ test('an assigned shortcut stays editable when its project view is disabled', as
   await page.keyboard.press('Control+Alt+c');
   await expect(page).toHaveURL(/settings\/hotkeys$/);
   await expect(page.locator('#toasts')).toContainText('Open a project');
-  await page.getByRole('button', { name: 'Clear shortcut for Open Capacity view', exact: true }).click();
+  await page.getByRole('button', { name: 'Clear shortcut for Open Capacity', exact: true }).click();
   await expect(capacity).toHaveCount(0);
 });

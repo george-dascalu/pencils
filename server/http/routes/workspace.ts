@@ -3,7 +3,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { Problem } from "../../problem.js";
 import { sourceAccess } from "../../source-access.js";
-import { leafFollows, whoOf } from "../../leaves.js";
+import { savedViewFollows, whoOf } from "../../saved-views.js";
 import { BACKUP_BYTES } from "../../../public/backup-limits.js";
 import { input } from "../helpers.js";
 import type { RequestContext, Input } from "../contracts.js";
@@ -102,13 +102,13 @@ export async function workspaceRoutes(ctx: RequestContext): Promise<unknown> {
     };
     const follows = async (id: string) => {
       try {
-        return await leafFollows({ ...ctx, user: current }, await store.read(store.file(subscription, "project")), id);
+        return await savedViewFollows({ ...ctx, user: current }, await store.read(store.file(subscription, "project")), id);
       } catch {
         return false;
       }
     };
     const changed = async (version: number, change: { project?: string } = {}) => {
-      // A Leaf follows the projects that it shows (its Wells).
+      // A saved view follows the projects that it shows (its data sources).
       if (subscription && change.project && change.project !== subscription && !(await follows(change.project)))
         return;
       if (!subscription && change.project && !(await opens(change.project)))
@@ -291,20 +291,20 @@ export async function workspaceRoutes(ctx: RequestContext): Promise<unknown> {
       );
     }
   }
-  // A Well that is not a project belongs to the organisation, so each of its Leaves can show it (F0.24-61).
-  if (resource === "organisations" && parts[3] === "wells") {
+  // A data source that is not a project belongs to the organisation, so each of its saved views can show it (F0.24-61).
+  if (resource === "organisations" && parts[3] === "data-sources") {
     auth.require(user, project, method !== "GET");
-    const { wells } = ctx, data = await input(req), who = whoOf(ctx, project);
+    const { dataSources } = ctx, data = await input(req), who = whoOf(ctx, project);
     if (parts.length === 4 && method === "POST") {
-      const made = await wells.prepare(project, data, null, who);
-      return json(201, await mutate(() => wells.save(project, made)));
+      const made = await dataSources.prepare(project, data, null, who);
+      return json(201, await mutate(() => dataSources.save(project, made)));
     }
     if (parts.length === 5 && method === "PATCH") {
-      const made = await wells.prepare(project, data, parts[4], who);
-      return json(200, await mutate(() => wells.save(project, made)));
+      const made = await dataSources.prepare(project, data, parts[4], who);
+      return json(200, await mutate(() => dataSources.save(project, made)));
     }
     if (parts.length === 5 && method === "DELETE") {
-      await mutate(() => wells.remove(project, parts[4], who));
+      await mutate(() => dataSources.remove(project, parts[4], who));
       return json(200, { ok: true });
     }
   }

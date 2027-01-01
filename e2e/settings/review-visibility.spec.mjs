@@ -84,9 +84,9 @@ test.describe("phone width", () => {
     await open(page);
     await page.keyboard.press("Control+k");
     await page.locator("#global-search-input").fill("open table");
-    // The only command; a setting (Default view) can be found too (F0.24-17).
-    await expect(page.locator("#command-results").getByRole("button", { name: /^Open .+ view$/ })).toHaveCount(1);
-    await page.getByRole("button", { name: "Open Table view", exact: true }).click();
+    // The only command; a setting (Default layout) can be found too (F0.24-17).
+    await expect(page.locator("#command-results").getByRole("button", { name: /^Open (Overview|Documents|List|Tree|Table|Kanban|Boards|Calendar|Timeline|Capacity)$/ })).toHaveCount(1);
+    await page.getByRole("button", { name: "Open Table", exact: true }).click();
     await expect(page.locator(".spreadsheet")).toHaveCount(1);
     // Since 0.18.26 phone Table puts the title first (column 0) and the ID next to it, so
     // navigate from the ID cell back to the title.

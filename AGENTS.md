@@ -32,14 +32,14 @@ The rules of each area are in a file of their own. Before you change a file of a
 | Boards | `docs/rules/boards.md` | `canvas`, `board-`, `pen-`, `drawing-`, `phone-board-tools` |
 | Documents and spreadsheets | `docs/rules/documents.md` | `document-`, `project-documents`, `markdown`, `folder-` |
 | Top bar, sidebar, bottom bar, Home, Search, hotkeys and desktop windows | `docs/rules/navigation.md` | `topbar-`, `project-layout`, `layout-tray`, `bottom-bar`, `list-panel`, `home`, `search-items`, `hotkeys`, `item-window` |
-| Leaves and Wells: one view over several projects | `docs/rules/leaves.md` | `leaves`, `leaf-`, `source-card` |
+| Saved views and data sources: one view over several projects | `docs/rules/saved-views.md` | `saved-view`, `source-card` |
 | Settings, new projects, and the fields and views a project turns off | `docs/rules/settings.md` | `project-settings`, `project-create`, `card-fields`, `workflow-` |
 
 Some rules reach other areas:
 
 - A card tile, a card row or a card field in any view follows `docs/rules/cards.md` (field order, the field box, done cards, the card menu, tags).
 - A new view, tab, New menu item or field surface follows `docs/rules/settings.md` (a project can turn fields and views off).
-- A change that reads the rules, the people or the address of a card follows `docs/rules/leaves.md` (the page can show cards of other projects).
+- A change that reads the rules, the people or the address of a card follows `docs/rules/saved-views.md` (the page can show cards of other projects).
 - A control in a view's bar follows `docs/rules/lists.md` (where search, filters, Sort and Card IDs sit in every view).
 
 ## Dialogs and contextual panels

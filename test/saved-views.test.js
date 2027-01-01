@@ -1,4 +1,4 @@
-// A Leaf shows the cards of several projects (its Wells) and holds none. Each change goes to the card's own project.
+// A saved view shows the cards of several projects (its data sources) and holds none. Each change goes to the card's own project.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -7,13 +7,13 @@ import path from "node:path";
 import { Store } from "../server/store.js";
 import { Auth } from "../server/auth.js";
 import { createServer } from "../server/index.js";
-import { leaf, leafSchema, shownLeaf } from "../server/leaves.js";
+import { savedView, savedViewSchema, shownSavedView } from "../server/saved-views.js";
 import { schema } from "../server/model.js";
 
 const PASSWORD = "test-password-long";
 // Two projects with their own statuses, and one in an organisation that only the administrator opens.
 async function start(t, { accounts = false } = {}) {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-leaves-"));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-saved-views-"));
   const store = new Store(root);
   await store.init();
   const auth = new Auth(store, accounts), cookies = {};
@@ -49,21 +49,21 @@ async function start(t, { accounts = false } = {}) {
     const answer = await fetch(base + url, { method, headers: { "Content-Type": "application/json", ...(who && { Cookie: cookies[who] }) }, body: body && JSON.stringify(body) });
     return { status: answer.status, data: await answer.json() };
   };
-  const make = async (wells, rest = {}, who) => call("POST", "/projects", { title: "My week", leaf: { wells, ...rest } }, who);
+  const make = async (dataSources, rest = {}, who) => call("POST", "/projects", { title: "My week", saved_view: { data_sources: dataSources, ...rest } }, who);
   return { root, store, base, call, make, cookies, other, garden, house, secret, cards };
 }
 const titles = (data) => data.tasks.map((card) => card.title).sort();
 
-test("a Leaf joins the cards of its Wells, and copies none", async (t) => {
+test("a saved view joins the cards of its data sources, and copies none", async (t) => {
   const { root, call, make, garden, house } = await start(t);
   const made = await make([{ project: garden.id, show: "open" }, { project: house.id, show: "all" }]);
   assert.equal(made.status, 201);
-  assert.equal(made.data.key, undefined, "a Leaf takes no project key");
+  assert.equal(made.data.key, undefined, "a view takes no project key");
   const { data } = await call("GET", `/projects/${made.data.id}`);
-  assert.deepEqual(titles(data), ["Dig", "Paint"], "the done card of a Well that shows open cards stays out");
+  assert.deepEqual(titles(data), ["Dig", "Paint"], "the done card of a data source that shows open cards stays out");
   assert.deepEqual(data.tasks.map((card) => card.project).sort(), [garden.id, house.id].sort());
   assert.ok(data.tasks.every((card) => !("order" in card)), "the orders of two projects do not mix");
-  assert.deepEqual(data.wells.map(({ id, title, show, write }) => ({ id, title, show, write })), [{ id: garden.id, title: "Garden", show: "open", write: true }, { id: house.id, title: "House", show: "all", write: true }]);
+  assert.deepEqual(data.data_sources.map(({ id, title, show, write }) => ({ id, title, show, write })), [{ id: garden.id, title: "Garden", show: "open", write: true }, { id: house.id, title: "House", show: "all", write: true }]);
   assert.deepEqual([data.boards, data.documents, data.unavailable], [[], [], 0]);
   assert.deepEqual(await fs.readdir(path.join(root, "Projects", made.data.id)), ["project.md"], "no cards, no board and no register of card numbers");
 });
@@ -79,56 +79,56 @@ test("a card has one address, in its own project, and its order there stays", as
   assert.equal((await store.snapshot(garden.id)).tasks.find((card) => card.id === cards.dig.id).order, 5);
 });
 
-test("a new card goes to the project that the form names, else to the one in the settings of the Leaf", async (t) => {
+test("a new card goes to the project that the form names, else to the one in the settings of the saved view", async (t) => {
   const { call, make, garden, house, secret } = await start(t);
   const { data: made } = await make([{ project: garden.id }, { project: house.id }], { new_cards: house.id }), at = `/projects/${made.id}/tasks`;
   assert.equal((await call("POST", at, { title: "Roof" })).data.project, house.id);
   assert.equal((await call("POST", at, { title: "Hedge", project: garden.id })).data.project, garden.id);
-  assert.equal((await call("POST", at, { title: "No", project: secret.id })).status, 400, "not a Well of this Leaf");
+  assert.equal((await call("POST", at, { title: "No", project: secret.id })).status, 400, "not a data source of this view");
 });
 
-test("a Leaf has no boards, documents or connections, and it cannot be a Well", async (t) => {
+test("a saved view has no boards, documents or connections, and it cannot be a data source", async (t) => {
   const { store, call, make, garden } = await start(t);
   const { data: made } = await make([{ project: garden.id }]), at = `/projects/${made.id}`;
   for (const kind of ["boards", "documents", "automations", "import", "attachments"])
     assert.equal((await call("POST", `${at}/${kind}`, { title: "No" })).status, 400, kind);
   assert.equal((await make([{ project: made.id }])).status, 400);
-  await assert.rejects(store.createTask(made.id, { title: "No" }), /Leaf/);
+  await assert.rejects(store.createTask(made.id, { title: "No" }), /view/);
   const personal = await store.personalSpace("me");
   assert.equal((await make([{ project: personal.project.id }])).status >= 400, true);
-  assert.equal((await call("PATCH", `/projects/${garden.id}`, { revision: garden.revision, leaf: { wells: [] } })).status, 400, "a project does not become a Leaf");
+  assert.equal((await call("PATCH", `/projects/${garden.id}`, { revision: garden.revision, saved_view: { data_sources: [] } })).status, 400, "a project does not become a view");
 });
 
-test("the settings of a Leaf keep its Wells and the views that are off, and no workflow", async (t) => {
+test("the settings of a saved view keep its data sources and the layouts that are off, and no workflow", async (t) => {
   const { store, call, make, garden, house } = await start(t);
   const { data: made } = await make([{ project: garden.id }]);
-  const { data } = await call("PATCH", `/projects/${made.id}`, { revision: made.revision, title: "Weekend", leaf: { wells: [{ project: house.id, show: "all" }], new_cards: house.id }, schema: { statuses: ["x"], types: ["x"], done: ["x"], fields: [], views_off: ["tree"] } });
-  assert.deepEqual(data.leaf, { wells: [{ project: house.id, show: "all" }], new_cards: house.id });
+  const { data } = await call("PATCH", `/projects/${made.id}`, { revision: made.revision, title: "Weekend", saved_view: { data_sources: [{ project: house.id, show: "all" }], new_cards: house.id }, schema: { statuses: ["x"], types: ["x"], done: ["x"], fields: [], views_off: ["tree"] } });
+  assert.deepEqual(data.saved_view, { data_sources: [{ project: house.id, show: "all" }], new_cards: house.id });
   const stored = (await store.read(store.file(made.id, "project"))).data;
   assert.deepEqual([stored.title, stored.schema.statuses, stored.schema.views_off.sort()], ["Weekend", schema().statuses, ["board", "documents", "tree"]]);
 });
 
-test("the change feed of a Leaf has the cards that changed, and asks for all when one leaves", async (t) => {
+test("the change feed of a saved view has the cards that changed, and asks for all when one leaves", async (t) => {
   const { store, call, make, garden, house, cards } = await start(t);
   const { data: made } = await make([{ project: garden.id, show: "open" }]), since = async (version) => (await call("GET", `/projects/${made.id}/delta?since=${version}`)).data;
   const { version } = (await call("GET", `/projects/${made.id}`)).data;
   assert.deepEqual(await since(version), { full: false, version, records: [] });
-  await store.updateTask(house.id, cards.paint.id, { revision: cards.paint.revision, title: "Not a Well" });
+  await store.updateTask(house.id, cards.paint.id, { revision: cards.paint.revision, title: "Not a data source" });
   assert.deepEqual((await since(version)).records, []);
   const dug = await store.updateTask(garden.id, cards.dig.id, { revision: cards.dig.revision, title: "Dig deep" }), after = await since(version);
   assert.deepEqual([after.full, after.records.map(({ kind, value }) => [kind, value.title, "order" in value])], [false, [["tasks", "Dig deep", false]]]);
   await store.updateTask(garden.id, cards.dig.id, { revision: dug.revision, status: "done" });
-  assert.equal((await since(after.version)).full, true, "the card is done, so it leaves this Leaf");
+  assert.equal((await since(after.version)).full, true, "the card is done, so it leaves this view");
 });
 
-test("a deleted project leaves a Leaf that works, and its place stays for a restore", async (t) => {
+test("a deleted project leaves a saved view that works, and its place stays for a restore", async (t) => {
   const { store, call, make, garden, house } = await start(t);
   const { data: made } = await make([{ project: garden.id }, { project: house.id, show: "all" }]);
   await store.removeRecord(garden.id, "project", null, garden.revision);
   const { data } = await call("GET", `/projects/${made.id}`);
-  assert.deepEqual([titles(data), data.unavailable, data.project.leaf.new_cards], [["Paint"], 1, house.id]);
-  await call("PATCH", `/projects/${made.id}`, { revision: made.revision, leaf: { wells: data.project.leaf.wells } });
-  assert.deepEqual((await store.read(store.file(made.id, "project"))).data.leaf.wells.map((well) => well.project), [garden.id, house.id]);
+  assert.deepEqual([titles(data), data.unavailable, data.project.saved_view.new_cards], [["Paint"], 1, house.id]);
+  await call("PATCH", `/projects/${made.id}`, { revision: made.revision, saved_view: { data_sources: data.project.saved_view.data_sources } });
+  assert.deepEqual((await store.read(store.file(made.id, "project"))).data.saved_view.data_sources.map((dataSource) => dataSource.project), [garden.id, house.id]);
 });
 
 test("a person sees and changes only what they can open", async (t) => {
@@ -138,32 +138,32 @@ test("a person sees and changes only what they can open", async (t) => {
   const seen = await call("GET", at, undefined, "editor");
   assert.deepEqual([titles(seen.data), seen.data.unavailable], [["Dig", "Planted"], 1]);
   assert.doesNotMatch(JSON.stringify(seen.data), /Secret|Hidden card|Zoe/);
-  // The viewer can read Garden and change Secret, whatever their right to the Leaf itself is.
+  // The viewer can read Garden and change Secret, whatever their right to the saved view itself is.
   assert.equal((await call("POST", `${at}/tasks`, { title: "No", project: garden.id }, "viewer")).status, 403);
   assert.equal((await call("POST", `${at}/tasks`, { title: "Yes", project: secret.id }, "viewer")).status, 201);
-  assert.equal((await call("POST", `${at}/tasks`, { title: "No", project: secret.id }, "editor")).status, 400, "the answer does not say that this Well is there");
+  assert.equal((await call("POST", `${at}/tasks`, { title: "No", project: secret.id }, "editor")).status, 400, "the answer does not say that this data source is there");
   assert.equal((await call("PATCH", at, { revision: made.revision, title: "No" }, "viewer")).status, 403);
-  // An editor who cannot open a Well does not take it out.
-  const kept = await call("PATCH", at, { revision: made.revision, leaf: { wells: [{ project: garden.id, show: "all" }] } }, "editor");
+  // An editor who cannot open a data source does not take it out.
+  const kept = await call("PATCH", at, { revision: made.revision, saved_view: { data_sources: [{ project: garden.id, show: "all" }] } }, "editor");
   assert.equal(kept.status, 200);
   assert.deepEqual(titles((await call("GET", at, undefined, "boss")).data), ["Dig", "Hidden card", "Planted", "Yes"], "the editor saved only Garden, and Secret stays");
 });
 
-test("the settings of a Leaf keep what another person set and this person cannot see", async (t) => {
+test("the settings of a saved view keep what another person set and this person cannot see", async (t) => {
   const { store, call, make, garden, house, secret } = await start(t, { accounts: true });
   const { data: week } = await make([{ project: secret.id }, { project: garden.id }, { project: house.id }], { new_cards: secret.id }, "boss");
-  const file = async () => (await store.read(store.file(week.id, "project"))).data.leaf, shown = (await call("GET", `/projects/${week.id}`, null, "editor")).data.project;
-  const wells = [{ project: garden.id, show: "open" }, { project: house.id, show: "all" }];
-  const saved = await call("PATCH", `/projects/${week.id}`, { revision: shown.revision, leaf: { wells } }, "editor");
+  const file = async () => (await store.read(store.file(week.id, "project"))).data.saved_view, shown = (await call("GET", `/projects/${week.id}`, null, "editor")).data.project;
+  const dataSources = [{ project: garden.id, show: "open" }, { project: house.id, show: "all" }];
+  const saved = await call("PATCH", `/projects/${week.id}`, { revision: shown.revision, saved_view: { data_sources: dataSources } }, "editor");
   assert.equal(saved.status, 200);
-  assert.deepEqual(await file(), { wells: [{ project: secret.id, show: "open" }, ...wells], new_cards: secret.id }, "the place and the choice for new cards stay");
-  await call("PATCH", `/projects/${week.id}`, { revision: saved.data.revision, leaf: { wells, new_cards: house.id } }, "editor");
+  assert.deepEqual(await file(), { data_sources: [{ project: secret.id, show: "open" }, ...dataSources], new_cards: secret.id }, "the place and the choice for new cards stay");
+  await call("PATCH", `/projects/${week.id}`, { revision: saved.data.revision, saved_view: { data_sources: dataSources, new_cards: house.id } }, "editor");
   assert.equal((await file()).new_cards, house.id, "a person can still choose");
   const list = (await call("GET", "/projects", null, "editor")).data.projects.find((project) => project.id === week.id);
   for (const answer of [list, saved.data]) assert.doesNotMatch(JSON.stringify(answer), new RegExp(secret.id), "no answer names a project that the person cannot open");
 });
 
-test("the live stream of a Leaf carries the changes of its Wells, and of no other project", async (t) => {
+test("the live stream of a saved view carries the changes of its data sources, and of no other project", async (t) => {
   const { store, base, make, garden, house, cards } = await start(t);
   const { data: made } = await make([{ project: garden.id }]), stop = new AbortController();
   const stream = (await fetch(`${base}/events?project=${made.id}`, { signal: stop.signal })).body.pipeThrough(new TextDecoderStream()).getReader(), seen = [];
@@ -178,11 +178,11 @@ test("the live stream of a Leaf carries the changes of its Wells, and of no othe
   assert.deepEqual(seen.slice(1).map(({ project }) => project), [made.id]);
 });
 
-test("the schema of a Leaf has the statuses, types and fields of all its projects", () => {
+test("the schema of a saved view has the statuses, types and fields of all its projects", () => {
   const a = schema({ statuses: ["todo", "closed", "done"], types: ["task"], done: ["done", "closed"], status_labels: { todo: "Next" }, off: ["estimate", "tags"], fields: [{ id: "size", name: "Size", type: "number" }, { id: "kind", name: "Kind", type: "select", options: ["a"] }], tags: [{ name: "x", color: "#111111" }] });
   const b = schema({ statuses: ["new", "todo", "closed"], types: ["bug", "task"], done: ["closed"], status_labels: { todo: "Later" }, off: ["estimate"], fields: [{ id: "size", name: "Size", type: "text" }, { id: "kind", name: "Kind", type: "select", options: ["a", "b"] }], tags: [{ name: "x", color: "#222222" }, { name: "y" }] });
   const open = schema({ statuses: ["todo", "closed"], types: ["task"], done: ["todo"], fields: [] });
-  const both = leafSchema({ views_off: ["board", "documents"] }, { "p-a": a, "p-b": b });
+  const both = savedViewSchema({ views_off: ["board", "documents"] }, { "p-a": a, "p-b": b });
   assert.deepEqual(both.statuses, ["todo", "closed", "done", "new"]);
   assert.deepEqual(both.done, ["closed", "done"]);
   assert.deepEqual(both.status_labels, { todo: "Next" });
@@ -192,20 +192,20 @@ test("the schema of a Leaf has the statuses, types and fields of all its project
   assert.deepEqual(both.tags, [{ name: "x", color: "#111111" }, { name: "y" }]);
   assert.deepEqual(both.views_off, ["board", "documents"]);
   assert.deepEqual(Object.keys(both.homes), ["p-a", "p-b"]);
-  assert.deepEqual(leafSchema({}, { "p-a": a, "p-c": open }).done, ["done"], "a status that is open in one project is not done");
-  assert.equal(leafSchema({}, {}).statuses.length, 5, "a Leaf with no Wells opens");
+  assert.deepEqual(savedViewSchema({}, { "p-a": a, "p-c": open }).done, ["done"], "a status that is open in one project is not done");
+  assert.equal(savedViewSchema({}, {}).statuses.length, 5, "a view with no data sources opens");
 });
 
-test("a Leaf takes up to 50 different Wells", () => {
-  const well = (n) => ({ project: `p-${n}` });
-  assert.deepEqual(leaf({ wells: [well(1)] }), { wells: [{ project: "p-1", show: "open" }], new_cards: "p-1" });
-  for (const wrong of [null, {}, { wells: [{}] }, { wells: [well(1), well(1)] }, { wells: [{ ...well(1), show: "some" }] }, { wells: [well(1)], new_cards: "p-2" }, { wells: [{ project: "../x" }] }, { wells: Array.from({ length: 51 }, (_, n) => well(n)) }])
-    assert.throws(() => leaf(wrong), /Well/, JSON.stringify(wrong)?.slice(0, 60));
+test("a saved view takes up to 50 different data sources", () => {
+  const dataSource = (n) => ({ project: `p-${n}` });
+  assert.deepEqual(savedView({ data_sources: [dataSource(1)] }), { data_sources: [{ project: "p-1", show: "open" }], new_cards: "p-1" });
+  for (const wrong of [null, {}, { data_sources: [{}] }, { data_sources: [dataSource(1), dataSource(1)] }, { data_sources: [{ ...dataSource(1), show: "some" }] }, { data_sources: [dataSource(1)], new_cards: "p-2" }, { data_sources: [{ project: "../x" }] }, { data_sources: Array.from({ length: 51 }, (_, n) => dataSource(n)) }])
+    assert.throws(() => savedView(wrong), /data source/, JSON.stringify(wrong)?.slice(0, 60));
 });
 
-test("a damaged Leaf note does not stop the list of projects", async (t) => {
-  for (const damaged of [{ wells: null }, {}, true, { wells: [null, "x", { project: 7 }] }, { wells: [], outside: "w-12345678" }]) {
-    const answer = await shownLeaf({ store: null, auth: null, user: null }, { id: "p-1", title: "Leaf", leaf: damaged });
-    assert.deepEqual([answer.title, answer.leaf.wells, answer.leaf.new_cards], ["Leaf", [], null]);
+test("a damaged saved view note does not stop the list of projects", async (t) => {
+  for (const damaged of [{ data_sources: null }, {}, true, { data_sources: [null, "x", { project: 7 }] }, { data_sources: [], outside: "ds-12345678" }]) {
+    const answer = await shownSavedView({ store: null, auth: null, user: null }, { id: "p-1", title: "View", saved_view: damaged });
+    assert.deepEqual([answer.title, answer.saved_view.data_sources, answer.saved_view.new_cards], ["View", [], null]);
   }
 });

@@ -6,7 +6,7 @@ import { PANEL, iconOf, samePlace } from "./views.js";
 // The button of a project's menu shows on the row under the pointer, and always on a touch screen.
 export const PANEL_STYLE = `
 .pencils-more { margin-inline-start: auto; padding: 0 var(--size-4-1); }
-.pencils-leaf { display: flex; align-items: center; margin-inline-start: var(--size-4-1); color: var(--text-faint); --icon-size: var(--icon-xs); }
+.pencils-saved-view { display: flex; align-items: center; margin-inline-start: var(--size-4-1); color: var(--text-faint); --icon-size: var(--icon-xs); }
 body:not(.is-mobile) .nav-folder-title:not(:hover, :focus-within) > .pencils-more { opacity: 0; }
 /* On a phone, Obsidian puts these two buttons at the bottom of a panel. There, iOS draws its own bar on top of them. */
 .is-phone .workspace-leaf-content[data-type="${PANEL}"] .nav-buttons-container { position: static; }
@@ -35,7 +35,7 @@ export class ProjectsView extends ItemView {
     this.contentEl.empty();
     this.items = [];
     const buttons = this.contentEl.createDiv("nav-header").createDiv("nav-buttons-container");
-    for (const [icon, name, run] of [["folder-plus", "New project", () => this.pencils.newProject()], ["leaf", "New Leaf", () => this.pencils.newLeaf()], ["search", "Find a card", () => this.pencils.findCard()]]) {
+    for (const [icon, name, run] of [["folder-plus", "New project", () => this.pencils.newProject()], ["layers", "New view", () => this.pencils.newSavedView()], ["search", "Find a card", () => this.pencils.findCard()]]) {
       const button = buttons.createEl("button", { cls: "clickable-icon nav-action-button", attr: { "aria-label": name } });
       setIcon(button, icon);
       button.addEventListener("click", run);
@@ -55,8 +55,8 @@ export class ProjectsView extends ItemView {
     this.contentEl.scrollTop = scrollTop;
     this.mark();
   }
-  project(parent, { id, title, leaf, folders, places }) {
-    const list = this.folder(parent, id, title, false, () => this.menu(id, places, leaf), leaf), documents = { folders: new Map(), places: [] };
+  project(parent, { id, title, saved_view: savedView, folders, places }) {
+    const list = this.folder(parent, id, title, false, () => this.menu(id, places, savedView), savedView), documents = { folders: new Map(), places: [] };
     const at = (trail) => trail.reduce((one, { id, title }) => {
       if (!one.folders.has(id)) one.folders.set(id, { id, title, folders: new Map(), places: [] });
       return one.folders.get(id);
@@ -69,21 +69,21 @@ export class ProjectsView extends ItemView {
     };
     fill(list, documents);
   }
-  menu(id, places, leaf) {
+  menu(id, places, savedView) {
     const menu = new Menu(), add = (title, icon, run) => menu.addItem((item) => item.setTitle(title).setIcon(icon).onClick(run));
     if (places.some(({ view }) => view === "overview")) add("New card", "plus", () => this.pencils.newCard(id)); // a personal space has documents only
-    if (!leaf) add("New document", "file-plus", () => this.pencils.newDocument(id));
-    if (!leaf && places.some(({ view }) => view === "overview")) add("New board", "layout-dashboard", () => this.pencils.newBoard(id));
+    if (!savedView) add("New document", "file-plus", () => this.pencils.newDocument(id));
+    if (!savedView && places.some(({ view }) => view === "overview")) add("New board", "layout-dashboard", () => this.pencils.newBoard(id));
     menu.addSeparator();
-    add(`Settings of the ${leaf ? "Leaf" : "project"}`, "settings", () => this.pencils.openSettings(id));
+    add(`Settings of the ${savedView ? "view" : "project"}`, "settings", () => this.pencils.openSettings(id));
     return menu;
   }
   // A folder that opens and closes. Gives the place for its content.
-  folder(parent, key, title, startsClosed = false, menu = null, leaf = false) {
+  folder(parent, key, title, startsClosed = false, menu = null, savedView = false) {
     const item = parent.createDiv("tree-item nav-folder"), head = item.createDiv("tree-item-self nav-folder-title is-clickable mod-collapsible");
     setIcon(head.createDiv("tree-item-icon collapse-icon"), "right-triangle");
     head.createDiv({ cls: "tree-item-inner nav-folder-title-content", text: title });
-    if (leaf) setIcon(head.createDiv({ cls: "pencils-leaf", attr: { "aria-label": "Leaf" } }), "leaf");
+    if (savedView) setIcon(head.createDiv({ cls: "pencils-saved-view", attr: { "aria-label": "View" } }), "layers");
     if (menu) {
       const more = head.createEl("button", { cls: "clickable-icon pencils-more", attr: { "aria-label": `Menu of ${title}` } });
       setIcon(more, "more-horizontal");

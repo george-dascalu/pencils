@@ -1,4 +1,4 @@
-// What the Wells need from the device (server/wells.js): the request of Obsidian, its store for secrets, and a place for the
+// What the data sources need from the device (server/data-sources.js): the request of Obsidian, its store for secrets, and a place for the
 // copy of a calendar. None of it is in the vault, so Sync carries no link and no event.
 import { getAllTags, requestUrl } from "obsidian";
 import { inPlace, notesTag } from "../../server/notes-read.js";
@@ -7,7 +7,7 @@ import { Problem } from "../../server/problem.js";
 const WAIT = 12_000, secret = (id) => `pencils-${id}`;
 let opened;
 const copies = () => opened ||= new Promise((done, fail) => {
-  const ask = indexedDB.open("pencils-wells", 1);
+  const ask = indexedDB.open("pencils-data-sources", 1);
   ask.onupgradeneeded = () => ask.result.createObjectStore("copies");
   ask.onsuccess = () => done(ask.result);
   ask.onerror = () => fail(ask.error);
@@ -18,7 +18,7 @@ async function inCopies(mode, work) {
 }
 
 // folder: that of Pencils. Its notes are cards of a project.
-export const wellHost = ({ secretStorage, vault, metadataCache, fileManager }, folder) => ({
+export const dataSourceHost = ({ secretStorage, vault, metadataCache, fileManager }, folder) => ({
   async changeNote(path, work) {
     const file = vault.getFileByPath(path);
     if (!file) throw new Problem(404, "This note is deleted.");

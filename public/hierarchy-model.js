@@ -1,5 +1,5 @@
 // @ts-check
-import { configOf } from "./leaves.js";
+import { configOf } from "./saved-views.js";
 /** @typedef {import("./model-types.js").ProjectConfig} ProjectConfig */
 /** @param {ProjectConfig} config @returns {import("./model-types.js").Hierarchy} */
 export function hierarchyRules(config) {
@@ -28,7 +28,7 @@ export function canParent(config, childType, parentType = null) {
 }
 /** @param {ProjectConfig} config @param {{ type: string, title: string, parent?: string | null, project?: string }} task @param {{ type: string } | null} [parent] */
 export function hierarchyError(config, task, parent) {
-  // A Leaf can leave the parent of a card out, for example a done one. The server checks it.
+  // A saved view can leave the parent of a card out, for example a done one. The server checks it.
   if (!parent && task.parent && config.homes) return "";
   if (canParent(configOf(config, task), task.type, parent?.type ?? null)) return "";
   return parent

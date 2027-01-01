@@ -63,7 +63,7 @@ onDevices(["phone"], () => test("drawer text uses the shared touch sizes and one
   assert.equal(new Set(text.rowEdges).size, 1, `rows share one left edge ${JSON.stringify(text.rowEdges)}`);
 }));
 
-onDevices(["desktop", "phone"], () => test("Organisation, Projects and Leaves are each a title with + on its right over a dropdown, and choosing a project goes there", async ({ page }) => {
+onDevices(["desktop", "phone"], () => test("Organisation, Projects and saved views are each a title with + on its right over a dropdown, and choosing a project goes there", async ({ page }) => {
   await open(page);
   await openSidebar(page);
   const sections = await page.locator(".sidebar .sidebar-switch").evaluateAll((els) => els.map((el) => {
@@ -74,7 +74,7 @@ onDevices(["desktop", "phone"], () => test("Organisation, Projects and Leaves ar
   expect(sections.map(({ font, ...rest }) => rest)).toEqual([
     { title: "ORGANISATION", plus: "New organisation", plusAtRight: true, below: true, select: "Switch organisation" },
     { title: "PROJECTS", plus: "New project", plusAtRight: true, below: true, select: "Open project" },
-    { title: "LEAVES", plus: "New Leaf", plusAtRight: true, below: true, select: "Open Leaf" },
+    { title: "VIEWS", plus: "New view", plusAtRight: true, below: true, select: "Open view" },
   ]);
   expect(sections[0].font, "one type size").toBe(sections[1].font);
   await expect(page.locator(".sidebar :is(.organisation-actions, .project-link, .workspace-icon)")).toHaveCount(0);

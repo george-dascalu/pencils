@@ -1,6 +1,6 @@
 import { fieldOn } from './card-fields.js';
 import { localDate } from './task-visibility.js';
-import { configOf } from './leaves.js';
+import { configOf } from './saved-views.js';
 
 // Prefix new exact choices so older saved free-text assignee filters retain their meaning.
 export const assigneeFilterValue = name => name == null ? '@unassigned' : `@person:${name}`;
@@ -24,7 +24,7 @@ export function matchesProjectFilters(task, filters = {}, {config = {}, today = 
     const soon = new Date(Date.parse(today) + 7 * 86400000).toISOString().slice(0, 10);
     if (!(filters.due === 'overdue' && task.due && task.due < today && !done || filters.due === 'week' && task.due && task.due >= today && task.due <= soon && !done || filters.due === 'none' && !task.due)) return false;
   }
-  // A blocker that a Leaf leaves out is done or archived.
+  // A blocker that a saved view leaves out is done or archived.
   const blocks = card => (card ? !isDone(card) : !config.homes);
   if (filters.blocked && !(task.dependencies || []).some(id => blocks(taskById(id)))) return false;
   for (const field of config.fields || []) {

@@ -4,7 +4,7 @@ import { sourceReadOnly } from './source-model.js';
 import { fieldOn } from './card-fields.js';
 import { priorityOptions } from './task-priority.js';
 import { tagMove } from './task-group-order.js';
-import { configOf } from './leaves.js';
+import { configOf } from './saved-views.js';
 
 // A List group represents a field value; changing groups never edits other fields. A tag group
 // (F0.21-91) swaps the tag the card came from (`from`) for the group's.
