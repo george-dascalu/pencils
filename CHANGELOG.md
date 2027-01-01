@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.24.75 — 2027-01-01
 
 ### Changed
 - **F0.24-75** A title has no outline when you change it. It has a soft fill with room round the words, and the text cursor has the accent colour.
