@@ -216,6 +216,27 @@ test("a stop of the app in a save leaves whole notes, and the plugin does not to
   assert.deepEqual(await fs.readdir(path.join(folder, ".pencils-server", "journal")), []);
 });
 
+// The plugin stops at one moment of a save that gives a file its new name. The app saves before Obsidian starts again.
+for (const moment of ["before", "after"]) for (const same of [true, false]) test(`a stop of Obsidian ${moment} a rename: the save of the app in ${same ? "that" : "another"} card stays, and no card has two files`, async (t) => {
+  const { store, desk, garden, dig, folder } = await setUp(t), id = garden.id, { journal } = desk, move = journal.move.bind(journal), inner = store.of(id);
+  const water = await desk.mutate(() => desk.createTask(id, { title: "Water" })), now = async (one, card) => { one.changed(null); return (await one.snapshot(id)).tasks.find((task) => task.id === card); };
+  const stopped = new Promise((done) => { journal.move = async (...files) => { if (moment === "after") await move(...files); done(); await new Promise(() => {}); }; });
+  desk.mutate(async () => desk.updateTask(id, dig.id, { title: "Dig deeper", body: "Half a save", revision: (await now(desk, dig.id)).revision }));
+  await stopped;
+  clearInterval(desk.saving.beat);
+  desk.close();
+  await journal.handle.close();
+  inner.saving.patience = 100;
+  const card = same ? dig.id : water.id;
+  await store.mutate(async () => store.updateTask(id, card, { body: "From the app", revision: (await now(inner, card)).revision }), { project: id });
+  const again = await plugin(folder);
+  t.after(() => again.close());
+  const names = await fs.readdir(path.join(path.dirname(inner.file(id, "tasks", water.id)))), snapshot = await again.snapshot(id);
+  assert.equal(names.length, 2, names.join());
+  assert.deepEqual([snapshot.warnings, snapshot.tasks.length], [[], 2]);
+  for (const one of [again, inner]) assert.equal((await now(one, card)).body.trim(), "From the app");
+});
+
 test("an organisation in both places is one: a change goes into both notes, from each side", async (t) => {
   const { store, desk, garden, own } = await setUp(t), { organisations } = await store.listOrganisations();
   assert.equal(organisations.length, 1);
