@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.24.81 — 2027-01-01
 
 ### Added
 - **F0.24-76** In the Obsidian plugin, you choose what a click on a card opens: Settings → Pencils → Open a card in.
