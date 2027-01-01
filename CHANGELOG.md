@@ -5,6 +5,12 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Added
+- **F0.24-64** A Leaf can show notes of Obsidian beside its cards.
+  - In the settings of a Leaf, open Wells and press "Add a note list". Give it a folder, a tag, or both. Each Leaf of the organisation can then use it.
+  - Each note is a card with the properties of the note: title, status, due, start, priority, assignee and tags. A note without a status is in To do, and a status such as Done, Finished or Read puts it in Done.
+  - In Obsidian, press the card to open its note. A change of a note shows in the Leaf after a moment.
+  - The notes are read-only in Pencils. A list shows up to 1,000 notes, and the notes of Pencils itself are not in it.
+  - On a server, an administrator adds the list. The server needs `OBSIDIAN_ROOT`. Each person who can open the organisation sees the names and the properties of these notes, and not their text.
 - **F0.24-63** A Leaf can show issues of Jira beside its cards.
   - In the settings of a Leaf, open Wells and press "Add a Jira query". Give it the address of your Jira, your e-mail, an API token and a query (JQL). The query at the start finds your open issues. Each Leaf of the organisation can then use it.
   - The issues show as cards in each view: in Kanban in the columns To do, In progress and Done, with their own status beside the title. Press an issue to see its details and the button "Open in Jira".

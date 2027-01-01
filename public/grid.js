@@ -2,7 +2,7 @@ import { confirmAction } from "./confirm-popover.js";
 import { typeIcon, typeIconName } from "./task-types.js";
 import { fieldOn } from "./card-fields.js";
 import { priorityOptions, priorityLabels, priorityLabel } from "./task-priority.js";
-import {readOnlyCard,sourceReadOnly,sourceLabel,statusName} from "./source-model.js";
+import {cardName,readOnlyCard,sourceReadOnly,sourceLabel,statusName} from "./source-model.js";
 import { tableResult, activeTableFilter } from "./table-model.js";
 import { tableTools } from "./table-tools.js";
 import { tableColumnDrag } from "./table-column-drag.js";
@@ -73,7 +73,7 @@ export function grid(ctx) {
         <div class="menu-footer"><button type="button" class="button small" data-feature="bulk-archive">${ctx.icon("archive")}Archive cards</button></div>
       </div></details>`;
   }
-  const bulkAllowed=ids=>{if(ids.length>500) {toast("Narrow the filters to 500 cards or fewer before a bulk update.",true);return false;}if(ids.some(id=>readOnlyCard(task(id)))) {toast("The selection has cards that are in Jira. Take them out of it first.",true);return false;}return ids.length>0;};
+  const bulkAllowed=ids=>{if(ids.length>500) {toast("Narrow the filters to 500 cards or fewer before a bulk update.",true);return false;}if(ids.some(id=>readOnlyCard(task(id)))) {toast("The selection has cards that come from Jira or from notes. Take them out of it first.",true);return false;}return ids.length>0;};
   const fieldValue = (t, key) =>
     key.startsWith("fields.") ? t.fields?.[key.slice(7)] : key === "project" ? projectName(state.config, t.project) : t[key];
   const fields = () => [
@@ -276,7 +276,7 @@ export function grid(ctx) {
       const r = rowIds.length;
       rowIds.push(t.id);
       const parent = preferences.outline && t.parent ? `<small class="table-parent-context" style="padding-inline-start:${Math.min(12,result.depths.get(t.id)||0)*12+8}px">↳ ${esc(parents.get(t.parent)?.key || t.parent)}${!result.depths.get(t.id)?" · parent outside this group or filter":""}</small>` : "";
-      body += `<tr data-table-task="${esc(t.id)}" data-task-order-row="${esc(t.id)}" data-card="${esc(t.id)}" data-task-order-group="${esc(JSON.stringify(path))}">${phone.matches ? "" : `<td class="task-row-controls"><div class="task-row-actions">${taskReorderHandle(t, esc)}<button class="table-open" data-action="task-open" data-id="${t.id}" aria-label="Open ${esc(t.title)}" title="Open card details">${ctx.icon("external")}</button></div></td>`}${columns.map((c, k) => `<td role="gridcell" tabindex="${r === 0 && k === 0 ? 0 : -1}" data-cell="${r},${k}" data-column-key="${esc(c.key)}" style="--pin-offset:${c.pinOffset}px">${c.key === "title" ? `<div class="table-title-line">${cell(t, c.key)}<button type="button" class="phone-table-key" tabindex="-1" data-action="task-open" data-id="${esc(t.id)}" aria-label="Open ${esc(t.key || t.id)}: ${esc(t.title)}" title="Open card">${esc(t.key || "")}</button></div>${parent}` : cell(t, c.key)}</td>`).join("")}</tr>`;
+      body += `<tr data-table-task="${esc(t.id)}" data-task-order-row="${esc(t.id)}" data-card="${esc(t.id)}" data-task-order-group="${esc(JSON.stringify(path))}">${phone.matches ? "" : `<td class="task-row-controls"><div class="task-row-actions">${taskReorderHandle(t, esc)}<button class="table-open" data-action="task-open" data-id="${t.id}" aria-label="Open ${esc(t.title)}" title="Open card details">${ctx.icon("external")}</button></div></td>`}${columns.map((c, k) => `<td role="gridcell" tabindex="${r === 0 && k === 0 ? 0 : -1}" data-cell="${r},${k}" data-column-key="${esc(c.key)}" style="--pin-offset:${c.pinOffset}px">${c.key === "title" ? `<div class="table-title-line">${cell(t, c.key)}<button type="button" class="phone-table-key" tabindex="-1" data-action="task-open" data-id="${esc(t.id)}" aria-label="Open ${esc(cardName(t))}" title="Open card">${esc(t.key || "")}</button></div>${parent}` : cell(t, c.key)}</td>`).join("")}</tr>`;
     }
     // With no cards and no filter there is nothing to blame: say so as List does.
     const filtered = !!(state.search?.trim() || state.status !== "all" || state.type !== "all" || preferences.query

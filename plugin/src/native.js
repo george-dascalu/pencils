@@ -53,7 +53,7 @@ export function native(plugin) {
         plugin.last = null;
         index = file;
         store.openedAt = at;
-        store.wells = new Wells(store, wellHost(app));
+        store.wells = new Wells(store, wellHost(app, folder));
         store.flush = flush;
         store.events.on("change", () => { if (!taking) tell(); });
         store.events.on("board-copy", ({ board, copy, old }) => new Notice(old ? `An older version of the board "${board}" came back. The version before it is in the board "${copy}".`
@@ -186,10 +186,12 @@ export function native(plugin) {
     },
     // A phone has one place, so the card takes the tab and Back returns. Elsewhere the cards share one tab beside the list.
     async openCard(project, id, from, here = false) {
-      const file = vault.getAbstractFileByPath((await this.store()).file(project, "tasks", id).slice(1));
+      const store = await this.store(), note = store.wells.note(project, id); // a note of a Leaf is a card of no project
+      const file = vault.getAbstractFileByPath(note || store.file(project, "tasks", id).slice(1));
       if (!file) return void new Notice("The note of this card is not here.");
-      const beside = () => workspace.getLeavesOfType("markdown").find((leaf) => this.card(leaf.view.file) && !leaf.getViewState().pinned) || workspace.createLeafBySplit(from, "vertical");
+      const beside = () => workspace.getLeavesOfType("markdown").find((leaf) => (this.card(leaf.view.file) || (leaf === this.note?.leaf && leaf.view.file === this.note.file)) && !leaf.getViewState().pinned) || workspace.createLeafBySplit(from, "vertical");
       const leaf = Platform.isPhone || here ? from : beside();
+      this.note = note && { leaf, file }; // and not a tab where the person opened the same note
       await leaf.openFile(file, { active: true });
     },
   };
@@ -242,6 +244,7 @@ export function native(plugin) {
 
   // A change from Obsidian's editor, from Sync or from a tab: the store reads the files again, and each tab asks for them.
   let taking = false; // the store tells of a change that this function gives it
+  const notes = debounce(() => plugin.store?.wells.changed().catch(console.error), 1000); // a Leaf can show other notes of the vault
   const files = new Set(), watched = (path) => ["Projects", "Organisations"].some((name) => path?.startsWith(`${pencils.folder}/${name}/`)); // as the watcher of the server
   const refresh = async () => {
     if (!on || !pencils.started()) return void files.clear(); // the start reads all
@@ -267,6 +270,7 @@ export function native(plugin) {
   plugin.app.workspace.onLayoutReady(() => {
     for (const name of ["create", "modify", "delete", "rename"]) plugin.registerEvent(vault.on(name, (file, old) => {
       for (const path of [file.path, old]) if (watched(path) && !path.endsWith(".tmp")) { files.add(path); tell(); }
+      if (["delete", "rename"].includes(name) && !watched(file.path)) notes();
       if (file.path === home.inboxPath && pencils.started()) home.inboxLater();
       if (file.path === home.notePath && plugin.store) home.look().then(() => (home.here !== plugin.store.home || home.newer !== plugin.store.readOnly) && home.open(plugin.store)).catch(console.error); // another device is the home device, or has a newer version now
     }));
@@ -281,8 +285,8 @@ export function native(plugin) {
   plugin.registerView(PANEL, (leaf) => new ProjectsView(leaf, pencils));
   // The list "Today" follows the properties that Obsidian has in memory, and the clock.
   const today = debounce(() => each(PANEL, (view) => view.draw()), 1000);
-  plugin.registerEvent(app.metadataCache.on("changed", ({ path }) => watched(path) && today()));
-  plugin.registerEvent(app.metadataCache.on("resolved", () => today()));
+  plugin.registerEvent(app.metadataCache.on("changed", ({ path }) => (watched(path) ? today() : notes())));
+  plugin.registerEvent(app.metadataCache.on("resolved", () => { today(); notes(); }));
   plugin.registerDomEvent(document, "visibilitychange", () => today());
   plugin.registerInterval(window.setInterval(() => today(), 60_000));
   const reveal = async () => {

@@ -38,6 +38,7 @@ const details = (page, title = "Robot stops") => page.getByRole("dialog", { name
 
 test("a person adds a Jira query in the settings of a Leaf, and a wrong token says why", async ({ page }) => {
   await open(page, "settings/wells");
+  await expect(page.getByRole("button", { name: "Add a note list" })).toHaveCount(0); // this server has no notes
   await page.getByRole("button", { name: "Add a Jira query" }).click();
   const form = page.locator("#well-form");
   await form.getByLabel("Jira query name").fill("Work");
@@ -128,7 +129,7 @@ test("Table shows the values of an issue, and a change of a selection leaves Jir
   // A change of all the cards on the page would change the issue too.
   await page.locator("summary", { hasText: "Bulk edit" }).click();
   await page.getByRole("button", { name: /Archive/ }).first().click();
-  await expect(page.locator(".toast")).toContainText("cards that are in Jira");
+  await expect(page.locator(".toast")).toContainText("cards that come from Jira");
   expect((await app.store.snapshot(app.garden.id)).tasks.some((task) => task.archived)).toBe(false);
 });
 
@@ -170,7 +171,6 @@ test("a card without a date: Arrange moves those of the projects, and nobody set
   await expect.poll(async () => Boolean((await app.store.snapshot(app.garden.id)).tasks.find((task) => task.id === id).backlog)).toBe(true);
   await expect(page.locator("[data-calendar-announcement]")).toContainText("Cards arranged by priority");
   await expect(page.locator(".toast", { hasText: "Jira" })).toHaveCount(0);
-  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   const [mine, issue] = await Promise.all(["Buy seeds", "Order belts"].map((title) => dock.locator("[data-calendar-card]", { hasText: title }).boundingBox()));
   expect(mine.y + mine.height <= issue.y || mine.x + mine.width <= issue.x || issue.y + issue.height <= mine.y, "the issue is not under the card").toBe(true);
 });

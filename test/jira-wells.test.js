@@ -11,6 +11,7 @@ import { Auth } from "../server/auth.js";
 import { createServer } from "../server/index.js";
 import { outsideWells, Wells } from "../server/wells.js";
 import { readJira } from "../server/jira-read.js";
+import { leafRequest } from "../server/leaves.js";
 
 const EMAIL = "person-7781@example.test", TOKEN = "token-7781", QUERY = "assignee = currentUser()";
 const issue = (id, summary, fields = {}) => ({ id: String(id), key: `OPS-${id}`, fields: {
@@ -151,29 +152,31 @@ test("an answer without an end stops, and long or strange values do no harm", as
   assert.deepEqual([one.tags.length, two.tags], [50, []]);
 });
 
+test("an open page gets the cards of a changed query and the new name of a Well", async (t) => {
+  const jira = await jiraServer(t), { call, add, leaf } = await start(t), well = (await add(jira.site)).data, id = await leaf([well.id]), url = `/organisations/o-default/wells/${well.id}`;
+  for (const change of [{ jql: "project = OPS" }, { title: "Robots" }]) {
+    const { version } = (await call("GET", `/projects/${id}`)).data;
+    assert.equal((await call("GET", `/projects/${id}/delta?since=${version}`)).data.full, false);
+    await call("PATCH", url, change);
+    assert.equal((await call("GET", `/projects/${id}/delta?since=${version}`)).data.full, true, JSON.stringify(change));
+  }
+});
+
 test("a Well that fails says so, and the others show", async (t) => {
   const jira = await jiraServer(t), { root, store, call, add, leaf } = await start(t), [one, two] = [(await add(jira.site)).data, (await add(jira.site, { title: "Other" })).data];
   const wells = new Wells(store, { get: async () => { throw new Error("no network"); }, links: { get: async (id) => (id === one.id ? "https://calendar.example/a.ics" : JSON.stringify({ site: jira.site, email: EMAIL, token: TOKEN })) }, saved: { get: async (id) => (id === two.id ? "{damaged" : null), set: async () => {} } });
-  const known = outsideWells((await call("GET", "/organisations/o-default")).data), { issues } = await wells.cards(known);
+  const known = outsideWells((await call("GET", "/organisations/o-default")).data), issues = await wells.cards(known);
   assert.deepEqual(issues.map(({ well, cards }) => [well.title, cards.length, Boolean(well.error)]), [["Work", 0, true], ["Other", 0, true]]);
   assert.equal(await wells.newer(known, 0), false);
 });
 
-test("the cards and the version of an answer are from one moment", async (t) => {
-  const jira = await jiraServer(t), { store, call, add } = await start(t), key = JSON.stringify({ site: jira.site, email: EMAIL, token: TOKEN });
-  const [old, slow] = [(await add(jira.site, { jql: "project = OLD" })).data, (await add(jira.site, { jql: "project = SLOW" })).data];
-  let goOld, goSlow;
-  const wait = { OLD: new Promise((done) => { goOld = done; }), SLOW: new Promise((done) => { goSlow = done; }) }, copy = (title) => JSON.stringify({ cards: [{ id: "1", title, parent: null }], more: false });
-  const wells = new Wells(store, {
-    get: async (url) => { if (url.includes("/search/")) await wait[/OLD|SLOW/.exec(url)[0]]; return { status: 200, text: JSON.stringify({ baseUrl: jira.site, issues: [issue(1, "New")], isLast: true }) }; },
-    links: { get: async () => key }, saved: { get: async (id) => (id === old.id ? JSON.stringify({ at: 1, query: JSON.stringify([jira.site, "project = OLD"]), text: copy("Old") }) : null), set: async () => {} },
-  });
-  const known = outsideWells((await call("GET", "/organisations/o-default")).data), answer = wells.cards(known);
-  goOld(); // the old copy is new again while the answer waits for the other Well
-  await later(() => wells.copies.get(old.id)?.version);
-  goSlow();
-  const { version, issues } = await answer, shown = issues.find(({ well }) => well.id === old.id).cards[0].title;
-  assert.ok(shown === "New" || (await wells.newer(known, version)), `the page keeps "${shown}"`);
+test("a change that comes while an answer waits for a source reaches the page", async (t) => {
+  const jira = await jiraServer(t), { store, add, leaf, garden } = await start(t), well = (await add(jira.site)).data, id = await leaf([well.id]);
+  let answer;
+  const slow = { cards: async () => { const [{ id: card, revision }] = (await store.snapshot(garden.id)).tasks; await store.updateTask(garden.id, card, { title: "Plant", revision }); return []; } };
+  const record = await store.read(store.file(id, "project"));
+  await leafRequest({ store, wells: slow, auth: { allow: () => true }, user: null, method: "GET", project: id, url: new URL("http://x"), json: (_status, data) => { answer = data; } }, record);
+  assert.ok(answer.version < store.version, "the page asks for this change again");
 });
 
 test("a change of the query keeps the token, and a change of the site needs it again", async (t) => {
@@ -254,7 +257,7 @@ test("a device uses its copy without a network, and not after another device cha
   const jira = await jiraServer(t), { store } = await start(t), links = new Map(), saved = new Map(), map = (of) => ({ get: async (id) => of.get(id), set: async (id, value) => void of.set(id, value) });
   const host = { get: async (url, headers) => { const answer = await fetch(url, { headers }); return { status: answer.status, text: await answer.text() }; }, links: map(links), saved: map(saved) };
   const first = new Wells(store, host), made = await first.save("o-default", await first.prepare("o-default", { kind: "jira", title: "Work", site: jira.site, email: EMAIL, token: TOKEN, jql: QUERY }));
-  const offline = () => new Wells(store, { ...host, get: async () => { throw new Error("offline"); } }), cards = async (wells, well = made) => (await wells.cards([well])).issues[0];
+  const offline = () => new Wells(store, { ...host, get: async () => { throw new Error("offline"); } }), cards = async (wells, well = made) => (await wells.cards([well]))[0];
   assert.equal((await cards(offline())).cards.length, 3);
   const changed = await cards(offline(), { ...made, jql: "project = OPS" });
   assert.deepEqual([changed.cards.length, changed.well.error], [0, "Pencils cannot reach Jira."]);

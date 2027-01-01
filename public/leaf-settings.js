@@ -1,5 +1,5 @@
 // The choice of Wells (F0.24-59): each project has one row that says which of its cards a Leaf shows, and each calendar
-// (F0.24-61) and each Jira query (F0.24-63) of the organisation has a switch. The New Leaf form and the Wells section of a
+// (F0.24-61), each Jira query (F0.24-63) and each list of notes (F0.24-64) of the organisation has a switch. The New Leaf form and the Wells section of a
 // Leaf's settings share it.
 import { confirmAction } from "./confirm-popover.js";
 import { forgetEvents } from "./calendar-events.js";
@@ -30,17 +30,26 @@ const KINDS = {
     <label class="field">Query (JQL)<textarea name="jql" rows="3" spellcheck="false" autocapitalize="off" maxlength="2000" required>${esc(well?.jql || "assignee = currentUser() AND statusCategory != Done ORDER BY due")}</textarea></label>
     <p class="field-hint">The query says which issues show. The address and the query are in the note of the organisation.</p>`,
   },
+  notes: {
+    group: "Notes of Obsidian", one: "note list", add: "Add a note list", another: "Another note list", hint: "It shows the notes of a folder, or those with a tag.",
+    note: "The notes show as cards in each view of this Leaf. They are read-only here. Each person who can open this organisation can see their names and their properties, and not their text.", gone: "The notes do not change.",
+    fields: (well, esc) => `<label class="field">Folder<input name="folder" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="500" value="${esc(well?.folder || "")}" placeholder="Reading/Books"></label>
+    <label class="field">Tag<input name="tag" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="200" value="${esc(well?.tag || "")}" placeholder="book"></label>
+    <p class="field-hint">Give a folder, a tag, or both. The folders and the tags below them count too.</p>
+    <p class="field-hint">A card takes these properties of its note: title, status, due, start, priority, assignee and tags. A note without a status is to do. “done: true” or a status such as Done, Finished or Read puts it in Done.</p>`,
+  },
 };
-// What a person must know about the Jira Wells of the open Leaf. The Calendar says it about the calendars.
-export const sourceNotes = (state) => (state.outside || []).filter((well) => well.kind === "jira").flatMap(({ title, error, at, more, reading }) => [
+// What a person must know about the Wells with cards of the open Leaf. The Calendar says it about the calendars.
+export const sourceNotes = (state) => (state.outside || []).filter((well) => well.kind !== "calendar").flatMap(({ kind, title, error, at, more, reading }) => [
   error && `${title}: ${error}${at ? ` The cards are those of ${new Date(at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}.` : ""}`,
-  more && `${title}: the query finds more than 1,000 issues, and the first 1,000 show here.`, reading && `${title}: Pencils reads the issues now.`]).filter(Boolean);
+  more && `${title}: there are more than 1,000 ${kind === "jira" ? "issues" : "notes"}, and 1,000 show here.`, reading && `${title}: Pencils reads the ${kind === "jira" ? "issues" : "notes"} now.`]).filter(Boolean);
 // `edit`: the Wells can be added, changed and deleted here.
 const outsideHTML = (ctx, shown, edit) => `<div data-outside-wells>${Object.keys(KINDS).map((kind) => kindHTML(ctx, kind, shown, edit)).join("")}</div>`;
 function kindHTML({ state, esc, icon, safeColor }, kind, shown = [], edit = false) {
   const { group, one, add, another, hint, note } = KINDS[kind], wells = (state.organisation?.wells || []).filter((well) => well.kind === kind);
   const row = ({ id, title, color }) => settingRow(`${mark(safeColor(color))} ${esc(title)}`, (at) =>
-    `${edit ? settingMenu(`well-${id}`, esc(title), icon, [[`data-well-edit="${id}"`, "settings", `Change the ${one}`], [`data-well-delete="${id}"`, "trash", `Delete the ${one}`]]) : ""}${settingSwitch(`${at} data-outside="${id}" ${shown.includes(id) ? "checked" : ""}`)}`, { id: `well-${id}`, className: "well-row" });
+    `${edit && (kind !== "notes" || state.session?.user?.admin) ? settingMenu(`well-${id}`, esc(title), icon, [[`data-well-edit="${id}"`, "settings", `Change the ${one}`], [`data-well-delete="${id}"`, "trash", `Delete the ${one}`]]) : ""}${settingSwitch(`${at} data-outside="${id}" ${shown.includes(id) ? "checked" : ""}`)}`, { id: `well-${id}`, className: "well-row" });
+  if (kind === "notes") edit &&= state.canAddNotes;
   if (!wells.length && !edit) return "";
   return settingGroup(group, wells.map(row).join("") + (edit ? settingRow(another, `<button type="button" class="button" data-well-add="${kind}">${icon("plus")}${add}</button>`, { hint }) : ""), { id: `wells-${kind}`, note });
 }
@@ -79,7 +88,7 @@ function wellDialog(ctx, kind, well, saved) {
     submit.disabled = true;
     error.classList.add("hidden");
     // An empty field of a secret keeps the secret that is there.
-    const body = Object.fromEntries([...new FormData(form)].filter(([, value]) => value));
+    const body = Object.fromEntries([...new FormData(form)].filter(([name, value]) => value || ["folder", "tag"].includes(name)));
     try {
       const made = await api(`/organisations/${organisation}/wells${well ? `/${well.id}` : ""}`, { method: well ? "PATCH" : "POST", body: { ...body, kind } });
       state.dirty = false;
@@ -91,14 +100,14 @@ function wellDialog(ctx, kind, well, saved) {
     } finally { submit.disabled = false; }
   });
 }
-// The buttons of the calendars and the Jira queries. A change of one is saved at once, and the switch of a new one is then on.
+// The buttons of the calendars, the Jira queries and the note lists. A change of one is saved at once, and the switch of a new one is then on.
 export function wellsOutside(form, ctx) {
   const { state, api, refresh, toast } = ctx;
   async function again(made) {
     const shown = outsideOf(form), add = made && !state.organisation.wells?.some((well) => well.id === made.id);
     forgetEvents();
-    await refresh(false);
-    if (!form.isConnected) return;
+    await refresh(false, () => form.isConnected);
+    if (!form.isConnected) return; // the person went on to a view: its own refresh draws the new cards when nobody types
     form.dataset.revision = state.project.revision; // a deleted Well left this Leaf
     form.querySelector("[data-outside-wells]").outerHTML = outsideHTML(ctx, shown, true);
     if (add) form.querySelector(`[data-outside="${made.id}"]`)?.click();

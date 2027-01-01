@@ -4,7 +4,7 @@ Owner request of 1 January 2027: data sources and views as in Grafana, with seve
 
 ## Words
 
-- **Well** (data well): a source of cards. A Pencils project is a Well. Later, a calendar link, a Jira query and a folder of notes are Wells too.
+- **Well** (data well): a source of cards. A Pencils project is a Well. A calendar link, a Jira query and a list of notes are Wells too.
 - **Leaf** (plural: Leaves): a saved view that shows the cards of one or more Wells. "View" stays the word for List, Kanban, Calendar and so on.
 
 ## What a Leaf is
@@ -100,8 +100,19 @@ Steps 2 and 3 add Wells from other programs. All of them have the same three par
 - The API tokens "with scopes" of Atlassian use another address. Pencils does not read them yet, and the form says so.
 - After a read with other issues, the store makes a new version (`announce`), and the open pages load the Leaf again.
 
+### Notes of Obsidian
+
+- A Well is a folder, a tag, or both. A folder and a tag also hold what is below them. Its record is in the note of the organisation, so each device has it. It has no secret.
+- A note is a card with the properties that people use most (`NAMES` in `server/notes-read.js`). The status of a note is free text, so words such as "reading" or "finished" put it into one of the three groups. The card shows the word of the note.
+- The ID of a card comes from the path of its note. A note with a new name is a new card.
+- In Obsidian, the properties and the tags come from the memory of Obsidian (`metadataCache`), so Pencils opens no note. A press opens the note, and not the details.
+- The server reads the files below `OBSIDIAN_ROOT`, up to 10,000 in one place, and follows no link to another folder. Only an administrator adds or changes the list there.
+- The folder of Pencils is not in a list, because its cards are in a project.
+- A tag in the text of a note puts the note into a list, but the card shows only the tags of the properties. So a card has no word of the text.
+- The tasks inside a note ("- [ ]") are not cards.
+- The older connection "Obsidian folder" copies notes into one project and needs an ID in each note. It stays as it is.
+
 ### Later
 
-- Step 4: a Well from other notes of the vault.
 - Step 5: changes that go back to the source, and a plan for an issue that stays in Pencils.
 - A panel on Home that shows a Leaf.

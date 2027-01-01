@@ -162,3 +162,30 @@ test("the issues of a Jira query have the same answers in the plugin and on the 
   assert.ok(answers[1][3] >= 400);
   for (const file of await fs.readdir(roots[1], { recursive: true, withFileTypes: true })) if (file.isFile()) assert.doesNotMatch(await fs.readFile(path.join(file.parentPath, file.name), "utf8"), /private-7781|ada@example|Robot stops/);
 });
+
+test("the notes of a list have the same answers in the plugin and on the server, and no note of Pencils holds them", async (t) => {
+  const base = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-dispatch-")), roots = ["there", "here"].map((name) => path.join(base, name)), vault = path.join(base, "vault"), first = new Store(roots[0]);
+  const garden = await first.createProject({ title: "Garden" }), week = await first.createProject({ title: "Week", leaf: { wells: [{ project: garden.id }] } });
+  await fs.cp(roots[0], roots[1], { recursive: true });
+  await fs.mkdir(path.join(vault, "Reading"), { recursive: true });
+  await fs.writeFile(path.join(vault, "Reading/Dune.md"), "---\nstatus: Reading\ndue: 2027-01-20\ntags: [book]\n---\nA private desert.");
+  const server = createServer(new Store(roots[0]), { sources: { env: { OBSIDIAN_ROOT: vault } } }), store = new Store(roots[1], { adapter: true });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  t.after(async () => { server.closeAllConnections(); await new Promise((done) => server.close(done)); await fs.rm(base, { recursive: true, force: true }); });
+  // Obsidian gives the properties and the tags from its memory.
+  const { birthtimeMs, mtimeMs } = await fs.stat(path.join(vault, "Reading/Dune.md"));
+  store.wells = new Wells(store, { notes: async () => ({ vault: "vault", notes: [{ file: "Reading/Dune.md", props: { status: "Reading", due: "2027-01-20", tags: ["book"] }, tags: ["book"], created: birthtimeMs || mtimeMs, updated: mtimeMs }] }), links: { get: async () => null, set: async () => assert.fail("a list of notes has no secret") } });
+  const sides = [
+    async (method, url, body) => { const answer = await fetch(`http://127.0.0.1:${server.address().port}/api${url}`, { method, body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }); return { status: answer.status, data: await answer.json() }; },
+    async (method, url, body) => { const answer = await dispatch(store, { method, url: `/api${url}`, body: JSON.stringify(body) }); return { status: answer.status, data: JSON.parse(answer.body) }; },
+  ];
+  const answers = await Promise.all(sides.map(async (ask) => {
+    const made = await ask("POST", "/organisations/o-default/wells", { kind: "notes", title: "Books", folder: "Reading", tag: "#book" }), { id } = made.data, { data: leaf } = await ask("GET", `/projects/${week.id}`);
+    await ask("PATCH", `/projects/${week.id}`, { revision: leaf.project.revision, leaf: { wells: [{ project: garden.id }], outside: [id] } });
+    const { data } = await ask("GET", `/projects/${week.id}`);
+    return JSON.parse(JSON.stringify([made, data.tasks, data.wells.at(-1), await ask("DELETE", `/organisations/o-default/wells/${id}`, {})]).replaceAll(id, "WELL"));
+  }));
+  assert.deepEqual(answers[1], answers[0]);
+  assert.deepEqual(answers[1][1].map(({ title, status, due }) => [title, status, due]), [["Dune", "in-progress", "2027-01-20"]]);
+  for (const root of roots) for (const file of await fs.readdir(root, { recursive: true, withFileTypes: true })) if (file.isFile()) assert.doesNotMatch(await fs.readFile(path.join(file.parentPath, file.name), "utf8"), /Dune|private desert/);
+});

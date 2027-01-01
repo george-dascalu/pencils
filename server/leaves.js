@@ -21,7 +21,7 @@ export function leaf(value) {
   const ids = wells.map((well) => well.project);
   if (new Set(ids).size !== ids.length) fail("A Leaf has each Well one time.");
   const outside = value.outside ?? [];
-  if (!Array.isArray(outside) || outside.length > MOST || !outside.every(wellID) || new Set(outside).size !== outside.length) fail("Choose the calendars and the Jira queries of this Leaf again.");
+  if (!Array.isArray(outside) || outside.length > MOST || !outside.every(wellID) || new Set(outside).size !== outside.length) fail("Choose the Wells of this Leaf again.");
   if (value.new_cards && !ids.includes(value.new_cards)) fail("New cards go to one of the Wells of this Leaf.");
   return { wells: wells.map(({ project, show = "open" }) => ({ project, show })), new_cards: value.new_cards || ids[0] || null, ...(outside.length && { outside }) };
 }
@@ -104,8 +104,9 @@ const card = ({ order, ...task }) => task; // the order of a card belongs to its
 const shows = (well, config, task) => well.show === "all" || (!task.archived && !config.done.includes(task.status));
 
 async function leafSnapshot(ctx, record, value) {
-  const outside = await outsideOf(ctx, record, value), { store, project: id } = ctx;
-  const { issues, version: started } = outside.length ? await ctx.wells.cards(outside) : { issues: [], version: store.version }, file = store.file(id, "project"); // first: a read can be new
+  // The version is that of before the first read: a source can keep this answer waiting, and a change can come in that time.
+  const { store, project: id } = ctx, started = store.version, file = store.file(id, "project");
+  const outside = await outsideOf(ctx, record, value), issues = outside.length ? await ctx.wells.cards(outside) : [];
   const wells = await openWells(ctx, value), parts = await Promise.all(wells.map((well) => store.snapshot(well.id, { cards: true })));
   const homes = {}, seen = new Set(), tasks = [], warnings = [];
   const list = await Promise.all(wells.map(async ({ id: well, show, write, data }, index) => {
@@ -120,7 +121,7 @@ async function leafSnapshot(ctx, record, value) {
     if (shows(well, well.config, task)) tasks.push(card(task));
   }
   const newCards = (list.find((well) => well.write && well.id === value.new_cards) || list.find((well) => well.write))?.id || null;
-  // The issues of Jira: nobody can change them here, and their query says which ones show.
+  // The issues of Jira and the notes: nobody can change them here, and their own Well says which ones show.
   const sources = issues.map(({ well: { id: source, title, color }, config, cards }) => {
     homes[source] = config;
     tasks.push(...cards);
@@ -130,7 +131,7 @@ async function leafSnapshot(ctx, record, value) {
   return {
     version: Math.min(started, ...parts.map((part) => part.version)),
     project: { ...store.public(record, file), schema: config, leaf: { wells: list.map(({ id: project, show }) => ({ project, show })), new_cards: newCards, outside: outside.map((well) => well.id) } },
-    outside: outside.map((well) => issues.find((one) => one.well.id === well.id)?.well || well), wells: [...list.map(({ config: _, ...well }) => well), ...sources], unavailable: value.wells.length - list.length,
+    outside: outside.map((well) => issues.find((one) => one.well.id === well.id)?.well || well), wells: [...list.map(({ config: _, ...well }) => well), ...sources], unavailable: value.wells.length - list.length, notes: Boolean(ctx.wells?.notes && ctx.user?.admin), // this person can add a list of notes
     tasks, taskAvailability: {}, boards: [], documents: [], warnings, progress: progress(tasks, config),
   };
 }

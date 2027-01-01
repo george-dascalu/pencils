@@ -294,17 +294,17 @@ export async function workspaceRoutes(ctx: RequestContext): Promise<unknown> {
   // A Well that is not a project belongs to the organisation, so each of its Leaves can show it (F0.24-61).
   if (resource === "organisations" && parts[3] === "wells") {
     auth.require(user, project, method !== "GET");
-    const { wells } = ctx, data = await input(req), by = user?.username ?? null;
+    const { wells } = ctx, data = await input(req), who = { by: auth.enabled ? user!.username : null, admin: Boolean(user?.admin) };
     if (parts.length === 4 && method === "POST") {
-      const made = await wells.prepare(project, data, null, by);
+      const made = await wells.prepare(project, data, null, who);
       return json(201, await mutate(() => wells.save(project, made)));
     }
     if (parts.length === 5 && method === "PATCH") {
-      const made = await wells.prepare(project, data, parts[4], by);
+      const made = await wells.prepare(project, data, parts[4], who);
       return json(200, await mutate(() => wells.save(project, made)));
     }
     if (parts.length === 5 && method === "DELETE") {
-      await mutate(() => wells.remove(project, parts[4]));
+      await mutate(() => wells.remove(project, parts[4], who));
       return json(200, { ok: true });
     }
   }

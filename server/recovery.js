@@ -278,7 +278,9 @@ export function installRecovery(Store) {
       const kept = current.data.kind === "task" ? { number: current.data.number, key: current.data.key, aliases: [...new Set([...list(current.data.aliases), ...list(old.data.aliases)])].slice(0, 20) } : {};
       // Saving compares with the current card, so values it already has are set on the old text here.
       const doc = old.doc?.clone();
-      for (const [key, value] of Object.entries(kept)) doc?.set(key, value);
+      // A Well reads with the token of one person or the notes that an administrator chose, so an older one never comes back.
+      if (current.data.kind === "organisation") kept.wells = current.data.wells;
+      for (const [key, value] of Object.entries(kept)) if (value === undefined) doc?.delete(key); else doc?.set(key, value);
       return this.write(
         file,
         { ...old.data, ...kept, ...(current.data.kind === "task-identities" ? {} : { updated: new Date().toISOString() }) },

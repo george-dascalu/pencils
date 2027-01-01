@@ -1,6 +1,8 @@
 // What the Wells need from the device (server/wells.js): the request of Obsidian, its store for secrets, and a place for the
 // copy of a calendar. None of it is in the vault, so Sync carries no link and no event.
-import { requestUrl } from "obsidian";
+import { getAllTags, requestUrl } from "obsidian";
+import { inPlace, notesTag } from "../../server/notes-read.js";
+import { Problem } from "../../server/problem.js";
 
 const WAIT = 12_000, secret = (id) => `pencils-${id}`;
 let opened;
@@ -15,7 +17,15 @@ async function inCopies(mode, work) {
   return new Promise((done, fail) => { ask.onsuccess = () => done(ask.result); ask.onerror = () => fail(ask.error); });
 }
 
-export const wellHost = ({ secretStorage }) => ({
+// folder: that of Pencils. Its notes are cards of a project.
+export const wellHost = ({ secretStorage, vault, metadataCache }, folder) => ({
+  async notes(place) {
+    if (place.folder && !vault.getFolderByPath(place.folder)) throw new Problem(400, `There is no folder "${place.folder}" in this vault.`);
+    return { vault: vault.getName(), notes: vault.getMarkdownFiles().filter(({ path }) => !path.startsWith(`${folder}/`)).flatMap((file) => {
+      const cache = metadataCache.getFileCache(file), tags = ((cache && getAllTags(cache)) || []).map(notesTag);
+      return inPlace(place, file.path, tags) ? [{ file: file.path, props: cache?.frontmatter, created: file.stat.ctime, updated: file.stat.mtime }] : [];
+    }) };
+  },
   async get(url, headers = { accept: "text/calendar,*/*;q=0.5" }) {
     const late = new Promise((_, fail) => setTimeout(() => fail(new Error("There was no answer.")), WAIT));
     const { status, text } = await Promise.race([requestUrl({ url, headers, throw: false }), late]);

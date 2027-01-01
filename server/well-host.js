@@ -4,13 +4,16 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { fetchEmbed, publicAddress } from "./embed-check.js";
+import { notesBelow } from "./notes-read.js";
 import { Problem } from "./problem.js";
 
 const MOST = 20_000_000, WAIT = 12_000; // the page waits 15 seconds
 export function wellHost(store, sources, { fetch = fetchEmbed, ...options } = {}) {
   const guard = publicAddress(options), file = path.join(store.root, ".pencils", "well-links.json");
   const all = async () => { await store.safe(file); return JSON.parse(await fs.readFile(file, "utf8").catch((error) => { if (error.code === "ENOENT") return "{}"; throw error; })); };
+  const { OBSIDIAN_ROOT: root } = sources.env;
   return {
+    notes: root && (async (place) => ({ vault: path.basename(await fs.realpath(root)), notes: await notesBelow(root, place, await fs.realpath(store.root)) })),
     // A link of a person must not reach the computers beside the server, also not after a redirect.
     // Only the request for a calendar goes on to another address: that of Jira can have a token.
     async get(link, headers) {

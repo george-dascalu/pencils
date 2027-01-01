@@ -27,6 +27,7 @@ import { configOf, home } from "./leaves.js";
 const FIELDS = [["type", "Type"], ["assignee", "Assignee"], ["status", "Status"], ["priority", "Priority"], ["dates", "Dates"], ["tags", "Tags"]];
 const GLYPHS = { assignee: "person", status: "status", priority: "flag", dates: "calendar", tags: "tag" };
 const TEXT = 'input:not([type=checkbox],[type=radio],[type=button],[type=range],[type=color]), textarea, [contenteditable]:not([contenteditable=false])';
+const idOf = (t) => t.key || t.source?.key || t.id; // a note has its path
 // A card's copy: everything but its identity, history and comments.
 export function cardCopy(t) {
   const { id, key, aliases, revision, canvas_source, creation_request, ...copy } = t;
@@ -70,7 +71,7 @@ export function cardMenu(ctx) {
     return `<section class="document-tool-group">${head}</section>${rows ? `<section class="document-tool-group card-menu-fields">${rows}</section>` : ""}`;
   }
   function actionsHTML(cards) {
-    const archived = cards.every((t) => t.archived), keys = cards.map((t) => t.key || t.id);
+    const archived = cards.every((t) => t.archived), keys = cards.map(idOf);
     return `<section class="document-tool-group">${item('data-card-action="copy-id"', `${icon("hash")}<span class="card-menu-name">Copy ID</span>${cards.length === 1 ? `<span class="card-menu-value">${esc(keys[0])}</span>` : ""}`)}${cards.some(readOnlyCard) ? "</section>" : `${item('data-card-action="duplicate"', `${icon("duplicate")}<span class="card-menu-name">Duplicate</span>`)}${item('data-card-action="archive"', `${icon("archive")}<span class="card-menu-name">${archived ? "Unarchive" : "Archive"}</span>`)}</section><section class="document-tool-group">${item('data-card-action="delete"', `${icon("trash")}<span class="card-menu-name">Delete</span>`, " danger")}</section>`}`;
   }
   const tick = (on) => (on ? icon("check") : "");
@@ -247,7 +248,7 @@ export function cardMenu(ctx) {
       if (action === "dates") return dates.open(t.id, () => (opener?.isConnected ? opener : cardElement(t.id)));
       if (action === "unschedule" && one && calendarRange(t) && !sourceReadOnly(t, "due")) return change(cards, clearSchedule);
       if (action === "copy-id") {
-        const text = cards.map((c) => c.key || c.id).join("\n");
+        const text = cards.map(idOf).join("\n");
         await copyText(text, opener);
         return toast(one ? `${text} copied.` : `${cards.length} card IDs copied.`);
       }

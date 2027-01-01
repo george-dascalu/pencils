@@ -113,6 +113,52 @@ test("the issues of a Jira query show as cards, a press opens their details and 
   noFaults();
 });
 
+test("a list of notes shows notes of the vault, a press opens the note, and a changed note changes its card", async () => {
+  const own = () => panel().locator(".nav-folder", { has: page.locator(":scope > .nav-folder-title", { hasText: "Diary" }) }).last();
+  const card = (title) => page.locator("iframe[data-page]:visible").contentFrame().locator(".task-row", { hasText: title }); // the note beside it is the active tab
+  await page.evaluate(async () => {
+    await app.vault.createFolder("Reading");
+    await app.vault.create("Reading/Dune.md", "---\nstatus: Reading\ndue: 2027-01-20\n---\nA desert. #book");
+    await app.vault.create("Loose.md", "Also a #book/novel");
+    await app.vault.create("Reading/Other.md", "No tag");
+  });
+  await own().locator(":scope > .nav-folder-title").click({ button: "right" });
+  await page.locator(".menu .menu-item-title", { hasText: "Settings of the Leaf" }).click();
+  await page.locator(`.workspace-leaf.mod-active .view-action[aria-label="All settings"]`).click();
+  await inTab().locator(".settings-navigation a", { hasText: "Wells" }).click();
+  await inTab().getByRole("button", { name: "Add a note list" }).click();
+  const form = inTab().locator("#well-form"), send = form.getByRole("button", { name: "Add the note list" });
+  await form.getByLabel("Note list name").fill("Books");
+  await form.getByLabel("Folder").fill("Nowhere");
+  await send.click();
+  await expect(form.getByRole("alert")).toContainText('no folder "Nowhere" in this vault');
+  await form.getByLabel("Folder").fill("");
+  await form.getByLabel("Tag").fill("#book");
+  await send.click();
+  await expect(inTab().getByRole("switch", { name: "Books" })).toBeChecked({ timeout: 8000 });
+  await expect(inTab().locator("[data-settings-save]")).toHaveText("Saved");
+  await own().locator(".nav-file-title", { hasText: "List" }).click();
+  await expect(card("Dune").locator(".row-status .field-chip")).toHaveText("Reading", { timeout: 8000 });
+  await expect(card("Loose")).toBeVisible();
+  await expect(card("Other")).toHaveCount(0);
+  await shot(page, "leaf-notes");
+  const tabs = () => page.evaluate(() => app.workspace.getLeavesOfType("markdown").map((leaf) => leaf.view.file?.path));
+  await card("Dune").locator('[data-action="task-open"]:visible').first().click();
+  await expect.poll(tabs).toEqual(["Reading/Dune.md"]);
+  await card("Loose").locator('[data-action="task-open"]:visible').first().click();
+  await expect.poll(tabs).toEqual(["Loose.md"]); // the notes share one tab beside the list
+  // A new name of the note keeps its tab, and its card has the new name.
+  await page.evaluate(() => app.fileManager.renameFile(app.vault.getFileByPath("Loose.md"), "Free.md"));
+  await expect(card("Free")).toBeVisible({ timeout: 8000 });
+  await card("Dune").locator('[data-action="task-open"]:visible').first().click();
+  await expect.poll(tabs).toEqual(["Reading/Dune.md"]);
+  await page.evaluate(() => app.fileManager.processFrontMatter(app.vault.getFileByPath("Reading/Dune.md"), (props) => { props.status = "Finished"; }));
+  await expect(card("Dune").locator(".row-status .field-chip")).toHaveText("Finished", { timeout: 8000 });
+  await page.evaluate(() => app.vault.delete(app.vault.getFileByPath("Free.md")));
+  await expect(card("Free")).toHaveCount(0, { timeout: 8000 });
+  noFaults();
+});
+
 test("an address that goes on to another one gets no token there", async () => {
   const seen = [], other = http.createServer((req, res) => { seen.push(req.headers.authorization); res.writeHead(200).end(JSON.stringify({ baseUrl: `http://${req.headers.host}` })); }), jira = http.createServer((req, res) => res.writeHead(302, { location: `http://127.0.0.1:${other.address().port}${req.url}` }).end());
   await Promise.all([other, jira].map((server) => new Promise((done) => server.listen(0, "127.0.0.1", done))));

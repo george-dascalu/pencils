@@ -8,9 +8,8 @@ const MOST = 1000, PAGE = 100, PAGES = 40, LONGEST = 5000; // Jira can give fewe
 const ASKED = "summary,description,status,issuetype,priority,assignee,duedate,labels,parent,created,updated";
 const STATUS = { new: "todo", indeterminate: "in-progress", done: "done" };
 const PRIORITY = { highest: "urgent", blocker: "urgent", critical: "urgent", high: "high", major: "high", medium: "medium", low: "low", lowest: "low", minor: "low", trivial: "low" };
-const HAS = ["type", "status", "priority", "assignee", "due", "parent", "tags"];
-// The rules of the cards: each status of Jira is in one of three groups. Each issue keeps the name of its own status.
-export const jiraSchema = (title) => ({ ...schema({ statuses: Object.values(STATUS), done: ["done"], off: CARD_FIELDS.map(([field]) => field).filter((field) => !HAS.includes(field)) }), title });
+// The rules of cards from outside, with these fields: each status is in one of three groups. A card keeps the name of its own.
+export const outsideSchema = (title, has) => ({ ...schema({ statuses: Object.values(STATUS), done: ["done"], off: CARD_FIELDS.map(([field]) => field).filter((field) => !has.includes(field)) }), title });
 
 // An http address is for a test on this computer: a token must not go over a network in plain text.
 export function jiraSite(value) {
