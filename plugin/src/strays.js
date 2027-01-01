@@ -46,23 +46,25 @@ function present(store) {
 }
 // The note of this project or organisation is there, but it says no ID: Sync writes it now, or a person damaged it.
 const unread = (store, base, name) => !store.owners.has(`${base}/${plain(name)}`) && Boolean(store.doubts.get(path.join(store.root, base, base === "Projects" ? `${name}/project.md` : `${name}.md`)));
+// The file is there, but it says no ID: Sync writes it now, or it stays like this. Nobody knows whose it is.
+const part = (store, key, name) => { const [base, id, kind] = key.split("/"), files = store.files.get(`${id}/${kind}`)?.all; return kind ? Boolean(files?.has(name) && !files.get(name).id) : unread(store, base, name); };
 // A person, a deletion or another device can also take a name away from a record. `store.namesSeen` has the names that this device
 // saw, and the index file keeps it, so a start finds what changed before it. Not in the middle of a save: it can still fail.
 export async function notice(store) {
   if (store.home) await renames(store); // with the names from a save before a stop
-  const names = {}, now = present(store);
+  const names = {}, now = present(store), seen = new Map(now);
   for (const [key, all] of store.namesSeen) {
-    const [base, id, kind] = key.split("/"), has = now.get(key) || [], gone = all.filter((name) => !has.includes(name));
-    const files = store.files.get(`${id}/${kind}`)?.all, part = (name) => (kind ? files?.has(name) && !files.get(name).id : unread(store, base, name)); // Sync writes this file now
-    if ((kind && !store.found.projects.includes(id)) || gone.some(part)) { now.set(key, all); continue; } // nobody knows yet
+    const [, id, kind] = key.split("/"), has = now.get(key) || [], away = all.filter((name) => !has.includes(name)), parts = away.filter((name) => part(store, key, name)), gone = away.filter((name) => !parts.includes(name));
+    if ((kind && !store.found.projects.includes(id)) || (parts.length && !has.length)) { seen.set(key, all); continue; } // nobody knows yet
+    if (parts.length) seen.set(key, [...has, ...parts]);
     if (gone.length) names[key] = [...gone, has.length === 1 ? has[0] : null];
   }
-  for (const [key, [from, to, undone]] of store.soon) if (now.get(key)?.length) { // more than one: Sync brought an earlier name back
+  for (const [key, [from, to, undone]] of store.soon) if (now.get(key)?.length && !part(store, key, to)) { // more than one: Sync brought an earlier name back
     names[key] ??= now.get(key).includes(to) && !(undone && now.get(key).includes(from)) ? [from, to] : [from]; // or that save did not complete, and the log says so for the next start too
     store.soon.delete(key);
   }
   await log(store, { names });
-  store.namesSeen = now;
+  store.namesSeen = seen;
 }
 // Before a save gives the names: also the versions of the notes that get another path.
 export async function remember(store) {
@@ -212,11 +214,12 @@ export async function join(store) {
         if (address.startsWith("Projects/") && !store.places.has(address.split("/", 2).join("/"))) throw LATER; // Sync brought the old folder again
         try {
           if (!(await exists(target))) { // made on the other device, in the old folder
-            if (one.beside) throw LATER; // the record had its file a moment ago: Sync writes it now
-            const end = path.extname(file), name = path.basename(file, end), own = one.record ? await store.freePlace(address, name) : target, now = path.basename(own, end);
+            const end = path.extname(file), name = path.basename(file, end), parts = [name, ...(store.namesSeen.get(address) || [])].filter((one) => part(store, address, one)).map((one) => path.join(path.dirname(target), one + end));
+            if (one.beside || !(await rest(store, parts, 5))) throw LATER; // the record had its file a moment ago: Sync writes it now
+            const own = one.record ? await store.freePlace(address, name) : target, given = path.basename(own, end);
             await fs.mkdir(path.dirname(own), { recursive: true });
             // With the name from Pencils and now a number, the file says so, or it would not follow its title. The journal permits no write after a move.
-            if (one.record && now !== name && plain(String((await store.identify(place)).saved ?? "")) === plain(name)) { await store.swap(own, await fs.readFile(place, "utf8"), null); await store.resave(own, now); } else await store.journal.move(place, own);
+            if (one.record && given !== name && plain(String((await store.identify(place)).saved ?? "")) === plain(name)) { await store.swap(own, await fs.readFile(place, "utf8"), null); await store.resave(own, given); } else await store.journal.move(place, own);
             store.changed();
             await store.locate();
           } else if (address.endsWith(".canvas")) boards.push([target, await store.takeBoard(target, await fs.readFile(place, "utf8"), said)]);
