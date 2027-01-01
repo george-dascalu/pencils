@@ -145,6 +145,7 @@ test.describe("desktop", () => {
     });
 
     test(`${view}: the date editor checks the order, saves as you type and clears; source tasks allow local dates`, async ({ page }) => {
+      await page.clock.setFixedTime(new Date("2026-10-20T12:00:00")); // a row shows the year of a date in another year
       await open(page, view);
       await row(page).locator(".row-due").click();
       await dates(page).locator("[name=start]").fill("2026-10-20");

@@ -217,8 +217,8 @@ onDevices(Object.keys(widths), (device) => {
       test.use({ viewportSize: { width, height: 1000 } });
       for (const [view, behaviour] of Object.entries(views).filter(([view]) => (onlyAt[view] ?? width) === width))
         test(`${behaviour} in light and dark`, async ({ page }) => {
-          // The seeded cards' own day, so that the agenda has rows and the timeline shows today.
-          if (["calendar", "timeline"].includes(view)) await page.clock.setFixedTime(new Date("2026-10-25T12:00:00"));
+          // The seeded cards' own day, so that the agenda has rows, the timeline shows today and a row shows its date without the year.
+          if (["calendar", "timeline", "list", "tree"].includes(view)) await page.clock.setFixedTime(new Date("2026-10-25T12:00:00"));
           await openView(page, view);
           for (const theme of ["light", "dark"]) {
             await page.evaluate((theme) => window.PencilsAppearance.write({ theme }), theme);
