@@ -216,6 +216,17 @@ test("a wrong value that needs no other note gets its correction at once", async
   assert.match(read(memory, path), /priority: medium/);
 });
 
+test("a note with the same line two times gets its repair, also if no value is wrong", async () => {
+  const memory = garden(), store = makeStore({ adapter: memory.adapter, vault: memory.vault }, "Pencils", { home: true, device: "desk", person: "Ada" }), file = at("t-one00001"), text = read(memory, file);
+  await cards(store);
+  memory.put(file, text.replace("due: null\n", "due: null\ndue: null\n"));
+  store.changed(`/${file}`);
+  await ask(store, "GET", "");
+  await store.tidy();
+  await cards(store);
+  assert.equal(read(memory, file).match(/^due:/gm).length, 1);
+});
+
 test("the home device corrects a note when a merge damages the line after its properties", async () => {
   const memory = garden(), store = makeStore({ adapter: memory.adapter, vault: memory.vault }, "Pencils", { home: true, device: "desk", person: "Ada" }), file = `${P}/project.md`, text = read(memory, file);
   await cards(store);
@@ -226,6 +237,12 @@ test("the home device corrects a note when a merge damages the line after its pr
     await store.tidy();
     await cards(store);
   }
+  const ruled = at("t-one00001"), lines = "First line.\n\n---\n\nLast line.\n";
+  memory.put(ruled, read(memory, ruled).replace(/\n---\n[\s\S]*$/, `\n841---\n${lines}`));
+  store.changed(`/${ruled}`);
+  await ask(store, "GET", "");
+  await store.tidy();
+  assert.ok(read(memory, ruled).endsWith(`\n---\n${lines}`), "a line in the text is not the end of the properties");
   const body = read(memory, file).replace(/\n---\n$/, "\n---\nLines: 5---\n17---\n");
   memory.put(file, body);
   store.changed(`/${file}`);

@@ -184,7 +184,7 @@ class VaultStore extends BoardStore {
       const now = mend(await fs.readFile(file, "utf8"), old.data, valid);
       if (!now) return;
       now.data.saved_as = old.data.saved_as; // only this device gives the names, so another value is an old one or a wrong merge
-      if (now.open || Object.keys(now.data).some((key) => JSON.stringify(now.data[key]) !== JSON.stringify(now.record.data[key]))) {
+      if (!opened(now.record.raw) || Object.keys(now.data).some((key) => JSON.stringify(now.data[key]) !== JSON.stringify(now.record.data[key]))) {
         const { status, type, organisation } = now.record.data, alone = task ? !config.statuses.includes(status) || !config.types.includes(type) : kind === "project" && !organisations.has(organisation);
         if (!this.waits.has(file)) this.waits.set(file, Date.now());
         if (alone && Date.now() - this.waits.get(file) < this.patience) return void this.before.set(file, old);

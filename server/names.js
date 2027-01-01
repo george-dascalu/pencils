@@ -16,7 +16,7 @@ const BASES = { Projects: "project", Organisations: "organisation" };
 export const KINDS = { tasks: [".md", "card"], documents: [".md", "document"], boards: [".canvas", "board"] };
 export const OWN = /^[tdb]-[\da-f]{8}[\da-f-]*$/; // an ID from Pencils as the name: the file is not read to find its ID. "t-shirt" has a file with an ID
 const OURS = /^(?:.*\/)?(?=Projects\/p-[\w-]+\/(?:tasks|documents|boards|attachments)\/)/; // what stands before an address in a board
-const missing = (error) => error.code === "ENOENT" || error.status === 404;
+const missing = (error) => error.code === "ENOENT" || error.status === 404, damaged = (error) => error instanceof SyntaxError || error instanceof TypeError;
 const plain = (name) => name.normalize("NFC");
 // A disk can have "Café" with two forms of the accent, and these are two files. A name from another place finds its file with each form.
 const known = (map, name) => map.get(name) ?? map.get(plain(name));
@@ -401,11 +401,11 @@ export function installNames(Store) {
     // The copies of a board that still have its ID in the file. Two folders of one project: nobody writes into them.
     copies() {
       return [...this.files].filter(([key]) => key.endsWith("/boards") && this.places.has(`Projects/${key.split("/")[0]}`)).flatMap(([key, { all }]) => [...all].filter(([, { copy, written }]) => copy && written)
-        .map(([name, { id, said, since }]) => ({ file: path.join(this.projectDir(key.split("/")[0]), "boards", `${name}.canvas`), id, first: `Projects/${key}/${said}.canvas`, said, rested: Date.now() - since >= this.copyRest })));
+        .map(([name, { id, said, since }]) => ({ file: path.join(this.projectDir(key.split("/")[0]), "boards", `${name}.canvas`), id, first: `Projects/${key}/${said}.canvas`, rested: Date.now() - since >= this.copyRest })));
     },
-    // `gone`: the address of a board that a person deletes now. Its copies do not wait, or one of them becomes this board.
+    // `gone`: the address of a board that a person deletes now. This copy or its copies do not wait, or Trash and the folder have one ID.
     async ownIDs(gone) {
-      for (const { file, id, first, rested } of this.copies()) if (rested || first === gone) await this.repath(file, { id }).catch((error) => { if (!(error.status < 500 || missing(error))) throw error; });
+      for (const { file, id, first, rested } of this.copies()) if (rested || [first, this.address(file)].includes(gone)) await this.repath(file, { id }).catch((error) => { if (!(error.status < 500 || missing(error) || damaged(error))) throw error; });
     },
     // "Dig 2" is right for the title "Dig" while it has this title, also if the other "Dig" is gone.
     async fits(key, name, want, same) { return fold(name) === fold(want) || (numbered(name, want) && (same || await this.taken(key, want))); },
@@ -495,8 +495,9 @@ export function installNames(Store) {
         }
       }
       for (const project of this.adapter ? this.found.projects : projects) await this.repathAll(this.placeOf(`Projects/${project}`), old);
-      // The files go before the folder that they are in.
-      for (const key of [...this.coming.keys()].sort((a, b) => b.split("/").length - a.split("/").length)) await this.rename(key, this.coming.get(key));
+      // The files go before the folder that they are in, and a file whose name another one gets goes before that one.
+      const taken = new Set([...this.coming].map(([key, name]) => path.posix.join(path.posix.dirname(this.placeOf(key)), name + endOf(key)))), wanted = (key) => taken.has(this.placeOf(key));
+      for (const key of [...this.coming.keys()].sort((a, b) => b.split("/").length - a.split("/").length || wanted(b) - wanted(a))) await this.rename(key, this.coming.get(key));
     },
     // The file or the folder of a record in `coming`.
     baseFile(key) { return key.startsWith("Organisations/") ? `${key}.md` : key; },
@@ -529,7 +530,7 @@ export function installNames(Store) {
     async repathAll(folder, old = [""], place) {
       for (const entry of await this.entries(folder, "boards")) if (entry.isFile() && entry.name.endsWith(".canvas")) {
         const file = path.join(this.root, folder, "boards", entry.name), text = await fs.readFile(file, "utf8");
-        if (old.some((one) => text.includes(one))) await this.repath(file, { place }).catch((error) => { if (!(error instanceof SyntaxError || error instanceof TypeError)) throw error; }); // a damaged board stays as it is
+        if (old.some((one) => text.includes(one))) await this.repath(file, { place }).catch((error) => { if (!damaged(error)) throw error; }); // a damaged board stays as it is
       }
     },
     // Writes the present paths into a board. Nothing else in it changes, so it makes no version and no undo step. `place` is
@@ -544,7 +545,7 @@ export function installNames(Store) {
         const address = this.addressOf(node.file);
         if (this.places.has(address.split("/").slice(0, 2).join("/")) && node.file !== this.pathOf(address)) { node.file = this.pathOf(address); other = true; }
       }
-      if ("saved" in saved) source.pencils.saved_as = saved.saved;
+      if ("saved" in saved && source.pencils) source.pencils.saved_as = saved.saved;
       if (id && source.pencils) { source.pencils.id = id; other = true; }
       const now = this.repathed(source, text, project);
       if (now === text) return;

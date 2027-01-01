@@ -519,9 +519,6 @@ export class Store {
     }
     if (doc && existing && "saved_as" in data) { if (data.saved_as === undefined) doc.delete("saved_as"); else doc.set("saved_as", data.saved_as); } // the template can be an older version
     const canvasDocument = file.endsWith(".canvas") ? encodeCanvas(data) : null;
-    // This file can be the new name of a board whose old file is still there. So it keeps the ID of the board for some minutes.
-    const copy = canvasDocument && existing && this.copies().find((one) => one.file === file && !one.rested);
-    if (copy) canvasDocument.pencils.id = copy.said;
     const text = canvasDocument
       ? this.canvasText({
           ...canvasDocument,
@@ -565,6 +562,7 @@ export class Store {
       try{await directory.sync();}finally{await directory.close();}
       this.cache.delete(file);
       written = parse(text, file, this);
+      if (canvasDocument && this.copied(this.address(file))) { this.stale = true; this.dirty.add(file); } // the file of a copy has its own ID now
       this.auditRecord(existing, written);
       this.changed(file, this.public(written, file));
     } catch (error) {

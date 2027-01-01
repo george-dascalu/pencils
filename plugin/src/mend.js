@@ -34,9 +34,9 @@ export function opened(text) {
 }
 
 // Gives the record as the store reads it and its correct data, or null if the note cannot be corrected. `before` is the
-// data of the last correct version. `valid` throws for data that the store refuses. `open`: no line ended the properties.
+// data of the last correct version. `valid` throws for data that the store refuses.
 export function mend(text, before, valid) {
-  const whole = text.replace(/^\uFEFF/, ""), closed = NOTE.exec(whole), match = closed ?? NOTE.exec(whole.replace(END, "\n"));
+  const whole = text.replace(/^\uFEFF/, ""), first = NOTE.exec(whole), end = END.exec(whole), match = end && !(first?.[1].length < end.index) ? NOTE.exec(whole.replace(END, "\n")) : first;
   if (!match) return null;
   const all = parts(match[1]), kept = [], repaired = {};
   for (const part of all) {
@@ -70,5 +70,5 @@ export function mend(text, before, valid) {
     if (!good(right)) return null;
   }
   for (const key of ["created", "updated"]) if (before[key] && !TIME.test(right[key])) right[key] = key === "created" ? before.created : now();
-  return { record, data: right, open: !closed };
+  return { record, data: right };
 }

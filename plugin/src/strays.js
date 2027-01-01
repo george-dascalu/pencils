@@ -201,7 +201,8 @@ export async function join(store) {
         await store.locate();
       }
       const known = await versions(store, moved.map(({ address }) => address));
-      for (const one of moved) {
+      const note = ({ address }) => address.endsWith("/project.md"); // first the note of the project: a new card or document needs a correct one
+      for (const one of moved.sort((a, b) => note(b) - note(a))) {
         const { file, address, place } = one, target = path.join(store.root, store.placeOf(address));
         try {
           if (!(await exists(target))) { // made on the other device, in the old folder

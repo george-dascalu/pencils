@@ -353,18 +353,20 @@ test("a list of the boards before the store knows of a new file does not change 
   assert.equal((await desk.ask("GET", "/p-garden01/boards/b-plan0001")).on_disk, "Projects/Garden/boards/Roadmap.canvas");
 });
 
-test("a person draws on the new name of a board before Sync takes the old file away: the board keeps its ID on each device", async () => {
+test("a person draws on a board and on its fresh copy: after a start and a turn of the home device, both boards have their own content", async () => {
   const { devices } = await world();
   for (const device of devices) {
     device.store.patience = 60_000;
-    await device.put({ [`${B}/Roadmap.canvas`]: read(device.memory, `${B}/Plan.canvas`) });
-    const { boards } = await device.ask("GET", "/p-garden01");
-    await device.draw("n-new", boards.find(({ on_disk: file }) => file.endsWith("Roadmap.canvas")).id);
-    await device.put({ [`${B}/Plan.canvas`]: undefined });
+    await device.put({ [`${B}/Plan.canvas`]: undefined, [`${B}/Roadmap.canvas`]: read(device.memory, `${B}/Plan.canvas`) });
+    await device.ask("GET", "/p-garden01");
+    await device.put({ [`${B}/Roadmap 1.canvas`]: read(device.memory, `${B}/Roadmap.canvas`) });
+    await device.draw("n-first");
+    await device.draw("n-copy", (await device.ask("GET", "/p-garden01")).boards.find(({ on_disk: file }) => file.endsWith("Roadmap 1.canvas")).id);
     await device.index.save();
-    await device.open(device.at === 0, 60_000);
-    const board = await device.ask("GET", "/p-garden01/boards/b-plan0001");
-    assert.ok(board.nodes.some(({ id }) => id === "n-new"), `device ${device.at}`);
+    await device.open(device.at === 0);
+    assert.deepEqual(device.names("boards"), ["Roadmap 1.canvas", "Roadmap.canvas"]);
+    assert.deepEqual(["Roadmap", "Roadmap 1"].map((name) => objects(read(device.memory, `${B}/${name}.canvas`)).filter((id) => id !== "n-card")), [["n-first"], ["n-copy"]], `device ${device.at}`);
+    assert.equal((await device.ask("GET", "/p-garden01/boards/b-plan0001")).on_disk, "Projects/Garden/boards/Roadmap.canvas");
   }
 });
 
@@ -375,4 +377,18 @@ test("a copy of a board and a copy of its project: the home device goes on with 
   await desk.put(Object.fromEntries(visible(desk.memory).filter((path) => path.startsWith(P)).map((path) => [path.replace(P, `${P} copy`), read(desk.memory, path)])));
   await desk.store.tidy();
   assert.deepEqual(said, []);
+});
+
+test("a merge damages the note of a project while one of its old files comes back: both texts stay visible", async () => {
+  const { devices: [desk, phone] } = await world(), brief = "/p-garden01/documents/d-brief0001";
+  await phone.change(brief, { body: "First line.\n\nFrom the phone.\n\nLast line.\n" });
+  await phone.change("/p-garden01", { color: "#123456" });
+  await desk.change(brief, { body: "First line.\n\nFrom the desk.\n\nLast line.\n" });
+  await desk.change("/p-garden01", { title: "Beds" });
+  await desk.sync(); await phone.sync(); await desk.sync();
+  const file = "Pencils/Projects/Beds/project.md";
+  await desk.put({ [file]: read(desk.memory, file).replace(/\n(updated: .*)\n/, "\n$1\nupdated: 2026-12-02T10:00:00.000Z\n") });
+  await desk.store.tidy();
+  const { documents, warnings } = await desk.ask("GET", "/p-garden01"), all = documents.map(({ body }) => body).join();
+  assert.deepEqual([all.includes("From the desk."), all.includes("From the phone."), warnings], [true, true, []]);
 });

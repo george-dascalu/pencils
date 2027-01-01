@@ -100,8 +100,10 @@ async function run(seed, log = null) {
   assert.deepEqual(lost, [], "lost words");
   for (const device of devices) {
     const { status, data } = await ask(device, "GET", "/p-garden01");
-    // A note that the home device deleted can come back after a wrong merge. Nobody knows its last correct version then, so the person decides.
-    const lost = (text) => { const name = /^(\w+\/.+?\.md): Invalid YAML/.exec(text)?.[1]; return name && deleted.has(/^id: (\S+)$/m.exec([...cloud].find(([path]) => path.endsWith(`/${name}`))?.[1])?.[1]); };
+    // A note that the home device deleted can come back after a wrong merge, or a new note was wrong before it came to this
+    // device, or the app stopped directly after the new name of its project. Nobody knows its last correct version then, so the person decides.
+    const unseen = (name) => !devices[home].store.cache.has(`/${[...cloud.keys()].find((path) => path.endsWith(`/${name}`))}`);
+    const lost = (text) => { const name = /^(\w+\/.+?\.md): Invalid YAML/.exec(text)?.[1]; return name && (unseen(name) || deleted.has(/^id: (\S+)$/m.exec([...cloud].find(([path]) => path.endsWith(`/${name}`))?.[1])?.[1])); };
     // A new home device does not know a name that a file had only while two folders of the project were there. It changes neither file, and the message says so.
     const unknown = (text) => homes && /are the same (card|document)/.test(text);
     assert.deepEqual([status, data.error, data.warnings?.filter((text) => !lost(text) && !unknown(text))], [200, undefined, []], `device ${device.at}`);

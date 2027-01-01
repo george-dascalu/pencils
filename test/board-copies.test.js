@@ -71,19 +71,51 @@ test("a canvas that Obsidian makes with an earlier name of a board is a new boar
   assert.equal(await said("Road map"), "Untitled");
 });
 
-test("a change in a file that can be the new name of a board does not take the ID of the board away", async (t) => {
-  const { root, store, plan, at, said, placeOf, copy } = await setup(t);
-  await copy("Plan", "Roadmap");
-  const { id, project } = (await store.snapshot(plan.project)).boards.find(({ on_disk: file }) => file.endsWith("Roadmap.canvas"));
-  const change = async () => store.mutate(async () => store.updateBoard(project, id, { ...sticky("new"), revision: (await store.read(store.file(project, "boards", id))).revision }));
-  const { revision } = await change();
-  assert.equal(revision, (await store.read(store.file(project, "boards", id))).revision, "the page can save again");
-  assert.equal(await said("Roadmap"), plan.id);
-  await fs.rm(at(`${B}/Plan.canvas`));
-  store.changed(at(`${B}/Plan.canvas`));
+test("the first save in a copy gives it its own ID, and after a start each board has its own content", async (t) => {
+  const { root, store, project, card, change, plan, at, said, placeOf, copy, move, draw } = await setup(t), dig = await card(project, "Dig");
+  await change(plan, { nodes: [{ id: "n1", type: "task", task: dig.id, x: 0, y: 0, w: 200, h: 90 }] });
+  await move("Plan", "Roadmap");
+  await copy("Roadmap", "Archive");
+  await draw(plan.id, "first");
+  await draw((await store.snapshot(project.id)).boards.find(({ on_disk: file }) => file.endsWith("Archive.canvas")).id, "second");
+  assert.deepEqual([await said("Roadmap"), await said("Archive")], [plan.id, "Archive"]);
+  await fs.copyFile(at(`${B}/Archive.canvas`), at(`${B}/Archive 1.canvas`));
+  await fs.rm(at(`${B}/Roadmap.canvas`)); // a later deletion gives its ID to nobody
+  store.changed();
   const fresh = new Store(root);
   t.after(() => fresh.close());
-  for (const one of [store, fresh]) assert.equal(await placeOf(plan.id, one), `${B}/Roadmap.canvas`);
+  for (const one of [store, fresh]) assert.deepEqual([await placeOf(plan.id, one), await placeOf("Archive", one)], [undefined, `${B}/Archive.canvas`]);
+});
+
+test("a person deletes a fresh copy, and then also the first board: both come back from Trash", async (t) => {
+  const { store, project, plan, placeOf, copy, draw } = await setup(t), remove = async (id) => store.mutate(async () => store.removeRecord(project.id, "boards", id, (await store.read(store.file(project.id, "boards", id))).revision));
+  await copy("Plan", "Archive");
+  await remove("Archive");
+  await draw(plan.id, "first");
+  await remove(plan.id);
+  for (const { key } of await store.trash()) await store.mutate(() => store.restoreTrash(key));
+  assert.deepEqual([await placeOf(plan.id), await placeOf("Archive")], [`${B}/Plan.canvas`, `${B}/Archive.canvas`]);
+});
+
+test("a damaged copy does not stop the saves", async (t) => {
+  const { store, make, at, copy } = await setup(t), file = at(`${B}/Archive.canvas`);
+  store.copyRest = 0;
+  await copy("Plan", "Archive");
+  await fs.writeFile(file, JSON.stringify({ ...JSON.parse(await read(file)), nodes: "none" }));
+  store.changed(file);
+  assert.equal((await make("Yard")).title, "Yard");
+});
+
+test("the way back to the IDs works with a canvas that has the name of another board's ID", async (t) => {
+  const { store, at, project, move, draw, names } = await setup(t), empty = async () => { await fs.writeFile(at(`${B}/Untitled.canvas`), "{}"); store.changed(at(`${B}/Untitled.canvas`)); await store.snapshot(project.id); };
+  await empty();
+  await draw("Untitled", "road");
+  await move("Untitled", "Road map");
+  await empty();
+  await store.giveNames({ back: true });
+  const { boards } = await store.snapshot(project.id);
+  assert.deepEqual(boards.find(({ id }) => id === "Untitled").nodes.map(({ id }) => id), ["n-road"]);
+  assert.equal((await names("Projects", project.id, "boards")).length, 4);
 });
 
 test("a person deletes a board directly after its copy: it comes back from Trash", async (t) => {
