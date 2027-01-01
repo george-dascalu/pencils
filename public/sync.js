@@ -144,6 +144,13 @@ export class SaveQueue {
   key() {
     return `pencils:pending:${this.namespace}:${this.client}`;
   }
+  // The record with the edits that are on their way, for an editor that opens now. Where a merge took another writer's
+  // value, it has the value that the marks say the page shows (took), so the next edit starts from what the person sees.
+  // A save that waits for the person (a conflict or a refusal) has none.
+  coming(url) {
+    const entry = this.entries.get(url);
+    return entry && !entry.conflict && !entry.blocked ? clone({ ...entry.local, ...entry.theirs }) : undefined;
+  }
   load(namespace) {
     this.namespace = namespace;
     try {

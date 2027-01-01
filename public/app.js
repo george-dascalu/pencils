@@ -315,9 +315,10 @@ const loadHelp = () => (helpLoading ||= import("./help.js").then((module) => (he
 // from its last drawing before it draws. Home is patched whole: its panels scroll, and one can hold
 // a web page. Documents, boards and Settings are replaced, and follow their place themselves.
 const framePage = () => {
-  if (state.helpArticle || state.directoryPage) return "";
+  if (state.helpArticle) return "";
+  if (state.directoryPage) return state.directoryPage === "settings" ? `settings/${state.organisation?.id}` : "";
   if (!state.project) return `home/${state.organisation?.id}`;
-  return ["overview", ...taskViews, ...planningViews].includes(state.view) ? `${state.project.id}/${state.view}` : "";
+  return ["overview", "settings", ...taskViews, ...planningViews].includes(state.view) ? `${state.project.id}/${state.view}` : "";
 };
 const morphPage = () => (morphViews.includes(state.view) ? framePage() : "");
 const views = [
@@ -1064,7 +1065,7 @@ function renderAppNow() {
   // Redrawing the same view patches the page around it (F0.22-41); the view fills its own parts after.
   // Home's HTML holds all of its parts.
   const page = framePage(), restoreScroll = page && app.dataset.page === page ? keepScroll(app) : null;
-  setHTML(app, shell, page, p ? ["#view-content", "#view-toolbar"] : []);
+  setHTML(app, shell, page, p || state.directoryPage ? ["#view-content", "#view-toolbar"] : []);
   updateViewLayout(state);
   lists.sync();
   if (p) renderView();
@@ -1790,7 +1791,7 @@ function taskDialog(id = null, defaults = {}, replace = false) {
   // The rules and the people of the card's own project.
   const own = home(state, id ? task(id) : { project }), { types, statuses } = own.config;
   const t = id
-    ? task(id)
+    ? sync.coming(route("tasks", id)) || task(id)
     : {
         title: "",
         body: "",

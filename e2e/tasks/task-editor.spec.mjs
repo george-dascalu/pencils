@@ -146,7 +146,7 @@ test("the rich description edits bullets and Markdown, previews, fits every widt
   expect(task.recurrence).toEqual({ unit: "week", interval: 2 });
 });
 
-test("a closed editor's draft restores with its type and priority icons", { tag: "@gate" }, async ({ page }) => {
+test("a card that opens again after a close has its last edits, with its type and priority icons", { tag: "@gate" }, async ({ page }) => {
   const card = await createCard();
   await visit(page, card.id);
   await rich(page).fill("Retain this description draft");
@@ -158,12 +158,11 @@ test("a closed editor's draft restores with its type and priority icons", { tag:
   await page.locator("[data-action=dialog-close]").click();
   await expect(page.locator("dialog")).toHaveCount(0);
   await open(page, card.id);
-  if (await page.locator('[data-feature="form-restore"]').count()) await page.locator('[data-feature="form-restore"]').click();
   await expect(rich(page)).toHaveText("Retain this description draft");
   await expect(page.locator("#task-form [name=type]")).toHaveValue("bug");
   await expect(page.locator("#task-form [name=priority]")).toHaveValue("low");
-  expect(await icon(page, "type"), "Draft restoration updates the type icon").toBe(draftTypeIcon);
-  expect(await icon(page, "priority"), "Draft restoration updates the priority icon").toBe(draftPriorityIcon);
+  expect(await icon(page, "type"), "the type icon").toBe(draftTypeIcon);
+  expect(await icon(page, "priority"), "the priority icon").toBe(draftPriorityIcon);
   await save(page);
   expect((await saved(card.id)).body).toBe(draftBody);
 });
