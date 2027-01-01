@@ -232,13 +232,13 @@ const differs = (data, before) => Object.keys({ ...data, ...before }).filter((ke
 // The versions that the other device can have had before its own change. `like`: those with the fewest differences from its
 // file. With no difference, nobody knows if that device changed a value back or changed nothing. `week`: each version of the
 // week before its change, for the text, which must not go away after a wrong guess. None of them: the log has a gap in that
-// week, so the version can be one that this device does not know.
+// week, so the version can be one that this device does not know. A time that Sync merged wrongly is no date: it can be any time.
 const WEEK = 7 * 86_400_000;
 function bases({ all, first, since }, { data, body }) {
   const exact = all.filter((one) => one.data.updated === data.updated), known = all.slice(first), { created, updated } = known[0]?.data || {}, from = (Date.parse(data.updated) || Date.now()) - WEEK;
   if (exact.length) return { like: exact, week: exact };
-  if (!known.length || (since > from && updated !== created && Date.parse(updated) > from)) return { like: [], week: [] };
-  const past = known.filter((one) => !(one.data.updated > data.updated)), named = past.filter((one) => one.data.saved_as === data.saved_as);
+  if (!known.length || (since > from && updated !== created && !(Date.parse(updated) <= from))) return { like: [], week: [] };
+  const past = known.filter((one) => !(Date.parse(one.data.updated) > Date.parse(data.updated))), named = past.filter((one) => one.data.saved_as === data.saved_as);
   const counts = (named.length ? named : past.length ? past : known).map((one) => [differs(data, one.data).length + (one.body !== hash(body.trim())), one]), least = Math.min(...counts.map(([count]) => count));
   const like = counts.filter(([count]) => count === least).map(([, one]) => one);
   return { like, week: [...like, ...past.filter(({ at }) => at > from)] };

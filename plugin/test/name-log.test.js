@@ -421,3 +421,21 @@ test("a save that gave a name and did not complete is forgotten at each later st
   assert.deepEqual([text.includes("From the desk."), text.includes("From the phone.")], [true, true]);
   assert.ok(desk.names().includes("Dig the beds.md"));
 });
+
+test("Sync merges two times of a card into one that is no date: the texts of both devices still stay", async () => {
+  const file = `${P}/tasks/Dig.md`, { devices: [desk, phone], settle } = await world(garden({ [file]: read(garden(), file).replace(/^updated: .*$/m, "updated: 20277-001-01T199:5757:5454.9833Z") }));
+  await desk.change(CARD, { title: "Water", body: "First line.\n\nFrom the desk.\n\nLast line.\n" });
+  await desk.change("/p-garden01", { title: "Beds" });
+  await phone.change(CARD, { body: "First line.\n\nFrom the phone.\n\nLast line.\n" });
+  const { tasks } = await settle(), all = tasks.map(({ body }) => body).join();
+  assert.deepEqual(["From the desk.", "From the phone."].filter((line) => !all.includes(line)), []);
+});
+
+test("a time that is no date does not prove that the home device knows each version: both texts stay", async () => {
+  const file = `${P}/tasks/Dig.md`, old = read(garden(), file), text = old.replace(/^updated: .*$/m, "updated: 20277-001-01T199:5757:5454.9833Z").replace("First line.\n", "First line.\n\nFrom the desk.\n");
+  const { devices: [desk, phone], settle } = await world(garden({ [file]: text }));
+  await phone.put({ [file]: old.replace("priority: medium", "priority: high").replace(/^updated: .*$/m, `updated: ${new Date().toISOString()}`) }); // it was away before the log starts
+  await desk.change(CARD, { title: "Water" });
+  const { tasks } = await settle();
+  assert.ok(tasks.some(({ body }) => body.includes("From the desk.")));
+});
