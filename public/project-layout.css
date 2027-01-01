@@ -1147,7 +1147,7 @@ html.table-viewport-view body {
 /* Toggles in a menu (the zoom menu's Minimap) show a tick, not the tool bar's pressed fill. */
 .board-tools .board-menu-panel > button[aria-pressed]:not(:hover, :focus-visible) { background: transparent; color: var(--ink); }
 /* A drawn tick, so it adds nothing to the button's name; aria-pressed says it. */
-.board-tools .board-menu-panel > button[aria-pressed="true"]::after { content: ""; flex: none; width: 16px; height: 16px; margin-left: auto; background: var(--green); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E") center / contain no-repeat; }
+:is(.board-tools, .calendar-icon-select) .board-menu-panel > button[aria-pressed="true"]::after { content: ""; flex: none; width: 16px; height: 16px; margin-left: auto; background: var(--green); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E") center / contain no-repeat; }
 /* Phones list its actions in the dock's Add row with the other tools (phone-board-tools.js). */
 .phone-board-row [data-board-menu="insert"] { display: none; }
 /* Filter fields line up with the other controls in the menu. */
@@ -1240,15 +1240,15 @@ html.table-viewport-view body {
 #sort-button { position: relative; }
 /* Sort looks like the Filters button it follows (F0.21-92); phones keep it like View options. */
 @media (min-width: 601px) {
-  :where(#view-toolbar, .topbar-view-tools) :is(:where(#sort-button), [data-card-ids], .board-menu > summary.icon-summary) { border: 1px solid transparent; border-radius: var(--control-radius); background: transparent; color: var(--ink); }
-  :where(#view-toolbar, .topbar-view-tools) :is(:where(#sort-button):is(:hover, [aria-expanded="true"]), [data-card-ids]:hover, .board-menu > summary.icon-summary:hover, .board-menu[open] > summary.icon-summary) { background: var(--surface-soft); }
+  :where(#view-toolbar, .topbar-view-tools) :is(:where(#sort-button), .icon-button[data-card-ids], .board-menu > summary.icon-summary) { border: 1px solid transparent; border-radius: var(--control-radius); background: transparent; color: var(--ink); }
+  :where(#view-toolbar, .topbar-view-tools) :is(:where(#sort-button):is(:hover, [aria-expanded="true"]), .icon-button[data-card-ids]:hover, .board-menu > summary.icon-summary:hover, .board-menu[open] > summary.icon-summary) { background: var(--surface-soft); }
 }
 /* Card IDs stays visibly on even under the pointer, with the shared look of a chosen control. */
 button.icon-button[data-card-ids][aria-pressed="true"]:is(*, :hover) { background: var(--selected); color: var(--green); }
 /* Filters, Sort and IDs say their names where the bar has room; elsewhere they are icons. */
 .tool-label { display: none; }
 @media (min-width: 1200px) and (pointer: fine) {
-  #view-toolbar :is(#sort-button, [data-card-ids], .board-menu > summary.icon-summary:has(> .tool-label)) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto !important; flex: none !important; padding-inline: 8px !important; font-size: var(--control-font-size); }
+  #view-toolbar :is(#sort-button, .icon-button[data-card-ids], .board-menu > summary.icon-summary:has(> .tool-label)) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto !important; flex: none !important; padding-inline: 8px !important; font-size: var(--control-font-size); }
   #view-toolbar .tool-label { display: inline; }
   #view-toolbar #sort-button.sort-active > .icon { translate: none; }
   #view-toolbar :is(#sort-button > .sort-direction, .icon-summary > .filter-count) { position: static; }

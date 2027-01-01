@@ -23,7 +23,7 @@ const saved = async title => (await app.store.snapshot(app.project.id)).tasks.fi
 onDevices(['desktop', 'ipad', 'phone'], () => {
   test('each cell has a plus that creates inline with its date and time of day', { tag: '@gate' }, async ({ page, device }) => {
     await open(page);
-    expect(await page.locator('[data-week-board-add]').count()).toBe(await page.locator('.week-board-cell').count());
+    await expect(page.locator('[data-week-board-add]')).toHaveCount(await page.locator('.week-board-cell').count());
     const target = cell(page, 'afternoon'), plus = target.getByRole('button', { name: /Add card/ });
     await plus.click();
     const form = target.locator('form'), input = form.getByRole('textbox', { name: 'Card title', exact: true });
@@ -122,44 +122,51 @@ onDevices(['ipad', 'phone'], () => {
 onDevices(['ipad', 'phone'], () => {
   test('opening the editor keeps a scrolled Week board where it was', async ({ page }) => {
     await open(page);
-    const scroller = page.locator('.week-board-scroll');
-    const target = page.locator('.week-board-cell[data-week-board-value="evening"]').nth(3);
-    await target.scrollIntoViewIfNeeded();
-    await page.locator('.week-board-day-head').nth(2).evaluate(el => el.scrollIntoView({ inline: 'start', block: 'nearest' }));
-    await expect.poll(() => scroller.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+    const target = page.locator('.week-board-cell[data-calendar-date="2026-11-05"][data-week-board-value="evening"]');
+    // The last row comes above the bottom bar: a tap on a plus behind the bar makes Playwright scroll the board itself.
+    await page.locator('.week-board-scroll').evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await page.locator('.week-board-day-head[data-calendar-date="2026-11-04"]').evaluate(el => el.scrollIntoView({ inline: 'start', block: 'nearest' }));
+    await expect(page.locator('.planning-period h2')).toHaveText('4 Nov – 10 Nov 2026');
     // Scroll snap settles with no event to wait on.
     await page.waitForTimeout(500);
-    const before = await scroller.evaluate(el => [el.scrollLeft, el.scrollTop]);
+    const place = () => page.locator('.week-board-day-head[data-calendar-date="2026-11-04"]').evaluate(el => Math.round(el.getBoundingClientRect().left));
+    const before = await place();
     await target.getByRole('button', { name: /Add card/ }).tap();
     const form = target.locator('form');
     await expect(form).toBeVisible();
     // Proving the redraw doesn't move the board afterwards: nothing observable changes.
     await page.waitForTimeout(500);
-    expect(await scroller.evaluate(el => el.scrollLeft)).toBe(before[0]);
+    expect(await place()).toBe(before);
     await expect(form).toBeInViewport();
     const field = form.getByRole('textbox', { name: 'Card title', exact: true });
     await field.fill('Scrolled create');
     await field.press('Enter');
     await expect(target.locator('.week-board-title', { hasText: 'Scrolled create' })).toBeVisible();
     // A new card changes its row's height, so only the sideways position is exact.
-    await expect.poll(() => scroller.evaluate(el => el.scrollLeft)).toBe(before[0]);
+    await expect.poll(place).toBe(before);
   });
 });
 
 // Review finding (F0.22-100): a week, layout or project that was never scrolled starts at its left
-// edge, and a later redraw of it mustn't bring back the last week's position.
+// edge, and a later redraw of it mustn't bring back the last week's position. Since F0.24-83 the days go on, so the next
+// period starts at the day after the last one in view.
 onDevices(['ipad', 'phone'], () => {
   test('another week starts at its left edge and stays there across redraws', async ({ page }) => {
     await open(page);
-    const scroller = page.locator('.week-board-scroll');
-    await page.locator('.week-board-day-head').nth(3).evaluate(el => el.scrollIntoView({ inline: 'start', block: 'nearest' }));
-    await expect.poll(() => scroller.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+    // The day right of the row names.
+    const first = () => page.locator('.week-board-scroll').evaluate(el => {
+      const edge = el.querySelector('.week-board-corner').getBoundingClientRect().right;
+      return [...el.querySelectorAll('.week-board-day-head')].find(day => Math.abs(day.getBoundingClientRect().left - edge) < 1.5)?.dataset.calendarDate;
+    });
+    await expect.poll(first).toBe('2026-11-02');
+    await page.locator('.week-board-day-head[data-calendar-date="2026-11-05"]').evaluate(el => el.scrollIntoView({ inline: 'start', block: 'nearest' }));
+    await expect(page.locator('.planning-period h2')).toHaveText('5 Nov – 11 Nov 2026');
     await page.locator('[data-feature="month-next"]').click();
-    await expect.poll(() => scroller.evaluate(el => el.scrollLeft)).toBe(0);
+    await expect.poll(first).toBe('2026-11-12');
     // Opening a cell's editor redraws the board.
-    const target = page.locator('.week-board-cell[data-week-board-value="morning"]').first();
+    const target = page.locator('.week-board-cell[data-calendar-date="2026-11-12"][data-week-board-value="morning"]');
     await target.getByRole('button', { name: /Add card/ }).tap();
     await expect(target.locator('form')).toBeVisible();
-    await expect.poll(() => scroller.evaluate(el => el.scrollLeft), 'no position from the last week').toBe(0);
+    await expect.poll(first, 'no position from the last week').toBe('2026-11-12');
   });
 });

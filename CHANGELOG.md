@@ -19,6 +19,20 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 - **F0.24-86** A link that you choose from the list, "Link mentions" and Alt+Enter in Search write the name of the file: `[[Brief|the brief]]`. So the link opens in Obsidian too. Old links still work.
 - **F0.24-86** A link to a card or a document follows its new title in each form: `[[name]]`, `[[../tasks/name|text]]` and `[text](name.md)`. Links in code stay as they are.
 
+## 0.24.84 — 2027-01-01
+
+### Changed
+- **F0.24-82** The Calendar has one Layout menu in its bar, in place of three controls.
+  - It has the layouts, then the days, then Card IDs. The separate Days and IDs buttons are gone from the Calendar.
+  - A layout or a number of days closes the menu. Card IDs goes on or off, and the menu stays open.
+  - On a phone, the same choices are in View options, as before. The other views keep their IDs button.
+- **F0.24-83** The Planner moves left and right through the days, as Week does.
+  - Use a trackpad, a finger, Shift and the wheel, or the left and right arrow keys. The names of the rows stay at the left, and the dates stay on top.
+  - When you stop, the days go on gently to a full day, and the rows take the height that their cards need.
+  - The text "No cards scheduled this week." now lies over the empty days, and no longer pushes them down.
+  - With reduced motion, many fast turns of the wheel in Week now go all the way. Before, some turns were lost.
+- **F0.24-84** A test of the colour picker waits for the first save, so it does not fail on a busy computer. This changes nothing in the app.
+
 ## 0.24.81 — 2027-01-01
 
 ### Added

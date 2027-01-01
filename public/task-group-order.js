@@ -72,9 +72,6 @@ export function taskGroupDrag({ state, storage, renderView }) {
   const sections = () => (kind() ? [...document.querySelectorAll(kind().groups)] : []);
   const shown = () => sections().filter(s => !s.hidden);
   const valueOf = s => s.dataset[kind().value];
-  // A Week board row lays its cells out in the board's grid, with no box of its own: its heading
-  // spans it.
-  const box = s => (s.getClientRects().length ? s : s.querySelector(kind().head)).getBoundingClientRect();
   function announce(message) {
     let live = document.querySelector("#task-reorder-status");
     if (!live) {
@@ -108,7 +105,7 @@ export function taskGroupDrag({ state, storage, renderView }) {
     d.before = before ? valueOf(before) : null;
     const current = shown().map(valueOf);
     d.changed = moveGroup(current, d.value, d.before).some((v, i) => v !== current[i]);
-    const y = before ? box(before).top : others.length ? box(others.at(-1)).bottom : null;
+    const y = before ? before.getBoundingClientRect().top : others.length ? others.at(-1).getBoundingClientRect().bottom : null;
     d.marker.hidden = !d.valid || y == null;
     Object.assign(d.marker.style, { left: `${Math.max(0, bounds.left)}px`, top: `${y}px`, width: `${Math.min(innerWidth, bounds.right) - Math.max(0, bounds.left)}px` });
     d.ghost.style.top = `${Math.max(8, Math.min(innerHeight - d.ghost.offsetHeight - 8, d.y - d.grab))}px`;

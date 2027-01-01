@@ -16,15 +16,14 @@ onDevices(['desktop','ipad','ipad-portrait','phone'],()=>test('calendar centres 
     if(Math.abs(left.y-p.y)<10) expect(left.x+left.width<=p.x && p.x+p.width<=right.x).toBe(true);
   }
   // F0.23-54: Days, in place of Show weekends.
-  const days=page.locator('#calendar-days'), button=page.locator('#calendar-days-button');
-  await expect(button).toHaveAttribute('aria-label','Days: 7 days');
+  const days=page.locator('#calendar-days'), button=page.locator('#calendar-mode-button');
+  await expect(button).toHaveAttribute('aria-label','Layout: Week, 7 days');
   await (await reveal(days)).selectOption('5');
-  await expect(button).toHaveAttribute('aria-label','Days: 5 days (Mon–Fri)');
-  await expect(button).toHaveText('');
+  await expect(button).toHaveAttribute('aria-label','Layout: Week, 5 days (Mon–Fri)');
   await expect(button).toHaveCSS('height',device==='desktop'?'32px':'44px');
   await expect(page.locator('.calendar-hours-day:not([inert])')).toHaveCount(5);
   await page.reload();
-  await expect(button).toHaveAttribute('aria-label','Days: 5 days (Mon–Fri)');
+  await expect(button).toHaveAttribute('aria-label','Layout: Week, 5 days (Mon–Fri)');
   await (await reveal(days)).selectOption('7');
   await expect(page.locator('.calendar-hours-day:not([inert])')).toHaveCount(7);
   for(const mode of ['month','agenda']) {
@@ -48,7 +47,7 @@ onDevices(['desktop','ipad','ipad-portrait','phone'],()=>test('calendar centres 
 
 // Owner request: the period remains readable on hover, and compact icon menus leave room
 // for the calendar's display toggles together on the right.
-onDevices(['desktop', 'ipad', 'phone'], () => test('calendar icon menus show named icons and group the display toggles', { tag: '@gate' }, async ({ page, device }) => {
+onDevices(['desktop', 'ipad', 'phone'], () => test('calendar icon menus show named icons, and one of them has the display choices', { tag: '@gate' }, async ({ page, device }) => {
   if (device === 'desktop') await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto(`${app.base}/#project/${app.project.id}/calendar`);
   await (await reveal(page.locator('#calendar-mode'))).selectOption('board');
@@ -61,19 +60,18 @@ onDevices(['desktop', 'ipad', 'phone'], () => test('calendar icon menus show nam
   await expect(rows).toHaveAttribute('aria-label', 'Group by: Time of day');
   await expect(rows).toBeFocused();
   await expect(rows).toHaveText('');
-  await (await reveal(layout)).click();
-  await expect(page.getByRole('listbox', { name: 'Layout', exact: true }).getByRole('option', { name: 'Planner', exact: true }).locator('.icon')).toHaveCount(2);
+  const display = page.getByRole('group', { name: 'Layout', exact: true });
+  await reveal(page.locator('[data-calendar-choice]').first()); // opens the menu
+  await expect(display.getByRole('button', { name: 'Planner', exact: true }).locator('.icon')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(layout).toBeFocused();
   for (const button of [layout, rows]) {
     const r = await button.boundingBox();
-    expect(r.width).toBe(r.height);
+    if (device !== 'phone' || button === rows) expect(r.width).toBe(r.height); // a phone's Layout row also has its words
     expect(r.height).toBe(device === 'desktop' ? 32 : 44);
   }
-  const display = page.getByRole('group', { name: 'Calendar display', exact: true });
-  await expect(display.locator('[data-card-ids]')).toHaveCount(1);
-  await expect(display.locator('#calendar-days-button')).toHaveCount(1);
   await expect(page.locator('[data-card-ids]')).toHaveCount(1);
+  await reveal(page.locator('[data-card-ids]'));
   await display.locator('[data-card-ids]').click();
   await expect(page.locator('[data-card-ids]')).toHaveAttribute('aria-pressed', 'false');
   if (await page.locator('.mobile-view-options[open]').count()) await page.getByRole('button', { name: 'Close view options', exact: true }).click();
