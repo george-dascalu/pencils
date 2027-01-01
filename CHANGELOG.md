@@ -15,6 +15,12 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - A click makes the card at the line, at each zoom. The line replaces the shade of the full hour.
 
 ### Changed
+- **F0.24-75** A title has no outline when you change it. It has a soft fill with room round the words, and the text cursor has the accent colour.
+  - This is the same in the card, List, Tree, Table, a new card in the Calendar, boards, document tabs, and the names of card types, statuses and tags in Settings.
+  - The words of a title do not move when you start to change it. Only the title of a note on a board still moves up a little.
+  - With the keyboard, the ring goes round the whole card or row, and not round the words: Kanban, Planner, Agenda, Capacity and relationships.
+  - The card that is open is now marked in each view: also in Kanban, Table, Timeline and all Calendar views. Before, only List and Tree showed it.
+  - In Table, a selected cell has a clear ring in the accent colour. Before, the line was hard to see.
 - **F0.24-74** The card editor shows its fields as one list, and nothing moves when you change the width of the card.
   - Each field has its own row: Assignee, Status, Priority, Dates and Tags. The name is at the left and the value is at the right.
   - The dates, the times and the repeat are one value, for example "15 Jan, 09:00 – 17:30". Press it to change them. The same panel opens from a row in the List.

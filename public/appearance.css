@@ -18,13 +18,14 @@ body {
 }
 .task-row {
   padding-block: var(--row-padding);
+  background: var(--open-fill, none);
 }
 .spreadsheet td input,
 .spreadsheet td select {
   min-height: var(--control-height);
 }
 .tree-context {
-  background: var(--surface-soft);
+  background: var(--open-fill, var(--surface-soft));
 }
 .context-badge {
   font-size: 11px;
@@ -371,6 +372,9 @@ body {
   background: var(--surface);
   color: var(--ink);
   border-color: var(--line);
+}
+[data-theme="dark"] .task-table td {
+  background: var(--open-fill, var(--surface));
 }
 [data-theme="dark"]
   :is(

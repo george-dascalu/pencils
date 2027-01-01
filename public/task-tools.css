@@ -222,15 +222,15 @@ body:is(.task-reordering, .task-group-reordering), body:is(.task-reordering, .ta
   height: 28px;
   min-height: 28px;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--field-radius);
   background: transparent;
-  padding: 2px 6px;
+  margin-inline-start: -1px;
+  padding: 2px 7px;
   color: var(--ink);
   font-family: inherit;
   font-weight: 400;
 }
-.task-row input.task-title:not(:read-only):hover { border-color: var(--line); }
-.task-row input.task-title:focus { border-color: var(--green); background: var(--surface); outline: 1px solid var(--green); }
+.task-row input.task-title:not(:read-only, :focus):hover { background: var(--surface-soft); }
 .task-row input.task-title[aria-invalid=true] { border-color: var(--danger, #b34438); }
 .task-row input.task-title.done { text-decoration: line-through; color: var(--muted); }
 @media (hover: none), (pointer: coarse) {
@@ -1307,14 +1307,16 @@ html.task-page-open,
 .task-editor-header-row:has(> [data-action="task-back"]) { gap: 4px; }
 .task-dialog .task-title-row { display: flex; align-items: flex-start; gap: 8px; width: 100%; min-width: 0; }
 /* The title shows whole: a copy of its text, which nobody sees, gives the field its height. */
-.task-dialog .title-grow { display: grid; flex: 1; min-width: 0; margin-inline-start: -5px; }
+/* The fill of an edited title has 8px at the sides, and with a mouse 2px more above and below (title-states.css). */
+.task-dialog .title-grow { --title-room: 2px; display: grid; flex: 1; min-width: 0; margin: calc(var(--title-room) * -1) -8px; }
+@media (pointer: coarse) { .task-dialog .title-grow { --title-room: 0px; } }
 .task-dialog .title-grow > [data-title-copy] { visibility: hidden; border: 1px solid; }
 .task-dialog.board-task-editor .title-grow > * {
-  grid-area: 1 / 1; box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--control-height); height: auto; margin: 0; padding: calc((var(--control-height) - 1lh) / 2 - 1px) 4px;
+  grid-area: 1 / 1; box-sizing: border-box; width: 100%; min-width: 0; min-height: calc(var(--control-height) + 2 * var(--title-room)); height: auto; margin: 0; padding: calc((var(--control-height) - 1lh) / 2 - 1px + var(--title-room)) 7px;
   font-family: var(--app-font) !important; font-size: var(--type-title) !important; font-weight: 600 !important; letter-spacing: -.5px; line-height: 1.3; white-space: pre-wrap; overflow-wrap: anywhere;
 }
 /* A field with the ring of a field, not of a text. A swipe on it scrolls the card. */
-.task-dialog .title-grow > .title-input { --focus-ring: 1px solid var(--green); resize: none; overflow: hidden; }
+.task-dialog .title-grow > .title-input { border-color: transparent; border-radius: var(--field-radius); resize: none; overflow: hidden; }
 /* No dividers between the fields, the description and the sections below (owner request, F0.23-21). */
 .task-dialog .task-metadata { padding-bottom: 0; }
 /* Each field is a plain value under its name, both starting at one place. */

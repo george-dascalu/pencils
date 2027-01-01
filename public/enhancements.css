@@ -136,6 +136,7 @@ summary:focus-visible,
 .spreadsheet td {
   position: relative;
   padding: 0;
+  background: var(--open-fill, none);
 }
 .spreadsheet td:first-child {
   padding: 7px;

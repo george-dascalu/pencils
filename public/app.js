@@ -1346,10 +1346,11 @@ function tableView(tasks) {
 const kanban = kanbanBoard({ ...rowContext, inlineTaskFields });
 
 let taskPanelController = null, restoreDialogFocus = null;
-// The row of the card in the editor has the selected look. A style rule outlives each redraw of the list.
+// The card in the editor has the selected look in each view. A style rule outlives each redraw of the view, and
+// the view's stylesheet reads --open-fill. A bar or event of the calendar keeps its colour, stronger (--open-tint).
 const openCardStyle = new CSSStyleSheet();
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, openCardStyle];
-const showOpenCard = (id) => openCardStyle.replaceSync(id ? `.task-row[data-card="${CSS.escape(id)}"] { background-color: var(--selected); --muted: var(--ink-soft); }` : "");
+const showOpenCard = (id) => openCardStyle.replaceSync(id ? `[data-card="${CSS.escape(id)}"] { --open: 1; --open-fill: var(--selected); --open-tint: color-mix(in srgb, var(--task-field-color) 34%, var(--surface)); --muted: var(--ink-soft); }` : "");
 // Small operations open at a width sized to their content instead of the full dialog.
 const COMPACT_DIALOGS = ["board", "canvas-note", "canvas-name", "bulk-stickies", "quick-capture", "view", "keyboard-connector", "frame-link", "board-link"];
 function showDialog(html, kind, { boardPanel = false, nodeId = null } = {}) {

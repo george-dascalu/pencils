@@ -1001,7 +1001,7 @@ button svg {
   padding: 7px 11px 5px;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--surface);
+  background: var(--open-fill, var(--surface));
   cursor: grab;
 }
 .kanban-card ~ :is(.add-row, [data-kanban-more]) {
@@ -2280,11 +2280,8 @@ input[type="search"]:not(.search input) {
   border-color: transparent;
   padding: 6px 8px;
 }
-.task-editor-head .title-input:hover {
-  border-color: var(--line);
-}
-.task-editor-head .title-input:focus {
-  border-color: var(--green);
+.task-editor-head .title-input:hover:not(:focus) {
+  background: var(--surface-soft);
 }
 .task-editor-head > .icon-button {
   flex-shrink: 0;

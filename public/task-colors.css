@@ -107,7 +107,7 @@
   border-radius: 5px;
 }
 .calendar-task[data-task-color] {
-  background: var(--task-color-wash);
+  background: var(--open-tint, var(--task-color-wash));
   color: var(--task-color-ink);
   border-inline-start: 3px solid var(--task-field-color);
 }

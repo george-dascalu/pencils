@@ -1,0 +1,57 @@
+/* A title shows its states in one way in every view (F0.24-75):
+   - edit: a soft fill and a text cursor in the accent colour, with no line round the words;
+   - keyboard focus: the 1px ring, on the edge of the card or row, where the card has its own room;
+   - open: the selected fill on the whole card (showOpenCard in app.js).
+   The fill has room round the text: the padding takes what a negative margin gives back, so the text
+   keeps its place when the edit starts. Add a new title field to the list below. */
+:root { --edit-fill: color-mix(in srgb, var(--green) 9%, transparent); }
+:is(
+  .task-dialog .title-grow > .title-input,
+  .task-row input.task-title,
+  .spreadsheet td input[data-task-field="title"],
+  form[data-calendar-create] > input,
+  .topbar .document-tab .document-tab-name,
+  .structure-editor .structure-name > input,
+  #settings-panel .project-tag > input,
+  #canvas-inline-form :is([data-inline-title], .frame-title, .grid-title)
+):focus {
+  background: var(--edit-fill);
+  outline: none;
+  caret-color: var(--green);
+}
+/* A forced palette draws no fills, so a line shows the edit there. */
+@media (forced-colors: active) {
+  :is(.title-input, .task-title, [data-task-field="title"], form[data-calendar-create] > input, .document-tab-name, .structure-name > input, .project-tag > input, #canvas-inline-form :is([data-inline-title], .frame-title, .grid-title)):focus { outline: 1px solid Highlight !important; }
+}
+
+/* In Table, selected and edit are two states: a title in edit drops the fill and the line of the selected cell. */
+.spreadsheet [role="gridcell"]:has(input[data-task-field="title"]:focus) { background: var(--surface); box-shadow: none; }
+
+/* A new card in Planner has a border until a person writes in it. In Week, its first line has the colour of the card. */
+form[data-calendar-create] > input:focus { border-color: transparent; }
+.calendar-event-create > input { --edit-fill: color-mix(in srgb, var(--task-field-color) 12%, transparent); border-radius: var(--field-radius) var(--field-radius) 0 0; }
+
+/* On a board the title has no room of its own, and the parts round it cut what is outside them: they get the same room.
+   The editor of a frame and a grid writes a padding of 0 on the element (canvas-pro.js), so the padding here is important. */
+#canvas-inline-form :is([data-inline-title], .frame-title, .grid-title):focus { box-sizing: content-box; margin: -2px -6px -4px; padding: 2px 6px 4px !important; border-radius: 4px; }
+#canvas-inline-form .live-card-heading > .task-title:focus { margin-inline: 0; }
+.board-node.inline-editing :is(.board-node-content:has(> form > .frame-title, [data-inline-title]:focus), #canvas-inline-form:has(> .frame-title, [data-inline-title]:focus), .note-content:has(> [data-inline-title]:focus)) { box-sizing: content-box; margin-inline: -6px; padding-inline: 6px; max-width: none; }
+.inline-editing .note-content:has(> [data-inline-title]:focus) { margin-block: -2px -4px; padding-block: 2px 4px; }
+.board-node.frame.inline-editing :is(.board-node-content, #canvas-inline-form) { padding-top: 2px; }
+.board-node.frame.inline-editing #canvas-inline-form { margin-top: -2px; }
+.board-node.frame.inline-editing:not(.collapsed-frame) > .board-node-content { margin-top: -8px; }
+.board-node.frame.collapsed-frame.inline-editing > .board-node-content { margin-top: -2px; }
+/* A note has its own colour, so its fill and its cursor come from its text. */
+.board-node.sticky [data-inline-title] { --edit-fill: color-mix(in srgb, currentColor 7%, transparent); }
+.board-node.sticky #canvas-inline-form [data-inline-title]:focus { caret-color: currentColor; }
+
+/* The keyboard ring goes round the whole card. */
+:is(.kanban-card .task-title, .week-board-title):focus-visible { outline: none; }
+:is(.kanban-card:has(.task-title:focus-visible), .week-board-card:has(> .week-board-title:focus-visible)) { outline: var(--focus-ring); outline-offset: -1px; }
+.week-board-cell > .week-board-card:has(> .week-board-title:focus-visible) { margin-inline: -4px; padding-inline: 6px; border-radius: var(--field-radius); }
+/* A row with no padding gets 8px at each side while it has the ring (a relationship 4px, the room in its list). */
+:is(.agenda-row > .agenda-task, .capacity-task):focus-visible { margin-inline: -8px; padding-inline: 8px; border-radius: var(--field-radius); }
+.task-relationship-identity:focus-visible { margin-inline: -4px; padding-inline: 4px; border-radius: var(--field-radius); }
+.capacity-task:focus-visible { width: calc(100% + 16px); }
+.document-tab-open:focus-visible { margin-inline: -4px; padding-inline: 8px; border-radius: var(--field-radius); }
+:is(.timeline-task-open, .calendar-task > .calendar-card-title):focus-visible { border-radius: var(--field-radius); }

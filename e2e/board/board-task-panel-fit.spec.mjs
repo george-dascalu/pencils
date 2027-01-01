@@ -51,7 +51,7 @@ function focusStyle(el) {
   el.parentElement.append(probe);
   const expected = getComputedStyle(probe).color;
   probe.remove();
-  return { color: style.outlineColor, width: style.outlineWidth, offset: style.outlineOffset, shadow: style.boxShadow, expected };
+  return { outline: style.outlineStyle, color: style.outlineColor, width: style.outlineWidth, offset: style.outlineOffset, shadow: style.boxShadow, expected };
 }
 
 onDevices(["desktop", "phone"], () => test("the new card panel fits the screen with the shared field order and focus ring in both themes", async ({ page, device }) => {
@@ -73,9 +73,8 @@ onDevices(["desktop", "phone"], () => test("the new card panel fits the screen w
     expect(titleBox.width, "the title spans the panel width").toBeGreaterThan(typeBox.width * 3);
     await title(page).evaluate((el) => el.focus({ focusVisible: true }));
     const focused = await title(page).evaluate(focusStyle);
-    expect(focused.width).toBe("1px");
-    expect(focused.offset).toBe("-1px");
-    expect(focused.color).toBe(focused.expected);
+    // A title in edit has a fill and no ring (F0.24-75; e2e/ui/title-states.spec.mjs).
+    expect(focused.outline).toBe("none");
     expect(focused.shadow).toBe("none");
     // Keyboard order follows the visible title layout.
     await page.keyboard.press("Shift+Tab");

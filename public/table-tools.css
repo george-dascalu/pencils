@@ -426,13 +426,13 @@
   position: sticky;
   left: var(--pin-offset, 0px);
   z-index: 1;
-  background: var(--surface);
+  background: var(--open-fill, var(--surface));
 }
 .spreadsheet [data-column-key="title"] {
   position: sticky;
   left: var(--pin-offset, 0px);
   z-index: 1;
-  background: var(--surface);
+  background: var(--open-fill, var(--surface));
 }
 
 /* Pinned identity headers use the same opaque background as every column. The line below them is a
@@ -589,8 +589,9 @@
   .spreadsheet .table-column-compact > [data-table-sort-column] { padding-inline: 0; }
 }
 .spreadsheet [role="gridcell"]:focus {
-  outline: 1px solid var(--accent);
+  outline: 1px solid var(--green);
   outline-offset: -1px;
+  box-shadow: none;
 }
 .table-parent-context { display: block; padding-bottom: 6px; font-size: var(--type-meta); color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 

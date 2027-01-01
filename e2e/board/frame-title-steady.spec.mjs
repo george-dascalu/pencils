@@ -41,11 +41,13 @@ for (const id of ["plan", "plain"]) test(`a ${id === "plan" ? "Project" : "plain
   expect(Math.abs((await place()).middle - open.middle)).toBeLessThanOrEqual(0.5);
   // Editing the title in place (plain frames; a Project frame's title comes from its project) keeps the text where it was.
   if (id !== "plain") return;
-  const before = await frame.locator(".frame-title").boundingBox();
+  // The text, not its box: a title in edit has a fill with room round the text (F0.24-75).
+  const textTop = (el) => { const range = document.createRange(); range.selectNodeContents(el); return range.getBoundingClientRect().top; };
+  const before = await frame.locator(".frame-title").evaluate(textTop);
   await frame.locator(".frame-title").dblclick();
   const editor = page.locator("#canvas-inline-form .inline-rich");
   await expect(editor).toBeVisible();
-  const during = await editor.boundingBox();
-  expect(Math.abs(during.y - before.y), `title top ${before.y} → ${during.y} while editing`).toBeLessThanOrEqual(1);
+  const during = await editor.evaluate(textTop);
+  expect(Math.abs(during - before), `title top ${before} → ${during} while editing`).toBeLessThanOrEqual(1);
   await page.keyboard.press("Escape");
 });
