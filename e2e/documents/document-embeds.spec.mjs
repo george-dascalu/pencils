@@ -26,7 +26,7 @@ onDevices(['desktop', 'phone'], () => test('Insert embeds a selected document se
   await panel.getByLabel('Document', { exact: true }).selectOption(app.note.id);
   await panel.getByLabel('Section', { exact: true }).selectOption('Brief#Goals');
   await panel.getByRole('button', { name: 'Insert embed', exact: true }).click();
-  await expect.poll(() => editorSource(page)).toContain(`![[${app.note.file.replace(/\.md$/, '')}#Brief#Goals]]`);
+  await expect.poll(() => editorSource(page)).toContain('![[Project brief#Brief#Goals]]');
   const embed = page.locator('#document-form .document-transclusion:visible');
   await expect(embed).toContainText('Keep the files yours.'); await expect(embed).toContainText('Nested detail.');
   await expect(embed).not.toContainText('Not in the Goals section.');
@@ -34,7 +34,7 @@ onDevices(['desktop', 'phone'], () => test('Insert embeds a selected document se
   await expect(embed.locator('strong')).toHaveCSS('font-weight', '700');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   if (device !== 'desktop') await expect(page.locator('.cm-content')).not.toBeFocused();
-  await expect.poll(async () => (await app.store.getDocument(app.project.id, host.id)).body).toContain('![[d-');
+  await expect.poll(async () => (await app.store.getDocument(app.project.id, host.id)).body).toContain('![[Project brief#');
   expect((await app.store.getDocument(app.project.id, app.note.id)).body).toBe(app.note.body);
   await chooseDocumentView(page, 'Reading'); await expect(embed).toContainText('Keep the files yours.');
   await embed.locator('a[data-document-ref]').first().click(); await expect(documentName(page)).toHaveText('Project brief');
@@ -118,7 +118,7 @@ test('changing a source Table recalculates its open embed without rewriting the 
   await expect(cell).toHaveText('200');
   expect((await app.store.getDocument(app.project.id, host.id)).body).toBe(source);
 });
-test('renaming a Table and editing its notes keep the embed populated and linked by its stable path', async ({ page }) => {
+test('renaming a Table and editing its notes keep the embed populated, and its link follows the new name', async ({ page }) => {
   let source = await app.store.createDocument(app.project.id, { title: 'Metadata table', document_type: 'table' });
   const table = blankTable(source.id, source.title); table.workbook.sheets['sheet-1'].cellData = { 0: { 0: { v: 5 }, 1: { f: '=A1*2' } } };
   source = await app.store.updateDocument(app.project.id, source.id, { revision: source.revision, table });
@@ -131,7 +131,7 @@ test('renaming a Table and editing its notes keep the embed populated and linked
   source = await app.store.mutate(() => app.store.updateDocument(app.project.id, source.id, { revision: source.revision, body: source.body + '\nTable notes.\n' }));
   await expect.poll(async () => (await app.store.getDocument(app.project.id, source.id)).body).toContain('Table notes.');
   await expect.poll(() => previousCell.evaluate(el => el.isConnected)).toBe(false);
-  await expect(cell).toHaveText('10'); expect((await app.store.getDocument(app.project.id, host.id)).body).toBe(body);
+  await expect(cell).toHaveText('10'); expect((await app.store.getDocument(app.project.id, host.id)).body).toBe('![[Projects/Embeds/documents/Renamed table]]\n');
 });
 test('an in-place Table embed refresh keeps cached cells when only source metadata changes', { tag: '@gate' }, async ({ page }) => {
   await open(page);

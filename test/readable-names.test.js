@@ -1,6 +1,7 @@
 // A new file gets its title as its name, and the name follows a new title (F0.24-77). names.test.js has the files that a person names.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -295,6 +296,50 @@ test("the plan for old files changes nothing, the change gives all of them names
 
   await store.giveNames({ back: true });
   assert.deepEqual(await tree(root), before);
+});
+
+test("the script shows the names, and changes them only with a copy that it checked", async (t) => {
+  const { root, store, beds, first } = await oldVault(t), before = await tree(root), copy = `${root}-copy`, script = new URL("../scripts/readable-names.mjs", import.meta.url).pathname;
+  store.close();
+  t.after(() => fs.rm(copy, { recursive: true, force: true }));
+  const run = (...more) => new Promise((done) => execFile(process.execPath, [script, root, ...more], (error, out, problem) => done({ code: error?.code ?? 0, out, problem })));
+  const shown = await run();
+  assert.equal(shown.code, 0, shown.problem);
+  assert.match(shown.out, new RegExp(`Projects/${beds.id} +-> +Garden`));
+  assert.match(shown.out, /10 files and folders get a new name\. Nothing is changed\./);
+  assert.match((await run("--apply")).problem, /--copy/);
+  assert.deepEqual(await tree(root), before);
+  await fs.mkdir(copy);
+  await fs.writeFile(path.join(copy, "mine.txt"), "Another folder");
+  assert.match((await run("--apply", "--copy", copy)).problem, /not a copy/);
+  assert.match((await run("--apply", "--copy", path.join(root, "Projects/copy"))).problem, /outside/);
+  assert.deepEqual([await tree(root), await fs.readdir(copy)], [before, ["mine.txt"]]);
+  await fs.writeFile(path.join(root, "Home device.md"), "---\ndevice: one\n---\n");
+  assert.match((await run("--apply", "--copy", `${copy}-2`)).problem, /settings of Pencils in Obsidian/);
+  await fs.rm(path.join(root, "Home device.md"));
+  assert.deepEqual([await tree(root), await fs.stat(`${copy}-2`).catch(() => null)], [before, null]);
+  await fs.rm(path.join(copy, "mine.txt"));
+  await fs.rmdir(copy);
+  const done = await run("--apply", "--copy", copy);
+  assert.equal(done.code, 0, done.problem);
+  assert.match(done.out, /Each card, document and board is there/);
+  assert.deepEqual(await tree(copy), before);
+  const after = new Store(root), { tasks, warnings } = await after.snapshot(beds.id);
+  after.close();
+  assert.deepEqual([tasks.find(({ id }) => id === first.id).place.replace(/ 2/g, ""), warnings], ["Projects/Garden/tasks/Dig the beds.md", []]);
+  assert.match((await run()).out, /Each file has its name already/);
+  await fs.rm(copy, { recursive: true });
+  assert.equal((await run("--back", "--apply", "--copy", copy)).code, 0);
+  assert.deepEqual(await tree(root), before);
+});
+
+test("a file with a very long name from a person saves", async (t) => {
+  const { store, make, card, change, at, names } = await vault(t), project = await make("Garden"), one = await card(project, "Dig"), long = "é".repeat(120);
+  await fs.rename(at("Projects/Garden/tasks/Dig.md"), at(`Projects/Garden/tasks/${long}.md`));
+  store.changed();
+  await change(one, { body: "New text" });
+  assert.deepEqual(await names("Projects/Garden/tasks"), [`${long}.md`]);
+  assert.match(await read(at(`Projects/Garden/tasks/${long}.md`)), /New text/);
 });
 
 test("the change of old files that stops at any write leaves each project with all its old names or all its new ones", async (t) => {

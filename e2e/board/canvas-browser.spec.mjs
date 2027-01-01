@@ -6,6 +6,7 @@
 // The steps form one journey on one board (the note becomes a task, the activity log grows), so
 // the file runs in order.
 import fs from "node:fs/promises";
+import path from "node:path";
 import { test, expect, useApp } from "../fixtures.mjs";
 import { clickControl, openBoardSearch } from "../helpers/menu-controls.mjs";
 
@@ -206,6 +207,8 @@ test("search reaches a distant object and the native export keeps file cards and
   await clickControl(page.locator("[data-feature=canvas-json]"));
   const data = JSON.parse(await fs.readFile(await (await download).path(), "utf8"));
   expect(data.nodes.some((n) => n.type === "file")).toBe(true);
+  // Each has the path on the disk, so Obsidian opens it.
+  for (const { file } of data.nodes.filter((n) => n.type === "file")) await fs.access(path.join(app.store.root, file));
   expect(data.edges[0].fromSide).toBeTruthy();
   expect(data.pencils.operations.length).toBeGreaterThan(0);
 });

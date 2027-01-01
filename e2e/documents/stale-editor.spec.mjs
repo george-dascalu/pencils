@@ -89,7 +89,7 @@ test("the second pane shows the links that Link mentions made in its document, a
   await expect(content).toContainText("We read the pane brief twice.");
   await documentTool(page, "Backlinks and mentions");
   await page.getByRole("button", { name: "Link mentions in Notes in the pane", exact: true }).click();
-  const linked = `We read the [[${(await saved(brief.id)).file.replace(/\.md$/, "")}|pane brief]] twice.`;
+  const linked = "We read the [[Pane brief|pane brief]] twice.";
   await expect.poll(async () => (await saved(notes.id)).body).toBe(linked);
   await content.click();
   await page.keyboard.press("ControlOrMeta+End");

@@ -21,6 +21,7 @@ body.is-mobile .pencils-fields button { min-height: var(--input-height); }
 .pencils-warning { margin: var(--size-4-2) 0 var(--size-4-4); padding: var(--size-4-2) var(--size-4-3); border-radius: var(--radius-s); background: rgba(var(--color-orange-rgb), 0.15); font-size: var(--font-ui-small); }
 .pencils-ask { display: flex; gap: var(--size-4-2); }
 .pencils-ask input { flex: 1; }
+.pencils-names { max-height: 45vh; overflow-y: auto; overscroll-behavior: none; }
 .pencils-mark { display: inline-block; margin-inline-end: var(--size-4-1); color: var(--pencils-color); }
 .pencils-mark:empty { width: 8px; height: 8px; border-radius: 50%; background: var(--pencils-color); }
 .menu .pencils-mark { width: 14px; margin-inline-end: var(--size-4-2); text-align: center; }

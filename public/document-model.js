@@ -1,7 +1,11 @@
 import { documentCounts } from './document-performance.js';
-// The ID alone names a document in a link. A link with a folder breaks when the project folder gets another name.
+// The name of the file of a card or a document, without its end (server/names.js).
+const fileName = (record) => (record.place || record.file || record.id).split("/").pop().replace(/\.md$/i, "");
+const plain = (name) => name.normalize("NFC").toLocaleLowerCase();
+// A link has this name, so Obsidian opens it too, and the store gives the link a new name of the file. There is no folder in it.
 export function documentReference(record) {
-  return record.id;
+  const name = fileName(record);
+  return /[#^|[\]]/.test(name) ? record.id : name;
 }
 
 export function resolveDocument(reference, documents) {
@@ -9,19 +13,20 @@ export function resolveDocument(reference, documents) {
   if (!ref) return null;
   const exact = documents.find(d => d.id === ref.split("/").pop());
   if (exact) return exact;
-  const name = ref.split("/").pop().toLocaleLowerCase();
+  const name = plain(ref.split("/").pop()), file = documents.find(d => plain(fileName(d)) === name);
+  if (file) return file;
   const matches = documents.filter(d => d.id.toLocaleLowerCase() === name ||
-    d.title.toLocaleLowerCase() === name || (d.aliases || []).some(a => a.toLocaleLowerCase() === name));
+    plain(d.title) === name || (d.aliases || []).some(a => plain(a) === name));
   return matches.length === 1 ? matches[0] : null;
 }
 
-// A card named by its key, id or an alias: "[[WEB-12]]" in a document. Aliases hold older keys and
+// A card named by its key, id, file or an alias: "[[WEB-12]]" in a document. Aliases hold older keys and
 // titles, so "[[Card title]]" also names the card, as in Obsidian; callers check documents first.
 export function resolveCard(reference, tasks) {
-  const name = reference.split("|")[0].split("#")[0].split("/").pop().replace(/\.md$/i, "").trim().toLocaleLowerCase();
+  const name = plain(reference.split("|")[0].split("#")[0].split("/").pop().replace(/\.md$/i, "").trim());
   if (!name) return null;
-  return tasks.find(t => t.id.toLocaleLowerCase() === name || (t.key || "").toLocaleLowerCase() === name ||
-    (t.aliases || []).some(a => a.toLocaleLowerCase() === name)) || null;
+  return tasks.find(t => t.id.toLocaleLowerCase() === name || (t.key || "").toLocaleLowerCase() === name) ||
+    tasks.find(t => plain(fileName(t)) === name) || tasks.find(t => (t.aliases || []).some(a => plain(a) === name)) || null;
 }
 
 export function documentHeadings(text) {
@@ -90,12 +95,15 @@ export function documentSection(text, fragment) {
   return text.slice(headings[at].from, end);
 }
 
-// `place`: the folder of the project on the disk. A record has an address with the ID of the project (server/names.js).
+// The path of a file on the disk. `place`: the folder of the project, because a record does not know a new name of it.
+export function vaultPath(record, place) {
+  return record.file.replace(/^Projects\/[^/]+/, (own) => place || own).replace(/[^/]+(\.md)$/i, (_, end) => fileName(record) + end);
+}
 export function obsidianDocumentURI(record, { vault, folder = "", place }) {
   if (!vault?.trim()) return "";
   const prefix = folder.trim().replaceAll("\\", "/").replace(/^\/+|\/+$/g, "");
   if (prefix.split("/").includes("..")) throw Error("Use a folder inside your Obsidian vault.");
-  const file = [prefix, place ? record.file.replace(/^Projects\/[^/]+/, () => place) : record.file].filter(Boolean).join("/");
+  const file = [prefix, vaultPath(record, place)].filter(Boolean).join("/");
   if (!file || file.split("/").includes("..")) throw Error("This document has no valid vault path.");
   return `obsidian://open?${new URLSearchParams({ vault: vault.trim(), file })}`;
 }

@@ -108,7 +108,7 @@ test("Open in Obsidian uses the saved vault name and file, after a reload too", 
   const uri = new URL(await link.getAttribute("href"));
   expect(uri.protocol).toBe("obsidian:");
   expect(uri.searchParams.get("vault")).toBe("Work & notes");
-  expect(uri.searchParams.get("file")).toBe(record.file);
+  expect(uri.searchParams.get("file")).toBe(record.place);
   await page.reload();
   await page.locator("#document-form").waitFor();
   await expect(link).toHaveAttribute("href", uri.href);

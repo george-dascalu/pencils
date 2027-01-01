@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { documentHeadings, documentSection, documentReference, resolveDocument, resolveCard, obsidianDocumentURI } from "../public/document-model.js";
+import { documentHeadings, documentSection, documentReference, resolveDocument, resolveCard, obsidianDocumentURI, vaultPath } from "../public/document-model.js";
 
 test("document references resolve stable vault paths and avoid ambiguous titles", () => {
   const a = { id: "d-a", file: "Projects/p-a/documents/d-a.md", title: "Brief" };
@@ -15,6 +15,20 @@ test("document references resolve stable vault paths and avoid ambiguous titles"
   assert.equal(resolveDocument(a.file.replace(/\.md$/, ''), [a, { ...b, aliases: [a.id] }]), a);
   assert.equal(resolveDocument('Unrelated', [a, b]), null);
   assert.equal(resolveDocument('Nickname', [{ ...a, aliases: ['Nickname'] }]).id, a.id);
+});
+
+test("a link has the name of the file, so it opens in Obsidian too", () => {
+  const a = { id: "d-a", file: "Projects/p-a/documents/d-a.md", place: "Projects/Garden/documents/Brief.md", title: "Brief" };
+  const b = { ...a, id: "d-b", file: "Projects/p-a/documents/d-b.md", place: "Projects/Garden/documents/Brief 2.md" };
+  assert.deepEqual([a, b].map(documentReference), ["Brief", "Brief 2"]);
+  assert.equal(documentReference({ ...a, place: "Projects/Garden/documents/Plan #2.md" }), "d-a", "a link cannot hold this name");
+  for (const text of ["Brief", "brief.md", "Projects/Garden/documents/Brief#Goals|the goals", "d-a"]) assert.equal(resolveDocument(text, [b, a]), a, text);
+  assert.equal(resolveDocument("Brief 2", [a, b]), b);
+  const other = { ...b, title: "d-a", place: "Projects/Garden/documents/d a.md" };
+  assert.equal(resolveDocument("d-a", [other, a]), a, "the ID comes first");
+  const dig = { id: "t-1", key: "WEB-1", aliases: ["WEB-1", "Dig"], file: "Projects/p-a/tasks/t-1.md", place: "Projects/Garden/tasks/Dig.md" };
+  const two = { ...dig, id: "t-2", key: "WEB-2", aliases: ["WEB-2", "Dig"], place: "Projects/Garden/tasks/Dig 2.md" };
+  assert.deepEqual(["Dig", "dig 2", "WEB-2", "t-2"].map((text) => resolveCard(text, [two, dig])), [dig, two, two, two]);
 });
 
 test("outline and heading transclusions ignore fenced code and include nested sections", () => {
@@ -35,6 +49,10 @@ test("Obsidian URI opens the exact file and safely encodes device vault names an
   assert.equal(url.searchParams.get("file"), "Work notes/Pencils/Projects/p-a/documents/d-a.md");
   // The folder of a project can have any name.
   assert.equal(new URL(obsidianDocumentURI(record, { vault: "Work", folder: "Pencils", place: "Projects/Garden $& shed" })).searchParams.get("file"), "Pencils/Projects/Garden $& shed/documents/d-a.md");
+  // The name of the file comes from the record, and the folder from the project: the folder can have a new name that the record does not know.
+  const named = { ...record, place: "Projects/Old name/documents/Brief.md" };
+  assert.equal(new URL(obsidianDocumentURI(named, { vault: "Work", folder: "", place: "Projects/Garden" })).searchParams.get("file"), "Projects/Garden/documents/Brief.md");
+  assert.equal(vaultPath({ file: "Projects/p-a/tasks/t-1.md", place: "Projects/Old name/tasks/Dig.md" }, "Projects/Garden"), "Projects/Garden/tasks/Dig.md");
   assert.equal(obsidianDocumentURI(record, {}), "");
   assert.throws(() => obsidianDocumentURI(record, { vault: "Work", folder: "../../Other" }));
   assert.throws(() => obsidianDocumentURI(record, { vault: 'Work', folder: '..' }), /Use a folder inside/);
