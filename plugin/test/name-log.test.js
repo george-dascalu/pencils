@@ -827,3 +827,17 @@ test("the time of an old file says which version the other device changed: a val
   assert.equal(one.priority, "high");
   assert.match(one.body, /From the phone/);
 });
+
+test("a project or a card that a phone puts back from Trash has its title as the name again", async () => {
+  const { devices: [desk, phone], settle } = await world(), back = async () => { const [{ key }] = await phone.store.trash(); await phone.store.restoreTrash(key); await settle(); await desk.store.tidy(); await settle(); };
+  const folders = (device) => [...new Set(visible(device.memory).filter((file) => file.startsWith("Pencils/Projects/")).map((file) => file.split("/")[2]))];
+  await desk.change("/p-garden01", { title: "Beds" });
+  await desk.change(CARD, { title: "Dig the beds" });
+  await settle();
+  await phone.ask("DELETE", "/p-garden01", { revision: (await phone.store.list()).projects.find(({ id }) => id === "p-garden01").revision });
+  await back();
+  assert.deepEqual([folders(desk), folders(phone)], [["Beds"], ["Beds"]]);
+  await phone.remove(CARD);
+  await back();
+  assert.ok(desk.names().includes("Dig the beds.md") && phone.names().includes("Dig the beds.md"), desk.names().join());
+});
