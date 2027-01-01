@@ -339,9 +339,11 @@ export function installSelectMenus({ esc, icon, taskColor = () => "" }) {
     },
     true,
   );
-  document.addEventListener('input', event => {
-    if (!menu?.contains(event.target) || !event.target.matches('[data-select-search-input]')) return;
-    searchQuery = event.target.value; paint();
+  // The search is no field of the dialog that holds the menu: its events stay here, or the dialog counts as changed.
+  for (const type of ['input', 'change']) document.addEventListener(type, event => {
+    if (!event.target.matches?.('[data-select-search-input]')) return;
+    event.stopPropagation();
+    if (type === 'input' && menu?.contains(event.target)) { searchQuery = event.target.value; paint(); }
   }, true);
   document.addEventListener(
     "keydown",

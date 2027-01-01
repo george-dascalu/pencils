@@ -95,6 +95,9 @@ test("the settings of a tracker are checked", () => {
   for (const { log, show, per } of Object.values(PRESETS)) assert.equal(trackerFault({ log, show, per }), "");
   assert.equal(trackerFault({}), "");
   assert.equal(trackerFault({ log: [], show: "days", goal: 5, per: "week" }), "");
+  const many = (count) => ({ log: [`Exercise: ${Array.from({ length: count }, (_, i) => `An exercise with a long name ${i + 1}`).join(" | ")}`, "Load: kg"] });
+  assert.equal(trackerFault(many(60)), "");
+  assert.match(trackerFault(many(61)), /2 to 60 different choices/);
   for (const [one, text] of [[{ log: "Weight" }, /up to 8/], [{ log: Array(9).fill("A: kg") }, /up to 8/], [{ log: [5] }, /up to 8/], [{ log: ["Time: min", "time: h"] }, /two fields/], [{ log: [": kg"] }, /name/], [{ log: ["constructor: kg"] }, /name/], [{ log: ["__proto__: kg"] }, /name/], [{ log: ["A, b: kg"] }, /name/], [{ log: ["2 x: kg"] }, /name/],
     [{ log: ["Kind: Run |"] }, /choice/], [{ log: ["Kind: Run | run"] }, /choice/], [{ log: ["Kind: a, b | c"] }, /choice/], [{ log: ["Mood: 5-1"] }, /scale/], [{ log: ["Mood: 0-500"] }, /scale/], [{ log: ["A: k, g"] }, /unit/],
     [{ log: ["Plant: text"], show: "line" }, /number/], [{ log: [], show: "pie" }, /Show/], [{ log: [], goal: "5" }, /goal/], [{ log: [], show: "days", goal: -1 }, /goal/], [{ log: [], per: "year" }, /day, week or month/]])
@@ -108,13 +111,17 @@ test("the trend follows the values slowly, also over days without an entry", () 
   assert.ok(Math.abs(line.at(-1) - 80) < 0.3);
   const gap = trend([{ at: "2026-01-01", value: 90 }, { at: "2026-12-31", value: 80 }]);
   assert.ok(Math.abs(gap[1] - 80) < 0.01, "after a long gap the old value has no weight");
-  const near = trend([{ at: "2027-01-01", value: 80 }, { at: "2027-01-01 00:30", value: 100 }]);
-  assert.equal(near[1], 80, "an entry without a time counts as noon, and time does not go back");
+  // Each value of a day has the same weight, with a time or without one: three sets with more load each are one day.
+  assert.deepEqual(trend([{ at: "2027-01-01", value: 20 }, { at: "2027-01-01", value: 23 }, { at: "2027-01-01 18:30", value: 26 }]), [23, 23, 23]);
+  const days = trend([{ at: "2026-12-25", value: 20 }, { at: "2027-01-01 07:00", value: 28 }, { at: "2027-01-01 19:00", value: 32 }]);
+  assert.deepEqual([days[0], days[1]], [20, days[2]]);
+  assert.ok(days[1] > 25 && days[1] < 26, "a week gives the new day approximately half of the weight");
   assert.equal(lastChange([{ at: "2027-01-01", value: 80 }]), null);
   assert.equal(lastChange([{ at: "2026-12-26", value: 80 }, { at: "2027-01-01", value: 80 }]), null);
   // The words name the days that the change took.
   assert.deepEqual(lastChange([{ at: "2026-12-20", value: 80 }, { at: "2027-01-01", value: 80 }]), { value: 0, days: 12 });
   assert.deepEqual(lastChange([{ at: "2026-12-25 07:00", value: 80 }, { at: "2026-12-30 07:00", value: 80 }, { at: "2027-01-01 07:05", value: 80 }]), { value: 0, days: 7 });
+  assert.deepEqual(lastChange([{ at: "2026-12-25 19:00", value: 80 }, { at: "2027-01-01 07:00", value: 80 }]), { value: 0, days: 7 }, "the same day of the week, at each time");
 });
 
 test("a total is for each day, week or month, and a week starts on Monday", () => {

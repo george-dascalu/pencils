@@ -38,12 +38,12 @@ export const isNumber = (field) => ["number", "scale"].includes(field.kind);
 
 /** What is wrong with the settings of a tracker, or "". @param {Tracker} card */
 export function trackerFault({ log, show, goal, per }) {
-  if (log != null && (!Array.isArray(log) || log.length > 8 || log.some((text) => typeof text !== "string" || text.length > 400))) return 'A tracker logs up to 8 fields. In a file, each one is a text in quotes, such as "Weight: kg".';
+  if (log != null && (!Array.isArray(log) || log.length > 8 || log.some((text) => typeof text !== "string" || text.length > 3000))) return 'A tracker logs up to 8 fields. In a file, each one is a text in quotes, such as "Weight: kg".';
   const fields = readFields(log), names = fields.map(({ name }) => name.toLowerCase());
   if (new Set(names).size !== names.length) return "A tracker cannot have two fields with one name.";
   for (const { name, kind, unit = "", options = [], min = 0, max = 0 } of fields) {
     if (!/^[^\d\s,|\n][^,|\n]{0,39}$/.test(name) || name in {}) return "Give each field a name of up to 40 characters that starts with a letter and has no comma.";
-    if (kind === "choice" && (options.length > 20 || options.some((one) => !/^[^,\n]{1,40}$/.test(one)) || new Set(options.map((one) => one.toLowerCase())).size !== options.length)) return `Give ${name} 2 to 20 different choices without a comma.`;
+    if (kind === "choice" && (options.length > 60 || options.some((one) => !/^[^,\n]{1,40}$/.test(one)) || new Set(options.map((one) => one.toLowerCase())).size !== options.length)) return `Give ${name} 2 to 60 different choices without a comma.`;
     if (kind === "scale" && (min >= max || max > 100)) return `Give ${name} a scale such as 1-5, up to 100.`;
     if (kind === "number" && !/^([^\d,\n][^,\n]{0,19})?$/.test(unit)) return `Give ${name} a unit of up to 20 characters without a comma.`;
   }
@@ -138,21 +138,23 @@ export function changeLog(body, { add, remove }, fields) {
 }
 
 /** @param {string} at */
-const time = (at) => Date.parse(`${at.replace(" ", "T")}${at.length > 10 ? ":00Z" : "T12:00:00Z"}`);
-/** A value on each day has approximately 10% of the weight, and a gap takes weight from the old values. @param {{ at: string, value: number }[]} points */
+const dayNumber = (at) => Date.parse(at.slice(0, 10)) / 86_400_000;
+/** The mean of a day has approximately 10% of the weight, and a gap takes weight from the old values. Each point has the level of its day. @param {{ at: string, value: number }[]} points */
 export function trend(points) {
-  let level = points[0]?.value, last = points.length ? time(points[0].at) : 0;
-  return points.map(({ at, value }) => {
-    const now = Math.max(last, time(at));
-    level += (1 - Math.exp(-(now - last) / 86_400_000 / 9.5)) * (value - level);
-    last = now;
-    return level;
+  /** @type {Map<number, number[]>} */
+  const days = new Map();
+  for (const { at, value } of points) { const day = dayNumber(at), values = days.get(day); if (values) values.push(value); else days.set(day, [value]); }
+  let level = 0, last = -Infinity; // the first day has all the weight
+  return [...days].flatMap(([day, values]) => {
+    level += (1 - Math.exp((last - day) / 9.5)) * (values.reduce((sum, value) => sum + value, 0) / values.length - level);
+    last = day;
+    return values.map(() => level);
   });
 }
 /** The change of the trend from the last entry that is 7 days old or older, and the days between, or null without one. @param {{ at: string, value: number }[]} points */
 export function lastChange(points) {
-  const line = trend(points), end = points.length ? time(points[points.length - 1].at) : 0, before = points.findLastIndex(({ at }) => end - time(at) >= 7 * 86_400_000);
-  return before < 0 ? null : { value: line[line.length - 1] - line[before], days: Math.round((end - time(points[before].at)) / 86_400_000) };
+  const line = trend(points), end = points.length ? dayNumber(points[points.length - 1].at) : 0, before = points.findLastIndex(({ at }) => end - dayNumber(at) >= 7);
+  return before < 0 ? null : { value: line[line.length - 1] - line[before], days: end - dayNumber(points[before].at) };
 }
 /** @param {string} day @param {number} days */
 export const addDays = (day, days) => new Date(Date.parse(day) + days * 86_400_000).toISOString().slice(0, 10);

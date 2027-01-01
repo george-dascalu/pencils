@@ -5,6 +5,8 @@ import { localDate } from "../../public/task-visibility.js";
 import { addDays } from "../../public/tracker-model.js";
 
 const today = localDate(), ago = (days) => addDays(today, -days);
+const EXERCISES = ["Squat", "Press", "Row", "Lift", "Pull", "Push", "Carry", "Step", "Jump", "Plank"];
+const GYM = [[200, "Squat", 40, "5/5"], [9, "Press", 20, "8/8"], [9, "Row", 30, "12/12/12"], [2, "Press", 22, "10/8"], [1, "Row", 35, "12/12/10"]].map(([days, name, load, reps]) => `- ${ago(days)} 18:00 Exercise: ${name}, Load: ${load} kg, Reps: ${reps}\n`).join("");
 const app = useApp(async (store) => {
   const { id } = await store.createProject({ title: "Garden", key: "GAR" }), make = (title, more) => store.createTask(id, { title, type: "tracker", ...more });
   return {
@@ -14,6 +16,7 @@ const app = useApp(async (store) => {
     work: await make("Work", { log: ["Kind: Dig | Water", "Time: min", "Beds: number"], show: "total", goal: 90, per: "week", body: `- ${ago(1)} 18:30 Kind: Water, Time: 25 min\n` }),
     walk: await make("Walk", { log: [], show: "days", goal: 5, per: "week", body: `- ${ago(1)} 09:00 done\n` }),
     bad: await make("By hand", { log: ["Height: cm"], show: "line", body: `- ${ago(1)} 3 cm\n` }),
+    gym: await make("Gym", { log: [`Exercise: ${EXERCISES.join(" | ")}`, "Load: kg", "Reps: text", "Effort: 1-5"], show: "line", body: GYM }),
     dig: await store.createTask(id, { title: "Dig the bed" }),
   };
 });
@@ -89,6 +92,150 @@ onDevices(["desktop", "phone"], () => {
     await tile(page, "Work").getByRole("button", { name: "Log" }).click();
     await expect.poll(() => page.locator(".document-panel").evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
   });
+});
+
+onDevices(["desktop", "phone"], () => {
+  test("a card with a choice shows one of its options, and Log starts with the last values of it", async ({ page, device }) => {
+    const { body } = (await app.store.children(app.project, "tasks")).items.find(({ id }) => id === app.gym.id);
+    await go(page);
+    // A line mixes no exercises: it has the newest one, and the tile says which.
+    await expect(tile(page, "Gym")).toContainText(/35\s*kg\s*Row, \+\d/);
+    await open(page, "Gym");
+    await page.locator("#task-form").evaluate((form) => { for (const type of ["input", "change"]) form.addEventListener(type, () => { form.dataset.seen = type; }); });
+    const exercise = card(page).getByLabel("Exercise", { exact: true });
+    await expect(exercise).toHaveValue("Row");
+    await expect(entries(page)).toHaveText([/^35 kg, 12\/12\/10/, /^30 kg, 12\/12\/12/]);
+    await expect(card(page).getByRole("img", { name: "Gym, Row: Load over time" })).toBeVisible();
+    // Only what has an entry is there to choose.
+    expect(await exercise.locator("option").allInnerTexts()).toEqual(["Exercise: all", "Squat", "Press", "Row"]);
+    await exercise.click();
+    await page.locator("#shared-select-menu").getByRole("option", { name: "Squat" }).click();
+    await expect(card(page)).toContainText("40 kg");
+    await expect(entries(page)).toHaveCount(1);
+    // The last squat is older than 90 days, so the chart takes all the time.
+    await expect(card(page).getByRole("button", { name: "All", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(card(page).locator("circle.tracker-end")).toHaveCount(1);
+    await exercise.selectOption("");
+    await expect(entries(page)).toHaveCount(5);
+    await expect(entries(page).first()).toContainText("Row, 35 kg, 12/12/10");
+    // To look is no change of the card, so its form starts no save.
+    await expect(page.locator("#task-form")).not.toHaveAttribute("data-seen");
+    await exercise.selectOption("Press");
+    if (device === "phone") expect((await exercise.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    await card(page).getByRole("button", { name: "Log" }).click();
+    const pick = log(page).getByLabel("Exercise"), load = log(page).getByLabel("Load"), reps = log(page).getByLabel("Reps");
+    await expect(pick).toHaveValue("Press");
+    await expect(load).toHaveValue("22");
+    await expect(reps).toHaveValue("10/8");
+    await expect(log(page).getByRole("group", { name: "Effort" }).getByRole("radio", { checked: true })).toHaveCount(0);
+    // Ten exercises are a list with a search, and not ten buttons.
+    await pick.click();
+    await page.locator("#shared-select-menu").getByRole("option", { name: "Row" }).click();
+    await expect(load).toHaveValue("35");
+    await expect(reps).toHaveValue("12/12/10");
+    await pick.selectOption("Plank");
+    await expect(load).toHaveValue("");
+    await expect(reps).toHaveValue("");
+    // What a person typed stays.
+    await load.fill("37");
+    await pick.selectOption("Row");
+    await expect(load).toHaveValue("37");
+    await expect(reps).toHaveValue("12/12/10");
+    await log(page).getByRole("button", { name: "Log" }).click();
+    // The card goes to the exercise of the new entry.
+    await expect(exercise).toHaveValue("Row");
+    await expect(entries(page).first()).toContainText("37 kg, 12/12/10");
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(entries(page)).toHaveCount(2);
+    expect((await text(app.gym)).trim()).toBe(body.trim());
+  });
+});
+
+const make = (title, log, lines, more) => app.store.mutate(() => app.store.createTask(app.project, { title, type: "tracker", log, show: "line", body: lines.map((line) => `- ${line}\n`).join(""), ...more }));
+
+onDevices(["desktop", "phone"], () => {
+  test("a search for an exercise is no change of the card, and a tap leaves no focus on the list", async ({ page, device }) => {
+    const name = `Sets ${device}`;
+    await make(name, [`Exercise: ${EXERCISES.join(" | ")}`, "Load: kg"], EXERCISES.map((one, i) => `${ago(i + 1)} Exercise: ${one}, Load: ${10 + i} kg`));
+    await open(page, name);
+    await page.locator(".task-dialog").evaluate((dialog) => { for (const type of ["input", "change"]) dialog.addEventListener(type, () => { dialog.dataset.seen = type; }); });
+    const exercise = card(page).getByLabel("Exercise", { exact: true }), press = (locator) => (device === "phone" ? locator.tap() : locator.click());
+    await press(exercise);
+    await page.getByLabel("Search options").fill("pla");
+    await expect(page.locator("#shared-select-menu").getByRole("option")).toHaveCount(1);
+    await press(page.locator("#shared-select-menu").getByRole("option", { name: "Plank" }));
+    await expect(card(page)).toContainText("19 kg");
+    await expect(page.locator(".task-dialog")).not.toHaveAttribute("data-seen");
+    // iOS opens its own list on a select that gets the focus.
+    if (device === "phone") await expect(exercise).not.toBeFocused();
+    else await expect(exercise).toBeFocused();
+  });
+});
+
+test("Log starts with the last entry of a choice, and with no old words", async ({ page }) => {
+  await make("Water", ["Place: Bed | Pot", "Water: l", "Cans: text", "Soil: text"], [`${ago(200)} Place: Pot, Water: 1 l`, `${ago(150)} Place: Pot, Water: 2 l`, `${ago(5)} Place: Bed, Water: 3 l, Cans: 2/1, Soil: dry`, `${ago(1)} Place: Bed, Water: 4 l, Soil: wet`]);
+  await open(page, "Water");
+  await card(page).getByRole("button", { name: "Log" }).click();
+  await expect(log(page).getByLabel("Water")).toHaveValue("4");
+  // The last entry has no cans: those of five days ago are not the last ones.
+  for (const empty of ["Cans", "Soil"]) await expect(log(page).getByLabel(empty)).toHaveValue("");
+  await page.keyboard.press("Escape");
+  await card(page).getByLabel("Place", { exact: true }).selectOption("Pot");
+  await page.locator('.task-dialog [data-action="dialog-close"]').click();
+  // The tile too has a line when the last entry is old.
+  await expect(tile(page, "Water")).toContainText("Pot, +");
+  await expect(tile(page, "Water").locator(".tracker-line")).toHaveCount(1);
+});
+
+test("a second choice with an earlier day is there after its log, and one field shows its choice", async ({ page }) => {
+  await make("Class", ["What: Yoga | Walk", "Time: min"], [`${ago(1)} What: Yoga, Time: 50 min`]);
+  await open(page, "Class");
+  await card(page).getByRole("button", { name: "Log" }).click();
+  await log(page).getByRole("radio", { name: "Walk" }).check();
+  await expect(log(page).getByLabel("Time").first()).toHaveValue("");
+  await log(page).getByLabel("Time").first().fill("20");
+  await log(page).locator("[name=day]").fill(ago(3));
+  await log(page).getByRole("button", { name: "Log" }).click();
+  await expect(card(page).getByLabel("What", { exact: true })).toHaveValue("Walk");
+  await expect(entries(page)).toHaveText([/^20 min/]);
+  await make("Courses", ["What: Yoga | Walk"], [`${ago(2)} Yoga`, `${ago(1)} Walk`], { show: "days" });
+  await go(page, "overview", app.first);
+  await open(page, "Courses");
+  await card(page).getByLabel("What", { exact: true }).selectOption("Yoga");
+  await expect(entries(page)).toHaveText([/^Yoga/]);
+});
+
+test("Undo works from another project", async ({ page }) => {
+  const { id } = await make("Seeds", ["Seeds: number"], [`${ago(1)} 5`]);
+  await go(page);
+  await tile(page, "Seeds").getByRole("button", { name: "Log" }).click();
+  await log(page).getByRole("button", { name: "Log" }).click();
+  await expect.poll(async () => (await text({ id })).trim().split("\n").length).toBe(2);
+  await go(page, "overview", app.first);
+  await expect(tile(page, "Seeds")).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(async () => (await text({ id })).trim()).toBe(`- ${ago(1)} 5`);
+  await expect(page.locator(".toast")).toHaveCount(0);
+});
+
+test("a total with a choice counts all of them, and one of them without the goal", async ({ page }) => {
+  await app.store.mutate(() => app.store.createTask(app.project, { title: "Sport", type: "tracker", log: ["Kind: Run | Swim", "Time: min", "Distance: km"], show: "total", per: "month", goal: 300, body: `- ${today} 07:00 Kind: Run, Time: 30 min, Distance: 5 km\n- ${today} 08:00 Kind: Swim, Time: 20 min\n` }));
+  await open(page, "Sport");
+  await expect(card(page)).toContainText("50 minof 300 this month");
+  await expect(card(page).locator(".tracker-goal")).toHaveCount(1);
+  await card(page).getByLabel("Kind", { exact: true }).selectOption("Swim");
+  await expect(card(page)).toContainText("20 minthis month");
+  await expect(card(page).locator(".tracker-goal")).toHaveCount(0);
+  await expect(card(page).getByRole("img", { name: "Sport, Swim: Time for each month" })).toBeVisible();
+  // A run that a person logs from here is in the list.
+  await card(page).getByRole("button", { name: "Log" }).click();
+  await expect(log(page).getByRole("radio", { name: "Swim" })).toBeChecked();
+  await log(page).getByRole("radio", { name: "Run" }).check();
+  await expect(log(page).getByLabel("Time").first()).toHaveValue("30");
+  await log(page).getByLabel("Distance").fill("6");
+  await log(page).getByRole("button", { name: "Log" }).click();
+  await expect(card(page).getByLabel("Kind", { exact: true })).toHaveValue("Run");
+  await expect(entries(page)).toHaveCount(2);
 });
 
 test("a log from Overview starts with the last values and opens no card", async ({ page }) => {

@@ -14,41 +14,50 @@ const KINDS = [["number", "Number"], ["choice", "Choice"], ["scale", "Scale"], [
 const DETAIL = { number: "Unit", choice: "Run, Swim", scale: "1-5", text: "" };
 const SHOWS = [["line", "Line"], ["total", "Total"], ["days", "Days"]];
 const RANGES = [[30, "30 days"], [90, "90 days"], [365, "1 year"], [0, "All"]];
+const MANY = 8; // more choices than this are a list with a search, not buttons
 const NOW = { day: "today", week: "this week", month: "this month" };
 
 export function trackers(ctx) {
   const { state, esc, icon, api, route, task, toast, refresh, taskDialog, showDialog, closeDialog, dialogHead, flushTask, patchTask } = ctx;
-  const panel = anchoredPanel(ctx), looks = new Map(); // what a person chose to see in a card: the field, the range, all entries
+  const panel = anchoredPanel(ctx), looks = new Map(); // what a person chose to see in a card: the choice, the field, the range, all entries
   const pills = (name, choices, chosen) => `<div class="tracker-pills">${choices.map(([value, text]) => `<label><input type="radio" name="${esc(name)}" value="${esc(value)}" ${String(value) === String(chosen) ? "checked" : ""}><span>${esc(text)}</span></label>`).join("")}</div>`;
+  const list = (attributes, choices, chosen, name) => `<select ${attributes} aria-label="${esc(name)}" ${choices.length > MANY ? 'data-select-search="Search…"' : ""}>${choices.map(([value, text]) => `<option value="${esc(value)}" ${value === chosen ? "selected" : ""}>${esc(text)}</option>`).join("")}</select>`;
   const group = (name, html) => `<fieldset class="field tracker-group"><legend>${esc(name)}</legend>${html}</fieldset>`;
   const openCard = (id) => document.querySelector("#task-form")?.dataset.id === id;
 
   function facts(card) {
     const fault = trackerFault(card), { log, show: shown, per: each, goal } = fault ? {} : card;
-    const fields = readFields(log), look = looks.get(card.id) || {}, { entries, unread } = readEntries(card.body, fields), today = localDate();
+    const fields = readFields(log), look = looks.get(card.id) || {}, { entries: every, unread } = readEntries(card.body, fields), today = localDate();
     const numbers = fields.filter(isNumber), field = numbers.find(({ name }) => name === look.field) || numbers[0] || null;
     const show = shown || (field ? "line" : "days"), per = show === "days" && each === "day" ? "week" : each || "week";
+    // The first choice says what an entry is about, such as the exercise. A line of two exercises says nothing, so it
+    // has the newest one until a person takes another. A total and the days have all of them.
+    const choice = fields.find(({ kind }) => kind === "choice"), about = (entry) => entry?.values[choice.name] ?? "", found = new Set(choice ? every.map(about) : []), used = choice ? choice.options.filter((one) => found.has(one)) : [];
+    const pick = used.length < 2 ? "" : look.pick === "" || used.includes(look.pick) ? look.pick : show === "line" ? about(every.findLast(about)) : "", entries = pick ? every.filter((entry) => about(entry) === pick) : every;
     const points = field ? entries.filter(({ values }) => Object.hasOwn(values, field.name)).map(({ at, values }) => ({ at, value: values[field.name] })) : [], levels = trend(points);
     points.forEach((point, i) => { point.trend = levels[i]; });
-    return { card, fault, fields, look, entries, unread, today, numbers, field, show, per, points, unit: field ? field.unit || "" : "", goal: goal ?? null };
+    const usual = !points.length || points.at(-1).at.slice(0, 10) > addDays(today, -90) ? 90 : 0, range = look.range ?? usual;
+    // The goal of a total is for all the entries together.
+    return { card, fault, fields, look, every, entries, unread, today, choice, used, pick, numbers, field, show, per, points, usual, range, unit: field ? field.unit || "" : "", goal: pick && show !== "line" ? null : goal ?? null };
   }
   // The number that a person looks for, and the words below it.
-  function now({ show, per, points, field, entries, unit, goal, today }, short) {
+  function now({ show, per, points, field, entries, unit, goal, today, pick }, short) {
+    const words = (...parts) => [short && pick, ...parts].filter(Boolean).join(", ");
     if (show === "line") {
-      if (!points.length) return ["–", unit, "No entries yet"];
+      if (!points.length) return ["–", unit, words(entries.length ? `No ${field.name} yet` : "No entries yet")];
       const { value, trend: level } = points.at(-1), since = lastChange(points), change = since ? `${since.value >= 0.05 ? "+" : ""}${shownTrend(since.value)} in ${since.days} days` : "";
-      return [shownNumber(value), field.kind === "scale" ? `of ${field.max}` : unit, short ? change : [points.length > 1 && `Trend ${shownTrend(level)}${unit ? ` ${unit}` : ""}`, change].filter(Boolean).join(", ")];
+      return [shownNumber(value), field.kind === "scale" ? `of ${field.max}` : unit, words(!short && points.length > 1 && `Trend ${shownTrend(level)}${unit ? ` ${unit}` : ""}`, change)];
     }
     const value = show === "days" ? dayCount(entries, per, today) : periods(entries, field, per, 1, today)[0].value, one = value === 1;
-    return [shownNumber(value), show === "days" ? (one ? "day" : "days") : field ? unit : one ? "entry" : "entries", `${goal ? `of ${shownNumber(goal)} ` : ""}${NOW[per]}`];
+    return [shownNumber(value), show === "days" ? (one ? "day" : "days") : field ? unit : one ? "entry" : "entries", words(`${goal ? `of ${shownNumber(goal)} ` : ""}${NOW[per]}`)];
   }
-  function chart({ card, show, per, points, field, entries, unit, goal, today, look }, small = false) {
-    const name = `${card.title}: ${show === "line" ? `${field.name} over time` : show === "total" ? `${field ? field.name : "entries"} for each ${per}` : "days with an entry"}`;
+  function chart({ card, show, per, points, field, entries, unit, goal, today, pick, ...one }, small = false) {
+    const name = `${card.title}${pick ? `, ${pick}` : ""}: ${show === "line" ? `${field.name} over time` : show === "total" ? `${field ? field.name : "entries"} for each ${per}` : "days with an entry"}`;
     if (show === "days") return dayChart({ days: new Set(entries.map(({ at }) => at.slice(0, 10))), today, name, small });
     if (show === "total") return barChart({ list: periods(entries, field, per, small ? 8 : per === "day" ? 30 : 12, today), goal, unit: field ? unit : "", name, small });
-    const range = small ? 90 : look.range ?? 90, from = range ? addDays(today, 1 - range) : points[0]?.at.slice(0, 10) || today, seen = points.filter(({ at }) => at.slice(0, 10) >= from);
+    const range = small ? one.usual : one.range, from = range ? addDays(today, 1 - range) : points[0]?.at.slice(0, 10) || today, seen = points.filter(({ at }) => at.slice(0, 10) >= from);
     const to = seen.length && seen.at(-1).at.slice(0, 10) > today ? seen.at(-1).at.slice(0, 10) : today;
-    return seen.length ? lineChart({ points: seen, from, to, goal, unit, name, small }) : small ? "" : `<p class="field-hint">${points.length ? "No entry in this time." : "The line starts with your first entry."}</p>`;
+    return seen.length ? lineChart({ points: seen, from, to, goal, unit, name, small }) : small ? "" : `<p class="field-hint">${points.length ? "No entry in this time." : `The line starts with your first ${entries.length ? field.name : "entry"}.`}</p>`;
   }
   const when = (at) => `${formatDayTitle(`${at.slice(0, 10)}T12:00`)}${at.length > 10 ? ` ${at.slice(11)}` : ""}`;
   const said = ({ values }, fields) => fields.filter(({ name }) => Object.hasOwn(values, name)).map(({ name, unit }) => `${typeof values[name] === "number" ? shownNumber(values[name]) : values[name]}${unit ? ` ${unit}` : ""}`).join(", ") || (fields.length ? "" : "Done");
@@ -64,13 +73,14 @@ export function trackers(ctx) {
   function cardHTML(card) {
     const one = facts(card);
     if (one.fault) return `<section class="tracker" data-tracker-card="${esc(card.id)}" aria-label="Entries">${faultHTML(one.fault)}</section>`;
-    const { fields, entries, unread, numbers, field, show, look, points } = one, last = [...entries].reverse(), rows = look.all ? last : last.slice(0, 5);
+    const { entries, unread, numbers, field, show, look, points, range, choice, used, pick } = one, fields = pick && one.fields.length > 1 ? one.fields.filter((field) => field !== choice) : one.fields, last = [...entries].reverse(), rows = look.all ? last : last.slice(0, 5);
     return `<section class="tracker" data-tracker-card="${esc(card.id)}" aria-label="Entries">
       <div class="tracker-head">${nowHTML(one)}<button type="button" class="icon-button" data-tracker="edit" aria-label="Change this tracker" title="Change this tracker">${icon("settings")}</button>${logButton()}</div>
+      ${used.length > 1 ? list("data-tracker-pick", [["", `${choice.name}: all`], ...used.map((name) => [name, name])], pick, choice.name) : ""}
       ${show !== "days" && numbers.length > 1 ? choices("field", numbers.map(({ name }) => [name, name]), field.name, "Field of the chart") : ""}
-      ${show === "line" && points.length ? `<div class="tracker-tools">${choices("range", RANGES, look.range ?? 90, "Time of the chart")}<div class="tracker-key" aria-hidden="true"><span><i class="line"></i>Trend</span><span><i class="dot"></i>${esc(field.name)}</span></div></div>` : ""}
+      ${show === "line" && points.length ? `<div class="tracker-tools">${choices("range", RANGES, range, "Time of the chart")}<div class="tracker-key" aria-hidden="true"><span><i class="line"></i>Trend</span><span><i class="dot"></i>${esc(field.name)}</span></div></div>` : ""}
       ${chart(one)}
-      ${rows.length ? `<ul class="tracker-entries">${rows.map((entry) => `<li><button type="button" data-tracker="entry" data-line="${esc(entry.raw)}" aria-haspopup="dialog" aria-expanded="false" title="Change this entry"><strong>${esc(said(entry, fields))}</strong><span>${esc(entry.note)}</span><time datetime="${esc(entry.at.replace(" ", "T"))}">${esc(when(entry.at))}</time></button></li>`).join("")}</ul>` : ""}
+      ${rows.length ? `<ul class="tracker-entries">${rows.map((entry) => `<li><button type="button" data-tracker="entry" data-line="${esc(entry.raw)}" aria-haspopup="dialog" aria-expanded="false" title="Change this entry"><strong>${esc(said(entry, fields) || pick)}</strong><span>${esc(entry.note)}</span><time datetime="${esc(entry.at.replace(" ", "T"))}">${esc(when(entry.at))}</time></button></li>`).join("")}</ul>` : ""}
       ${last.length > 5 ? `<button type="button" class="text-link" data-tracker="look" data-key="all" data-value="${look.all ? "" : "1"}">${look.all ? "Show fewer" : `Show all ${last.length} entries`}</button>` : ""}
       ${unread.length ? `<p class="field-hint tracker-unread" role="note">${unread.length === 1 ? "1 line is" : `${unread.length} lines are`} not read. Correct ${unread.length === 1 ? "it" : "them"} in the text: ${unread.slice(0, 3).map((line) => `<code>${esc(line)}</code>`).join(", ")}</p>` : ""}
     </section>`;
@@ -96,6 +106,9 @@ export function trackers(ctx) {
     try {
       if (form && !(await flushTask())) throw new Error("The text of this card is not saved yet. Save it, and then log again.");
       await api(url, { method: "POST", body: change });
+      // A card that shows one choice goes to the choice of this entry, so the person sees it there. After a change of project the card is not here.
+      const card = change.add && task(id), { pick, choice, fields, show, look } = card ? facts(card) : {};
+      if (pick || (choice && show === "line" && look.pick !== "")) looks.set(id, { ...look, pick: readLine(change.add, fields).values[choice.name] ?? "" });
       panel.close(true);
       await refresh();
     } finally { if (form) form.inert = false; }
@@ -107,12 +120,18 @@ export function trackers(ctx) {
   const undo = (id, url, change) => ({ label: "Undo", run: () => save(id, url, change).catch((error) => toast(error.message, true)) });
 
   function logPanel(button, card, entry = null) {
-    const url = `${route("tasks", card.id)}/log`, fields = readFields(card.log), { entries } = readEntries(card.body, fields), moment = new Date(), day = entry ? entry.at.slice(0, 10) : localDate(moment);
+    const url = `${route("tasks", card.id)}/log`, { fields, every: entries, choice, pick } = facts(card), moment = new Date(), day = entry ? entry.at.slice(0, 10) : localDate(moment);
     const time = entry ? entry.at.slice(11) : `${String(moment.getHours()).padStart(2, "0")}:${String(moment.getMinutes()).padStart(2, "0")}`;
-    // A new entry starts with the last number and choice. A person gives a new answer to a scale and a text.
-    const value = (field) => entry ? entry.values[field.name] ?? "" : ["scale", "text"].includes(field.kind) ? "" : entries.findLast(({ values }) => Object.hasOwn(values, field.name))?.values[field.name] ?? "";
+    // A new entry starts with the values of the last one, and of the last one of the same choice, such as the load of
+    // this exercise. A scale and a text with words start empty, because old words are not true today. "12/12/10" has none.
+    const about = (one) => one?.values[choice?.name] ?? "", start = (chosen) => {
+      const last = entries.findLast((one) => about(one) === chosen);
+      return fields.map(({ name, kind }) => { const old = name === choice?.name ? chosen : last?.values[name] ?? ""; return kind === "scale" || (kind === "text" && /\p{L}/u.test(old)) ? "" : old; });
+    };
+    const filled = entry ? fields.map(({ name }) => entry.values[name] ?? "") : start(pick || about(entries.findLast(about)));
     const control = (field, i) => {
-      const { name, kind, unit, options, min, max } = field, now = value(field);
+      const { name, kind, unit, options, min, max } = field, now = filled[i];
+      if (kind === "choice" && options.length > MANY) return `<label class="field tracker-group"><span>${esc(name)}</span>${list(`name="value-${i}"`, [["", "–"], ...options.map((one) => [one, one])], now, name)}</label>`;
       if (kind === "choice" || (kind === "scale" && max - min <= 10)) return group(name, pills(`value-${i}`, kind === "choice" ? options.map((one) => [one, one]) : Array.from({ length: max - min + 1 }, (_, n) => [min + n, min + n]), now));
       return `<label class="field"><span>${esc(name)}</span><span class="tracker-input"><input name="value-${i}" value="${esc(now)}" autocomplete="off" ${kind === "text" ? 'maxlength="300"' : 'inputmode="decimal"'}>${unit ? `<em>${esc(unit)}</em>` : ""}</span></label>`;
     };
@@ -124,6 +143,16 @@ export function trackers(ctx) {
     if (!el) return;
     const form = el.querySelector("form"), first = form.querySelector('.tracker-values input:not([type="radio"])');
     if (first && allowsTextAutofocus()) { first.focus({ preventScroll: true }); first.select(); }
+    // Another choice has its own last values. What a person gave stays.
+    if (choice && !entry) form.addEventListener("change", ({ target }) => {
+      if (target.name !== `value-${fields.indexOf(choice)}`) return;
+      const data = new FormData(form);
+      start(target.value).forEach((next, i) => {
+        if (fields[i] === choice || String(data.get(`value-${i}`) ?? "") !== String(filled[i])) return;
+        filled[i] = next;
+        for (const one of form.querySelectorAll(`[name="value-${i}"]`)) if (one.type === "radio") one.checked = one.value === String(next); else one.value = next;
+      });
+    });
     const read = () => {
       const data = new FormData(form), values = {}, text = (name) => String(data.get(name) ?? "").trim();
       fields.forEach((field, i) => {
@@ -156,7 +185,7 @@ export function trackers(ctx) {
     el.querySelector("[data-tracker-delete]")?.addEventListener("click", () => send(() => ({ remove: entry.raw }), "The entry is deleted.", () => ({ add: old })));
   }
 
-  const rowHTML = (field = { name: "", kind: "number", unit: "" }) => `<div class="tracker-field"><input name="field-name" value="${esc(field.name)}" maxlength="40" aria-label="Name of the field" placeholder="Name" autocomplete="off"><select name="field-kind" aria-label="Kind of the field">${KINDS.map(([value, text]) => `<option value="${value}" ${value === field.kind ? "selected" : ""}>${text}</option>`).join("")}</select><input name="field-detail" value="${esc(field.kind === "choice" ? field.options.join(", ") : field.kind === "scale" ? `${field.min}-${field.max}` : field.unit || "")}" maxlength="380" aria-label="Unit or choices" placeholder="${DETAIL[field.kind]}" ${field.kind === "text" ? "disabled" : ""} autocomplete="off"><button type="button" class="icon-button" data-tracker="field-remove" aria-label="Remove this field" title="Remove this field">${icon("close")}</button></div>`;
+  const rowHTML = (field = { name: "", kind: "number", unit: "" }) => `<div class="tracker-field"><input name="field-name" value="${esc(field.name)}" maxlength="40" aria-label="Name of the field" placeholder="Name" autocomplete="off"><select name="field-kind" aria-label="Kind of the field">${KINDS.map(([value, text]) => `<option value="${value}" ${value === field.kind ? "selected" : ""}>${text}</option>`).join("")}</select><input name="field-detail" value="${esc(field.kind === "choice" ? field.options.join(", ") : field.kind === "scale" ? `${field.min}-${field.max}` : field.unit || "")}" maxlength="2600" aria-label="Unit or choices" placeholder="${DETAIL[field.kind]}" ${field.kind === "text" ? "disabled" : ""} autocomplete="off"><button type="button" class="icon-button" data-tracker="field-remove" aria-label="Remove this field" title="Remove this field">${icon("close")}</button></div>`;
   const perHTML = (show, per) => (show === "days" ? ["week", "month"] : ["day", "week", "month"]).map((one) => `<option value="${one}" ${one === per ? "selected" : ""}>each ${one}</option>`).join("");
   // The same form makes a tracker and changes one.
   function form(card = null) {
@@ -223,6 +252,16 @@ export function trackers(ctx) {
       document.querySelector(`.tracker [data-key="${key}"]${key === "all" ? "" : `[data-value="${CSS.escape(value)}"]`}`)?.focus({ preventScroll: true });
     }
   });
+  // The choice above a chart is no field of the card. The form of the card must not see it, because it saves each change.
+  for (const type of ["input", "change"]) document.addEventListener(type, (event) => {
+    if (!event.target.matches?.("[data-tracker-pick]")) return;
+    event.stopPropagation();
+    const section = event.target.closest("[data-tracker-card]"), card = task(section.dataset.trackerCard);
+    if (type === "input" || !card) return;
+    looks.set(card.id, { ...looks.get(card.id), pick: event.target.value });
+    section.outerHTML = cardHTML(card);
+    if (allowsTextAutofocus()) document.querySelector(".tracker [data-tracker-pick]")?.focus({ preventScroll: true }); // iOS opens its own list on a select with the focus
+  }, true);
   document.addEventListener("submit", (event) => { if (event.target.id === "tracker-form") { event.preventDefault(); void submit(event.target); } });
   document.addEventListener("change", (event) => {
     const { target } = event, el = target.closest?.("#tracker-form");

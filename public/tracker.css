@@ -28,6 +28,7 @@
 .tracker-choices button { min-height: var(--control-height); padding: 0 var(--control-padding); border: 0; border-radius: var(--radius-md); background: none; color: var(--ink); font-size: var(--type-small); }
 .tracker-choices button:hover { background: var(--surface-soft); }
 .tracker-choices button[aria-pressed="true"] { background: var(--selected); color: var(--green); }
+.tracker > select { align-self: flex-start; max-width: 100%; }
 .tracker-key { display: flex; gap: 12px; color: var(--muted); font-size: var(--type-small); }
 .tracker-key span { display: inline-flex; align-items: center; gap: 5px; }
 .tracker-key i.line { width: 14px; height: 2px; border-radius: 1px; background: var(--green); }
