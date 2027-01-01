@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.24.92 — 2027-01-01
 
 ### Fixed
 - **F0.24-91** A card that you open again right after a change shows your change at once.
