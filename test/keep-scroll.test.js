@@ -20,7 +20,7 @@ const MOVES = {
   "calendar-create.js": [2, "the inline title editor comes into view"],
   "calendar-hours.js": [2, "the hours scroll while a time range is dragged at an edge"],
   "calendar-zoom.js": [3, "zoom keeps the hour under the pointer, and the Week grid is followed while it scrolls"],
-  "calendar.js": [15, "a drag scrolls at the edges (6), Week stands on its first day, glides to a day (2), and holds its days and hours when days are added or the strip grows (3, and 1 for the first day), Agenda stays on its date (1), and the Planner grid and the Unscheduled board are followed while they scroll, because a redraw can clear them first (2)"],
+  "calendar.js": [16, "a drag scrolls at the edges (6), Week stands on its first day, glides to a day (2), shows the whole day of a new event (1), and holds its days and hours when days are added or the strip grows (3, and 1 for the first day), Agenda stays on its date (1), and the Planner grid and the Unscheduled board are followed while they scroll, because a redraw can clear them first (2)"],
   "canvas-pro.js": [1, "the outline starts at the top"],
   "document-sheet.js": [13, "the sheet draws its own cells from the scroll position"],
   "document-table-embed.js": [4, "the table draws its own cells from the scroll position"],
