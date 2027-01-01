@@ -8,7 +8,7 @@ import { Problem } from "./problem.js";
 // The records of a transaction, oldest first: one name on the server, a new name for each on an adapter (persist).
 const recordsIn = (names) => names.filter((name) => /^(transaction|tx-\d{8})\.json$/.test(name)).sort();
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
-async function atomic(file, bytes, beside = file, mode = 0o600) {
+async function atomic(file, bytes, beside = file, mode = 0o600, sure) {
   const tmp = `${beside}.${randomUUID()}.tmp`,
     handle = await fs.open(tmp, "wx", mode);
   try {
@@ -17,6 +17,7 @@ async function atomic(file, bytes, beside = file, mode = 0o600) {
   } finally {
     await handle.close();
   }
+  await sure?.();
   await fs.rename(tmp, file);
   const dir = await fs.open(path.dirname(file), "r");
   try {
@@ -233,6 +234,7 @@ export class WriteJournal {
     }
     // shortcut: no file system has a move that fails on a file in the way, so this looks at the last moment.
     if (await fs.lstat(target).then(() => true, () => false)) throw new Problem(409, `"${path.basename(target)}" is the name of another file now. Save again.`);
+    await this.store.saving?.touch();
     await fs.rename(source, target).catch((error) => { throw error.code === "ENOENT" ? new Problem(409, `Another program moved "${path.basename(source)}". Save again.`) : error; });
   }
   // On an adapter a stop can leave a part of the new text, or of the old one if it stopped a rollback (`restoring`).
@@ -246,7 +248,7 @@ export class WriteJournal {
     return false;
   }
   async rollback(record) {
-    const conflicts = [];
+    const conflicts = [], sure = async () => this.store.saving?.touch(); // without the lock this stops, and recover() does it later
     for (const move of [...record.moves].reverse()) {
       const source = path.join(this.store.root, move.source),
         target = path.join(this.store.root, move.target);
@@ -263,7 +265,7 @@ export class WriteJournal {
         continue;
       }
       if ((await has(target)) && (await this.fingerprint(target)) === move.hash)
-        await fs.rename(target, source);
+        await sure().then(() => fs.rename(target, source));
       else conflicts.push(move.source);
     }
     for (const item of [...record.files].reverse()) {
@@ -286,8 +288,8 @@ export class WriteJournal {
           if (this.store.adapter && !record.restoring) { record.restoring = true; await this.persist(record); }
           // A repair that stops leaves its temporary file beside the backup, and discard() removes it. A rename works only
           // on one disk. The mode is that of a normal save, so a sync program can read the note.
-          await atomic(file, old, backup, 0o666).catch((error) => { if (error.code !== "EXDEV") throw error; return atomic(file, old, file, 0o666); });
-        } else await fs.rm(file, { force: true });
+          await atomic(file, old, backup, 0o666, sure).catch((error) => { if (error.code !== "EXDEV") throw error; return atomic(file, old, file, 0o666, sure); });
+        } else await sure().then(() => fs.rm(file, { force: true }));
         await this.sweep(item);
       } else if (!(current === null && item.before === null))
         conflicts.push(item.path);

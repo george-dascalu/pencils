@@ -8,6 +8,7 @@ import path from "node:path";
 import { Store } from "../server/store.js";
 import { VaultStore } from "../server/vault-store.js";
 import { SavingLock } from "../server/saving-lock.js";
+import { Problem } from "../server/problem.js";
 import { HOME, homeNote } from "../server/home-note.js";
 import { RULES, withFolder } from "../server/vault-folder.js";
 import { createServer } from "../server/http/application.js";
@@ -307,6 +308,24 @@ for (const moment of ["before", "after"]) for (const same of [true, false]) test
   assert.equal(names.length, 2, names.join());
   assert.deepEqual([snapshot.warnings, snapshot.tasks.length], [[], 2]);
   for (const one of [again, inner]) assert.equal((await now(one, card)).body.trim(), "From the app");
+});
+
+// A program can sleep for longer than the other one waits for the lock. It must not write over the save of that one.
+for (const [what, input] of [["write", { body: "From Obsidian" }], ["move", { title: "Dig deeper" }], ["way back", { body: "From Obsidian" }]]) test(`Obsidian sleeps just before its ${what}, and the app saves: that save stays`, async (t) => {
+  const { store, desk, garden, dig } = await setUp(t), id = garden.id, inner = store.of(id), { saving } = desk;
+  const now = async (one) => { one.changed(null); return (await one.snapshot(id)).tasks[0]; }, { revision } = await now(desk);
+  const sleep = async () => {
+    clearInterval(saving.beat);
+    Object.assign(saving, { touched: -Infinity });
+    await store.mutate(async () => store.updateTask(id, dig.id, { body: "From the app", revision: (await now(inner)).revision }), { project: id });
+  };
+  inner.saving.patience = 100;
+  if (what === "write") { const { replace } = desk; desk.replace = async (...files) => { desk.replace = replace; await sleep(); return replace.apply(desk, files); }; }
+  else { const { journal } = desk, { fingerprint } = journal, { lstat } = fs; journal.fingerprint = async (file) => { const hash = await fingerprint.call(journal, file); fs.lstat = async (...all) => { fs.lstat = lstat; await sleep(); return lstat(...all); }; return hash; }; t.after(() => { fs.lstat = lstat; }); }
+  if (what === "way back") { const { open } = fs; fs.open = async (...all) => { if (desk.journal.active?.closing && /before-[^/]+\.tmp$/.test(all[0])) { fs.open = open; await sleep(); } return open(...all); }; t.after(() => { fs.open = open; }); }
+  await assert.rejects(desk.mutate(async () => { await desk.updateTask(id, dig.id, { ...input, revision }); if (what === "way back") throw new Problem(409, "Another save came first"); }), { status: 423 });
+  for (const one of [desk, inner]) assert.equal((await now(one)).body.trim(), "From the app");
+  assert.equal(path.basename(inner.file(id, "tasks", dig.id)), "Dig the beds.md");
 });
 
 test("an organisation in both places is one: a change goes into both notes, from each side", async (t) => {

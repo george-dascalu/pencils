@@ -378,6 +378,7 @@ export function installNames(Store) {
     // Gives a file its new text. An app writes it in place, so a look at the names in that moment saw a part of it, with no ID.
     async replace(temporary, file) {
       const address = this.address(file), key = recordOf(address), place = path.relative(this.root, file).split(path.sep).join("/");
+      await this.saving?.touch(); // after a long sleep, another program can have saved this file
       await fs.rename(temporary, file);
       if (!this.adapter || !key) return;
       this.turn++; // a look that runs now starts again
