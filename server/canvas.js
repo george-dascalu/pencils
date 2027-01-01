@@ -171,7 +171,7 @@ export function installCanvas(Store) {
       const id = `b-${randomUUID().slice(0, 8)}`;
       let data;
       try {
-        data = decodeCanvas(input.canvas, {
+        data = decodeCanvas(this.addressed(input.canvas), {
           id,
           project,
           title: input.title || "Imported canvas",
@@ -464,7 +464,7 @@ export function installCanvas(Store) {
             );
           } catch {}
         }
-        if (refs.some((ref) => names.has(ref))) {
+        if (refs.some((ref) => names.has(ref) || names.has(this.address(ref)))) {
           let title = note.title,
             id = null;
           try {
@@ -500,7 +500,7 @@ export function installCanvas(Store) {
           const f = path.join(dir, e.name);
           if (e.isDirectory()) await walk(f);
           else if (e.name.endsWith(".md"))
-            result.push(path.relative(this.root, f).split(path.sep).join("/"));
+            result.push(this.address(f));
         }
       };
       await walk(this.projectDir(project));

@@ -769,7 +769,7 @@ export function projectDocuments(ctx) {
       const data = new FormData(event.target);
       const value = { vault: data.get("vault").trim(), folder: data.get("folder").trim() };
       try {
-        obsidianDocumentURI(current, value);
+        obsidianDocumentURI(current, { ...value, place: state.project?.place });
         storage.set("obsidian-documents", value);
         closePanel(true); updateObsidianLink(); toast("Obsidian vault saved. Use Open in Obsidian to open this document.");
       } catch (error) {
@@ -781,7 +781,7 @@ export function projectDocuments(ctx) {
     if (!form) return;
     const button = form.querySelector('[data-document-action="obsidian"]');
     const prefs = storage.get("obsidian-documents", {});
-    const uri = obsidianDocumentURI(current, prefs);
+    const uri = obsidianDocumentURI(current, { ...prefs, place: state.project?.place });
     button.href = uri || "#";
     button.dataset.configured = String(!!uri);
   }

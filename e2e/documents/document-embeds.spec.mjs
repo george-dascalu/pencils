@@ -34,7 +34,7 @@ onDevices(['desktop', 'phone'], () => test('Insert embeds a selected document se
   await expect(embed.locator('strong')).toHaveCSS('font-weight', '700');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   if (device !== 'desktop') await expect(page.locator('.cm-content')).not.toBeFocused();
-  await expect.poll(async () => (await app.store.getDocument(app.project.id, host.id)).body).toContain('![[Projects/');
+  await expect.poll(async () => (await app.store.getDocument(app.project.id, host.id)).body).toContain('![[d-');
   expect((await app.store.getDocument(app.project.id, app.note.id)).body).toBe(app.note.body);
   await chooseDocumentView(page, 'Reading'); await expect(embed).toContainText('Keep the files yours.');
   await embed.locator('a[data-document-ref]').first().click(); await expect(documentName(page)).toHaveText('Project brief');

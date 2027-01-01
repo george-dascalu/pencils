@@ -279,6 +279,7 @@ export function createServer(
           }, { user: !auth.enabled ? displayName(req) : user?.name || user?.username,
             action: resource === "history" ? "restored" : undefined }),
       };
+      if (store.stale) await store.init(); // a folder can have another name now
       if (resource === "projects" && (await dataSourceRequest(ctx))) return reply;
       if (resource === "projects" && project) {
         const record = await store.read(store.file(project, "project"));

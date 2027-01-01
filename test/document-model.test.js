@@ -5,7 +5,8 @@ import { documentHeadings, documentSection, documentReference, resolveDocument, 
 test("document references resolve stable vault paths and avoid ambiguous titles", () => {
   const a = { id: "d-a", file: "Projects/p-a/documents/d-a.md", title: "Brief" };
   const b = { id: "d-b", file: "Projects/p-a/documents/d-b.md", title: "Brief" };
-  assert.equal(documentReference(a), "Projects/p-a/documents/d-a");
+  // No folder in a new link: a project folder can get another name (F0.24-76).
+  assert.equal(documentReference(a), "d-a");
   assert.equal(resolveDocument("Projects/p-a/documents/d-a#Goals|Plan", [a, b]), a);
   assert.equal(resolveDocument("d-a.md", [a, b]), a);
   assert.equal(resolveDocument("Brief", [a, b]), null);
@@ -32,6 +33,8 @@ test("Obsidian URI opens the exact file and safely encodes device vault names an
   assert.equal(url.protocol, "obsidian:");
   assert.equal(url.searchParams.get("vault"), "My & work #vault");
   assert.equal(url.searchParams.get("file"), "Work notes/Pencils/Projects/p-a/documents/d-a.md");
+  // The folder of a project can have any name.
+  assert.equal(new URL(obsidianDocumentURI(record, { vault: "Work", folder: "Pencils", place: "Projects/Garden $& shed" })).searchParams.get("file"), "Pencils/Projects/Garden $& shed/documents/d-a.md");
   assert.equal(obsidianDocumentURI(record, {}), "");
   assert.throws(() => obsidianDocumentURI(record, { vault: "Work", folder: "../../Other" }));
   assert.throws(() => obsidianDocumentURI(record, { vault: 'Work', folder: '..' }), /Use a folder inside/);

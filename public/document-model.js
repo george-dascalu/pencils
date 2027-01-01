@@ -1,12 +1,13 @@
 import { documentCounts } from './document-performance.js';
+// The ID alone names a document in a link. A link with a folder breaks when the project folder gets another name.
 export function documentReference(record) {
-  return (record.file || record.id).replace(/\.md$/i, "");
+  return record.id;
 }
 
 export function resolveDocument(reference, documents) {
   const ref = reference.split("|")[0].split("#")[0].replace(/\.md$/i, "").replace(/^\.\//, "");
   if (!ref) return null;
-  const exact = documents.find(d => documentReference(d) === ref || d.id === ref);
+  const exact = documents.find(d => d.id === ref.split("/").pop());
   if (exact) return exact;
   const name = ref.split("/").pop().toLocaleLowerCase();
   const matches = documents.filter(d => d.id.toLocaleLowerCase() === name ||
@@ -89,11 +90,12 @@ export function documentSection(text, fragment) {
   return text.slice(headings[at].from, end);
 }
 
-export function obsidianDocumentURI(record, { vault, folder = "" }) {
+// `place`: the folder of the project on the disk. A record has an address with the ID of the project (server/names.js).
+export function obsidianDocumentURI(record, { vault, folder = "", place }) {
   if (!vault?.trim()) return "";
   const prefix = folder.trim().replaceAll("\\", "/").replace(/^\/+|\/+$/g, "");
   if (prefix.split("/").includes("..")) throw Error("Use a folder inside your Obsidian vault.");
-  const file = [prefix, record.file].filter(Boolean).join("/");
+  const file = [prefix, place ? record.file.replace(/^Projects\/[^/]+/, () => place) : record.file].filter(Boolean).join("/");
   if (!file || file.split("/").includes("..")) throw Error("This document has no valid vault path.");
   return `obsidian://open?${new URLSearchParams({ vault: vault.trim(), file })}`;
 }

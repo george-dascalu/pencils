@@ -6,9 +6,9 @@ import { documentSection } from '../public/document-model.js';
 
 test('embeds keep stable vault paths and encode fragment characters without changing the reference', () => {
   const record = { id: 'd-1', file: 'Projects/p/documents/d-1.md' };
-  assert.equal(embedReference(record), '![[Projects/p/documents/d-1]]');
-  assert.equal(embedReference(record, ['Heading', 'A # B']), '![[Projects/p/documents/d-1#Heading#A%20%23%20B]]');
-  assert.equal(embedReference(record, 'Rates & fees!B2:D12'), '![[Projects/p/documents/d-1#Rates%20%26%20fees!B2:D12]]');
+  assert.equal(embedReference(record), '![[d-1]]');
+  assert.equal(embedReference(record, ['Heading', 'A # B']), '![[d-1#Heading#A%20%23%20B]]');
+  assert.equal(embedReference(record, 'Rates & fees!B2:D12'), '![[d-1#Rates%20%26%20fees!B2:D12]]');
 });
 function table() {
   const value = blankTable('d-1');

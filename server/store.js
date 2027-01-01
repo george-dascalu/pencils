@@ -8,6 +8,7 @@ import { documentFolders, documentFolder } from "./document-folders.js";
 import { hierarchyError } from "../public/hierarchy-model.js";
 import { directory, projectPeople, membersForProject } from "./teams.js";
 import { installIdentity } from "./identity.js";
+import { installNames } from "./names.js";
 import { sourceList, sourcesOf } from "./source-join.js";
 import { dataSourceID, outsideSources, publicSource, withoutPlans } from "./data-sources.js";
 import fs from "node:fs/promises";
@@ -31,14 +32,13 @@ function parse(text, file, store) {
   text = text.replace(/^\uFEFF/, "");
   if (file.endsWith(".canvas") || /^\s*\{/.test(text)) {
     try {
-      const source = store.canvasSource(text),
-        parts = file.split(path.sep),
-        index = parts.lastIndexOf("Projects");
+      const [base, project] = store.address(file).split("/"),
+        source = store.canvasSource(text, base === "Projects" ? project : undefined);
       const name = path.basename(file, ".canvas");
       const defaults =
-        index >= 0
+        base === "Projects"
           ? {
-              project: parts[index + 1],
+              project,
               id: idPattern.test(name) ? name : `b-${hash(name).slice(0, 16)}`,
               title: name,
             }
@@ -65,13 +65,12 @@ function parse(text, file, store) {
         422,
         `Invalid YAML frontmatter in ${path.basename(file)}.`,
       );
-    const parts = file.split(path.sep),
-      index = parts.lastIndexOf("Projects");
+    const [base, project] = store.address(file).split("/");
     return {
       data: {
         id: path.basename(file, ".md"),
         kind: "note",
-        project: index >= 0 ? parts[index + 1] : undefined,
+        project: base === "Projects" ? project : undefined,
         title: path.basename(file, ".md"),
       },
       plain: true,
@@ -123,6 +122,8 @@ export class Store {
     this.changeLog=[];
     this.recentWrites=new Map();
     this.journal=new WriteJournal(this);
+    // The names on the disk (names.js). `stale`: they can be others now.
+    Object.assign(this, { places: new Map(), owners: new Map(), twins: new Map(), found: { warnings: [] }, names: null, turn: 0, stale: true });
   }
   async init() {
     // A single, restart-safe migration. Project paths, task IDs and canvas links stay stable.
@@ -131,11 +132,13 @@ export class Store {
         this.initialising = null;
         throw error;
       });
-    return this.initialising;
+    await this.initialising;
+    if (this.stale) await this.locate();
   }
   async initialise() {
     if (this.readOnly) return;
     await this.prepare();
+    await this.locate();
     await this.upgrade();
   }
   // What each device needs before it writes: the repair of a save that stopped, and the folders.
@@ -177,16 +180,11 @@ export class Store {
   }
   async upgrade() {
     await this.defaultOrganisation();
-    const entries = await fs.readdir(path.join(this.root, "Projects"), {
-      withFileTypes: true,
-    });
-    for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
+    for (const id of this.found.projects) {
       let file, record;
       try {
-        file = this.file(entry.name, "project");
+        file = this.file(id, "project");
         record = await this.read(file);
-        if (record.data.id !== entry.name) continue;
       } catch {
         continue;
       } // Unreadable notes remain untouched and are reported by list().
@@ -202,8 +200,8 @@ export class Store {
           record,
         );
       }
-      await this.ensureTaskIdentities(entry.name);
-      await this.migrateBoards(entry.name);
+      await this.ensureTaskIdentities(id);
+      await this.migrateBoards(id);
     }
   }
   // Serialize app writers; file revisions also detect edits from Obsidian/other clients.
@@ -211,6 +209,7 @@ export class Store {
     if (this.readOnly) return Promise.reject(readOnly());
     const next = this.queue.then(async () => {
       await this.init();
+      await this.relocate();
       await this.journal.start({ scoped: true });
       this.auditPending = new Map(); this.auditUser = user; this.auditAction = action;
       const version=this.version;
@@ -243,14 +242,22 @@ export class Store {
   changed(file=null, value=null) {
     this.version++;
     if (value?.kind === "task") this.noteRequests(value.project, [value]);
-    const relative=file?path.relative(this.root,file).split(path.sep).join('/'):"";
+    else if (value?.kind === "project" || value?.kind === "organisation") {
+      const base = value.kind === "project" ? "Projects" : "Organisations";
+      if (!this.places.has(`${base}/${value.id}`)) this.know(`${base}/${value.id}`, `${base}/${value.kind === "project" ? path.basename(path.dirname(file)) : path.basename(file, ".md")}`);
+    }
+    const relative=file?this.address(file):"";
     if (!value) {
+      // A new name, a new folder, or a note that can have another ID now.
+      const [, place] = /^((?:Projects|Organisations)\/[^/]+?)(?:\.md)?(?:\/.*)?$/.exec(relative) || [], known = this.places.has(place);
+      if (!file || (place && (!known || /^(?:Projects\/[^/]+\/project|Organisations\/[^/]+)\.md$/.test(relative)))) this.stale = true;
+      if (place && !known) file = null;
       // Not this store's own write (another app, a restore, a rollback): read the project's cards afresh.
       const owner = file ? /^Projects\/([\w-]+)\/(?:tasks\/|identity\.md$)/.exec(relative)?.[1] : null;
       if (!file || owner) this.distrust(owner);
     }
-    const match=/^Projects\/([\w-]+)\/(?:(tasks|boards|documents)\/([\w-]+)\.(md|canvas)|project\.md)$/.exec(relative);
-    const identity=/^Projects\/([\w-]+)\/identity\.md$/.exec(relative);
+    const match=file && /^Projects\/([\w-]+)\/(?:(tasks|boards|documents)\/([\w-]+)\.(md|canvas)|project\.md)$/.exec(relative);
+    const identity=file && /^Projects\/([\w-]+)\/identity\.md$/.exec(relative);
     const record=match?{project:match[1],kind:match[2] || "project",id:match[3] || match[1]}:identity?{project:identity[1],kind:"identity",id:"identity"}:null;
     // A changed workflow can turn files that weren't cards into cards.
     if (record?.kind === "project") this.distrust(record.project);
@@ -392,18 +399,17 @@ export class Store {
     return true;
   }
   projectDir(id) {
-    return path.join(this.root, "Projects", validId(id));
+    return this.spot("Projects", id);
   }
   organisationFile(id) {
-    return path.join(this.root, "Organisations", `${validId(id)}.md`);
+    return `${this.spot("Organisations", id)}.md`;
   }
   file(project, kind, id) {
     const dir = this.projectDir(project);
     return kind === "project"
       ? path.join(dir, "project.md")
       : kind === "boards"
-        ? this.canvasFiles?.get(`${project}/${id}`) ||
-          path.join(dir, kind, `${validId(id)}.canvas`)
+        ? path.join(dir, kind, path.basename(this.canvasFiles?.get(`${project}/${id}`) || `${validId(id)}.canvas`))
         : path.join(dir, kind, `${validId(id)}.md`);
   }
   async safe(file) {
@@ -457,7 +463,8 @@ export class Store {
       ...(record.data.kind === "board" && record.data.operations ? { operations: record.data.operations.map(({ changes, ...operation }) => changes.length > 1000 ? operation : { ...operation, changes }) } : {}),
       body: record.body,
       revision: record.revision,
-      file: path.relative(this.root, file).split(path.sep).join("/"),
+      file: this.address(file),
+      ...(record.data.kind === "project" && { place: path.relative(this.root, path.dirname(file)).split(path.sep).join("/") }), // where a person finds it
     };
   }
   boardSummary(record, file) {
@@ -465,8 +472,8 @@ export class Store {
     return { ...value, summary: true, nodeCount: nodes.length, strokeCount: nodes.filter(n => n.type === "draw").length };
   }
   // The JSON Canvas document of a board in its file. A host for another app, such as Obsidian, writes it in its own way.
-  canvasSource(text) { return JSON.parse(text); }
-  canvasText(document) { return JSON.stringify(document, null, 2) + "\n"; }
+  canvasSource(text, project) { const source = JSON.parse(text); return this.addressed(source, project ?? source?.pencils?.project); }
+  canvasText(document) { return JSON.stringify(this.placed(document), null, 2) + "\n"; }
   async write(file, data, markdown, existing) {
     if (this.readOnly) throw readOnly();
     await this.safe(file);
@@ -560,17 +567,14 @@ export class Store {
   }
   async listOrganisations() {
     await this.init();
-    const dir = path.join(this.root, "Organisations");
-    await this.safe(dir);
-    const entries = await fs.readdir(dir, { withFileTypes: true });
+    await this.relocate();
     const organisations = [],
-      warnings = [];
-    for (const entry of entries) {
-      if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
+      warnings = this.found.warnings.filter((text) => text.startsWith("Organisations"));
+    for (const id of this.found.organisations) {
       try {
-        organisations.push(await this.getOrganisation(entry.name.slice(0, -3)));
+        organisations.push(await this.getOrganisation(id));
       } catch (error) {
-        warnings.push(`Organisations/${entry.name}: ${error.message}`);
+        warnings.push(`${this.placeOf(`Organisations/${id}.md`)}: ${error.message}`);
       }
     }
     organisations.sort((a, b) => a.title.localeCompare(b.title));
@@ -623,19 +627,12 @@ export class Store {
     const { organisations, warnings: organisationWarnings } =
       await this.listOrganisations();
     const organisationIds = new Set(organisations.map((o) => o.id));
-    await this.safe(path.join(this.root, "Projects"));
-    const entries = await fs.readdir(path.join(this.root, "Projects"), {
-      withFileTypes: true,
-    });
     const projects = [],
-      warnings = [...organisationWarnings];
-    for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
+      warnings = [...organisationWarnings, ...this.found.warnings.filter((text) => !text.startsWith("Organisations"))];
+    for (const id of this.found.projects) {
       try {
-        const file = this.file(entry.name, "project");
+        const file = this.file(id, "project");
         const record = await this.read(file);
-        if (record.data.id !== entry.name)
-          throw new Problem(422, "Project ID must match its folder name.");
         if (!organisationIds.has(record.data.organisation))
           throw new Problem(
             422,
@@ -644,7 +641,7 @@ export class Store {
         if (organisation === null || record.data.organisation === organisation)
           projects.push(this.public(record, file));
       } catch (error) {
-        warnings.push(`${entry.name}: ${error.message}`);
+        warnings.push(`${this.placeOf(`Projects/${id}`).slice(9)}: ${error.message}`);
       }
     }
     projects.sort((a, b) => String(a.title).localeCompare(String(b.title)));
@@ -765,6 +762,7 @@ export class Store {
   }
   async readSnapshot(id, options = {}) {
     await this.init();
+    await this.relocate();
     await this.ensureTaskIdentities(id);
     const snapshotVersion=this.version;
     const file = this.file(id, "project");
@@ -1112,3 +1110,4 @@ installWorkspace(Store);
 installCanvas(Store);
 
 installIdentity(Store);
+installNames(Store);

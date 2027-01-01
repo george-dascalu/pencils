@@ -977,7 +977,7 @@ export function installFeatures(ctx) {
       const { kind, id, project, key, title } = chosen.dataset;
       // Documents resolve links to cards and documents of their own project only.
       if (kind === "board" || kind === "view" || project !== state.project?.id) { toast("Alt+Enter links cards and documents of this project.", true); return; }
-      const link = kind === "card" ? `[[${key || id}]]` : `[[Projects/${project}/documents/${id}|${title.replace(/[[\]|]/g, "")}]]`;
+      const link = kind === "card" ? `[[${key || id}]]` : `[[${id}|${title.replace(/[[\]|]/g, "")}]]`;
       closeDialog();
       if (!documents.insertText(link)) toast("Open a document to insert a link.", true);
     } else if (event.key === "Enter" && event.target.id === "global-search-input") {

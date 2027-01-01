@@ -143,13 +143,14 @@ export function installRecovery(Store) {
         !/^(Projects|Organisations)\//.test(relative)
       )
         throw new Problem(400, "Invalid vault path.");
-      const file = path.resolve(this.root, relative);
+      const [, base, id, end] = /^(Projects|Organisations)\/([\w-]+)(\/.*|\.md)$/.exec(relative) || [];
+      const file = base && !this.owners.has(`${base}/${id}`) ? this.spot(base, id) + end : path.resolve(this.root, relative);
       if (!file.startsWith(this.root + path.sep))
         throw new Problem(400, "Invalid vault path.");
       return file;
     },
     async recordHistory(file, record) {
-      const relative = path.relative(this.root, file).split(path.sep).join("/");
+      const relative = this.address(file);
       const folder = path.join(this.root, ".history", digest(relative));
       await this.safe(folder);
       await fs.mkdir(folder, { recursive: true });
@@ -551,6 +552,7 @@ export function installRecovery(Store) {
         this.watch();
       }
       this.changed();
+      await this.locate();
       return { ok: true, backup: backup.id };
     },
     async trash() {
@@ -671,11 +673,12 @@ export function installRecovery(Store) {
       const source = kind === "project" ? this.projectDir(project) : file;
       const target = path.join(
         folder,
-        `${Date.now()}-${kind === "project" ? project : id}${kind === "project" ? "" : path.extname(file)}`,
+        `${Date.now()}-${kind === "project" ? path.basename(source) : `${id}${path.extname(file)}`}`,
       );
       await this.journal.move(source, target);
       this.auditRecord(current, null, "deleted");
       this.changed();
+      if (kind === "project") await this.locate();
       return { ok: true };
     },
     async restoreTask(project, id) {
@@ -696,6 +699,9 @@ export function installRecovery(Store) {
       if (item.kind === "project") {
         await this.getOrganisation(item.organisation);
         target = this.projectDir(item.id);
+        // The folder gets the name from before, if it is free.
+        const name = key.slice(key.indexOf("-") + 1);
+        if (!this.places.has(`Projects/${item.id}`) && !(await this.entries("Projects")).some((entry) => entry.name.normalize("NFC").toLowerCase() === name.normalize("NFC").toLowerCase())) target = path.join(this.root, "Projects", name);
       } else {
         await this.read(this.file(item.project, "project"));
         target = this.file(
@@ -715,6 +721,7 @@ export function installRecovery(Store) {
       await this.journal.move(path.join(this.root, ".trash", key), target);
       if (item.kind !== "project") this.auditRecord(null, await this.read(target), "restored");
       this.changed();
+      await this.locate();
       return { ok: true };
     },
   });

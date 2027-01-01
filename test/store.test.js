@@ -397,19 +397,16 @@ test("organisation and project files that don't match their names, and broken pa
   const { root, store, project } = await workspace(t);
   const second = await store.createOrganisation({ title: "Second" }), raw = await fs.readFile(path.join(root, second.file), "utf8");
   const organisations = {
-    "o-copied": raw,
     "o-kind": raw.replaceAll(second.id, "o-kind").replace("kind: organisation", "kind: project"),
     "o-untitled": raw.replaceAll(second.id, "o-untitled").replace("title: Second", 'title: ""'),
     "o-colour": raw.replaceAll(second.id, "o-colour").replace(/^color: .*$/m, "color: red"),
   };
+  // A copy has the ID of another one (names.test.js).
   for (const [id, text] of Object.entries(organisations)) await fs.writeFile(path.join(root, "Organisations", `${id}.md`), text);
-  await fs.mkdir(path.join(root, "Projects", "p-copied"));
-  await fs.copyFile(path.join(root, project.file), path.join(root, "Projects", "p-copied", "project.md"));
   const { projects, warnings } = await store.list();
   assert.deepEqual(projects.map((p) => p.id), [project.id]);
   for (const id of Object.keys(organisations)) assert.match(warnings.join("\n"), new RegExp(`Organisations/${id}\\.md: `), id);
-  assert.match(warnings.join("\n"), /Organisations\/o-copied\.md: Organisation ID and kind must match its file/);
-  assert.match(warnings.join("\n"), /Project ID must match its folder name/);
+  assert.match(warnings.join("\n"), /Organisations\/o-kind\.md: Organisation ID and kind must match its file/);
   // A task whose parent is gone, and one whose ancestors loop without it.
   const [orphan, start, b, c] = await Promise.all(["Orphan", "Start", "B", "C"].map((title) => store.createTask(project.id, { title })));
   const parent = async (task, id) => fs.writeFile(path.join(root, task.file), (await fs.readFile(path.join(root, task.file), "utf8")).replace("parent: null", `parent: ${id}`));

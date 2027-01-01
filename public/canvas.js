@@ -1531,9 +1531,12 @@ export function canvasFeatures(ctx) {
       return true;
     }
     if (action === "canvas-json") {
+      const file = encodeCanvas(board()), own = `Projects/${state.project.id}/`;
+      // The paths on the disk, so that Obsidian opens the cards and the pictures of the file.
+      for (const node of file.nodes) if (node.file?.startsWith(own)) node.file = `${state.project.place}/${node.file.slice(own.length)}`;
       saveFile(
         `${board().title}.canvas`,
-        JSON.stringify(encodeCanvas(board()), null, 2),
+        JSON.stringify(file, null, 2),
         "application/json",
       );
       return true;
