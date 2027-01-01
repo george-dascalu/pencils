@@ -135,7 +135,9 @@ export class BoardStore extends Store {
     try {
       await fs.writeFile(temporary, all);
       await this.journal.stage(copy, all, temporary);
-      await fs.rename(temporary, copy);
+      const sure = async () => this.saving?.touch(); // as in `replace` of names.js
+      await sure();
+      await fs.rename(temporary, copy, sure);
     } finally { await this.journal.drop(temporary); }
   }
   async keep(file, { log, added, whole, saves, said }) {

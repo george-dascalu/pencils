@@ -98,6 +98,7 @@ export const TIERS = [
     "test/search.test.js", // search ranks cards, documents, boards
     "test/saving-lock.test.js", // the app and Obsidian save one at a time in one folder (data safety)
     "test/vault-folder-random.test.js", // the app and the plugin save at the same moment and stop at random (data safety)
+    "test/vault-folder-sleep.test.js", // a program sleeps before a file call of its save, and the other one saves (data safety)
     "test/vault-folder.test.js", // a folder of Obsidian in the app: its projects, versions, backup, and a folder that is away (data safety)
     "test/store.test.js", // projects, tasks, canvases persist as Markdown
     "test/sync-random.test.js", // two writers in random order lose no edit without a review

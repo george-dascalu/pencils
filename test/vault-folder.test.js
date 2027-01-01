@@ -13,32 +13,12 @@ import { HOME, homeNote } from "../server/home-note.js";
 import { RULES, withFolder } from "../server/vault-folder.js";
 import { createServer } from "../server/http/application.js";
 import { onDisk } from "./on-disk.js";
+import { plugin, setUp } from "./two-programs.js";
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const until = async (work) => { for (let n = 0; n < 100; n++) { if (await work()) return; await wait(20); } assert.fail("It did not come"); };
 const exists = (file) => fs.stat(file).then(() => true, () => false);
 
-// The plugin on a desktop: the home device. On the disk here, because the plugin itself has its own tests.
-async function plugin(folder, adapter = false) {
-  const store = Object.assign(new VaultStore(folder, { adapter }), { place: path.basename(folder), home: true, device: "desk0001", person: "Desk", saving: new SavingLock(fs, folder, "plugin"), recordHistory: async () => {}, autoBackup: async () => {} });
-  await store.mutate(() => {});
-  return store;
-}
-async function setUp(t, { lock = true, format, open = true, adapter } = {}) {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-folder-")), vault = path.join(root, "server"), folder = path.join(root, "obsidian", "Pencils"), stores = [];
-  await fs.mkdir(path.join(folder, "Projects"), { recursive: true });
-  const note = homeNote("0f0f0f0f-0000-4000-8000-000000000001", "Desk");
-  await fs.writeFile(path.join(folder, HOME), format ? note.replace(/format: \d+/, `format: ${format}`) : note);
-  const desk = await plugin(folder, adapter), server = new Store(vault);
-  const garden = await desk.mutate(() => desk.createProject({ title: "Garden" })), dig = await desk.mutate(() => desk.createTask(garden.id, { title: "Dig the beds" }));
-  const own = await server.mutate(() => server.createProject({ title: "House" })), paint = await server.mutate(() => server.createTask(own.id, { title: "Paint the door" }));
-  if (!lock) await fs.rm(path.join(folder, ".pencils", "saving.last"));
-  const app = () => { const one = withFolder(new Store(vault), folder, "Pencils"); stores.push(one); return one; };
-  t.after(async () => { for (const one of [desk, ...stores]) one.close(); await wait(20); await Promise.race([Promise.all([desk, ...stores].map((one) => one.queue)), wait(300)]); await fs.rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }); });
-  const store = app();
-  if (open) await store.init();
-  return { root, vault, folder, desk, server, store, app, garden, dig, own, paint, disk: (...address) => onDisk(folder, ...address) };
-}
 const titles = async (store) => (await store.list()).projects.map(({ title }) => title);
 
 test("the app shows the projects of both places, and a change goes into the files of the vault", async (t) => {
@@ -350,6 +330,38 @@ for (const wakes of [true, false]) test(`Obsidian ${wakes ? "sleeps" : "stops"} 
   if (wakes) await assert.rejects(save, { status: 423 });
   else { await slept; desk.close(); await desk.journal.handle.close(); await complete(); last = await plugin(folder); t.after(() => last.close()); }
   for (const one of [last, inner]) { one.changed(null); const { tasks } = await one.snapshot(id); assert.deepEqual(tasks.filter((card) => card.recurrence_source === daily.id).map((card) => card.id), [tasks.find((card) => card.id === daily.id).recurrence_next]); }
+});
+
+// The app takes the lock of a stopped Obsidian, and its repair does not end. The next start of the app still owes it.
+for (const how of ["stops", "has a full disk"]) test(`the app ${how} while it takes the half save of Obsidian back: it does that at its next start`, async (t) => {
+  const { store, desk, garden, app } = await setUp(t), id = garden.id, { saving, write } = desk, daily = await desk.mutate(() => desk.createTask(id, { title: "Water", due: "2027-01-02", recurrence: { unit: "day", interval: 1 } }));
+  const slept = new Promise((done) => { desk.write = async (...all) => { if (desk.address(all[0]).endsWith(`${daily.id}.md`)) { clearInterval(saving.beat); done(); await new Promise(() => {}); } return write.apply(desk, all); }; });
+  desk.mutate(() => desk.updateTask(id, daily.id, { status: "done", revision: daily.revision }));
+  await slept;
+  desk.close();
+  await desk.journal.handle.close();
+  const { journal, saving: lock } = store.of(id), add = (one) => one.mutate(() => one.createTask(id, { title: "Plant" }), { project: id });
+  lock.patience = 100;
+  const begun = new Promise((done) => { journal.repair = async () => { done(); if (how !== "stops") throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" }); await new Promise(() => {}); }; }), first = add(store);
+  if (how === "stops") { await begun; clearInterval(lock.beat); store.close(); for (const one of [journal, store.journal]) await one.handle?.close(); } else await assert.rejects(first, { code: "ENOSPC" });
+  const again = app();
+  await again.init();
+  await add(again);
+  assert.deepEqual(await fs.readdir(desk.journal.root), []);
+  assert.deepEqual((await again.snapshot(id)).tasks.map(({ title, status }) => `${title} ${status}`).sort(), ["Dig the beds todo", "Plant todo", "Water todo"]);
+});
+
+test("Obsidian stops in a save of a folder that the app cannot use: the app saves in the other projects", async (t) => {
+  const { store, desk, garden, folder, root } = await setUp(t, { adapter: true }), other = await desk.mutate(() => desk.createProject({ title: "Far" })), card = await desk.mutate(() => desk.createTask(other.id, { title: "Walk" })), { replace } = desk;
+  const stopped = new Promise((done) => { desk.replace = async (...files) => { await replace.apply(desk, files); done(); await new Promise(() => {}); }; });
+  desk.mutate(() => desk.updateTask(other.id, card.id, { body: "Half", revision: card.revision }));
+  await stopped;
+  await fs.rename(path.join(folder, "Projects", "Far"), path.join(root, "far"));
+  await fs.symlink(path.join(root, "far"), path.join(folder, "Projects", "Far"));
+  clearInterval(desk.saving.beat);
+  store.of(garden.id).saving.patience = 100;
+  await store.mutate(() => store.createTask(garden.id, { title: "Plant" }), { project: garden.id });
+  assert.equal((await fs.readdir(desk.journal.root)).length, 1); // Obsidian takes it back at its start
 });
 
 test("after a lost lock between two new names, the list has the old titles at once", async (t) => {
