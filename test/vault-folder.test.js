@@ -90,6 +90,33 @@ test("the app finds a card at once after the plugin gave its file another name",
   assert.equal((await ask("GET", "/tasks/t-12345678")).status, 404);
 });
 
+test("a card that gets another name while the app reads the list stays in the list", async (t) => {
+  const { store, garden, dig, disk } = await setUp(t), inner = store.of(garden.id), file = inner.file(garden.id, "tasks", dig.id), read = inner.read.bind(inner);
+  let renamed = false;
+  inner.read = async (one) => {
+    if (one === file && !renamed) { renamed = true; await fs.rename(file, path.join(path.dirname(file), "Dig deeper.md")); }
+    return read(one);
+  };
+  inner.changed(null);
+  const { tasks, warnings } = await store.snapshot(garden.id);
+  assert.equal(renamed, true);
+  assert.deepEqual([tasks.map(({ id }) => id), warnings], [[dig.id], []]);
+});
+
+test("a name that goes away while the app reads the names is free for another card", async (t) => {
+  const { store, garden, dig, disk } = await setUp(t), inner = store.of(garden.id), water = await store.mutate(() => store.createTask(garden.id, { title: "Water" }), { project: garden.id });
+  const old = inner.file(garden.id, "tasks", dig.id), other = inner.file(garden.id, "tasks", water.id), identify = inner.identify.bind(inner);
+  inner.identify = async (file) => {
+    if (file === old) { inner.identify = identify; await fs.rename(old, path.join(path.dirname(old), "Dig deeper.md")); }
+    return identify(file);
+  };
+  await inner.lookAgain();
+  await fs.rename(other, old);
+  inner.changed(null);
+  const { tasks, warnings } = await store.snapshot(garden.id);
+  assert.deepEqual([tasks.map(({ id }) => id).sort(), warnings], [[dig.id, water.id].sort(), []]);
+});
+
 test("a change in Obsidian comes to the open page as a small change", async (t) => {
   const { store, garden, dig, disk } = await setUp(t);
   store.watch();
@@ -247,6 +274,80 @@ test("a change of an organisation stays when the folder was away, and a person t
   await until(async () => (await people(next)).length === 0);
 });
 
+const firm = async (store) => { if (store instanceof VaultStore) store.changed(null); return (await store.listOrganisations()).organisations[0]; };
+const BOB = { id: "bob-0001", name: "Bob" }, CY = { id: "cy-00001", name: "Cy" };
+// Both sides agree on this organisation, and then the folder goes away.
+async function apart(t, input) {
+  const all = await setUp(t), { folder, desk, store, garden } = all, { saving } = store.of(garden.id);
+  await change(store, input);
+  await until(async () => (await people(desk)).length === input.people.length);
+  await store.mutate(() => {});
+  await fs.rename(folder, `${folder}-away`);
+  await store.ready();
+  return { ...all, saving, back: () => fs.rename(`${folder}-away`, folder) };
+}
+
+test("a new note of an organisation in Obsidian does not take the people of the app away", async (t) => {
+  const { desk, store } = await setUp(t);
+  await change(store, { title: "Ludo", people: [ADA, BOB] });
+  await until(async () => (await people(desk)).length === 2);
+  await store.mutate(() => {});
+  const { id } = await firm(desk), file = desk.organisationFile(id);
+  await fs.writeFile(file, (await fs.readFile(file, "utf8")).replace(/^title: .*$/m, "title: Our organisation").replace(/^created: .*$/m, "created: 2027-02-02T10:00:00.000Z").replace(/^people:\n(?: .*\n|-.*\n)+/m, "people: []\n"));
+  assert.deepEqual(await people(desk), []);
+  store.of((await store.list()).projects.find(({ title }) => title === "Garden").id).changed(null);
+  await store.mutate(() => {});
+  await change(store, { color: "#112233" });
+  for (const one of [store, desk]) assert.deepEqual([(await firm(one)).title, await people(one)], ["Ludo", ["Ada", "Bob"]]);
+});
+
+test("two changes of one team and of one person join", async (t) => {
+  const { desk, store, back } = await apart(t, { people: [ADA, BOB, CY], teams: [CREW] });
+  await change(store, { people: [{ ...ADA, capacity: 30 }, BOB, CY], teams: [{ ...CREW, members: [ADA.id, BOB.id] }] });
+  await back();
+  await change(desk, { people: [{ ...ADA, name: "Ada L" }, BOB, CY], teams: [{ ...CREW, name: "The crew", members: [ADA.id, CY.id] }] });
+  await store.ready();
+  for (const one of [store, desk]) await until(async () => (await firm(one)).teams[0].members.length === 3);
+  for (const one of [store, desk]) { const { people: [ada], teams: [crew] } = await firm(one); assert.deepEqual([ada.name, ada.capacity, crew.name, [...crew.members].sort()], ["Ada L", 30, "The crew", [ADA.id, BOB.id, CY.id].sort()]); }
+});
+
+test("a person that the app added while the folder was away goes out with the next save", async (t) => {
+  const { desk, store, back } = await apart(t, { people: [BOB] });
+  await change(store, { people: [BOB, ADA] });
+  const before = await firm(store);
+  await back();
+  await store.mutate(async () => store.updateOrganisation(before.id, { people: [BOB], revision: (await store.getOrganisation(before.id)).revision }));
+  for (const one of [store, desk]) assert.deepEqual(await people(one), ["Bob"]);
+});
+
+test("a join of an organisation that failed comes again", async (t) => {
+  const { desk, store, saving, back } = await apart(t, { people: [BOB] }), take = saving.take.bind(saving);
+  await change(store, { people: [BOB, ADA] });
+  saving.patience = 50;
+  let failed = 0;
+  saving.take = async () => { failed++; throw Object.assign(new Error("ENOSPC: no space left"), { code: "ENOSPC" }); };
+  await back();
+  await store.ready();
+  await until(() => failed);
+  const now = await change(store, { color: "#112233" }); // without the lock of the folder the change waits in the app
+  assert.equal(now.color, "#112233");
+  saving.take = take;
+  await until(async () => { await store.ready(); return (await people(desk)).length === 2; });
+  assert.equal((await firm(desk)).color, "#112233");
+});
+
+test("a property of a person that only the note has does not stop the next changes", async (t) => {
+  const { desk, store, garden } = await setUp(t);
+  await change(store, { people: [BOB] });
+  await until(async () => (await people(desk)).length === 1);
+  const file = desk.organisationFile((await firm(desk)).id);
+  await fs.writeFile(file, (await fs.readFile(file, "utf8")).replace(/^( *)name: Bob$/m, "$1name: Bob\n$1nickname: B"));
+  store.of(garden.id).changed(null);
+  await store.of(garden.id).outside(file);
+  for (const color of ["#112233", "#445566"]) await change(store, { color });
+  assert.equal((await firm(desk)).color, "#445566");
+});
+
 test("with an old plugin, a change of an organisation waits in the app", async (t) => {
   const { folder, desk, store } = await setUp(t, { lock: false });
   await change(store, { people: [ADA] });
@@ -304,6 +405,16 @@ test("two folders with one ID do not stop a save in another project of the folde
   await fs.writeFile(path.join(folder, ".pencils", "saving.last"), "plugin");
   const saved = await store.mutate(() => store.updateTask(shed.id, card.id, { title: "Sweep well", revision }), { project: shed.id });
   assert.equal(saved.title, "Sweep well");
+});
+
+test("the log of a board says when an earlier title came back", async (t) => {
+  const { garden, store } = await setUp(t), id = garden.id, inner = store.of(id), save = (work) => store.mutate(work, { project: id });
+  const made = await save(() => store.createBoard(id, { title: "Plan" })), now = async () => (await store.snapshot(id)).boards.find((board) => board.id === made.id);
+  const first = await now(), gap = async () => (await inner.log(inner.file(id, "boards", made.id))).at(-1).gap;
+  await save(async () => store.updateBoard(id, made.id, { title: "Plan B", revision: first.revision }));
+  assert.equal(await gap(), undefined);
+  await save(async () => store.restoreVersion(`Projects/${id}/boards/${made.id}.canvas`, first.revision, (await now()).revision));
+  assert.deepEqual([(await now()).title, await gap()], ["Plan", true]);
 });
 
 test("an earlier version of a board that the app puts back does not go when a phone sends its own version", async (t) => {

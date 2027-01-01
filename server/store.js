@@ -794,9 +794,11 @@ export class Store {
         if (kind === "documents") this.validateDocument(record.data);
         return { item: kind === "boards" && options.summaries && options.board !== record.data.id ? this.boardSummary(record, file) : this.public(record, file) };
       } catch (error) {
-        return { warning: `${kind}/${entry.name}: ${error.message}` };
+        return { warning: `${kind}/${entry.name}: ${error.message}`, gone: error.status === 404 };
       }
       }));
+      // Another program gave a file its new name after the list of the folder was read.
+      if (!options.again && results.some(({ gone }) => gone)) return this.readChildren(project, kind, { ...options, again: true });
       for (const result of results) {
         if (result.item) items.push(result.item);
         else if (result.warning) warnings.push(result.warning);

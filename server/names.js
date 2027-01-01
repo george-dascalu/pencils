@@ -111,11 +111,13 @@ export function installNames(Store) {
     async fileNames(project, kind, old, dirty) {
       const [end, what] = KINDS[kind], folder = path.join(this.projectDir(project), kind), all = new Map(), groups = new Map(), one = { all, folded: new Map(), ids: new Map(), names: new Map(), copies: new Map(), twins: new Map() };
       const names = (await this.entries(path.relative(this.root, folder))).filter((entry) => entry.isFile() && entry.name.endsWith(end)).map(({ name }) => name.slice(0, -end.length));
-      const others = names.filter((name) => !OWN.test(name));
+      let others = names.filter((name) => !OWN.test(name));
       for (let start = 0; start < others.length; start += 16) await Promise.all(others.slice(start, start + 16).map(async (name) => {
         const file = path.join(folder, name + end), before = !dirty.has(file) && old?.all.get(name);
-        all.set(name, before || await this.identify(file).catch(() => ({})));
+        const now = before || await this.identify(file).catch((error) => (missing(error) ? null : {}));
+        if (now) all.set(name, now); // without one, another program gave the file a new name in this moment
       }));
+      others = others.filter((name) => all.has(name));
       for (const name of others) one.folded.set(fold(name), name);
       for (const name of others) { const { id } = all.get(name); if (id) groups.set(id, [...(groups.get(id) || []), name]); }
       const owned = new Set(names.filter((name) => OWN.test(name)));

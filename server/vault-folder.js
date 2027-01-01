@@ -13,6 +13,7 @@ import { randomUUID } from "node:crypto";
 import { FORMAT, HOME, homeOf } from "./home-note.js";
 import { Problem } from "./problem.js";
 import { SavingLock } from "./saving-lock.js";
+import { directory } from "./teams.js";
 import { VaultStore } from "./vault-store.js";
 import { DEFAULT_ORGANISATION } from "./values.js";
 
@@ -25,28 +26,32 @@ export const RULES = new Set([...FIRST, ...SERVER, ...OWN]);
 
 const exists = (file, mode) => fs.access(file, mode).then(() => true, () => false);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const pairs = (file) => fs.readFile(file, "utf8").then((text) => new Map(JSON.parse(text))).catch(() => new Map());
 
 // An organisation in both places is one. `old` is what both notes had before; at the first start, that is a new
 // organisation. A change on one side goes to the other one. If both sides changed one value, the newer note counts.
 const NEW = { title: "Our organisation", color: "#66856f", people: [], teams: [] };
-const shared = (data) => Object.fromEntries(Object.entries(NEW).map(([name, value]) => [name, data[name] ?? value]));
+const shared = ({ title, color, people, teams }) => ({ title: title ?? NEW.title, color: color ?? NEW.color, ...JSON.parse(JSON.stringify(directory(people, teams))) });
+function joinValue(old, a, b, later) {
+  if (same(a, b) || same(b, old)) return a;
+  if (same(a, old)) return b;
+  if (a === undefined || b === undefined) return a ?? b; // one side took it out, and the other side changed it
+  const join = (old, a, b) => [...new Set([...a.keys(), ...b.keys()])].map((key) => [key, joinValue(old.get(key), a.get(key), b.get(key), later)]).filter(([, value]) => value !== undefined);
+  if ([a, b].every(Array.isArray)) return join(...[old ?? [], a, b].map((list) => new Map(list.map((one) => [one.id ?? one, one])))).map(([, value]) => value);
+  if ([a, b].every((one) => one && typeof one === "object")) return Object.fromEntries(join(...[old ?? {}, a, b].map((one) => new Map(Object.entries(one)))));
+  return later(a, b);
+}
 function joinOrganisation(old, app, folder) {
-  const pick = (old, a, b) => (same(a, b) || same(b, old) || b === undefined ? a : same(a, old) || a === undefined || folder.updated > app.updated ? b : a);
-  const gone = (old, a, b) => old && (!a && same(b, old) || !b && same(a, old)); // one side took it out
-  const list = (name) => {
-    const [before, mine, theirs] = [old, app, folder].map((one) => new Map((one[name] ?? []).map((item) => [item.id, item])));
-    return [...new Set([...mine.keys(), ...theirs.keys()])].flatMap((id) => { const all = [before, mine, theirs].map((one) => one.get(id)); return gone(...all) ? [] : [pick(...all)]; });
-  };
+  const now = joinValue(shared(old), shared(app), shared(folder), (a, b) => (folder.updated > app.updated ? b : a));
   const used = new Set(), named = (one) => { // two people with one name can be two people, and the projects have their IDs
     let { name } = one;
     for (let n = 1; used.has(name.trim().toLowerCase()); n++) name = `${one.name.trim().slice(0, 85)} (Obsidian${n > 1 ? ` ${n}` : ""})`;
     used.add(name.trim().toLowerCase());
     return { ...one, name };
   };
-  const people = list("people").map(named), known = new Set(people.map(({ id }) => id));
+  const people = now.people.map(named), known = new Set(people.map(({ id }) => id));
   used.clear();
-  const teams = list("teams").map(named).map((team) => ({ ...team, members: (team.members ?? []).filter((id) => known.has(id)) }));
-  return { title: pick(old.title, app.title, folder.title), color: pick(old.color, app.color, folder.color), people, teams };
+  return { ...now, people, teams: now.teams.map(named).map((team) => ({ ...team, members: team.members.filter((id) => known.has(id)) })) };
 }
 const byTitle = (list) => list.sort((a, b) => String(a.title).localeCompare(String(b.title)));
 
@@ -59,7 +64,7 @@ export function withFolder(main, root, place) {
     closed: `Pencils cannot write in the folder "${place}" of your Obsidian vault. You can look at its projects here, but not change them.`,
     old: `Update the Pencils plugin in Obsidian on this computer, and open Obsidian one time. Until then you can look at the projects of the folder "${place}" here, but not change them.`,
   };
-  let folder = null, away = true, problem = texts.away, known = null, agreed = null, joined = false, looking = null, watching = false;
+  let folder = null, away = true, problem = texts.away, known = null, agreed = null, joined = null, noLock = false, owed = 0, looking = null, watching = false;
 
   const open = async () => {
     await fs.mkdir(kept, { recursive: true });
@@ -87,7 +92,7 @@ export function withFolder(main, root, place) {
       await joins(file);
       if (store.readOnly) return;
       if (store.lastBackupDay !== today()) await store.mutate(() => {}).catch(report); // the day's backup, also on a day with changes only in Obsidian
-      if (!file || file.startsWith(path.join(root, "Organisations") + path.sep)) await own.mutate(mirror).catch(report);
+      if (!file || file.startsWith(path.join(root, "Organisations") + path.sep)) await join();
     };
     await store.init();
     folder = store;
@@ -98,7 +103,7 @@ export function withFolder(main, root, place) {
 
   // At each request and each save, because the disk, the form of the files and the plugin can change at any time.
   const look = () => (looking ||= (async () => {
-    known ||= new Map(await fs.readFile(ids, "utf8").then(JSON.parse).catch(() => []));
+    known ||= await pairs(ids);
     const note = await fs.readFile(path.join(root, HOME), "utf8").catch(() => null), back = away, closed = problem;
     away = note === null || !(await exists(path.join(root, "Projects")));
     problem = away ? texts.away : (homeOf(note)?.format ?? 0) > FORMAT ? texts.newer : !(await exists(path.join(root, ".pencils", "saving.last"))) ? texts.old : !(await exists(path.join(root, ".pencils"), fs.constants.W_OK)) ? texts.closed : null;
@@ -107,7 +112,7 @@ export function withFolder(main, root, place) {
     try {
       if (!folder) await open();
       else if (back) { folder.rewatch(); folder.changed(); }
-      if (closed && !problem) own.mutate(mirror).catch(report); // what changed on one side in that time
+      if (!problem && (closed || (owed && Date.now() > owed))) join(); // what changed on one side in that time
       if (folder.stale) await folder.init();
       await remember();
     } catch (error) { report(error); away = true; problem = `Pencils cannot open the folder "${place}" of your Obsidian vault: ${error.message}`; }
@@ -139,22 +144,26 @@ export function withFolder(main, root, place) {
   const organisationOf = (id) => (!organisation(main, id) && !away && organisation(folder, id) ? folder : main);
 
   // The organisations that are in both places. The data sources stay apart, because each program reads its own.
-  const inBoth = async () => (!folder || folder.readOnly ? [] : (await folder.listOrganisations()).organisations.filter(({ id }) => organisation(main, id)));
+  const inBoth = async () => (!folder || folder.readOnly || noLock ? [] : (await folder.listOrganisations()).organisations.filter(({ id }) => organisation(main, id)));
   const mirror = async () => {
-    joined = true;
-    agreed ||= new Map(await fs.readFile(notes, "utf8").then(JSON.parse).catch(() => []));
+    agreed ||= await pairs(notes);
     for (const one of await inBoth()) {
-      const mine = await main.getOrganisation(one.id), now = joinOrganisation(agreed.get(one.id) ?? NEW, mine, one);
+      const mine = await main.getOrganisation(one.id), before = agreed.get(one.id);
+      let now;
+      // Another note with this ID knows nothing of the people that were in the one before it: the folder is a new one, or a person removed the note.
+      try { now = joinOrganisation(joined.get(one.id) ?? (before?.created === one.created ? before : NEW), mine, one); } catch (error) { report(new Error(`${one.title}: ${error.message}`)); continue; } // a person wrote something into the note that Pencils cannot use
       for (const [store, old] of [[main, mine], [folder, one]]) if (!same(shared(old), now)) await store.updateOrganisation(one.id, { ...now, revision: old.revision });
+      joined.set(one.id, { created: one.created, ...now });
     }
   };
   // After the save, because only then both notes have it. A stop before this moment joins them again.
-  const agree = async () => {
-    joined = false;
+  const agree = async (now) => {
     const before = JSON.stringify([...agreed]);
-    for (const one of await inBoth()) { const now = shared(one); if (same(now, shared(await main.getOrganisation(one.id)))) agreed.set(one.id, now); }
+    for (const [id, one] of now) agreed.set(id, one);
     if (JSON.stringify([...agreed]) !== before) await fs.writeFile(notes, JSON.stringify([...agreed]));
   };
+  const again = () => { owed = Date.now() + 2 * folder.saving.patience; };
+  const join = () => { owed = 0; return own.mutate(mirror).catch((error) => { again(); report(error); }); };
 
   // No key of a project comes two times.
   const keys = [main, VaultStore.prototype].map((one) => one.keyOwners);
@@ -172,15 +181,18 @@ export function withFolder(main, root, place) {
       await look();
       if (project?.startsWith("p-")) return of(project).mutate(work, options); // the address can also name a data source
       if (folder?.readOnly !== false) return main.mutate(work, options);
-      let inside = false;
+      let inside = false, now;
+      const all = async () => { joined = new Map(); const result = await work(); now = joined; return result; };
       const result = await main.mutate(async () => {
-        try { return await folder.mutate(() => { inside = true; return work(); }, options); } catch (error) {
+        try { return await folder.mutate(() => { inside = true; return all(); }, options); } catch (error) {
           if (inside) throw error;
           report(error); // the folder gives no lock, for example on a full disk: a save for the app's own vault does not need it
-          return work();
+          noLock = true;
+          again();
+          try { return await all(); } finally { noLock = false; }
         }
       }, options);
-      if (joined) await agree().catch(report);
+      if (now.size) await agree(now).catch(report);
       return result;
     },
     async list(id = null) {

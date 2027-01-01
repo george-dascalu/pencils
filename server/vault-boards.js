@@ -176,7 +176,7 @@ export class BoardStore extends Store {
     const added = { save, base, ...(op && op.id !== before.at(-1)?.id && { op }), ...(existing && folder !== (existing.data.folder ?? null) && { folder }) };
     // Three things are not in the log: the return of an older version, and what Obsidian's own Canvas changed. With no checksum yet, the form shows it: a server writes two spaces.
     if (existing && (back || (existing.data.sum ? existing.data.sum !== drawing(existing.raw) : existing.raw.trimEnd() !== JSON.stringify(JSON.parse(existing.raw), null, 2)))) added.gap = true;
-    if (existing && !added.op && !equalValue([existing.data.nodes, existing.data.edges], [data.nodes, data.edges])) added.gap = true; // an earlier version that a person puts back has no list of changes
+    if (existing && !added.op && boardDifference(existing.data, data).length) added.gap = true; // an earlier version that a person puts back has no list of changes
     const start = old || before.map((op) => ({ save: 0, base: 0, op }));
     if (this.parts) added.parts = this.parts;
     else if (one.fine && equalValue(one.fine, existing?.data.saves)) added.parts = partsOf([...start.filter(({ save }) => save > base), added]); // this file needs none of them, and the next one can
