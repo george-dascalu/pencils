@@ -330,7 +330,6 @@
 .board-menu[open] > summary,
 .range-trigger:is(:hover, [aria-expanded="true"]) {
   background: var(--surface-soft, #edf1e7);
-  border-color: var(--green);
 }
 .board-menu > summary:focus-visible {
   outline: var(--focus-ring);

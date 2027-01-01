@@ -420,9 +420,6 @@ textarea,
   background: var(--task-field-color, var(--muted));
 }
 :is(.field-chip-priority, .canvas-task-priority, .task-picker[data-task-color="priority"] .task-picker-trigger, .spreadsheet td[data-column-key="priority"] .table-cell-value) { color: color-mix(in srgb, var(--task-field-color, var(--muted)) 72%, var(--ink)) !important; }
-/* Row targets are taller than the fields, so hover shades the field inside the target. */
-.field-box > .row-choice:hover { background-color: transparent !important; }
-.field-box > .row-choice:has(select:enabled):hover > :is(.field-chip, .task-assignee) { background-color: var(--surface-soft) !important; }
 /* Minimum widths in a narrow box (F0.22-3): the status keeps room for a short word and the date its
    start, so the date gives way first, cut with an ellipsis (its full value stays in the tooltip). */
 .field-box > :is(.row-status, .canvas-task-status, .field-chip-status) { min-width: var(--box-status-min); }

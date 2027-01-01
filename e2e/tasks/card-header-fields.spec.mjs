@@ -14,7 +14,7 @@ onDevices(['desktop','ipad','phone'],()=>{
     await target.focus();
     const control=device==='phone'?target:target.locator('..');
     await expect(control).toHaveCSS('outline-style','none');
-    const style=await control.evaluate(el=>{const s=getComputedStyle(el,'::after');return {height:parseFloat(s.height),outline:s.outlineStyle,offset:s.outlineOffset};});
+    const style=await control.evaluate(el=>{const s=getComputedStyle(el,'::before');return {height:parseFloat(s.height),outline:s.outlineStyle,offset:s.outlineOffset};});
     expect(style).toEqual({height:device==='desktop'?24:32,outline:'solid',offset:'-1px'});
     expect((await target.boundingBox()).height).toBeGreaterThanOrEqual(device==='desktop'?32:44);
     await target.click();await page.keyboard.press('Escape');

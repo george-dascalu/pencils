@@ -26,6 +26,7 @@ async function open(page, { seed = async () => ({}), count = 7, rows = "none" } 
   const dock = page.getByRole("button", { name: "Hide Unscheduled", exact: true });
   if (await dock.count()) await dock.click();
   await expect.poll(() => aligned(page)).toBe(true);
+  await expect(page.locator(".week-board-cell:not([data-cards])")).toHaveCount(0); // the far days are drawn too
   const saved = async (card) => (await app.store.snapshot(project.id)).tasks.find((t) => t.id === card.id);
   return { project, cards, saved };
 }
@@ -253,6 +254,20 @@ test("the focus stays on a card of several days while the days move", async ({ p
     await expect.poll(() => rest(page)).toBe(day);
     await expect(cell(page, day).locator(".week-board-title")).toBeFocused();
   }
+});
+
+test("a card of two tags keeps the focus in its row, and an open new card adds only its own row", async ({ page }) => {
+  await open(page, { rows: "tags", seed: async (add) => { await add("Pond survey", { start: "2026-10-30", due: "2026-11-12", tags: ["alpha", "garden"] }); await add("Old shed", { due: "2026-06-01", tags: ["zeta"] }); return {}; } });
+  const own = (day) => cell(page, day, "garden").locator(".week-board-title");
+  await own("2026-11-02").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => rest(page)).toBe("2026-11-03");
+  await expect(own("2026-11-03")).toBeFocused();
+  await page.locator("#filter-tag").selectOption(["garden", "zeta"], { force: true });
+  await expect.poll(() => rowNames(page)).toEqual(["alpha", "garden"]);
+  await cell(page, "2026-11-04", "garden").locator("[data-week-board-add]").click();
+  await expect(page.getByLabel("Card title")).toBeVisible();
+  expect(await rowNames(page)).toEqual(["alpha", "garden"]);
 });
 
 test("a row that a person drags stays, and the rows come to fit the days after the drop", async ({ page }) => {

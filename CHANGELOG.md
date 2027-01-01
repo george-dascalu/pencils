@@ -4,19 +4,7 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 
 ## Unreleased
 
-### Added
-- **F0.24-76** In the Obsidian plugin, you choose what a click on a card opens: Settings → Pencils → Open a card in.
-  - "A note beside the view" is as before. "A panel in the view" opens the card at the right of the same tab, as in the Pencils app, and opens no note.
-  - On a phone, a card always opens as its note. Links, Today and "Find a card" open the note too.
-
 ### Changed
-- **F0.24-77** Week moves left and right in one smooth movement, also when you scroll many times.
-  - Turns of Shift and the wheel that follow each other do not stop between the days. Before, each turn started again from a stop, and quick turns got lost.
-  - After a swipe on a trackpad, the days go on gently to the next day. Before, they went back.
-  - The left and right arrow keys move the days in the same way.
-- **F0.24-78** In Week, a new event opens from the line under the mouse, and has one colour from the line to the card.
-  - The name and the buttons then fade in, and the time stays in its place. Before, a green line became a green box, and then a blue form.
-  - With reduced motion nothing moves.
 - **F0.24-82** The Calendar has one Layout menu in its bar, in place of three controls.
   - It has the layouts, then the days, then Card IDs. The separate Days and IDs buttons are gone from the Calendar.
   - A layout or a number of days closes the menu. Card IDs goes on or off, and the menu stays open.
@@ -27,7 +15,32 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - The text "No cards scheduled this week." now lies over the empty days, and no longer pushes them down.
 - **F0.24-84** A test of the colour picker waits for the first save, so it does not fail on a busy computer. This changes nothing in the app.
 
+## 0.24.81 — 2027-01-01
+
+### Added
+- **F0.24-76** In the Obsidian plugin, you choose what a click on a card opens: Settings → Pencils → Open a card in.
+  - "A note beside the view" is as before. "A panel in the view" opens the card at the right of the same tab, as in the Pencils app, and opens no note.
+  - On a phone, a card always opens as its note. Links, Today and "Find a card" open the note too.
+
+### Changed
+- **F0.24-81** Each control that opens a menu now shows its states in one way: Status, Assignee, Priority, dates, tags and card type, the menus in the bar of each view, and the lists in Settings.
+  - Under the pointer, and while its menu is open, a control has a soft fill and no line. Before, some had an accent line, some had a fill, and some had no mark.
+  - After you choose with the mouse or a tap, no line stays. Before, a line stayed round Status and Assignee, but not round Priority.
+  - With the keyboard, one ring goes round the control, with room round the words. Before, it touched the words in the card, and two rings showed in Table and round the dates.
+  - In the card, the boxes of Assignee, Status, Priority and Dates have one size, which is the width of their menus, and a long value makes its box longer. The values stay in their place.
+  - In a menu, the chosen row has a fill and a tick, and no line.
+  - In the dark theme, the two lists in the sidebar show their arrow again.
+- **F0.24-77** Week moves left and right in one smooth movement, also when you scroll many times.
+  - Turns of Shift and the wheel that follow each other do not stop between the days. Before, each turn started again from a stop, and quick turns got lost.
+  - After a swipe on a trackpad, the days go on gently to the next day. Before, they went back.
+  - The left and right arrow keys move the days in the same way.
+- **F0.24-78** In Week, a new event opens from the line under the mouse, and has one colour from the line to the card.
+  - The name and the buttons then fade in, and the time stays in its place. Before, a green line became a green box, and then a blue form.
+  - With reduced motion nothing moves.
+
 ### Fixed
+- **F0.24-80** On a board, a double-click on the title of a card or a note puts the cursor in the title. Before, the cursor went to the text below it.
+  - Each key now types in the title. Before, a space was lost, `n` opened the New card form, and an arrow key left the title.
 - **F0.24-79** The New card form keeps its Project field when a project turns off Assignee, Status and Priority. Before, the field went away with them, and you could not choose the project of the card.
 
 ## 0.24.75 — 2027-01-01

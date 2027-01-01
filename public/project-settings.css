@@ -372,7 +372,6 @@
 #settings-panel .setting-control > :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea) {
   border: 1px solid var(--line);
   border-radius: var(--control-radius, 6px);
-  background-color: var(--surface);
   font-size: var(--control-font-size);
 }
 #settings-panel .setting-control > input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]) {

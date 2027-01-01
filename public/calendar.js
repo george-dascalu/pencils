@@ -205,7 +205,8 @@ export function calendarView(ctx) {
   function boardParts(days, view) {
     const field = rowField(), byDay = boardDays(shownTasks, days, view), placed = view.flatMap(day => byDay.get(day) || []), held = [...placed, ...create.boardDraft(view, field)];
     // The events of calendars have one row of their own, above the cards (F0.24-61).
-    const eventDays = boardDays(outside.between(days[0], days.at(-1)), days, view);
+    // In a long movement the days in view at its start can leave the grid, and their row stays until the days rest.
+    const eventDays = boardDays(outside.between(days[0] < view[0] ? days[0] : view[0], days.at(-1) > view.at(-1) ? days.at(-1) : view.at(-1)), days, view);
     // A card without a priority has priority None; statuses no longer in the workflow keep a row.
     const value = t => field === "none" ? "" : field === "priority" ? t.priority || "none" : field === "daypart" ? daypart(t) : t[field] || "";
     const inRow = (t, row) => field === "tags" ? inGroup(t, field, row) : value(t) === row;
@@ -1136,7 +1137,7 @@ export function calendarView(ctx) {
     if (glide) Object.assign(glide, { x: glide.x + by, to: glide.to + by, at: sc.scrollLeft });
   }
   // What tells a button or a field from the others, also after its card is drawn again.
-  const controlName = el => [el.name, el.className, el.getAttribute("aria-label"), el.dataset.date, el.dataset.calendarEvent, el.dataset.calendarEnd, el.closest("[data-calendar-card]")?.dataset.calendarCard].join();
+  const controlName = el => [el.closest(".week-board-row")?.dataset.row, el.name, el.className, el.getAttribute("aria-label"), el.dataset.date, el.dataset.calendarEvent, el.dataset.calendarEnd, el.closest("[data-calendar-card]")?.dataset.calendarCard].join();
   // Makes the children of an element these ones. What stays is the same element, so it keeps its focus.
   function keepChildren(parent, name, wanted) {
     const old = new Map([...parent.children].map(el => [name(el), el])), names = new Set(wanted.map(([key]) => key));
@@ -1188,7 +1189,7 @@ export function calendarView(ctx) {
     weekShow(sc, sc.scrollLeft / width, width);
     // The focus stays in the box that scrolls, so the arrow keys go on: on the same button of a card that is in another
     // cell now, if that is in view.
-    if (held && !sc.contains(document.activeElement)) ([...sc.querySelectorAll(".week-board-card :is(button, input, select)")].find(el => controlName(el) === focus && !el.closest("[inert]")) || sc).focus({ preventScroll: true });
+    if (held && !sc.contains(document.activeElement)) ([...sc.querySelectorAll(".week-board-cell :is(button, input, select)")].find(el => controlName(el) === focus && !el.closest("[inert]")) || sc).focus({ preventScroll: true });
   }
   // As in Month, days are added once a scroll settles. The columns that stay are the same elements, so they
   // keep their focus. A new event in view keeps the days as they are; out of view it goes with its day.

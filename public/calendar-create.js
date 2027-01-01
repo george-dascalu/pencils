@@ -137,7 +137,7 @@ export function calendarCreate(ctx, showDay) {
     },
     draftDay: () => draft?.week ? draft.day : '',
     // The new card of the Planner, if its day is one of `view`: its row stays while it is open.
-    boardDraft: (view, field) => current(draft) && !draft.week && draft.field === field && view.includes(draft.day) ? [draft.defaults] : [],
+    boardDraft: (view, field) => current(draft) && !draft.week && draft.field === field && view.includes(draft.day) ? [field === 'tags' ? { tags: draft.value ? [draft.value] : [] } : draft.defaults] : [],
     weekDraft(days) {
       observer.disconnect();
       if (!draft?.week) return;

@@ -218,8 +218,8 @@
 .calendar-zoom > .control-label { margin-right: auto; }
 .calendar-icon-select { position: relative; display: flex; align-items: center; gap: 4px; }
 .calendar-icon-select > select.sr-only { width: 1px !important; min-width: 0 !important; height: 1px !important; min-height: 0 !important; padding: 0 !important; }
-:is(.calendar-icon-select > button, #calendar-mode-button) { border: 1px solid var(--line); background: var(--surface); }
-#calendar-mode-button { justify-content: center; padding-inline: 0 !important; }
+.calendar-icon-select > button { border: 1px solid var(--line); background: var(--surface); }
+#calendar-mode-button { border: 1px solid var(--line); justify-content: center; padding-inline: 0 !important; }
 @media (min-width: 601px) {
   .calendar-icon-select > .board-menu > .board-menu-panel { width: 200px !important; }
   #calendar-mode-button > :is(.calendar-layout-value, .menu-caret) { display: none; }
@@ -507,12 +507,15 @@
 .week-board-fields > .row-status { flex: 1 1 0; min-width: 0; }
 /* WebKit lets the invisible native select's intrinsic text extend the card's scroll bounds. */
 .week-board-fields > .row-choice { overflow: clip; }
+/* The name starts at the edge of the field, so the box behind it starts 5px before it, inside the clip. */
+.week-board-fields > .row-assignee { --field-start: 0px; margin-inline-start: -5px; padding-inline-start: 5px; }
 .week-board-fields .field-chip-status { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* In a narrow column the fields take a second line before a status name is cut. */
 .week-board-cell .week-board-fields { flex-wrap: wrap; }
 .week-board-cell .week-board-fields > .row-status { flex: 0 1 auto; }
-/* The dot, the hours and the plus start where the title does. */
-.week-board-cell .week-board-fields .field-chip-status { padding-inline-start: 0 !important; }
+/* The dot, the hours and the plus start where the title does, and the dot's box 6px before it. */
+.week-board-cell .week-board-fields > .row-status { margin-inline-start: -6px; }
+.week-board-cell .week-board-fields .field-chip-status { padding-inline-start: 6px !important; }
 .week-board-cell .week-board-fields > .row-due { padding-inline-start: 0; }
 /* The row already names its value, so a card's box leaves that field out. */
 .week-board[data-rows="assignee"] .week-board-cell .week-board-fields > .row-assignee,
