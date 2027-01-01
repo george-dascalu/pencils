@@ -212,6 +212,23 @@ Existing Markdown/YAML boards migrate automatically on startup. Their exact orig
 
 Filesystem notifications refresh idle browsers when notes change externally. Only live project/organisation folders are watched; if the operating system runs out of watchers, the server falls back to five-second polling without stopping writes. A rebuildable in-memory parse index avoids reparsing unchanged notes; file timestamps and revisions are still checked before writes. Task views render pages of 100 items; timeline displays up to 200 dated tasks. The server still returns a project snapshot, so very large vaults may need more indexing/pagination work. Boards support 100,000 objects, 200,000 connectors and 10,000 frames, within a 128 MB board API request limit. Native Canvas file imports are limited to 64 MB. Dense/zoomed-out boards use a lightweight overview; selected objects retain editable detail. Single-object saves send guarded deltas and receive compact acknowledgements when the base revision matches; stale revisions and retries receive the full authoritative board. Initial loading and durable vault snapshots still scale with total board size. See [measured capacity and limitations](reports/2026-10-21-board-100k.md). Attachments support PNG/JPEG/GIF/WebP, PDF, text, Markdown, CSV and ZIP up to 10 MB.
 
+### One project in Obsidian and in the app
+
+With the Pencils plugin in Obsidian, the app can open the same projects from the same files. Use this when Obsidian and the app run on one computer.
+
+1. Update the plugin in that vault to the version of the app, and start Obsidian one time.
+2. Put two settings in `.env`: `OBSIDIAN_VAULT` is the path of the vault, and `OBSIDIAN_FOLDER` is the folder of Pencils in it, for example `Pencils`. Without Docker, give them to the Node process.
+3. Run `docker compose up -d`. The container gets only this folder, and nothing else of the vault.
+
+The app then shows the projects of the folder with its own projects. A change goes into the files of the vault, and a change in Obsidian shows in the app. Obsidian can be closed.
+
+- The plugin on the desktop stays the home device: it gives the files their names, keeps the register of the card numbers, and repairs notes.
+- Only one of the two programs saves at a time (`.pencils/saving.lock`). After a stop of one program in a save, the other one waits up to five seconds.
+- If the folder is not there, the app shows its own projects and a message. It makes no file in the folder. If the disk comes after the start of Docker, restart the app.
+- With an older plugin, or with files of a newer version, the app shows the projects of the folder but does not change them.
+- Versions and daily backups of the folder are on the disk of the server (`.pencils/vault-folder/`). The app shows these backups in Recovery. To put one back, download it and copy the files yourself.
+- If the server has an old copy of a project that is in the folder, only the one in the folder shows. Move the old copy out of `Projects/`.
+
 ## Recovery and concurrent editing
 
 - **History:** before a note is overwritten by the app, its previous exact contents are retained. Task/project/board history can restore a version while retaining the displaced version. External edits are captured when the app next replaces that note; this is not a complete filesystem audit log.

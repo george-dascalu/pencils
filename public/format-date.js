@@ -1,3 +1,4 @@
+// @ts-check
 // One date vocabulary for the whole app: "14 Oct" for days (with the year when
 // it differs from today), "14 Oct 2026, 19:18" for timestamps, and the short form
 // below for a card's date in a row, tile or chip. Date inputs keep the browser locale.

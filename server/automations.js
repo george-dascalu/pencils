@@ -240,6 +240,7 @@ export class Automations {
                 preview: false,
                 automatic: true,
               }),
+              { project: project.id },
             );
       }
     } finally {

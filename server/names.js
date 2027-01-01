@@ -51,7 +51,7 @@ const sameText = (names, what, title) => {
 
 export function installNames(Store) {
   Object.assign(Store.prototype, {
-    givesNames: true, // another device than the home device leaves the names to it (plugin/src/host.js)
+    givesNames: true, // another device than the home device leaves the names to it (vault-store.js)
     prefix: "", // what stands before "Projects/" in the boards: an app such as Obsidian can have Pencils in a folder
     async entries(...parts) {
       const dir = path.join(this.root, ...parts);

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { vaultSource } from "../scripts/deploy.mjs";
+import { obsidianSettings, vaultSource } from "../scripts/deploy.mjs";
 
 // A drive remounted at another path leaves the container's recorded vault missing; Docker then
 // recreates it as an empty folder owned by root and Pencils cannot start (1 November 2026).
@@ -53,4 +53,11 @@ test("a release stops when it cannot read the recorded vault, rather than treati
   } finally {
     fs.chmodSync(vault, 0o755);
   }
+});
+
+test("a release keeps the folder of the Obsidian vault", () => {
+  const mounts = [{ Destination: "/data", Source: "/work/pencils/vault" }, { Destination: "/obsidian-vault/Notes/Pencils", Source: "/disk/My vault/Notes/Pencils" }];
+  assert.deepEqual(obsidianSettings(mounts, "Notes/Pencils"), { OBSIDIAN_VAULT: "/disk/My vault", OBSIDIAN_FOLDER: "Notes/Pencils" });
+  assert.deepEqual(obsidianSettings([mounts[0], { Destination: "/obsidian-vault/null", Source: "/dev/null" }], ""), { OBSIDIAN_VAULT: "", OBSIDIAN_FOLDER: "" });
+  assert.throws(() => obsidianSettings([mounts[0]], "Pencils"), /folder in Obsidian/);
 });

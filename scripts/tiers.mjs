@@ -93,6 +93,9 @@ export const TIERS = [
     "test/save-state.test.js", // save warnings and conflict labels
     "test/search-query.test.js", // search query parsing and typo distance
     "test/search.test.js", // search ranks cards, documents, boards
+    "test/saving-lock.test.js", // the app and Obsidian save one at a time in one folder (data safety)
+    "test/vault-folder-random.test.js", // the app and the plugin save at the same moment and stop at random (data safety)
+    "test/vault-folder.test.js", // a folder of Obsidian in the app: its projects, versions, backup, and a folder that is away (data safety)
     "test/store.test.js", // projects, tasks, canvases persist as Markdown
     "test/sync-random.test.js", // two writers in random order lose no edit without a review
     "test/sync.test.js", // drafts recovery, validation failures retry, field order
@@ -216,6 +219,7 @@ export const TIERS = [
     "e2e/planning/calendar-scheduling.spec.mjs", // move, resize and schedule cards in Month
     "e2e/planning/week-board-arrange.spec.mjs", // arrange dock cards without altering dates or fields
     "e2e/planning/calendar-workspace.spec.mjs", // use calendar viewport and drop unscheduled cards
+    "e2e/platform/vault-folder.spec.mjs", // a project in Obsidian opens in the app, and a folder that is away shows a message (data safety)
     "e2e/platform/tls.spec.mjs", // serve over HTTPS (data safety)
     "e2e/platform/upgrade-browser.spec.mjs", // edit table rows, paste, recover drafts
     "e2e/settings/calendar-feed.spec.mjs", // make, copy, replace and cancel a calendar link (access)

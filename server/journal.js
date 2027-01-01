@@ -28,8 +28,8 @@ async function atomic(file, bytes, beside = file, mode = 0o600) {
 export class WriteJournal {
   constructor(store) {
     this.store = store;
-    this.root = path.join(store.root, ".pencils", "journal");
-    this.lock = path.join(store.root, ".pencils", "writer.lock");
+    this.root = path.join(store.hidden, "journal");
+    this.lock = path.join(store.hidden, "writer.lock");
     this.active = null;
     this.context = new AsyncLocalStorage();
   }
@@ -42,7 +42,12 @@ export class WriteJournal {
   foreign(tx) {
     return tx.scoped && this.context.getStore() !== tx;
   }
+  // `store.saving` is for a folder that two programs use (saving-lock.js). `other`: the other one saved after the last save here, and the store has not looked at that yet.
   async acquire() {
+    await this.acquireOwn();
+    try { if (await this.store.saving?.take()) this.other = true; } catch (error) { await this.releaseOwn(); throw error; }
+  }
+  async acquireOwn() {
     if (this.handle) throw new Problem(423, "Another Pencils process is writing this vault. Retry shortly.");
     if (this.store.adapter) return void (this.handle = { async close() {} }); // no other process writes these files
     await this.store.safe(this.lock);
@@ -115,6 +120,10 @@ export class WriteJournal {
   // The work under the lock is done, so an error here must not say that it failed. The next writer removes a folder that stays.
   async release() {
     if (!this.handle) return;
+    await this.store.saving?.give().catch(() => {});
+    await this.releaseOwn();
+  }
+  async releaseOwn() {
     if (!this.store.adapter) await fs.rm(this.lock, { recursive: true, force: true }).catch(() => {});
     await this.handle.close().catch(() => {});
     this.handle = null;
@@ -137,6 +146,7 @@ export class WriteJournal {
   // An adapter has no atomic replace. There each record has a new name, so that a stop never leaves a part of the only
   // one, and the newest one counts. The server keeps the one name, which an older version finds after a return to it.
   async persist(record = this.active) {
+    await this.store.saving?.touch();
     const folder = path.join(this.root, record.id), name = (number) => path.join(folder, `tx-${String(number).padStart(8, "0")}.json`);
     if (!this.store.adapter) return atomic(path.join(folder, "transaction.json"), JSON.stringify(record));
     const number = (record.records = (record.records || 0) + 1);

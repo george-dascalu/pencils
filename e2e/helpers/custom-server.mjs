@@ -7,6 +7,8 @@
 //     host: "127.0.0.1",
 //   });
 //
+// `open: (root) => store` gives another store than the usual one.
+//
 // Like useApp, it starts one server and temporary vault per worker for the file, merges the
 // seed's result into `app`, and cleans up afterwards. Put any extra temporary directories the
 // seed creates in `app.cleanup` so they are removed too.
@@ -17,11 +19,11 @@ import { test } from "../fixtures.mjs";
 import { Store } from "../../server/store.js";
 import { createServer } from "../../server/index.js";
 
-export async function startCustomApp(name, { seed = async () => ({}), server: options = () => ({}), host = "127.0.0.1" } = {}) {
+export async function startCustomApp(name, { open = (root) => new Store(root), seed = async () => ({}), server: options = () => ({}), host = "127.0.0.1" } = {}) {
   process.env.AUTH_MODE ||= "single-user";
   process.env.LOCAL_USER_NAME ||= "George";
   const root = await fs.mkdtemp(path.join(os.tmpdir(), `pencils-${name}-`));
-  const store = new Store(root);
+  const store = await open(root);
   await store.init();
   const app = { store, root, cleanup: [] };
   Object.assign(app, await seed(store, app));

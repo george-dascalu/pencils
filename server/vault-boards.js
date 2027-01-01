@@ -6,13 +6,13 @@
 // `sum` is the checksum of the objects. It is wrong after a change in Obsidian's own Canvas, which counts nothing.
 import fs from "node:fs/promises";
 import path from "node:path";
-import { TRASH_DAYS } from "../../server/recovery.js";
-import { Problem } from "../../server/problem.js";
-import { Store } from "../../server/store.js";
-import { hash } from "../../server/values.js";
-import { applyBoardDelta, boardDifference, equalValue } from "../../public/board-delta.js";
-import { decodeCanvas } from "../../public/canvas-format.js";
-import { formatDateTime } from "../../public/format-date.js";
+import { TRASH_DAYS } from "./recovery.js";
+import { Problem } from "./problem.js";
+import { Store } from "./store.js";
+import { hash } from "./values.js";
+import { applyBoardDelta, boardDifference, equalValue } from "../public/board-delta.js";
+import { decodeCanvas } from "../public/canvas-format.js";
+import { formatDateTime } from "../public/format-date.js";
 
 const BOARD = /^Projects\/([\w-]+)\/boards\/([^/]+)\.canvas$/; // the address of a board (names.js): what this device keeps of it stays when the file gets another name
 const SHOWN = 200; // changes that the app can undo
@@ -43,7 +43,8 @@ export class BoardStore extends Store {
   undoBytes = 4_000_000; // an app on a phone reads and counts this at each save
   // Obsidian finds a card, a document or a picture by its path from the root of the vault. The store's own paths start at its folder.
   // A board from a server has those, and a board from before a new name of the folder has the old name. All are right here.
-  get prefix() { return `${this.root.slice(1)}/`; }
+  // `place`: the folder as the vault names it, where that is not the root of the store.
+  get prefix() { return `${this.place ?? this.root.slice(1)}/`; }
   // One object on each line and no spaces: a drawing with a line for each number would be five times as large.
   canvasText(document) {
     const { nodes, edges = [], pencils: { operations, ...pencils }, ...rest } = this.placed(document);
@@ -54,7 +55,7 @@ export class BoardStore extends Store {
 
   // Two files of this device for each board. The copy is its last version, and the journal saves it together with the board: both or
   // none. The log has the changes for Undo and for the merge. It grows after the save, so the copy also has the last lines of it.
-  side(file, folder, end) { const [, project, name] = BOARD.exec(this.address(file)); return path.join(this.root, ".pencils", folder, `${hash(`${project}/${name}`).slice(0, 24)}.${this.device}${end}`); }
+  side(file, folder, end) { const [, project, name] = BOARD.exec(this.address(file)); return path.join(this.hidden, folder, `${hash(`${project}/${name}`).slice(0, 24)}.${this.device}${end}`); }
   copy(file) { return this.side(file, "boards", ".board"); }
   journalOf(file) { return this.side(file, "undo", ".jsonl"); }
   async own(file) {
@@ -264,7 +265,7 @@ export class BoardStore extends Store {
   // At the start, and when another device is the home device: the boards that this device changed.
   async settleAll() {
     await this.init(); // the repair after a stop can take a file away
-    const folder = path.join(this.root, ".pencils", "boards"), left = new Set((await fs.readdir(folder).catch(() => [])).filter((name) => name.includes(`.${this.device}.`)));
+    const folder = path.join(this.hidden, "boards"), left = new Set((await fs.readdir(folder).catch(() => [])).filter((name) => name.includes(`.${this.device}.`)));
     if (!left.size) return;
     const report = (error) => { if (!(error.status < 500)) console.error(error); };
     const { projects, warnings } = await this.list();
@@ -274,7 +275,7 @@ export class BoardStore extends Store {
     }
     if (!warnings.length) for (const name of left) { // of a board that is not here now, and not of a project that nobody can read now
       const file = path.join(folder, name), { mtimeMs } = await fs.stat(file);
-      if (mtimeMs < Date.now() - TRASH_DAYS * 86_400_000) for (const one of [file, path.join(this.root, ".pencils", "undo", name.replace(".board", ".jsonl"))]) await fs.rm(one, { force: true });
+      if (mtimeMs < Date.now() - TRASH_DAYS * 86_400_000) for (const one of [file, path.join(this.hidden, "undo", name.replace(".board", ".jsonl"))]) await fs.rm(one, { force: true });
     }
   }
 

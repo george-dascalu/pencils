@@ -35,6 +35,7 @@ The rules of each area are in a file of their own. Before you change a file of a
 | Data sources: a project that shows other projects, calendars, Jira and notes | `docs/rules/data-sources.md` | `source-` |
 | Files of the vault: their names, folders and links; the store | `docs/rules/files.md` | `document-model` |
 | Settings, new projects, and the fields and views a project turns off | `docs/rules/settings.md` | `project-settings`, `project-create`, `card-fields`, `workflow-` |
+| One folder of projects in Obsidian and in the app | `docs/rules/vault-folder.md` | (in `server/`) `vault-`, `saving-lock`, `mend`, `strays`, `home-note` |
 
 Some rules reach other areas:
 

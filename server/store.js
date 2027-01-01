@@ -95,13 +95,17 @@ function parse(text, file, store) {
 }
 
 const keyOf = (stat) => `${stat.mtimeNs}:${stat.ctimeNs}:${stat.size}:${stat.ino}`; // another one when the file changed
-const readOnly = () => new Problem(403, "This copy is read-only.");
+const readOnly = (reason) => new Problem(403, typeof reason === "string" ? reason : "This copy is read-only.");
 
 export class Store {
   // For another host than the server. `readOnly` changes no file. `adapter` is for the files of an app such as Obsidian:
   // they have no symbolic links, no other process writes them, and a stop can leave a part of a file that a save replaces.
-  constructor(root, { readOnly = false, adapter = false } = {}) {
+  // `hidden` is for the files of this program only: another program that uses the same folder has its own (vault-folder.js).
+  // `kept` has the versions and the backups, and can be on another disk.
+  constructor(root, { readOnly = false, adapter = false, hidden = ".pencils", kept = root } = {}) {
     this.root = path.resolve(root);
+    this.hidden = path.join(this.root, hidden);
+    this.kept = path.resolve(kept);
     this.readOnly = readOnly;
     this.adapter = adapter;
     this.queue = Promise.resolve();
@@ -138,6 +142,10 @@ export class Store {
     await this.initialising;
     if (this.stale) await this.locate();
   }
+  // Before each request: a folder can have another name now.
+  async ready() {
+    if (this.stale) await this.init();
+  }
   async initialise() {
     if (this.readOnly) return;
     await this.prepare();
@@ -148,8 +156,8 @@ export class Store {
   async prepare() {
     await fs.mkdir(this.root, { recursive: true });
     await this.journal.recover();
-    if (this.adapter) {
-      const temporary = path.dirname(this.temporary());
+    const temporary = path.dirname(this.temporary(path.join(this.root, "x")));
+    if (temporary !== this.root) {
       await fs.rm(temporary, { recursive: true, force: true }); // a stop can leave a file there
       await fs.mkdir(temporary, { recursive: true });
     }
@@ -209,7 +217,7 @@ export class Store {
   }
   // Serialize app writers; file revisions also detect edits from Obsidian/other clients.
   mutate(fn, { user = "System", action } = {}) {
-    if (this.readOnly) return Promise.reject(readOnly());
+    if (this.readOnly) return Promise.reject(readOnly(this.readOnly));
     const next = this.queue.then(async () => {
       await this.init();
       await this.relocate();
@@ -217,7 +225,7 @@ export class Store {
       this.auditPending = new Map(); this.auditUser = user; this.auditAction = action;
       const version=this.version;
       let tx;
-      try {const result=await this.journal.run(async()=>{tx=this.journal.active;await this.autoBackup();const result=await fn();await this.settleNames();return result;});await this.journal.finish(true);await this.pruneAfterWrite();
+      try {const result=await this.journal.run(async()=>{tx=this.journal.active;if(this.journal.other){this.journal.other=false;await this.lookAgain();}await this.autoBackup();const result=await fn();await this.settleNames();return result;});await this.journal.finish(true);await this.pruneAfterWrite();
         const changes=this.changeLog.filter(c=>c.version>version);
         if(changes.length){const projects=new Set(changes.map(c=>c.record?.kind!=="project"?c.record?.project:null));if(projects.has(null)||projects.has(undefined))this.events.emit("change",this.version,{});else for(const project of projects)this.events.emit("change",this.version,{project});}
         if (this.audit) for (const entry of this.auditPending.values()) {
@@ -321,7 +329,7 @@ export class Store {
       clearTimeout(this.watchTimer);
       this.watchTimer=setTimeout(async()=>{
         const files=[...this.watchFiles];this.watchFiles.clear();
-        for(const file of files)if(!(await this.ownWrite(file)))this.changed(file);
+        for(const file of files)if(!(await this.ownWrite(file))){this.changed(file);await this.outside(file);}
       },100);this.watchTimer.unref();
     };
     // One watcher per directory: Linux recursive watchers stop reporting a file once it has
@@ -377,6 +385,18 @@ export class Store {
       fallback();
     }
   }
+  // What a host does after another program changed this file (vault-store.js).
+  async outside() {}
+  // The place of a project or a file, if there are two (vault-folder.js).
+  of() { return this; }
+  // Another program saved here a moment ago, and the watcher can be late: each file can have another name and other text.
+  async lookAgain() {
+    this.distrust();
+    this.childrenCache.clear();
+    for (const [key, { all }] of this.files) { const [project, kind] = key.split("/"); for (const name of all.keys()) this.dirty.add(path.join(this.projectDir(project), kind, name + KINDS[kind][0])); }
+    this.stale = true;
+    await this.locate();
+  }
   // The watchers of a folder that moved still give its old path.
   rewatch(follow = (file) => file) {
     this.watchFiles = new Set([...this.watchFiles].map((file) => (file && follow(file)) || file));
@@ -396,7 +416,7 @@ export class Store {
   // files, and a sync program would carry it.
   temporary(file) {
     const name = `${randomUUID()}.tmp`;
-    if (this.adapter) return path.join(this.root, ".pencils", "tmp", name);
+    if (this.adapter) return path.join(this.hidden, "tmp", name);
     return Buffer.byteLength(path.basename(file)) > 200 ? path.join(path.dirname(file), name) : `${file}.${name}`; // a name has 255 bytes
   }
   // True for a file that still holds what this store wrote. Each write is told one time.
@@ -439,7 +459,7 @@ export class Store {
   }
   async safe(file) {
     // Never follow a vault symlink outside the mounted vault.
-    const relative = path.relative(this.root, file);
+    const root = file.startsWith(this.kept + path.sep) ? this.kept : this.root, relative = path.relative(root, file);
     if (
       relative === ".." ||
       relative.startsWith(".." + path.sep) ||
@@ -447,7 +467,7 @@ export class Store {
     )
       throw new Problem(400, "Path is outside the vault.");
     if (this.adapter) return;
-    let current = await fs.realpath(this.root);
+    let current = await fs.realpath(root);
     for (const part of relative.split(path.sep)) {
       current = path.join(current, part);
       try {
@@ -498,7 +518,7 @@ export class Store {
   // The JSON Canvas document of a board in its file. A host for another app, such as Obsidian, writes it in its own way.
   canvasText(document) { return JSON.stringify(this.placed(document), null, 2) + "\n"; }
   async write(file, data, markdown, existing) {
-    if (this.readOnly) throw readOnly();
+    if (this.readOnly) throw readOnly(this.readOnly);
     ({ file, data } = await this.named(file, data, existing));
     if (this.coming.size) markdown = this.relinked(markdown, data.project); // a link of a document to itself
     await this.safe(file);

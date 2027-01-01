@@ -1,0 +1,288 @@
+// One project in two programs: the app opens the folder of Pencils in an Obsidian vault as a second place for projects.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import { readFileSync, readdirSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { Store } from "../server/store.js";
+import { VaultStore } from "../server/vault-store.js";
+import { SavingLock } from "../server/saving-lock.js";
+import { HOME, homeNote } from "../server/home-note.js";
+import { RULES, withFolder } from "../server/vault-folder.js";
+import { createServer } from "../server/http/application.js";
+import { onDisk } from "./on-disk.js";
+
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const until = async (work) => { for (let n = 0; n < 100; n++) { if (await work()) return; await wait(20); } assert.fail("It did not come"); };
+const exists = (file) => fs.stat(file).then(() => true, () => false);
+
+// The plugin on a desktop: the home device. On the disk here, because the plugin itself has its own tests.
+async function plugin(folder) {
+  const store = Object.assign(new VaultStore(folder), { place: path.basename(folder), home: true, device: "desk0001", person: "Desk", saving: new SavingLock(fs, folder, "plugin"), recordHistory: async () => {}, autoBackup: async () => {} });
+  await store.mutate(() => {});
+  return store;
+}
+async function setUp(t, { lock = true, format, open = true } = {}) {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-folder-")), vault = path.join(root, "server"), folder = path.join(root, "obsidian", "Pencils"), stores = [];
+  await fs.mkdir(path.join(folder, "Projects"), { recursive: true });
+  const note = homeNote("0f0f0f0f-0000-4000-8000-000000000001", "Desk");
+  await fs.writeFile(path.join(folder, HOME), format ? note.replace(/format: \d+/, `format: ${format}`) : note);
+  const desk = await plugin(folder), server = new Store(vault);
+  const garden = await desk.mutate(() => desk.createProject({ title: "Garden" })), dig = await desk.mutate(() => desk.createTask(garden.id, { title: "Dig the beds" }));
+  const own = await server.mutate(() => server.createProject({ title: "House" })), paint = await server.mutate(() => server.createTask(own.id, { title: "Paint the door" }));
+  if (!lock) await fs.rm(path.join(folder, ".pencils", "saving.last"));
+  const app = () => { const one = withFolder(new Store(vault), folder, "Pencils"); stores.push(one); return one; };
+  t.after(async () => { for (const one of [desk, ...stores]) one.close(); await wait(20); await Promise.race([Promise.all([desk, ...stores].map((one) => one.queue)), wait(300)]); await fs.rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 }); });
+  const store = app();
+  if (open) await store.init();
+  return { root, vault, folder, desk, server, store, app, garden, dig, own, paint, disk: (...address) => onDisk(folder, ...address) };
+}
+const titles = async (store) => (await store.list()).projects.map(({ title }) => title);
+
+test("the app shows the projects of both places, and a change goes into the files of the vault", async (t) => {
+  const { store, desk, garden, dig, own, disk } = await setUp(t);
+  assert.deepEqual(await store.list().then(({ warnings }) => warnings), []);
+  assert.deepEqual(await titles(store), ["Garden", "House"]);
+  const card = (await store.snapshot(garden.id)).tasks[0];
+  await store.mutate(() => store.updateTask(garden.id, dig.id, { priority: "high", revision: card.revision }), { project: garden.id });
+  assert.match(await fs.readFile(disk("Projects", garden.id, "tasks", `${dig.id}.md`), "utf8"), /^priority: high$/m);
+  assert.equal((await desk.children(garden.id, "tasks")).items[0].priority, "high");
+  assert.equal((await store.snapshot(own.id)).tasks[0].title, "Paint the door");
+});
+
+test("a card that the app makes gets the next number, and the plugin gives its file the name", async (t) => {
+  const { store, desk, garden, dig, folder } = await setUp(t);
+  const made = await store.mutate(() => store.createTask(garden.id, { title: "Buy seeds" }), { project: garden.id });
+  assert.equal(made.number, dig.number + 1);
+  const cards = path.dirname(onDisk(folder, "Projects", garden.id, "tasks", `${dig.id}.md`));
+  assert.ok(await exists(path.join(cards, `${made.id}.md`)));
+  desk.stale = true; // Obsidian tells the plugin
+  desk.distrust();
+  await desk.tidy();
+  assert.ok(await exists(path.join(cards, "Buy seeds.md")));
+  // The app saves the same card at once, before its watcher knows the new name.
+  const now = await store.mutate(async () => { const { revision } = await store.getTask?.(garden.id, made.id) ?? await store.read(store.file(garden.id, "tasks", made.id)); return store.updateTask(garden.id, made.id, { priority: "low", revision }); }, { project: garden.id });
+  assert.equal(now.priority, "low");
+  assert.deepEqual((await fs.readdir(cards)).sort(), ["Buy seeds.md", "Dig the beds.md"]);
+  assert.equal((await desk.read(desk.register(garden.id))).data.tasks[made.id], made.number);
+});
+
+test("the app finds a card at once after the plugin gave its file another name", async (t) => {
+  const { store, desk, garden, dig, disk } = await setUp(t);
+  const server = createServer(store);
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  t.after(() => server.close());
+  const ask = async (method, address, body) => {
+    const answer = await fetch(`http://127.0.0.1:${server.address().port}/api/projects/${garden.id}${address}`, { method, ...(body && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
+    return { status: answer.status, data: await answer.json() };
+  };
+  const card = (await store.snapshot(garden.id)).tasks[0], rename = async (title) => desk.mutate(async () => desk.updateProject(garden.id, { title, revision: (await desk.read(desk.file(garden.id, "project"))).revision }));
+  await desk.mutate(() => desk.updateTask(garden.id, dig.id, { title: "Dig deep", revision: card.revision }));
+  assert.match(disk("Projects", garden.id, "tasks", `${dig.id}.md`), /Dig deep\.md$/);
+  const now = await ask("GET", `/tasks/${dig.id}`);
+  assert.equal(now.data.title, "Dig deep");
+  await rename("Yard");
+  assert.equal((await ask("GET", "")).data.project.title, "Yard");
+  await rename("Park");
+  const saved = await ask("PATCH", `/tasks/${dig.id}`, { priority: "high", revision: now.data.revision });
+  assert.equal(saved.data.priority, "high");
+  assert.equal((await ask("GET", "/tasks/t-12345678")).status, 404);
+});
+
+test("a change in Obsidian comes to the open page as a small change", async (t) => {
+  const { store, garden, dig, disk } = await setUp(t);
+  store.watch();
+  await store.snapshot(garden.id);
+  const since = store.version, file = disk("Projects", garden.id, "tasks", `${dig.id}.md`), heard = [];
+  store.events.on("change", (version, { project } = {}) => heard.push(project));
+  await fs.writeFile(file, (await fs.readFile(file, "utf8")).replace("priority: medium", "priority: urgent"));
+  await until(() => heard.includes(garden.id));
+  const delta = await store.delta(garden.id, since);
+  assert.equal(delta.full, false);
+  assert.equal(delta.records[0].value.priority, "urgent");
+});
+
+test("the project of the folder shows once, also with an old copy on the server", async (t) => {
+  const { vault, folder, garden, dig, app } = await setUp(t, { open: false });
+  await fs.cp(onDisk(folder, "Projects", garden.id), path.join(vault, "Projects", garden.id), { recursive: true });
+  const copy = path.join(vault, "Projects", garden.id, "project.md");
+  await fs.writeFile(copy, (await fs.readFile(copy, "utf8")).replace("title: Garden", "title: Old garden"));
+  const store = app();
+  await store.init();
+  assert.deepEqual(await titles(store), ["Garden", "House"]);
+  const { revision } = (await store.snapshot(garden.id)).tasks[0];
+  await store.mutate(() => store.updateTask(garden.id, dig.id, { title: "Dig deep", revision }), { project: garden.id });
+  assert.match(await fs.readFile(onDisk(vault, "Projects", garden.id, "tasks", `${dig.id}.md`), "utf8"), /^title: Dig the beds$/m);
+});
+
+test("without the folder the app says so, shows no empty project and makes no file there", async (t) => {
+  const { store, root, garden, own, paint, app } = await setUp(t);
+  await store.list();
+  await fs.rename(path.join(root, "obsidian"), path.join(root, "away"));
+  await store.ready();
+  const { projects, warnings } = await store.list();
+  assert.deepEqual(projects.map(({ title }) => title), ["House"]);
+  assert.match(warnings.join(), /folder .*Pencils.* is not there/);
+  await assert.rejects(async () => store.snapshot(garden.id), { status: 503 });
+  await assert.rejects(store.mutate(() => store.createTask(garden.id, { title: "Lost?" }), { project: garden.id }), { status: 503 });
+  await store.mutate(() => store.updateTask(own.id, paint.id, { priority: "high", revision: paint.revision }), { project: own.id });
+  await store.mutate(() => store.createProject({ title: "Boat" }));
+
+  const again = app(); // a start without the disk
+  await again.init();
+  assert.deepEqual(await titles(again), ["Boat", "House"]);
+  await assert.rejects(async () => again.snapshot(garden.id), { status: 503 });
+  assert.equal(await exists(path.join(root, "obsidian")), false);
+
+  await fs.rename(path.join(root, "away"), path.join(root, "obsidian"));
+  for (const one of [store, again]) { await one.ready(); assert.deepEqual(await titles(one), ["Boat", "Garden", "House"]); }
+  await again.mutate(() => again.createTask(garden.id, { title: "Back" }), { project: garden.id });
+});
+
+test("an empty folder in place of the disk gets no file", async (t) => {
+  const { root, folder, garden, app } = await setUp(t, { open: false }), first = app();
+  await first.init();
+  await first.mutate(() => {});
+  await fs.rename(path.join(root, "obsidian"), path.join(root, "away"));
+  await fs.mkdir(folder, { recursive: true }); // as Docker makes it
+  const store = app();
+  await store.init();
+  assert.deepEqual(await titles(store), ["House"]);
+  await assert.rejects(store.mutate(() => store.createTask(garden.id, { title: "Lost?" }), { project: garden.id }), { status: 503 });
+  await store.mutate(() => store.createProject({ title: "Boat" }));
+  assert.deepEqual(await fs.readdir(folder), []);
+});
+
+test("with an old plugin, or with files of a newer version, the app only shows the projects", async (t) => {
+  for (const [options, reason] of [[{ lock: false }, /Update the Pencils plugin/], [{ format: 99 }, /newer version/]]) {
+    const { store, folder, garden, dig, own } = await setUp(t, options);
+    assert.deepEqual(await titles(store), ["Garden", "House"]);
+    assert.match((await store.list()).warnings.join(), reason);
+    await assert.rejects(store.mutate(() => store.updateTask(garden.id, dig.id, { title: "No", revision: dig.revision }), { project: garden.id }), { status: 403, message: reason });
+    await store.mutate(() => store.updateProject(own.id, { title: "House 2", revision: own.revision }), { project: own.id });
+    await store.mutate(() => store.createProject({ title: "Boat" }));
+    assert.equal(await exists(path.join(folder, ".pencils-server")), false);
+    if (options.format) continue;
+    await fs.writeFile(path.join(folder, ".pencils", "saving.last"), "plugin"); // the new plugin started
+    await store.ready();
+    assert.deepEqual((await store.list()).warnings, []);
+    await store.mutate(() => store.createTask(garden.id, { title: "Now it can" }), { project: garden.id });
+  }
+});
+
+test("a stop of the app in a save leaves whole notes, and the plugin does not touch that save", async (t) => {
+  const { store, desk, app, garden, dig, disk, folder } = await setUp(t);
+  const file = disk("Projects", garden.id, "tasks", `${dig.id}.md`), before = await fs.readFile(file, "utf8"), place = store.of(garden.id);
+  const never = new Promise(() => {});
+  place.mutate(async () => { await place.updateTask(garden.id, dig.id, { title: "Half", revision: dig.revision }); store.close(); clearInterval(place.saving.beat); await never; });
+  await until(async () => (await fs.readFile(file, "utf8")) !== before);
+  assert.equal((await fs.readdir(path.join(folder, ".pencils", "journal"))).length, 0);
+  desk.saving.patience = 300;
+  const later = desk.mutate(() => desk.createTask(garden.id, { title: "From the desk" }));
+  place.journal.handle.close(); // the process is gone, and its lock of the kernel with it
+  const again = app();
+  await again.init();
+  await later;
+  assert.equal(await fs.readFile(file, "utf8"), before);
+  assert.deepEqual(await fs.readdir(path.join(folder, ".pencils-server", "journal")), []);
+});
+
+test("an organisation in both places is one: a change goes into both notes, from each side", async (t) => {
+  const { store, desk, garden, own } = await setUp(t), { organisations } = await store.listOrganisations();
+  assert.equal(organisations.length, 1);
+  store.watch();
+  const [{ id, revision }] = organisations, person = { id: "ada-0001", name: "Ada" };
+  const now = await store.mutate(() => store.updateOrganisation(id, { title: "Our home", people: [person], revision }));
+  desk.changed(null);
+  assert.equal((await desk.getOrganisation(id)).title, "Our home");
+  assert.equal(JSON.stringify((await desk.getOrganisation(id)).people), JSON.stringify(now.people));
+  const there = await desk.getOrganisation(id);
+  await desk.mutate(() => desk.updateOrganisation(id, { people: [...there.people, { id: "grace-001", name: "Grace" }], revision: there.revision }));
+  await until(async () => (await store.getOrganisation(id)).people.length === 2);
+  const all = await store.getOrganisation(id);
+  for (const project of [garden, own]) {
+    const { project: now } = await store.snapshot(project.id);
+    await store.mutate(() => store.updateProject(project.id, { people: all.people.map(({ id }) => id), revision: now.revision }), { project: project.id });
+  }
+});
+
+test("a save that did not take the lock of the folder stops, and a save for no one project takes it", async (t) => {
+  const { store, garden, own, dig, disk } = await setUp(t);
+  await store.mutate(() => {});
+  const card = (await store.snapshot(garden.id)).tasks[0], file = disk("Projects", garden.id, "tasks", `${dig.id}.md`), before = await fs.readFile(file, "utf8");
+  const change = () => store.updateTask(garden.id, dig.id, { priority: "high", revision: card.revision });
+  await assert.rejects(store.mutate(change, { project: own.id }), /did not take the lock/);
+  await assert.rejects(store.mutate(() => store.deleteTask(garden.id, dig.id, card.revision), { project: own.id }), /did not take the lock/);
+  await assert.rejects(change(), /did not take the lock/);
+  assert.equal(await fs.readFile(file, "utf8"), before);
+  await store.mutate(change, { project: "ds-12345678" }); // a data source
+  assert.match(await fs.readFile(file, "utf8"), /priority: high/);
+});
+
+test("a new project does not take the key of a project in the other place", async (t) => {
+  const { store } = await setUp(t), made = await store.mutate(() => store.createProject({ title: "Garden" }));
+  const keys = (await store.list()).projects.map(({ key }) => key);
+  assert.equal(new Set(keys).size, 3);
+  assert.equal((await store.keyOwners()).size, 3);
+  assert.equal(store.of(made.id), store.of("p-nobody")); // in the vault of the server
+});
+
+test("Trash, versions, comments and files of the folder work from the app", async (t) => {
+  const { store, folder, vault, garden, dig } = await setUp(t), at = { project: garden.id }, address = `Projects/${garden.id}/tasks/${dig.id}.md`;
+  const first = (await store.snapshot(garden.id)).tasks[0];
+  const second = await store.mutate(() => store.updateTask(garden.id, dig.id, { body: "New text", revision: first.revision }), at);
+  const { versions } = await store.historyPage(address);
+  assert.equal(versions.length, 1);
+  await store.mutate(() => store.restoreVersion(address, versions[0].revision, second.revision));
+  const back = (await store.snapshot(garden.id)).tasks[0];
+  assert.equal(back.body, first.body);
+  const attached = await store.mutate(() => store.attach(garden.id, { name: "plan.txt", type: "text/plain", data: Buffer.from("plan").toString("base64") }), at);
+  assert.ok(attached);
+  await store.mutate(() => store.deleteTask(garden.id, dig.id, back.revision), at);
+  const [gone] = await store.trash();
+  assert.equal(gone.id, dig.id);
+  await store.mutate(() => store.restoreTrash(gone.key));
+  assert.equal((await store.snapshot(garden.id)).tasks.length, 1);
+  assert.ok((await fs.readdir(folder)).every((name) => !/backup|history/.test(name)), "versions and backups are on the disk of the server");
+  assert.ok(await exists(path.join(vault, ".pencils", "vault-folder", ".history")));
+});
+
+test("the day's backup has the folder too, and the app does not put it back by itself", async (t) => {
+  const { store, garden } = await setUp(t);
+  await store.mutate(() => store.createTask(garden.id, { title: "One" }), { project: garden.id });
+  const all = await store.backups(), [own] = all.filter(({ reason }) => /Obsidian/.test(reason));
+  assert.ok(own);
+  assert.ok((await store.backupBytes(own.id)).length > 100);
+  assert.ok(await store.verifyBackup(own.id));
+  await assert.rejects(async () => store.restoreBackup(own.id), { status: 409 });
+  const before = (await store.backups()).length;
+  await store.mutate(() => store.createBackup());
+  assert.equal((await store.backups()).length, before + 2);
+});
+
+test("a board has the paths of the vault, and keeps the objects of both programs", async (t) => {
+  const { store, desk, garden, dig, disk } = await setUp(t), node = (id, more) => ({ id, type: "sticky", text: id, x: 0, y: 0, w: 50, h: 50, ...more });
+  const { id, revision } = await store.mutate(() => store.createBoard(garden.id, { title: "Plan" }), { project: garden.id });
+  const board = await store.mutate(() => store.updateBoard(garden.id, id, { revision, nodes: [node("a"), { id: "c", type: "task", task: dig.id, x: 0, y: 0, w: 200, h: 90 }], edges: [] }), { project: garden.id });
+  const file = disk("Projects", garden.id, "boards", `${board.id}.canvas`);
+  assert.ok(JSON.parse(await fs.readFile(file, "utf8")).nodes.some(({ file }) => file === `Pencils/Projects/Garden/tasks/Dig the beds.md`), await fs.readFile(file, "utf8"));
+  desk.changed(null);
+  const there = (await desk.children(garden.id, "boards")).items.find(({ id }) => id === board.id);
+  await desk.mutate(() => desk.updateBoard(garden.id, board.id, { revision: there.revision, nodes: [...there.nodes, node("b")], edges: [] }));
+  store.of(garden.id).changed(null);
+  const now = (await store.snapshot(garden.id)).boards.find(({ id }) => id === board.id);
+  assert.deepEqual(now.nodes.map(({ id }) => id).sort(), ["a", "b", "c"]);
+});
+
+// A call with no rule could save in the wrong place, so it stops, and this test says it first.
+test("each store call of the server has a rule for two places", () => {
+  const here = new URL("../server/", import.meta.url), names = new Set();
+  const inside = /^(store|names|journal|recovery|canvas|identity|vault-\w+|strays|mend|saving-lock)\.js$/;
+  for (const file of readdirSync(here, { recursive: true })) if (/\.(js|ts)$/.test(file) && !inside.test(file) && !file.startsWith("services")) {
+    for (const [, name] of readFileSync(new URL(file, here), "utf8").matchAll(/\bstore\??\.(\w+)\s*\(/g)) names.add(name);
+  }
+  const all = Object.getOwnPropertyNames(Store.prototype), missing = [...names].filter((name) => all.includes(name) && !RULES.has(name));
+  assert.deepEqual(missing, []);
+  assert.ok(names.size > 40);
+});

@@ -41,7 +41,7 @@ for (const text of before.said) console.log(`Warning: ${text}`);
 if (!plan.length) { console.log("Each file has its name already."); process.exit(); }
 if (!apply) { console.log(`${plan.length} files and folders get a new name. Nothing is changed.`); process.exit(); }
 
-// The plugin writes down each new name, so that it knows an old file that Obsidian Sync brings back (plugin/src/strays.js).
+// The plugin writes down each new name, so that it knows an old file that Obsidian Sync brings back (server/strays.js).
 if (await fs.stat(path.join(root, "Home device.md")).catch(() => null)) stop("The plugin uses this folder. Change the names in the settings of Pencils in Obsidian.");
 if (!to) stop("Name a folder for the copy: --copy <folder>.");
 if (!path.relative(root, to).startsWith("..")) stop("The copy must be outside the vault.");

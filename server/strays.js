@@ -4,13 +4,13 @@
 // file that came back goes into .pencils/old. What nobody can join is in a second card or document.
 import fs from "node:fs/promises";
 import path from "node:path";
-import { KINDS } from "../../server/names.js";
-import { now } from "../../server/values.js";
-import { formatDateTime } from "../../public/format-date.js";
+import { KINDS } from "./names.js";
+import { now } from "./values.js";
+import { formatDateTime } from "../public/format-date.js";
 import { joined, mend, opened, same } from "./mend.js";
 
 const DAYS = 90, FOLDER = /^Projects\/[^/]+$/;
-const logOf = (store) => path.join(store.root, ".pencils", "renames.jsonl");
+const logOf = (store) => path.join(store.hidden, "renames.jsonl");
 const exists = (file) => fs.stat(file).then(() => true, () => false);
 const plain = (name) => name.normalize("NFC");
 
@@ -107,7 +107,7 @@ export async function join(store) {
   const said = [], boards = [];
   if (found.length) {
     await store.correct(async () => {
-      const old = path.join(store.root, ".pencils", "old"), moved = [];
+      const old = path.join(store.hidden, "old"), moved = [];
       await fs.mkdir(old, { recursive: true });
       for (const [at, one] of found.entries()) {
         const place = path.join(old, `${Date.now()}-${at}-${path.basename(one.address)}`);

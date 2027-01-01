@@ -220,7 +220,8 @@ export function createServer(
   });
   app.setErrorHandler((error: any, request, reply) => {
     const status = error.status || error.statusCode || 500;
-    if (status >= 500) console.error(error);
+    const broken = status >= 500 && !(status === 503 && error instanceof Problem); // 503: a part is away for now, and the text says which
+    if (broken) console.error(error);
     // Settings → Debug shows administrators the real message, also of a server error.
     (request.raw as { pencilsError?: string }).pencilsError = String(error.message || error);
     reply
@@ -228,7 +229,7 @@ export function createServer(
       .header("Cache-Control", "no-store")
       .send({
         error:
-          status >= 500
+          broken
             ? "The server could not complete this request. Check the server logs and vault permissions."
             : error.validation
               ? "Invalid request: " + error.message
@@ -276,25 +277,32 @@ export function createServer(
           store.mutate(async () => {
             await authorizeWrite(ctx);
             return fn();
-          }, { user: !auth.enabled ? displayName(req) : user?.name || user?.username,
+          }, { project: resource === "projects" ? ctx.project : undefined, user: !auth.enabled ? displayName(req) : user?.name || user?.username,
             action: resource === "history" ? "restored" : undefined }),
       };
-      if (store.stale) await store.init(); // a folder can have another name now
-      if (resource === "projects" && (await dataSourceRequest(ctx))) return reply;
-      if (resource === "projects" && project) {
-        const record = await store.read(store.file(project, "project"));
-        auth.require(user, record.data.organisation);
-        if (!sourceAccess(user, record.data))
-          throw new Problem(403, "This project contains private source data.");
-        const home = await newCardHome(ctx, record);
-        auth.require(
-          user,
-          (home || record).data.organisation,
-          ctx.write && parts[5] !== "presence" && kind !== "query",
-        );
-        if (home) ctx.project = parts[2] = home.id;
+      const answer = async () => {
+        await store.ready();
+        if (resource === "projects" && (await dataSourceRequest(ctx))) return;
+        if (resource === "projects" && project) {
+          const record = await store.read(store.file(project, "project"));
+          auth.require(user, record.data.organisation);
+          if (!sourceAccess(user, record.data))
+            throw new Problem(403, "This project contains private source data.");
+          const home = await newCardHome(ctx, record);
+          auth.require(
+            user,
+            (home || record).data.organisation,
+            ctx.write && parts[5] !== "presence" && kind !== "query",
+          );
+          if (home) ctx.project = parts[2] = home.id;
+        }
+        await handler(ctx);
+      };
+      try { await answer(); } catch (error) {
+        // Obsidian on this computer can have given the file another name a moment ago. A save that failed changed nothing.
+        if (resource !== "projects" || (error as Problem).status !== 404 || !(await store.of(project).missed?.())) throw error;
+        await answer();
       }
-      await handler(ctx);
       // SSE and streamed redirects deliberately use the raw response.
       if (reply.raw.headersSent && !reply.sent) reply.hijack();
       return reply;

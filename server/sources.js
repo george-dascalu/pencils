@@ -601,7 +601,7 @@ export class Sources {
       throw new Problem(e.status || 400, s.last_error);
     }
   }
-  async sync(project, id, commit = fn => this.store.mutate(fn)) {
+  async sync(project, id, commit = fn => this.store.mutate(fn, { project })) {
     const key = `${project}/${id}`;
     if (this.running.has(key))
       throw new Problem(409, "This source is already syncing.");
@@ -936,7 +936,7 @@ export class Sources {
           if (!active || !this.auth.allow(active, current.organisation, true) || !sourceAccess(active, current))
             throw new Problem(403, "Source owner access was revoked.");
           return fn();
-        }))).catch(() => {});
+        }, { project: project.id }))).catch(() => {});
       }
     }
   }

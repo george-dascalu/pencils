@@ -153,11 +153,11 @@ export function installRecovery(Store) {
     // The versions of a file stay together while it gets other names. `relative` is its address, or its path.
     historyFolder(relative) {
       this.resolveFile(relative);
-      return path.join(this.root, ".history", digest(this.address(relative)));
+      return path.join(this.kept, ".history", digest(this.address(relative)));
     },
     async recordHistory(file, record) {
       const relative = this.address(file);
-      const folder = path.join(this.root, ".history", digest(relative));
+      const folder = path.join(this.kept, ".history", digest(relative));
       await this.safe(folder);
       await fs.mkdir(folder, { recursive: true });
       const target = path.join(folder, `${record.revision}.md`);
@@ -297,7 +297,7 @@ export function installRecovery(Store) {
     // Does not wait for `init()`: the start itself makes the day's backup when it numbers cards, and
     // would wait for its own end (F0.24-11).
     async createBackup(reason = "manual") {
-      const folder = path.join(this.root, ".backups");
+      const folder = path.join(this.kept, ".backups");
       await this.safe(folder);
       await fs.mkdir(folder, { recursive: true });
       let files;
@@ -343,7 +343,7 @@ export function installRecovery(Store) {
     },
     async createDirectoryBackup(reason) {
       const id = `${new Date().toISOString().replace(/[:.]/g, "-")}-${randomUUID().slice(0, 8)}`;
-      const folder = path.join(this.root, ".backups"), target = path.join(folder, `${id}.files`);
+      const folder = path.join(this.kept, ".backups"), target = path.join(folder, `${id}.files`);
       const metadata = { id, created: new Date().toISOString(), reason, format: "directory", files: 0, size: 0 };
       try {
         for (const name of ["Projects", "Organisations"]) await fs.cp(path.join(this.root, name), path.join(target, name), {
@@ -362,7 +362,7 @@ export function installRecovery(Store) {
     },
     async backupDirectory(id) {
       if (typeof id !== "string" || !/^[a-zA-Z0-9_-]{10,100}$/.test(id)) throw new Problem(400, "Invalid backup.");
-      const dir = path.join(this.root, ".backups", `${id}.files`);
+      const dir = path.join(this.kept, ".backups", `${id}.files`);
       await this.safe(dir);
       return (await fs.stat(dir).catch(error => { if (error.code !== "ENOENT") throw error; }))?.isDirectory() ? dir : null;
     },
@@ -389,7 +389,7 @@ export function installRecovery(Store) {
         )
       )
         throw new Problem(400, "This is not a Pencils vault backup.");
-      const folder = path.join(this.root, ".backups");
+      const folder = path.join(this.kept, ".backups");
       await this.safe(folder);
       await fs.mkdir(folder, { recursive: true });
       const id = `${new Date().toISOString().replace(/[:.]/g, "-")}-${randomUUID().slice(0, 8)}`;
@@ -460,7 +460,7 @@ export function installRecovery(Store) {
       await this.pruneBackups().catch((error) => console.error(`Backups: old backups stay: ${error.message}`));
     },
     async pruneBackups() {
-      const folder = path.join(this.root, ".backups");
+      const folder = path.join(this.kept, ".backups");
       await this.safe(folder);
       for (const id of backupsToPrune(await this.backups())) {
         try {
@@ -477,7 +477,7 @@ export function installRecovery(Store) {
       }
     },
     async backups() {
-      const folder = path.join(this.root, ".backups");
+      const folder = path.join(this.kept, ".backups");
       await this.safe(folder);
       let entries;
       try {
@@ -502,7 +502,7 @@ export function installRecovery(Store) {
       if (await this.backupDirectory(id)) throw new Problem(413, "This large backup is stored as files on the server. Copy its .backups folder for an off-device backup.");
       if (typeof id !== "string" || !/^[a-zA-Z0-9_-]{10,100}$/.test(id))
         throw new Problem(400, "Invalid backup.");
-      const file = path.join(this.root, ".backups", `${id}.zip`);
+      const file = path.join(this.kept, ".backups", `${id}.zip`);
       await this.safe(file);
       try {
         return await fs.readFile(file);
@@ -630,7 +630,7 @@ export function installRecovery(Store) {
     // so a copied vault keeps more, not less. Only versions over a day old go, so this needn't wait
     // for the write queue.
     async pruneHistory(now = Date.now()) {
-      const root = path.join(this.root, ".history");
+      const root = path.join(this.kept, ".history");
       let removed = 0;
       const entries = await fs.readdir(root, { withFileTypes: true }).catch((error) => { if (error.code === "ENOENT") return []; throw error; });
       for (const entry of entries) {

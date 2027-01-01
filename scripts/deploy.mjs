@@ -99,6 +99,13 @@ export async function pruneReleaseImages(run, { version, health }) {
   return result;
 }
 
+// The folder of Pencils in an Obsidian vault, as the running container has it (compose.yaml).
+export function obsidianSettings(mounts, folder = "") {
+  const source = folder && mounts.find((mount) => mount.Destination === `/obsidian-vault/${folder}`)?.Source;
+  if (folder && !source?.endsWith(`/${folder}`)) throw new Error("Cannot identify the mount of the folder in Obsidian. Deployment stopped.");
+  return { OBSIDIAN_VAULT: folder && source.slice(0, -folder.length - 1), OBSIDIAN_FOLDER: folder };
+}
+
 // context: a snapshot to build the image from (npm run release); compose still runs from root, so the
 // container keeps its project, vault and settings.
 export async function deploy(root, version, { log, signal, url, rollback = `pencils:rollback-request-${Date.now()}`, context, check, times = {} } = {}) {
@@ -116,7 +123,7 @@ export async function deploy(root, version, { log, signal, url, rollback = `penc
   const binding = running.HostConfig.PortBindings["3000/tcp"]?.[0];
   const [uid, gid] = running.Config.User.split(":");
   const vault = vaultSource(vaultMount.Source, running.Config.Labels?.["com.docker.compose.project.working_dir"], root);
-  env = { ...env, ...production, VAULT_PATH: vault, OBSIDIAN_CONTAINER_ROOT: production.OBSIDIAN_ROOT || "", ...(binding ? { PORT: binding.HostPort, BIND_ADDRESS: binding.HostIp || "0.0.0.0" } : {}), ...(uid ? { LOCAL_UID: uid } : {}), ...(gid ? { LOCAL_GID: gid } : {}) };
+  env = { ...env, ...production, VAULT_PATH: vault, OBSIDIAN_CONTAINER_ROOT: production.OBSIDIAN_ROOT || "", ...obsidianSettings(running.Mounts, production.OBSIDIAN_FOLDER), ...(binding ? { PORT: binding.HostPort, BIND_ADDRESS: binding.HostIp || "0.0.0.0" } : {}), ...(uid ? { LOCAL_UID: uid } : {}), ...(gid ? { LOCAL_GID: gid } : {}) };
   const compose = args => run("docker", ["compose", "--env-file", "/dev/null", ...args]);
   await run("docker", ["tag", image, rollback]);
   await (context ? run("docker", ["build", "--load", "-t", "pencils:local", context]) : compose(["build", "pencils"]));

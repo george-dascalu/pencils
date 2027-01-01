@@ -4,6 +4,7 @@ import { Keymap, MarkdownView, Notice, Platform, debounce } from "obsidian";
 import { homeDevice } from "./home.js";
 import { makeStore } from "./host.js";
 import { indexFile } from "./index-file.js";
+import { SavingLock } from "../../server/saving-lock.js";
 import { TAB_STYLE, TabView, dropLeases } from "./tab.js";
 import { PANEL_STYLE, ProjectsView } from "./panel.js";
 import { CARD_STYLE, cardView } from "./card-view.js";
@@ -50,6 +51,8 @@ export function native(plugin) {
       const at = performance.now(), folder = pencils.folder;
       await home.look();
       const store = makeStore({ adapter: vault.adapter, vault }, folder, { home: home.here, device: home.id, person: home.name, readOnly: home.newer }), file = indexFile(store, vault.adapter, `${plugin.manifest.dir}/index.json`);
+      // On a desktop the Pencils app can use the same folder. Obsidian's own files have no call for a file that only one program can make.
+      if (Platform.isDesktopApp) store.saving = new SavingLock(window.require("fs").promises, vault.adapter.getFullPath(folder), "plugin");
       plugin.kept = await file.load();
       if (folder === pencils.folder) {
         plugin.store = store;

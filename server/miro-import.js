@@ -694,7 +694,7 @@ export class MiroImport {
         const file = path.join(this.store.projectDir(project), asset.path);
         await this.store.safe(file);
         await fs.mkdir(path.dirname(file), { recursive: true });
-        await this.store.journal.stage(file, asset.bytes);
+        await this.store.of(project).journal.stage(file, asset.bytes);
         await fs.writeFile(file, asset.bytes, { flag: "wx" });
       }
     let tasks = 0;

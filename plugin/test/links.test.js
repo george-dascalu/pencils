@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { follow, shared } from "../src/links.js";
 import { cardsOf, dueCards } from "../src/today.js";
-import { homeOf } from "../src/home-note.js";
+import { homeOf } from "../../server/home-note.js";
 
 const projects = [
   { id: "p-garden01", key: "GARD", title: "The garden", done: ["done"], due: true, places: [{ view: "overview" }, { view: "list" }, { view: "board", board: "b-plan0001" }, { view: "documents", document: "d-one00001" }] },

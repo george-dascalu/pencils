@@ -2,7 +2,7 @@
 // the register of the card numbers, the correction of notes and the cards of the inbox note. It is the first desktop that
 // starts Pencils. A note says which device it is, because Sync does not carry the settings of a plugin at first.
 import { Notice, Platform, debounce } from "obsidian";
-import { FORMAT, HOME, homeNote, homeOf } from "./home-note.js";
+import { FORMAT, HOME, homeNote, homeOf } from "../../server/home-note.js";
 import { INBOX, takeInbox } from "./inbox.js";
 
 const DEVICE = "pencils-device", NAME = "pencils-device-name", FORM = "pencils-format", QUIET = 5000, MINUTE = 60_000, HOUR = 3_600_000;

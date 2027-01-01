@@ -1,7 +1,7 @@
 // Corrects the properties of a note after Sync merged two versions of it as text. Obsidian Sync does not know what a
 // property is, so two edits of one line can give a wrong value, and two new lists can give one property two times.
 import YAML from "yaml";
-import { hash, now } from "../../server/values.js";
+import { hash, now } from "./values.js";
 
 export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const NOTE = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/;
