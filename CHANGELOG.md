@@ -5,6 +5,12 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Added
+- **F0.24-82** You can open one project in two places: in the Pencils plugin in Obsidian, and in the app. Both use the same files.
+  - The app shows the projects of the folder `Pencils` in your vault beside its own projects. A change on one side shows on the other side in approximately one second.
+  - You can change a card in both places at the same moment. Each program waits for the save of the other one. Obsidian can also be closed.
+  - The app gets only this folder, and nothing else of the vault. If the folder is not there, the app says so, and your other projects still work.
+  - Obsidian needs the plugin of this version or a later one. Until then, the app shows the projects of the folder but does not change them.
+  - It is off until you turn it on. The README has the steps: "One project in Obsidian and in the app".
 - **F0.24-81** You can find a card, a document or a board by its title in the file list and the search of Obsidian, because the title is the name of its file.
   - This is the same for the folder of a project and the note of an organisation: `Projects/Garden` and not `Projects/p-1a2b3c4d`.
   - When you change a title in Pencils, the name of the file follows. The links in the cards, documents and boards of the project follow too.

@@ -181,7 +181,7 @@ export const helpArticles = [
     title: "Obsidian",
     group: "Project integrations",
     summary:
-      "Choose between opening Pencils' existing Markdown vault and importing a separate Obsidian folder.",
+      "Open Pencils' own Markdown vault, use one project in the plugin and in the app, or import a separate Obsidian folder.",
     sections: [
       {
         id: "same-vault",
@@ -189,8 +189,13 @@ export const helpArticles = [
         html: '<ol><li>Find the host folder configured as <code>VAULT_PATH</code>, normally the installation\'s <code>vault</code> folder. Docker\'s <code>/data</code> is its container path.</li><li>In Obsidian\'s vault switcher choose <strong>Open folder as vault</strong> and select that host folder.</li><li>Search for a card, a document or a board by its title: the title is the name of its file, for example <code>Projects/Garden/tasks/Dig the beds.md</code>. The name follows when you change the title in Pencils.</li><li>Edit Markdown or valid YAML properties, preserving IDs and project references. You can give a file or a folder another name: Pencils finds it by its ID, and then leaves its name alone. External changes appear when Pencils can safely refresh.</li></ol><p>No data-source connection or OAuth is needed for shared files. Do not also import these card files into the same project as an Obsidian source: that creates duplicates. Another device needs its own access to the files through your chosen file-sync arrangement; the Pencils website does not transfer a vault into Obsidian.</p><p><a href="https://help.obsidian.md/manage-vaults" target="_blank" rel="noopener noreferrer">Obsidian: manage vaults ↗</a></p>',
       },
       {
+        id: "both",
+        title: "Option 2: one project in the plugin and in the app",
+        html: '<p>With the Pencils plugin in Obsidian, the app can open the same projects from the same files. Obsidian and the app must run on one computer.</p><ol><li>Update the plugin to the version of the app, and start Obsidian one time.</li><li>In <code>.env</code>, set <code>OBSIDIAN_VAULT</code> to the path of the vault, and <code>OBSIDIAN_FOLDER</code> to the folder of Pencils in it, for example <code>Pencils</code>.</li><li>Run <code>docker compose up -d</code>.</li></ol><p>The app then shows these projects with its own projects. A change on one side shows on the other side in approximately one second. The app sees only this folder, and nothing else of the vault.</p><p>If the folder is not there, the app says so and your other projects still work. If the disk of the vault comes after the start of Docker, restart the app. With an older plugin, the app shows the projects but does not change them.</p>',
+      },
+      {
         id: "folder",
-        title: "Option 2: import a separate notes folder",
+        title: "Option 3: import a separate notes folder",
         html: '<p>Complete <a href="#help/setup" data-action="help-article" data-id="setup">server setup</a>. For native Node set <code>OBSIDIAN_ROOT=/absolute/path/to/your/vault</code>. For Docker add a read-only bind mount in <code>compose.override.yaml</code>:</p><pre><code>services:\n  pencils:\n    volumes:\n      - "/absolute/path/to/your/vault:/obsidian:ro"</code></pre><p>Set <code>OBSIDIAN_CONTAINER_ROOT=/obsidian</code> in the deployment environment, then run <code>docker compose up -d</code>. Keep the existing Pencils data mount. The process needs read permission on the selected folder.</p><p>In <strong>Settings → Connections → Add a source</strong>, select <strong>Obsidian folder</strong>. Set Folder to a path relative to the root, such as <code>Projects/Argus</code>; Stable note ID property to <code>id</code>; and Obsidian vault name to the name used on your device.</p>',
       },
       {
