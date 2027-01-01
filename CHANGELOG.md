@@ -18,6 +18,8 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - Each entry is one line in the text of the card, such as `- 2027-01-01 07:12 80.6 kg, late dinner`. You can write such lines yourself, in Pencils or in Obsidian. Pencils tells you about a line that it cannot read.
   - A tracker has no status. The first one adds the card type Tracker to the project.
 
+## 0.24.88 — 2027-01-01
+
 ### Changed
 - **F0.24-85** On a phone, the Calendar and Capacity have one bar in place of two or three.
   - In the Calendar the period is at the left: tap it to choose a date. Today, Group by (Planner) and Layout are buttons at the right. Before, Layout was a menu inside View options.
