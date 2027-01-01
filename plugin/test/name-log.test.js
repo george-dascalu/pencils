@@ -211,6 +211,20 @@ test("a copy of a board that a person made keeps its name, and the first board k
   }
 });
 
+test("a stop takes back a new name of a project while its earlier folder is there again: both folders still join", async () => {
+  const { devices: [desk, phone], settle } = await world(), log = "Pencils/.pencils/renames.jsonl";
+  await phone.change(CARD, { body: "First line.\n\nFrom the phone.\n\nLast line.\n" });
+  await desk.change("/p-garden01", { title: "Beds" });
+  await desk.sync();
+  await phone.sync({ last: true });
+  for (const path of ["project.md", "tasks/Dig.md"]) desk.memory.put(`${P}/${path}`, read(phone.memory, `${P}/${path}`) ?? project());
+  desk.memory.put(log, `${read(desk.memory, log)}${JSON.stringify({ soon: { "Projects/p-garden01": ["Beds", "Yard"] }, at: Date.now() })}\n`); // and the journal took the save back
+  await desk.open();
+  const { tasks, project: { title } } = await settle();
+  assert.deepEqual([title, tasks.find(({ id }) => id === "t-one00001").body.includes("From the phone.")], ["Beds", true]);
+  assert.deepEqual(visible(desk.memory).filter((path) => path.startsWith(`${P}/`)), []);
+});
+
 test("a name from another home device is newer than the log of this one", async () => {
   const { devices: [desk, phone, pad], settle } = await world(garden(), 3), home = (at) => { for (const one of [desk, phone, pad]) one.store.home = one.at === at; };
   await desk.change(CARD, { title: "Dig the beds" });
