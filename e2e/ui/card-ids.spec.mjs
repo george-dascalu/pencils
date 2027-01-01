@@ -1,4 +1,5 @@
-// Owner request (F0.22-61): one Card IDs button, in every view's bar (View options on phones), shows
+// Owner request (F0.22-61): one Card IDs button, in every view's bar (View options on phones; since F0.24-80 a row
+// of the Calendar's Layout menu, calendar-layout-menu.spec.mjs), shows
 // or hides the card IDs (the project key and the card's number) on every card tile and row. IDs show
 // by default; the choice is kept, the same in every view.
 import { test, expect, useApp, onDevices } from '../fixtures.mjs';
@@ -65,8 +66,8 @@ onDevices(['desktop', 'phone'], () => {
   for (const theme of ['light', 'dark']) test(`Card IDs has distinct on and off states even while hovered (${theme})`, { tag: '@gate' }, async ({ page }) => {
     await go(page, 'list');
     await page.evaluate(theme => window.PencilsAppearance.write({ theme, density: 'compact' }), theme);
-    for (const view of ['list', 'calendar']) {
-      if (view === 'calendar') await calendar(page, 'board');
+    for (const view of ['list', 'timeline']) {
+      await go(page, view);
       const control = await reveal(button(page));
       const colours = await control.evaluate(el => {
         const probe = document.body.appendChild(document.createElement('span'));

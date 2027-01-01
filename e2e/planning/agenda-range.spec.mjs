@@ -80,15 +80,15 @@ onDevices(['desktop', 'ipad'], () => {
     for (const mode of ['month', 'week', 'board', 'agenda']) {
       await layout(page, mode);
       const options = page.locator('.planning-options');
-      const order = await options.evaluate(el => [...el.children].filter(c => c.getClientRects().length).map(c => c.matches('.planning-separator') ? 'separator' : c.matches('.calendar-display-options') ? 'display' : c.querySelector('#calendar-mode') ? 'layout' : 'own'));
-      expect(order.slice(-2), `${mode}: shared controls last`).toEqual(['display', 'layout']);
-      expect(order.slice(0, -2), `${mode}: own controls, then a divider`).toEqual(mode === 'month' ? [] : [...order.slice(0, -3).map(() => 'own'), 'separator']);
+      const order = await options.evaluate(el => [...el.children].filter(c => c.getClientRects().length).map(c => c.matches('.planning-separator') ? 'separator' : c.querySelector('#calendar-mode') ? 'layout' : 'own'));
+      expect(order.at(-1), `${mode}: the shared menu last`).toBe('layout');
+      expect(order.slice(0, -1), `${mode}: own controls, then a divider`).toEqual(mode === 'month' ? [] : [...order.slice(0, -2).map(() => 'own'), 'separator']);
       if (mode !== 'month') {
         const line = await options.locator('.planning-separator').evaluate(el => { const s = getComputedStyle(el); return { width: s.width, color: s.backgroundColor }; });
         expect(line.width).toBe('1px');
         expect(line.color).not.toBe('rgba(0, 0, 0, 0)');
       }
-      spots[mode] = await Promise.all(['[data-card-ids]', '#calendar-days-button', '#calendar-mode-button'].map(async s => Math.round((await page.locator(s).boundingBox()).x)));
+      spots[mode] = Math.round((await page.locator('#calendar-mode-button').boundingBox()).x);
     }
     expect(spots.week, 'Week keeps the shared controls where Month has them').toEqual(spots.month);
     expect(spots.board, 'Week board keeps the shared controls where Month has them').toEqual(spots.month);

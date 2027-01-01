@@ -8,6 +8,11 @@ export const cardIdsButton = (storage, icon) => {
   // A name before the button, shown in phones' View options (one row per option there).
   return `<label class="card-ids-control"><span class="control-label">Card IDs</span><button type="button" class="icon-button" data-card-ids aria-pressed="${shown}" aria-label="Card IDs" title="${shown ? "Hide" : "Show"} card IDs">${icon("hash")}<span class="tool-label" aria-hidden="true">IDs</span></button></label>`;
 };
+// The same switch as a row of a menu, which stays open (the Calendar's Layout menu).
+export const cardIdsRow = (storage, icon) => {
+  const shown = cardIdsShown(storage);
+  return `<button type="button" data-card-ids data-menu-keep-open aria-pressed="${shown}" title="${shown ? "Hide" : "Show"} card IDs">${icon("hash")}Card IDs</button>`;
+};
 export function installCardIds({ storage, renderView }) {
   const apply = () => document.documentElement.toggleAttribute("data-ids-hidden", !cardIdsShown(storage));
   apply();

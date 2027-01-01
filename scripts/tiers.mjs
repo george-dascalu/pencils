@@ -191,6 +191,7 @@ export const TIERS = [
     "e2e/planning/calendar-hours.spec.mjs", // create a timed card by dragging hours
     "e2e/planning/calendar-week-header.spec.mjs", // compact day headers retain all-day creation and drops
     "e2e/planning/calendar-days.spec.mjs", // choose how many days Week and Week board show
+    "e2e/planning/calendar-layout-menu.spec.mjs", // one menu for the layout, the days and the card IDs
     "e2e/lists/source-changes.spec.mjs", // a new status of an issue goes to Jira, and its dates stay here as a plan
     "e2e/lists/notes-sources.spec.mjs", // the notes of a folder or a tag show as read-only cards in each view of a project
     "e2e/lists/jira-sources.spec.mjs", // the issues of a Jira query show as read-only cards in each view of a project

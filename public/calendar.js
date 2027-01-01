@@ -14,7 +14,7 @@ import { groupedTaskPatch, orderTasks } from "./task-order-model.js";
 import { projectPeople } from "./teams.js";
 import { configOf, fromSource } from "./source-join.js";
 import { fieldOn } from "./card-fields.js";
-import { cardIdsButton } from "./card-ids.js";
+import { cardIdsRow } from "./card-ids.js";
 import { priorityLabel } from "./task-priority.js";
 import { statusLabel } from "./workflow-model.js";
 import { dateKey, shiftDate, stamp, DAY, weekStart, isWeekend } from "./timeline-dates.js";
@@ -90,9 +90,17 @@ export function calendarView(ctx) {
     return [...Array(count)].map((_, i) => shiftDate(from, i)).filter(day => weekends || !isWeekend(day));
   };
   // Keep the native values and shared menu behaviour; the button shows the chosen option's icon.
+  const hiddenSelect = (id, label, value, options) => `<select id="${id}" class="sr-only" tabindex="-1" aria-hidden="true" aria-label="${label}">${options.map(([key, text, symbol]) => `<option value="${key}" data-icon="${symbol}" ${key === value ? "selected" : ""}>${text}</option>`).join("")}</select>`;
   const iconSelect = (id, label, value, options) => {
     const selected = options.find(([key]) => key === value), name = `${label}: ${selected[1]}`;
-    return `<div class="calendar-icon-select"><span class="control-label">${label}</span><select id="${id}" class="sr-only" tabindex="-1" aria-hidden="true" aria-label="${label}">${options.map(([key, text, symbol]) => `<option value="${key}" data-icon="${symbol}" ${key === value ? "selected" : ""}>${text}</option>`).join("")}</select><button type="button" id="${id}-button" class="icon-button" data-calendar-select="${id}" aria-label="${name}" title="${name}" aria-haspopup="listbox" aria-expanded="false">${icon(selected[2])}</button></div>`;
+    return `<div class="calendar-icon-select"><span class="control-label">${label}</span>${hiddenSelect(id, label, value, options)}<button type="button" id="${id}-button" class="icon-button" data-calendar-select="${id}" aria-label="${name}" title="${name}" aria-haspopup="listbox" aria-expanded="false">${icon(selected[2])}</button></div>`;
+  };
+  // One menu for how the Calendar looks (F0.24-80): its layouts, then the days in view, then the card IDs.
+  const layoutMenu = () => {
+    const days = weekly() ? DAYS : DAYS.slice(2), count = String(weekly() ? dayCount : weekends ? 7 : 5), layout = LAYOUTS.find(([key]) => key === mode);
+    const value = `${layout[1]}, ${days.find(([key]) => key === count)[1]}`, divider = '<span class="board-menu-divider" role="separator"></span>';
+    const rows = (id, chosen, options) => options.map(([key, text, symbol]) => `<button type="button" data-calendar-choice="${id}" value="${key}" aria-pressed="${key === chosen}">${icon(symbol)}${text}</button>`).join("");
+    return `<div class="calendar-icon-select">${hiddenSelect("calendar-mode", "Layout", mode, LAYOUTS)}${hiddenSelect("calendar-days", "Days", count, days)}<details class="board-menu" data-board-menu="calendar-layout" ${state.headerMenu === "calendar-layout" ? "open" : ""}><summary id="calendar-mode-button" class="icon-button" aria-label="Layout: ${value}" title="Layout: ${value}"><span class="control-label">Layout</span>${icon(layout[2])}<span class="calendar-layout-value">${value}</span><svg class="icon menu-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg></summary><div class="board-menu-panel" role="group" aria-label="Layout">${rows("calendar-mode", mode, LAYOUTS)}${divider}${rows("calendar-days", count, days)}${divider}${cardIdsRow(storage, icon)}</div></details></div>`;
   };
   // Times of day need both dates (F0.22-48).
   const rowOn = key => key === "none" || (key === "daypart" ? fieldOn(state.config, "start") && fieldOn(state.config, "due") : fieldOn(state.config, key));
@@ -318,7 +326,7 @@ export function calendarView(ctx) {
     if (draft) create.restoreWeek();
     const extra = mode === "week" ? zoom.controls() : mode === "agenda" ? rangePicker(range, heading) : mode === "board" ? iconSelect("week-board-rows", "Group by", rowField(), ROW_FIELDS.filter(([key]) => rowOn(key))) : "";
     const unscheduledButton = mode === "board" ? "" : `<button type="button" class="button small" data-calendar-unscheduled data-after-filters aria-label="Cards with no date: ${undated.length}" title="Cards with no date: ${undated.length}" aria-haspopup="dialog" aria-expanded="false">${icon("calendar-minus")}<span>${undated.length}</span></button>`;
-    return { controls: `${unscheduledButton}<div class="planning-head"><div class="planning-period"><button type="button" class="button small calendar-today" data-feature="calendar-today" aria-label="Today" title="Today"><span class="today-word">Today</span><svg class="icon today-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM8 3v4M16 3v4M4 10h16"/><text x="12" y="18.5">${Number(localDate().slice(-2))}</text></svg></button><button class="icon-button" data-feature="month-prev" aria-label="Previous period" title="Previous period">${icon("arrow")}</button>${periodHeading(heading)}<button class="icon-button" data-feature="month-next" aria-label="Next period" title="Next period">${icon("arrow")}</button></div><div class="planning-options" data-phone-options>${extra}${extra ? '<span class="planning-separator" aria-hidden="true"></span>' : ""}<div class="calendar-display-options" role="group" aria-label="Calendar display">${cardIdsButton(storage, icon)}${weekly() ? iconSelect("calendar-days", "Days", String(dayCount), DAYS) : iconSelect("calendar-days", "Days", weekends ? "7" : "5", DAYS.slice(2))}</div>${iconSelect("calendar-mode", "Layout", mode, LAYOUTS)}</div></div>`, html: `${empty}${outside.notes()}${mode === "agenda" ? agenda : mode === "board" ? weekBoard(tasks, from, to, events) : month}<span class="sr-only" data-calendar-announcement role="status" aria-live="polite"></span>` };
+    return { controls: `${unscheduledButton}<div class="planning-head"><div class="planning-period"><button type="button" class="button small calendar-today" data-feature="calendar-today" aria-label="Today" title="Today"><span class="today-word">Today</span><svg class="icon today-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM8 3v4M16 3v4M4 10h16"/><text x="12" y="18.5">${Number(localDate().slice(-2))}</text></svg></button><button class="icon-button" data-feature="month-prev" aria-label="Previous period" title="Previous period">${icon("arrow")}</button>${periodHeading(heading)}<button class="icon-button" data-feature="month-next" aria-label="Next period" title="Next period">${icon("arrow")}</button></div><div class="planning-options" data-phone-options>${extra}${extra ? '<span class="planning-separator" aria-hidden="true"></span>' : ""}${layoutMenu()}</div></div>`, html: `${empty}${outside.notes()}${mode === "agenda" ? agenda : mode === "board" ? weekBoard(tasks, from, to, events) : month}<span class="sr-only" data-calendar-announcement role="status" aria-live="polite"></span>` };
   }
   function editDates(id, trigger) {
     const project = state.project.id;
@@ -768,6 +776,16 @@ export function calendarView(ctx) {
     const selectButton = e.target.closest("[data-calendar-select]");
     if (selectButton) {
       ctx.openSelectMenu(document.getElementById(selectButton.dataset.calendarSelect), selectButton);
+      return;
+    }
+    const choice = e.target.closest("[data-calendar-choice]");
+    if (choice) {
+      const select = document.getElementById(choice.dataset.calendarChoice);
+      if (select.value === choice.value) return;
+      state.headerMenu = null;
+      select.value = choice.value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      document.getElementById("calendar-mode-button")?.focus({ preventScroll: true });
       return;
     }
     const toggle = e.target.closest("[data-backlog-toggle]");
