@@ -9,6 +9,7 @@ import { Auth } from "../server/auth.js";
 import { createServer } from "../server/index.js";
 import { Store } from "../server/store.js";
 import { EMAIL, TOKEN, fakeJira } from "./helpers/fake-jira.mjs";
+import { onDisk } from "./on-disk.js";
 
 const jiraServer = async (t) => { const jira = await fakeJira(); t.after(jira.close); return jira; };
 async function start(t, jira, { accounts = false, more = { write: true }, who = "ada", env = {} } = {}) {
@@ -132,7 +133,7 @@ test("the dates of an issue are a plan that stays in Pencils", async (t) => {
   assert.deepEqual([dates(data), data.source.due], [timed, "2027-01-08"]);
   assert.deepEqual([dates(await card()), (await card(undefined, 2)).due], [timed, "2027-01-08"]);
   assert.equal((await call("GET", `/projects/${week.id}/delta?since=${version}`)).data.full, true);
-  assert.match(await fs.readFile(path.join(root, "Organisations/o-default.md"), "utf8"), /2027-01-11/);
+  assert.match(await fs.readFile(onDisk(root, "Organisations/o-default.md"), "utf8"), /2027-01-11/);
   assert.ok(!JSON.stringify((await call("GET", "/organisations/o-default")).data).includes("2027-01-11") && !JSON.stringify((await shown()).outside).includes("2027-01-11"), "only the card has the plan");
   // A part of the dates keeps the others, and a wrong one changes nothing.
   assert.deepEqual(dates((await change({ due: "2027-01-12" })).data), { ...timed, due: "2027-01-12" });

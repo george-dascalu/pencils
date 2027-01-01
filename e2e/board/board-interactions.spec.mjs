@@ -6,6 +6,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { test, expect, useApp } from "../fixtures.mjs";
+import { onDisk } from "../../test/on-disk.js";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Board lab" });
@@ -123,7 +124,7 @@ test.describe("task and note conversion", () => {
     await page.reload();
     await page.locator("#canvas").waitFor();
     await expect(taskA).toHaveClass(/task-as-note/);
-    const native = JSON.parse(await fs.readFile(path.join(app.root, (await current()).file), "utf8"));
+    const native = JSON.parse(await fs.readFile(onDisk(app.root, (await current()).file), "utf8"));
     const nativeNote = native.nodes.find((n) => n.id === "task-a");
     expect(nativeNote.type, "Obsidian still links the original Markdown file").toBe("file");
     expect(nativeNote.pencils.displayAs).toBe("note");

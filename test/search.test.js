@@ -6,6 +6,7 @@ import path from "node:path";
 import { Store } from "../server/store.js";
 import { Auth } from "../server/auth.js";
 import { createServer } from "../server/index.js";
+import { onDisk } from "./on-disk.js";
 
 // Owner request, 29 October 2026: search as in Obsidian's Omnisearch, across cards, documents
 // and board text in every project you can open, ranked, with excerpts.
@@ -68,7 +69,7 @@ test("search ranks cards, documents and boards together, with excerpts, query sy
   assert.deepEqual(await titles("lighthouse"), ["Roadmap plan"]);
   assert.deepEqual(await titles("cafe"), []);
   // An unreadable file is left out instead of failing every search.
-  const broken = path.join(root, "Projects", project.id, "documents", "d-broken.md");
+  const broken = onDisk(root, "Projects", project.id, "documents", "d-broken.md");
   await fs.writeFile(broken, "---\nid: [\n---\nlighthouse\n");
   store.changed(broken);
   assert.deepEqual(await titles("lighthouse"), ["Roadmap plan"]);

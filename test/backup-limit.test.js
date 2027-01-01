@@ -6,6 +6,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { Store } from "../server/store.js";
 import { backupsToPrune } from "../server/recovery.js";
+import { onDisk } from "./on-disk.js";
 
 const AUTO = "automatic before first edit of the day";
 const day = (n) => new Date(Date.UTC(2026, 11, 29) - n * 86_400_000).toISOString();
@@ -40,7 +41,7 @@ test("the server starts when the start itself makes the day's backup", async (t)
   await store.init();
   const project = await store.createProject({ title: "Edited in another app" }), card = await store.createTask(project.id, { title: "First" });
   store.close();
-  const file = path.join(root, card.file), text = await fs.readFile(file, "utf8");
+  const file = onDisk(root, card.file), text = await fs.readFile(file, "utf8");
   await fs.writeFile(path.join(path.dirname(file), "t-outside.md"), text.replaceAll(card.id, "t-outside").replace(/^(number|key): .*\n/gm, ""));
   await fs.rm(path.join(root, ".backups"), { recursive: true, force: true });
   const reopened = new Store(root);

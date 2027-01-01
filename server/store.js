@@ -94,6 +94,7 @@ function parse(text, file, store) {
   return { data, doc, body: match[2], revision: hash(text), raw: text };
 }
 
+const keyOf = (stat) => `${stat.mtimeNs}:${stat.ctimeNs}:${stat.size}:${stat.ino}`; // another one when the file changed
 const readOnly = () => new Problem(403, "This copy is read-only.");
 
 export class Store {
@@ -124,6 +125,8 @@ export class Store {
     this.journal=new WriteJournal(this);
     // The names on the disk (names.js). `stale`: they can be others now.
     Object.assign(this, { places: new Map(), owners: new Map(), twins: new Map(), found: { warnings: [] }, names: null, files: new Map(), turn: 0, stale: true, dirty: new Set() });
+    // The names that files get at the end of this save, the count of renames, and the folders that got another name a moment ago.
+    Object.assign(this, { coming: new Map(), renames: 0, shifts: [], watchFiles: new Set() });
   }
   async init() {
     // A single, restart-safe migration. Project paths, task IDs and canvas links stay stable.
@@ -214,7 +217,7 @@ export class Store {
       this.auditPending = new Map(); this.auditUser = user; this.auditAction = action;
       const version=this.version;
       let tx;
-      try {const result=await this.journal.run(async()=>{tx=this.journal.active;await this.autoBackup();return fn();});await this.journal.finish(true);await this.pruneAfterWrite();
+      try {const result=await this.journal.run(async()=>{tx=this.journal.active;await this.autoBackup();const result=await fn();await this.settleNames();return result;});await this.journal.finish(true);await this.pruneAfterWrite();
         const changes=this.changeLog.filter(c=>c.version>version);
         if(changes.length){const projects=new Set(changes.map(c=>c.record?.kind!=="project"?c.record?.project:null));if(projects.has(null)||projects.has(undefined))this.events.emit("change",this.version,{});else for(const project of projects)this.events.emit("change",this.version,{project});}
         if (this.audit) for (const entry of this.auditPending.values()) {
@@ -223,7 +226,7 @@ export class Store {
         }
         return result;}
       catch(error){const touched=!tx||tx.files.length||tx.moves.length;await this.journal.finish(false);if(touched)this.changed();throw error;}
-      finally { this.auditPending = null; this.auditUser = null; this.auditAction = null; }
+      finally { this.coming.clear(); this.settling = false; this.auditPending = null; this.auditUser = null; this.auditAction = null; }
     });
     this.queue = next.catch(() => {});
     return next;
@@ -312,13 +315,12 @@ export class Store {
         this.watchFallback.unref();
       }
     };
-    const pendingFiles=new Set();
     const changed = (file) => {
       if(file?.endsWith(".tmp"))return;
-      pendingFiles.add(file);
+      this.watchFiles.add(file);
       clearTimeout(this.watchTimer);
       this.watchTimer=setTimeout(async()=>{
-        const files=[...pendingFiles];pendingFiles.clear();
+        const files=[...this.watchFiles];this.watchFiles.clear();
         for(const file of files)if(!(await this.ownWrite(file)))this.changed(file);
       },100);this.watchTimer.unref();
     };
@@ -370,9 +372,18 @@ export class Store {
       };
       // What changed before the watcher started went unseen.
       this.distrust();
+      for (const file of [...this.watchFiles]) changed(file);
     } catch {
       fallback();
     }
+  }
+  // The watchers of a folder that moved still give its old path.
+  rewatch(follow = (file) => file) {
+    this.watchFiles = new Set([...this.watchFiles].map((file) => (file && follow(file)) || file));
+    if (!this.watcher) return;
+    this.watcher.close();
+    this.watcher = null;
+    this.watch();
   }
   close() {
     this.watcher?.close();
@@ -385,18 +396,32 @@ export class Store {
   // files, and a sync program would carry it.
   temporary(file) {
     const name = `${randomUUID()}.tmp`;
-    return this.adapter ? path.join(this.root, ".pencils", "tmp", name) : `${file}.${name}`;
+    if (this.adapter) return path.join(this.root, ".pencils", "tmp", name);
+    return Buffer.byteLength(path.basename(file)) > 200 ? path.join(path.dirname(file), name) : `${file}.${name}`; // a name has 255 bytes
   }
   // True for a file that still holds what this store wrote. Each write is told one time.
   async ownWrite(file) {
     const expected = this.recentWrites.get(file);
-    if (!expected) return false;
+    if (!expected) return this.ownMove(file);
+    if (expected.gone) {
+      this.recentWrites.delete(file);
+      return !(await fs.stat(file).catch(() => null));
+    }
     try {
       await this.safe(file);
       if (hash(await fs.readFile(file, "utf8")) !== expected.hash) return false;
     } catch { return false; }
     this.recentWrites.delete(file);
     return true;
+  }
+  // An app such as Obsidian tells of each file in a folder that gets another name.
+  async ownMove(file) {
+    const inside = (folder) => file === folder || file?.startsWith(folder + path.sep), shift = this.shifts.find(({ from, to, at }) => Date.now() - at < 10_000 && (inside(from) || inside(to)));
+    if (!shift) return false;
+    const stat = await fs.stat(file, { bigint: true }).catch(() => null);
+    if (!stat || inside(shift.from)) return !stat && inside(shift.from);
+    const known = this.cache.get(file)?.key;
+    return known ? known === keyOf(stat) : Number(stat.mtimeMs) <= shift.at;
   }
   projectDir(id) {
     return this.spot("Projects", id);
@@ -440,7 +465,7 @@ export class Store {
     await this.safe(file);
     try {
       const stat = await fs.stat(file, { bigint: true });
-      const key = `${stat.mtimeNs}:${stat.ctimeNs}:${stat.size}:${stat.ino}`;
+      const key = keyOf(stat);
       const cached = this.cache.get(file);
       if (cached?.key === key) return cached.record;
       const record = parse(await fs.readFile(file, "utf8"), file, this);
@@ -474,6 +499,8 @@ export class Store {
   canvasText(document) { return JSON.stringify(this.placed(document), null, 2) + "\n"; }
   async write(file, data, markdown, existing) {
     if (this.readOnly) throw readOnly();
+    ({ file, data } = await this.named(file, data, existing));
+    if (this.coming.size) markdown = this.relinked(markdown, data.project); // a link of a document to itself
     await this.safe(file);
     await fs.mkdir(path.dirname(file), { recursive: true });
     // The card number register in its usual form is written without the YAML library (F0.22-51).
@@ -489,6 +516,7 @@ export class Store {
       )
         doc.set(key, value);
     }
+    if (doc && existing && "saved_as" in data) { if (data.saved_as === undefined) doc.delete("saved_as"); else doc.set("saved_as", data.saved_as); } // the template can be an older version
     const canvasDocument = file.endsWith(".canvas") ? encodeCanvas(data) : null;
     const text = canvasDocument
       ? this.canvasText({
@@ -535,6 +563,9 @@ export class Store {
       written = parse(text, file, this);
       this.auditRecord(existing, written);
       this.changed(file, this.public(written, file));
+    } catch (error) {
+      if (!existing) this.stale = true; // nobody has the name of a file that is not there
+      throw error;
     } finally {
       await this.journal.drop(temporary);
     }
@@ -765,7 +796,17 @@ export class Store {
     try { return structuredClone(await entry.work); }
     finally { if (this.snapshots.get(id) === entry) this.snapshots.delete(id); }
   }
+  // A folder or a file can get another name while this reads. Then the answer has no holes, because it reads again.
   async readSnapshot(id, options = {}) {
+    for (;;) {
+      const { renames } = this;
+      try {
+        const value = await this.readProject(id, options);
+        if (renames === this.renames) return value;
+      } catch (error) { if (renames === this.renames) throw error; }
+    }
+  }
+  async readProject(id, options) {
     await this.init();
     await this.relocate();
     await this.ensureTaskIdentities(id);

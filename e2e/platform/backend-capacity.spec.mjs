@@ -12,6 +12,7 @@ import { monitorEventLoopDelay } from "node:perf_hooks";
 import { test, expect } from "../fixtures.mjs";
 import { useCustomApp } from "../helpers/custom-server.mjs";
 import { Auth } from "../../server/auth.js";
+import { onDisk } from "../../test/on-disk.js";
 
 const paced = process.env.PACED === "1";
 
@@ -21,9 +22,9 @@ const app = useCustomApp({
     for (let p = 0; p < 3; p++) {
       const project = await store.createProject({ title: `Capacity project ${p}` });
       const task = await store.createTask(project.id, { title: "Seed task", body: "Markdown notes for an ordinary task." });
-      const raw = await fs.readFile(path.join(app.root, task.file), "utf8");
+      const raw = await fs.readFile(onDisk(app.root, task.file), "utf8");
       const doc = await store.createDocument(project.id, { title: "Seed document", body: "# Project notes\n\n" + "A paragraph of document content.\n\n".repeat(20) });
-      const document = await fs.readFile(path.join(app.root, doc.file), "utf8");
+      const document = await fs.readFile(onDisk(app.root, doc.file), "utf8");
       for (let i = 0; i < 300; i += 20)
         await Promise.all(
           Array.from({ length: 20 }, (_, offset) => {

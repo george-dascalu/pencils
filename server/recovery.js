@@ -6,6 +6,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { zip, unzip } from "fflate";
 import { Problem } from "./problem.js";
 import { withoutPlans } from "./data-sources.js";
+import { readableName } from "./names.js";
 import { readDocumentTable } from "./document-sheets.js";
 import {
   BACKUP_BYTES,
@@ -149,6 +150,11 @@ export function installRecovery(Store) {
         throw new Problem(400, "Invalid vault path.");
       return file;
     },
+    // The versions of a file stay together while it gets other names. `relative` is its address, or its path.
+    historyFolder(relative) {
+      this.resolveFile(relative);
+      return path.join(this.root, ".history", digest(this.address(relative)));
+    },
     async recordHistory(file, record) {
       const relative = this.address(file);
       const folder = path.join(this.root, ".history", digest(relative));
@@ -170,15 +176,13 @@ export function installRecovery(Store) {
       await fs.writeFile(path.join(folder, `${record.revision}.json`), JSON.stringify(summary(record)));
     },
     async historyVersion(relative, revision) {
-      this.resolveFile(relative);
       if (!/^[a-f0-9]{64}$/.test(revision)) throw new Problem(400, "Invalid version.");
-      const record = await this.read(path.join(this.root, ".history", digest(relative), `${revision}.md`));
+      const record = await this.read(path.join(this.historyFolder(relative), `${revision}.md`));
       return { ...summary(record), revision, body: record.body, data: withoutPlans(record.data) };
     },
     async historyPage(relative, { limit = 20, cursor = "" } = {}) {
-      this.resolveFile(relative);
       limit = Math.max(1, Math.min(50, Number(limit) || 20));
-      const folder = path.join(this.root, ".history", digest(relative));
+      const folder = this.historyFolder(relative);
       await this.safe(folder);
       const names = await fs.readdir(folder).catch(error => { if (error.code === "ENOENT") return []; throw error; });
       const rows = [];
@@ -202,8 +206,7 @@ export function installRecovery(Store) {
       return { versions, next: start + limit < rows.length ? versions.at(-1).revision : null };
     },
     async history(relative) {
-      this.resolveFile(relative);
-      const folder = path.join(this.root, ".history", digest(relative));
+      const folder = this.historyFolder(relative);
       await this.safe(folder);
       let entries;
       try {
@@ -239,7 +242,7 @@ export function installRecovery(Store) {
       if (!/^[a-f0-9]{64}$/.test(version))
         throw new Problem(400, "Invalid version.");
       const old = await this.read(
-        path.join(this.root, ".history", digest(relative), `${version}.md`),
+        path.join(this.historyFolder(relative), `${version}.md`),
       );
       if (
         (!old.plain && old.data.id !== current.data.id) ||
@@ -545,12 +548,7 @@ export function installRecovery(Store) {
           );
       }
       this.cache.clear();
-      // The watcher followed the folders it watched into the staging area: watch the restored ones.
-      if (this.watcher) {
-        this.watcher.close();
-        this.watcher = null;
-        this.watch();
-      }
+      this.rewatch(); // the watcher followed the folders it watched into the staging area
       this.changed();
       await this.locate();
       return { ok: true, backup: backup.id };
@@ -699,16 +697,13 @@ export function installRecovery(Store) {
       if (item.kind === "project") {
         await this.getOrganisation(item.organisation);
         target = this.projectDir(item.id);
-        // The folder gets the name from before, if it is free.
-        const name = key.slice(key.indexOf("-") + 1);
-        if (!this.places.has(`Projects/${item.id}`) && !(await this.entries("Projects")).some((entry) => entry.name.normalize("NFC").toLowerCase() === name.normalize("NFC").toLowerCase())) target = path.join(this.root, "Projects", name);
+        if (!this.places.has(`Projects/${item.id}`)) target = await this.freePlace(`Projects/${item.id}`, key.slice(key.indexOf("-") + 1));
       } else {
         await this.read(this.file(item.project, "project"));
-        target = this.file(
-          item.project,
-          item.kind === "board" ? "boards" : item.kind === "document" ? "documents" : "tasks",
-          item.id,
-        );
+        const kind = item.kind === "board" ? "boards" : item.kind === "document" ? "documents" : "tasks", { saved_as: saved, title } = (await this.read(path.join(this.root, ".trash", key))).data;
+        target = this.file(item.project, kind, item.id);
+        // A file that had its ID as the name has it again.
+        if (this.givesNames && saved && path.parse(target).name === item.id && !(await fs.stat(target).catch(() => null))) target = await this.freePlace(`Projects/${item.project}/${kind}/${path.basename(target)}`, readableName(title));
       }
       await this.safe(target);
       try {

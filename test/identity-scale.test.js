@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import YAML from "yaml";
 import { Store } from "../server/store.js";
+import { onDisk } from "./on-disk.js";
 
 // Owner request (F0.22-51): a new card costs about the same in a project of thousands of cards as in
 // a small one. Each create used to parse and rewrite the whole card number register twice over.
@@ -13,15 +14,15 @@ async function project(root, count) {
   await seed.init();
   const p = await seed.createProject({ title: `Cards ${count}` });
   const first = await seed.createTask(p.id, { title: "Card 1" });
-  const source = await fs.readFile(path.join(root, first.file), "utf8");
-  const dir = path.dirname(path.join(root, first.file)), tasks = { [first.id]: 1 };
+  const source = await fs.readFile(onDisk(root, first.file), "utf8");
+  const dir = path.dirname(onDisk(root, first.file)), tasks = { [first.id]: 1 };
   // The rest are written as files, as a vault that grew over time would hold them.
   for (let n = 2; n <= count; n++) {
     const id = `t-${(0x10000000 + n).toString(16)}`;
     tasks[id] = n;
     await fs.writeFile(path.join(dir, `${id}.md`), source.replaceAll(first.id, id).replace(/^number: 1$/m, `number: ${n}`).replaceAll(first.key, `${first.key.split("-")[0]}-${n}`));
   }
-  const ledger = path.join(root, "Projects", p.id, "identity.md");
+  const ledger = onDisk(root, "Projects", p.id, "identity.md");
   await fs.writeFile(ledger, `---\n${new YAML.Document({ kind: "task-identities", project: p.id, next: count + 1, tasks }).toString({ lineWidth: 0 })}---\nTask number registry. Keep this file with the project when moving or backing up the vault.\n`);
   seed.close();
   return p.id;

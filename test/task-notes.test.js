@@ -8,6 +8,7 @@ import {Auth} from '../server/auth.js';
 import {validTaskNotes} from '../public/task-note-model.js';
 import {draftTaskFields, validDraftTask} from '../public/draft-task.js';
 import {taskChanges, taskHistoryHTML} from '../public/task-history.js';
+import { onDisk } from "./on-disk.js";
 
 const note = (id = 'n-one', body = '**Remember**\n\n- [ ] Read this\n\n[Evidence](../attachments/a-1234.txt)') => ({id, body});
 async function fixture(t) {
@@ -31,7 +32,7 @@ test('notes stay in card Markdown across updates, copying, restart and history r
   let card = await store.createTask(project.id, {title: 'Notes', body: 'Description stays separate', notes});
   assert.deepEqual(card.notes, notes);
   const first = card.revision;
-  assert.match(await fs.readFile(path.join(root, card.file), 'utf8'), /notes:\n/);
+  assert.match(await fs.readFile(onDisk(root, card.file), 'utf8'), /notes:\n/);
   card = await store.updateTask(project.id, card.id, {revision: card.revision, title: 'Edited'});
   assert.deepEqual(card.notes, notes); assert.equal(card.body, 'Description stays separate');
   const copy = await store.createTask(project.id, {...card, title: 'Copy'}); assert.deepEqual(copy.notes, notes);

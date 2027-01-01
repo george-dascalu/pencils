@@ -6,6 +6,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { Store } from "../server/store.js";
+import { onDisk } from "./on-disk.js";
 
 const folder = async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-adapter-"));
@@ -31,7 +32,7 @@ test("on an adapter no temporary file is beside a note, and a start removes one 
 test("the first step of a start changes no note, and the second one can run in a save", async (t) => {
   const root = await folder(t), first = new Store(root), project = await first.createProject({ title: "Garden" });
   first.close();
-  const plain = path.join(root, "Projects", project.id, "tasks", "t-plain001.md");
+  const plain = onDisk(root, "Projects", project.id, "tasks", "t-plain001.md");
   await fs.mkdir(path.dirname(plain), { recursive: true });
   await fs.writeFile(plain, `---\nid: t-plain001\nkind: task\nproject: ${project.id}\ntitle: From another app\ntype: task\nstatus: backlog\npriority: medium\n---\n`);
   const before = await fs.readFile(plain, "utf8"), store = new Store(root, { adapter: true });
@@ -60,7 +61,7 @@ test("the store knows its own write from one of another program", async (t) => {
   await store.updateTask(project.id, card.id, { title: "Dig the bed", revision: card.revision });
   await fs.appendFile(file, "Written elsewhere\n");
   assert.equal(await store.ownWrite(file), false);
-  assert.equal(await store.ownWrite(path.join(root, "Projects", "no.md")), false);
+  assert.equal(await store.ownWrite(onDisk(root, "Projects", "no.md")), false);
 });
 
 test("the next card of a repeat is made one time, also for a card that another program marked as done", async (t) => {

@@ -5,6 +5,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { savedBoard, seedBoard, presetCamera, connectorPoint, savesSettled } from "../helpers/board-canvas.mjs";
+import { onDisk } from "../../test/on-disk.js";
 
 const notes = [
   { id: "one", type: "sticky", text: "First idea", x: 100, y: 230, w: 220, h: 180, color: "#f5e7a2" },
@@ -127,7 +128,7 @@ test.describe("desktop", () => {
     const e = await edge();
     expect([e.fromEnd, e.toEnd, e.width, e.label]).toEqual(["diamond", "triangle", 3, "Saved on click outside"]);
     // Plain Canvas readers see a standard arrow; Pencils keeps its own endpoint in `pencils`.
-    const native = JSON.parse(await fs.readFile(path.join(app.root, (await current()).file), "utf8"));
+    const native = JSON.parse(await fs.readFile(onDisk(app.root, (await current()).file), "utf8"));
     expect(native.edges[0].fromEnd).toBe("arrow");
     expect(native.edges[0].pencils.fromEnd).toBe("diamond");
     await head(page, "toEnd", "circle");

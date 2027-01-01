@@ -6,6 +6,7 @@ import path from 'node:path';
 import { Store } from '../server/store.js';
 import { Auth } from '../server/auth.js';
 import { createServer } from '../server/index.js';
+import { onDisk } from "./on-disk.js";
 
 test('Table documents keep versioned JSON beside Markdown and restore through history and Trash',async t=>{
   const root=await fs.mkdtemp(path.join(os.tmpdir(),'pencils-sheets-')),store=new Store(root);
@@ -15,9 +16,9 @@ test('Table documents keep versioned JSON beside Markdown and restore through hi
   assert.equal(created.document_type,'table');
   const first=await store.getDocument(project.id,created.id);
   assert.equal(first.table.workbook.sheetOrder.length,1);
-  const before=await fs.readFile(path.join(root,created.file),'utf8');
+  const before=await fs.readFile(onDisk(root, created.file),'utf8');
   assert.match(before,/kind: document/);assert.match(before,/document_type: table/);
-  const originalPath=path.join(path.dirname(created.file),first.table_file);
+  const originalPath=path.relative(root,path.join(path.dirname(onDisk(root,created.file)),first.table_file));
   const originalBytes=await fs.readFile(path.join(root,originalPath),'utf8');
   assert.equal(JSON.parse(originalBytes).format,1);
   const table=structuredClone(first.table);table.workbook.sheets['sheet-1'].cellData={0:{0:{v:'Cost'},1:{v:150}}};
@@ -62,13 +63,13 @@ test('failed Markdown writes roll back staged spreadsheet snapshots and missing 
   t.after(async()=>{await store.close();await fs.rm(root,{recursive:true,force:true});});
   await store.init();const project=await store.createProject({title:'Recovery'});
   const first=await store.mutate(()=>store.createDocument(project.id,{title:'Budget',document_type:'table'}));
-  const directory=path.join(root,path.dirname(first.file),'tables',first.id);
+  const directory=path.join(path.dirname(onDisk(root, first.file)),'tables',first.id);
   const before=await fs.readdir(directory),table=structuredClone(first.table);table.workbook.sheets['sheet-1'].cellData={0:{0:{v:200}}};
-  const write=store.write.bind(store);store.write=async(file,...args)=>{if(path.resolve(file)===path.resolve(root,first.file))throw Error('Simulated Markdown write failure');return write(file,...args);};
+  const write=store.write.bind(store);store.write=async(file,...args)=>{if(path.resolve(file)===onDisk(root, first.file))throw Error('Simulated Markdown write failure');return write(file,...args);};
   await assert.rejects(()=>store.mutate(()=>store.updateDocument(project.id,first.id,{revision:first.revision,table})),/Simulated Markdown write failure/);
   store.write=write;assert.deepEqual(await fs.readdir(directory),before);assert.equal((await store.getDocument(project.id,first.id)).revision,first.revision);
   const second=await store.mutate(()=>store.updateDocument(project.id,first.id,{revision:first.revision,table}));
-  await fs.unlink(path.join(root,path.dirname(first.file),second.table_file));
+  await fs.unlink(path.join(path.dirname(onDisk(root, first.file)),second.table_file));
   await assert.rejects(()=>store.getDocument(project.id,first.id),e=>e.status===422&&/missing/.test(e.message));
   const restored=await store.mutate(()=>store.restoreVersion(first.file,first.revision,second.revision));
   assert.equal(restored.version,3);assert.deepEqual((await store.getDocument(project.id,first.id)).table,first.table);
@@ -85,7 +86,7 @@ test('spreadsheet snapshot routes validate references, retain historical data an
   const original=path.basename(first.table_file,'.json');
   const historic=await fetch(base+'/table?version='+original);assert.equal(historic.status,200);assert.deepEqual(await historic.json(),first.table);
   assert.equal((await fetch(base+'/table?version=..%2Fsecret')).status,422);
-  await fs.writeFile(path.join(root,path.dirname(first.file),second.table_file),'{}');
+  await fs.writeFile(path.join(path.dirname(onDisk(root, first.file)),second.table_file),'{}');
   assert.equal((await fetch(base+'/table')).status,422);
   const metadata=await fetch(base+'?table=0');assert.equal(metadata.status,200);assert.equal((await metadata.json()).table,undefined);
 });
@@ -97,7 +98,7 @@ test('sidecar integrity guards reject valid but tampered data, unsafe symlinks a
   const project=await store.createProject({title:'Integrity'}),doc=await store.createDocument(project.id,{title:'Budget',document_type:'table'});
   for(const data of [{...doc,document_type:'markdown'},{...doc,table_file:4},{...doc,table_file:'../secret.json'}]) await assert.rejects(()=>readDocumentTable(store,data),/Invalid spreadsheet data reference/);
   await assert.rejects(()=>writeDocumentTable(store,project.id,doc.id,{}),e=>e.status===400);
-  const file=path.join(root,path.dirname(doc.file),doc.table_file),original=await fs.readFile(file,'utf8'),changed=structuredClone(doc.table);changed.workbook.name='Externally changed';
+  const file=path.join(path.dirname(onDisk(root, doc.file)),doc.table_file),original=await fs.readFile(file,'utf8'),changed=structuredClone(doc.table);changed.workbook.name='Externally changed';
   await fs.writeFile(file,JSON.stringify(changed));
   await assert.rejects(()=>readDocumentTable(store,doc),/changed outside/);
   await assert.rejects(()=>writeDocumentTable(store,project.id,doc.id,doc.table),e=>e.status===409);

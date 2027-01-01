@@ -69,12 +69,12 @@ test("board task availability distinguishes archive, deletion, missing files and
   await store.deleteTask(project.id, task.id, snapshot.tasks[0].revision);
   await fs.writeFile(
     store.file(project.id, "tasks", task.id),
-    "---\ninvalid: [\n---\n",
+    `---\nid: ${task.id}\ninvalid: [\n---\n`,
   );
   await assert.rejects(store.restoreTask(project.id, task.id), { status: 409 });
   assert.equal(
     await fs.readFile(store.file(project.id, "tasks", task.id), "utf8"),
-    "---\ninvalid: [\n---\n",
+    `---\nid: ${task.id}\ninvalid: [\n---\n`,
   );
   snapshot = await store.snapshot(project.id);
   assert.equal(

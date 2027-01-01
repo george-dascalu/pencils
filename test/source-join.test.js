@@ -8,6 +8,7 @@ import { Store } from "../server/store.js";
 import { Auth } from "../server/auth.js";
 import { createServer } from "../server/index.js";
 import { sourceList, sourcesOf } from "../server/source-join.js";
+import { onDisk } from "./on-disk.js";
 
 const PASSWORD = "test-password-long";
 // Two projects with their own statuses, and one in an organisation that only the administrator opens.
@@ -71,7 +72,7 @@ test("a project shows the cards of its data sources beside its own, and copies n
   assert.deepEqual(data.sources.map((source) => source.config.statuses.includes("idea")), [false, false, true], "each project has its own rules");
   assert.ok(!data.project.schema.statuses.includes("idea"), "the settings of the project save only its own rules");
   assert.deepEqual([data.boards.length, data.progress.total, data.unavailable], [1, 1, 0], "its board and its progress are its own");
-  assert.equal((await fs.readdir(path.join(root, "Projects", made.data.id, "tasks"))).length, 1, "no card of another project is in its folder");
+  assert.equal((await fs.readdir(onDisk(root, "Projects", made.data.id, "tasks"))).length, 1, "no card of another project is in its folder");
   assert.equal((await store.snapshot(made.data.id)).tasks.length, 1);
 });
 
@@ -185,7 +186,7 @@ test("a person sees and changes only what they can open", async (t) => {
 
 test("an earlier version of a project does not name a project that the person cannot open", async (t) => {
   const { store, call, make, garden, house, secret } = await start(t, { accounts: true });
-  const { data: made } = await make([entry(secret), entry(garden)], "boss"), file = path.relative(store.root, store.file(made.id, "project"));
+  const { data: made } = await make([entry(secret), entry(garden)], "boss"), { file } = made;
   const changed = await call("PATCH", `/projects/${made.id}`, { revision: made.revision, title: "My month" }, "boss");
   const { data: page } = await call("GET", `/history?file=${encodeURIComponent(file)}`, null, "editor"), version = page.versions.at(-1).revision;
   const old = await call("GET", `/history?file=${encodeURIComponent(file)}&version=${version}`, null, "editor");

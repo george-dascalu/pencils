@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { propertyType, documentProperties, checkProperties, checkTags, documentTags, matchesDocument, frontmatterTags } from "../public/document-properties.js";
+import { onDisk } from "./on-disk.js";
 
 test("property types come from their values, as in Obsidian", () => {
   assert.equal(propertyType("Draft"), "text");
@@ -49,7 +50,7 @@ test("property saves change only what they name, keep what Pencils can't edit an
   t.after(async () => { store.close(); await fs.rm(root, { recursive: true, force: true }); });
   const project = await store.createProject({ title: "Properties" });
   let doc = await store.createDocument(project.id, { title: "Plan", body: "Text" });
-  const file = path.join(root, doc.file);
+  const file = onDisk(root, doc.file);
   await fs.writeFile(file, (await fs.readFile(file, "utf8")).replace("---\n", "---\nextra:\n  nested: 1\nauthors:\n  - Smith, J.\n"));
   doc = await store.getDocument(project.id, doc.id);
   const save = async (change) => (doc = await store.updateDocument(project.id, doc.id, { revision: doc.revision, document_properties: change }));

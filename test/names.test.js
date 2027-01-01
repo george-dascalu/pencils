@@ -9,6 +9,7 @@ import { createServer } from "../server/index.js";
 
 async function vault(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-names-")), store = new Store(root);
+  store.givesNames = false; // as an older version made the files: each has its ID as its name
   t.after(async () => { store.close(); await fs.rm(root, { recursive: true, force: true }); });
   const organisation = await store.createOrganisation({ title: "Home" });
   const project = await store.createProject({ title: "Garden", organisation: organisation.id });
@@ -330,7 +331,7 @@ test("the revision of a board does not depend on the names of the files", async 
 test("a copy of a card in Obsidian gives a warning, and the card still works", async (t) => {
   const { store, project, card, at } = await named(t);
   const file = at("Projects/Garden/tasks/Buy seeds 🌱.md"), copy = at("Projects/Garden/tasks/Buy seeds 🌱 1.md");
-  await fs.writeFile(file, (await read(file)).replace("---\n", "---\nsaved_as: Buy seeds 🌱\n")); // the name that Pencils gave
+  await fs.writeFile(file, (await read(file)).replace(/^saved_as: .*$/m, "saved_as: Buy seeds 🌱")); // the name that Pencils gave
   await fs.copyFile(file, copy);
   store.changed();
   const before = await read(copy), { tasks, warnings } = await store.snapshot(project.id);

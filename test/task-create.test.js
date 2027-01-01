@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { Store } from "../server/store.js";
+import { onDisk } from "./on-disk.js";
 
 // A new card reads only its own chain of parents and the cards its request already made, not every
 // card of the project (F0.22-51). These keep the checks the whole list gave.
@@ -16,7 +17,7 @@ async function vault(t, watch = true) {
   const p = await store.createProject({ title: "Create checks" });
   // Edits a card's file the way another app would.
   const edit = async (card, change) => {
-    const file = path.join(root, card.file);
+    const file = onDisk(root, card.file);
     await fs.writeFile(file, change(await fs.readFile(file, "utf8")));
   };
   return { root, store, p, edit };
@@ -72,7 +73,7 @@ test("a repeated create request returns its card after the card list lapses, aft
   assert.notEqual(remade.id, first.id);
   assert.equal(await count(), 2);
   // A card whose request was removed outside Pencils no longer answers for it.
-  const file = path.join(root, remade.file);
+  const file = onDisk(root, remade.file);
   await fs.writeFile(file, (await fs.readFile(file, "utf8")).replace(/^creation_request: .*\n/m, ""));
   assert.notEqual((await store.createTask(p.id, { title: "Third", creation_request: "req-1" })).id, remade.id);
 });

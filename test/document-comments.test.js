@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { makeAnchor, locateAnchor, threadRoots, documentThreads, validComment } from "../public/document-comments.js";
+import { onDisk } from "./on-disk.js";
 
 const body = "Plan the launch. Then plan the launch party.\nAfter that, rest.";
 
@@ -43,11 +44,11 @@ test("comments save in the document's frontmatter, are checked, and don't count 
   doc = await store.updateDocument(project.id, doc.id, { ...doc, comments: [comment] });
   assert.equal(doc.comments[0].anchor.quote, "text");
   assert.equal(doc.version, 1, "a comment isn't a new version of the page");
-  assert.match(await fs.readFile(path.join(root, doc.file), "utf8"), /^comments:\n {2}- id: comment-1$/m);
+  assert.match(await fs.readFile(onDisk(root, doc.file), "utf8"), /^comments:\n {2}- id: comment-1$/m);
   for (const comments of ["x", [{ ...comment, id: "" }], [{ ...comment, anchor: { quote: "x".repeat(501) } }], [{ ...comment, text: 5 }], [null]])
     await assert.rejects(store.updateDocument(project.id, doc.id, { ...doc, comments }), (error) => error.status === 400, JSON.stringify(comments).slice(0, 40));
   // A text save sends the record's comments back unchanged, whatever Obsidian left there.
-  const file = path.join(root, doc.file);
+  const file = onDisk(root, doc.file);
   await fs.writeFile(file, (await fs.readFile(file, "utf8")).replace(/comments:\n(?: .*\n)+/, "comments: see the margin\n"));
   doc = await store.getDocument(project.id, doc.id);
   doc = await store.updateDocument(project.id, doc.id, { ...doc, body: "Some text, edited" });

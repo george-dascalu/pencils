@@ -14,6 +14,7 @@ import {
 } from "../server/miro-convert.js";
 import { encodeCanvas, decodeCanvas } from "../public/canvas-format.js";
 import { miroFixture, miroFetch, miroBoard } from "../e2e/helpers/miro-fixture.js";
+import { onDisk } from "./on-disk.js";
 const config = {
   types: ["task"],
   statuses: ["backlog", "done"],
@@ -154,7 +155,7 @@ test("confirmed import stores native canvas, Markdown tasks and media atomically
   assert.equal(s.tasks[0].source, undefined);
   const image = b.nodes.find((n) => n.type === "image");
   assert.ok(
-    (await fs.readFile(path.join(root, "Projects", project.id, image.src)))
+    (await fs.readFile(onDisk(root, "Projects", project.id, image.src)))
       .length,
   );
   const disk = JSON.parse(
@@ -192,7 +193,7 @@ test("failed import rolls back tasks, canvas and media; retry succeeds", async (
   );
   assert.equal((await store.snapshot(project.id)).tasks.length, 0);
   const files = await fs
-    .readdir(path.join(root, "Projects", project.id, "attachments"))
+    .readdir(onDisk(root, "Projects", project.id, "attachments"))
     .catch(() => []);
   assert.equal(files.length, 0);
   store.createBoard = original;

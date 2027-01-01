@@ -11,6 +11,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { test, expect, useApp } from "../fixtures.mjs";
 import { openBoardSearch, selectProjectView } from "../helpers/menu-controls.mjs";
+import { onDisk } from "../../test/on-disk.js";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Board lab" });
@@ -240,7 +241,7 @@ test("a linked note's section saves with undo and redo, keeping the rest of the 
   await poll(body).toBe(originalNote.body);
   await redo(page);
   await poll(body).toContain("Changed section.");
-  expect(await fs.readFile(path.join(app.root, app.file), "utf8")).toContain("tags: [planning]");
+  expect(await fs.readFile(onDisk(app.root, app.file), "utf8")).toContain("tags: [planning]");
 });
 
 test("a drawing caption autosaves without changing the drawing", async ({ page }) => {

@@ -6,6 +6,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { Store } from "../server/store.js";
+import { onDisk } from "./on-disk.js";
 
 // Stops the "process" at write number `at`: this write does half of its work, and no later one does any. With `goesOn`
 // only this one write fails, as on a full disk.
@@ -94,13 +95,13 @@ for (const adapter of [false, true]) test(`a save with one failed write leaves w
   const folder = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-stopped-")), [base, root] = ["base", "root"].map((name) => path.join(folder, name));
   t.after(() => fs.rm(folder, { recursive: true, force: true }));
   const first = new Store(base, { adapter }), project = await first.createProject({ title: "Garden" }), card = await first.createTask(project.id, { title: "Dig", body: "a ".repeat(200) });
-  const file = path.join(root, path.relative(base, first.file(project.id, "tasks", card.id))), before = await fs.readFile(first.file(project.id, "tasks", card.id), "utf8");
+  const before = await fs.readFile(first.file(project.id, "tasks", card.id), "utf8");
   for (let at = 1; ; at++) {
     await fs.cp(base, root, { recursive: true });
     const store = new Store(root, { adapter }), { state, restore } = stopAt(t, at, { adapter, goesOn: true });
     const refused = await store.mutate(() => store.updateTask(project.id, card.id, { title: "Dig the bed", body: "b ".repeat(400), revision: card.revision })).then(() => false, () => true).finally(restore);
     if (state.writes < at) return assert.ok(at > 8, `only ${at} writes`);
-    const now = await fs.readFile(file, "utf8");
+    const now = await fs.readFile(onDisk(root, card.file), "utf8"); // with the new title the file has another name
     if (now !== before) assert.match(now, /title: Dig the bed\n[^]*(b ){400}/, `write ${at}`);
     const next = new Store(root, { adapter });
     const { warnings, tasks } = await next.snapshot(project.id);

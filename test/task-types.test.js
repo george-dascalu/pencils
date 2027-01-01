@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import { Store } from "../server/store.js";
 import { DEFAULT_SCHEMA, schema, upgradeDefaultTaskTypes } from "../server/model.js";
 import { canParent } from "../public/hierarchy-model.js";
+import { onDisk } from "./on-disk.js";
 
 const legacyTypes = ["epic", "milestone", "story", "task", "bug"];
 const legacy = () => ({ statuses: ["ready", "finished"], types: [...legacyTypes], done: ["finished"], fields: [], initial_status: "ready" });
@@ -39,7 +40,7 @@ test("Activity persists as Markdown in new and upgraded projects; removing it su
   const project = await store.createProject({ title: "Activity project" });
   assert.deepEqual(project.schema.types, DEFAULT_SCHEMA.types);
   const task = await store.createTask(project.id, { title: "Workshop", type: "activity", body: "## Agenda\n\nDiscuss the next release.\n" });
-  assert.match(await fs.readFile(`${root}/${task.file}`, "utf8"), /type: activity/);
+  assert.match(await fs.readFile(onDisk(root, task.file), "utf8"), /type: activity/);
   let changed = await store.updateTask(project.id, task.id, { revision: task.revision, type: "task" });
   changed = await store.updateTask(project.id, task.id, { revision: changed.revision, type: "activity" });
   assert.equal(changed.body, task.body);

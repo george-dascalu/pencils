@@ -119,10 +119,9 @@ export function installCanvas(Store) {
       if (!this.readOnly) for (const entry of entries.filter(
         (e) => e.isFile() && e.name.endsWith(".md"),
       )) {
-        const legacy = path.join(dir, entry.name),
-          target = legacy.slice(0, -3) + ".canvas";
+        const legacy = path.join(dir, entry.name);
         try {
-          const old = await this.read(legacy);
+          const old = await this.read(legacy), target = this.file(project, "boards", entry.name.slice(0, -3));
           if (old.data.kind !== "board" || old.data.project !== project)
             continue;
           this.validateBoard(old.data);

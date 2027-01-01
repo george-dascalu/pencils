@@ -7,6 +7,7 @@ import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { test, expect } from "../fixtures.mjs";
 import { Store } from "../../server/store.js";
+import { onDisk } from "../../test/on-disk.js";
 
 test("3,001 task files load cold and cached without warnings, and outside edits show up", { tag: "@heavy" }, async ({}, testInfo) => {
   test.setTimeout(120000);
@@ -16,7 +17,7 @@ test("3,001 task files load cold and cached without warnings, and outside edits 
     await store.init();
     const project = await store.createProject({ title: "Large project" });
     const seed = await store.createTask(project.id, { title: "Seed" });
-    const raw = await fs.readFile(path.join(root, seed.file), "utf8");
+    const raw = await fs.readFile(onDisk(root, seed.file), "utf8");
     for (let i = 0; i < 3000; i += 100)
       await Promise.all(
         Array.from({ length: 100 }, (_, j) => {
