@@ -3,7 +3,9 @@ import { localSourceFields, sourceReadOnly } from "../../public/source-model.js"
 import { hierarchyError } from "../../public/hierarchy-model.js";
 import {
   canTransition,
+  hasStatus,
   initialStatus,
+  isDone,
   transitionError,
 } from "../../public/workflow-model.js";
 import { membersForProject } from "../teams.js";
@@ -29,8 +31,8 @@ export const tasksMethods = {
   validateTask(data, config = schema()) {
     validId(data.id);
     title(data.title);
-    choice(data.status, config.statuses, "status");
     choice(data.type, config.types, "type");
+    if (hasStatus(config, data.type)) choice(data.status, config.statuses, "status");
     validateExtras(data, config);
     choice(data.priority, PRIORITIES, "priority");
     date(data.due ?? null);
@@ -52,6 +54,13 @@ export const tasksMethods = {
       (typeof data.assignee !== "string" || data.assignee.length > 100)
     )
       throw new Problem(400, "Assignee must be text, up to 100 characters.");
+  },
+  // A card as the page gets it. Its file can keep a status from before its type had none.
+  shownTask(card, config) {
+    return hasStatus(config, card.type) ? card : { ...card, status: "" };
+  },
+  async taskOf(project, card) {
+    return this.shownTask(card, schema((await this.read(this.file(project, "project"))).data.schema));
   },
   async validateParent(project, taskId, parent) {
     if (!parent) return;
@@ -193,10 +202,13 @@ export const tasksMethods = {
         Object.assign(data, await this.ensureTaskIdentities(project, data.id, { sweep: false }));
         if (data.key) data.aliases.unshift(data.key);
         written.push(
-          await this.write(
-            this.file(project, "tasks", data.id),
-            data,
-            prepared.body,
+          this.shownTask(
+            await this.write(
+              this.file(project, "tasks", data.id),
+              data,
+              prepared.body,
+            ),
+            prepared.config,
           ),
         );
       }
@@ -241,6 +253,7 @@ export const tasksMethods = {
       if (person) input = { ...input, assignee: person.name, assignee_id: person.id };
     }
     const id = `t-${randomUUID().slice(0, 8)}`;
+    const type = input.type ?? (config.types.includes("task") ? "task" : config.types[0]);
     const data = {
       id,
       kind: "task",
@@ -250,10 +263,8 @@ export const tasksMethods = {
       ...(input.canvas_source ? { canvas_source: input.canvas_source } : {}),
       project,
       title: title(input.title),
-      type:
-        input.type ??
-        (config.types.includes("task") ? "task" : config.types[0]),
-      status: input.status ?? initialStatus(config),
+      type,
+      status: hasStatus(config, type) ? input.status ?? initialStatus(config) : undefined,
       priority: input.priority ?? defaultPriority,
       parent: input.parent || null,
       assignee: input.assignee ?? "",
@@ -292,10 +303,10 @@ export const tasksMethods = {
     if (hierarchy) throw new Problem(400, hierarchy);
     await this.validateDependencies(project, id, data.dependencies);
     const taskBody = body(input.body ?? "");
-    if (internal.prepare) return { data, body: taskBody };
+    if (internal.prepare) return { data, body: taskBody, config };
     Object.assign(data, await this.ensureTaskIdentities(project, id, { sweep: false }));
     if (data.key) data.aliases.unshift(data.key);
-    return this.write(this.file(project, "tasks", id), data, taskBody);
+    return this.shownTask(await this.write(this.file(project, "tasks", id), data, taskBody), config);
   },
   async updateTask(project, id, input) {
     const file = this.file(project, "tasks", id),
@@ -358,10 +369,14 @@ export const tasksMethods = {
     const config = schema(
       (await this.read(this.file(project, "project"))).data.schema,
     );
-    if (!canTransition(config, current.data.status, data.status))
+    // A type without a status takes none: the file keeps the one from before.
+    const before = this.shownTask(current.data, config);
+    if (hasStatus(config, data.type)) data.status ||= current.data.status || initialStatus(config);
+    else data.status = current.data.status;
+    if (before.status && hasStatus(config, data.type) && !canTransition(config, before.status, data.status))
       throw new Problem(
         400,
-        transitionError(config, current.data.status, data.status),
+        transitionError(config, before.status, data.status),
       );
     await this.assignPerson(project, data, input, current.data);
     this.validateTask(data, config);
@@ -389,15 +404,15 @@ export const tasksMethods = {
       ].slice(0, 20);
     const next = await this.nextRepeat(project, data, current.data, "body" in input ? input.body : current.body, config);
     if (next) data.recurrence_next = next;
-    const saved = await this.write(
+    const saved = this.shownTask(await this.write(
       file,
       data,
       "body" in input ? body(input.body) : current.body,
       current,
-    );
-    if (this.automations && current.data.status !== saved.status) {
-      await this.automations.onStatus(project, current.data, saved);
-      return this.public(await this.read(file), file);
+    ), config);
+    if (this.automations && before.status !== saved.status) {
+      await this.automations.onStatus(project, before, saved);
+      return this.shownTask(this.public(await this.read(file), file), config);
     }
     return saved;
   },
@@ -407,8 +422,9 @@ export const tasksMethods = {
     if (
       !data.recurrence ||
       !(data.start || data.due) ||
-      !config.done.includes(data.status) ||
-      config.done.includes(before.status) ||
+      !hasStatus(config, data.type) ||
+      !isDone(config, data) ||
+      isDone(config, before) ||
       data.recurrence_next
     )
       return undefined;

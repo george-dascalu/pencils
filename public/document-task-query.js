@@ -1,7 +1,7 @@
 import { compileQuery, validQuery } from "./query-model.js";
 import { localDate } from "./task-visibility.js";
 import { priorityOptions, priorityLabel } from "./task-priority.js";
-import { statusLabel } from "./workflow-model.js";
+import { isDone, isOpen, statusLabel } from "./workflow-model.js";
 import { tableFields } from "./table-model.js";
 
 // "```tasks" blocks in documents: one instruction per line, a subset of the Obsidian Tasks
@@ -67,7 +67,7 @@ export function runTaskQuery(tasks, query, { config, configFor = () => config, m
   };
   const found = tasks.filter((t) => {
     const c = configFor(t);
-    return !t.archived && matcher(c)(t) && (query.done == null || (c.done || []).includes(t.status) === query.done);
+    return !t.archived && matcher(c)(t) && (query.done == null || (query.done ? isDone(c, t) : isOpen(c, t)));
   });
   const rank = { priority: (t) => priorityOptions.indexOf(t.priority || "none"), status: (t) => configFor(t).statuses.indexOf(t.status) };
   const compare = (a, b) => {

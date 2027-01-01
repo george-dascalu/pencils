@@ -6,11 +6,12 @@ import { priorityLabel } from "./task-priority.js";
 import { taskReorderHandle } from "./task-reorder.js";
 import { typeIcon } from "./task-types.js";
 import { configOf } from "./source-join.js";
+import { isDone } from "./workflow-model.js";
 // The row that List and Tree share, and List's status groups.
 export function listRows({ state, storage, esc, icon, label, statusNames, assigneeHTML, taskDateButton, inlineTaskFields }) {
   // group: the List group this row sits in, as a card with several tags sits in each tag's.
   function taskRow(t, depth = null, hasChildren = false, flat = false, group = null) {
-    const config = configOf(state.config, t), done = config.done.includes(t.status);
+    const config = configOf(state.config, t), done = isDone(config, t);
     const priority = t.priority || "none";
     const assignee = t.assignee || "Unassigned";
     const phoneField = (field, name, value, chip) => `<button type="button" class="phone-field" data-action="phone-field" data-field="${field}" data-id="${esc(t.id)}" aria-haspopup="listbox" aria-label="${name} for ${esc(t.title)}: ${esc(value)}" ${sourceReadOnly(t, field) ? "disabled" : ""}>${chip}</button>`;

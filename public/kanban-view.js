@@ -15,6 +15,7 @@ export function kanbanBoard({ state, esc, icon, label, statusNames, inlineTaskFi
   }
   function kanbanView(tasks) {
     const { statuses } = state.config;
+    tasks = tasks.filter((t) => t.status); // a card without a status has no column
     const field = kanbanGroup(state.kanbanGroupBy);
     const header = (status, items, defaults = "") => `<div class="column-header" ${taskColorAttributes(state, "status", status)}><span class="status-dot ${esc(status)}" ${taskColorAttributes(state, "status", status)}></span>${esc(statusNames[status])}<span class="count">${items.length}</span><button type="button" class="icon-button" data-action="task-new" data-status="${esc(status)}" ${defaults} aria-label="Add card to ${esc(statusNames[status])}" title="Add card">${icon("plus")}</button></div>`;
     const column = (status, items, value = "") => {

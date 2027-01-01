@@ -1,7 +1,7 @@
 import { taskHistoryHTML } from "./task-history.js";
 import { historyPages } from "./history-pages.js";
 import { formatDateTime, formatMonth } from "./format-date.js";
-import { nextStatuses } from "./workflow-model.js";
+import { hasStatus, nextStatuses } from "./workflow-model.js";
 import { positionPopover } from "./popover-position.js";
 import { focusOnOpen } from "./open-focus.js";
 import { taskColorAttributes, refreshTaskControlColors } from "./task-colors.js";
@@ -272,13 +272,23 @@ export function taskModalControls(ctx, form, restoreVersion) {
     }
   }
   paintPickers();
+  // A type without a status takes the field out of the form, and the card keeps its status for a next type.
+  const status = form.elements.status, kind = form.elements.type;
+  function followType() {
+    const off = !hasStatus(state.config, kind.value);
+    if (off === form.hasAttribute("data-no-status")) return;
+    form.toggleAttribute("data-no-status", off);
+    status.disabled = off;
+  }
+  kind.addEventListener("change", followType);
+  followType();
   return {
     history,
     hideHistory,
     refreshStatuses() {
       const saved = task(form.dataset.id),
         select = form.elements.status;
-      if (!saved || select.value !== saved.status) return;
+      if (!saved || (select.value && select.value !== saved.status)) return;
       select.innerHTML = nextStatuses(state.config, saved.status)
         .map(
           (s) =>

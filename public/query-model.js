@@ -1,4 +1,5 @@
 import { localDate } from "./task-visibility.js";
+import { isOpen as openCard } from "./workflow-model.js";
 const ops = new Set([
   "contains",
   "eq",
@@ -43,7 +44,7 @@ export function validQuery(root) {
 export function compileQuery(
   query,
   fields,
-  { today = localDate(), me = "", done = [], isDone = (task) => done.includes(task.status) } = {},
+  { today = localDate(), me = "", done = [], isOpen = (task) => openCard({ done }, task) } = {},
 ) {
   if (!query) return () => true;
   if (!validQuery(query)) return () => false;
@@ -88,7 +89,7 @@ export function compileQuery(
     if (node.op === "after") return date > (node.value || "9999");
     if (node.op === "today") return date === today;
     if (node.op === "overdue")
-      return date < today && !isDone(task);
+      return date < today && isOpen(task);
     if (node.op === "next7") {
       const end = new Date(`${today}T12:00:00`);
       end.setDate(end.getDate() + 7);

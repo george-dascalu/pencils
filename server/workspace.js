@@ -1,4 +1,4 @@
-import { initialStatus } from "../public/workflow-model.js";
+import { initialStatus, isDone, isOpen } from "../public/workflow-model.js";
 import { defaultPriority } from "../public/task-priority.js";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -42,7 +42,7 @@ export function installWorkspace(Store) {
         const active = snapshot.tasks.filter((t) => !t.archived);
         const blocked = (t) =>
           (t.dependencies || []).some(
-            (id) => !map.has(id) || !config.done.includes(map.get(id).status),
+            (id) => !map.has(id) || isOpen(config, map.get(id)),
           );
         summaries.push({
           ...project,
@@ -50,11 +50,11 @@ export function installWorkspace(Store) {
           schema: config,
           progress: progress(active, config),
           blocked: active.filter(
-            (t) => !config.done.includes(t.status) && blocked(t),
+            (t) => isOpen(config, t) && blocked(t),
           ).length,
           overdue: active.filter(
             (t) =>
-              !config.done.includes(t.status) &&
+              isOpen(config, t) &&
               t.due &&
               t.due < new Date().toISOString().slice(0, 10),
           ).length,
@@ -64,7 +64,7 @@ export function installWorkspace(Store) {
             ...task,
             organisation: project.organisation,
             project_title: project.title,
-            completed: config.done.includes(task.status),
+            completed: isDone(config, task),
             blocked: blocked(task),
           });
         warnings.push(

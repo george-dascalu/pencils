@@ -1,7 +1,7 @@
 import { compact, stackOrder } from "./home-grid.js";
 import { anchoredPanel } from "./anchored-panel.js";
 import { markdownSlice } from "./canvas-format.js";
-import { statusLabel } from "./workflow-model.js";
+import { isDone, isOpen, statusLabel } from "./workflow-model.js";
 import { priorityLabel } from "./task-priority.js";
 import { taskColorAttributes } from "./task-colors.js";
 import { typeIcon } from "./task-types.js";
@@ -161,15 +161,15 @@ export function installHome(ctx) {
   const config = (snap) => snap.project.schema || { statuses: ["backlog", "todo", "in-progress", "review", "done"], done: ["done"] };
   function matching(snap, s) {
     const today = localDate(), week = new Date(); week.setDate(week.getDate() + 7);
-    const next7 = localDate(week), done = new Set(config(snap).done || ["done"]);
+    const next7 = localDate(week);
     // A list by date leaves out done cards, unless the panel asks for that status.
     const dated = !!s.due && s.due !== "none";
     const list = snap.tasks.filter((t) => !t.archived
       && (!s.status || t.status === s.status)
       && (!s.type || t.type === s.type)
       && (!s.assignee || (s.assignee === "me" ? t.assignee === me() : t.assignee === s.assignee))
-      && (!dated || s.status || !done.has(t.status))
-      && (!s.due || (s.due === "none" ? !t.due : s.due === "today" ? t.due === today : s.due === "next7" ? t.due && t.due >= today && t.due <= next7 : s.due === "overdue" ? t.due && t.due < today && !done.has(t.status) : true)));
+      && (!dated || s.status || !isDone(config(snap), t))
+      && (!s.due || (s.due === "none" ? !t.due : s.due === "today" ? t.due === today : s.due === "next7" ? t.due && t.due >= today && t.due <= next7 : s.due === "overdue" ? t.due && t.due < today && isOpen(config(snap), t) : true)));
     return list.sort((a, b) => (dated && String(a.due).localeCompare(String(b.due))) || byText(a.key, b.key));
   }
   // The List filters that give a Stat's cards, or null when List has no filter for them.

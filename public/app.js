@@ -1009,7 +1009,7 @@ function projectSelectHTML(p) {
 function useRules() {
   if (!state.project) return;
   ({ statuses, types } = state.config);
-  for (const name of statuses) statusNames[name] = statusLabel(state.config, name);
+  for (const name of ["", ...statuses]) statusNames[name] = statusLabel(state.config, name);
 }
 function renderApp() {
   keepFocus(renderAppNow);

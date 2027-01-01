@@ -3,7 +3,7 @@ import { reorderTasks, groupedTaskPatch } from "./task-order-model.js";
 import { tableResult } from "./table-model.js";
 import { statusLabel } from './workflow-model.js';
 import { priorityLabel } from './task-priority.js';
-import { inGroup } from './task-group-order.js';
+import { inGroup, naturalGroups } from './task-group-order.js';
 import { bottomBarTop } from './popover-position.js';
 import { MOTION } from "./motion.js";
 import { fromSource, projectName } from "./source-join.js";
@@ -66,7 +66,7 @@ export function taskReorder(ctx, tableTools) {
       const key = state.groupBy || "status";
       if (!crossGroup) tasks = tasks.filter(t => inGroup(t, key, sourceGroup));
       else {
-        const groups = key === "status" ? state.config.statuses : [...new Set(tasks.flatMap(t => key === "tags" ? t.tags?.length ? t.tags : [""] : [t[key] || ""]))];
+        const groups = key === "status" ? naturalGroups(key, tasks, state.config) : [...new Set(tasks.flatMap(t => key === "tags" ? t.tags?.length ? t.tags : [""] : [t[key] || ""]))];
         tasks = groups.flatMap(value => tasks.filter(t => inGroup(t, key, value)));
       }
     }

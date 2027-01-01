@@ -10,9 +10,9 @@ export function cardsOf(app, folder, project) {
 
 export function dueCards(projects, cards, now = new Date()) {
   const today = localDate(now), order = ({ due, due_time, title }) => `${due} ${due_time || "24:00"} ${title}`;
-  return projects.flatMap(({ id: project, done, due: used }) => (used ? cards(project) : []).flatMap(({ id, title, status, due, due_time, archived }) => {
+  return projects.flatMap(({ id: project, done, noStatus = [], due: used }) => (used ? cards(project) : []).flatMap(({ id, title, type, status, due, due_time, archived }) => {
     const day = String(due ?? "").slice(0, 10);
-    if (!/^\d{4}-\d\d-\d\d$/.test(day) || day > today || archived || done.includes(status)) return [];
+    if (!/^\d{4}-\d\d-\d\d$/.test(day) || day > today || archived || noStatus.includes(type) || done.includes(status)) return [];
     return { project, id, title: String(title), due: day, due_time, late: day < today && formatShortDay(day, now) };
   })).sort((a, b) => (order(a) < order(b) ? -1 : 1));
 }

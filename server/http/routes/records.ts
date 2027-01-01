@@ -42,7 +42,8 @@ export async function recordsRoutes(ctx: RequestContext): Promise<unknown> {
   if (parts.length === 5 && ["tasks", "boards"].includes(kind)) {
     if (method === "GET") {
       const file = store.file(project, kind, id);
-      return json(200, store.public(await store.read(file), file));
+      const record = store.public(await store.read(file), file);
+      return json(200, kind === "tasks" ? await store.taskOf(project, record) : record);
     }
     const data = await input(req);
     if (method === "PATCH") {

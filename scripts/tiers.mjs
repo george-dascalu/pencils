@@ -283,6 +283,7 @@ export const TIERS = [
     "test/project-filters.test.js", // assignee and tag filters
     "test/project-frame.test.js", // nested card placement in project frames
     "test/project-people.test.js", // project people lists and teams
+    "test/card-status.test.js", // card types without a status
     "test/auto-assign.test.js", // new cards take the project's auto-assignee
     "test/project-tags.test.js", // project tag list ordering
     "test/query-model.test.js", // saved query groups, malformed fail closed
@@ -392,6 +393,7 @@ export const TIERS = [
     "e2e/planning/calendar-toolbar.spec.mjs", // use calendar toolbar
     "e2e/planning/calendar-week.spec.mjs", // use Week layout
     "e2e/planning/project-people-assignees.spec.mjs", // add people and teams, make them assignable (split by tier)
+    "e2e/settings/types-without-status.spec.mjs", // card types without a status, in each view
     "e2e/settings/auto-assign.spec.mjs", // choose who new cards are auto-assigned to
     "e2e/settings/type-looks.spec.mjs", // choose each card type's icon and colour
     "e2e/settings/new-card-form.spec.mjs", // choose what the New card form shows

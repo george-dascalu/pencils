@@ -6,6 +6,7 @@ import { schema } from "../../server/model.js";
 import { color, hash, title } from "../../server/values.js";
 import { KEY_FORMAT, validProjectKey } from "../../server/identity.js";
 import { directory } from "../../server/teams.js";
+import { hasStatus, isDone } from "../../public/workflow-model.js";
 import { BoardStore } from "./boards.js";
 import { mend } from "./mend.js";
 import { useAdapter } from "./shims/fs.js";
@@ -94,7 +95,7 @@ class VaultStore extends BoardStore {
       const now = mend(await fs.readFile(file, "utf8"), old.data, valid);
       if (!now) return;
       if (Object.keys(now.data).some((key) => JSON.stringify(now.data[key]) !== JSON.stringify(now.record.data[key]))) {
-        const { status, type, organisation } = now.record.data, alone = task ? !config.statuses.includes(status) || !config.types.includes(type) : kind === "project" && !organisations.has(organisation);
+        const { status, type, organisation } = now.record.data, alone = task ? (hasStatus(config, type) && !config.statuses.includes(status)) || !config.types.includes(type) : kind === "project" && !organisations.has(organisation);
         if (!this.waits.has(file)) this.waits.set(file, Date.now());
         if (alone && Date.now() - this.waits.get(file) < this.patience) return void this.before.set(file, old);
         await this.old(file, now.record.raw);
@@ -108,7 +109,7 @@ class VaultStore extends BoardStore {
   // What Pencils itself does with a new title, a new person and a done card: the names for links, the ID of the person,
   // and the next card of a repeat. The store gets the card as it was, and the change as an edit.
   async follow(file, old, config) {
-    const record = await this.read(file), { data } = record, done = ({ status }) => config.done.includes(status);
+    const record = await this.read(file), { data } = record, done = (card) => hasStatus(config, card.type) && isDone(config, card);
     const renamed = data.title !== old.title && !data.aliases?.includes(data.title);
     const person = (data.assignee || "") !== (old.assignee || "") && (data.assignee_id || null) === (old.assignee_id || null);
     const repeat = data.recurrence && !data.recurrence_next && done(data) && !done(old);

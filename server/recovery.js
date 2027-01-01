@@ -1,5 +1,5 @@
 import { schema } from "./model.js";
-import { canTransition, transitionError } from "../public/workflow-model.js";
+import { canTransition, hasStatus, transitionError } from "../public/workflow-model.js";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
@@ -265,7 +265,7 @@ export function installRecovery(Store) {
           old.data.parent,
         );
         await this.validateHierarchy(current.data.project, old.data, config);
-        if (!canTransition(config, current.data.status, old.data.status))
+        if ([current, old].every(({ data }) => hasStatus(config, data.type)) && !canTransition(config, current.data.status, old.data.status))
           throw new Problem(
             400,
             transitionError(config, current.data.status, old.data.status),
