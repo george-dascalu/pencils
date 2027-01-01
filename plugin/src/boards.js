@@ -308,7 +308,7 @@ export class BoardStore extends Store {
     const [key, item, said] = this.summaries.get(file) || [];
     if (!key) return super.identify(file);
     const { mtimeMs, ctimeMs, size } = await fs.stat(file);
-    return key === `${mtimeMs}:${ctimeMs}:${size}` ? { ...boardSays(said, path.basename(file, ".canvas")), title: item.title, saved: item.saved_as, updated: item.updated } : super.identify(file);
+    return key === `${mtimeMs}:${ctimeMs}:${size}` ? { ...boardSays(said, path.basename(file, ".canvas")), title: item.title, saved: item.saved_as, updated: item.updated, marked: item.copy } : super.identify(file);
   }
   // A new path of a file is no change of the board: what the Canvas changed must still show, and the undo log of a server stays.
   repathed(source, text, project) {

@@ -71,19 +71,35 @@ test("a canvas that Obsidian makes with an earlier name of a board is a new boar
   assert.equal(await said("Road map"), "Untitled");
 });
 
-test("the first save in a copy gives it its own ID, and after a start each board has its own content", async (t) => {
+test("a person draws on a board and on its copy: after a start each board has its own content, and the copy then gets its own ID", async (t) => {
   const { root, store, project, card, change, plan, at, said, placeOf, copy, move, draw } = await setup(t), dig = await card(project, "Dig");
   await change(plan, { nodes: [{ id: "n1", type: "task", task: dig.id, x: 0, y: 0, w: 200, h: 90 }] });
   await move("Plan", "Roadmap");
   await copy("Roadmap", "Archive");
   await draw(plan.id, "first");
-  await draw((await store.snapshot(project.id)).boards.find(({ on_disk: file }) => file.endsWith("Archive.canvas")).id, "second");
+  await draw("Archive", "second");
+  assert.equal(await said("Archive"), plan.id, "Archive can be the new name of the board on another device");
+  const fresh = new Store(root), places = async (one) => [await placeOf(plan.id, one), await placeOf("Archive", one)];
+  t.after(() => fresh.close());
+  for (const one of [store, fresh]) assert.deepEqual(await places(one), [`${B}/Roadmap.canvas`, `${B}/Archive.canvas`]);
+  store.copyRest = 0;
+  await draw("Archive", "third");
   assert.deepEqual([await said("Roadmap"), await said("Archive")], [plan.id, "Archive"]);
   await fs.rm(at(`${B}/Roadmap.canvas`)); // a later deletion gives its ID to nobody
   store.changed(at(`${B}/Roadmap.canvas`));
+  assert.deepEqual(await places(store), [undefined, `${B}/Archive.canvas`]);
+  assert.ok(!(await read(at(`${B}/Archive.canvas`))).includes('"copy"'));
+});
+
+test("after a start, a copy with any name is the file that got the new name of a card last", async (t) => {
+  const { root, project, card, change, plan, placeOf, move, copy } = await setup(t), dig = await card(project, "Dig");
+  await change(plan, { nodes: [{ id: "n1", type: "task", task: dig.id, x: 0, y: 0, w: 200, h: 90 }] });
+  await move("Plan", "Roadmap");
+  await copy("Roadmap", "Archive");
+  await change(dig, { title: "Plant" });
   const fresh = new Store(root);
   t.after(() => fresh.close());
-  for (const one of [store, fresh]) assert.deepEqual([await placeOf(plan.id, one), await placeOf("Archive", one)], [undefined, `${B}/Archive.canvas`]);
+  assert.equal(await placeOf(plan.id, fresh), `${B}/Roadmap.canvas`);
 });
 
 test("a person deletes a fresh copy, and then also the first board: both come back from Trash", async (t) => {

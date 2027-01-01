@@ -370,6 +370,20 @@ test("a person draws on a board and on its fresh copy: after a start and a turn 
   }
 });
 
+test("two devices draw on the new name of a board before Sync takes the earlier name away: both drawings stay", async () => {
+  const { devices: [desk, phone], settle } = await world(), file = `${B}/Roadmap.canvas`, text = read(desk.memory, `${B}/Plan.canvas`);
+  phone.store.patience = 60_000;
+  await desk.put({ [`${B}/Plan.canvas`]: undefined, [file]: text });
+  await phone.put({ [file]: text });
+  await phone.draw("n-phone", (await phone.ask("GET", "/p-garden01")).boards.find(({ on_disk: one }) => one.endsWith("Roadmap.canvas")).id);
+  await desk.draw("n-desk");
+  await desk.sync();
+  await phone.sync({ last: true });
+  const { boards } = await settle();
+  assert.deepEqual(boards.map(({ id, on_disk: one }) => [id, one]), [["b-plan0001", "Projects/Garden/boards/Roadmap.canvas"]]);
+  assert.deepEqual(objects(read(desk.memory, file)).sort(), ["n-card", "n-desk", "n-phone"]);
+});
+
 test("a copy of a board and a copy of its project: the home device goes on with its work", async (t) => {
   const said = quiet(t), { devices: [desk] } = await world(), text = read(desk.memory, `${B}/Plan.canvas`);
   await desk.put({ [`${B}/Archive.canvas`]: text });

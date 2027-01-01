@@ -197,18 +197,18 @@ export function installNames(Store) {
       for (const [name, file] of all) { if (file.id) claim(one.ids, name, file.id); if (!file.copy) file.since = undefined; }
       return one;
     },
-    // No board has the name that Pencils gave, because a person gave another one. The last save of Pencils went into the
-    // board and not into a copy. Without a save after the copy, a program made "Plan 1" from "Plan", and the older file is the board.
+    // No board has the name that Pencils gave, because a person gave another one. Pencils marks a copy that it writes into,
+    // and its last save went into the board. Without a save after the copy, a program made "Plan 1" from "Plan", and the older file is the board.
     async original(folder, same, all) {
       if (same.length === 1) return same[0];
       const born = new Map(await Promise.all(same.map(async (name) => [name, (await fs.stat(path.join(folder, `${name}.canvas`)).catch(() => ({}))).birthtimeMs || 0])));
-      return same.sort((a, b) => String(all.get(b).updated ?? "").localeCompare(String(all.get(a).updated ?? "")) || a.includes(b) - b.includes(a) || born.get(a) - born.get(b))[0];
+      return same.sort((a, b) => Boolean(all.get(a).marked) - Boolean(all.get(b).marked) || String(all.get(b).updated ?? "").localeCompare(String(all.get(a).updated ?? "")) || a.includes(b) - b.includes(a) || born.get(a) - born.get(b))[0];
     },
     // A note that a person damaged keeps its ID here, so that the error says what is wrong with it.
     async identify(file) {
       if (file.endsWith(".canvas")) {
-        const name = path.basename(file, ".canvas"), { id, title = name, saved_as: saved, updated } = JSON.parse(await fs.readFile(file, "utf8")).pencils || {};
-        return { ...boardSays(id, name), title, saved, updated };
+        const name = path.basename(file, ".canvas"), { id, title = name, saved_as: saved, updated, copy: marked } = JSON.parse(await fs.readFile(file, "utf8")).pencils || {};
+        return { ...boardSays(id, name), title, saved, updated, marked };
       }
       try {
         const { data: { id, title, saved_as: saved }, plain } = await this.read(file);
@@ -338,7 +338,7 @@ export function installNames(Store) {
       return { nodes: list, ...rest, ...(pencils && { pencils: { ...pencils, ...(named && { place, ...(Object.keys(files).length && { files }) }) } }) };
     },
     // The same board has the same revision with each name of its files, so a new name is no change for an open page.
-    boardRevision({ pencils: { sum, ...pencils } = {}, ...source }) { return hash(JSON.stringify({ ...source, pencils }, null, 2) + "\n"); },
+    boardRevision({ pencils: { sum, copy, ...pencils } = {}, ...source }) { return hash(JSON.stringify({ ...source, pencils }, null, 2) + "\n"); },
     // The name of a record now, without its end.
     present(key) { return path.posix.basename(this.placeOf(key), endOf(key)); },
     // Another record has this name in memory, or gets it at the end of this save. A card and a document of one project
@@ -401,7 +401,7 @@ export function installNames(Store) {
     // The copies of a board that still have its ID in the file. Two folders of one project: nobody writes into them.
     copies() {
       return [...this.files].filter(([key]) => key.endsWith("/boards") && this.places.has(`Projects/${key.split("/")[0]}`)).flatMap(([key, { all }]) => [...all].filter(([, { copy, written }]) => copy && written)
-        .map(([name, { id, said, since }]) => ({ file: path.join(this.projectDir(key.split("/")[0]), "boards", `${name}.canvas`), id, first: `Projects/${key}/${said}.canvas`, rested: Date.now() - since >= this.copyRest })));
+        .map(([name, { id, said, since }]) => ({ file: path.join(this.projectDir(key.split("/")[0]), "boards", `${name}.canvas`), id, said, first: `Projects/${key}/${said}.canvas`, rested: Date.now() - since >= this.copyRest })));
     },
     // `gone`: the address of a board that a person deletes now. This copy or its copies do not wait, or Trash and the folder have one ID.
     async ownIDs(gone) {
@@ -546,6 +546,7 @@ export function installNames(Store) {
         if (this.places.has(address.split("/").slice(0, 2).join("/")) && node.file !== this.pathOf(address)) { node.file = this.pathOf(address); other = true; }
       }
       if ("saved" in saved && source.pencils) source.pencils.saved_as = saved.saved;
+      if (source.pencils) source.pencils.copy = (!id && this.copied(this.address(file))) || undefined; // as `write` does
       if (id && source.pencils) { source.pencils.id = id; other = true; }
       const now = this.repathed(source, text, project);
       if (now === text) return;
