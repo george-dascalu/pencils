@@ -147,7 +147,7 @@ onDevices(['ipad', 'phone'], () => {
 });
 
 // Review finding (F0.22-100): a week, layout or project that was never scrolled starts at its left
-// edge, and a later redraw of it mustn't bring back the last week's position. Since F0.24-81 the days go on, so the next
+// edge, and a later redraw of it mustn't bring back the last week's position. Since F0.24-83 the days go on, so the next
 // period starts at the day after the last one in view.
 onDevices(['ipad', 'phone'], () => {
   test('another week starts at its left edge and stays there across redraws', async ({ page }) => {

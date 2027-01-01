@@ -17,6 +17,14 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 - **F0.24-78** In Week, a new event opens from the line under the mouse, and has one colour from the line to the card.
   - The name and the buttons then fade in, and the time stays in its place. Before, a green line became a green box, and then a blue form.
   - With reduced motion nothing moves.
+- **F0.24-82** The Calendar has one Layout menu in its bar, in place of three controls.
+  - It has the layouts, then the days, then Card IDs. The separate Days and IDs buttons are gone from the Calendar.
+  - A layout or a number of days closes the menu. Card IDs goes on or off, and the menu stays open.
+  - On a phone, the same choices are in View options, as before. The other views keep their IDs button.
+- **F0.24-83** The Planner moves left and right through the days, as Week does.
+  - Use a trackpad, a finger, Shift and the wheel, or the left and right arrow keys. The names of the rows stay at the left, and the dates stay on top.
+  - When you stop, the days go on gently to a full day, and the rows take the height that their cards need.
+  - The text "No cards scheduled this week." now lies over the empty days, and no longer pushes them down.
 
 ### Fixed
 - **F0.24-79** The New card form keeps its Project field when a project turns off Assignee, Status and Priority. Before, the field went away with them, and you could not choose the project of the card.

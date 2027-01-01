@@ -1,4 +1,4 @@
-// Owner request (F0.22-61): one Card IDs button, in every view's bar (View options on phones; since F0.24-80 a row
+// Owner request (F0.22-61): one Card IDs button, in every view's bar (View options on phones; since F0.24-82 a row
 // of the Calendar's Layout menu, calendar-layout-menu.spec.mjs), shows
 // or hides the card IDs (the project key and the card's number) on every card tile and row. IDs show
 // by default; the choice is kept, the same in every view.

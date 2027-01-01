@@ -390,7 +390,7 @@
 .week-board { --week-board-column: 140px; }
 .week-board-backlog { --week-board-column: 184px; }
 /* The row names run up the side (F0.22-73), so their column is as narrow as the row's handle. */
-/* Like Week's grid, it holds more days than those in view (F0.24-81). */
+/* Like Week's grid, it holds more days than those in view (F0.24-83). */
 .week-board { display: grid; grid-template-columns: var(--week-board-names) repeat(var(--week-board-run), minmax(0, 1fr)); grid-template-rows: var(--week-board-head); grid-auto-rows: auto; min-height: 100%; width: calc(var(--week-board-names) + var(--week-board-run) * max(var(--week-board-column), (100% - var(--week-board-names)) / var(--week-board-days))); }
 .week-board:is([data-rows="daypart"], [data-events]) { grid-template-rows: var(--week-board-head) max-content; }
 .week-board[data-events][data-rows="daypart"] { grid-template-rows: var(--week-board-head) max-content max-content; }
@@ -409,7 +409,7 @@
 .week-board-scroll:has(> [data-rows="none"]) { --week-board-names: 0px; }
 .week-board-scroll:is([data-gliding], :has(.task-reorder-source), :has(+ .week-board-backlog[data-drag])) { scroll-snap-type: none; }
 /* The rows and the cells, not the sticky names, which Chromium takes as out of view once scrolled past. A cell for both
-   directions would pull the days to its own column when the rows change (F0.24-81). */
+   directions would pull the days to its own column when the rows change (F0.24-83). */
 .week-board-row { scroll-snap-align: start none; }
 .week-board-cell { scroll-snap-align: none start; }
 /* Dividers run through the header between days. */

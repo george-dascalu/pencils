@@ -1,4 +1,4 @@
-// Owner request (F0.24-80): one dropdown for how the Calendar looks. The Layout menu has the layouts, then the days
+// Owner request (F0.24-82): one dropdown for how the Calendar looks. The Layout menu has the layouts, then the days
 // in view, then the Card IDs switch. Before, Days and Card IDs were buttons of their own in the bar.
 import { test, expect, useApp, onDevices } from '../fixtures.mjs';
 import { reveal } from '../helpers/menu-controls.mjs';

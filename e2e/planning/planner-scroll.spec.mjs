@@ -1,4 +1,4 @@
-// Owner request, 1 January 2027 (F0.24-81): "Also make the horizontal scrolling available in the planner as well." The
+// Owner request, 1 January 2027 (F0.24-83): "Also make the horizontal scrolling available in the planner as well." The
 // Planner scrolls sideways through the days as Week does (calendar-week-scroll.spec.mjs has the movement itself): the row
 // names stay on the left, and the period, the arrows and Today follow the days in view.
 import { test, expect, useApp, onDevices } from "../fixtures.mjs";

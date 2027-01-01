@@ -81,7 +81,7 @@ export function calendarView(ctx) {
   const LAYOUTS = [["month", "Month", "calendar"], ["week", "Week", "clock"], ["board", "Planner", "table"], ["agenda", "Agenda", "list"]];
   const DAYS = [["1", "1 day", "days-1"], ["3", "3 days", "days-3"], ["5", "5 days (Mon–Fri)", "days-5"], ["7", "7 days", "days-7"]];
   const weekly = () => mode === "week" || mode === "board";
-  // Week (F0.24-73) and Planner (F0.24-81) scroll sideways through the days. `slid`: the first day is the anchor itself, not the Monday of its week.
+  // Week (F0.24-73) and Planner (F0.24-83) scroll sideways through the days. `slid`: the first day is the anchor itself, not the Monday of its week.
   let slid = false;
   const shownDays = () => weekly() && dayCount < 5 ? [...Array(dayCount)].map((_, i) => shiftDate(anchor, i))
     : [...Array(7)].map((_, i) => shiftDate(slid ? anchor : dateKey(weekStart(anchor)), i)).filter(day => weekends || !isWeekend(day));
@@ -96,7 +96,7 @@ export function calendarView(ctx) {
     const selected = options.find(([key]) => key === value), name = `${label}: ${selected[1]}`;
     return `<div class="calendar-icon-select"><span class="control-label">${label}</span>${hiddenSelect(id, label, value, options)}<button type="button" id="${id}-button" class="icon-button" data-calendar-select="${id}" aria-label="${name}" title="${name}" aria-haspopup="listbox" aria-expanded="false">${icon(selected[2])}</button></div>`;
   };
-  // One menu for how the Calendar looks (F0.24-80): its layouts, then the days in view, then the card IDs.
+  // One menu for how the Calendar looks (F0.24-82): its layouts, then the days in view, then the card IDs.
   const layoutMenu = () => {
     const days = weekly() ? DAYS : DAYS.slice(2), count = String(weekly() ? dayCount : weekends ? 7 : 5), layout = LAYOUTS.find(([key]) => key === mode);
     const value = `${layout[1]}, ${days.find(([key]) => key === count)[1]}`, divider = '<span class="board-menu-divider" role="separator"></span>';
@@ -954,7 +954,7 @@ export function calendarView(ctx) {
     Object.assign(heading.querySelector("input"), { value: anchor });
     heading.querySelector("input").setAttribute("aria-label", text);
   }
-  // Week (F0.24-73) and Planner (F0.24-81): the days in view are the first one and as many as Days says, whatever fits
+  // Week (F0.24-73) and Planner (F0.24-83): the days in view are the first one and as many as Days says, whatever fits
   // on the screen.
   let turned = 0;
   const weekScroll = () => document.querySelector(".calendar-hours-scroll, .week-board-scroll");

@@ -1,6 +1,6 @@
 // Owner request (F0.22-79): scrolled sideways or up and down, the Week board settles on a day and a
 // row, each starting just clear of the sticky day and row names. A card dragged to its edge still
-// scrolls it a little at a time. With a mouse the app brings it to a day, and the browser to a row (F0.24-81).
+// scrolls it a little at a time. With a mouse the app brings it to a day, and the browser to a row (F0.24-83).
 import { test, expect, useApp, onDevices } from '../fixtures.mjs';
 import { reveal } from '../helpers/menu-controls.mjs';
 
