@@ -33,6 +33,9 @@ export function native(plugin) {
   const pencils = {
     get folder() { return plugin.settings.folder; },
     started: () => Boolean(app.loadLocalStorage(STARTED)),
+    // A file of the vault and a record of the store (server/names.js). Before the store is open, nobody knows them.
+    addressOf: (file) => (plugin.store && file?.path.startsWith(`${pencils.folder}/`) ? plugin.store.address(`/${file.path}`) : ""),
+    pathOf(project, kind, id) { try { return plugin.store.file(project, kind, id).slice(1); } catch { return ""; } }, // two files can have one ID
     askStart(el) {
       const box = el.createDiv("pane-empty");
       box.createEl("p", { text: WAIT });
@@ -157,7 +160,7 @@ export function native(plugin) {
       if (made) await this.openPlace(await this.place(project, "board", made.id));
     },
     findCard: () => findCard(app, pencils),
-    today(projects) { return dueCards(projects, (project) => cardsOf(app, this.folder, project)); },
+    today(projects) { return dueCards(projects, (project) => cardsOf(app, this.pathOf(project, "project").replace(/project\.md$/, "tasks"), (file) => this.card(file)?.id)); },
     async askNewCard(id) { // for the project of the open tab, or the only one, or the one that the person chooses
       const projects = (await this.projects()).filter(({ places }) => places.some(({ view }) => view === "overview")), { view } = workspace.getMostRecentLeaf() || {};
       const now = id || (projects.length === 1 ? projects[0].id : view instanceof TabView ? view.place.project : this.card(view?.file)?.project);
@@ -186,7 +189,7 @@ export function native(plugin) {
     },
     // A picture or a file of a card is in the vault already, so Obsidian shows it.
     openAttachment(url) {
-      const [, project, name] = /^\/api\/projects\/([\w-]+)\/attachments\/([^/?]+)/.exec(url) || [], path = project && `${this.folder}/Projects/${project}/attachments/${decodeURIComponent(name)}`;
+      const [, project, name] = /^\/api\/projects\/([\w-]+)\/attachments\/([^/?]+)/.exec(url) || [], path = project && `${this.pathOf(project, "project").replace(/project\.md$/, "")}attachments/${decodeURIComponent(name)}`;
       const file = path && vault.getAbstractFileByPath(path);
       if (!file) return void new Notice("This file is not here.");
       const shows = app.viewRegistry.getTypeByExtension(file.extension); // Obsidian gives another kind to the device, and a new tab would stay empty
@@ -230,9 +233,9 @@ export function native(plugin) {
   for (const name of ["file-open", "layout-change"]) plugin.registerEvent(workspace.on(name, drawer));
   // Obsidian's own list of files opens a board in its Canvas. On a phone, the menu of a card opens its details: "pane" is its first part.
   plugin.registerEvent(workspace.on("file-menu", (menu, file) => {
-    const [, project, name] = /\/Projects\/([\w-]+)\/boards\/([^/]+)\.canvas$/.exec(file.path.startsWith(`${pencils.folder}/`) ? file.path : "") || [];
+    const [, project, board] = /^Projects\/([\w-]+)\/boards\/([^/]+)\.canvas$/.exec(pencils.addressOf(file)) || [];
     if (project && pencils.started()) menu.addItem((item) => item.setTitle("Open as a Pencils board").setIcon("layout-dashboard").onClick(async () => {
-      const board = (await pencils.store()).summaries.get(`/${file.path}`)?.[1].id || name, place = await pencils.place(project, "board", board);
+      const place = await pencils.place(project, "board", board);
       if (place) await pencils.openPlace(place); else new Notice("Pencils cannot read this board.");
     }));
     if (pencils.inDrawer() && pencils.started() && pencils.card(file)) {

@@ -232,9 +232,11 @@ export function installNames(Store) {
     async repath(file) {
       const text = await fs.readFile(file, "utf8"), source = JSON.parse(text);
       this.addressed(source, this.address(file).split("/")[1]);
-      const now = source.pencils ? this.canvasText(source) : JSON.stringify(this.placed(source), null, "\t");
+      const now = this.repathed(source, text);
       if (now !== text) await this.swap(file, now);
     },
+    // Pencils writes two spaces, and Obsidian's Canvas a tab.
+    repathed(source) { return JSON.stringify(this.placed(source), null, source.pencils ? 2 : "\t") + (source.pencils ? "\n" : ""); },
     // Puts a new text into a file that exists, as one step of the save.
     async swap(file, text) {
       const temporary = this.temporary(file);

@@ -10,7 +10,7 @@ import { BoardStore } from "./boards.js";
 import { mend } from "./mend.js";
 import { useAdapter } from "./shims/fs.js";
 
-const NOTE = /\/(?:Projects\/([\w-]+)\/(?:(tasks|documents)\/[\w-]+|project)|Organisations\/[\w-]+)\.md$/;
+const NOTE = /^(?:Projects\/([\w-]+)\/(?:(tasks|documents)\/[\w-]+|project)|Organisations\/[\w-]+)\.md$/;
 const FILES = ["exists", "stat", "list", "read", "readBinary", "write", "writeBinary", "append", "mkdir", "remove", "rmdir", "rename", "copy"];
 
 class VaultStore extends BoardStore {
@@ -18,7 +18,10 @@ class VaultStore extends BoardStore {
   watcher = { close() {} };
   given = new Map(); // project -> the last card number that this device gave
   // With files of a newer version, also the repair of a stopped save waits for that version.
-  async init() { if (!this.readOnly) return super.init(); }
+  async init() {
+    if (!this.readOnly) return super.init();
+    if (this.stale) await this.locate();
+  }
   // A device that only reads makes no folder.
   async initialise() {
     if (!this.writes && !(await fs.stat(path.join(this.root, ".pencils")).catch(() => null))) return;
@@ -43,7 +46,7 @@ class VaultStore extends BoardStore {
     if (held && await fs.readFile(file, "utf8") === held.raw) return held;
     const old = this.cache.get(file)?.record;
     if (file === this.saves) this.cache.delete(file);
-    const keep = () => { if (this.home && old && NOTE.test(file) && !this.before.has(file)) this.before.set(file, old); };
+    const keep = () => { if (this.home && old && NOTE.test(this.address(file)) && !this.before.has(file)) this.before.set(file, old); };
     try {
       const now = await super.read(file);
       if (now.revision !== old?.revision) keep();
@@ -70,12 +73,12 @@ class VaultStore extends BoardStore {
   }
   // The text of a file before a correction. A value that the correction takes out stays there.
   async old(file, text) {
-    const folder = path.join(this.root, ".pencils", "old"), [, project] = /\/Projects\/([\w-]+)\//.exec(file) || [];
+    const folder = path.join(this.root, ".pencils", "old"), address = this.address(file), [, project] = /^Projects\/([\w-]+)\//.exec(address) || [];
     await fs.mkdir(folder, { recursive: true });
-    await fs.writeFile(path.join(folder, [Date.now(), project, path.basename(file)].filter(Boolean).join("-")), text);
+    await fs.writeFile(path.join(folder, [Date.now(), project, path.basename(address)].filter(Boolean).join("-")), text);
   }
   async adopt(file, old) {
-    const [, project, kind = "project"] = NOTE.exec(file), task = kind === "tasks";
+    const [, project, kind = "project"] = NOTE.exec(this.address(file)) || [], task = kind === "tasks";
     const now = await this.mutate(async () => {
       const config = task && schema((await this.read(this.file(project, "project"))).data.schema);
       const valid = (data) => {

@@ -57,5 +57,5 @@ test("the note of the home device gives its ID, its name and the format", () => 
 test("Today shows a card one time when Sync kept a second version of its note", () => {
   const note = (basename) => ({ basename, extension: "md" }), files = [note("t-one00001"), note("t-one00001 (Conflicted copy phone 202612301000)")];
   const app = { vault: { getAbstractFileByPath: () => ({ children: files }) }, metadataCache: { getFileCache: () => ({ frontmatter: { kind: "task", id: "t-one00001" } }) } };
-  assert.deepEqual(cardsOf(app, "Pencils", "p-garden01").map(({ file }) => file), [files[0]]);
+  assert.deepEqual(cardsOf(app, "Pencils/Projects/Garden/tasks", ({ basename }) => basename).map(({ file }) => file), [files[0]]);
 });

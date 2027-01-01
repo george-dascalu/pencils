@@ -42,13 +42,13 @@ body.is-mobile .pencils-fields button { min-height: var(--input-height); }
 
 export function cardView(plugin, pencils) {
   const { app } = plugin, { workspace, metadataCache } = app;
-  // By its folder, because a note with a wrong property has no properties for Obsidian.
+  // The store knows which file is which card. Obsidian does not, because a note with a wrong property has no properties there.
   const record = (file) => {
-    const [, project, kind, id] = (file?.path.startsWith(`${pencils.folder}/Projects/`) && /^([^/]+)\/(tasks|documents)\/([^/]+)\.md$/.exec(file.path.slice(pencils.folder.length + 10))) || [];
+    const [, project, kind, id] = /^Projects\/([^/]+)\/(tasks|documents)\/([^/]+)\.md$/.exec(pencils.addressOf(file)) || [];
     return id ? { project, kind, id } : null;
   };
   pencils.card = (file) => { const one = record(file); return one?.kind === "tasks" ? one : null; };
-  // The file has the ID as its name. Its tab shows the title.
+  // The name of a file can be an ID, or an earlier title. Its tab shows the title.
   const dressed = new WeakMap(); // view -> the path and the title of the record that it shows
   const own = MarkdownView.prototype.getDisplayText, title = function () {
     const one = dressed.get(this);
@@ -62,7 +62,7 @@ export function cardView(plugin, pencils) {
       if (!fields) continue;
       const { project: id, kind } = fields, store = await pencils.store(), load = () => store.snapshot(id, { summaries: true }).catch(() => null), project = await load();
       if (off || view.file !== file) continue; // the note can change while the store answers
-      const mine = (one) => `${pencils.folder}/${one.file}` === file.path, item = project?.[kind].find(mine); // a copy of the file has the same ID
+      const mine = (one) => `${pencils.folder}/${one.place || one.file}` === file.path, item = project?.[kind].find(mine); // a copy of the file has the same ID
       const wrong = !item && project?.warnings.find((text) => text.startsWith(`${kind}/${file.name}: `));
       if (!item && !wrong) { undress(leaf); continue; }
       const edit = (change) => pencils.edit(id, kind, item.id, change), after = () => dress();

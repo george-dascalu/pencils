@@ -14,8 +14,7 @@ import { applyBoardDelta, boardDifference, equalValue } from "../../public/board
 import { decodeCanvas } from "../../public/canvas-format.js";
 import { formatDateTime } from "../../public/format-date.js";
 
-const OURS = /^(?:.*\/)?(?=Projects\/p-[\w-]+\/(?:tasks|documents|boards|attachments)\/)/; // what stands before a path of the store
-const BOARD = /\/Projects\/([\w-]+)\/boards\/([^/]+)\.canvas$/;
+const BOARD = /^Projects\/([\w-]+)\/boards\/([^/]+)\.canvas$/; // the address of a board (names.js): what this device keeps of it stays when the file gets another name
 const SHOWN = 200; // changes that the app can undo
 const line = (one) => `\n${JSON.stringify(one)}`; // the line end comes first, so half a line from a stop spoils no other line
 const most = (a, b = {}) => { const all = { ...a }; for (const [device, save] of Object.entries(b)) all[device] = Math.max(all[device] || 0, save); return all; };
@@ -45,34 +44,31 @@ export class BoardStore extends Store {
   // Obsidian finds a card, a document or a picture by its path from the root of the vault. The store's own paths start at its folder.
   // A board from a server has those, and a board from before a new name of the folder has the old name. All are right here.
   get prefix() { return `${this.root.slice(1)}/`; }
-  canvasSource(text) {
-    const source = JSON.parse(text);
-    for (const node of Array.isArray(source?.nodes) ? source.nodes : []) if (typeof node?.file === "string") node.file = node.file.replace(OURS, "");
-    return source;
-  }
   // One object on each line and no spaces: a drawing with a line for each number would be five times as large.
-  canvasText({ nodes, edges, pencils: { operations, ...pencils }, ...rest }) {
+  canvasText(document) {
+    const { nodes, edges = [], pencils: { operations, ...pencils }, ...rest } = this.placed(document);
     const list = (all) => `[\n${all.map((one) => JSON.stringify(one)).join(",\n")}\n]`;
-    const whole = nodes.map((node) => (OURS.test(node.file) ? { ...node, file: this.prefix + node.file } : node));
-    const objects = `{\n"nodes":${list(whole)},\n"edges":${list(edges)}${Object.entries(rest).map(([key, value]) => `,\n${JSON.stringify(key)}:${JSON.stringify(value)}`).join("")},\n"pencils":`;
+    const objects = `{\n"nodes":${list(nodes)},\n"edges":${list(edges)}${Object.entries(rest).map(([key, value]) => `,\n${JSON.stringify(key)}:${JSON.stringify(value)}`).join("")},\n"pencils":`;
     return this.text = `${objects}${JSON.stringify({ ...pencils, sum: drawing(objects) })}\n}\n`;
   }
 
   // Two files of this device for each board. The copy is its last version, and the journal saves it together with the board: both or
   // none. The log has the changes for Undo and for the merge. It grows after the save, so the copy also has the last lines of it.
-  side(file, folder, end) { const [, project, name] = BOARD.exec(file); return path.join(this.root, ".pencils", folder, `${hash(`${project}/${name}`).slice(0, 24)}.${this.device}${end}`); }
+  side(file, folder, end) { const [, project, name] = BOARD.exec(this.address(file)); return path.join(this.root, ".pencils", folder, `${hash(`${project}/${name}`).slice(0, 24)}.${this.device}${end}`); }
   copy(file) { return this.side(file, "boards", ".board"); }
   journalOf(file) { return this.side(file, "undo", ".jsonl"); }
   async own(file) {
     try {
-      const text = await fs.readFile(this.copy(file), "utf8"), end = text.indexOf("\n");
-      return { added: JSON.parse(text.slice(0, end)), board: this.canvasSource(text.slice(end)) };
+      const text = await fs.readFile(this.copy(file), "utf8"), end = text.indexOf("\n"), board = JSON.parse(text.slice(end));
+      this.addressed(board);
+      return { added: JSON.parse(text.slice(0, end)), board };
     } catch { return null; }
   }
   // The lines of the log: { save, base, op, folder, gap }. `base` is the save of this device on which the change was made, so a missing line shows.
-  logs = new Map(); // file of a board -> its lines, or null
+  logs = new Map(); // address of a board -> its lines, or null
   short = new Set(); // the boards whose log file does not have all lines
   async log(file) {
+    file = this.address(file);
     if (this.pending?.has(file)) return this.pending.get(file).log;
     if (!this.logs.has(file)) {
       const all = (await kept(this.journalOf(file)))?.split("\n").flatMap((text) => { try { return text ? [JSON.parse(text)] : []; } catch { return []; } });
@@ -88,6 +84,7 @@ export class BoardStore extends Store {
   known = new Map();
   loading = new Map();
   knows(file) {
+    file = this.address(file);
     if (!this.loading.has(file)) this.loading.set(file, (async () => {
       const key = await this.stamp(file), before = this.known.get(file);
       let one = before;
@@ -102,13 +99,13 @@ export class BoardStore extends Store {
   }
   stamp(file) { return fs.stat(this.copy(file)).then(({ mtimeMs, size }) => `${mtimeMs}:${size}`, () => ""); }
   async saw(file, saves = {}) {
-    if (this.pending?.has(file)) return; // that save can still fail
+    if (this.pending?.has(this.address(file))) return; // that save can still fail
     const one = await this.knows(file);
     if (one.last && equalValue(one.last, saves)) return;
     Object.assign(one, { old: !later(saves, one.high) && later(one.high, saves), high: most(one.high, saves), last: saves });
   }
 
-  // The boards of a save that is not complete: file -> { log, added, whole, text, saves }.
+  // The boards of a save that is not complete: address -> { log, added, whole, text, saves }.
   pending = null;
   mutate(work, options) {
     const pending = new Map();
@@ -157,7 +154,7 @@ export class BoardStore extends Store {
 
   async read(file) {
     const record = await super.read(file);
-    if (record.canvas && BOARD.test(file)) {
+    if (record.canvas && BOARD.test(this.address(file))) {
       const { saves } = record.data, log = await this.log(file), seen = saves?.[this.device] || 0; // a save that another device took out of the file is not done
       await this.saw(file, saves);
       if (log) record.data.operations = log.flatMap(({ save, op }) => (save <= seen && op) || []).slice(-SHOWN);
@@ -165,11 +162,12 @@ export class BoardStore extends Store {
     return record;
   }
   async write(file, data, markdown, existing) {
-    if (!BOARD.test(file)) return super.write(file, data, markdown, existing);
+    const at = this.address(file);
+    if (!BOARD.test(at)) return super.write(file, data, markdown, existing);
     if (!this.pending) return this.mutate(() => this.write(file, data, markdown, existing));
-    const one = await this.knows(file), earlier = this.pending.get(file), old = await this.log(file), base = existing?.data.saves?.[this.device] || 0;
+    const one = await this.knows(file), earlier = this.pending.get(at), old = await this.log(file), base = existing?.data.saves?.[this.device] || 0;
     // Sync brought another version after settle() looked.
-    if (existing && !earlier && this.settling !== file && apart(one, this.device, existing.data.saves)) throw Object.assign(new Problem(409, "Another device changed this board now. Try again."), { again: true });
+    if (existing && !earlier && this.settling !== at && apart(one, this.device, existing.data.saves)) throw Object.assign(new Problem(409, "Another device changed this board now. Try again."), { again: true });
     const { operations = [], ...board } = data, before = existing?.data.operations || [], op = operations.at(-1), folder = data.folder ?? null;
     // The time is in the number, so no number comes two times: Sync can send a save that the repair after a stop takes back.
     const save = Math.max(base, one.count, one.high[this.device] || 0, Date.now()) + 1, back = one.old && !earlier; // back: this save is on an older version that came back
@@ -181,15 +179,14 @@ export class BoardStore extends Store {
     if (this.parts) added.parts = this.parts;
     else if (one.fine && equalValue(one.fine, existing?.data.saves)) added.parts = partsOf([...start.filter(({ save }) => save > base), added]); // this file needs none of them, and the next one can
     const log = start.filter(({ save }) => save <= base); // a board from a server has its changes in its file
-    this.pending.set(file, { ...earlier, log: start }); // a reader must not take this save for a complete one
+    this.pending.set(at, { ...earlier, log: start }); // a reader must not take this save for a complete one
     await super.write(file, { ...board, saves, without: out.length ? Object.fromEntries(out) : undefined }, markdown, existing);
     const fresh = earlier?.added || (old ? [] : log); // with no log yet, the changes that a server wrote are new lines too
-    this.pending.set(file, { ...earlier, log: [...log, added], added: [...fresh.filter(({ save }) => save <= base), added], whole: earlier?.whole || log.length !== old?.length, text: this.text, saves });
+    this.pending.set(at, { ...earlier, log: [...log, added], added: [...fresh.filter(({ save }) => save <= base), added], whole: earlier?.whole || log.length !== old?.length, text: this.text, saves });
     return this.public(await this.read(file), file);
   }
 
   async updateBoard(project, id, input, actor) {
-    if (!this.canvasFiles?.has(`${project}/${id}`)) await this.migrateBoards(project); // a board can have any file name
     for (let turn = 1; ; turn++) {
       await this.settle(this.file(project, "boards", id));
       try { return await super.updateBoard(project, id, input, actor); } catch (error) { if (!error.again || turn > 1) throw error; }
@@ -199,11 +196,11 @@ export class BoardStore extends Store {
   async settle(file) {
     const lost = await this.behind(file);
     if (!lost) return;
-    this.settling = file;
+    this.settling = this.address(file);
     try { await this.putBack(file, lost); } finally { this.settling = null; }
   }
   async behind(file) {
-    const one = BOARD.test(file) && !this.readOnly && await this.knows(file), now = one?.count ? await this.read(file).catch(() => null) : null;
+    const one = BOARD.test(this.address(file)) && !this.readOnly && await this.knows(file), now = one?.count ? await this.read(file).catch(() => null) : null;
     return now && apart(one, this.device, now.data.saves) ? { one, now, seen: now.data.saves?.[this.device] || 0 } : null;
   }
   // For each change from outside. It starts a save only if it needs one, so a device that only reads writes nothing.
@@ -220,7 +217,6 @@ export class BoardStore extends Store {
       if (!(error.status < 500)) throw error;
       if ((await this.read(file)).revision !== now.revision) throw Object.assign(error, { again: true }); // no conflict: Sync brought another version now
     };
-    (this.canvasFiles ||= new Map()).set(`${project}/${id}`, file);
     // A merge has one new number. Each change keeps its own, because the next version can have some of them, or none.
     const parts = partsOf(lost).filter(([save]) => save > seen), old = one.old || parts.some(([save]) => save <= (now.data.without?.[this.device] || 0));
     // Each change since that save is here, and another device really worked on: an older version that came back is the wish of a person.
@@ -244,7 +240,7 @@ export class BoardStore extends Store {
     }
     const last = await this.read(file);
     await this.write(file, last.data, last.body, last); // counts one more, so this happens once
-    if (own && !whole) this.pending.get(file).said = this.said;
+    if (own && !whole) this.pending.get(this.address(file)).said = this.said;
   }
   // At the start, and when another device is the home device: the boards that this device changed.
   async settleAll() {
@@ -277,16 +273,27 @@ export class BoardStore extends Store {
     if (one[1].project !== project) throw new Error("Project ID does not match the folder.");
     return structuredClone(one[1]);
   }
-  // Gives a summary, or the warning of the store, for each board of a project. The store finds a board by its ID after this.
+  // The ID of a board that did not change is in its summary, so a start does not read the board for it.
+  async identify(file) {
+    const [key, item] = this.summaries.get(file) || [];
+    if (!key) return super.identify(file);
+    const { mtimeMs, ctimeMs, size } = await fs.stat(file);
+    return key === `${mtimeMs}:${ctimeMs}:${size}` ? { id: item.id, title: item.title, saved: item.saved_as } : super.identify(file);
+  }
+  // A new path of a file is no change of the board: what the Canvas changed must still show, and the undo log of a server stays.
+  repathed(source, text) {
+    const { sum, operations } = source.pencils || {};
+    if (!sum || operations) return super.repathed(source, text);
+    const now = this.canvasText(source);
+    return sum === drawing(text) ? now : now.replace(/"sum":"\w+"(?=\}\n\}\n$)/, '"sum":"canvas"');
+  }
+  // Gives a summary, or the warning of the store, for each board of a project.
   async migrateBoards(project) {
     const folder = path.join(this.projectDir(project), "boards"), names = await fs.readdir(folder).catch(() => []);
-    this.canvasFiles ||= new Map();
     return Promise.all(names.filter((name) => name.endsWith(".canvas")).map(async (name) => {
       const file = path.join(folder, name);
       try {
-        const item = await this.summary(project, file);
-        this.canvasFiles.set(`${project}/${item.id}`, file);
-        return { file, item };
+        return { file, item: await this.summary(project, file) };
       } catch ({ message }) { return { file, warning: `boards/${name}: ${message}` }; }
     }));
   }
