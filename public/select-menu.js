@@ -12,6 +12,12 @@ export function installSelectMenus({ esc, icon, taskColor = () => "" }) {
     typedAt = 0,
     touchStart,
     touchClick;
+  // The last input, for the look of a select that has the focus (dropdown-states.css).
+  const used = (type) => {
+    lastPointerType = type;
+    const root = document.documentElement, input = type === "keyboard" ? "keyboard" : "pointer";
+    if (root.dataset.input !== input) root.dataset.input = input; // observers of the page run at each write
+  };
   let searchQuery = '', category = 'all', filters = [];
   const searchable = () => !!source?.hasAttribute('data-select-search') && !source.multiple;
   // A label around (or for) a select activates it; route that through the app menu too.
@@ -223,7 +229,7 @@ export function installSelectMenus({ esc, icon, taskColor = () => "" }) {
       (event) => {
         const control = controlOf(event.target);
         if (type === "pointerdown") {
-          lastPointerType = event.pointerType || "mouse";
+          used(event.pointerType || "mouse");
           touchStart =
             control && eligible(control) && event.pointerType === "touch"
               ? {
@@ -340,7 +346,7 @@ export function installSelectMenus({ esc, icon, taskColor = () => "" }) {
   document.addEventListener(
     "keydown",
     (event) => {
-      lastPointerType = "keyboard";
+      used("keyboard");
       const inside = menu?.contains(event.target);
       const control = controlOf(event.target) || event.target;
       if (

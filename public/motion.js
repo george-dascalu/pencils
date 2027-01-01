@@ -23,7 +23,8 @@ export function installMotion() {
 // background, so it keeps to the control's shape and adds nothing to the page.
 function pressCircle(event) {
   const el = event.button === 0 && event.target.closest?.("button, summary, .button, [role=option]");
-  if (!el || el.matches(":disabled, [aria-disabled=true]") || still() || getComputedStyle(el).backgroundImage !== "none") return;
+  if (!el || el.matches(":disabled, [aria-disabled=true], .calendar-hour-slot") // there the new event itself opens
+     || still() || getComputedStyle(el).backgroundImage !== "none") return;
   // In the control's own pixels: a zoomed board shows its controls smaller or larger.
   const r = el.getBoundingClientRect(), own = el.offsetWidth / r.width || 1;
   const x = (event.clientX - r.left) * own, y = (event.clientY - r.top) * own;
@@ -50,6 +51,15 @@ export function growFromPress(panel) {
 // The next days come in from the right, the days before from the left.
 export function stepIn(el, direction) {
   if (el && !still()) el.animate([{ opacity: 0, translate: `${24 * direction}px` }, { opacity: 1, translate: "0px" }], { id: "step", duration: MOTION.menu, easing: MOTION.easeEnter });
+}
+
+// A new event opens downwards from the line where it starts: `shown` of its `height` are there already, and then
+// its `parts` come in. Clipped and not scaled, so its text keeps its shape.
+export function unroll(el, height, shown = 0, parts = []) {
+  if (still()) return;
+  const edge = (bottom) => ({ clipPath: `inset(-999px -999px ${bottom}px -999px)` }), own = el.offsetHeight;
+  if (height - shown > 1) el.animate([edge(own - shown), edge(own - height - 2)], { id: "unroll", duration: MOTION.panel, easing: MOTION.easeEnter });
+  for (const part of parts) part.animate([{ opacity: 0 }, { opacity: 1 }], { id: "unroll", duration: MOTION.menu, easing: MOTION.easeEnter });
 }
 
 // The line through a title draws in as its card is marked done, in the view that shows it next. A

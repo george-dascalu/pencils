@@ -3097,7 +3097,7 @@ document.addEventListener(
 );
 document.addEventListener("keydown", (event) => {
   const typing = event.target.matches(
-    'input,textarea,select,[contenteditable="true"]',
+    'input,textarea,select,[contenteditable]:not([contenteditable="false"])',
   );
   if (state.dialog) {
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {

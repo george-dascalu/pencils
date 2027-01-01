@@ -23,6 +23,9 @@ onDevices(['desktop','ipad','phone'],()=>test('move a timed card within a day an
   await page.mouse.move(target.x+target.width/2,y+delta*target.height/1440,{steps:8});
   await expect(page.locator('.calendar-placement')).toHaveCount(1);
   await expect(page.locator('.calendar-placement')).toHaveCSS('height','128px');
+  const look = await page.locator('.calendar-placement').evaluate(el => { const r = document.createRange(); r.selectNodeContents(el); return { fill: getComputedStyle(el).backgroundColor, title: r.getBoundingClientRect().top - el.getBoundingClientRect().top }; });
+  expect(look.fill, 'the landing place has a fill').not.toBe('rgba(0, 0, 0, 0)');
+  expect(look.title, 'its title is at the top').toBeLessThan(8);
   await expect(page.locator('.calendar-drag-preview .calendar-event-time')).toHaveText(time);
   await expect(page.locator('.calendar-drag-hint')).toBeHidden();
   expect(await saved()).toEqual(before);

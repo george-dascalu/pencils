@@ -606,6 +606,7 @@ export const TIERS = [
     "e2e/planning/calendar-month-scroll.spec.mjs", // scroll Month layout
     "e2e/planning/calendar-zoom.spec.mjs", // zoom hourly calendar
     "e2e/planning/calendar-quarter-line.spec.mjs", // the line at the quarter under the mouse
+    "e2e/planning/calendar-new-event.spec.mjs", // a new event opens from that line
     "e2e/planning/overview-deadlines.spec.mjs", // view Overview deadlines
     "e2e/planning/teams-capacity.spec.mjs", // set teams and view Capacity
     "e2e/planning/timeline-bar-handles.spec.mjs", // resize Timeline bars and draw arrows
@@ -659,6 +660,7 @@ export const TIERS = [
     "e2e/ui/popup-motion.spec.mjs", // open card editor and date popups
     "e2e/ui/recovery-copy.spec.mjs", // read backup action names
     "e2e/ui/toolbar-scroll.spec.mjs", // scroll overflowing toolbars
+    "e2e/ui/dropdown-states.spec.mjs", // point at, open and choose from each dropdown
     "e2e/ui/title-states.spec.mjs", // edit a title, go through the cards with the keyboard, see the open card
     "e2e/ui/type-scale.spec.mjs", // read headings and menus
     "e2e/ui/ui-assessment.spec.mjs", // UI assessment findings

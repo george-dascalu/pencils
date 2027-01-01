@@ -197,6 +197,8 @@ export function native(plugin) {
       if (shows || PAPER.test(file.extension)) return workspace.openLinkText(path, "", shows ? "tab" : false);
       new Notice(`Obsidian cannot show this kind of file. You find it in the vault: ${path}`, 0); // it can be a program
     },
+    cardPanel: () => plugin.settings.cards === "panel" && !Platform.isPhone,
+    showCards: () => each(TAB, (view) => view.send({ panel: view.panel })),
     // A phone has one place, so the card takes the tab and Back returns. Elsewhere the cards share one tab beside the list.
     async openCard(project, id, from, here = false) {
       const store = await this.store(), note = store.dataSources.note(project, id); // a note of a data source is a card of no project
@@ -248,6 +250,7 @@ export function native(plugin) {
   plugin.onExternalSettingsChange = async () => { // data.json from Sync
     const folder = pencils.folder;
     plugin.settings = { ...DEFAULTS, ...(await plugin.loadData()) };
+    pencils.showCards();
     if (folder !== pencils.folder) pencils.changeFolder();
     else if (plugin.store) await home.inbox(); // it can have another project now
   };

@@ -459,10 +459,6 @@
   border-radius: 4px;
   background: var(--surface-soft);
 }
-.canvas-task-priority:focus-within {
-  outline: var(--focus-ring);
-  outline-offset: -1px;
-}
 #canvas .canvas-task-priority select {
   position: absolute;
   inset: 0;

@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { snapshot, commitRelease, lock } from "../scripts/release.mjs";
+import { snapshot, commitRelease, lock, putPlugin } from "../scripts/release.mjs";
 
 const made = [];
 test.after(() => { for (const dir of made) fs.rmSync(dir, { recursive: true, force: true }); });
@@ -87,4 +87,26 @@ test("one release at a time, with a stale or empty lock taken over", () => {
   lock(path.join(root, ".git"))();
   fs.writeFileSync(path.join(root, ".git", "pencils-release.lock"), "");
   lock(path.join(root, ".git"))();
+});
+
+test("the plugin of a release replaces the old one in each vault, and keeps the settings and the old files", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pencils-plugin-")), at = (...parts) => path.join(dir, ...parts);
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const write = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };
+  const read = (...parts) => fs.readFileSync(at(...parts), "utf8"), plugin = [".obsidian", "plugins", "pencils"];
+  for (const name of ["main.js", "manifest.json"]) {
+    write(at("dist", name), `new ${name}`);
+    for (const vault of ["a/Notes", "b/Notes"]) write(at(vault, ...plugin, name), `old ${name} of ${vault}`);
+  }
+  write(at("a/Notes", ...plugin, "data.json"), "my settings");
+  fs.mkdirSync(at("Empty"));
+
+  const result = putPlugin(at("dist"), [at("a/Notes"), at("Empty"), at("Not there"), at("b/Notes")], at("old"));
+
+  assert.deepEqual(result.map(({ error }) => !error), [true, false, false, true], "a vault without the plugin stops no other vault");
+  for (const vault of ["a/Notes", "b/Notes"]) assert.equal(read(vault, ...plugin, "main.js") + read(vault, ...plugin, "manifest.json"), "new main.jsnew manifest.json");
+  assert.deepEqual(fs.readdirSync(at("a/Notes", ...plugin)).sort(), ["data.json", "main.js", "manifest.json"], "no temporary file stays");
+  assert.equal(read("a/Notes", ...plugin, "data.json"), "my settings");
+  assert.deepEqual(result.filter(({ kept }) => kept).map(({ kept }) => fs.readFileSync(path.join(kept, "main.js"), "utf8")), ["old main.js of a/Notes", "old main.js of b/Notes"]);
+  assert.deepEqual([fs.readdirSync(at("Empty")), fs.existsSync(at("Not there"))], [[], false], "a wrong path makes no folder");
 });

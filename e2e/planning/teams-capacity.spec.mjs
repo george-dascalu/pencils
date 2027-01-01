@@ -61,6 +61,7 @@ test("board task cards edit the shared task without moving the camera, fit their
     expect(box.x >= bounds.x && box.x + box.width <= bounds.x + bounds.width, "Metadata controls fit a minimum-width task card").toBe(true);
   }
   const checkCardFocus = async () => {
+    await page.keyboard.press("Shift"); // the ring is for the keyboard (F0.24-81)
     for (const control of await card.locator(".live-card-state select, .live-card-heading button").all()) {
       const ring = await control.evaluate((el) => {
         el.focus({ focusVisible: true });
