@@ -100,3 +100,18 @@ test('the keyboard opens the Layout menu, goes through all its rows and closes i
   await expect(button(page)).toHaveAccessibleName('Layout: Planner, 7 days');
   await expect(button(page)).toBeFocused();
 });
+
+for (const height of [844, 620]) onDevices(['phone'], () => {
+  test(`a tap on Layout in View options brings its choices into view on a screen of ${height}px`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height });
+    await open(page, 'board');
+    if (!await page.locator('.mobile-view-options[open]').count()) await page.locator('.mobile-view-options > summary').click();
+    await expect(panel(page)).toBeHidden();
+    await page.locator('.mobile-view-options-panel').evaluate(el => { el.scrollTop = el.scrollHeight; });
+    const box = await button(page).boundingBox();
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    // Nothing else scrolls here: the rows that a person sees after the tap.
+    const seen = () => page.evaluate(() => [...document.querySelectorAll('[data-board-menu="calendar-layout"] .board-menu-panel > button')].filter(el => { const r = el.getBoundingClientRect(); return r.height && el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }).length);
+    await expect.poll(seen).toBeGreaterThanOrEqual(height > 800 ? 9 : 5);
+  });
+});

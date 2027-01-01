@@ -5,13 +5,14 @@ import { test, expect, useApp, onDevices } from "../fixtures.mjs";
 import { reveal } from "../helpers/menu-controls.mjs";
 
 const app = useApp();
+test.use({ allowErrors: [/503/] }); // one save fails
 const grid = (page) => page.locator(".week-board-scroll");
 const heading = (page) => page.locator(".planning-period h2");
 const HEAD = ".week-board-day-head:not([inert])";
 const shown = (page) => page.locator(HEAD).evaluateAll((els) => els.map((el) => el.dataset.calendarDate));
 const cell = (page, date, row = "") => page.locator(`.week-board-cell[data-calendar-date="${date}"][data-week-board-value="${row}"]`);
 const tile = (page, title) => page.locator(".week-board-card[data-calendar-card]", { hasText: title });
-const rowNames = (page) => page.locator(".week-board-row-head").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
+const rowNames = (page) => page.locator(".week-board-row > .week-board-row-head").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
 const closeOptions = async (page) => { if (await page.locator(".mobile-view-options[open]").count()) await page.getByRole("button", { name: "Close view options", exact: true }).click(); };
 async function open(page, { seed = async () => ({}), count = 7, rows = "none" } = {}) {
   const project = await app.store.createProject({ title: "Sideways" });
@@ -29,7 +30,7 @@ async function open(page, { seed = async () => ({}), count = 7, rows = "none" } 
   return { project, cards, saved };
 }
 // The first of the days that the rows fit. They come to fit the days in view once the scroll rests.
-const rest = (page) => page.evaluate(() => document.querySelector(".week-board-row .week-board-cell:not([data-far])").dataset.calendarDate);
+const rest = (page) => page.evaluate(() => document.querySelector(".week-board-row .week-board-cell:not([data-far])")?.dataset.calendarDate);
 async function swipe(page, days, down = 0) {
   const box = await grid(page).boundingBox(), width = (await page.locator(HEAD).first().boundingBox()).width;
   await page.mouse.move(box.x + box.width / 2, box.y + 200);
@@ -181,7 +182,7 @@ test("the days out of view take no focus", async ({ page }) => {
   for (let i = 0; i < 12; i++) {
     await page.keyboard.press("Tab");
     const at = await page.evaluate(() => { const el = document.activeElement.closest(".week-board-cell"); return el && { day: el.dataset.calendarDate, seen: el.getBoundingClientRect().right > document.querySelector(".week-board-corner").getBoundingClientRect().right }; });
-    if (at) { expect(at.seen).toBe(true); expect(at.day >= "2026-11-02").toBe(true); }
+    if (at) { expect(at.seen).toBe(true); expect(at.day >= "2026-11-02" && at.day <= "2026-11-08", at.day).toBe(true); }
   }
 });
 
@@ -208,6 +209,68 @@ test("the rows stay where they are through a swipe, more days and a new card", a
   await expect(heading(page)).toHaveText("23 Nov – 29 Nov 2026");
   await expect.poll(async () => { const [row, y] = await top(); return row === name && Math.abs(y) <= 1; }).toBe(true);
   await expect.poll(() => aligned(page)).toBe(true);
+});
+
+test("a long movement keeps the place down the rows, also when the first days leave the grid", async ({ page }) => {
+  const people = ["Ann", "Bo", "Cy", "Di", "Ed", "Flo", "Gus", "Hal"];
+  await open(page, { rows: "assignee", seed: async (add) => { for (const assignee of people) for (const due of ["2026-11-04", "2026-12-23"]) for (const n of [1, 2, 3]) await add(`${assignee} ${n}`, { assignee, due }); return {}; } });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const box = await grid(page).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + 200);
+  await page.mouse.wheel(0, 700);
+  const row = () => page.evaluate(() => { const head = document.querySelector(".week-board-corner").getBoundingClientRect().bottom; return [...document.querySelectorAll(".week-board-row-head")].find((el) => el.getBoundingClientRect().bottom > head + 2).getAttribute("aria-label"); });
+  await expect.poll(row).not.toBe("Ann");
+  await expect.poll(() => grid(page).evaluate((el) => new Promise((done) => { const at = el.scrollTop; setTimeout(() => done(el.scrollTop === at), 200); }))).toBe(true);
+  const before = await row();
+  await page.keyboard.down("Shift");
+  for (let i = 0; i < 49; i++) await page.mouse.wheel(0, 120);
+  await page.keyboard.up("Shift");
+  await expect(heading(page)).toHaveText("21 Dec – 27 Dec 2026", { timeout: 10_000 });
+  await expect.poll(() => rest(page)).toBe("2026-12-21");
+  expect(await row()).toBe(before);
+  // At rest the rows take the height of their own cards again.
+  expect(await page.locator(".week-board").evaluate((el) => el.style.gridTemplateRows)).toBe("");
+});
+
+test("a redraw draws the days in view at once, and the cards of the other days directly after", async ({ page }) => {
+  await open(page, { seed: async (add) => { await add("Water the beds", { due: "2026-11-04" }); await add("Seed order", { due: "2026-11-12" }); return {}; } });
+  const now = await page.evaluate(() => {
+    const days = document.querySelector("#calendar-days"), has = (day) => !!document.querySelector(`.week-board-cell[data-calendar-date="${day}"] .week-board-card`);
+    days.value = "5"; days.dispatchEvent(new Event("change", { bubbles: true }));
+    return [has("2026-11-04"), has("2026-11-12")];
+  });
+  expect(now).toEqual([true, false]);
+  await expect(cell(page, "2026-11-12").locator(".week-board-card")).toHaveCount(1);
+  await expect(cell(page, "2026-10-20").locator("[data-week-board-add]")).toHaveCount(1);
+});
+
+test("the focus stays on a card of several days while the days move", async ({ page }) => {
+  await open(page, { seed: async (add) => { await add("Pond survey", { start: "2026-10-30", due: "2026-11-12" }); return {}; } });
+  const name = tile(page, "Pond survey").locator(".week-board-title");
+  await name.focus();
+  for (const day of ["2026-11-03", "2026-11-04"]) {
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => rest(page)).toBe(day);
+    await expect(cell(page, day).locator(".week-board-title")).toBeFocused();
+  }
+});
+
+test("a row that a person drags stays, and the rows come to fit the days after the drop", async ({ page }) => {
+  await open(page, { rows: "assignee", seed: async (add) => { for (const assignee of ["Ann", "Bo", "Cy"]) await add(`${assignee} digs`, { assignee, due: "2026-11-02" }); await add("Cy plants", { assignee: "Cy", due: "2026-11-09" }); return {}; } });
+  await expect.poll(() => rowNames(page)).toEqual(["Ann", "Bo", "Cy"]);
+  const grip = await page.locator('[data-group-reorder="Ann"]').boundingBox(), first = await rest(page);
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  // The days still move at the press, and come to rest under the drag.
+  await grid(page).evaluate((el) => { el.scrollLeft += el.querySelector(".week-board-day-head").getBoundingClientRect().width * 3; });
+  await page.mouse.move(grip.x + 4, grip.y + 30, { steps: 3 });
+  await expect(page.locator(".task-group-ghost")).toBeVisible();
+  await page.waitForTimeout(400); // longer than the days take to rest
+  expect(await rowNames(page)).toEqual(["Ann", "Bo", "Cy"]);
+  expect(await rest(page)).toBe(first);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect.poll(() => rowNames(page)).toEqual(["Cy"]);
 });
 
 test("a card held at the right edge goes to the next week, and a card in the last column stays there", async ({ page }) => {
@@ -266,6 +329,43 @@ test("a new card keeps its words and its place in them while the days move", asy
   for (const day of ["2026-11-11", "2026-11-18", "2026-11-25"]) { await swipe(page, 7); await expect.poll(() => rest(page)).toBe(day); }
   await page.getByRole("button", { name: "Today", exact: true }).click();
   await expect(title).toHaveValue("Compost talk");
+});
+
+test("a new card in a row without other cards keeps its row and its words while its day is in view", async ({ page }) => {
+  await open(page, { rows: "assignee", seed: async (add) => { await add("Seed order", { due: "2026-11-02" }); await add("Water the beds", { due: "2026-11-09", assignee: "Robin" }); return {}; } });
+  await cell(page, "2026-11-05").locator("[data-week-board-add]").click();
+  const title = page.getByLabel("Card title");
+  await title.fill("Compost talk");
+  await swipe(page, 2);
+  await expect.poll(() => rest(page)).toBe("2026-11-04");
+  expect(await rowNames(page)).toEqual(["Robin", "Unassigned"]);
+  await expect(title).toBeFocused();
+  await expect(title).toHaveValue("Compost talk");
+  // With its day the row goes too, and both come back with the words.
+  await swipe(page, 2);
+  await expect.poll(() => rowNames(page)).toEqual(["Robin"]);
+  await swipe(page, -2);
+  await expect(title).toHaveValue("Compost talk");
+});
+
+test("a save that fails out of view says so", async ({ page }) => {
+  await open(page, { rows: "assignee", seed: async (add) => { await add("Seed order", { due: "2026-11-02" }); await add("Water the beds", { due: "2026-11-11", assignee: "Robin" }); return {}; } });
+  let answer;
+  const asked = new Promise((ask) => page.route("**/tasks", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await new Promise((go) => { answer = go; ask(); });
+    await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Try again" }) });
+  }));
+  await cell(page, "2026-11-04").locator("[data-week-board-add]").click();
+  await page.getByLabel("Card title").fill("Compost talk");
+  await page.getByLabel("Card title").press("Enter");
+  await asked;
+  await swipe(page, 7);
+  await expect.poll(() => rowNames(page)).toEqual(["Robin"]);
+  answer();
+  await expect(page.getByText("Try again")).toBeVisible();
+  await page.getByRole("button", { name: "Today", exact: true }).click();
+  await expect(page.getByLabel("Card title")).toHaveValue("Compost talk");
 });
 
 onDevices(["ipad", "phone"], () => test("a finger swipes through the days, also from a card, and the card stays where it is", async ({ page, browserName }) => {

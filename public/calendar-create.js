@@ -110,7 +110,7 @@ export function calendarCreate(ctx, showDay) {
       d.busy = false; d.error = error.message;
       if (draft === d && current(d)) {
         renderView(true);
-        if (d.week) ctx.toast(d.error, true);
+        if (d.week || !liveMatch('[data-calendar-create]')) ctx.toast(d.error, true); // the form can be out of view
         focusOnOpen(host()?.elements.title, host()?.querySelector('[type="submit"]'));
       }
     }
@@ -136,6 +136,8 @@ export function calendarCreate(ctx, showDay) {
       if (block) unroll(block, Math.max(block.offsetHeight, form.offsetHeight), shown, form.querySelectorAll('input, .week-board-create-actions'));
     },
     draftDay: () => draft?.week ? draft.day : '',
+    // The new card of the Planner, if its day is one of `view`: its row stays while it is open.
+    boardDraft: (view, field) => current(draft) && !draft.week && draft.field === field && view.includes(draft.day) ? [draft.defaults] : [],
     weekDraft(days) {
       observer.disconnect();
       if (!draft?.week) return;

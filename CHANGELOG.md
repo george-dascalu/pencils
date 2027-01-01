@@ -25,6 +25,7 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - Use a trackpad, a finger, Shift and the wheel, or the left and right arrow keys. The names of the rows stay at the left, and the dates stay on top.
   - When you stop, the days go on gently to a full day, and the rows take the height that their cards need.
   - The text "No cards scheduled this week." now lies over the empty days, and no longer pushes them down.
+- **F0.24-84** A test of the colour picker waits for the first save, so it does not fail on a busy computer. This changes nothing in the app.
 
 ### Fixed
 - **F0.24-79** The New card form keeps its Project field when a project turns off Assignee, Status and Priority. Before, the field went away with them, and you could not choose the project of the card.

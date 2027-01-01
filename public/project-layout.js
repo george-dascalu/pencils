@@ -520,7 +520,11 @@ export function projectLayout(ctx) {
           if (other !== el) other.open = false;
         });
         // Position after the native disclosure toggles, before its first paint.
-        requestAnimationFrame(positionMenus);
+        requestAnimationFrame(() => {
+          positionMenus();
+          // In View options on a phone the menu opens in the list, often below its visible end.
+          if (el.open && el.closest(".mobile-view-options-panel")) el.scrollIntoView({ block: "nearest" });
+        });
       }
       if (!el) {
         // A date picker opened from a field inside an open menu belongs to that menu.

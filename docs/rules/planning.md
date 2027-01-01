@@ -17,7 +17,9 @@ Part of the project rules. `AGENTS.md` has the rules that hold in every area; re
   - After a redraw the focus must stay inside `.calendar-hours-scroll`, or the arrow keys scroll no more.
   - Shift and the wheel move the days, one day for each step. Ctrl or ⌘ and the wheel, or a pinch, zoom the hours. This is the same as on boards.
 - The Planner scrolls left and right with the same code (`.week-board-scroll`, F0.24-83): `runDays`, `weekGlide`, `weekAlign` and `weekSettled` serve both. The rules of Week above hold for it too, without the hours and the zoom.
-  - The rows, their heights and their order belong to the days in view. They change only when the days rest (`boardSettled`), and the rows then slide to their new places. During a movement only the cells move.
+  - The rows, their heights and their order belong to the days in view. They change only when the days rest (`boardSettled`), and the rows then slide to their new places. During a movement only the cells move, and a long one holds the heights of the rows (`grid-template-rows`), because the days that they fit can leave the grid. While a person drags a row, the change waits.
+  - A draw gives only the days in view their cards. `boardFill` gives them to the other days directly after, in small parts, so a save stays fast with some hundred cards.
+  - The row of an open new card stays while its day is in view (`boardDraft`), also without other cards.
   - A cell out of view has `data-far` (`contain: strict`), so it gives its row no height. Do not use `content-visibility` there: the browser remembers the old height of the cell.
   - A card that started before the days in view shows on the first day in view (`boardDays`).
   - A row snaps up and down, and a cell snaps left and right, clear of the names through `--week-board-head` and `--week-board-names`. Do not give one element both: a row that changes its height then pulls the days to another column. As in Week, the days snap only on touch screens. The snap is off while a card or a row is dragged.

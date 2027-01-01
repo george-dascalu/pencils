@@ -147,7 +147,7 @@ test("visual picking previews locally; applying saves one colour that recent lis
   await backgroundPicker.locator(`[data-color-recent="${picked}"]`).click();
   await expect(page.locator('#board-settings-form [name="background-color"]')).toHaveValue(picked);
   await page.getByRole("button", { name: "Close board appearance", exact: true }).click();
-  await expect.poll(async () => (await current()).settings.background.color).toBe(picked);
+  await expect.poll(async () => (await current()).settings.background?.color).toBe(picked);
   await page.reload();
   await openSettingsPage(page);
   await expect(page.locator("[name=color]")).toHaveValue("#edc48b");
