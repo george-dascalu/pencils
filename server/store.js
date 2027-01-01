@@ -128,7 +128,7 @@ export class Store {
     this.recentWrites=new Map();
     this.journal=new WriteJournal(this);
     // The names on the disk (names.js). `stale`: they can be others now.
-    Object.assign(this, { places: new Map(), owners: new Map(), twins: new Map(), found: { warnings: [] }, names: null, files: new Map(), turn: 0, stale: true, dirty: new Set() });
+    Object.assign(this, { places: new Map(), owners: new Map(), twins: new Map(), found: { projects: [], organisations: [], warnings: [] }, names: null, files: new Map(), turn: 0, stale: true, dirty: new Set() });
     // The names that files get at the end of this save, the count of renames, and the folders that got another name a moment ago.
     Object.assign(this, { coming: new Map(), renames: 0, shifts: [], watchFiles: new Set() });
   }
@@ -519,7 +519,8 @@ export class Store {
   canvasText(document) { return JSON.stringify(this.placed(document), null, 2) + "\n"; }
   async write(file, data, markdown, existing) {
     if (this.readOnly) throw readOnly(this.readOnly);
-    ({ file, data } = await this.named(file, data, existing));
+    let arrived;
+    ({ file, data, arrived } = await this.named(file, data, existing));
     if (this.coming.size) markdown = this.relinked(markdown, data.project); // a link of a document to itself
     await this.safe(file);
     await fs.mkdir(path.dirname(file), { recursive: true });
@@ -576,7 +577,7 @@ export class Store {
       if(existing && (await this.read(file)).revision!==existing.revision)throw new Problem(409,"This file changed while the save was being prepared. Your edit is retained for review.");
       this.recentWrites.set(file,{hash:hash(text)});if(this.recentWrites.size>2000)this.recentWrites.delete(this.recentWrites.keys().next().value);
       if(existing)await fs.rename(temporary,file);
-      else {await fs.link(temporary,file);await fs.rm(temporary,{force:true});}
+      else {await fs.link(temporary,file);await fs.rm(temporary,{force:true});arrived?.();}
       const directory=await fs.open(path.dirname(file),"r");
       try{await directory.sync();}finally{await directory.close();}
       this.cache.delete(file);

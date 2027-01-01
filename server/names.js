@@ -290,6 +290,10 @@ export function installNames(Store) {
       const place = (name) => path.posix.join(path.posix.dirname(this.placeOf(key)), name + endOf(key));
       return path.join(this.root, place(await this.freeName(key, want, (name) => this.know(key, place(name)))));
     },
+    // The file is there now. A look at the names between freePlace() and this moment did not find it, and forgot the name.
+    arrived(key, place) {
+      this.know(key, path.relative(this.root, place).split(path.sep).join("/"));
+    },
     // The file and the properties that a save writes. A new record gets its name here. Another one gets it at the end of
     // the save (settleNames), because the journal permits no write after a move.
     async named(file, data, existing) {
@@ -301,7 +305,7 @@ export function installNames(Store) {
         if (present !== id) return { file, data };
         if (!this.givesNames) return { file, data: { ...data, saved_as: id } };
         const place = await this.freePlace(key, want);
-        return { file: { Projects: path.join(place, "project.md"), Organisations: `${place}.md` }[path.posix.dirname(key)] ?? place, data: { ...data, saved_as: this.present(key) } };
+        return { file: { Projects: path.join(place, "project.md"), Organisations: `${place}.md` }[path.posix.dirname(key)] ?? place, data: { ...data, saved_as: this.present(key) }, arrived: () => this.arrived(key, place) };
       }
       const soon = this.coming.get(key), { active } = this.journal;
       if (!(soon || this.gaveName(key, saved)) || !this.givesNames || !active || active.closing || this.journal.foreign(active) || (this.renaming && !soon)) return { file, data: { ...data, saved_as: saved } };

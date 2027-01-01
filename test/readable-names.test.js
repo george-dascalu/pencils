@@ -371,3 +371,12 @@ test("the change of old files that stops at any write leaves each project with a
   }
   assert.deepEqual([...seen].sort(), [0, all].sort());
 });
+
+test("a look at the names while the file of a new record is not there yet does not lose the record", async (t) => {
+  const { store, make } = await vault(t), project = await make("Garden"), stage = store.journal.stage.bind(store.journal);
+  store.journal.stage = async (...args) => { store.stale = true; await store.relocate(); return stage(...args); };
+  const garden = await store.mutate(() => store.createProject({ title: "Second garden" }));
+  const card = await store.mutate(() => store.createTask(project.id, { title: "Water the plants" }));
+  assert.equal(path.basename(store.file(project.id, "tasks", card.id)), "Water the plants.md");
+  assert.equal(path.basename(store.projectDir(garden.id)), "Second garden");
+});
