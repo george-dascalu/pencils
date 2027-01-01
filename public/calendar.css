@@ -134,6 +134,7 @@
   gap: 8px;
   padding: 4px 8px;
   min-height: calc(var(--control-height) + 8px);
+  background: var(--open-fill, none);
 }
 .agenda-row > .agenda-task { display: flex; align-items: center; gap: 8px; min-height: var(--control-height); padding: 0; }
 .agenda-task { touch-action: pan-y; }
@@ -266,7 +267,7 @@
 .calendar-quarter-line > span { position: absolute; right: 2px; top: 1px; padding: 0 3px; color: var(--muted); font-size: var(--type-small); font-variant-numeric: tabular-nums; line-height: 1.2; }
 .calendar-quarter-line[data-near-midnight] > span { top: auto; bottom: 2px; }
 .calendar-timed-card { position: absolute; z-index: 1; box-sizing: border-box; padding: 1px 2px; container-type: size; cursor: grab; }
-.calendar-timed-card > .calendar-card-title { display: flex; flex-direction: column; align-items: flex-start; width: 100%; height: 100%; min-height: 0 !important; padding: 4px 8px; border: 1px solid var(--line); border-left: 3px solid var(--task-field-color); background: color-mix(in srgb, var(--task-field-color) 10%, var(--surface)); border-radius: var(--field-radius); font-size: var(--type-small); overflow: hidden; }
+.calendar-timed-card > .calendar-card-title { display: flex; flex-direction: column; align-items: flex-start; width: 100%; height: 100%; min-height: 0 !important; padding: 4px 8px; border: 1px solid var(--line); border-left: 3px solid var(--task-field-color); background: var(--open-tint, color-mix(in srgb, var(--task-field-color) 10%, var(--surface))); border-radius: var(--field-radius); font-size: var(--type-small); overflow: hidden; }
 .calendar-timed-card :is(strong,span) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .calendar-timed-card > .calendar-card-title, .calendar-task > .calendar-card-title { touch-action: auto; }
 /* A finger lifts a Month or All day bar with a long press (calendar.js): until then a swipe scrolls,
@@ -474,9 +475,9 @@
 .week-board-lifted { opacity: 0; }
 .week-board-backlog-canvas > .alignment-guides { z-index: 1000000002; }
 /* The field box sits 8px in from both sides and 6px above the bottom (F0.21-89). */
-.week-board-card { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 4px 2px; padding: 4px 8px 6px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; border: 1px solid var(--line); border-radius: var(--field-radius, 6px); background: var(--surface); box-shadow: var(--shadow-card, none); }
+.week-board-card { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 4px 2px; padding: 4px 8px 6px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; border: 1px solid var(--line); border-radius: var(--field-radius, 6px); background: var(--open-fill, var(--surface)); box-shadow: var(--shadow-card, none); }
 /* In a cell a card is an entry on the page; a line separates two (F0.24-24). */
-.week-board-cell > .week-board-card { padding: 6px 2px 4px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.week-board-cell > .week-board-card { margin-inline: calc(var(--open, 0) * -4px); padding: 6px calc(2px + var(--open, 0) * 4px) 4px; border: 0; border-radius: calc(var(--open, 0) * var(--field-radius)); background: var(--open-fill, none); box-shadow: none; }
 .week-board-cell > .week-board-card ~ .week-board-card { border-top: 1px solid var(--line); }
 .week-board-cell > .week-board-card.calendar-armed { margin-inline: -4px; padding-inline: 6px; border-radius: var(--field-radius, 6px); background: var(--surface); }
 .week-board-card { cursor: grab; }
