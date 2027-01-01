@@ -145,17 +145,18 @@ export class TabView extends ItemView {
       port1.onmessage = ({ data }) => this.receive(data, port1);
       frame.contentWindow.postMessage({ pencilsPort: true }, "*", [port2]);
       this.port = port1;
-      this.send({ look: look(), saved: this.saved() }); // a frame loads again when Obsidian moves its tab, and the text of the frame is old then
+      this.send({ look: look(), saved: this.saved(), panel: this.panel }); // a frame loads again when Obsidian moves its tab, and the text of the frame is old then
       this.sendInsets();
       for (const message of this.early.splice(0)) port1.postMessage(message);
     });
-    frame.srcdoc = pageDocument({ hash: this.address(), tab: { look: look(), saved: this.saved(), kind: this.kind, card: this.place.card } });
+    frame.srcdoc = pageDocument({ hash: this.address(), tab: { look: look(), saved: this.saved(), kind: this.kind, card: this.place.card, panel: this.panel } });
     if (this.kind === "new") this.send({ press: '[data-action="project-new"]' });
     this.watch = new ResizeObserver(() => { this.sendInsets(); this.dress(); });
     this.watch.observe(frame);
   }
   openCard(project, card) { return this.pencils.openCard(project, card, this.leaf); }
   get kind() { return this.place.view === "new" ? "new" : ""; }
+  get panel() { return this.pencils.cardPanel(); } // the page opens a card in its own editor
   address() {
     const { project, view, board } = this.place;
     return this.kind === "new" ? "#home" : `#project/${project}/${view}${board ? `/${board}` : ""}`;

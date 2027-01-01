@@ -2,7 +2,7 @@
 import { version } from "../../package.json";
 import { Notice, PluginSettingTab, Setting, normalizePath } from "obsidian";
 
-export const DEFAULTS = { folder: "Pencils" };
+export const DEFAULTS = { folder: "Pencils", cards: "note" };
 
 // A folder of this vault that Obsidian shows and Sync carries, or null.
 export function cleanFolder(text) {
@@ -23,6 +23,12 @@ export class Settings extends PluginSettingTab {
       this.field = text.setValue(this.pencils.folder).inputEl;
       this.field.addEventListener("change", () => this.apply()); // not at each key: a change opens a new store
     });
+    new Setting(this.containerEl).setName("Open a card in").setDesc("What a click on a card in a view opens. On a phone it is always the note, and a note of a data source opens as itself.")
+      .addDropdown((list) => list.addOptions({ note: "A note beside the view", panel: "A panel in the view" }).setValue(this.plugin.settings.cards).onChange(async (value) => {
+        this.plugin.settings.cards = value;
+        await this.plugin.saveData(this.plugin.settings);
+        this.pencils.showCards();
+      }));
     const { home } = this.pencils, { chosen } = home;
     new Setting(this.containerEl).setName("Name of this device").setDesc("Your comments show it.")
       .addText((text) => text.setValue(home.name).onChange((value) => { home.name = value; }));

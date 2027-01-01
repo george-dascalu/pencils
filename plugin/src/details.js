@@ -14,6 +14,7 @@ export class DetailsView extends TabView {
   getState() { return {}; }
   async setState() {}
   get kind() { return "card"; }
+  get panel() { return false; }
   address() { return `#project/${this.place.project}/overview`; }
   dress() {}
   measure() { return { top: "0px", bottom: "0px" }; }

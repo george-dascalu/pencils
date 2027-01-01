@@ -9,6 +9,7 @@
 // From the 0.21.0 baseline, new features use F<major>.<minor>-<1..100>: F0.21-1 releases
 // as 0.21.1, F0.21-100 as 0.22.0, then F0.22-1 as 0.22.1. Historical T IDs stay intact.
 export const roadmap = [
+  { id: "F0.24-76", title: "In Obsidian, a card opens in a panel in its view or as its note, as you choose", version: "0.24.76", status: "done", requested: "2027-01-01T14:56:25Z", started: "2027-01-01T14:58:00Z", done: "2027-01-01T15:06:00Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log" },
   { id: "F0.24-73", title: "Week scrolls left and right through the days", version: "0.24.73", status: "done", requested: "2027-01-01T13:11:42Z", started: "2027-01-01T13:11:43Z", done: "2027-01-01T14:11:20Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log" },
   { id: "F0.24-72", title: "A card in Week lifts on a press and then follows the pointer", version: "0.24.73", status: "done", requested: "2027-01-01T13:11:42Z", started: "2027-01-01T13:11:43Z", done: "2027-01-01T14:11:20Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log" },
   { id: "F0.24-71", title: "A faint line shows each 15 minutes under the mouse in Week", version: "0.24.73", status: "done", requested: "2027-01-01T13:11:42Z", started: "2027-01-01T13:11:43Z", done: "2027-01-01T14:11:20Z", model: "claude-opus-5-6", effort: "xhigh", modelBasis: "recorded session log" },

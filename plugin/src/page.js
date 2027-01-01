@@ -33,14 +33,14 @@ html[data-tab] .main[data-layout-view="board"] > #view-toolbar:not(:has([data-fe
 html[data-tab] .toast:not(.error) { border: 1px solid var(--line); background: var(--surface-soft); color: var(--ink); }
 /* A button in Obsidian's header shows the search and the filters. A filter that is on keeps them there. */
 html[data-tab]:not([data-tools]) .main:is([data-layout-view="list"], [data-layout-view="tree"], [data-layout-view="table"], [data-layout-view="kanban"]) > #view-toolbar:not(:has(.filter-active, .filter-count, #search:not(:placeholder-shown))) { display: none; }
-/* Settings: Obsidian has the look, the keys, the files and their versions. Nothing here makes cards by itself or writes a log. */
-html[data-tab] .setting-row:has([data-feature="project-history"]),
+/* Settings and the card editor: Obsidian has the look, the keys, the bookmarks, the files and their versions. Nothing here makes cards by itself or writes a log. */
+html[data-tab] :is(.setting-row:has([data-feature="project-history"]), .task-dialog :is([data-feature="task-history"], [data-bookmark])),
 html[data-tab] :is([data-settings-section="personal"], [data-settings-section="bars"], [data-settings-section="hotkeys"], [data-settings-section="account"], [data-settings-section="automation"], [data-settings-section="sources"], [data-settings-section="audit"], [data-settings-section="backups"], [data-settings-section="diagnostics"]) { display: none !important; }
 /* A page that shows only the list of the settings has the word in Obsidian's header. */
 @media (max-width: 780px) { html[data-tab] .settings-navigation h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); } }
 /* The panel "Card details": the note has the title, the text, the person, the status, the priority and the tags. */
 html[data-tab="card"] { --paper: var(--side) !important; --surface: var(--side) !important; }
-html[data-tab="card"] :is([data-feature="task-history"], .task-identity, .task-title-row, .task-description, .task-fields, .task-tags, .task-secondary-actions, .task-editor-head [data-action="dialog-close"]) { display: none !important; }
+html[data-tab="card"] :is(.task-identity, .task-title-row, .task-description, .task-fields, .task-tags, .task-secondary-actions, .task-editor-head [data-action="dialog-close"]) { display: none !important; }
 /* A new project has only its form in the tab. */
 html[data-tab="new"] #app { visibility: hidden; }
 /* On a phone the form is the page, between Obsidian's header, which has its name, and Obsidian's bar. */
