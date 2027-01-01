@@ -52,7 +52,7 @@ export function cardMenu(ctx) {
     if (field === "dates") return esc(dateText(t) || "None");
     return mixed((c) => (c.tags || []).join()) ? "Mixed" : esc((t.tags || []).join(", ") || "None");
   }
-  const shown = (field, cards) => field === "dates" ? cards.length === 1 && (fieldOn(config(), "start") || fieldOn(config(), "due")) : fieldOn(config(), field);
+  const shown = (field, cards) => field === "dates" ? cards.length === 1 && (fieldOn(config(), "start") || fieldOn(config(), "due")) : fieldOn(config(), field) && (field !== "status" || cards.every((t) => t.status));
   const item = (attrs, inner, extra = "") => `<button type="button" class="document-panel-item${extra}" ${attrs}>${inner}</button>`;
   function fieldRow(field, name, cards) {
     const locked = cards.some((t) => sourceReadOnly(t, field === "dates" ? "due" : field));

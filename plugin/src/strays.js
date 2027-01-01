@@ -7,6 +7,7 @@ import path from "node:path";
 import { KINDS, fold, numbered, readableName } from "../../server/names.js";
 import { hash, now } from "../../server/values.js";
 import { formatDateTime } from "../../public/format-date.js";
+import { TRACKER_KEYS } from "../../public/tracker-model.js";
 import { kept, line, replace } from "./boards.js";
 import { joined, mend, opened, same } from "./mend.js";
 
@@ -273,7 +274,7 @@ async function take(store, address, file, text, known, said) {
   const name = ` (another device, ${formatDateTime(theirs?.data.updated ?? now())})`, title = `${mine.data.title.slice(0, 299 - name.length)}${name}`, { type, status, priority, folder, parent } = data;
   let copy = null;
   if (second !== null && address.startsWith("Projects/") && !project.startsWith("o-")) try {
-    if (kind === "tasks") await store.createTask(project, { title, body: second, type, status, priority, ...(parent && { parent }) });
+    if (kind === "tasks") await store.createTask(project, { title, body: second, type, status, priority, ...(parent && { parent }), ...Object.fromEntries(TRACKER_KEYS.filter((key) => data[key] != null).map((key) => [key, data[key]])) });
     else await store.createDocument(project, { title, body: second, ...(kind === "documents" && { folder }) });
     copy = title;
   } catch (error) { if (!(error.status < 500)) throw error; }
@@ -285,14 +286,15 @@ function has(text, old) {
   let at = 0;
   return old.split(/\r?\n/).every((line) => { if (!line.trim()) return true; at = lines.indexOf(line, at) + 1; return at > 0; });
 }
-// A property that one device changed has its value. Of two lists, nothing goes. `both`: the two devices changed another
+// A property that one device changed has its value. Of two lists, nothing goes, but the fields of a tracker are one value: two
+// forms of one field are an error. `both`: the two devices changed another
 // property, and the value of the home device stays.
 function fields(before = {}, mine, theirs) {
   const data = { ...mine };
   let both = false;
   for (const key of Object.keys(theirs)) if (!OWN.has(key) && !same(short(theirs[key]), before[key]) && !same(theirs[key], mine[key])) {
     const only = same(short(mine[key]), before[key]), lists = [mine[key] ?? [], theirs[key] ?? []];
-    if (lists.every(Array.isArray)) data[key] = joined(only ? lists.reverse() : lists);
+    if (key !== "log" && lists.every(Array.isArray)) data[key] = joined(only ? lists.reverse() : lists);
     else if (only) data[key] = theirs[key];
     else both = true;
   }

@@ -439,3 +439,23 @@ test("a time that is no date does not prove that the home device knows each vers
   const { tasks } = await settle();
   assert.ok(tasks.some(({ body }) => body.includes("From the desk.")));
 });
+
+test("two devices add an entry to a tracker while it gets a new name: both entries stay, each in a tracker with the same fields", async () => {
+  const { devices: [desk, phone], settle } = await world(), made = await desk.ask("POST", "/p-garden01/tasks", { title: "Weight", type: "tracker", log: ["Weight: kg"], show: "line", per: "week", body: "- 2026-12-31 07:10 80.9 kg\n" }), url = `/p-garden01/tasks/${made.id}`;
+  await desk.sync();
+  await phone.sync();
+  await phone.change(url, { body: "- 2027-01-01 07:12 80.6 kg\n- 2026-12-31 07:10 80.9 kg\n" });
+  await desk.change(url, { title: "Scale", body: "- 2027-01-01 21:30 81.2 kg\n- 2026-12-31 07:10 80.9 kg\n" });
+  const trackers = (await settle()).tasks.filter(({ type }) => type === "tracker"), text = trackers.map(({ body }) => body).join();
+  assert.deepEqual([text.includes("80.6 kg"), text.includes("81.2 kg")], [true, true]);
+  assert.deepEqual(trackers.map(({ log, show, per }) => [log, show, per]), trackers.map(() => [["Weight: kg"], "line", "week"]));
+});
+
+test("the phone changes a field of a tracker while it gets a new name: the field is not there two times", async () => {
+  const { devices: [desk, phone], settle } = await world(), made = await desk.ask("POST", "/p-garden01/tasks", { title: "Workout", type: "tracker", log: ["Kind: Run | Swim", "Time: min"], show: "total", per: "week" }), url = `/p-garden01/tasks/${made.id}`;
+  await desk.sync();
+  await phone.sync();
+  await phone.change(url, { log: ["Kind: Run | Swim | Walk", "Time: min"] });
+  await desk.change(url, { title: "Training" });
+  assert.deepEqual((await settle()).tasks.filter(({ type }) => type === "tracker").map(({ title, log }) => [title, log]), [["Training", ["Kind: Run | Swim | Walk", "Time: min"]]]);
+});

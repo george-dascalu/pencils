@@ -8,7 +8,7 @@ import { sourceReadOnly } from "../../public/source-model.js";
 import { taskFieldColor } from "../../public/task-colors.js";
 import { priorityLabel, priorityOptions } from "../../public/task-priority.js";
 import { formatShortDay } from "../../public/format-date.js";
-import { initialStatus, nextStatuses, statusLabel } from "../../public/workflow-model.js";
+import { initialStatus, isDone, nextStatuses, statusLabel } from "../../public/workflow-model.js";
 import { schema } from "../../server/model.js";
 import { membersForProject } from "../../server/teams.js";
 
@@ -75,7 +75,7 @@ export function cardHead(project, task, { app, open, edit, after, fresh, details
   };
   row.createSpan({ text: task.key, attr: { "data-field": "key" } });
   list("type", label(task.type), "Type");
-  list("status", statusLabel(config, task.status), "Status", task.status);
+  if (task.status) list("status", statusLabel(config, task.status), "Status", task.status);
   list("priority", task.priority !== "none" && priorityLabel(task.priority), "Priority", task.priority);
   list("assignee", task.assignee, "Person");
   day("start", "Start", "From", task.start, task.start_time);
@@ -127,18 +127,18 @@ class Ask extends Modal { // one line of text
 
 export function cardFoot(project, task, { open, make, change }) {
   const config = schema(project.project.schema), all = project.tasks.filter(({ parent, archived }) => parent === task.id && !archived);
-  const isDone = ({ status }) => config.done.includes(status), type = fieldOn(config, "parent") && childType(config, task.type);
+  const done = (one) => isDone(config, one), type = fieldOn(config, "parent") && childType(config, task.type);
   if (!all.length && !type) return null;
   const foot = createDiv({ cls: "pencils-foot", attr: { contenteditable: "false" } });
-  if (all.length) foot.createDiv({ cls: "tree-item-self", text: `Subtasks ${all.filter(isDone).length} of ${all.length}` });
+  if (all.length) foot.createDiv({ cls: "tree-item-self", text: `Subtasks ${all.filter(done).length} of ${all.filter(({ status }) => status).length}` });
   for (const one of all) {
     const line = foot.createDiv({ cls: "tree-item-self is-clickable", attr: { "data-id": one.id } }); // card-view.js compares the HTML: two cards can have subtasks with the same titles
-    const mark = line.createEl("button", { cls: "clickable-icon", attr: { type: "button", role: "checkbox", "aria-checked": String(isDone(one)), "aria-label": "Done", "data-field": `done-${one.id}` } });
-    setIcon(mark, isDone(one) ? "circle-check" : "circle");
+    const mark = line.createEl("button", { cls: "clickable-icon", attr: { type: "button", role: "checkbox", "aria-checked": String(done(one)), "aria-label": "Done", "data-field": `done-${one.id}`, disabled: one.status ? null : true } });
+    setIcon(mark, done(one) ? "circle-check" : one.status ? "circle" : "dot"); // a type without a status is never done
     mark.addEventListener("click", (event) => {
       event.stopPropagation();
       const allowed = nextStatuses(config, one.status); // the store gives the reason if the workflow has no way
-      change(one.id, { status: isDone(one) ? initialStatus(config) : config.done.find((status) => allowed.includes(status)) || config.done[0] });
+      change(one.id, { status: done(one) ? initialStatus(config) : config.done.find((status) => allowed.includes(status)) || config.done[0] });
     });
     line.createDiv({ cls: "tree-item-inner", text: one.title });
     line.addEventListener("click", () => open(one.id));

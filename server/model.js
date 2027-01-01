@@ -2,6 +2,7 @@ export { nextDate } from "../public/recurrence-model.js";
 import { validTablePreferences } from "../public/table-model.js";
 import { Problem } from "./problem.js";
 import { DEFAULT_TASK_TYPES, TYPE_ICONS } from "../public/task-types.js";
+import { hasStatus } from "../public/workflow-model.js";
 import { PRIORITIES } from "./values.js";
 import { CARD_FIELDS, VIEW_GROUPS, NEW_CARD_PARTS } from "../public/card-fields.js";
 import {validTaskBoards} from './task-board-links.js';
@@ -133,6 +134,14 @@ export function schema(value = DEFAULT_SCHEMA) {
     if (typeof result[key] !== "object" || Array.isArray(result[key]) || Object.values(result[key]).some((v) => !valid(v))) fail(name);
     const kept = Object.entries(result[key]).filter(([type]) => result.types.includes(type));
     result[key] = kept.length ? Object.fromEntries(kept) : undefined;
+  }
+  // The types whose cards have no status.
+  if (result.types_no_status != null) {
+    const list = result.types_no_status;
+    if (!Array.isArray(list) || list.some((type) => !short(type)) || new Set(list).size !== list.length)
+      fail("Card types without a status must be a list of types, each once.");
+    const kept = list.filter((type) => result.types.includes(type));
+    result.types_no_status = kept.length ? kept : undefined;
   }
   if (result.hierarchy != null) {
     const h = result.hierarchy;
@@ -384,7 +393,7 @@ export function validateViews(views) {
   return views;
 }
 export function progress(tasks, config = DEFAULT_SCHEMA) {
-  const active = tasks.filter((t) => !t.archived);
+  const active = tasks.filter((t) => !t.archived && hasStatus(config, t.type));
   const parents = new Set(active.map((t) => t.parent).filter(Boolean));
   const leaves = active.filter((t) => !parents.has(t.id));
   const total = leaves.reduce(

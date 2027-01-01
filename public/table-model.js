@@ -2,6 +2,7 @@ import { fieldOn } from "./card-fields.js";
 import { projectTags } from "./project-tags.js";
 import { configOf, projectName } from "./source-join.js";
 import { validQuery, compileQuery } from "./query-model.js";
+import { isDone, isOpen } from "./workflow-model.js";
 // Shared table rules: no task mutations, stable ordering, and empty values last.
 export const tableFieldKeys =
   /^(key|project|created|updated|title|body|type|status|priority|parent|assignee|start|due|estimate|tags|fields\.[a-zA-Z][a-zA-Z0-9_-]*)$/;
@@ -172,7 +173,7 @@ export function compareTableValues(a, b, key, dir, config, tasks) {
 }
 export function tableResult(tasks, p, config, allTasks = tasks, context = {}) {
   const fields = tableFields(config);
-  const query=compileQuery(p.query,fields,{...context,isDone:(t)=>(configOf(config,t).done || []).includes(t.status)});
+  const query=compileQuery(p.query,fields,{...context,isOpen:(t)=>isOpen(configOf(config,t),t)});
   const lookup = new Map(allTasks.map((t) => [t.id, t]));
   const filtered = tasks.filter(
     (t) =>
@@ -230,7 +231,7 @@ export function tableResult(tasks, p, config, allTasks = tasks, context = {}) {
         unestimated: 0,
       };
       summary.count++;
-      summary.done += configOf(config, t).done?.includes(t.status) ? 1 : 0;
+      summary.done += isDone(configOf(config, t), t) ? 1 : 0;
       if (t.estimate == null) summary.unestimated++;
       else summary.estimate += Number(t.estimate) || 0;
       summaries.set(key, summary);

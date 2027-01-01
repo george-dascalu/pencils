@@ -93,7 +93,7 @@ export class RecordIndex {
         for (const id of changed.tasks) {
           const file = this.store.file(project, "tasks", id);
           try {
-            tasks.push(this.store.public(await this.store.read(file), file));
+            tasks.push(await this.store.taskOf(project, this.store.public(await this.store.read(file), file)));
           } catch (error) {
             if (error.status !== 404 && error.code !== "ENOENT") throw error;
             deleted.push(id);

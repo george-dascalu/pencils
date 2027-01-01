@@ -23,6 +23,7 @@ export interface ProjectConfig {
   initial_status?: string;
   transitions?: Record<string, string[]>;
   status_labels?: Record<string, string>;
+  types_no_status?: string[];
   hierarchy?: Hierarchy;
   off?: string[];
   views_off?: string[];

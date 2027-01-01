@@ -6,6 +6,7 @@ import { ledgerFrontmatter, parseLedger } from "./identity-ledger.js";
 import { changedFields } from "./audit.js";
 import { documentFolders, documentFolder } from "./document-folders.js";
 import { hierarchyError } from "../public/hierarchy-model.js";
+import { hasStatus, initialStatus } from "../public/workflow-model.js";
 import { directory, projectPeople, membersForProject } from "./teams.js";
 import { installIdentity } from "./identity.js";
 import { KINDS, OWN, boardID, installNames, keyOf } from "./names.js";
@@ -275,7 +276,8 @@ export class Store {
         // Maintain the short-lived projection from our own confirmed writes.
         const items = [...cached.value.items];
         const index = items.findIndex(item => item.id === value.id);
-        if (index < 0) items.push(value); else items[index] = value;
+        const shown = cached.config ? this.shownTask(value, cached.config) : value;
+        if (index < 0) items.push(shown); else items[index] = shown;
         cached.value = { items, warnings: [] };
       } else this.childrenCache.delete(key);
     }
@@ -302,7 +304,7 @@ export class Store {
     const version=this.version;if(!Number.isInteger(since) || since<0 || since>version || since<(this.changeLog[0]?.version ?? version+1)-1)return {full:true,version};
     const changes=this.changeLog.filter(c=>c.version>since);if(changes.some(c=>!c.record))return {full:true,version};
     const records=new Map();for(const {record:r} of changes)if(r.project===project && r.kind!=="identity")records.set(`${r.kind}/${r.id}`,r);
-    const result=[];for(const r of records.values()){try{const file=this.file(project,r.kind,r.id),record=await this.read(file);if(r.kind==="tasks")this.validateTask(record.data,schema((await this.read(this.file(project,"project"))).data.schema));if(r.kind==="boards")this.validateBoard(record.data);if(r.kind==="documents")this.validateDocument(record.data);result.push({kind:r.kind,value:r.kind === "boards" && options.summaries && options.board !== r.id ? this.boardSummary(record,file) : this.public(record,file)});}catch{return {full:true,version};}}
+    const result=[];for(const r of records.values()){try{const file=this.file(project,r.kind,r.id),record=await this.read(file);const config=r.kind==="tasks"&&schema((await this.read(this.file(project,"project"))).data.schema);if(config)this.validateTask(record.data,config);if(r.kind==="boards")this.validateBoard(record.data);if(r.kind==="documents")this.validateDocument(record.data);result.push({kind:r.kind,value:r.kind === "boards" && options.summaries && options.board !== r.id ? this.boardSummary(record,file) : config ? this.shownTask(this.public(record,file),config) : this.public(record,file)});}catch{return {full:true,version};}}
     return {full:false,version,records:result};
   }
   watch() {
@@ -700,8 +702,9 @@ export class Store {
     try {
       const value = await entry.work;
       if (kind === "tasks") this.noteRequests(project, value.items, entry.drift === this.drift);
+      const config = kind === "tasks" && this.watcher ? schema((await this.read(this.file(project, "project"))).data.schema) : null;
       if (entry.version === this.version && this.watcher) {
-        this.childrenCache.set(key, { value, at: Date.now() });
+        this.childrenCache.set(key, { value, config, at: Date.now() });
         if (this.childrenCache.size > 100) this.childrenCache.delete(this.childrenCache.keys().next().value);
       }
       return copy(value);
@@ -731,8 +734,9 @@ export class Store {
     try {
       const record = await this.read(file);
       if (record.data.id !== id || record.data.project !== project) return null;
-      this.validateTask(record.data, config ?? schema((await this.read(this.file(project, "project"))).data.schema));
-      return structuredClone(this.public(record, file));
+      config ??= schema((await this.read(this.file(project, "project"))).data.schema);
+      this.validateTask(record.data, config);
+      return structuredClone(this.shownTask(this.public(record, file), config));
     } catch {
       return null;
     }
@@ -774,6 +778,7 @@ export class Store {
         if (kind === "tasks") this.validateTask(record.data, config);
         if (kind === "boards") this.validateBoard(record.data);
         if (kind === "documents") this.validateDocument(record.data);
+        if (kind === "tasks") return { item: this.shownTask(this.public(record, file), config) };
         return { item: kind === "boards" && options.summaries && options.board !== record.data.id ? this.boardSummary(record, file) : this.public(record, file) };
       } catch (error) {
         return { warning: `${kind}/${entry.name}: ${error.message}` };
@@ -992,6 +997,7 @@ export class Store {
         throw new Problem(400, "Archived must be true or false.");
       data.archived = input.archived;
     }
+    const again = [];
     if ("schema" in input) {
       data.schema = schema(input.schema);
       const { items, warnings } = await this.children(id, "tasks");
@@ -1001,6 +1007,12 @@ export class Store {
           "Repair unreadable cards before changing the workflow.",
         );
       for (const task of items) {
+        // A type that gets statuses again: its cards take the old one from the file, or the default one.
+        if (!task.status && hasStatus(data.schema, task.type)) {
+          const own = this.file(id, "tasks", task.id), record = await this.read(own);
+          task.status = data.schema.statuses.includes(record.data.status) ? record.data.status : initialStatus(data.schema);
+          if (task.status !== record.data.status) again.push([own, { ...record.data, status: task.status }, record]);
+        }
         this.validateTask(task, data.schema);
         const error = hierarchyError(data.schema, task, items.find(t => t.id === task.parent));
         if (error) throw new Problem(400, `${error} Move existing cards before enforcing these rules.`);
@@ -1023,12 +1035,15 @@ export class Store {
         throw new Problem(400, "Invalid card templates.");
       data.templates = input.templates;
     }
+    for (const [own, task, record] of again) await this.write(own, task, record.body, record);
     const saved = await this.write(
       file,
       data,
       "body" in input ? body(input.body) : current.body,
       current,
     );
+    // The switch of a type gives each of its cards another status, and only the files of some change.
+    if (String(data.schema?.types_no_status) !== String(current.data.schema?.types_no_status)) this.announce(null);
     if (data.key !== current.data.key) await this.ensureTaskIdentities(id);
     return saved;
   }

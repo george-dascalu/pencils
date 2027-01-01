@@ -19,6 +19,22 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 - **F0.24-92** A link that you choose from the list, "Link mentions" and Alt+Enter in Search write the name of the file: `[[Brief|the brief]]`. So the link opens in Obsidian too. Old links still work.
 - **F0.24-92** A link to a card or a document follows its new title in each form: `[[name]]`, `[[../tasks/name|text]]` and `[text](name.md)`. Links in code stay as they are.
 
+## 0.24.90 — 2027-01-01
+
+### Added
+- **F0.24-89** A project chooses for each card type if its cards have a status: Settings → Card types, the column Status.
+  - A card of a type without a status is not open and not done. It is in no count, and it blocks no other card.
+  - Kanban does not show these cards. List has them in a group of their own, "No status", and Table and Tree keep an empty place.
+  - The card page and the menus leave Status out. When you give the type its status back, each card has its old status again.
+- **F0.24-90** Trackers: a card that holds entries over time, such as a weight, a workout, a medicine or a habit.
+  - Choose New → Tracker. You say what an entry holds: up to 8 fields, each a number with a unit, a choice, a scale or a text. With no field, an entry only says that you did it.
+  - Start from Empty, Weight, Workout, Medicine, Habit or Mood, or from one of your own trackers. You can change each part, also later.
+  - Press Log in the card or on Overview. The form has your last values. Undo takes the entry back, and a press on an entry changes or deletes it.
+  - The card shows a line with its trend, a total for each day, week or month, or the days with an entry. A goal is optional.
+  - One tracker can hold many things, such as all your exercises: give it a choice with up to 60 options. Choose an exercise above the chart, and the line, the numbers and the list are about it. Log fills in the values of the last entry of that exercise.
+  - Each entry is one line in the text of the card, such as `- 2027-01-01 07:12 80.6 kg, late dinner`. You can write such lines yourself, in Pencils or in Obsidian. Pencils tells you about a line that it cannot read.
+  - A tracker has no status. The first one adds the card type Tracker to the project.
+
 ## 0.24.88 — 2027-01-01
 
 ### Changed

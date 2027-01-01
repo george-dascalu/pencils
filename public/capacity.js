@@ -48,6 +48,7 @@ export function capacityData(tasks, people, week, config = { done: ["done"] }) {
   for (const task of tasks) {
     if (
       task.archived ||
+      !task.status ||
       (typeof task.completed === "boolean"
         ? task.completed
         : configOf(config, task).done.includes(task.status))

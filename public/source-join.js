@@ -1,6 +1,6 @@
 // A project can show the cards of its data sources beside its own (server/source-join.js). Each card keeps the rules, the people and
 // the files of its own project or data source, and each view of cards has its own choice of the sources that it shows.
-import { initialStatus } from "./workflow-model.js";
+import { hasStatus, initialStatus } from "./workflow-model.js";
 import { CARD_VIEWS } from "./card-fields.js";
 
 export const configOf = (config, card) => config?.homes?.[card?.project] || config;
@@ -43,6 +43,7 @@ export function joinedConfig(own, sources) {
   return {
     ...own, homes, statuses,
     types: unique(configs.map((config) => config.types)),
+    types_no_status: unique(configs.map((config) => config.types_no_status)).filter((type) => configs.every((config) => !config.types.includes(type) || !hasStatus(config, type))),
     // An open card is never shown as done.
     done: statuses.filter((status) => configs.every((config) => !config.statuses.includes(status) || config.done.includes(status))),
     initial_status: initialStatus(configs[0]),

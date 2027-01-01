@@ -281,11 +281,9 @@ export function installRecovery(Store) {
           old.data.parent,
         );
         await this.validateHierarchy(current.data.project, old.data, config);
-        if (!canTransition(config, current.data.status, old.data.status))
-          throw new Problem(
-            400,
-            transitionError(config, current.data.status, old.data.status),
-          );
+        const [now, then] = [current, old].map(({ data }) => this.shownTask(data, config).status);
+        if (now && then && !canTransition(config, now, then))
+          throw new Problem(400, transitionError(config, now, then));
       }
       // Use the old document as the template so removed properties are restored exactly.
       // The card number register has no updated time: one would keep it out of its quick-to-read

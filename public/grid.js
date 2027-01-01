@@ -224,6 +224,7 @@ export function grid(ctx) {
               : field?.type === "select"
                 ? field.options
                 : null;
+      if (key === "status" && !value) return '<span class="table-cell-readonly" title="The type of this card has no status."></span>';
       if(sourceReadOnly(t,key) && !["key","project","body"].includes(key)) {
         const names = { assignee: () => value || "Unassigned", type: () => label(value), status: () => statusName(t, ctx.statusNames), priority: () => priorityLabel(value), parent: () => parents.get(value)?.title, due: () => value && new Date(`${value}T12:00:00`).toLocaleDateString() };
         const text = (Object.hasOwn(names, key) ? names[key]() : Array.isArray(value) ? value.join(", ") : value) ?? "";

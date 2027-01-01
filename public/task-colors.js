@@ -42,7 +42,7 @@ export function taskFieldColor(state, field, value) {
 export function taskColorAttributes(state, field, value) {
   const color = taskFieldColor(state, field, value);
   return color
-    ? `data-task-color="${field}" style="--task-field-color:${color}"`
+    ? `data-task-color="${field}"${field === "status" && !value ? " data-no-status" : ""} style="--task-field-color:${color}"`
     : "";
 }
 
