@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.25.6 — 2027-01-02
 
 ### Changed
 - **F0.25-3** The bars of Timeline and Capacity have the style of the Calendar bar: only the search has a line.
