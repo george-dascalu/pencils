@@ -135,11 +135,17 @@ async function strays(store) {
     const like = (one) => (name) => plain(name) === plain(one), given = (name) => all.some(like(name)), newest = all.findLast((one) => names.some(like(one))), right = (last !== null && names.find(like(last)) || undefined) ?? names.find((name) => !given(name)) ?? (newest && names.find(like(newest))), old = names.filter((name) => name !== right && given(name));
     return right !== undefined && old.length === names.length - 1 ? { right, old } : { old: [] };
   };
-  // A file with an earlier name that says the name of today is a copy that a person made later.
-  const copied = async (file, right) => plain(String((await store.identify(file).catch(() => ({}))).saved ?? "")) === plain(right);
+  // A file with an earlier name that says the name of today is a copy that a person made later. But Sync can take a note after
+  // it got its new name and before its file did. If another device saved that one, its time is not of a version that is known here.
+  const timeIn = async (file) => opened(await fs.readFile(file, "utf8").catch(() => ""))?.data.updated;
+  const copied = async (file, right, own, address) => {
+    if (plain(String((await store.identify(file).catch(() => ({}))).saved ?? "")) !== plain(right)) return false;
+    const time = file.endsWith(".canvas") ? undefined : await timeIn(file);
+    return time === undefined || time === await timeIn(own) || (await versions(store, [address])).get(address).all.some(({ data }) => data.updated === time);
+  };
   const beside = async (names, log, address, fileOf) => {
     const { right, old } = split(names, log), files = old.map(fileOf);
-    if (!(await Promise.all(files.map((file) => copied(file, right)))).includes(true)) found.push(...files.map((file) => ({ file, address, beside: true })));
+    if (!(await Promise.all(files.map((file) => copied(file, right, fileOf(right), address)))).includes(true)) found.push(...files.map((file) => ({ file, address, beside: true })));
   };
   const entries = new Map(await Promise.all(["Projects", "Organisations"].map(async (base) => [base, (await store.entries(base)).map(({ name }) => name)])));
   let wait = false;
@@ -159,7 +165,7 @@ async function strays(store) {
       if (entries.get(base).some((name) => unread(store, base, name) && all.some((one) => one !== null && plain(one) === plain(name)))) continue; // it can be the right one
       const mine = entries.get(base).filter((name) => store.owners.get(`${base}/${plain(name)}`) === key), { right } = split(mine, all);
       // With a copy from a person the project stays there twice, and no other folder of it can join.
-      if (right === undefined || (await Promise.all(mine.map((name) => name !== right && copied(path.join(store.root, base, name, "project.md"), right)))).includes(true)) continue;
+      if (right === undefined || (await Promise.all(mine.map((name) => name !== right && copied(path.join(store.root, base, name, "project.md"), right, path.join(store.root, base, right, "project.md"), `${key}/project.md`)))).includes(true)) continue;
       for (const name of entries.get(base)) { // also a folder without its project.md, which Sync did not bring back
         const owner = store.owners.get(`${base}/${plain(name)}`);
         if (name === right || !all.some((one) => one !== null && plain(one) === plain(name)) || ![key, undefined].includes(owner)) continue;

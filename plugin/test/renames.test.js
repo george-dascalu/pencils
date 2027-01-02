@@ -264,6 +264,21 @@ test("a stop at any write of the repair loses nothing, and the next start comple
   }
 });
 
+// The home device writes the new name into the note before it moves the file, and Sync can take the note at that moment.
+for (const [what, url, input, from, to] of [
+  ["a card", "/p-garden01/tasks/t-one00001", { title: "Dig the beds" }, `${P}/tasks/Dig.md`, `${P}/tasks/Dig the beds.md`],
+  ["a project", "/p-garden01", { title: "Yard" }, `${P}/project.md`, "Pencils/Projects/Yard/project.md"],
+]) test(`a phone changes ${what} that has its new name in the note, but not yet on the file: one file, with both changes`, async () => {
+  const { desk, phone, sync } = await devices(), change2 = what === "a card" ? { tags: ["bed"] } : { color: "#123456" };
+  await change(desk.store, url, input);
+  phone.memory.put(from, read(desk.memory, to));
+  phone.store.changed(`/${from}`);
+  await change(phone.store, url, change2);
+  const { tasks: [card], project } = await sync(), now = what === "a card" ? card : project;
+  assert.deepEqual([now.title, now.tags ?? now.color], [input.title, change2.tags ?? change2.color]);
+  assert.deepEqual([visible(desk.memory).includes(from), visible(desk.memory).includes(to)], [false, true]);
+});
+
 test("a copy from a person, and two files that nobody knows, stay as they are", async () => {
   const { desk, sync } = await devices(), at = `${P}/tasks/Dig.md`, text = read(desk.memory, at);
   desk.memory.put(`${P}/tasks/Sow.md`, text.replace("saved_as: Dig", "saved_as: Sow")); // the home device did not give this name
