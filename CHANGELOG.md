@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.25.17 — 2027-01-02
 
 ### Added
 - **F0.25-17** On an iPad you can change the width of the card panel with your finger, in the app and in Obsidian.
