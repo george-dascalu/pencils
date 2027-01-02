@@ -344,7 +344,10 @@ for (const how of ["stops", "has a full disk"]) test(`the app ${how} while it ta
   const { journal, saving: lock } = store.of(id), add = (one) => one.mutate(() => one.createTask(id, { title: "Plant" }), { project: id });
   lock.patience = 100;
   const begun = new Promise((done) => { journal.repair = async () => { done(); if (how !== "stops") throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" }); await new Promise(() => {}); }; }), first = add(store);
-  if (how === "stops") { await begun; clearInterval(lock.beat); store.close(); for (const one of [journal, store.journal]) await one.handle?.close(); } else await assert.rejects(first, /ENOSPC/);
+  const inner = store.of(id);
+  if (how === "stops") { await begun; clearInterval(lock.beat); } else await assert.rejects(first, /ENOSPC/);
+  store.close();
+  if (how === "stops") for (const one of [journal, store.journal]) await one.handle?.close(); else await Promise.allSettled([inner.queue, store.queue]); // its last saves give their locks back
   const again = app();
   await again.init();
   await add(again);
