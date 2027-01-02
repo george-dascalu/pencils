@@ -1099,7 +1099,7 @@ button.task-relationship-link:not(:disabled):active, .task-relationship-option:n
   cursor: ew-resize;
   touch-action: none;
 }
-/* A finger has a handle at the middle of the edge (F0.25-18): 32px on the page, and the 12px of the card that have no text. So it
+/* A finger has a handle at the middle of the edge (F0.25-17): 32px on the page, and the 12px of the card that have no text. So it
    covers nothing that a person uses, and a swipe beside it still moves the page. */
 @media (pointer: coarse) {
   .project-task-editor .task-panel-resizer { inset: calc(50% - 48px) auto auto -33px; width: 44px; height: 96px; z-index: 1; }

@@ -1,6 +1,6 @@
 // One formatting toolbar everywhere (description, comments, documents, board text) with the same control set. In a card's text
 // and its comments nothing scrolls (F0.24-98): the tools that do not fit are in a "…" menu, and the menu is there only for them
-// (F0.25-17). The toolbar of a document scrolls sideways with snap and edge indicators on narrow screens.
+// (F0.25-16). The toolbar of a document scrolls sideways with snap and edge indicators on narrow screens.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { openList } from "../helpers/menu-controls.mjs";
 import { chooseCardPane } from "../helpers/card-panes.mjs";
@@ -246,7 +246,7 @@ onDevices(["desktop", "phone"], () => test("each row of the … menu of a commen
   await expect(scope.getByRole("button", { name: "Back to edit", exact: true })).toBeFocused();
 }));
 
-// The owner's request of 2 January 2027 (F0.25-17): on an iPad the row was half empty, with a menu beside the free room.
+// The owner's request of 2 January 2027 (F0.25-16): on an iPad the row was half empty, with a menu beside the free room.
 onDevices(["ipad", "ipad-portrait"], () => test("on iPad the text of a card and its full page have every tool in the row, and no … menu", async ({ page }) => {
   await open(page, "list", ".task-row");
   await openTask(page, app.tasks[2].id);

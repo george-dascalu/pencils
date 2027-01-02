@@ -42,7 +42,7 @@ export function installToolbarScroll(shell) {
   };
 }
 
-// In a card's text and in comments nothing scrolls (F0.24-98). Each tool is in the row when the row has room for it (F0.25-17): only
+// In a card's text and in comments nothing scrolls (F0.24-98). Each tool is in the row when the row has room for it (F0.25-16): only
 // the tools that do not fit go into the "…" menu, in the order of their `data-spill`, and the menu is there only for them.
 export function installToolbarFit(shell) {
   const row = shell.querySelector(".rich-toolbar"), groups = row.querySelector(".rich-format-groups");

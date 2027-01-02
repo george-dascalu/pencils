@@ -1,4 +1,4 @@
-// Owner request, 2 January 2027 (F0.25-18): "I want to be able to resize the card modal on ipad". The edge of the card panel has a
+// Owner request, 2 January 2027 (F0.25-17): "I want to be able to resize the card modal on ipad". The edge of the card panel has a
 // handle for a finger there. Nothing in the card moves up or down at any width (F0.24-74), and the width stays for the next card.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { chooseCardSection } from "../helpers/card-panes.mjs";
