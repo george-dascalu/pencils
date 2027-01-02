@@ -8,6 +8,7 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 - **F0.25-11** A save in Pencils stays when Obsidian Sync joins the same note at that moment.
   - Sync reads a note, loads the other versions, and then writes the joined text without a second look. A save in that time went away. Now Pencils finds this and does the save again, together with the change of the other device.
   - A tag that Sync puts below another property goes back to the tags.
+  - When another device brings a card back under an old name, no line of its text goes away, also if the computer never saw the first version of that card.
 
 ## 0.25.10 — 2027-01-02
 
