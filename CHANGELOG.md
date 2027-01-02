@@ -32,12 +32,6 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - In each layout of the Calendar, you can now drag a card from a day onto the list. The card then loses its dates and times.
   - The list does not take a done card or a tracker, and a message says so.
   - In Agenda, you can now also drag a card with a finger: hold the card, and then move it.
-- **F0.25-23** The file of a card has the ID of the card before its title, for example `GARD-12 Dig the beds.md`.
-  - You can find a card by its ID in Obsidian and in the files. Two cards with one title need no number.
-  - The name follows when you change the title of the card or the key of the project. The links in the cards, documents and boards of the project follow too.
-  - A link in a comment, in a note or on a board keeps the earlier name. It still opens the card, because the ID is in the link.
-  - Projects, organisations, documents and boards keep only their title as the name.
-  - A card that you have now keeps its file name until you change its title. To change all old names, use **Settings → Pencils → Names of the files → Change old names** in Obsidian, on the home device. You see the new names first.
 
 ### Removed
 - **F0.25-25** The tray at the bottom of the Planner.
@@ -50,6 +44,27 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - Before, the new picture was lost with no message, for example when another person moved a card at that moment.
   - If the picture is no longer on the board, a message says so.
 - **F0.25-26** Three browser tests no longer fail on a busy computer. This changes nothing in the app.
+
+## 0.25.23 — 2027-01-02
+
+### Changed
+- **F0.25-23** The file of a card has the ID of the card before its title, for example `GARD-12 Dig the beds.md`.
+  - You can find a card by its ID in Obsidian and in the files. Two cards with one title need no number.
+  - The name follows when you change the title of the card or the key of the project. The links in the cards, documents and boards of the project follow too.
+  - A link in a comment, in a note or on a board keeps the earlier name. It still opens the card, because the ID is in the link.
+  - Projects, organisations, documents and boards keep only their title as the name.
+  - A card that you have now keeps its file name until you change its title. To change all old names, use **Settings → Pencils → Names of the files → Change old names** in Obsidian, on the home device. You see the new names first.
+
+### Fixed
+- **F0.25-23** In Obsidian, a line above the view says when a change is not saved. Tap it to see the reason and what to do.
+  - Before, a tab of Obsidian did not show this warning. On a phone, you saw only an empty place at the right of the Calendar's bar.
+- **F0.25-23** On a phone in Obsidian, a card opens in the card panel if **Settings → Pencils → Open a card in** has **A panel in the view**. Before, a phone always opened the note. Back closes the card, and the view stays.
+- **F0.25-23** A change that is not saved no longer stops the changes from your other devices. The Calendar could show a card with an old time and an old status, while the note of the card was correct.
+  - The card shows your change, and the current values in all other fields.
+  - The warning gives the name of the card. Your change stays on the device until you choose what to keep.
+  - After **Discard draft**, the view shows the saved values at once.
+- **F0.25-23** A new comment or reaction on a card or a document stays when an earlier change of it is not saved yet. Before, it could go away when the same card or document changed on another device.
+- **F0.25-23** If Obsidian and the app save at the same time and only one save goes in, the other program always says "Save again". Before, it could show a technical error.
 
 ## 0.25.22 — 2027-01-02
 

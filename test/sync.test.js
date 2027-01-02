@@ -632,3 +632,129 @@ test('an edit that waited for a sign-in goes when the person is signed in again 
   queue.signedIn();await entry.promise;
   assert.equal(queue.entries.size,0);
 });
+// A save that waits for the person is under the newest record on the page (applySnapshot in app.js calls catchUp). These
+// sequences come from a review of F0.25-23: in the first version, each of them lost or replaced a value without a question.
+const lunch={id:'t',title:'Lunch',status:'todo',start_time:'13:00',due_time:'14:00',revision:'R1'},lunchURL='/projects/p/tasks/t';
+function underRecord(t,file=lunch,check=()=>{}){
+  const {queue}=setup(t),w={queue,file:structuredClone(file),n:1};
+  w.write=changes=>{w.file={...w.file,...structuredClone(changes),revision:`R${++w.n}`};return structuredClone(w.file);};
+  queue.api=async(_,request)=>{
+    if(!request)return structuredClone(w.file);
+    if(request.body.revision!==w.file.revision)throw Object.assign(Error('This file changed'),{status:409});
+    check({...w.file,...request.body});
+    return w.write(request.body);
+  };
+  w.edit=changes=>queue.enqueue(lunchURL,structuredClone(lunch),changes);
+  w.draw=(record=structuredClone(w.file))=>{const entry=queue.entries.get(lunchURL);queue.catchUp(entry,record);return {...entry.local};};
+  return w;
+}
+const refuse=(text='No')=>{throw Object.assign(Error(text),{status:422});};
+test("an edit back to the value from before the review is an edit, after the page shows the other writer's value",async t=>{
+  for(const order of ['one write','two writes']){
+    const w=underRecord(t);
+    if(order==='one write')w.write({start_time:'12:00',status:'done'});else w.write({start_time:'12:00'});
+    await w.edit({start_time:'11:45'});
+    if(order==='two writes')w.write({status:'done'});
+    const shown=w.draw();assert.equal(shown.status,'done',order);assert.equal(shown.start_time,'11:45');
+    await w.edit({status:'todo'});await w.queue.resolve(lunchURL,'local');
+    assert.equal(w.queue.entries.size,0,order);assert.equal(w.file.status,'todo',order);assert.equal(w.file.start_time,'11:45');
+  }
+});
+test('the answer to a review that the page caught up with holds for the question only',async t=>{
+  for(const [choice,time] of [['local','11:45'],['remote','12:00']]){
+    const w=underRecord(t);w.write({start_time:'12:00'});await w.edit({start_time:'11:45',title:'My lunch'});
+    w.write({status:'done',due_time:'15:00'});w.draw();
+    assert.deepEqual(w.queue.entries.get(lunchURL).conflict.conflicts.map(c=>c.path),['start_time']);
+    await w.queue.resolve(lunchURL,choice);
+    assert.equal(w.queue.entries.size,0);assert.deepEqual({...w.file,revision:0},{...lunch,title:'My lunch',start_time:time,status:'done',due_time:'15:00',revision:0});
+  }
+});
+test('a comment that the person adds after the page caught up is saved',async t=>{
+  const first={...lunch,comments:[{id:'c1',text:'First'}]},w=underRecord(t,first);
+  w.write({title:'Their lunch'});await w.queue.enqueue(lunchURL,first,{title:'My lunch'});
+  const shown=w.draw();shown.comments.push({id:'c2',text:'Second'}); // the comment panel adds it to the record of the page
+  await w.queue.enqueue(lunchURL,shown,{comments:shown.comments});
+  await w.queue.resolve(lunchURL,'local');
+  assert.deepEqual(w.file.comments.map(c=>c.id),['c1','c2']);
+});
+test("a record that is older than the base of a refused save never replaces another writer's value",async t=>{
+  let refused=true;
+  const w=underRecord(t,lunch,()=>refused&&refuse());
+  const copy=structuredClone(w.file),newest=w.write({status:'done'});
+  await w.queue.enqueue(lunchURL,newest,{title:'My lunch'}); // refused, and its base is the newest record
+  w.draw(copy); // the offline copy, or an answer that came late
+  refused=false;await w.edit({title:'Our lunch'});
+  assert.equal(w.queue.entries.size,0);assert.equal(w.file.status,'done');assert.equal(w.file.title,'Our lunch');
+});
+test('a refused save asks when another writer changed the same value meanwhile',async t=>{
+  let refused=true;
+  const w=underRecord(t,lunch,()=>refused&&refuse());
+  await w.edit({start_time:'11:45'});w.write({start_time:'12:00',status:'done'});
+  assert.deepEqual([w.draw().start_time,w.draw().status],['11:45','done']);
+  refused=false;const entry=w.queue.entries.get(lunchURL);entry.blocked=false;await w.queue.run(entry);
+  assert.deepEqual(entry.conflict.conflicts.map(c=>c.path),['start_time']);assert.equal(w.file.start_time,'12:00');
+});
+test('the value that the person chose in a review stays after a refusal and a redraw with the old record of the page',async t=>{
+  const w=underRecord(t,lunch,card=>card.start_time>card.due_time&&refuse('The end is before the start'));
+  w.write({start_time:'13:30'});await w.edit({start_time:'11:45',due_time:'12:45'});
+  const shown=w.draw();await w.queue.resolve(lunchURL,'remote');
+  assert.equal(w.queue.entries.get(lunchURL).blocked,true);
+  w.draw(shown);await w.edit({due_time:'14:30'});
+  assert.equal(w.file.start_time,'13:30');assert.equal(w.file.due_time,'14:30');
+});
+test('a card that waits shows the other fields of a record that the person did not change, also inside a value',async t=>{
+  const w=underRecord(t,{...lunch,fields:{a:'1',b:'1'}});
+  w.write({fields:{a:'2',b:'1'}});await w.queue.enqueue(lunchURL,{...lunch,fields:{a:'1',b:'1'}},{fields:{a:'3',b:'1'}});
+  w.write({fields:{a:'2',b:'new'}});
+  assert.deepEqual(w.draw().fields,{a:'3',b:'new'});
+});
+test('a question that the file no longer asks stays as the person saw it, and the other values are current',async t=>{
+  // The file is back at the value from before the edit, or it has the value of the person.
+  for(const time of ['13:00','11:45'])for(const late of [false,true]){
+    const w=underRecord(t);w.write({start_time:'12:00'});await w.edit({start_time:'11:45'});
+    const entry=w.queue.entries.get(lunchURL),name=`${time} ${late}`;
+    w.write({start_time:time,status:'done'});
+    if(late)w.draw(structuredClone(lunch)); // a record from before all of it
+    assert.deepEqual([w.draw().status,w.draw().start_time],['done','11:45'],name);
+    assert.deepEqual(entry.conflict.conflicts.map(c=>[c.path,c.remote]),[['start_time','12:00']],name);
+    await w.edit({status:'todo'}); // the person saw "done"
+    await w.queue.resolve(lunchURL,'local');
+    if(time==='13:00'){
+      assert.equal(entry.conflict.conflicts[0].remote,'13:00','the person has not seen this value');assert.equal(w.file.start_time,'13:00');
+      await w.queue.resolve(lunchURL,'local');
+    }
+    assert.equal(w.queue.entries.size,0,name);assert.deepEqual([w.file.status,w.file.start_time],['todo','11:45'],name);
+  }
+});
+test('the values of the file win after a question that the file no longer asks, also with an old record',async t=>{
+  for(const late of [false,true]){
+    const w=underRecord(t);w.write({start_time:'12:00',due_time:'15:00',priority:'high'});await w.edit({start_time:'11:45',due_time:'12:45'});
+    w.draw(late?structuredClone(lunch):w.write({start_time:'13:00',status:'done'}));
+    const file={...w.file};
+    await w.queue.resolve(lunchURL,'remote');
+    assert.equal(w.queue.entries.size,0);assert.deepEqual({...w.file,revision:0},{...file,revision:0},`late ${late}`);
+  }
+});
+test('two questions inside one value: the one that the file takes back stays, and each answer holds',async t=>{
+  const first={...lunch,fields:{size:'S',colour:'red',note:'old'}};
+  for(const choice of ['local','remote']){
+    const w=underRecord(t,first);w.write({fields:{size:'M',colour:'blue',note:'old'}});
+    await w.queue.enqueue(lunchURL,structuredClone(first),{fields:{size:'XL',colour:'green',note:'old'}});
+    w.write({fields:{size:'S',colour:'blue',note:'new'}});
+    const entry=w.queue.entries.get(lunchURL);
+    assert.deepEqual(w.draw().fields,{size:'XL',colour:'green',note:'new'},'the part that is not in question is current');
+    assert.deepEqual(entry.conflict.conflicts.map(c=>[c.path,c.remote]),[['fields.size','M'],['fields.colour','blue']]);
+    await w.queue.resolve(lunchURL,choice);
+    if(choice==='local'){
+      assert.deepEqual(entry.conflict.conflicts.map(c=>[c.path,c.remote]),[['fields.size','S']],'the person has not seen this value');
+      await w.queue.resolve(lunchURL,'local');
+    }
+    assert.equal(w.queue.entries.size,0);
+    assert.deepEqual(w.file.fields,choice==='local'?{size:'XL',colour:'green',note:'new'}:{size:'S',colour:'blue',note:'new'});
+  }
+});
+test('the questions of a redraw are in the storage, so a new start of the page has them also when the file took them back',async t=>{
+  const w=underRecord(t);w.write({start_time:'12:00'});await w.edit({start_time:'11:45',title:'My lunch'});
+  w.write({title:'Their lunch'});w.draw();
+  assert.deepEqual(JSON.parse(localStorage.getItem(w.queue.key()))[0].conflict.conflicts.map(c=>c.path),['title','start_time']);
+});

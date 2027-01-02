@@ -467,7 +467,7 @@ export function projectDocuments(ctx) {
   // The latest copy (saves, and pending edits from the save queue, land in state.documents).
   const commented = () => all().find(d => d.id === current?.id) || current;
   let commentPanel = null, thread = null; // thread: { id, anchor (until its first comment), comments }
-  const threadComments = (id) => { const list = docComments(commented()) || [], roots = threadRoots(list); return list.filter(c => roots.get(c.id) === id); };
+  const threadComments = (id) => { const list = docComments(commented()) || [], roots = threadRoots(list); return structuredClone(list.filter(c => roots.get(c.id) === id)); }; // the save queue can have the record's own list
   const threadsNow = () => documentThreads(form.elements.body.value, docComments(commented()) || []);
   function refreshComments() {
     if (!editor || !current || current.document_type === "table") return;

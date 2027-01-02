@@ -227,3 +227,99 @@ test("a relationship row in the open card takes a new status of the joined card 
   await expect.poll(async () => (await saved(other.id)).status).toBe("done");
   await expect(problem(page)).toBeHidden();
 });
+
+// A save that waits for the person (a review or a refusal) held back each redraw, and the card showed its whole old copy:
+// in Obsidian on a phone, the Calendar had another time and another status than the note (found 2 January 2027).
+// Calls `meanwhile` when the edit of the priority in List waits, then lets it go. The other writer's priority makes the review.
+async function review(page, view, theirs) {
+  const { store, base, project } = app, [card, other] = [await store.createTask(project.id, { title: `Waits in ${view}`, status: "todo", priority: "low", start: "2026-11-03", due: "2026-11-03" }), await store.createTask(project.id, { title: `Other in ${view}`, status: "todo", start: "2026-11-04", due: "2026-11-04" })];
+  await page.goto(`${base}/#project/${project.id}/list`);
+  let send;
+  const sent = new Promise((go) => (send = go));
+  await page.route(`**/api/projects/${project.id}/tasks/${card.id}`, async (route) => { await sent; await route.continue(); });
+  await page.locator(`[data-task-order-row="${card.id}"] [data-row-field="priority"]`).selectOption("urgent");
+  await page.evaluate((hash) => { document.activeElement?.blur(); location.hash = hash; }, `#project/${project.id}/${view}`);
+  await expect(page.locator(`[data-calendar-card="${card.id}"]:visible`).first()).toBeVisible();
+  await store.updateTask(project.id, card.id, { revision: (await saved(card.id)).revision, ...theirs });
+  send();
+  await expect(problem(page)).toBeVisible();
+  return { card, other };
+}
+
+test("a save that waits for a review does not hold back the changes of other cards", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-04T12:00:00"));
+  const { other } = await review(page, "calendar", { priority: "high" });
+  await app.store.updateTask(app.project.id, other.id, { revision: (await saved(other.id)).revision, title: "Other has a new name" });
+  await expect(page.locator(`[data-calendar-card="${other.id}"]:visible`).first()).toContainText("Other has a new name");
+  await expect(problem(page), "the review still waits").toBeVisible();
+});
+
+test("a card with a save that waits for a review shows the other writer's values that the person did not change", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-04T12:00:00"));
+  const { card } = await review(page, "calendar", { priority: "high", status: "done", title: "The other writer's name" });
+  const shown = page.locator(`[data-calendar-card="${card.id}"]:visible`).first();
+  await expect(shown).toContainText("The other writer's name");
+  await expect(shown).toHaveClass(/card-done/);
+  // A new start of the page shows the same, and the edit of the person still waits with its question.
+  await page.reload();
+  await expect(shown).toContainText("The other writer's name");
+  await expect(shown).toHaveClass(/card-done/);
+  await expect(problem(page)).toBeVisible();
+  await page.evaluate((hash) => { location.hash = hash; }, `#project/${app.project.id}/list`);
+  await expect(page.locator(`[data-task-order-row="${card.id}"] [data-row-field="priority"]`)).toHaveValue("urgent");
+  expect((await saved(card.id)).priority).toBe("high");
+});
+
+test("after Discard draft the view shows what the file has, also when the page took a newer record while the draft waited", async ({ page }) => {
+  const { store, base, project } = app, card = await store.createTask(project.id, { title: "Lunch", status: "todo", start: "2026-11-03", due: "2026-11-03" });
+  await page.clock.setFixedTime(new Date("2026-11-04T12:00:00"));
+  await page.goto(`${base}/#project/${project.id}/list`);
+  await page.route(`**/api/projects/${project.id}/tasks/${card.id}`, (route) => route.fulfill({ status: 403, json: { error: "This copy is read-only." } }));
+  await page.locator(`[data-task-order-row="${card.id}"] [data-row-field="status"]`).selectOption("done");
+  await expect(problem(page)).toBeVisible();
+  await page.evaluate((hash) => { document.activeElement?.blur(); location.hash = hash; }, `#project/${project.id}/calendar`);
+  const shown = page.locator(`[data-calendar-card="${card.id}"]:visible`).first();
+  await expect(shown).toHaveClass(/card-done/);
+  await store.updateTask(project.id, card.id, { revision: (await saved(card.id)).revision, status: "review", title: "Lunch with the team" });
+  await expect(shown).toContainText("Lunch with the team");
+  await expect(shown, "the change of the person still waits").toHaveClass(/card-done/);
+  await page.locator("#save-warning-toggle").click();
+  await expect(page.locator("#save-warning-cause")).toContainText("“Lunch with the team”: This copy is read-only.");
+  await page.getByRole("button", { name: "Recovery" }).click();
+  await page.getByRole("button", { name: "Discard draft" }).first().click();
+  await page.getByRole("button", { name: "Discard draft" }).last().click();
+  await expect(shown).not.toHaveClass(/card-done/);
+  await page.locator('dialog [data-action="dialog-close"]:visible').first().click();
+  await page.evaluate((hash) => { location.hash = hash; }, `#project/${project.id}/list`);
+  await expect(page.locator(`[data-task-order-row="${card.id}"] [data-row-field="status"]`)).toHaveValue("review");
+  await expect(problem(page)).toBeHidden();
+});
+
+test("a comment on a card with a refused save stays after the page redraws for other changes", async ({ page }) => {
+  const { store, base, project } = app, [card, other] = [await store.createTask(project.id, { title: "Lunch with a comment", status: "todo", priority: "low", start: "2026-11-03", due: "2026-11-03" }), await store.createTask(project.id, { title: "Other card", status: "todo", start: "2026-11-04", due: "2026-11-04" })];
+  // With a first comment, the card on the page and the waiting save can have one list of comments.
+  await store.updateTask(project.id, card.id, { revision: card.revision, comments: [{ id: "first", author: "Ana", text: "Which place?", created: "2026-11-02T10:00:00.000Z" }] });
+  let refused = true;
+  await page.clock.setFixedTime(new Date("2026-11-04T12:00:00"));
+  await page.goto(`${base}/#project/${project.id}/list`);
+  await page.route(`**/api/projects/${project.id}/tasks/${card.id}`, (route) => refused && route.request().method() === "PATCH" ? route.fulfill({ status: 403, json: { error: "This copy is read-only." } }) : route.continue());
+  await page.locator(`[data-task-order-row="${card.id}"] [data-row-field="priority"]`).selectOption("urgent");
+  await expect(problem(page)).toBeVisible();
+  await page.evaluate((hash) => { document.activeElement?.blur(); location.hash = hash; }, `#project/${project.id}/calendar`);
+  const shown = (one) => page.locator(`[data-calendar-card="${one.id}"]:visible`).first();
+  await expect(shown(other)).toBeVisible();
+  await store.updateTask(project.id, other.id, { revision: (await saved(other.id)).revision, title: "Other card changed" });
+  await expect(shown(other)).toContainText("Other card changed");
+  await shown(card).click();
+  await page.locator('[data-feature="task-comments"]').click();
+  await page.locator('.task-comments-panel [contenteditable="true"]').fill("Bring the blue bag");
+  await page.locator(".task-comments-panel").getByRole("button", { name: "Add comment" }).click();
+  await expect(page.locator(".task-comments-panel .board-comment").last()).toContainText("Bring the blue bag");
+  await page.locator('.task-dialog [data-action="dialog-close"]').first().click();
+  await store.updateTask(project.id, card.id, { revision: (await saved(card.id)).revision, title: "Lunch in town" });
+  await expect(shown(card)).toContainText("Lunch in town");
+  refused = false;
+  await page.evaluate((hash) => { location.hash = hash; }, `#project/${project.id}/list`);
+  await page.locator(`[data-task-order-row="${card.id}"] [data-row-field="status"]`).selectOption("review");
+  await expect.poll(async () => { const now = await saved(card.id); return [now.status, now.priority, now.title, ...(now.comments || []).map((comment) => comment.text)]; }).toEqual(["review", "urgent", "Lunch in town", "Which place?", "Bring the blue bag"]);
+});

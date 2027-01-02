@@ -55,7 +55,7 @@ export class WriteJournal {
     try {
       const { saving, root } = this.store;
       if (await saving?.take()) this.other = this.owed = true;
-      if (saving && this.owed) await this.claim(path.join(root, saving.owner === "server" ? ".pencils" : ".pencils-server", "journal")).catch(async (error) => { await saving.touch(); throw error; });
+      if (saving && this.owed) await this.claim(path.join(root, saving.owner === "server" ? ".pencils" : ".pencils-server", "journal")).catch(async (error) => { await saving.touch(true); throw error; });
       this.owed = false;
     } catch (error) { await this.release(); throw error; }
   }
@@ -170,7 +170,7 @@ export class WriteJournal {
       await this.persist();
     } catch (error) {
       this.active = null;
-      try { await this.store.saving?.touch(); } finally { await this.release(); } // after a long sleep the folder is not there: this says why
+      try { await this.store.saving?.touch(true); } finally { await this.release(); } // after a long sleep the folder is not there: this says why
       throw error;
     }
   }
@@ -381,7 +381,7 @@ export class WriteJournal {
         if (this.store.adapter) for (const item of record.files) await this.sweep(item);
         await this.discard(record.id);
       } else {
-        await this.store.saving?.touch(); // after a long sleep the other program took this save back, and this says so
+        await this.store.saving?.touch(true); // the other program perhaps took this save back, and this says so, also directly after a good look
         const conflicts = await this.rollback(record);
         if (conflicts.length) {
           record.phase = "conflict";
@@ -394,7 +394,7 @@ export class WriteJournal {
       // The record still says "active", so a start would undo this save. The next read or save repairs first, before
       // people work on notes that a later start takes away.
       failed = true;
-      await this.store.saving?.touch(); // the same for a sleep in the rollback
+      await this.store.saving?.touch(true); // the same for a sleep in the rollback
       throw error;
     } finally {
       this.active = null;
