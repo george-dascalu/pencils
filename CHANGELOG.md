@@ -13,6 +13,7 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 - **F0.25-4** The end of a save no longer disturbs you in the Calendar.
   - The date picker of the period stays open, also when a change comes from another device.
   - The search keeps each letter that you type. Before, the save took the focus away.
+- **F0.25-5** An unsaved change of a tab that you closed stays until it is saved or you choose. A new tab takes such a change over. Before, the new tab kept it only in its memory. When the change waited in **Recovery & backups** for your choice, a reload of the page lost it without a sign.
 
 ### Changed
 - **F0.24-96** In Week, a new event looks like the card that it becomes: one box with a soft fill and a thin line.

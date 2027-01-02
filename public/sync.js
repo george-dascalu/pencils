@@ -173,17 +173,26 @@ export class SaveQueue {
             12000
           )
             continue;
-          const remaining = [];
-          for (const entry of JSON.parse(localStorage.getItem(key) || "[]")) {
+          const remaining = [], taken = [], stored = localStorage.getItem(key) || "[]";
+          for (const entry of JSON.parse(stored)) {
             if (this.entries.has(entry.url)) remaining.push(entry);
             else {
               entry.running = false;
               this.entries.set(entry.url, entry);
+              taken.push(entry.url);
             }
           }
           if (remaining.length)
             localStorage.setItem(key, JSON.stringify(remaining));
           else localStorage.removeItem(key);
+          // This tab stores what it takes now: a draft that waits for the person has no save that does it later.
+          // The old copy goes first, as the storage can be too full for both. A tab that cannot store them leaves
+          // them there for a later start: in two places, a finished draft would come back.
+          this.persist();
+          if (this.storageError) {
+            localStorage.setItem(key, stored);
+            for (const url of taken) this.entries.delete(url);
+          }
         }
       localStorage.setItem(`${this.key()}:lease`, Date.now());
       this.leaseTimer ||= setInterval(() => {
