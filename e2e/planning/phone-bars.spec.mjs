@@ -77,7 +77,7 @@ onDevices(['phone'], () => {
     await expect(search(page), 'a tap on the button opens no keyboard').not.toBeFocused();
     expect(await box(page.locator('.planning-period > h2')), 'the period keeps its place').toEqual(period);
     expect((await box(search(page))).y).toBeGreaterThanOrEqual(period.bottom);
-    expect((await box(page.locator('.mobile-view-options > summary'))).right, 'the row has the full width').toBeGreaterThan(page.viewportSize().width - 24);
+    expect((await box(page.locator(view === 'calendar' ? '[data-calendar-unscheduled]' : '.mobile-view-options > summary'))).right, 'the row has the full width').toBeGreaterThan(page.viewportSize().width - 24);
     expect((await box(search(page))).x).toBeLessThanOrEqual(16);
     await tools(page).tap();
     await expect(search(page)).toBeHidden();
@@ -94,7 +94,7 @@ onDevices(['phone'], () => {
     await page.reload();
     await expect(search(page), 'after a reload, too').toBeVisible();
     await search(page).fill('');
-    await expect(page.locator('.week-board-card')).toHaveCount(4); // one of them waits in the dock
+    await expect(page.locator('.week-board-card')).toHaveCount(3);
     await expect(tools(page)).toHaveAttribute('aria-expanded', 'true');
     await page.locator('.mobile-view-options > summary').tap();
     await page.locator('#filter-priority').selectOption('low');
@@ -113,7 +113,7 @@ onDevices(['phone'], () => {
     await search(page).press('End');
     for (let i = 0; i < 5; i++) await page.keyboard.press('Backspace');
     await expect(search(page)).toHaveValue('');
-    await expect(page.locator('.week-board-card')).toHaveCount(4);
+    await expect(page.locator('.week-board-card')).toHaveCount(3);
     await expect(search(page)).toBeFocused();
     await expect(tools(page)).toHaveAttribute('aria-expanded', 'true');
     // Clear filters, in the menu of the same row.
@@ -122,7 +122,7 @@ onDevices(['phone'], () => {
     await page.reload();
     await page.locator('.mobile-view-options > summary').tap();
     await page.locator('.mobile-view-options-panel').getByRole('button', { name: 'Clear filters' }).tap();
-    await expect(page.locator('.week-board-card')).toHaveCount(4);
+    await expect(page.locator('.week-board-card')).toHaveCount(3);
     await expect(page.locator('.mobile-view-options-panel')).toBeVisible();
   });
 

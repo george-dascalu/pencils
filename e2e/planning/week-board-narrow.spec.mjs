@@ -64,12 +64,11 @@ test('the day columns narrow to fit the window before the board scrolls, keeping
   }));
   expect(cards).toEqual([true, true]);
   await page.setViewportSize({ width: 1200, height: 800 });
-  // Date-only cards fit the All day track; the separate undated card keeps the dock width.
+  // Date-only cards fit the All day track.
   await (await reveal(page.locator('#week-board-rows'))).selectOption('daypart');
   const backlog = page.locator('.week-board-all-day .week-board-card');
   await expect(backlog).toHaveCount(2);
   await expect(backlog.locator('.row-due').first()).toBeHidden();
-  await expect(page.locator('.week-board-backlog .week-board-card')).toHaveCount(1);
   expect(await backlog.evaluateAll(els => els.map(card => {
     const c = card.getBoundingClientRect(), box = card.querySelector('.field-box').getBoundingClientRect();
     return { fits: box.right <= c.right + 0.5, overflow: card.scrollWidth - card.clientWidth };

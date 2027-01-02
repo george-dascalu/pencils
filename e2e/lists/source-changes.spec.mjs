@@ -146,19 +146,21 @@ test("two fast moves of one card go to Jira one after the other", async ({ page 
   await expect(page.locator(".toast")).toHaveCount(0);
 });
 
-test("a place on the Unscheduled board is not for an issue, and a drop there changes nothing", async ({ page }) => {
-  jira.bare = true;
-  await send("PATCH", `/organisations/o-default/data-sources/${dataSource.id}`, { jql: "project = BARE" });
+test("an issue that a person drops on the list of cards with no date keeps the due date of Jira", async ({ page }) => {
+  await send("PATCH", `/projects/${dataSource.id}/tasks/${dataSource.id}-1`, { due: "2027-01-09" });
   await open(page, "calendar");
   await page.locator("#calendar-mode").selectOption("board");
-  const card = page.locator(".week-board-backlog [data-calendar-card]", { hasText: "Robot stops" }), box = await card.boundingBox();
-  await page.mouse.move(box.x + box.width / 2, box.y + 8);
+  await page.locator("[data-calendar-unscheduled]").click();
+  const card = (day) => page.locator(`.week-board-cell[data-calendar-date="${day}"] [data-calendar-card]`, { hasText: "Robot stops" }), list = page.locator(".calendar-unscheduled");
+  const from = await card("2027-01-09").locator(".week-board-title").boundingBox(), to = await list.boundingBox();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 + 160, box.y + 20, { steps: 8 });
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+  await expect(list).toHaveClass(/calendar-drop-target/);
   await page.mouse.up();
-  await expect.poll(async () => (await card.boundingBox()).x).toBe(box.x);
-  await expect(page.locator(".toast")).toHaveCount(0);
-  jira.bare = false;
+  await expect(page.locator(".toast").last()).toContainText("The due date of Jira shows again");
+  await expect(card("2027-01-08")).toBeVisible();
+  await expect.poll(plan).toEqual([null, "2027-01-08", null]);
 });
 
 test("the details give each step of Jira", async ({ page }) => {

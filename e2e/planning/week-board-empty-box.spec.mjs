@@ -9,7 +9,6 @@ const app = useApp(async store => {
   const project = await store.createProject({ title: 'Family', key: 'FAM', schema: { off: ['assignee', 'priority'] } });
   await store.createTask(project.id, { title: 'Vacuum house', start: day, due: day, tags: ['home'] });
   await store.createTask(project.id, { title: 'Cook soup', status: 'in-progress', start: day, due: day });
-  await store.createTask(project.id, { title: 'Someday' });
   return { project };
 });
 const cell = (page) => page.locator('.week-board-cell .week-board-card');
@@ -25,8 +24,6 @@ test('with the rows naming the only field left, the cards show no empty field bo
   await rows(page, 'status');
   await expect(cell(page).locator('.week-board-fields')).toHaveCount(0);
   for (const fits of await cell(page).evaluateAll(els => els.map(el => { const card = el.getBoundingClientRect(), title = el.querySelector('.week-board-title').getBoundingClientRect(); return title.top >= card.top && title.bottom <= card.bottom; }))) expect(fits).toBe(true);
-  // The Unscheduled board names no rows, so its cards keep the status.
-  await expect(page.locator('.week-board-backlog .week-board-card', { hasText: 'Someday' }).locator('.week-board-fields .row-status')).toBeVisible();
 });
 
 test('rows by another field keep the box with the status', async ({ page }) => {

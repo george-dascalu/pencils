@@ -40,7 +40,7 @@ onDevices(["desktop", "phone"], () => {
     await newTracker(page);
     const form = page.locator("#tracker-form");
     await form.getByRole("radio", { name: "Weight" }).check();
-    await expect(form.getByLabel("Name", { exact: true })).toHaveValue("Weight");
+    await expect(form.getByLabel("Name", { exact: true })).toHaveValue(`Weight ${today.slice(0, 4)}`);
     await form.getByLabel("Name", { exact: true }).fill(name);
     await form.getByLabel("Name of the field").fill("Height");
     await form.getByLabel("Unit or choices").fill("cm");
@@ -344,7 +344,7 @@ test("a wrong setting from a hand-made file is named, and Overview still opens",
   await fs.writeFile(file, old.replace(/^show:.*$/m, "show: pie\ngoal: much"));
   app.store.cache.clear();
   await go(page);
-  await expect(tile(page, "By hand")).toContainText("Show is line, total or days.");
+  await expect(tile(page, "By hand")).toContainText("Show is line, total, days or week.");
   await expect(tile(page, "Walk")).toBeVisible();
   await tile(page, "By hand").getByRole("button", { name: "Correct" }).click();
   await page.locator("#tracker-form").getByRole("button", { name: "Save" }).click();

@@ -129,3 +129,14 @@ test("the page sends a log to an address of the card", () => garden(async ({ sto
     assert.deepEqual([(await send({ add: "x" })).status, (await send({ add: "- 2027-01-01 1 mm" }, "t-gone")).status], [400, 404]);
   } finally { await new Promise((resolve) => server.close(resolve)); }
 }));
+
+test("two devices fill two meals of one day, and both stay", () => garden(async ({ store, id, file }) => {
+  const plan = await store.mutate(() => store.createTask(id, { title: "Meal plan", type: "tracker", log: ["Breakfast: text", "Lunch: text", "Dinner: text"], show: "week", body: "Our plan.\n" }));
+  const set = (...cells) => store.mutate(() => store.logTask(id, plan.id, { set: cells })), day = "2027-01-04";
+  await Promise.all([set({ day, field: "Lunch", to: "Rice, beans" }), set({ day, field: "Dinner", to: "[[Bean chilli]]" })]);
+  assert.match(await fs.readFile(file(plan), "utf8"), /\nOur plan\.\n\n- 2027-01-04 Lunch: Rice, beans, Dinner: \[\[Bean chilli\]\]\n$/);
+  await assert.rejects(set({ day, field: "Lunch", from: "Soup", to: "Fish" }), (error) => error.status === 409);
+  await assert.rejects(set({ day, field: "Snack", to: "Fish" }), (error) => error.status === 400);
+  const log = (add) => store.mutate(() => store.logTask(id, plan.id, { add }));
+  assert.match((await log("- 2027-01-05 Lunch: Soup, bread")).body, /\n- 2027-01-05 Lunch: Soup, bread\n$/);
+}));

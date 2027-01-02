@@ -983,7 +983,6 @@ html.table-viewport-view body {
   .main.project-main:not([data-layout-view="settings"], [data-layout-view="help"]) { --page-end: calc(var(--tabbar-clearance) + var(--control-height) + 8px); }
   .main.project-main:has(.phone-board-dock) { --new-lift: calc(var(--control-height) + 18px); }
   .main.project-main:has(.sheet-footer) { --new-lift: calc(var(--control-height) + 17px); }
-  .main.project-main:has(.week-board-backlog:not([data-closed])) { --new-lift: calc(var(--week-dock-height, 200px) + 20px); }
   .topbar .phone-new-task { display: block; position: fixed; z-index: 9; right: 12px; bottom: calc(var(--tabbar-clearance) + var(--new-lift, 0px)); }
   .topbar .phone-new-task > summary.button.primary {
     gap: 8px; padding-inline: 16px 20px !important; border-radius: 999px;

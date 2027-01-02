@@ -438,7 +438,7 @@ export const tasksMethods = {
       const current = await this.read(this.file(project, "tasks", id)), card = await this.taskOf(project, current.data);
       if (!isTracker(card)) throw new Problem(400, "This card is not a tracker.");
       let text;
-      try { text = changeLog(current.body, change, readFields(card.log)); }
+      try { text = changeLog(current.body, change, readFields(card.log, card.show)); }
       catch (error) { throw new Problem(error.gone ? 409 : 400, error.message); }
       if (text === current.body) return this.taskOf(project, this.public(current, this.file(project, "tasks", id)));
       try { return await this.updateTask(project, id, { revision: current.revision, body: text }); }

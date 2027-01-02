@@ -11,6 +11,7 @@
   .spreadsheet td input[data-task-field="title"],
   form[data-calendar-create] > input,
   .topbar .document-tab .document-tab-name,
+  .tracker-week .week-input,
   .structure-editor .structure-name > input,
   #settings-panel .project-tag > input,
   #canvas-inline-form :is([data-inline-title], .frame-title, .grid-title)
@@ -21,7 +22,7 @@
 }
 /* A forced palette draws no fills, so a line shows the edit there. */
 @media (forced-colors: active) {
-  :is(.title-input, .task-title, [data-task-field="title"], form[data-calendar-create] > input, .document-tab-name, .structure-name > input, .project-tag > input, #canvas-inline-form :is([data-inline-title], .frame-title, .grid-title)):focus { outline: 1px solid Highlight !important; }
+  :is(.title-input, .task-title, [data-task-field="title"], form[data-calendar-create] > input, .document-tab-name, .week-input, .structure-name > input, .project-tag > input, #canvas-inline-form :is([data-inline-title], .frame-title, .grid-title)):focus { outline: 1px solid Highlight !important; }
 }
 
 /* In Table, selected and edit are two states: a title in edit drops the fill and the line of the selected cell. */

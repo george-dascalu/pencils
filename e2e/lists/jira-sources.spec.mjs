@@ -167,23 +167,16 @@ test("Calendar and Timeline show the day of an issue, with a handle to plan it",
   await expect(page.locator("#task-dates-popover")).toBeVisible();
 });
 
-test("a card without a date: Arrange moves those of the projects, and an issue keeps its place", async ({ page }) => {
-  const { id } = await app.store.createTask(app.garden.id, { title: "Buy seeds", status: "todo" });
+test("the list of cards with no date has the cards and the issues, in Week and in the Planner", async ({ page }) => {
+  await app.store.createTask(app.garden.id, { title: "Buy seeds", status: "todo" });
   await open(page, "calendar");
   await page.locator("[data-calendar-unscheduled]").click();
   const list = page.locator(".calendar-unscheduled");
   await expect(list.getByRole("button", { name: "Edit dates for Order belts" })).toBeEnabled();
   await expect(list.getByRole("button", { name: "Edit dates for Buy seeds" })).toBeEnabled();
-  await page.keyboard.press("Escape");
   await (await reveal(page.locator("#calendar-mode"))).selectOption("board");
   await expect(page.locator(".week-board-cell").getByLabel("Status for Robot stops")).toHaveCSS("opacity", "0");
-  const dock = page.locator(".week-board-backlog");
-  await dock.getByRole("button", { name: "Arrange by priority" }).click();
-  await expect.poll(async () => Boolean((await app.store.snapshot(app.garden.id)).tasks.find((task) => task.id === id).backlog)).toBe(true);
-  await expect(page.locator("[data-calendar-announcement]")).toContainText("Cards arranged by priority");
-  await expect(page.locator(".toast", { hasText: "Jira" })).toHaveCount(0);
-  const [mine, issue] = await Promise.all(["Buy seeds", "Order belts"].map((title) => dock.locator("[data-calendar-card]", { hasText: title }).boundingBox()));
-  expect(mine.y + mine.height <= issue.y || mine.x + mine.width <= issue.x || issue.y + issue.height <= mine.y, "the issue is not under the card").toBe(true);
+  await expect(list.locator("[data-calendar-card]", { hasText: /Buy seeds|Order belts/ })).toHaveCount(2);
 });
 
 test("a new issue comes to the open page, and an error keeps the issues and says why", async ({ page }) => {

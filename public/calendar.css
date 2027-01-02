@@ -124,6 +124,27 @@
 @media (max-width: 600px) { .calendar-task .calendar-event-time { display: none; } } /* a day of Month has space for the name only */
 .week-board-cell > .calendar-event { flex: none; margin-top: 4px; }
 .calendar-note { margin: 0; padding: 4px 8px; }
+/* An entry of a tracker (calendar-entries.js): a quiet line without the colour of a card or of a calendar. What is not there yet has a dashed edge. */
+.calendar-entry, .calendar .calendar-entry.calendar-task { border: 1px solid var(--line); border-radius: 4px; background: var(--surface); cursor: pointer; }
+.calendar-entry > .calendar-card-title { display: flex; align-items: center; gap: 6px; width: 100%; min-height: var(--control-height); padding: 0 8px; border: 0; border-radius: inherit; background: none; touch-action: auto; }
+.calendar-entry.calendar-task > .calendar-card-title { min-height: 0; }
+.calendar-entry:hover > .calendar-card-title { background: var(--surface-soft); }
+.calendar-entry span { flex: none; max-width: 100%; overflow: hidden; color: var(--muted); text-overflow: ellipsis; }
+.calendar-entry strong { flex: 0 1 auto; min-width: 0; overflow: hidden; font-weight: 600; font-variant-numeric: tabular-nums; text-overflow: ellipsis; }
+/* In a narrow day the name takes half of the line. A finger needs a higher line, which has space for the value below the name. */
+:is(.calendar-task, .week-board-cell > *).calendar-entry span { max-width: 50%; }
+@media (pointer: coarse) {
+  :is(.calendar-task, .week-board-cell > *).calendar-entry > .calendar-card-title { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; line-height: 1.3; }
+  :is(.calendar-task, .week-board-cell > *).calendar-entry span { max-width: 100%; font-size: var(--type-meta); }
+  :is(.calendar-task, .week-board-cell > *).calendar-entry strong { max-width: 100%; }
+}
+.calendar-entry-log, .calendar .calendar-entry-log.calendar-task { border-style: dashed; border-color: var(--control-border); background: none; }
+.calendar-entry-log strong { display: inline-flex; align-items: center; gap: 2px; color: var(--green); }
+.calendar-entry-log .icon { width: 14px; height: 14px; }
+.week-board-cell > .calendar-entry { flex: none; margin-top: 4px; }
+/* In Agenda the lines of a day are beside each other, so five trackers take one or two rows of a phone. */
+.agenda-entries { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 4px; }
+.agenda-entries > .calendar-entry { max-width: 100%; }
 /* A day is a heading with a line, as a group in List is, and its cards lie on the page (F0.24-31). */
 .calendar-agenda { display: grid; gap: 16px; }
 .agenda-day { min-width: 0; }
@@ -137,7 +158,7 @@
   background: var(--open-fill, none);
 }
 .agenda-row > .agenda-task { display: flex; align-items: center; gap: 8px; min-height: var(--control-height); padding: 0; }
-.agenda-task { touch-action: pan-y; }
+.agenda-task { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .agenda-task > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agenda-row > .calendar-dates { flex: none; overflow-wrap: normal; white-space: nowrap; }
 .agenda-row > .agenda-fields {
@@ -161,7 +182,8 @@
   left: clamp(8px, var(--x), 100% - var(--width) - 8px); top: clamp(8px, var(--y), 100% - var(--below) - var(--height) - 8px);
   display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: var(--menu-radius, 10px); background: var(--surface); box-shadow: var(--shadow-popover);
 }
-.calendar-unscheduled[data-opening] { animation: week-board-dock-in var(--panel-motion) both; }
+@keyframes calendar-unscheduled-in { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+.calendar-unscheduled[data-opening] { animation: calendar-unscheduled-in var(--panel-motion) both; }
 .calendar-unscheduled[data-popup-closing] { opacity: 0; transition: opacity var(--motion-quick) var(--ease-leave); }
 .calendar-unscheduled[data-drag] { opacity: .15; pointer-events: none; transition: opacity var(--motion-quick); }
 @media (prefers-reduced-motion: reduce) { .calendar-unscheduled { animation: none !important; transition: none !important; } }
@@ -175,7 +197,7 @@
 .calendar-unscheduled-list { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: none; }
 .calendar-plan-row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: var(--control-height); padding: 0 0 0 12px; border: 0; cursor: grab; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 .calendar-plan-row + .calendar-plan-row { border-top: 1px solid var(--line); }
-.calendar-plan-row.calendar-armed { background: var(--selected); }
+.agenda-row.calendar-armed { background: var(--selected); }
 .calendar-plan-row > .agenda-task { cursor: inherit; }
 .calendar-plan-row > .calendar-dates { border-color: transparent; background: transparent; color: var(--muted); }
 .calendar-unscheduled-mark { display: flex; color: var(--task-field-color, var(--muted)); }
@@ -184,6 +206,9 @@
 .calendar-drag-preview .calendar-plan-row > .agenda-task { min-height: 0; padding-block: 4px; }
 .calendar-drag-preview .calendar-plan-row > .calendar-dates { grid-column: 2; justify-self: start; width: auto !important; height: auto !important; min-width: 0 !important; min-height: 0 !important; padding: 0 0 4px; }
 .calendar-drag-preview .calendar-plan-row > .calendar-dates:has(> span:empty), .calendar-drag-preview .calendar-plan-row > .calendar-dates > .icon { display: none; }
+/* The label under a copy in Agenda has the new date, so the copy has only the name. */
+.calendar-drag-preview .agenda-row:not(.calendar-plan-row) { grid-template-columns: minmax(0, 1fr); height: auto !important; border: 1px solid var(--line); border-radius: var(--field-radius, 6px); }
+.calendar-drag-preview .agenda-row > .agenda-fields { display: none; }
 .calendar-unscheduled-list > .field-hint { padding: 8px 12px; }
 .calendar-unscheduled > footer { flex: none; display: flex; align-items: center; border-top: 1px solid var(--line); }
 .calendar-unscheduled > footer > form { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; margin: 0; padding-left: 12px; color: var(--muted); }
@@ -406,15 +431,12 @@
 }
 /* Week board: days as columns, a row per value of the chosen field, cards as on Kanban. */
 /* Columns share the width down to a card's width, then the board scrolls sideways. */
-/* The day columns narrow down to a card whose field box still fits (F0.22-71); the Unscheduled
-   board's cards, which can show a date too, keep their width. */
+/* The day columns narrow down to a card whose field box still fits (F0.22-71). */
 .week-board { --week-board-column: 140px; }
-.week-board-backlog { --week-board-column: 184px; }
 /* The row names run up the side (F0.22-73), so their column is as narrow as the row's handle. */
 /* Like Week's grid, it holds more days than those in view (F0.24-83). */
-.week-board { display: grid; grid-template-columns: var(--week-board-names) repeat(var(--week-board-run), minmax(0, 1fr)); grid-template-rows: var(--week-board-head); grid-auto-rows: auto; min-height: 100%; width: calc(var(--week-board-names) + var(--week-board-run) * max(var(--week-board-column), (100% - var(--week-board-names)) / var(--week-board-days))); }
-.week-board:is([data-rows="daypart"], [data-events]) { grid-template-rows: var(--week-board-head) max-content; }
-.week-board[data-events][data-rows="daypart"] { grid-template-rows: var(--week-board-head) max-content max-content; }
+.week-board { display: grid; grid-template-columns: var(--week-board-names) repeat(var(--week-board-run), minmax(0, 1fr)); grid-template-rows: var(--week-board-head) var(--week-board-tops,); grid-auto-rows: auto; min-height: 100%; width: calc(var(--week-board-names) + var(--week-board-run) * max(var(--week-board-column), (100% - var(--week-board-names)) / var(--week-board-days))); }
+/* --week-board-tops: the events, the trackers and All day are as high as what they hold. */
 /* A day out of view gives no height to the rows, until the days rest with it in view. */
 .week-board-cell[data-far] { contain: strict; }
 .week-board-head-row { display: contents; }
@@ -427,7 +449,7 @@
 .week-board-scroll { --week-board-names: 40px; --week-board-head: 52px; overflow-anchor: none; scrollbar-width: none; scroll-snap-type: y mandatory; scroll-padding: var(--week-board-head) 0 0 var(--week-board-names); }
 .week-board-scroll::-webkit-scrollbar { display: none; }
 .week-board-scroll:has(> [data-rows="none"]) { --week-board-names: 0px; }
-.week-board-scroll:is([data-gliding], :has(.task-reorder-source), :has(+ .week-board-backlog[data-drag])) { scroll-snap-type: none; }
+.week-board-scroll:is([data-gliding], :has(.task-reorder-source)), #app:has(~ .calendar-drag-preview) .week-board-scroll { scroll-snap-type: none; }
 /* The rows, not the sticky names, which Chromium takes as out of view once scrolled past. */
 .week-board-row { scroll-snap-align: start none; }
 /* Dividers run through the header between days. */
@@ -460,51 +482,6 @@
 .week-board-row.task-reorder-source > * { opacity: .35; }
 .week-board[data-rows="none"] .week-board-row-head { padding: 0; }
 .week-board-cell { display: flex; flex-direction: column; min-width: 0; min-height: 64px; padding: 0 8px 4px; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); }
-/* The Unscheduled board floats above the week, apart from the days, its height dragged
-   from its head. A card sits where it was put, over others if need be; the board reaches a card past
-   the farthest one, so there's always room to drop beyond it. */
-.week-board-backlog { position: absolute; z-index: 4; left: 12px; right: 12px; bottom: calc(12px + var(--tabbar-clearance, 0px)); display: flex; flex-direction: column; min-height: 96px; max-height: min(70%, calc(100% - var(--tabbar-clearance, 0px) - 24px)); border: 1px solid var(--line); border-radius: var(--field-radius); background: var(--surface-soft); box-shadow: var(--shadow-popover); overflow: hidden; }
-.week-board-backlog-head { display: flex; align-items: center; gap: 8px; padding-inline: 10px 4px; cursor: ns-resize; touch-action: none; -webkit-user-select: none; user-select: none; }
-.week-board-backlog-head > h3 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0; font-size: var(--type-body); font-weight: 600; }
-.week-board-backlog-resize { flex: 1; min-width: 16px; display: flex; align-items: center; justify-content: center; min-height: var(--control-height); border-radius: var(--field-radius, 6px); }
-.week-board-backlog-arrange { display: flex; flex: none; cursor: default; }
-.week-board-backlog-resize > span { max-width: 100%; }
-.week-board-backlog-group { position: absolute; margin: 0; max-width: calc(100% - 16px); font-size: var(--type-body); line-height: 1.4; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-.week-board-backlog-resize > span { width: 40px; height: 4px; border-radius: 2px; background: var(--line-strong, var(--muted)); opacity: .6; }
-.week-board-backlog-head:hover .week-board-backlog-resize > span, .week-board-backlog-resize:focus-visible > span { background: var(--accent, var(--muted)); opacity: 1; }
-/* No scroll bar (F0.22-62): the board still scrolls by wheel, trackpad, touch or a drag to its edge. */
-.week-board-backlog-board { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: none; scrollbar-width: none; }
-/* Closed, only a floating button remains above the bottom navigation. It vanishes during drags. */
-.week-board-backlog[data-closed] { right: auto; width: var(--control-height); height: var(--control-height) !important; min-height: 0; border: 0; background: transparent; box-shadow: none; overflow: visible; }
-.week-board-backlog[data-closed] > .week-board-backlog-board { display: none; }
-.week-board-backlog[data-closed] > .week-board-backlog-head { padding: 0; cursor: default; }
-.week-board-backlog[data-closed] .week-board-backlog-head > :not(button) { display: none; }
-.week-board-backlog[data-closed] .week-board-backlog-toggle { border-radius: 50%; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow-popover); }
-.week-board-dock-icon { display: none; }
-.week-board-backlog[data-closed] .week-board-backlog-toggle > .icon { display: none; }
-.week-board-backlog[data-closed] .week-board-dock-icon { display: flex; }
-.week-board-backlog { transform-origin: bottom left; transition: opacity var(--panel-motion), transform var(--panel-motion), visibility 0s; }
-.week-board-backlog[data-opening]:not([data-closed], [data-drag], [data-popup-closing]) { animation: week-board-dock-in var(--panel-motion) both; }
-.week-board-backlog[data-drag="away"], .week-board-backlog[data-popup-closing] { opacity: 0; transform: translateY(12px) scale(.98); pointer-events: none; transition: opacity var(--motion-menu) var(--ease-leave), transform var(--motion-menu) var(--ease-leave), visibility 0s; }
-.week-board-backlog[data-drag="away"] { visibility: hidden; transition-delay: 0s, 0s, var(--motion-menu); }
-.week-board-backlog[data-closed][data-drag] { visibility: hidden; transition: none; }
-@keyframes week-board-dock-in { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) {
-  .week-board-backlog { transition: none; }
-  .week-board-backlog[data-opening]:not([data-closed], [data-drag], [data-popup-closing]) { animation: none; }
-  .week-board-backlog[data-drag="away"] { transition-delay: 0s; }
-}
-.week-board-backlog-board::-webkit-scrollbar { display: none; }
-.week-board-backlog-canvas { position: relative; isolation: isolate; min-width: max(100%, calc(var(--backlog-right) + var(--week-board-column) * 2)); min-height: max(100%, calc(var(--backlog-bottom) + 160px)); }
-.week-board-backlog-flow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 8px; }
-.week-board-backlog .week-board-card { width: var(--week-board-column); }
-.week-board-backlog-canvas > .week-board-card { position: absolute; }
-.week-board-backlog-empty { margin: 0; padding: 8px 10px; }
-/* The landing place shows above every card's layer (at most 1,000,000,000). */
-.week-board-backlog-canvas > .week-board-live { z-index: 1000000001; pointer-events: none; }
-/* The card moving on the board leaves its old place (F0.22-63). */
-.week-board-lifted { opacity: 0; }
-.week-board-backlog-canvas > .alignment-guides { z-index: 1000000002; }
 /* The field box sits 8px in from both sides and 6px above the bottom (F0.21-89). */
 .week-board-card { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; gap: 4px 2px; padding: 4px 8px 6px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; border: 1px solid var(--line); border-radius: var(--field-radius, 6px); background: var(--open-fill, var(--surface)); box-shadow: var(--shadow-card, none); }
 /* In a cell a card is an entry on the page; a line separates two (F0.24-24). */
@@ -539,14 +516,13 @@
 .week-board[data-rows="assignee"] .week-board-cell .week-board-fields > .row-assignee,
 .week-board[data-rows="status"] .week-board-cell .week-board-fields > .row-status,
 .week-board[data-rows="priority"] .week-board-cell .week-board-fields > .row-priority { display: none; }
-/* The day names the date, so the cards show none (F0.22-55), but for the week's cards without times
-   waiting on the Unscheduled board (F0.22-56), which aren't under a day. */
+/* The day names the date, so the cards show none (F0.22-55). */
 .week-board-fields > .row-due { flex: none; min-width: var(--control-height); padding-inline: 6px; white-space: nowrap; }
 .week-board-fields .row-date-short { display: none; }
-.week-board-card:not(.week-board-dated, .week-board-timed) .week-board-fields > .row-due:not(:has(> .task-repeat-mark)),
-.week-board-card:not(.week-board-dated, .week-board-timed) .week-board-fields .row-date-summary { display: none; } /* a repeating card keeps its mark */
-.week-board-cell > .calendar-placement, .week-board-backlog-canvas > .calendar-placement { min-height: 40px; border: 1px dashed var(--green); border-radius: var(--field-radius, 6px); background: color-mix(in srgb, var(--green) 8%, var(--surface)); color: var(--muted); font-size: var(--type-small); padding: 6px; }
-@media (pointer: coarse) { .week-board, .week-board-backlog { --week-board-column: 232px; } .week-board-scroll { --week-board-names: calc(var(--control-height) + 8px); --week-board-head: 60px; } }
+.week-board-card:not(.week-board-timed) .week-board-fields > .row-due:not(:has(> .task-repeat-mark)),
+.week-board-card:not(.week-board-timed) .week-board-fields .row-date-summary { display: none; } /* a repeating card keeps its mark */
+.week-board-cell > .calendar-placement { min-height: 40px; border: 1px dashed var(--green); border-radius: var(--field-radius, 6px); background: color-mix(in srgb, var(--green) 8%, var(--surface)); color: var(--muted); font-size: var(--type-small); padding: 6px; }
+@media (pointer: coarse) { .week-board { --week-board-column: 232px; } .week-board-scroll { --week-board-names: calc(var(--control-height) + 8px); --week-board-head: 60px; } }
 /* On a phone the name and the number of a day have one line (F0.24-85). */
 @media (max-width: 600px) { .week-board-scroll { --week-board-head: 36px; } .week-board-weekday { display: inline; margin-inline-end: 8px; } }
 /* Month scrolls through the months with no scroll bar (F0.21-96); the weekday row stays on top and

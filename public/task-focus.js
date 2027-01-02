@@ -6,7 +6,7 @@ export function taskFocus(opener, taskId) {
   const visible = el => el?.getClientRects().length && !el.closest("[inert]");
   const peers = () => [...document.querySelectorAll(".phone-task-open, .task-row > .task-id, .table-open, .kanban-card .task-title")].filter(visible);
   const index = peers().findIndex(el => el.dataset.id === taskId);
-  const selector = opener?.matches?.("button,a,input,select")
+  const selector = opener?.id ? `#${CSS.escape(opener.id)}` : opener?.matches?.("button,a,input,select")
     ? (identityClass ? `.${identityClass}` : "") + attributes.filter((key) => opener.hasAttribute(key))
       .map((key) => `[${key}="${CSS.escape(opener.getAttribute(key))}"]`).join("")
     : "";

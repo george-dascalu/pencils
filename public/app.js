@@ -80,7 +80,7 @@ import { taskTree } from "./tree-view.js";
 import { showViewTools } from "./view-tools.js";
 import { compareTaskOrder } from "./task-order-model.js";
 import { SaveQueue } from "./sync.js";
-import { setHTML } from "./morph.js";
+import { morphHTML, setHTML } from "./morph.js";
 import { keepScroll } from "./keep-scroll.js";
 import { createMarkdown } from "./markdown.js";
 import { installFeatures } from "./features.js";
@@ -1153,6 +1153,7 @@ function newMenuHTML(phone = false) {
     viewOn(config, "documents") && documents,
     viewOn(config, "board") && `<button type="button" data-action="board-new">${icon("board")}Board</button>`,
     `<button type="button" data-action="personal-document">${icon("person")}Personal document</button>`,
+    cardsOn(config) && tracker.menuHTML(),
   ].filter(Boolean).join('<span class="board-menu-divider" role="separator"></span>');
   return `<details class="board-menu new-menu${phone ? " phone-new-task" : ""}" data-new-menu data-board-menu="new-${phone ? "phone" : "button"}">${summary}<div class="board-menu-panel new-menu-panel">${items}</div></details>`;
 }
@@ -1330,7 +1331,10 @@ function renderViewNow(onlyContent) {
     !["kanban", "overview", "capacity", "table", "timeline", "calendar"].includes(state.view)
       ? `<div class="empty">${icon("leaf")}<h2>${state.tasks.length ? "No cards match" : noCards(state)?.[0] || "Create your first card"}</h2><p>${state.tasks.length ? "No cards match the current filters. Archived cards show only when you select Include archived." : noCards(state)?.[1] || (["list", "tree"].includes(state.view) ? "Choose New → Card to add your first card." : "Add your first card. Then make the plan your own.")}</p>${state.tasks.length ? '<button class="button soft" data-action="filters-reset">Clear filters</button>' : ["list", "tree"].includes(state.view) ? "" : '<button class="button soft" data-action="task-new">${icon("plus")}Add a card</button>'}</div>`
       : renderers[state.view](tasks);
-  setHTML(content, view.html ?? view, morphPage());
+  // Overview is replaced, but not the place where a person types a meal now (tracker-week.js).
+  const html = view.html ?? view, plan = state.view === "overview" && content.querySelector(".week-cell.editing")?.closest("[data-tracker-card]");
+  if (plan && task(plan.dataset.trackerCard)) morphHTML(content, html, [".week-cell.editing"]);
+  else setHTML(content, html, morphPage());
   const controls = $(".view-controls");
   if (controls) controls.innerHTML = view.controls || "";
   if (state.view === "kanban") kanban.cardTaps(content);
@@ -1859,9 +1863,9 @@ function taskDialog(id = null, defaults = {}, replace = false) {
         true,
       )}
     </div>${t.key || id ? `<span class="task-id task-key" title="${esc(t.key || id)}">${esc(t.key || id)}</span>` : isDraft ? '<span class="task-id task-key">Draft</span>' : ""}${id ? bookmarks.button("card", t.project || state.project.id, id) : ""}${id && fromSource(state, t) ? `<button type="button" class="button small task-project" data-action="project-open" data-id="${esc(t.project)}" title="Open the project of this card">${esc(own.project.title)}</button>` : ""}</div>`;
-  const html = `<dialog class="dialog task-dialog" aria-label="Card editor"><form id="task-form" class="${id ? "task-edit-form" : "task-create-form"}${id && isTracker(t) ? " tracker-form" : ""}" data-board="${esc(!id && ["board", "drawing"].includes(state.view) ? state.selectedBoard : "")}" data-draft-node="${esc(t.draftNode || "")}" data-id="${esc(id || "")}"${id ? "" : ` data-create-off="${esc((own.config?.create_off || []).join(" "))}"`} data-revision="${esc(t.revision || "")}">
+  const html = `<dialog class="dialog task-dialog" aria-label="Card editor"><form id="task-form" data-keep-scroll="card-${esc(id || "")}" class="${id ? "task-edit-form" : "task-create-form"}${id && isTracker(t) ? " tracker-form" : ""}" data-board="${esc(!id && ["board", "drawing"].includes(state.view) ? state.selectedBoard : "")}" data-draft-node="${esc(t.draftNode || "")}" data-id="${esc(id || "")}"${id ? "" : ` data-create-off="${esc((own.config?.create_off || []).join(" "))}"`} data-revision="${esc(t.revision || "")}">
     <div class="dialog-head task-editor-head">${id || isDraft ? `<div class="task-editor-header-row">${id && cardTrail.peek() ? (() => { const name = `Back to ${task(cardTrail.peek())?.key || cardTrail.peek()}`; return `<button type="button" class="icon-button" data-action="task-back" aria-label="${esc(name)}" title="${esc(name)}">${icon("arrow-left")}</button>`; })() : ""}${identity}${id ? `<div class="task-editor-actions" role="group" aria-label="Card actions"><button type="button" class="icon-button danger" data-action="task-delete" data-id="${esc(id)}" aria-label="Delete card" title="Delete card">${icon("trash")}</button><button type="button" class="icon-button" data-feature="task-duplicate" aria-label="Duplicate card" title="Duplicate card">${icon("duplicate")}</button><button type="button" class="icon-button" data-feature="task-archive" aria-label="${t.archived ? "Unarchive card" : "Archive card"}" title="${t.archived ? "Unarchive card" : "Archive card"}">${icon("archive")}</button><button type="button" class="icon-button" data-feature="task-history" aria-expanded="false" aria-label="Version history" title="Version history">${icon("clock")}</button><button type="button" class="icon-button" data-feature="task-comments" aria-expanded="false" aria-label="Card comments" title="Comments">${icon("comment")}</button><button type="button" class="icon-button" data-feature="task-board" aria-pressed="false" aria-label="Card board" title="Card board">${icon("board")}</button></div>` : isDraft ? `<div class="task-editor-actions" role="group" aria-label="Draft actions"><button type="button" class="icon-button" data-feature="draft-finalise" aria-label="Finalise card" title="Finalise card">${icon("task")}</button></div>` : ""}${closeButton}</div>` : ""}<div class="task-title-row">${id || isDraft ? "" : identity}${titleHTML(t.title, esc)}${id || isDraft ? "" : closeButton}</div></div>
-    <div class="task-editor-content"><div class="dialog-body"><div class="form-error hidden" role="alert"></div>
+    <div class="task-editor-content"><div class="dialog-body" data-keep-scroll="card-body-${esc(id || "")}"><div class="form-error hidden" role="alert"></div>
       <div class="task-metadata"><div class="task-fields field-box">${project && (project !== state.project.id || state.data_sources.filter((dataSource) => dataSource.write).length > 1) ? `<label class="field task-project-field"><span class="field-name">Project</span><select name="project" aria-label="Project">${state.data_sources.filter((dataSource) => dataSource.write).map((dataSource) => `<option value="${esc(dataSource.id)}" ${dataSource.id === project ? "selected" : ""}>${esc(dataSource.title)}</option>`).join("")}</select></label>` : ""}${metadata.assignee}${metadata.status}${metadata.priority}</div><div class="field task-dates"><span class="field-name">Dates</span>${datesValueHTML(icon)}</div>${taskTagsHTML(state, t.tags || [], esc, icon)}</div>
       ${assigneeHint(own) ? `<p id="task-assignee-help" class="sr-only">${esc(assigneeHint(own))}</p>` : ""}
       ${id && isTracker(t) ? tracker.cardHTML(t) : ""}
@@ -1948,7 +1952,7 @@ async function patchTask(id, changes, rerender = true, shown = null) {
 // A card that is in no project (F0.24-65): its source gets the change at once, and no queue keeps it for later, when the
 // card can be another one. A view also sends what only a card of a project has; that stays out. The changes of one card go
 // one after the other, because each one needs the revision that the one before it gave. card: what the source has.
-const ONLY_HERE = ["start_time", "due_time", "recurrence", "backlog", "order"], outsideSaves = new Map();
+const ONLY_HERE = ["start_time", "due_time", "recurrence", "order"], outsideSaves = new Map();
 async function patchOutside({ id }, changes, rerender) {
   const own = Object.fromEntries(Object.entries(changes).filter(([field]) => !ONLY_HERE.includes(field) || !sourceReadOnly(task(id), field)));
   if (Object.keys(own).some((field) => sourceReadOnly(task(id), field))) throw new Error(READ_ONLY);

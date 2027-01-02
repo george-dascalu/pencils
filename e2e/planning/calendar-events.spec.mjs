@@ -124,7 +124,7 @@ test.describe("the events", () => {
     await page.locator("#calendar-mode").selectOption("agenda", { force: true });
     await expect(page.locator('.agenda-day[data-calendar-date="2026-11-02"]')).toContainText("10:00 – 11:00 Team call");
     await page.locator("#calendar-mode").selectOption("board", { force: true });
-    const events = page.locator(".week-board[data-events] .week-board-row").first();
+    const events = page.locator(".week-board-row").first();
     await expect(events.getByRole("rowheader")).toHaveText("Events");
     await expect(events.locator(".calendar-event")).toHaveCount(4);
     await page.goto(`${app.base}/#project/${app.week.id}/list`);
