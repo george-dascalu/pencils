@@ -10,6 +10,8 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - The list of cards with no date in Month, Week and Agenda has these cards too, and its number counts them.
   - Trackers are not in these lists.
 
+## 0.25.21 — 2027-01-02
+
 ### Added
 - **F0.25-20** A card can have one time, such as a call at 15:45.
   - In the dates panel, choose the first entry in the list of times for the end: "One time". The end is then the same as the start.
