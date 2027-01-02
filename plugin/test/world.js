@@ -62,7 +62,7 @@ export async function world(base = garden(), count = 2) {
     // A person or Sync changes a file of this device: put({ path: text, or undefined for a deleted file }).
     device.put = async (files) => {
       for (const [path, text] of Object.entries(files)) if (text === undefined) device.memory.files.delete(path); else device.memory.put(path, text);
-      for (const path of Object.keys(files)) { device.store.changed(`/${path}`); if (path.endsWith(".canvas") && files[path]) await device.store.returned(`/${path}`).catch((error) => assert.ok(error.status < 500, error)); } // as native.js
+      for (const path of Object.keys(files)) { device.store.changed(`/${path}`); if (!path.endsWith(".canvas") || files[path]) void device.store.outside(`/${path}`); } // as native.js, which looks at it beside a save that runs
     };
     device.sync = async ({ last = false } = {}) => { // last: this device is the last writer
       const { memory, seen } = device, news = {};

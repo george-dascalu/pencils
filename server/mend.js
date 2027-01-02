@@ -21,9 +21,10 @@ function parts(text) {
   };
   const found = all.map(read);
   // A merge can put the last lines of a list below the property after it, which has one value. They go back to the list.
-  for (const [at, part] of found.entries()) if (part.name && !part.good && Array.isArray(found[at - 1]?.value)) {
+  // With a value without quotes, YAML takes them as more words of it.
+  for (const [at, part] of found.entries()) if (part.name && !(part.good && typeof part.value !== "string") && Array.isArray(found[at - 1]?.value)) {
     const [first, ...items] = part.lines.split("\n"), list = found[at - 1];
-    if (!items.every((line) => /^ *- /.test(line))) continue;
+    if (!items.length || /: *[|>][-+\d]*$/.test(first) || !items.every((line) => /^ *- /.test(line))) continue;
     const both = [{ name: list.name, lines: [list.lines, ...items].join("\n") }, { name: part.name, lines: first }].map(read);
     if (both.every(({ good }) => good)) found.splice(at - 1, 2, ...both);
   }

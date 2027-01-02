@@ -31,7 +31,7 @@ async function run(seed, log = null) {
       if (mine !== now) news.push(path);
     }
     show(`${at} sync: ${news.join(", ") || "no news"}`);
-    for (const path of news) { store.changed(`/${path}`); if (path.endsWith(".canvas") && read(memory, path)) await store.returned(`/${path}`).catch((error) => show(`${at} ${path}: ${error.message}`)); } // as native.js: the next start does it
+    for (const path of news) { store.changed(`/${path}`); if (!path.endsWith(".canvas") || read(memory, path)) await store.outside(`/${path}`); } // as native.js: the next start does it
     await ask(device, "GET", "/p-garden01"); // the tabs ask again
   };
   // WORD=i3 also shows which files have this word.

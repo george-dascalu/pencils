@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as desktop from "../dist/test-host.mjs";
+import { merged, world } from "./world.js";
 
 const P = "Pencils/Projects/p-garden01", CARD = `${P}/tasks/t-one00001.md`, PROJECT = `${P}/project.md`, old = "2026-12-01T10:00:00.000Z", phone = "2026-12-01T10:05:00.000Z";
 const card = (more = "") => `---\nid: t-one00001\nkind: task\nproject: p-garden01\ntitle: Dig\ntype: task\nstatus: todo\npriority: medium\nparent: null\nassignee_id: null\ndue: null\ntags:\n  - bed\nassignee: ""\ncreated: ${old}\nupdated: ${old}\naliases:\n  - GARD-1\n  - Dig\nnumber: 1\nkey: GARD-1\n${more}---\nFirst line.\n\nLast line.\n`;
@@ -98,7 +99,7 @@ test("a merge that writes over the repair gets it again, but two devices do not 
   const { memory, save, sync, now, base } = await open();
   await save({ status: "done" });
   let turns = 0;
-  for (let turn = 0; turn < 8; turn++) { await sync(fromPhone(base).replace("From the phone.", `From the phone, ${turn}.`)); if ((await now()).status === "done") turns++; }
+  for (let turn = 0; turn < 8; turn++) { await sync(fromPhone(base).replace("From the phone.", `From the phone, ${turn}.`).replace(phone, `2026-12-01T10:05:0${turn}.000Z`)); if ((await now()).status === "done") turns++; }
   assert.ok(turns >= 2 && turns < 6, `${turns} times`);
   assert.match(read(memory, CARD), /From the phone, 7\./);
 });
@@ -109,4 +110,156 @@ test("a tag that a merge put below another property goes back to its list", asyn
   const mine = read(memory, CARD);
   await sync(mine.replace('assignee: ""\n', 'assignee: ""\n  - autumn\n').replace(/updated: .*/, `updated: ${new Date(Date.now() + 1000).toISOString()}`));
   assert.deepEqual((await now()).tags, ["bed", "spring", "autumn"]);
+});
+
+// The times are of today here, as in an app: the change of the phone is a moment older than each save of this device.
+const soon = (ms = 3) => new Promise((done) => setTimeout(done, ms));
+async function beside(change, home = false) {
+  const one = await open({ home });
+  await one.save({ priority: "low" });
+  const base = read(one.memory, CARD);
+  await soon();
+  const theirs = change(base).replace(/updated: .*/, `updated: ${new Date().toISOString()}`);
+  await soon();
+  one.store.recent.clear();
+  return { ...one, base, theirs, merge: () => one.sync(merged(base, theirs, read(one.memory, CARD))) };
+}
+const added = (text) => text.replace("Last line.", "Last line.\n\nFrom the phone.");
+
+test("a merge that has all saves of a person who types changes nothing, and no line comes two times", async () => {
+  for (let turn = 0; turn < 12; turn++) {
+    const { save, now, merge } = await beside(added);
+    for (const text of ["I", "I write", "I write a long", "I write a long line."]) { await save({ body: `First line.\n\n${text}\n\nLast line.\n` }); await soon(1 + turn % 3); }
+    await merge();
+    assert.equal((await now()).body.trim(), "First line.\n\nI write a long line.\n\nLast line.\n\nFrom the phone.");
+  }
+});
+
+test("only the saves after the one that Sync read come back", async () => {
+  const { memory, save, now, sync, base, theirs } = await beside(added);
+  await save({ body: "First line.\n\nI wri\n\nLast line.\n" });
+  const seen = read(memory, CARD);
+  await save({ body: "First line.\n\nI write a li\n\nLast line.\n" });
+  await save({ body: "First line.\n\nI write a line.\n\nLast line.\n", status: "done" });
+  await sync(merged(base, theirs, seen));
+  assert.deepEqual([(await now()).status, (await now()).body.trim()], ["done", "First line.\n\nI write a line.\n\nLast line.\n\nFrom the phone."]);
+});
+
+test("a line that this device and the phone change, and a box that gets its mark again, stay as Sync merged them", async () => {
+  const one = await beside((text) => text.replace("Last line.", "Last line today."));
+  await one.save({ body: "First line.\n\nA last line.\n" });
+  await one.save({ body: "First line.\n\nA very last line.\n" });
+  await one.merge();
+  const { body } = await one.now();
+  assert.equal(body.split("\n").filter((line) => /last line/i.test(line)).length, 1, body);
+  const two = await beside(added);
+  for (const mark of ["x", " ", "x"]) await two.save({ body: `First line.\n\n- [${mark}] Water\n\nLast line.\n` });
+  await two.merge();
+  assert.equal((await two.now()).body.trim(), "First line.\n\n- [x] Water\n\nLast line.\n\nFrom the phone.");
+});
+
+test("the undo of a person in the editor stays, also with one more letter or with two steps", async () => {
+  const { save, sync, now, base } = await open();
+  await save({ status: "done" });
+  await sync(base.replace("Last line.", "Last line!"));
+  assert.deepEqual([(await now()).status, (await now()).body.trim()], ["todo", "First line.\n\nLast line!"]);
+  const two = await open();
+  await two.save({ body: "First line.\n\nOne.\n\nLast line.\n" });
+  await two.save({ body: "First line.\n\nOne.\n\nTwo.\n\nLast line.\n" });
+  await two.sync(two.base.replace("First line.", "First line!"));
+  assert.equal((await two.now()).body.trim(), "First line!\n\nLast line.");
+});
+
+test("a value that another device changed after it saw a save stays, also if Sync writes over the next save", async () => {
+  const { memory, save, sync, now } = await open();
+  await save({ status: "done" });
+  const seen = read(memory, CARD);
+  await soon();
+  const theirs = seen.replace("status: done", "status: todo").replace(/updated: .*/, `updated: ${new Date().toISOString()}`);
+  await soon();
+  await save({ body: "First line.\n\nFrom this device.\n\nLast line.\n" });
+  await sync(theirs);
+  assert.deepEqual([(await now()).status, (await now()).body.trim()], ["todo", "First line.\n\nFrom this device.\n\nLast line."]);
+});
+
+test("a save does not come back a long time after Sync damaged the note", async (t) => {
+  const { save, sync, now, base } = await open({ home: false });
+  await save({ status: "done" });
+  await sync(fromPhone(base).replace("status: todo", "status: todo\nstatus: [do"));
+  const real = Date.now;
+  t.after(() => { Date.now = real; });
+  Date.now = () => real() + 3_600_000;
+  await sync(fromPhone(base).replace(/updated: .*/, `updated: ${new Date(Date.now()).toISOString()}`));
+  assert.equal((await now()).status, "todo");
+});
+
+test("the edits of a text come back at their own place: equal lines, two places, a moved line and a second list", async () => {
+  const week = "## Monday\n- [ ] Water\n- [ ] Weed\n\n## Tuesday\n- [ ] Water\n- [ ] Weed\n\n## Friday\n- [ ] Water\n- [ ] Weed\n";
+  for (const [mine, phone] of [
+    [(text) => text.replace("## Tuesday\n- [ ] Water", "## Tuesday\n- [x] Water"), (text) => `${text}- [ ] Rest\n`],
+    [(text) => text.replace("## Monday", "## Monday, early").replace("## Friday", "## Friday, late"), (text) => text.replace("## Tuesday", "## Tuesday, noon")],
+    [(text) => text.replace("## Monday\n- [ ] Water\n- [ ] Weed\n", "## Monday\n- [ ] Weed\n- [ ] Water\n"), (text) => text.replace("## Friday", "## Saturday")],
+    [(text) => text.replace("## Tuesday\n- [ ] Water\n- [ ] Weed\n", "## Tuesday\n- [ ] Water\n- [ ] Weed\n- [ ] Dig\n"), (text) => `${text}- [ ] Rest\n`],
+  ]) {
+    const { memory, save, sync, now } = await open();
+    await save({ body: week });
+    const base = read(memory, CARD);
+    await save({ body: mine(week) });
+    await sync(base.replace(/---\n## Monday[\s\S]*$/, `---\n${phone(week)}`).replace(/updated: .*/, "updated: 2026-12-01T10:05:00.000Z"));
+    assert.equal((await now()).body.trim(), phone(mine(week)).trim());
+  }
+});
+
+test("a property that a person removed does not come back, and a new order of a list stays", async () => {
+  const { memory, ask, save, sync } = await open(), made = await ask("POST", "/documents", { title: "Brief", body: "Text.\n" }), url = `/documents/${made.id}`;
+  await ask("PATCH", url, { document_properties: { set: { area: "North" } }, revision: made.revision });
+  await save({ tags: ["bed", "spring", "soil"] });
+  const first = read(memory, CARD);
+  await save({ tags: ["soil", "bed"] });
+  await sync(first.replace("  - bed\n  - spring\n  - soil\n", "  - bed\n  - spring\n  - soil\n  - phone\n").replace(/updated: .*/, `updated: ${phone}`));
+  assert.deepEqual((await ask("GET", "/tasks/t-one00001")).tags, ["soil", "bed", "phone"]);
+  const path = [...memory.files.keys()].find((name) => name.includes("/documents/")), before = read(memory, path);
+  assert.match(before, /area: North/);
+  await ask("PATCH", url, { document_properties: { remove: ["area"] }, revision: (await ask("GET", url)).revision });
+  assert.doesNotMatch(read(memory, path), /area: North/);
+  await sync(before.replace("Text.", "Text.\n\nFrom the phone.").replace(/updated: .*/, `updated: ${phone}`), path);
+  assert.doesNotMatch(read(memory, path), /area: North/);
+  assert.match(read(memory, path), /From the phone/);
+});
+
+test("a save that Sync wrote over while the same change saved other cards comes back", async () => {
+  const { memory, store, now, sync, base } = await open({ home: false }), at = () => store.file("p-garden01", "tasks", "t-one00001");
+  let go;
+  const wait = new Promise((done) => { go = done; }), change = store.mutate(async () => { await store.updateTask("p-garden01", "t-one00001", { status: "done", revision: (await store.read(at())).revision }); await wait; });
+  while (!read(memory, CARD).includes("status: done")) await soon(1);
+  const told = sync(fromPhone(base));
+  await soon();
+  go();
+  await change.catch(() => {});
+  await told;
+  assert.deepEqual([(await now()).status, (await now()).priority], ["done", "high"]);
+});
+
+test("a change that the phone makes under the first name of a card stays when this device saves the card", async () => {
+  const { devices, settle } = await world(), [desk, phone] = devices;
+  const { id } = await phone.ask("POST", "/p-garden01/tasks", { title: "Sow", body: "First line.\n\nLast line.\n" }), url = `/p-garden01/tasks/${id}`;
+  await phone.sync(); await desk.sync(); await desk.store.tidy(); // the home device gives the file its name
+  await soon();
+  await phone.change(url, { comments: [{ id: "c-phone", author: "Ada", text: "From the phone", created: "2026-12-30T10:00:00.000Z" }], body: "First line.\n\nPHONE\n\nLast line.\n" });
+  await soon();
+  await desk.change(url, { priority: "high" });
+  await phone.sync(); await desk.sync(); await desk.store.tidy();
+  const card = (await settle()).tasks.find((one) => one.id === id);
+  assert.deepEqual([card.priority, card.comments?.length, card.body.includes("PHONE")], ["high", 1, true]);
+});
+
+test("a tag below a name, a number or an empty value goes back to its list too", async () => {
+  for (const line of ["assignee_id: null", "status: todo", "priority: medium"]) {
+    const { memory, save, sync, now } = await open();
+    await save({ tags: ["bed", "spring"] });
+    const [name] = line.split(":"), mine = read(memory, CARD).replace(new RegExp(`^${name}: .*\n`, "m"), "").replace("  - spring\n", `  - spring\n${line}\n  - autumn\n`);
+    await sync(mine.replace(/updated: .*/, `updated: ${new Date(Date.now() + 1000).toISOString()}`));
+    const one = await now();
+    assert.deepEqual([one.tags, one.status, one.priority], [["bed", "spring", "autumn"], "todo", "medium"], line);
+  }
 });

@@ -55,7 +55,8 @@ export class VaultStore extends BoardStore {
     if (!this.writes) { this.writes = true; this.initialising = null; }
     const saves = []; // of this change: the next one can start before this one is told of its end
     const done = super.mutate(() => { this.earlier.clear(); this.writing = saves; return work(); }, options).then(async (result) => {
-      if (keepSaves(this, saves)) void redo(this).catch(console.error);
+      keepSaves(this, saves);
+      if (this.undone.size) void redo(this).catch(console.error);
       if (this.adapter) await notice(this).catch(console.error); // the save is complete, so this is no error for the person
       return result;
     }, async (error) => {
@@ -223,7 +224,8 @@ export class VaultStore extends BoardStore {
       const now = mend(await fs.readFile(file, "utf8"), old.data, valid);
       if (!now) return;
       now.data.saved_as = old.data.saved_as; // only this device gives the names, so another value is an old one or a wrong merge
-      if (!opened(now.record.raw) || Object.keys(now.data).some((key) => JSON.stringify(now.data[key]) !== JSON.stringify(now.record.data[key]))) {
+      const said = opened(now.record.raw)?.data;
+      if (!said || Object.keys({ ...said, ...now.data }).some((key) => JSON.stringify(now.data[key]) !== JSON.stringify(said[key]))) {
         const { status, type, organisation } = now.record.data, alone = task ? (hasStatus(config, type) && !config.statuses.includes(status)) || !config.types.includes(type) : kind === "project" && !organisations.has(organisation);
         if (!this.waits.has(file)) this.waits.set(file, Date.now());
         if (alone && Date.now() - this.waits.get(file) < this.patience) return void this.before.set(file, old);

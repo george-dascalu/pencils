@@ -38,7 +38,7 @@ async function devices(base = garden()) {
       both.forEach(({ memory }, at) => { if (read(memory, path) === now) return; if (now === undefined) memory.files.delete(path); else memory.put(path, now); news[at].push(path); });
     }
     old = desk.memory.copy();
-    for (const [at, { store }] of both.entries()) for (const path of news[at]) { store.changed(`/${path}`); if (path.endsWith(".canvas") && read(both[at].memory, path)) await store.returned(`/${path}`).catch((error) => assert.equal(error.status, 409)); } // as native.js
+    for (const [at, { store }] of both.entries()) for (const path of news[at]) { store.changed(`/${path}`); if (!path.endsWith(".canvas") || read(both[at].memory, path)) await store.outside(`/${path}`); } // as native.js
   };
   for (const { store } of both) await all(store);
   return { desk, phone, carry, said, async sync() {
