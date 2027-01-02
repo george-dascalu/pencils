@@ -21,13 +21,10 @@ onDevices(['desktop','ipad','phone'],()=>test('move a timed card within a day an
   const x=a.x+a.width/2,y=a.y+35;
   await page.mouse.move(x,y);await page.mouse.down();
   await page.mouse.move(target.x+target.width/2,y+delta*target.height/1440,{steps:8});
-  await expect(page.locator('.calendar-placement')).toHaveCount(1);
-  await expect(page.locator('.calendar-placement')).toHaveCSS('height','128px');
-  const look = await page.locator('.calendar-placement').evaluate(el => { const r = document.createRange(); r.selectNodeContents(el); return { fill: getComputedStyle(el).backgroundColor, title: r.getBoundingClientRect().top - el.getBoundingClientRect().top }; });
-  expect(look.fill, 'the landing place has a fill').not.toBe('rgba(0, 0, 0, 0)');
-  expect(look.title, 'its title is at the top').toBeLessThan(8);
-  await expect(page.locator('.calendar-drag-preview .calendar-event-time')).toHaveText(time);
-  await expect(page.locator('.calendar-drag-hint')).toBeHidden();
+  await expect(page.locator(`.calendar-hours-day[data-calendar-date="${day}"] > .calendar-carried`)).toHaveCount(1);
+  await expect(page.locator('.calendar-carried')).toHaveCSS('height','128px');
+  await expect(page.locator('.calendar-carried .calendar-event-time')).toHaveText(time);
+  await expect(page.locator('.calendar-drag-hint')).toContainText(time);
   expect(await saved()).toEqual(before);
   if(cancel)await page.keyboard.press('Escape');
   await page.mouse.up();
@@ -84,7 +81,7 @@ onDevices(['ipad'],()=>test('swiping an unselected event scrolls; a tap still op
  await card().scrollIntoViewIfNeeded(); await card().locator('.calendar-card-title').tap();
  await expect(page.locator('#task-form')).toBeVisible();
 }));
-test('a short event keeps its live time readable inside the dragged card @gate',async({page,device})=>{
+test('a short event has its live time above it @gate',async({page,device})=>{
  const {task,card,saved}=await open(page,`short-${device}`);
  await app.store.updateTask(app.project.id,task.id,{revision:task.revision,due_time:'09:15'});
  await page.reload(); await card().scrollIntoViewIfNeeded();
@@ -92,15 +89,12 @@ test('a short event keeps its live time readable inside the dragged card @gate',
  const x=a.x+a.width/2,y=a.y+a.height/2;
  await page.mouse.move(x,y);await page.mouse.down();
  await page.mouse.move(x,y+30*day.height/1440,{steps:8});
- const preview=page.locator('.calendar-drag-preview'), time=preview.locator('.calendar-event-time');
- await expect(time).toHaveText('09:30 – 09:45');
- await expect(time).toBeVisible();
- await expect(preview.locator('.calendar-drag-hint')).toBeHidden();
- await expect(preview.locator('.calendar-card-title')).toHaveCSS('background-color',await card().locator('.calendar-card-title').evaluate(el=>getComputedStyle(el).backgroundColor));
- expect(await time.evaluate(el=>{
-  const r=el.getBoundingClientRect(), box=el.closest('.calendar-card-title').getBoundingClientRect();
-  return r.top>=box.top && r.bottom<=box.bottom && el.scrollWidth<=el.clientWidth;
- })).toBe(true);
+ const own=page.locator('.calendar-carried'), time=page.locator('.calendar-drag-hint');
+ await expect(time).toHaveText(/09:30 – 09:45$/);
+ await expect(own).toHaveCSS('height','16px'); // its true length
+ const tip=await time.boundingBox(), place=await own.boundingBox();
+ expect(tip.y+tip.height).toBeLessThanOrEqual(place.y);
+ expect(tip.x).toBeGreaterThanOrEqual(day.x);
  await page.screenshot({path:test.info().outputPath(`live-time-${device}.png`)});
  await page.keyboard.press('Escape');await page.mouse.up();
  expect((await saved()).start_time).toBe('09:00');
@@ -114,9 +108,7 @@ onDevices(['ipad'],()=>test('touch drags the event body without scrolling behind
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
  await expect(card()).toHaveClass(/calendar-armed/);
  for(let i=1;i<=8;i++) await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+(next.x+next.width/2-x)*i/8,y:y+32*i/8}]});
- await expect(page.locator('.calendar-placement')).toBeVisible();
- await expect(page.locator('.calendar-drag-preview .calendar-event-time')).toHaveText('09:30 – 11:30');
- await expect(page.locator('.calendar-drag-hint')).toBeHidden();
+ await expect(page.locator('.calendar-carried .calendar-event-time')).toHaveText('09:30 – 11:30');
  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
  await expect.poll(async()=> [(await saved()).start,(await saved()).start_time]).toEqual(['2026-11-03','09:30']);
  expect(await scroll.evaluate(el=>el.scrollTop)).toBe(before);

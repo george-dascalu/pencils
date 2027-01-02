@@ -24,13 +24,30 @@ export function calendarTimeResize(task, day, minutes, end, step) {
   return { [end]: shiftDate(day, Math.floor(offset / 1440)), [`${end}_time`]: minuteTime((value % 1440 + 1440) % 1440) };
 }
 
-// The grab offset includes earlier segments of an overnight card.
-export function calendarTimeMove(task, day, minutes, offset, step) {
-  const start = Math.round((minutes - offset) / step) * step;
+// The grab offset includes earlier segments of an overnight card. `days`: how many days after its start a person holds it.
+export function calendarTimeMove(task, day, minutes, offset, step, days = 0) {
+  // Less than half a step from the hour it has, the card keeps its exact minutes (F0.25-29).
+  const own = timeMinutes(task.start_time), here = own - days * 1440;
+  const start = Math.abs(minutes - offset - here) < step / 2 ? here : Math.round((minutes - offset) / step) * step;
   const duration = (stamp(task.due) - stamp(task.start)) / DAY * 1440 + timeMinutes(task.due_time) - timeMinutes(task.start_time);
   const end = start + duration;
   return { start: shiftDate(day, Math.floor(start / 1440)), due: shiftDate(day, Math.floor(end / 1440)),
     start_time: minuteTime((start % 1440 + 1440) % 1440), due_time: minuteTime((end % 1440 + 1440) % 1440) };
+}
+
+// A person moves a card with times by the part of it on the day `held`, and that part goes to `day` (F0.25-29). The start
+// stays in its day: no place is before 00:00, and none is after the last step or the start that the card has.
+export function calendarTimeCarry(task, held, day, minutes, offset, step) {
+  const days = (stamp(held) - stamp(task.start)) / DAY, last = Math.max(1440 - step, timeMinutes(task.start_time));
+  return calendarTimeMove(task, day, Math.min(Math.max(minutes - offset, -days * 1440), last) + offset, offset, step, days);
+}
+
+// A card with times goes to the all-day row (F0.25-29): `day` is under the day of it that a person holds, and a night is
+// one day.
+export function calendarAllDay(task, held, day) {
+  const minutes = (stamp(task.due) - stamp(task.start)) / DAY * 1440 + timeMinutes(task.due_time) - timeMinutes(task.start_time);
+  const more = Math.max(0, Math.ceil(minutes / 1440) - 1), start = shiftDate(day, -Math.min(more, (stamp(held) - stamp(task.start)) / DAY));
+  return { start, due: shiftDate(start, more), start_time: null, due_time: null };
 }
 
 // A new card starts at the top of the step under the pointer, so it holds the pointer rather than

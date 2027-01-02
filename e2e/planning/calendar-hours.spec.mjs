@@ -171,6 +171,7 @@ test('the date editor stays put when Timed switches to All day', async({ page })
   await page.getByRole('dialog',{name:'Card actions'}).getByRole('button',{name:/^Dates/}).click();
   const editor=page.locator('#task-dates-popover');
   await expect(editor).toBeVisible();
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))); // it takes its last place one frame after it opens
   const before=await editor.boundingBox();
   await editor.locator('[data-task-allday]').click();
   await expect(page.locator(`.calendar-all-day [data-calendar-card="${card.id}"]`)).toBeVisible();

@@ -38,6 +38,7 @@ export const TIERS = [
     "test/calendar-model.test.js", // move/resize calendar dates across DST
     "test/calendar-read.test.js", // the events of a calendar file: repeats, clock changes, time zones
     "test/calendar-time.test.js", // hour selection and resize snapping
+    "test/calendar-carry.test.js", // how an edge moves the days and the hours of Week
     "test/canvas.test.js", // board persistence, drafts, validation
     "test/unsent-work.test.js", // a self-reload waits for work kept in memory (data safety)
     "test/calendar-feed.test.js", // a project's secret calendar link and what it serves (access, security)
@@ -210,6 +211,8 @@ export const TIERS = [
     "e2e/planning/calendar-month-more.spec.mjs", // a busy week shows four rows, and a card dropped there keeps its place
     "e2e/planning/calendar-move.spec.mjs", // move a timed card on the calendar
     "e2e/planning/calendar-lift.spec.mjs", // a press lifts a card in Week, and a swipe or a click does not move it
+    "e2e/planning/calendar-carry.spec.mjs", // in Week the card itself moves, with its time, its all-day row and Undo
+    "e2e/planning/calendar-types.spec.mjs", // the icon and the colour of a card type, and the row that hides a type
     "e2e/planning/calendar-week-scroll.spec.mjs", // scroll Week sideways through the days
     "e2e/planning/swipe-direction.spec.mjs", // a swipe has one direction
     "e2e/planning/planner-scroll.spec.mjs", // scroll the Planner sideways through the days

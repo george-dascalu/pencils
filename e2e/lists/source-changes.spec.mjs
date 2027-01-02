@@ -163,6 +163,23 @@ test("an issue that a person drops on the list of cards with no date keeps the d
   await expect.poll(plan).toEqual([null, "2027-01-08", null]);
 });
 
+test("in Week a drop on that list says what Jira has, and Undo gives the plan back", async ({ page }) => {
+  await send("PATCH", `/projects/${dataSource.id}/tasks/${dataSource.id}-1`, { due: "2027-01-09" });
+  await open(page, "calendar");
+  await page.locator("#calendar-mode").selectOption("week");
+  await page.locator("[data-calendar-unscheduled]").click();
+  const from = await page.locator(".calendar-all-day [data-calendar-card]", { hasText: "Robot stops" }).boundingBox(), to = await page.locator(".calendar-unscheduled").boundingBox();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+  await page.mouse.up();
+  const message = page.locator(".toast", { hasText: "“Robot stops”: Fri" });
+  await expect(message).toContainText("All day");
+  await expect.poll(plan).toEqual([null, "2027-01-08", null]);
+  await message.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.poll(plan).toEqual([null, "2027-01-09", null]);
+});
+
 test("the details give each step of Jira", async ({ page }) => {
   await open(page, "list");
   await row(page).locator('[data-action="task-open"]:visible').first().click();

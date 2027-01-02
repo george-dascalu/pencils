@@ -1,11 +1,12 @@
 import { cardTile } from "./card-tile.js";
 import { calendarNow } from './calendar-now.js';
 import { calendarEventControls } from './calendar-event-controls.js';
-import { sourceReadOnly } from "./source-model.js";
+import { readOnlyCard, sourceReadOnly } from "./source-model.js";
 import { calendarDaysHTML, calendarHoursHTML, calendarHourSelection, hoursTop } from "./calendar-hours.js";
 import { repeatLabel, repeatMarkHTML } from "./task-time-fields.js";
 import { calendarZoom } from "./calendar-zoom.js";
-import { timedCard, calendarTimeMove, calendarTimeSelection, calendarTimeResize, calendarTimeStep, hourlySegments, hoursText, timeMinutes, DAYPARTS, daypart, daypartChange } from "./calendar-time.js";
+import { HOLD, SLIP, edgeScroll, glideFrom, overWeek } from "./calendar-carry.js";
+import { timedCard, calendarAllDay, calendarTimeCarry, calendarTimeMove, calendarTimeSelection, calendarTimeResize, calendarTimeStep, hourlySegments, hoursText, timeMinutes, DAYPARTS, daypart, daypartChange } from "./calendar-time.js";
 import { mainWidth } from "./layout-width.js";
 import { calendarRange, clearSchedule, calendarDateChange, calendarWeeks, isoWeek, agendaGroups, AGENDA_RANGES, agendaRange, shiftAgendaRange } from "./calendar-model.js";
 import { naturalGroups, inGroup, groupPreference, orderGroups, groupReorderHandle, weekBoardGroups } from "./task-group-order.js";
@@ -19,9 +20,10 @@ import { isDone, statusLabel } from "./workflow-model.js";
 import { isTracker } from "./tracker-model.js";
 import { dateKey, shiftDate, stamp, DAY, weekStart, isWeekend } from "./timeline-dates.js";
 import { localDate } from "./task-visibility.js";
-import { taskColorDot, taskFieldColor } from "./task-colors.js";
+import { cardColor, cardColorDot } from "./task-colors.js";
 import { taskDateEditor } from "./task-date-editor.js";
-import { typeIcon } from "./task-types.js";
+import { typeIcon, typeMark, typeWord } from "./task-types.js";
+import { calendarTypes } from "./calendar-types.js";
 import { rangeChoicesHTML, rangeLabelHTML } from "./range-menu.js";
 import { viewToolsButton } from "./view-tools.js";
 import { slideMoves } from "./slide-moves.js";
@@ -37,7 +39,7 @@ import { installAxisLockedScroll } from "./scroll-gestures.js";
 export function calendarView(ctx) {
   const { state, esc, icon, storage, renderView, task, patchTask, toast } = ctx;
   const dateEditor = taskDateEditor(ctx);
-  const create = calendarCreate(ctx, showDay), outside = calendarEvents(ctx), entries = calendarEntries(ctx);
+  const types = calendarTypes(ctx), create = calendarCreate(ctx, showDay), outside = calendarEvents(ctx), entries = calendarEntries(ctx);
   const eventControls = calendarEventControls(state);
   calendarHourSelection(ctx, eventControls, create.startWeek);
   const now = calendarNow();
@@ -124,14 +126,16 @@ export function calendarView(ctx) {
   const daysText = (from, to) => (from === to ? [format(from, { year: "numeric" })] : [format(from), format(to, { year: "numeric" })]).map(day => day.replaceAll(" ", "\u00a0")).join(" – ");
   const rangeLabel = t => { const r = calendarRange(t); return r ? `${r.start === r.end ? format(r.start) : `${format(r.start)} – ${format(r.end)}`}${timedCard(t) ? ` · ${hoursText(t)}` : ""}` : "Set dates"; };
   const title = t => `${t.key ? `${t.key} ` : ""}${t.title}`;
-  // The key apart, so the Card IDs button can hide it (F0.22-61).
-  const titleHTML = t => `${t.key ? `<span class="card-key">${esc(t.key)}</span> ` : ""}${esc(t.title)}`;
+  // The key and its space apart, so the Card IDs button and a narrow card can hide them (F0.22-61).
+  const titleHTML = t => `${t.key ? `<span class="card-key">${esc(t.key)} </span>` : ""}${esc(t.title)}`;
+  // What stands before a name: the icon of the type, and then the mark of a card that repeats.
+  const leadHTML = t => `${typeMark(icon, state.config, t)}${repeatMarkHTML(t, esc, icon)}`;
   // A card of a type without a status is never done, so it is always one to plan. A tracker is not work to plan.
   const toPlan = t => !isTracker(t) && !isDone(configOf(state.config, t), t);
-  const unscheduled = unscheduledList(ctx, iconSelect, titleHTML);
+  const unscheduled = unscheduledList(ctx, iconSelect, t => leadHTML(t) + titleHTML(t), types.note);
   function row(t) {
     if (t.data_source) return outside.tile(t, { className: "agenda-event", time: true });
-    return cardTile(state.config, t, "div", "agenda-row", `data-calendar-card="${esc(t.id)}"`, `<button type="button" class="agenda-task" data-action="task-open" data-id="${esc(t.id)}" title="${esc(title(t))}">${taskColorDot(state, "status", t.status)}<span>${titleHTML(t)}</span></button>${ctx.inlineTaskFields(t, "agenda-fields", rangeLabel(t))}`);
+    return cardTile(state.config, t, "div", "agenda-row", `data-calendar-card="${esc(t.id)}"`, `<button type="button" class="agenda-task" data-action="task-open" data-id="${esc(t.id)}" title="${esc(title(t))}">${cardColorDot(state, t)}<span>${typeMark(icon, state.config, t)}${titleHTML(t)}</span></button>${ctx.inlineTaskFields(t, "agenda-fields", rangeLabel(t))}`);
   }
   // A quick range on one side and dates on the other, like a dashboard's time picker.
   function rangePicker(agenda, heading) {
@@ -255,11 +259,11 @@ export function calendarView(ctx) {
   const boxed = () => ["assignee", "status", "priority"].some(f => fieldOn(state.config, f) && f !== rowField());
   // A timed card in a day's cell shows its hours where the date would be (owner request, F0.23-9).
   const boardHours = t => timedCard(t) && fieldOn(state.config, "start") && fieldOn(state.config, "due") ? hoursText(t) : "";
-  const boardCard = (t, time = boardHours(t)) => cardTile(state.config, t, "article", `week-board-card${time ? " week-board-timed" : ""}`, `data-calendar-card="${esc(t.id)}" data-task-color="status" style="--task-field-color:${taskFieldColor(state, "status", t.status)}"`, `<button type="button" class="week-board-title" data-action="task-open" data-id="${esc(t.id)}" title="${esc(title(t))}"><span class="week-board-name"><span class="week-board-type" role="img" aria-label="${esc(ctx.label(t.type))}" title="${esc(ctx.label(t.type))}">${typeIcon(icon, state.config, t.type)}</span>${titleHTML(t)}</span></button>${boxed() || time || repeatLabel(t) ? ctx.inlineTaskFields(t, "week-board-fields", time || rangeLabel(t)) : ""}`);
+  const boardCard = (t, time = boardHours(t)) => cardTile(state.config, t, "article", `week-board-card${time ? " week-board-timed" : ""}`, `data-calendar-card="${esc(t.id)}" data-task-color="status" style="--task-field-color:${cardColor(state, t)}"`, `<button type="button" class="week-board-title" data-action="task-open" data-id="${esc(t.id)}" title="${esc(title(t))}"><span class="week-board-name"><span class="week-board-type" role="img" aria-label="${esc(ctx.label(t.type))}" title="${esc(ctx.label(t.type))}">${typeIcon(icon, state.config, t.type)}</span>${titleHTML(t)}</span></button>${boxed() || time || repeatLabel(t) ? ctx.inlineTaskFields(t, "week-board-fields", time || rangeLabel(t)) : ""}`);
   function weekBoard() {
     const field = rowField(), days = runDays(), view = boardView = shownDays(), parts = boardDrawn = boardParts(days, view);
     // A table to assistive technology: days are column headers, rows' names row headers. `boardSettled` changes it as the days in view change.
-    return `<p class="field-hint week-board-empty"${parts.empty ? "" : " hidden"}>No cards scheduled this week.</p><div class="calendar-scroll week-board-scroll" role="region" aria-label="Planner" tabindex="0"><div class="week-board" role="table" aria-label="Planner" data-rows="${field}" style="--week-board-tops:${parts.tops};--week-board-days:${view.length};--week-board-run:${days.length}"><div class="week-board-head-row" role="row"><div class="week-board-corner" role="columnheader"><span class="sr-only">${field === "none" ? "Cards" : esc(ROW_FIELDS.find(([key]) => key === field)[1])}</span></div>${days.map(parts.head).join("")}</div>${[...parts.rows.values()].map(row => boardRow(row, days)).join("")}</div></div>`;
+    return `<p class="field-hint week-board-empty"${parts.empty ? "" : " hidden"}>No cards scheduled this week.${types.note()}</p><div class="calendar-scroll week-board-scroll" role="region" aria-label="Planner" tabindex="0"><div class="week-board" role="table" aria-label="Planner" data-rows="${field}" style="--week-board-tops:${parts.tops};--week-board-days:${view.length};--week-board-run:${days.length}"><div class="week-board-head-row" role="row"><div class="week-board-corner" role="columnheader"><span class="sr-only">${field === "none" ? "Cards" : esc(ROW_FIELDS.find(([key]) => key === field)[1])}</span></div>${days.map(parts.head).join("")}</div>${[...parts.rows.values()].map(row => boardRow(row, days)).join("")}</div></div>`;
   }
   // A week in Month shows four rows of cards, and then each day says how many more it has. A fifth row
   // takes no more space than that, so it shows. `openWeeks` has the weeks that show all their cards, each
@@ -297,13 +301,20 @@ export function calendarView(ctx) {
       if (t.data_source) return outside.tile(t, { className: "calendar-task", style: `grid-column:${s.from + 1} / ${s.to + 2};grid-row:${s.lane + 2}`, time: mode === "month" });
       if (t === draft?.task) return draft.html(`grid-column:${s.from + 1};grid-row:${s.lane + 2}`);
       const handle = (end, show) => show && !sourceReadOnly(t,"due") ? `<button type="button" class="calendar-resize" data-calendar-end="${end}" aria-label="Adjust ${end === "start" ? "start" : "end"} date for ${esc(t.title)}" title="Drag to adjust ${end === "start" ? "start" : "end"} date; arrow keys change by one day"><span aria-hidden="true"></span></button>` : "";
-      return cardTile(state.config, t, "div", `calendar-task`, `data-calendar-card="${esc(t.id)}" data-id="${esc(t.id)}"${out(s.from, s.to)}${t.id === lifted ? " data-calendar-lifted" : ""} data-task-color="status" style="--task-field-color:${taskFieldColor(state, "status", t.status)};grid-column:${s.from + 1} / ${s.to + 2};grid-row:${s.lane + 2}" title="${esc(title(t))} · ${s.range.start} – ${s.range.end}${sourceReadOnly(t,"due") ? ' · Dates managed by source' : ' · Drag to move'}"`, `${handle("start", s.resizeStart)}<button type="button" class="calendar-card-title" data-action="task-open" data-id="${esc(t.id)}" aria-label="Open ${esc([title(t), repeatLabel(t)].filter(Boolean).join(", "))}">${repeatMarkHTML(t, esc, icon)}${titleHTML(t)}</button>${handle("due", s.resizeEnd)}`);
+      return cardTile(state.config, t, "div", `calendar-task`, `data-calendar-card="${esc(t.id)}" data-id="${esc(t.id)}"${out(s.from, s.to)}${t.id === lifted ? " data-calendar-lifted" : ""} data-task-color="status" style="--task-field-color:${cardColor(state, t)};grid-column:${s.from + 1} / ${s.to + 2};grid-row:${s.lane + 2}" title="${esc(title(t))} · ${s.range.start} – ${s.range.end}${sourceReadOnly(t,"due") ? ' · Dates managed by source' : ' · Drag to move'}"`, `${handle("start", s.resizeStart)}<button type="button" class="calendar-card-title" data-action="task-open" data-id="${esc(t.id)}" aria-label="Open ${esc([title(t), typeWord(state.config, t), repeatLabel(t)].filter(Boolean).join(", "))}">${leadHTML(t)}${titleHTML(t)}</button>${handle("due", s.resizeEnd)}`);
     }).join("")}${moreHTML(week)}</div>`;
   };
   // The heading opens the shared date picker; choosing a day shows the period holding it.
   const periodHeading = heading => mode === "agenda" ? `<h2>${esc(heading)}</h2>` : `<h2 class="date-field period-field">${esc(heading)}<input type="date" class="period-date" value="${anchor}" aria-label="${esc(heading)}" required hidden><button type="button" class="date-picker-trigger" data-date-picker aria-label="Choose date" title="Choose date" aria-haspopup="dialog" aria-expanded="false"></button></h2>`;
-  function render(tasks) {
+  // The days that the heading names.
+  function period() {
+    if (weekly()) { const days = shownDays(); return { from: days[0], to: days.at(-1) }; }
+    return mode === "month" ? agendaRange({ quick: "this-month" }, anchor) : agendaRange({ quick, ...picked }, localDate());
+  }
+  const inPeriod = cards => { const { from, to } = period(); return agendaGroups(cards, from, to, weekends).flatMap(([, items]) => items); };
+  function render(all) {
     outside.close();
+    const tasks = types.filter(all, t => calendarRange(t) || toPlan(t));
     shownTasks = tasks;
     // The Week board's grid stays scrolled where it was across redraws of the same week (drops, inline creation, saves).
     const gridKey = gridName(), gridAt = mode === "board" && gridKey === gridScroll.key ? gridScroll.y : 0;
@@ -321,10 +332,10 @@ export function calendarView(ctx) {
     const groups = agendaGroups(mode === "agenda" ? [...outside.between(from, to), ...tasks, ...entries.between(tasks, from, to)] : tasks, from, to, weekends, localDate());
     const logged = items => { const list = items.filter(t => t.tracker).map(t => entries.tile(t)); return list.length ? `<div class="agenda-entries">${list.join("")}</div>` : ""; };
     const filtered = !!(state.search?.trim() || (state.status && state.status !== "all") || (state.type && state.type !== "all") || Object.values(state.extraFilters || {}).some(Boolean));
-    const noMatches = filtered && !tasks.length;
+    const noMatches = filtered && !all.length;
     const clear = '<button type="button" class="button soft" data-action="filters-reset">Clear filters</button>';
     const empty = noMatches ? `<div class="calendar-empty"><p>No cards match. Clear the filters to see the schedule.</p>${clear}</div>` : "";
-    const agendaEmpty = filtered ? `<div class="calendar-empty"><p>No cards that match are scheduled in this period.</p>${clear}</div>` : '<p class="field-hint">No cards scheduled in this period.</p>';
+    const agendaEmpty = filtered ? `<div class="calendar-empty"><p>No cards that match are scheduled in this period.${types.note()}</p>${clear}</div>` : `<p class="field-hint">No cards scheduled in this period.${types.note()}</p>`;
     const agenda = `<div class="calendar-agenda" data-keep-scroll="agenda-${from}-${to}">${groups.map(([day, items]) => `<section class="agenda-day${day === localDate() ? " today" : ""}" data-calendar-date="${day}"><h3><time datetime="${day}">${esc(format(day, { weekday: "long" }))}</time></h3>${items.filter(t => !t.tracker).map(t => row(t)).join("")}${logged(items)}</section>`).join("") || (noMatches ? "" : agendaEmpty)}</div>`;
     // Week keeps date-only cards above the hourly schedule.
     // A draw before the last one's placement ran reuses its place: that grid isn't scrolled yet.
@@ -354,7 +365,7 @@ export function calendarView(ctx) {
     if (draft) create.restoreWeek();
     const extra = mode === "week" ? zoom.controls() : mode === "agenda" ? rangePicker(range, heading) : mode === "board" ? iconSelect("week-board-rows", "Group by", rowField(), ROW_FIELDS.filter(([key]) => rowOn(key))) : "";
     const unscheduledButton = `<button type="button" class="button small" data-calendar-unscheduled data-after-filters aria-label="Cards with no date: ${undated.length}" title="Cards with no date: ${undated.length}" aria-expanded="${unscheduled.open}">${icon("calendar-minus")}<span>${undated.length}</span></button>`;
-    return { controls: `${unscheduledButton}<div class="planning-head"><div class="planning-period"><button type="button" class="button small calendar-today" data-feature="calendar-today" aria-label="Today" title="Today"><span class="today-word">Today</span><svg class="icon today-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM8 3v4M16 3v4M4 10h16"/><text x="12" y="18.5">${Number(localDate().slice(-2))}</text></svg></button><button class="icon-button" data-feature="month-prev" aria-label="Previous period" title="Previous period">${icon("arrow")}</button>${periodHeading(heading)}<button class="icon-button" data-feature="month-next" aria-label="Next period" title="Next period">${icon("arrow")}</button></div><div class="planning-options">${extra}${layoutMenu()}</div></div>${viewToolsButton(icon)}`, html: `${empty}${outside.notes()}${mode === "agenda" ? agenda : mode === "board" ? weekBoard() : month}${list}<span class="sr-only" data-calendar-announcement role="status" aria-live="polite"></span>` };
+    return { controls: `${unscheduledButton}<div class="planning-head"><div class="planning-period"><button type="button" class="button small calendar-today" data-feature="calendar-today" aria-label="Today" title="Today"><span class="today-word">Today</span><svg class="icon today-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM8 3v4M16 3v4M4 10h16"/><text x="12" y="18.5">${Number(localDate().slice(-2))}</text></svg></button><button class="icon-button" data-feature="month-prev" aria-label="Previous period" title="Previous period">${icon("arrow")}</button>${periodHeading(heading)}<button class="icon-button" data-feature="month-next" aria-label="Next period" title="Next period">${icon("arrow")}</button></div><div class="planning-options">${extra}${layoutMenu()}</div></div>${viewToolsButton(icon)}`, html: `${empty}${outside.notes()}${types.html(inPeriod)}${mode === "agenda" ? agenda : mode === "board" ? weekBoard() : month}${list}<span class="sr-only" data-calendar-announcement role="status" aria-live="polite"></span>` };
   }
   function editDates(id, trigger) {
     const project = state.project.id;
@@ -383,12 +394,11 @@ export function calendarView(ctx) {
     }
     const hit = document.elementFromPoint(x, y);
     if (hit?.closest(".calendar-drag-cancel")) return null;
-    const hours = (d.panel || d.timedDay) && hit?.closest(".calendar-hours-day");
+    const hours = d.panel && hit?.closest(".calendar-hours-day");
     if (hours) {
       const r = hours.getBoundingClientRect(), minutes = (y - r.top) / r.height * 1440;
       d.step = calendarTimeStep(r.height / 24);
-      return d.timedDay ? calendarTimeMove(d.task, hours.dataset.calendarDate, minutes, d.offset, d.step)
-        : calendarTimeSelection(hours.dataset.calendarDate, minutes, minutes, d.step);
+      return calendarTimeSelection(hours.dataset.calendarDate, minutes, minutes, d.step);
     }
     // The list of the cards with no date takes a card of the days, but not a row of its own.
     if (!d.handle && !d.panel && hit?.closest(".calendar-unscheduled")) {
@@ -396,6 +406,7 @@ export function calendarView(ctx) {
       d.reason = "The list does not take a done card or a tracker.";
       return null;
     }
+    if (d.carry) return carryChange(d, x, y);
     const day = dayAt(x, y);
     if (!day) return null;
     const change = calendarDateChange(d.task, d.grabbed, day, d.handle), row = mode === "board" && !d.handle && hit?.closest(".week-board-cell");
@@ -406,6 +417,19 @@ export function calendarView(ctx) {
     }
     return change;
   }
+  // In Week the day is the one under the middle of the card, and not the one under the pointer (F0.25-29). The all-day row
+  // takes its times away, and the hours give it one.
+  function carryChange(d, x, y) {
+    const sc = weekScroll(), r = sc.getBoundingClientRect();
+    if (!overWeek(r, x, y)) return null;
+    const days = weekColumns(sc), first = days[0].getBoundingClientRect(), middle = Math.max(r.left + weekNames(sc) + 1, Math.min(r.right - 1, x + d.aim));
+    const day = days[Math.max(0, Math.min(days.length - 1, Math.floor((middle - first.left) / first.width)))].dataset.calendarDate, timed = timedCard(d.task);
+    if (sourceReadOnly(d.task, "start_time") || !timed && y < hoursTop(sc)) return calendarDateChange(d.task, d.grabbed, day); // Jira has no times
+    if (y < hoursTop(sc)) return calendarAllDay(d.task, d.grabbed, day);
+    const minutes = (y - first.top) / first.height * 1440;
+    d.step = calendarTimeStep(first.height / 24);
+    return timed ? calendarTimeCarry(d.task, d.grabbed, day, minutes, d.offset, d.step) : calendarTimeSelection(day, minutes, minutes, d.step);
+  }
   // Over a Week board row's or day's name the landing place stays in its cell, and a drop there
   // lands in it (F0.22-9). After the list of cards with no date there is no cell.
   function landing(d, x, y) {
@@ -414,12 +438,13 @@ export function calendarView(ctx) {
   // A copy of a card that nothing takes for the card: no ids or actions.
   function cardCopy(card) {
     const copy = card.cloneNode(true);
-    copy.classList.remove("calendar-dragging", "calendar-time-resizing");
+    copy.classList.remove("calendar-dragging", "calendar-origin", "calendar-armed", "calendar-time-resizing");
     for (const el of [copy, ...copy.querySelectorAll("[id], [data-calendar-card], [data-action]")]) for (const name of ["id", "data-id", "data-calendar-card", "data-card", "data-action"]) el.removeAttribute(name);
     return copy;
   }
   function clearPlacement(d) {
     d.placements?.forEach(el => el.remove());
+    d.mark?.remove();
     d.weekLanes?.forEach(([el, lanes]) => el.style.setProperty('--calendar-lanes', lanes));
     d.placements = []; d.weekLanes = [];
   }
@@ -477,9 +502,40 @@ export function calendarView(ctx) {
     if (board) slideMoves([...board.querySelectorAll('.week-board-cell:not([inert]), .week-board-row-head, .week-board-cell:not([inert]) > .week-board-card:not(.calendar-placement)')], () => place(d, next));
     else place(d, next);
   }
+  // The card itself at its next place in Week, drawn as the week draws it.
+  function carryPlace(d, next, from) {
+    const sc = weekScroll(), days = weekColumns(sc), names = days.map(el => el.dataset.calendarDate), timed = timedCard(next), strip = sc.querySelector(".calendar-all-day");
+    const drawn = Object.assign(document.createElement("template"), { innerHTML: timed
+      ? calendarDaysHTML([next], names.filter(day => next.start <= day && day <= next.due), { ...ctx, leadHTML, titleHTML, view: names }).join("")
+      : weekHTML(stripWeek([next], names, names), null, names) }).content;
+    for (const card of drawn.querySelectorAll("[data-calendar-card]")) {
+      const el = cardCopy(card), day = card.closest(".calendar-hours-day")?.dataset.calendarDate;
+      el.classList.add("calendar-carried"); el.setAttribute("aria-hidden", "true");
+      (timed ? days[names.indexOf(day)] : strip).append(el); d.placements.push(el);
+    }
+    const el = d.placements[0]; if (!el) return;
+    if (timed) {
+      d.mark = Object.assign(document.createElement("b"), { className: "calendar-hour-mark", textContent: next.start_time });
+      d.mark.style.top = `min(${timeMinutes(next.start_time) / 1440 * 100}%, 100% - 20px)`;
+      sc.querySelector(".calendar-hour-labels").append(d.mark);
+    } else {
+      // The first line that is free on its days, so it covers no other card.
+      const ends = one => [parseInt(one.style.gridColumnStart), parseInt(one.style.gridColumnEnd) || parseInt(one.style.gridColumnStart) + 1], [from, to] = ends(el);
+      const taken = [...strip.querySelectorAll(":scope > .calendar-task:not([inert], .calendar-origin, .calendar-carried)")].filter(one => { const [start, end] = ends(one); return start < to && end > from; }).map(one => parseInt(one.style.gridRowStart));
+      let line = 2; while (taken.includes(line)) line++;
+      const lanes = strip.style.getPropertyValue("--calendar-lanes"), box = strip.parentElement;
+      el.style.gridRow = line;
+      d.weekLanes.push([strip, lanes]); strip.style.setProperty("--calendar-lanes", Math.max(Number(lanes), line - 1));
+      box.scrollTop = Math.max(box.scrollTop, el.offsetTop + el.offsetHeight - box.clientHeight);
+      weekShow(sc, sc.scrollLeft / columnWidth(sc), columnWidth(sc)); // its title stays beside the hours
+    }
+    glideFrom(d.placements, from);
+  }
   function place(d, next) {
+    const last = d.placements?.[0]?.getBoundingClientRect();
     clearPlacement(d);
     if (!d.next) return;
+    if (d.carry && calendarRange(next)) return carryPlace(d, next, last);
     const items = shownTasks.map(t => t.id === next.id ? next : t);
     const add = (parent, className) => {
       const el = document.createElement('div'); el.className = `${className} calendar-placement`;
@@ -528,22 +584,24 @@ export function calendarView(ctx) {
     // The list of cards with no date shows the days under it as soon as its card leaves it.
     if (d.panel && !list) d.panel.dataset.drag = "";
     d.cancel?.classList.toggle("calendar-drop-target", cancel);
-    const week = weekScroll(), scroll = week || document.querySelector(".calendar-scroll");
-    if (scroll && !cancel && !list) {
-      const rect = scroll.getBoundingClientRect(), left = Math.max(30, mode === "week" ? weekNames(week) : 0);
-      // A grip or a card can lie at the edge itself: the days go on only for a drag towards that edge.
-      const goes = by => !week || by > 24;
-      if (d.y >= rect.top && d.y <= rect.bottom) {
-        if (d.x > rect.right - 30 && goes(d.x - d.originX)) scroll.scrollLeft += 10;
-        else if (d.x < rect.left + left && goes(d.originX - d.x)) scroll.scrollLeft -= 10;
+    const week = weekScroll(), scroll = week || document.querySelector(".calendar-scroll"), scroller = week || document.querySelector(".calendar-scroll, .calendar-agenda");
+    if (mode === "week") {
+      const r = week.getBoundingClientRect(), column = week.querySelector(COLUMN).getBoundingClientRect(), inside = !list && !cancel && overWeek(r, d.x, d.y);
+      edgeScroll(d, week, inside && { left: r.left + weekNames(week) - 28, right: r.right, top: hoursTop(week), bottom: Math.min(r.bottom, bottomBarTop()) }, { day: column.width, hour: column.height / 24 });
+    } else if (!cancel && !list) {
+      if (scroll) {
+        const rect = scroll.getBoundingClientRect();
+        // A card can lie at the edge itself: the days go on only for a drag towards that edge.
+        const goes = by => !week || by > 24;
+        if (d.y >= rect.top && d.y <= rect.bottom) {
+          if (d.x > rect.right - 30 && goes(d.x - d.originX)) scroll.scrollLeft += 10;
+          else if (d.x < rect.left + 30 && goes(d.originX - d.x)) scroll.scrollLeft -= 10;
+        }
       }
-    }
-    const scroller = week || document.querySelector(".calendar-scroll, .calendar-agenda");
-    if (scroller && !cancel && !list) {
-      const r = scroller.getBoundingClientRect(), top = mode === "week" ? hoursTop(week) : r.top;
-      if (d.x >= r.left && d.x <= r.right && d.y >= top && d.y <= r.bottom) {
+      const r = scroller?.getBoundingClientRect();
+      if (r && d.x >= r.left && d.x <= r.right && d.y >= r.top && d.y <= r.bottom) {
         if (d.y > Math.min(r.bottom, bottomBarTop()) - 24) scroller.scrollTop += 12;
-        else if (d.y < top + 24) scroller.scrollTop -= 12;
+        else if (d.y < r.top + 24) scroller.scrollTop -= 12;
       }
     }
     d.next = landing(d, d.x, d.y);
@@ -564,7 +622,7 @@ export function calendarView(ctx) {
     const copy = d.ghost.firstElementChild, hint = d.ghost.querySelector('.calendar-drag-hint');
     // Moving through hours updates the card's own time, without a second time box. Only the
     // disposable copy changes: cancellation and invalid targets keep the saved card untouched.
-    const inlineTime = !d.hours && (mode === 'week' || mode === 'board');
+    const inlineTime = !d.hours && !d.carry && (mode === 'week' || mode === 'board');
     if (inlineTime) {
       const proposed = d.next ? next : d.task, timed = timedCard(proposed) && fieldOn(state.config, 'start') && fieldOn(state.config, 'due');
       const label = timed ? proposed.start === proposed.due ? hoursText(proposed) : `${proposed.start} ${proposed.start_time} → ${proposed.due} ${proposed.due_time}` : '';
@@ -585,16 +643,26 @@ export function calendarView(ctx) {
     hint.hidden = inlineTime && !!range;
     hint.textContent = d.hours ? range ? `${range.start !== range.end ? `${range.start} ${next.start_time} → ${range.end} ${next.due_time}` : hoursText(next)} · ${d.step} min steps` : 'Release to cancel' : cancel ? "Release to cancel" : range ? `${range.start}${d.next.start_time ? ` · ${hoursText(next)}` : ` → ${range.end}`}` : d.next ? "Unscheduled" : "Move over a day to schedule";
     d.ghost.firstElementChild.classList.toggle("invalid", !d.next && !cancel);
-    // A card of Week stays under the pointer where it was pressed (F0.24-72).
-    const held = mode === "week" && !d.handle && !d.panel;
-    d.ghost.style.left = `${held ? d.x - d.grab.x / d.grab.w * copy.offsetWidth : Math.max(8, Math.min(innerWidth - d.ghost.offsetWidth - 8, d.x + 16))}px`;
-    d.ghost.style.top = `${held ? d.y - d.grab.y : Math.max(8, Math.min(innerHeight - d.ghost.offsetHeight - 8, d.y + 18))}px`;
+    // In Week the card itself is at its place, and the copy shows only where the week has no place for it (F0.25-29).
+    // The label is at the part of the day that the person holds: a card over midnight has two.
+    const own = d.carry && (d.placements.find(el => el.getBoundingClientRect().right > d.x + d.aim) ?? d.placements[0]);
+    copy.hidden = !!own;
+    if (own) {
+      hint.textContent = placeText(next);
+      // Above the card, and above a finger too. In the all-day row it lies on the name of the day, which it says too.
+      const r = own.getBoundingClientRect(), above = timedCard(next) ? Math.max(hoursTop(week) + 4, r.top - hint.offsetHeight - 6) : week.getBoundingClientRect().top + 4;
+      d.ghost.style.left = `${Math.max(8, Math.min(innerWidth - hint.offsetWidth - 8, Math.max(week.getBoundingClientRect().left + weekNames(week), r.left)))}px`;
+      d.ghost.style.top = `${Math.max(8, finger ? Math.min(above, d.y - 76) : above)}px`;
+    } else {
+      d.ghost.style.left = `${d.carry ? d.x - d.grab.x / d.grab.w * copy.offsetWidth : Math.max(8, Math.min(innerWidth - d.ghost.offsetWidth - 8, d.x + 16))}px`;
+      d.ghost.style.top = `${d.carry ? d.y - d.grab.y : Math.max(8, Math.min(innerHeight - d.ghost.offsetHeight - 8, d.y + 18))}px`;
+    }
     d.frame = requestAnimationFrame(preview);
   }
   // Whether the change was saved.
-  async function save(id, changes, focusSelector = null) {
+  async function save(id, changes, focusSelector = null, draw = true) {
     try {
-      await patchTask(id, changes);
+      await patchTask(id, changes, draw);
       const target = focusSelector && liveMatch(focusSelector);
       const focus = (el) => document.querySelector("#shared-date-picker, :is(input, textarea):focus") || el?.focus({ preventScroll: true }); // a person who is in the date picker or a field by then stays there
       if (target) focus(target);
@@ -608,20 +676,57 @@ export function calendarView(ctx) {
     }
     catch (error) { toast(error.message, true); renderView(true); return false; }
   }
-  async function drop({ id, title }, changes) {
-    const saved = save(id, changes), undated = () => task(id) && !calendarRange(task(id));
-    if (undated()) renderView(true); // the list has the card before the server answers
-    if (await saved && undated() && state.view === "calendar" && unscheduled.open && !unscheduled.reveal(id)) toast(`“${title}” has no date now. The search or the filters hide it.`);
+  // The day and the time of a card in a few words: "Tue 3 · 09:30 – 11:30".
+  const placeText = t => {
+    const { start, end } = calendarRange(t), day = one => format(one, { weekday: "short", month: undefined });
+    return `${day(start)}${start === end || timedCard(t) ? "" : ` – ${day(end)}`} · ${timedCard(t) ? hoursText(t) : "All day"}`;
+  };
+  // A drop in Week has a message with Undo (F0.25-29), and only the last one shows.
+  let told = null, moves = 0;
+  async function drop(card, changes, back = false, from = null) {
+    const { id, title } = card, week = mode === "week", project = state.project.id, move = ++moves, was = key => card[key] ?? null;
+    // Only what the move changed: another person can change the time while this move changes the day.
+    const keys = Object.keys(changes).filter(key => was(key) !== (changes[key] ?? null));
+    const values = () => JSON.stringify(keys.map(key => task(id)[key] ?? null));
+    // Week draws the new place at once, and not again with the answer: a person can hold the next card by then. Jira can answer with another date.
+    const saved = save(id, changes, null, !week || readOnlyCard(card)), undated = () => task(id) && !calendarRange(task(id));
+    if (undated() || week) redrawWeek(id, from);
+    if (!await saved || back || move !== moves || state.view !== "calendar" || !task(id)) return;
+    told?.();
+    const hidden = undated() && unscheduled.open && !unscheduled.reveal(id) ? " The search or the filters hide it." : "";
+    if (!week) { if (hidden) toast(`“${title}” has no date now.${hidden}`); return; }
+    const old = Object.fromEntries(keys.map(key => [key, was(key)])), now = values();
+    told = toast(`“${title}”${undated() ? ` has no date now.${hidden}` : `: ${placeText(task(id))}`}`, false, false, { label: "Undo", run: () => {
+      if (state.project?.id !== project) return void toast(`Open the project of “${title}” first, and then change its date there.`, true);
+      if (!task(id) || values() !== now) return void toast(`“${title}” ${task(id) ? "has a newer date" : "is not there"} now, so Undo did not change it.`, true);
+      drop(card, old, true);
+    } });
+  }
+  // A drop at an edge can leave Week between two days: the new week starts there too, and goes on to the day. The card
+  // glides from where the person let it go (`from`) to its line or its part of the day.
+  function redrawWeek(id, from) {
+    const sc = mode === "week" && weekScroll(), width = sc && columnWidth(sc);
+    if (width) weekScrolled(sc);
+    const off = width ? sc.scrollLeft - Math.round(sc.scrollLeft / width) * width : 0;
+    renderView(true);
+    if (width) queueMicrotask(() => {
+      const now = weekScroll(), own = now?.querySelectorAll(`[data-calendar-card="${CSS.escape(id)}"]`);
+      if (!now) return;
+      if (Math.abs(off) > 1) { now.scrollLeft += off; weekAlign(now); }
+      if (own.length) glideFrom([...own], from);
+    });
   }
   function finish(cancel = false) {
     const d = drag; if (!d) return;
     drag = null; state.toolDragging = false;
+    if (!cancel) touching = false; // the week draws now, and the end of the touch goes to the old card
     if (weekScroll()) { weekAlign(weekScroll()); settle(weekScroll()); } // a drag at the edge stops between two days
     cancelAnimationFrame(d.frame); clearTimeout(d.hold);
     document.removeEventListener("touchmove", holdScroll, true);
     if (d.card.hasPointerCapture(d.pointer)) d.card.releasePointerCapture(d.pointer);
     d.ghost?.remove();
     d.cancel?.remove();
+    const last = d.carry && d.placements?.[0]?.getBoundingClientRect();
     clearPlacement(d);
     if (d.hours && (cancel || !d.next)) {
       d.card.setAttribute('style', d.originalStyle);
@@ -631,6 +736,7 @@ export function calendarView(ctx) {
     d.siblings?.forEach(el => el.classList.remove('calendar-resize-sibling'));
     d.panel?.removeAttribute("data-drag");
     document.querySelectorAll(".calendar-dragging,.calendar-drop-target,.calendar-armed").forEach(el => el.classList.remove("calendar-dragging", "calendar-drop-target", "calendar-armed"));
+    document.querySelectorAll(".calendar-origin").forEach(el => el.classList.remove("calendar-origin"));
     if (d.active || d.handle || d.armed) { suppressUntil = performance.now() + 500; suppressId = d.task.id; }
     if (!cancel && !d.active && d.handle) editDates(d.task.id, d.card.querySelector("[data-calendar-end], [data-calendar-time-end]"));
     const changes = !cancel && d.active && d.next ? { ...d.next } : null;
@@ -646,7 +752,7 @@ export function calendarView(ctx) {
     for (const { id, order } of ranks)
       if (id === d.task.id) changes.order = order;
       else patchTask(id, { order }, false).catch((error) => toast(error.message, true));
-    if (changes && Object.entries(changes).some(([key, value]) => JSON.stringify(d.task[key] ?? null) !== JSON.stringify(value ?? null))) return void drop(d.task, changes);
+    if (changes && Object.entries(changes).some(([key, value]) => JSON.stringify(d.task[key] ?? null) !== JSON.stringify(value ?? null))) return void drop(d.task, changes, false, last);
     if (ranks.length || resort) renderView(true);
     else if (!cancel && d.active && d.reason) toast(d.reason, true);
   }
@@ -666,7 +772,10 @@ export function calendarView(ctx) {
     const timedDay = card.closest('.calendar-hours-day');
     const r = timedDay?.getBoundingClientRect(), box = card.getBoundingClientRect();
     const offset = timedDay ? (stamp(timedDay.dataset.calendarDate) - stamp(t.start)) / DAY * 1440 + (e.clientY - r.top) / r.height * 1440 - timeMinutes(t.start_time) : 0;
-    drag = { card, grab: { x: e.clientX - box.left, y: e.clientY - box.top, w: box.width }, fromRow: card.closest(".week-board-cell")?.dataset.weekBoardValue ?? "", timedDay, offset, hours: timeEnd && card.closest('.calendar-hours-day'), originalStyle: card.getAttribute('style'), originalTime: card.querySelector('.calendar-event-time')?.textContent, panel: card.closest(".calendar-unscheduled"), task: { ...t }, project: state.project.id, pointer: e.pointerId, handle, grabbed: dayAt(e.clientX, e.clientY) || calendarRange(t)?.start, x: e.clientX, y: e.clientY, originX: e.clientX, originY: e.clientY, active: false };
+    // In Week the card itself moves, and its day is the one under the middle of its column (`aim`, from the pointer).
+    const carry = mode === "week" && !handle && !card.closest(".calendar-unscheduled"), day = dayAt(e.clientX, e.clientY) || calendarRange(t)?.start;
+    const column = carry && weekColumns(weekScroll()).find(el => el.dataset.calendarDate === day)?.getBoundingClientRect();
+    drag = { carry, aim: column ? column.left + column.width / 2 - e.clientX : 0, card, grab: { x: e.clientX - box.left, y: e.clientY - box.top, w: box.width }, fromRow: card.closest(".week-board-cell")?.dataset.weekBoardValue ?? "", timedDay, offset, hours: timeEnd && card.closest('.calendar-hours-day'), originalStyle: card.getAttribute('style'), originalTime: card.querySelector('.calendar-event-time')?.textContent, panel: card.closest(".calendar-unscheduled"), task: { ...t }, project: state.project.id, pointer: e.pointerId, handle, grabbed: day, x: e.clientX, y: e.clientY, originX: e.clientX, originY: e.clientY, active: false };
     if (handle) e.preventDefault();
     // A board, timed or Agenda card lifts after a long press; moving first scrolls as usual. A row of the cards with no date
     // also lifts as soon as the finger pulls it to the side, because its list scrolls only up and down.
@@ -676,9 +785,9 @@ export function calendarView(ctx) {
       if (bar) { lifted = t.id; document.querySelectorAll(`.calendar-task[data-calendar-card="${CSS.escape(t.id)}"]`).forEach(el => el.setAttribute("data-calendar-lifted", "")); }
       drag.armed = true; card.classList.add("calendar-armed"); navigator.vibrate?.(10);
       document.addEventListener("touchmove", holdScroll, { capture: true, passive: false });
-    }, 350);
+    }, carry ? HOLD : 350);
     // In Week a mouse lifts a card with the press itself (F0.24-72).
-    else if (!handle && mode === "week" && !drag.panel) card.classList.add("calendar-armed");
+    else if (carry) card.classList.add("calendar-armed");
   }, true);
   // Only while a card is lifted, so every other touch scroll stays passive.
   // The grid is rebuilt by every redraw and sometimes cleared first, so its position is tracked as it scrolls.
@@ -694,10 +803,11 @@ export function calendarView(ctx) {
       if (!d.panel || dy >= dx) { drag = null; return; }
       d.lift();
     }
-    if (!d.active && Math.hypot(d.x - d.originX, d.y - d.originY) >= 6) {
+    if (!d.active && Math.hypot(d.x - d.originX, d.y - d.originY) >= (d.carry ? SLIP : 6)) {
       d.active = state.toolDragging = true; dateEditor.close();
       d.card.setPointerCapture(e.pointerId);
-      d.card.classList.add("calendar-dragging");
+      if (d.carry) document.querySelectorAll(`.calendar-hourly [data-calendar-card="${CSS.escape(d.task.id)}"]`).forEach(el => el.classList.add("calendar-origin"));
+      else d.card.classList.add("calendar-dragging");
       if (d.hours) {
         d.siblings = [...document.querySelectorAll(`[data-calendar-card="${CSS.escape(d.task.id)}"]`)].filter(el => el !== d.card && el.matches('.calendar-timed-card'));
         d.siblings.forEach(el => el.classList.add('calendar-resize-sibling'));
@@ -818,6 +928,7 @@ export function calendarView(ctx) {
     heading.firstChild.textContent = text;
     Object.assign(heading.querySelector("input"), { value: anchor });
     heading.querySelector("input").setAttribute("aria-label", text);
+    types.count(inPeriod);
   }
   // Week (F0.24-73) and Planner (F0.24-83): the days in view are the first one and as many as Days says, whatever fits
   // on the screen.
@@ -841,7 +952,7 @@ export function calendarView(ctx) {
   // The columns and the all-day strip for the days of the run.
   function weekParts(draft) {
     const days = runDays(), view = stripView = shownDays(), cards = [...(draft ? [draft.task] : []), ...weekItems(days)];
-    return { days, columns: calendarDaysHTML(cards, days, { ...ctx, titleHTML, draft, eventTile: outside.tile, view }), strip: weekHTML(stripWeek(cards, days, view), draft, view) };
+    return { days, columns: calendarDaysHTML(cards, days, { ...ctx, leadHTML, titleHTML, draft, eventTile: outside.tile, view }), strip: weekHTML(stripWeek(cards, days, view), draft, view) };
   }
   // Puts the first day in view at the hours' edge.
   function weekPlace(sc) {

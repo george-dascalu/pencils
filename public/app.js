@@ -263,6 +263,8 @@ const paths = {
   activity: "M3 12h4l3-8 4 16 3-8h4",
   archive: "M3 3h18v5H3zM5 8v13h14V8M10 12h4",
   "arrow-left": "M19 12H5m5-5-5 5 5 5",
+  meal: "M6 3v6a2.5 2.5 0 0 0 5 0V3M8.5 3v18M17 3c-2 1.5-3 4-3 7.5 0 1.5 1 2.5 3 2.5zM17 3v18",
+  exercise: "M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12",
   idea: "M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z",
   person: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
   cost: "M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6",
@@ -356,6 +358,7 @@ const storage = {
 };
 installCardIds({ storage, renderView });
 const state = {
+  made: new Set(), // the cards that this page made: the Calendar shows the type of a new one (calendar-types.js)
   organisations: [],
   organisation: null,
   directoryPage: null,
@@ -521,7 +524,9 @@ async function api(url, options = {}) {
   if ((options.method || "GET") === "GET" || url.endsWith("/presence") || options.keepalive) return request(url, options);
   writing++;
   try {
-    return await request(url, options);
+    const answer = await request(url, options);
+    if (options.method === "POST" && url.endsWith("/tasks")) state.made.add(answer.id);
+    return answer;
   } finally {
     writing--;
   }

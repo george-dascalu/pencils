@@ -2,9 +2,10 @@ import { cardTile } from "./card-tile.js";
 import { sourceReadOnly } from "./source-model.js";
 import { bottomBarTop } from "./popover-position.js";
 import { calendarTimeSelection, calendarTimeStep, hourlySegments, minuteTime, oneTime, timeMinutes } from './calendar-time.js';
-import { repeatLabel, repeatMarkHTML } from './task-time-fields.js';
+import { repeatLabel } from './task-time-fields.js';
 import { shiftDate, isWeekend } from './timeline-dates.js';
-import { taskFieldColor, taskColorAttributes } from './task-colors.js';
+import { cardColor, taskFieldColor, taskColorAttributes } from './task-colors.js';
+import { typeWord } from './task-types.js';
 import { initialStatus } from './workflow-model.js';
 import { unroll } from './motion.js';
 
@@ -12,7 +13,7 @@ import { unroll } from './motion.js';
 export const hoursTop = scroll => scroll.querySelector('.calendar-run-head').getBoundingClientRect().bottom;
 
 // A column of hours for each day. A day out of `view` takes no focus and no press.
-export function calendarDaysHTML(tasks, days, { state, esc, icon, assigneeHTML, priorityHTML, statusNames, titleHTML, draft, eventTile, view }) {
+export function calendarDaysHTML(tasks, days, { state, esc, icon, assigneeHTML, priorityHTML, statusNames, leadHTML, titleHTML, draft, eventTile, view }) {
   const segments = hourlySegments(tasks, days);
   const fields = task => `<span class="calendar-event-fields field-box"><span class="calendar-event-assignee" title="${esc(task.assignee || 'Unassigned')}">${assigneeHTML(task)}</span><span class="field-chip field-chip-status" ${taskColorAttributes(state,'status',task.status)} title="${esc(statusNames[task.status] || task.status)}">${esc(statusNames[task.status] || task.status)}</span>${priorityHTML(task)}</span>`;
   const grip = (s, end) => {
@@ -24,8 +25,8 @@ export function calendarDaysHTML(tasks, days, { state, esc, icon, assigneeHTML, 
     const { hours } = s, tile = `calendar-timed-card${oneTime(s.task) ? ' one-time' : ''}`;
     if (s.task === draft?.task) return draft.html(`${position};width:calc(${100/s.columns}% - 4px)`, hours);
     if (s.task.data_source) return eventTile(s.task, { className: tile, style: position });
-    const id = esc(s.task.id), title = esc(s.task.title), repeats = repeatLabel(s.task) && `, ${esc(repeatLabel(s.task))}`;
-    return cardTile(state.config, s.task, "div", tile, `data-calendar-card="${id}" data-id="${id}" style="${position};--task-field-color:${taskFieldColor(state,'status',s.task.status)}"`, `<button type="button" data-action="task-open" data-id="${id}" class="calendar-card-title" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight" title="${title}, ${hours}${repeats}" aria-label="Open ${title}, ${hours}${repeats}"><strong>${repeatMarkHTML(s.task, esc, icon)}${titleHTML(s.task)}</strong><span class="calendar-event-time">${hours}</span>${fields(s.task)}</button>${grip(s,'start')}${grip(s,'due')}`);
+    const id = esc(s.task.id), title = esc(s.task.title), says = [hours, typeWord(state.config, s.task), repeatLabel(s.task)].filter(Boolean).map(text => `, ${esc(text)}`).join('');
+    return cardTile(state.config, s.task, "div", tile, `data-calendar-card="${id}" data-id="${id}" style="${position};--task-field-color:${cardColor(state,s.task)}"`, `<button type="button" data-action="task-open" data-id="${id}" class="calendar-card-title" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight" title="${title}${says}" aria-label="Open ${title}${says}"><strong>${leadHTML(s.task)}${titleHTML(s.task)}</strong><span class="calendar-event-time">${hours}</span>${fields(s.task)}</button>${grip(s,'start')}${grip(s,'due')}`);
   };
   return days.map(day=>`<div class="calendar-hours-day${isWeekend(day)?' weekend':''}" data-calendar-date="${day}"${view.includes(day)?'':' inert'}>${Array.from({length:24},(_,hour)=>`<button type="button" class="calendar-hour-slot" data-hour="${hour}" aria-label="New card on ${day} at ${minuteTime(hour*60)}"></button>`).join('')}${segments.filter(s=>s.day===day).map(event).join('')}</div>`);
 }

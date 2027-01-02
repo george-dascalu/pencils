@@ -12,7 +12,8 @@ const row = async () => {
   await page.evaluate(() => { window.app.setting.open(); window.app.setting.openTabById("pencils"); });
   return (await settingsWindow()).locator(".setting-item", { hasText: "Names of the files" });
 };
-const dialog = (settings) => settings.locator("xpath=ancestor::body").locator(".modal", { has: page.locator(".pencils-names") });
+// Obsidian 1.16 has its settings in a window of their own, so the dialog is there too.
+const dialog = (settings) => settings.page().locator(".modal", { has: settings.page().locator(".pencils-names") });
 
 test.describe("files with an ID as the name", () => {
   useObsidian(old);

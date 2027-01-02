@@ -1,6 +1,5 @@
 // Owner request, 1 January 2027: "I want to move a card by pressing down on it first." In Week a press
-// lifts the card, and then the card follows the pointer from the place where it was pressed. A swipe that
-// starts on a card without that press scrolls.
+// lifts the card, and then the card moves (calendar-carry.spec.mjs). A swipe that starts on a card without that press scrolls.
 import { test, expect, useApp, onDevices } from "../fixtures.mjs";
 import { reveal } from "../helpers/menu-controls.mjs";
 
@@ -48,20 +47,6 @@ test("a press lifts a timed card, a short card and an all-day bar, and a short c
   }
 });
 
-test("the lifted card follows the pointer from the place of the press, and its old place fades", { tag: "@gate" }, async ({ page, device }) => {
-  await page.setViewportSize({ width: 1600, height: 900 }); // a day as wide as the copy of the card, or wider
-  const { cards, at, saved } = await open(page, device);
-  const b = await at(cards.long).boundingBox(), grab = { x: 40, y: 90 };
-  await page.mouse.move(b.x + grab.x, b.y + grab.y);
-  await page.mouse.down();
-  await page.mouse.move(b.x + grab.x + 240, b.y + grab.y + 32, { steps: 6 });
-  const copy = page.locator(".calendar-drag-preview .calendar-timed-card");
-  await expect.poll(async () => { const c = await copy.boundingBox(); return [Math.round(c.x - b.x), Math.round(c.y - b.y)]; }).toEqual([240, 32]);
-  await expect(at(cards.long)).toHaveCSS("opacity", "0.4");
-  await page.mouse.up();
-  await expect.poll(async () => { const t = await saved(cards.long); return [t.start, t.start_time, t.due_time]; }).toEqual(["2026-11-03", "09:30", "11:30"]);
-});
-
 test("a press on a grip changes the length and does not lift the card", async ({ page, device }) => {
   const { cards, at } = await open(page, device);
   await at(cards.long).hover();
@@ -85,7 +70,7 @@ onDevices(["ipad", "phone"], () => test("a held finger lifts a card with the sam
   await expect(at(cards.long)).toHaveClass(/calendar-armed/);
   await expect.poll(() => lifted(at(cards.long))).toBe(true);
   for (let i = 1; i <= 8; i++) await touch("touchMove", { x: p.x, y: p.y + 4 * i });
-  await expect(page.locator(".calendar-drag-preview .calendar-event-time")).toHaveText("09:30 – 11:30");
+  await expect(page.locator(".calendar-carried .calendar-event-time")).toHaveText("09:30 – 11:30");
   await touch("touchEnd");
   await expect.poll(async () => (await saved(cards.long)).start_time).toBe("09:30");
 }));

@@ -4,15 +4,6 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 
 ## Unreleased
 
-### Changed
-- **F0.25-28** The messages, labels and help texts of the app and of the Obsidian plugin are in Simplified Technical English (ASD-STE100): short sentences, one meaning for each word, and a clear next step.
-  - Some names are different now, for example **Turn on auto sync** and **Text format** in the settings.
-  - The words "Saving…" and "Loading…" stay, because they say that the app is busy.
-- **F0.25-31** In Obsidian on iPhone and iPad, the panel of the projects starts with your projects.
-  - The row with two icons is gone. “Find a card” and “New project” are in the ⋯ menu of the panel, with their names. On the computer, the two icons stay.
-  - Each line has the height of a finger (44 px), and so has the ⋯ of a project. Before, that ⋯ was small and not easy to press.
-  - A folder with no projects has a button “New project”.
-  - With a version of Obsidian before 1.16, the two icons stay, because the panel has no ⋯ menu there.
 ### Added
 - **F0.25-32** One line of text logs into a tracker, such as “Weight: 71.4 kg”.
   - It works in the inbox note of Obsidian and for text that an iPhone Shortcut sends.
@@ -22,9 +13,30 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - Pencils does not guess. A line that fits no tracker, or more than one, becomes a card, as before. A plan for tomorrow becomes a card too.
   - A Shortcut can send the time of the phone with the text, because the clock of the server can show a different hour. “Today” and “tomorrow” then count from that time too.
   - The help page “An entry from one line” has all the words.
+- **F0.25-30** The Calendar shows what type a card is.
+  - The icon of the type stands before the name in Week, Month, Agenda, the Unscheduled list and the list of the Timeline. A plain task has no icon, so the other types are easy to find.
+  - A card of a type without a status, such as a meal, has the colour of its type. The other cards keep the colour of their status.
+  - A row above the days has each type with its number of cards. Press a type to hide it, and press it again to show it. On a phone, the row comes with the search.
+  - On a narrow card, the ID goes away and the name stays. Month on a phone now shows the names.
+  - Settings → Card types has two new icons: Meal and Exercise. Update Pencils on all your devices before you choose one of them, because an earlier version cannot read it.
+- **F0.25-29** After you move a card in Week, the message has an Undo button.
 
 ### Changed
 - **F0.25-32** The notice after a run of the inbox note gives the number of the new cards and of the new entries.
+- **F0.25-31** In Obsidian on iPhone and iPad, the panel of the projects starts with your projects.
+  - The row with two icons is gone. “Find a card” and “New project” are in the ⋯ menu of the panel, with their names. On the computer, the two icons stay.
+  - Each line has the height of a finger (44 px), and so has the ⋯ of a project. Before, that ⋯ was small and not easy to press.
+  - A folder with no projects has a button “New project”.
+  - With a version of Obsidian before 1.16, the two icons stay, because the panel has no ⋯ menu there.
+- **F0.25-29** In Week, the card itself moves when you drag it.
+  - It goes from place to place in steps, and its old place is a dashed outline. There is no second picture under the pointer.
+  - The new day and time stand above the card, and its start also stands beside the hours.
+  - Drag a card to the all-day row to make it an all-day card. Drag an all-day card to the hours to give it a time.
+  - At the edge of the week, the days wait for a moment and then move slowly. Before, they ran away.
+  - On a touch screen, a shorter hold lifts the card. A small slip of the finger or the mouse moves nothing.
+- **F0.25-28** The messages, labels and help texts of the app and of the Obsidian plugin are in Simplified Technical English (ASD-STE100): short sentences, one meaning for each word, and a clear next step.
+  - Some names are different now, for example **Turn on auto sync** and **Text format** in the settings.
+  - The words "Saving…" and "Loading…" stay, because they say that the app is busy.
 
 ## 0.25.27 — 2027-01-02
 

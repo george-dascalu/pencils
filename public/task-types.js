@@ -1,6 +1,9 @@
 // @ts-check
 // Shared by new-project defaults, task editors and the Markdown schema.
+import { fieldOn } from "./card-fields.js";
 import { themeMatch, validColor } from "./color-model.js";
+import { esc } from "./escape.js";
+import { configOf } from "./source-join.js";
 export const DEFAULT_TASK_TYPES = Object.freeze([
   "epic", "milestone", "story", "task", "activity", "bug",
 ]);
@@ -9,7 +12,7 @@ export const DEFAULT_TASK_TYPES = Object.freeze([
 // first.
 export const TYPE_ICONS = Object.freeze([
   "task", "story", "epic", "milestone", "bug", "activity", "check", "checklist", "flag", "star", "idea", "leaf",
-  "home", "person", "people", "calendar", "clock", "sun", "tag", "file", "link", "comment", "cost", "folder", "repeat", "archive",
+  "meal", "exercise", "home", "person", "people", "calendar", "clock", "sun", "tag", "file", "link", "comment", "cost", "folder", "repeat", "archive",
 ]);
 // The built-in types' colours (styles.css); other types take the text's muted colour.
 export const DEFAULT_TYPE_COLORS = Object.freeze({ epic: "#958258", bug: "#b87969", milestone: "#8780ad", story: "#789180" });
@@ -30,6 +33,17 @@ export function typeIcon(icon, config, type) {
   const svg = icon(typeIconName(config, type)), [light, dark] = typeColors(config, type);
   // light-dark() follows the theme's color-scheme (appearance.js); the plain colour serves engines without it.
   return light ? svg.replace("<svg ", `<svg style="color:${light};color:light-dark(${light}, ${dark})" `) : svg;
+}
+/** The open project or the project of the card can have the field Type off. @param {any} config @param {any} card */
+export const typeShown = (config, card) => [config, configOf(config, card)].every((one) => fieldOn(one, "type"));
+// The name of a type where the Calendar and the Timeline say what a card is (F0.25-30). The plain type says nothing, as in List on
+// a phone, so the other types are easy to find.
+/** @param {any} config @param {any} card */
+export const typeWord = (config, card) => (!card.type || card.type === "task" || !typeShown(config, card) ? "" : card.type.replace(/^./, (/** @type {string} */ c) => c.toUpperCase()));
+/** That word as an icon before the name of the card. @param {(name: string) => string} icon @param {any} config @param {any} card */
+export function typeMark(icon, config, card) {
+  const { type } = card, word = esc(typeWord(config, card)), own = type && Object.hasOwn(DEFAULT_TYPE_COLORS, type) ? /** @type {Record<string, string>} */ (DEFAULT_TYPE_COLORS)[type] : "";
+  return word && `<span class="type-mark" role="img" aria-label="${word}" title="${word}"${own ? ` style="color:${own}"` : ""}>${typeIcon(icon, configOf(config, card), type)}</span>`;
 }
 /**
  * A type's light- and dark-mode colours (F0.22-72), only valid #rrggbb ones; one chosen for one mode

@@ -5,6 +5,18 @@
 @media (min-width: 601px) and (pointer: fine) { .main.project-main > #view-content[data-layout-view="calendar"] { padding-bottom: 6px; } }
 #view-content[data-layout-view="calendar"] > :is(.calendar-scroll, .calendar-agenda) { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: none; }
 #view-content[data-layout-view="calendar"] > .calendar-scroll:has(.calendar-hourly) { overflow: hidden; }
+/* The types of the cards here (F0.25-30, calendar-types.js). A press hides a type, and its name then has a line through it. */
+.calendar-types { display: flex; flex: none; gap: 4px; padding: 2px 2px 6px; overflow: auto hidden; overscroll-behavior: none; scrollbar-width: none; }
+.calendar-types > button { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: var(--control-height); padding: 0 8px; border: 0; border-radius: var(--field-radius); background: none; color: var(--ink); font-size: 13px; white-space: nowrap; cursor: pointer; }
+@media (hover: hover) { .calendar-types > button:hover { background: var(--surface-soft); } }
+.calendar-types > button > .icon { width: 14px; height: 14px; }
+.calendar-types > button > small, .calendar-types > [aria-checked="false"] { color: var(--muted); font-size: inherit; }
+.calendar-types > [aria-checked="false"] > span { text-decoration: line-through; }
+.calendar-types > [aria-checked="false"] > .icon { opacity: .5; }
+/* On a phone the row comes with the search (view-tools.js), and stays while it hides a type. */
+@media (max-width: 600px) {
+  html:not([data-tools]) .main:not(:has(#view-toolbar :is(.filter-active, .filter-count, #search:not(:placeholder-shown)))) .calendar-types:not(:has([aria-checked="false"])) { display: none; }
+}
 .calendar-agenda { align-content: start; }
 .calendar-scroll {
   max-width: 100%;
@@ -110,7 +122,7 @@
 .calendar-drag-preview.calendar { position: fixed; z-index: 220; display: grid; grid-template-columns: none; gap: 4px; pointer-events: none; border: 0; min-width: 0; }
 .calendar-drag-hint { justify-self: start; max-width: calc(100vw - 16px); padding: 2px 8px; border: 1px solid var(--line); border-radius: var(--field-radius, 6px); background: var(--surface); color: var(--muted); font-size: var(--type-small); }
 /* Even a short or narrow event needs room for its title and live hours while it moves. */
-.calendar-drag-preview .calendar-timed-card { min-height: calc(var(--control-height) * 2); min-width: min(200px, calc(100vw - 16px)); }
+.calendar-drag-preview .calendar-timed-card { border-radius: var(--field-radius); min-height: calc(var(--control-height) * 2); min-width: min(200px, calc(100vw - 16px)); }
 /* An event of a calendar link: the colour of its calendar on its left edge, and no grips, because nobody can move it here. */
 .calendar-event, .calendar .calendar-event.calendar-task { --task-field-color: var(--event-color); cursor: pointer; }
 .calendar-event:not(.calendar-timed-card) { border: 1px solid var(--line); border-left: 3px solid var(--event-color); border-radius: 4px; background: var(--surface); }
@@ -182,6 +194,7 @@
   left: clamp(8px, var(--x), 100% - var(--width) - 8px); top: clamp(8px, var(--y), 100% - var(--below) - var(--height) - 8px);
   display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: var(--menu-radius, 10px); background: var(--surface); box-shadow: var(--shadow-popover);
 }
+#view-content:has(> .calendar-types) > .calendar-unscheduled { --y: calc(var(--control-height) + 16px); } /* its first place is below the types */
 @keyframes calendar-unscheduled-in { from { opacity: 0; transform: translateY(12px) scale(.98); } }
 .calendar-unscheduled[data-opening] { animation: calendar-unscheduled-in var(--panel-motion) both; }
 .calendar-unscheduled[data-popup-closing] { opacity: 0; transition: opacity var(--motion-quick) var(--ease-leave); }
@@ -195,16 +208,16 @@
 .calendar-unscheduled .control-label { display: none; }
 .calendar-unscheduled > input { flex: none; margin: 4px; }
 .calendar-unscheduled-list { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: none; }
-.calendar-plan-row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: var(--control-height); padding: 0 0 0 12px; border: 0; cursor: grab; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.calendar-plan-row { grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; min-height: var(--control-height); padding: 0 0 0 12px; border: 0; cursor: grab; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 .calendar-plan-row + .calendar-plan-row { border-top: 1px solid var(--line); }
 .agenda-row.calendar-armed { background: var(--selected); }
 .calendar-plan-row > .agenda-task { cursor: inherit; }
 .calendar-plan-row > .calendar-dates { border-color: transparent; background: transparent; color: var(--muted); }
 .calendar-unscheduled-mark { display: flex; color: var(--task-field-color, var(--muted)); }
 /* The copy that goes with the pointer has the time of the place below the name. */
-.calendar-drag-preview .calendar-plan-row { grid-template-columns: auto minmax(0, 1fr); gap: 0 8px; height: auto !important; padding: 4px 12px; border: 1px solid var(--line); border-radius: var(--field-radius, 6px); }
+.calendar-drag-preview .calendar-plan-row { grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; height: auto !important; padding: 4px 12px; border: 1px solid var(--line); border-radius: var(--field-radius, 6px); }
 .calendar-drag-preview .calendar-plan-row > .agenda-task { min-height: 0; padding-block: 4px; }
-.calendar-drag-preview .calendar-plan-row > .calendar-dates { grid-column: 2; justify-self: start; width: auto !important; height: auto !important; min-width: 0 !important; min-height: 0 !important; padding: 0 0 4px; }
+.calendar-drag-preview .calendar-plan-row > .calendar-dates { grid-column: 1; justify-self: start; width: auto !important; height: auto !important; min-width: 0 !important; min-height: 0 !important; padding: 0 0 4px; }
 .calendar-drag-preview .calendar-plan-row > .calendar-dates:has(> span:empty), .calendar-drag-preview .calendar-plan-row > .calendar-dates > .icon { display: none; }
 /* The label under a copy in Agenda has the new date, so the copy has only the name. */
 .calendar-drag-preview .agenda-row:not(.calendar-plan-row) { grid-template-columns: minmax(0, 1fr); height: auto !important; border: 1px solid var(--line); border-radius: var(--field-radius, 6px); }
@@ -340,9 +353,12 @@
 @media (pointer: coarse) { .calendar-task:not([data-calendar-lifted]) > .calendar-resize > span { opacity: 0; } }
 @container (max-height: 40px) {
   .calendar-timed-card > .calendar-card-title { padding-block: 0; justify-content: center; }
-  .calendar-timed-card strong { flex-shrink: 0; line-height: 1; }
-  .calendar-timed-card span:not(.task-repeat-mark) { display: none; }
+  .calendar-timed-card strong { flex-shrink: 0; line-height: 1; overflow: clip visible; } /* the foot of a letter is below the line */
+  .calendar-timed-card .type-mark { vertical-align: top; }
+  .calendar-timed-card .type-mark > .icon { width: 12px; height: 12px; }
+  .calendar-timed-card span:not(.task-repeat-mark, .type-mark) { display: none; }
 }
+@container (max-height: 16px) { .calendar-timed-card strong { margin-block-end: 2px; } } /* one pixel up, for the same letters */
 /* The height of a card with one time says nothing about its length, so its time stays, beside the name. */
 @container (max-height: 40px) and (min-width: 92px) { /* a tile of 96px */
   .one-time > .calendar-card-title { flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; }
@@ -365,12 +381,27 @@
 .calendar-time-resize:is(:hover, :focus-visible)::after { border-color: var(--green); background: var(--green); }
 .calendar-timed-card[data-calendar-active] > .calendar-time-resize { opacity: 1; pointer-events: auto; }
 .calendar-timed-card[data-calendar-active] > .calendar-card-title { border-color: var(--task-field-color); box-shadow: 0 0 0 1px color-mix(in srgb, var(--task-field-color) 40%, transparent); }
-/* In Week a press lifts a card, and then the card follows the pointer (F0.24-72). */
+/* In Week a press lifts a card (F0.24-72), and then the card itself goes from place to place (F0.25-29): .calendar-carried is
+   the card at its next place, and .calendar-origin the outline at its old one. The card of the press stays in the page,
+   because a browser ends a touch when its element goes away. */
+.calendar-carried { pointer-events: none; }
+.calendar-task:is(.calendar-carried, .calendar-origin) { outline: none; }
+.calendar-timed-card.calendar-carried { z-index: 5; }
+.calendar .calendar-task.calendar-carried { z-index: 3; }
+:is(.calendar-timed-card.calendar-carried > .calendar-card-title, .calendar-task.calendar-carried) { box-shadow: var(--shadow-popover); }
+:is(.calendar-carried, .calendar-origin) > :is(.calendar-resize, .calendar-time-resize) { display: none; }
+.calendar-hourly :is(.calendar-timed-card.calendar-origin > .calendar-card-title, .calendar-task.calendar-origin) { border: 1px dashed var(--muted); background: none; box-shadow: none; }
+.calendar-origin > .calendar-card-title > *, .calendar-task.calendar-origin > .calendar-card-title { opacity: 0; }
+.calendar-hour-mark { position: absolute; right: 4px; top: 0; z-index: 1; margin-top: 2px; padding: 0 4px; border-radius: var(--field-radius); background: var(--selected); color: var(--green); font-size: var(--type-small); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.4; }
 .calendar-hourly :is(.calendar-timed-card > .calendar-card-title, .calendar-task) { transition: box-shadow var(--motion-quick) var(--ease-enter); }
 .calendar-hourly :is(.calendar-timed-card, .calendar-task).calendar-armed { z-index: 4; cursor: grabbing; }
-.calendar-hourly :is(.calendar-timed-card.calendar-armed:not(.calendar-dragging) > .calendar-card-title, .calendar-task.calendar-armed:not(.calendar-dragging)) { box-shadow: var(--shadow-popover); }
-.calendar-hourly .calendar-timed-card.calendar-dragging:not(.calendar-time-resizing) { opacity: .4; }
+.calendar-hourly :is(.calendar-timed-card.calendar-armed:not(.calendar-origin) > .calendar-card-title, .calendar-task.calendar-armed:not(.calendar-origin)) { box-shadow: var(--shadow-popover); }
 .calendar-timed-card strong { font-weight: 600; }
+/* On a narrow card the name is more useful than the ID. */
+:is(.calendar-week, .calendar-drag-preview) > .calendar-task { container-type: inline-size; }
+@container (max-width: 130px) { :is(.calendar-timed-card, .calendar-task) .card-key { display: none; } }
+/* The edges that change the dates show only on a lifted card there, so the name can have their space. */
+@media (pointer: coarse) { @container (max-width: 130px) { .calendar-task:not([data-calendar-lifted]) > .calendar-card-title { padding-inline: 6px 2px; } } }
 .calendar-timed-card .calendar-event-fields { display: none; flex: none; width: 100%; margin-block: 4px; }
 .calendar-event-assignee { flex: 1; min-width: 0; }
 .calendar-event-fields .task-assignee { width: 100%; height: var(--list-field-height); font-size: var(--type-small); }
@@ -492,8 +523,8 @@
 .week-board-card.calendar-armed { outline: 2px solid var(--green); box-shadow: var(--shadow-popover); }
 .week-board-title { min-width: 0; padding: 2px 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: var(--type-body); text-align: start; cursor: pointer; }
 .week-board-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35; overflow-wrap: anywhere; }
-.week-board-type { margin-inline-end: 4px; }
-.week-board-type > .icon { width: 14px; height: 14px; vertical-align: -2px; }
+:is(.week-board-type, .type-mark) { margin-inline-end: 4px; }
+:is(.week-board-type, .type-mark) > .icon { width: 14px; height: 14px; vertical-align: -2px; }
 .week-board-name > .card-key { color: var(--muted); }
 /* The field box spans the card; a long date range is cut with an ellipsis before the status shrinks below its minimum (controls.css). */
 /* Its box is drawn at list-chip height inside the taller targets (controls.css); the margin takes

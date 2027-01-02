@@ -52,7 +52,7 @@ test("in Week a card with one time moves as it is, and its lower edge gives it a
   await page.mouse.move(box.x + 40, box.y + 6);
   await page.mouse.down();
   await page.mouse.move(box.x + 40, box.y + 6 - hour, { steps: 8 });
-  await expect(page.locator(".calendar-drag-preview .calendar-event-time")).toHaveText("14:45");
+  await expect(page.locator(".calendar-carried .calendar-event-time")).toHaveText("14:45");
   await page.mouse.up();
   await expect.poll(saved).toEqual(["2026-11-03", "14:45", "2026-11-03", "14:45"]);
   await expect(tile.locator(".calendar-event-time")).toHaveText("14:45");

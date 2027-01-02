@@ -19,7 +19,7 @@ const MOVES = {
   "calendar-create.js": [2, "the inline title editor comes into view"],
   "calendar-hours.js": [2, "the hours scroll while a time range is dragged at an edge"],
   "calendar-zoom.js": [3, "zoom keeps the hour under the pointer, and the Week grid is followed while it scrolls"],
-  "calendar.js": [15, "a drag scrolls at the edges (4), Week and Planner stand on their first day (1), glide to a day, or go there at once, also past the days drawn (3), show the whole day of a new card (1), and hold their days, hours and rows when days are added, the strip grows or the rows change (4), Month stays on its week (1), and a redraw puts the grid of the Planner back where it was, because it can clear it first (1)"],
+  "calendar.js": [17, "a drag scrolls at the edges (4), the all-day row shows the place of the card in it (1), Week goes on from where a drop left it (1), Week and Planner stand on their first day (1), glide to a day, or go there at once, also past the days drawn (3), show the whole day of a new card (1), and hold their days, hours and rows when days are added, the strip grows or the rows change (4), Month stays on its week (1), and a redraw puts the grid of the Planner back where it was, because it can clear it first (1)"],
   "canvas-pro.js": [1, "the outline starts at the top"],
   "date-picker.js": [1, "the chosen time comes to the middle of the list of times"],
   "document-sheet.js": [13, "the sheet draws its own cells from the scroll position"],

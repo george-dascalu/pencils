@@ -60,7 +60,7 @@ onDevices(["desktop", "ipad"], () => test("the list floats over the week and sta
     await expect(page.locator(".calendar-placement")).toBeVisible();
     const copy = page.locator(".calendar-drag-preview .calendar-plan-row");
     await expect(copy, "the copy under the pointer has its new time").toContainText(at === 9 ? "09:00 – 10:00" : "11:00 – 12:00");
-    expect(await copy.evaluate((el) => { const [mark, name, time] = [...el.children].map((part) => part.getBoundingClientRect()); return [name.left - mark.right <= 12, time.top >= name.bottom - 1, Math.abs(time.left - name.left) <= 2]; })).toEqual([true, true, true]);
+    expect(await copy.evaluate((el) => { const [name, mark, time] = [...el.children].map((part) => part.getBoundingClientRect()); return [mark.left - name.right <= 12, time.top >= name.bottom - 1, Math.abs(time.left - name.left) <= 2]; })).toEqual([true, true, true]);
     await page.mouse.up();
     await expect(page.locator(`.calendar-timed-card[data-id="${cards[name].id}"]`)).toBeVisible();
     await expect(list(page), "it stays for the next card").toHaveCSS("opacity", "1");

@@ -10,7 +10,6 @@ import { configOf, newCardProject, NO_NEW_CARDS } from "./source-join.js";
 import { sourceReadOnly } from "./source-model.js";
 import { taskColorAttributes } from "./task-colors.js";
 import { priorityLabel, priorityOptions } from "./task-priority.js";
-import { typeIcon } from "./task-types.js";
 import { contextualPopoverSelector } from "./toolbar-scroll.js";
 import { keepsWork } from "./unsent-work.js";
 import { randomUUID } from "./uuid.js";
@@ -22,8 +21,8 @@ const ORDER = {
   created: (a, b) => String(b.created ?? "").localeCompare(String(a.created ?? "")),
 };
 
-// `iconSelect` and `name`, a card's title as HTML, are those of the calendar.
-export function unscheduledList(ctx, iconSelect, name) {
+// `iconSelect` and `name`, a card's title as HTML, are those of the calendar. `note` says if a card type is hidden.
+export function unscheduledList(ctx, iconSelect, name, note) {
   const { state, esc, icon, storage } = ctx;
   let open = false, cards = [], project = null, sort = storage.get("calendar-unscheduled-sort", "priority");
   let query = null, title = "", request = null, busy = false; // the search while it is open, and the card of the last line
@@ -35,14 +34,14 @@ export function unscheduledList(ctx, iconSelect, name) {
 
   function row(t) {
     const config = configOf(state.config, t), priority = t.priority || "none";
-    const mark = fieldOn(config, "priority") ? `<span class="calendar-unscheduled-mark" ${taskColorAttributes(state, "priority", priority)} title="Priority: ${esc(priorityLabel(priority))}">${icon(`priority-${priority}`)}<span class="sr-only">${esc(priorityLabel(priority))} priority</span></span>` : `<span class="calendar-unscheduled-mark">${typeIcon(icon, config, t.type)}</span>`;
-    return cardTile(state.config, t, "div", "agenda-row calendar-plan-row", `data-calendar-card="${esc(t.id)}"`, `${mark}<button type="button" class="agenda-task" data-action="task-open" data-id="${esc(t.id)}" title="${esc(t.title)}"><span>${name(t)}</span></button><button type="button" class="icon-button calendar-dates" data-calendar-dates="${esc(t.id)}" aria-label="Edit dates for ${esc(t.title)}" title="Set dates" aria-haspopup="dialog" aria-expanded="false"${sourceReadOnly(t, "due") ? " disabled" : ""}>${icon("calendar")}<span></span></button>`); // a drag writes its time in the empty part
+    const mark = fieldOn(config, "priority") ? `<span class="calendar-unscheduled-mark" ${taskColorAttributes(state, "priority", priority)} title="Priority: ${esc(priorityLabel(priority))}">${icon(`priority-${priority}`)}<span class="sr-only">${esc(priorityLabel(priority))} priority</span></span>` : "<span></span>";
+    return cardTile(state.config, t, "div", "agenda-row calendar-plan-row", `data-calendar-card="${esc(t.id)}"`, `<button type="button" class="agenda-task" data-action="task-open" data-id="${esc(t.id)}" title="${esc(t.title)}"><span>${name(t)}</span></button>${mark}<button type="button" class="icon-button calendar-dates" data-calendar-dates="${esc(t.id)}" aria-label="Edit dates for ${esc(t.title)}" title="Set dates" aria-haspopup="dialog" aria-expanded="false"${sourceReadOnly(t, "due") ? " disabled" : ""}>${icon("calendar")}<span></span></button>`); // a drag writes its time in the empty part
   }
   const sorts = () => SORTS.filter(([key]) => key !== "priority" || fieldOn(state.config, "priority"));
   const sorted = () => sorts().some(([key]) => key === sort) ? sort : "title";
   function rows() {
     const words = (query ?? "").trim().toLowerCase(), found = cards.filter((t) => `${t.key ?? ""} ${t.title}`.toLowerCase().includes(words)).sort(ORDER[sorted()]);
-    return found.map(row).join("") || `<p class="field-hint">${cards.length ? "No card has this text." : "All cards that match are scheduled."}</p>`;
+    return found.map(row).join("") || `<p class="field-hint">${cards.length ? "No card has this text." : `All cards that match are scheduled.${note()}`}</p>`;
   }
   // The calendar calls this at each draw, also while the list is closed.
   function html(undated) {
