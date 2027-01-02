@@ -5,14 +5,14 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Added
-- **F0.25-19** A card can have one time, such as a call at 15:45.
+- **F0.25-20** A card can have one time, such as a call at 15:45.
   - In the dates panel, choose the first entry in the list of times for the end: "One time". The end is then the same as the start.
   - Each view writes the time once. Week shows the card as high as half an hour, with the time beside the name where there is space.
   - Pull an edge of the card in Week to give it a length again.
   - In Obsidian, restart Obsidian on your computer and open Pencils first. Until then, Pencils does not save a card with one time in that vault. A phone or iPad with an older plugin shows your projects, but it saves no change until it has the new version.
 
 ### Changed
-- **F0.25-19** An event of a calendar that has no length shows one time. Before, it showed 15 minutes that it did not have.
+- **F0.25-20** An event of a calendar that has no length shows one time. Before, it showed 15 minutes that it did not have.
 
 ## 0.25.17 — 2027-01-02
 

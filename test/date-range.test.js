@@ -44,7 +44,7 @@ test("a fault names the field and the way out", () => {
   assert.deepEqual(rangeFault(from), { field: "due", text: `The end is before the start. Choose ${fifth} or later.` });
   assert.deepEqual(rangeFault(from, true), { field: "start", text: `The start is after the end. Choose ${third} or earlier.` }, "where a source keeps the end");
   assert.deepEqual(rangeFault({ ...hour, due_time: "15:30" }), { field: "due_time", text: "The end is before the start. Choose 15:45 or later." });
-  assert.equal(rangeFault({ ...hour, due_time: "15:45" }), null, "a card with one time (F0.25-19)");
+  assert.equal(rangeFault({ ...hour, due_time: "15:45" }), null, "a card with one time (F0.25-20)");
   assert.deepEqual(rangeFault({ ...hour, start_time: "1" }), { field: "start_time", text: "Write a time, such as 16:45." });
   assert.deepEqual(rangeFault({ ...hour, due_time: "" }), { field: "due_time", text: "Write a time, such as 16:45." });
 });

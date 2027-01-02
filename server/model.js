@@ -220,7 +220,7 @@ export function validDate(value) {
       new Date(value).toISOString().slice(0, 10) === value)
   );
 }
-// A card with one time starts and ends at that minute (F0.25-19). Versions with form 2 of the files cannot read it.
+// A card with one time starts and ends at that minute (F0.25-20). Versions with form 2 of the files cannot read it.
 export const oneTime = (data) => Boolean(data?.start_time) && data.start === data.due && data.start_time === data.due_time;
 export function validateDates(data) {
   if (!validDate(data.start)) fail("Start must be a valid date.");
