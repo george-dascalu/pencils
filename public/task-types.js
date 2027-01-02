@@ -34,10 +34,12 @@ export function typeIcon(icon, config, type) {
   // light-dark() follows the theme's color-scheme (appearance.js); the plain colour serves engines without it.
   return light ? svg.replace("<svg ", `<svg style="color:${light};color:light-dark(${light}, ${dark})" `) : svg;
 }
+/** The open project or the project of the card can have the field Type off. @param {any} config @param {any} card */
+export const typeShown = (config, card) => [config, configOf(config, card)].every((one) => fieldOn(one, "type"));
 // The name of a type where the Calendar and the Timeline say what a card is (F0.25-30). The plain type says nothing, as in List on
-// a phone, so the other types are easy to find. The open project or the project of the card can have the field Type off.
+// a phone, so the other types are easy to find.
 /** @param {any} config @param {any} card */
-export const typeWord = (config, { type, project }) => (!type || type === "task" || ![config, configOf(config, { project })].every((one) => fieldOn(one, "type")) ? "" : type.replace(/^./, (/** @type {string} */ c) => c.toUpperCase()));
+export const typeWord = (config, card) => (!card.type || card.type === "task" || !typeShown(config, card) ? "" : card.type.replace(/^./, (/** @type {string} */ c) => c.toUpperCase()));
 /** That word as an icon before the name of the card. @param {(name: string) => string} icon @param {any} config @param {any} card */
 export function typeMark(icon, config, card) {
   const { type } = card, word = esc(typeWord(config, card)), own = type && Object.hasOwn(DEFAULT_TYPE_COLORS, type) ? /** @type {Record<string, string>} */ (DEFAULT_TYPE_COLORS)[type] : "";

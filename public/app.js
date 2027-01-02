@@ -358,6 +358,7 @@ const storage = {
 };
 installCardIds({ storage, renderView });
 const state = {
+  made: new Set(), // the cards that this page made: the Calendar shows the type of a new one (calendar-types.js)
   organisations: [],
   organisation: null,
   directoryPage: null,
@@ -523,7 +524,9 @@ async function api(url, options = {}) {
   if ((options.method || "GET") === "GET" || url.endsWith("/presence") || options.keepalive) return request(url, options);
   writing++;
   try {
-    return await request(url, options);
+    const answer = await request(url, options);
+    if (options.method === "POST" && url.endsWith("/tasks")) state.made.add(answer.id);
+    return answer;
   } finally {
     writing--;
   }

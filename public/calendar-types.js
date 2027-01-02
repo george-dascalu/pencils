@@ -2,29 +2,30 @@
 // A press hides a type in each layout, and in the list of cards with no date. The choice is for this visit only, because a card
 // that is not there after a reload is a riddle. Trackers and other calendars have the Data sources menu.
 import { fieldOn } from "./card-fields.js";
-import { typeIcon } from "./task-types.js";
+import { typeIcon, typeShown } from "./task-types.js";
 import { isTracker } from "./tracker-model.js";
 
 export function calendarTypes(ctx) {
-  const { state, esc, icon, label, renderView } = ctx, off = new Map(); // each hidden type, with the time of the newest card of then
+  const { state, esc, icon, label, renderView } = ctx, off = new Set();
   let project = null, cards = [], names = [];
+  const typed = (t) => !isTracker(t) && typeShown(state.config, t);
   const says = (type, count) => `${label(type)}, ${count} ${count === 1 ? "card" : "cards"}`;
   const counter = (inPeriod) => { const shown = inPeriod(cards); return (type) => shown.filter((t) => t.type === type).length; };
   document.addEventListener("click", (e) => {
     const type = e.target.closest("[data-calendar-type]")?.dataset.calendarType;
     if (type === undefined) return;
-    if (!off.delete(type)) off.set(type, state.tasks.reduce((last, { created = "" }) => created > last ? created : last, ""));
+    if (!off.delete(type)) { off.add(type); state.made.clear(); }
     renderView(true);
   });
   return {
     // The cards to draw. `here` is true for a card that the Calendar can show. One type alone needs no row, and is never hidden.
     filter(all, here) {
       if (project !== state.project.id) { project = state.project.id; off.clear(); }
-      cards = fieldOn(state.config, "type") ? all.filter((t) => !isTracker(t) && here(t)) : [];
-      for (const { type, created } of cards) if (created > off.get(type)) off.delete(type); // a new card is never hidden
+      cards = fieldOn(state.config, "type") ? all.filter((t) => typed(t) && here(t)) : [];
+      for (const { id, type } of cards) if (state.made.has(id)) off.delete(type); // a card that a person makes here is never hidden
       const used = new Set(cards.map((t) => t.type));
       names = used.size > 1 ? [...new Set([...state.config.types, ...used])].filter((type) => used.has(type)) : [];
-      return names.length ? all.filter((t) => isTracker(t) || !off.has(t.type)) : all;
+      return names.length ? all.filter((t) => !typed(t) || !off.has(t.type)) : all;
     },
     html(inPeriod) {
       if (!names.length) return "";

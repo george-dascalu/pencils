@@ -204,26 +204,66 @@ test("Undo leaves a newer date as it is, and a move in another layout takes an o
   await first.to(0, 64);
   await page.mouse.up();
   await expect(message).toContainText("10:00 – 12:00");
-  // Another person gives it a new day.
+  // Another person gives it a new day and time.
   const now = (await app.store.snapshot(project.id)).tasks.find((t) => t.id === cards.long.id);
-  await app.store.updateTask(project.id, now.id, { revision: now.revision, start: "2026-11-05", due: "2026-11-05" });
+  await app.store.updateTask(project.id, now.id, { revision: now.revision, start: "2026-11-05", due: "2026-11-05", start_time: "12:00", due_time: "14:00" });
   await expect(page.locator(`${DAY("2026-11-05")} > .calendar-timed-card[data-id="${cards.long.id}"]`)).toBeVisible();
   await message.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(page.locator(".toast.error")).toContainText("“Pond survey” has a newer date now, so Undo did not change it.");
-  expect(await saved(cards.long)).toEqual(["2026-11-05", "10:00", "2026-11-05", "12:00"]);
+  expect(await saved(cards.long)).toEqual(["2026-11-05", "12:00", "2026-11-05", "14:00"]);
   await page.locator("[data-toast-close]").click();
   const second = await press(page, at(cards.long));
   await second.to(0, 64);
   await page.mouse.up();
-  await expect(message).toContainText("11:00 – 13:00");
+  await expect(message).toContainText("13:00 – 15:00");
   await (await reveal(page.locator("#calendar-mode"))).selectOption("month");
   const tile = page.locator(`.calendar-task[data-id="${cards.long.id}"]`), b = await tile.boundingBox();
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
   await page.mouse.down();
   await page.mouse.move(b.x + b.width / 2 - b.width * 1.2, b.y + b.height / 2, { steps: 8 });
   await page.mouse.up();
-  await expect.poll(() => saved(cards.long)).toEqual(["2026-11-04", "11:00", "2026-11-04", "13:00"]);
-  await expect(page.locator(".toast")).toHaveCount(0);
+  await expect.poll(() => saved(cards.long)).toEqual(["2026-11-04", "13:00", "2026-11-04", "15:00"]);
+  await expect(page.locator(".toast")).toHaveCount(0, { timeout: 1000 }); // it goes by itself after nine seconds
+});
+
+test("Undo of a move to the side leaves the time that another person gave the card meanwhile", async ({ page }) => {
+  const { cards, at, saved, project } = await open(page, [SURVEY]), message = page.locator(".toast", { hasText: "Pond survey" });
+  await page.route("**/tasks/**", async (route) => {
+    const now = (await app.store.snapshot(project.id)).tasks.find((t) => t.id === cards.long.id);
+    if (route.request().method() === "PATCH" && now.start_time === "09:00") await app.store.updateTask(project.id, now.id, { revision: now.revision, start_time: "14:00", due_time: "16:00" });
+    await route.fallback();
+  });
+  const { to } = await press(page, at(cards.long));
+  await to((await page.locator(DAY("2026-11-04")).boundingBox()).width, 0);
+  await page.mouse.up();
+  await expect(message).toBeVisible();
+  await expect.poll(() => saved(cards.long)).toEqual(["2026-11-04", "14:00", "2026-11-04", "16:00"]);
+  await expect(at(cards.long)).toContainText("14:00 – 16:00");
+  await message.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.poll(() => saved(cards.long)).toEqual(["2026-11-03", "14:00", "2026-11-03", "16:00"]);
+});
+
+test("the message is for the last move, also when an earlier save ends later, and it knows that a card is away", async ({ page }) => {
+  const { cards, at, saved, project } = await open(page, [SURVEY, ["rent", "Pay the rent", "2026-11-05", "09:00", "11:00"]]);
+  let answer;
+  await page.route(`**/tasks/${cards.long.id}`, async (route) => { if (route.request().method() === "PATCH") await new Promise((done) => { answer = done; }); await route.fallback(); });
+  for (const card of [cards.long, cards.rent]) {
+    const { to } = await press(page, at(card));
+    await to(0, 64);
+    await page.mouse.up();
+  }
+  const message = page.locator(".toast");
+  await expect(message).toContainText("Pay the rent");
+  answer();
+  await expect.poll(() => saved(cards.long)).toEqual(["2026-11-03", "10:00", "2026-11-03", "12:00"]);
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 300))); // nothing shows that the page has the answer
+  await expect(message).toHaveCount(1);
+  await expect(message).toContainText("Pay the rent");
+  const now = (await app.store.snapshot(project.id)).tasks.find((t) => t.id === cards.rent.id);
+  await app.store.deleteTask(project.id, now.id, now.revision);
+  await expect(at(cards.rent)).toHaveCount(0);
+  await message.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.locator(".toast.error")).toContainText("“Pay the rent” is not there now, so Undo did not change it.");
 });
 
 test.describe("a save that the server refuses", () => {

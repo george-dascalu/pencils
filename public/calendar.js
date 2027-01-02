@@ -682,21 +682,23 @@ export function calendarView(ctx) {
     return `${day(start)}${start === end || timedCard(t) ? "" : ` – ${day(end)}`} · ${timedCard(t) ? hoursText(t) : "All day"}`;
   };
   // A drop in Week has a message with Undo (F0.25-29), and only the last one shows.
-  let told = null;
+  let told = null, moves = 0;
   async function drop(card, changes, back = false, from = null) {
-    const { id, title } = card, week = mode === "week", project = state.project.id, keys = Object.keys(changes);
+    const { id, title } = card, week = mode === "week", project = state.project.id, move = ++moves, was = key => card[key] ?? null;
+    // Only what the move changed: another person can change the time while this move changes the day.
+    const keys = Object.keys(changes).filter(key => was(key) !== (changes[key] ?? null));
     const values = () => JSON.stringify(keys.map(key => task(id)[key] ?? null));
     // Week draws the new place at once, and not again with the answer: a person can hold the next card by then. Jira can answer with another date.
     const saved = save(id, changes, null, !week || readOnlyCard(card)), undated = () => task(id) && !calendarRange(task(id));
     if (undated() || week) redrawWeek(id, from);
-    if (!await saved || back || state.view !== "calendar" || !task(id)) return;
+    if (!await saved || back || move !== moves || state.view !== "calendar" || !task(id)) return;
     told?.();
     const hidden = undated() && unscheduled.open && !unscheduled.reveal(id) ? " The search or the filters hide it." : "";
     if (!week) { if (hidden) toast(`“${title}” has no date now.${hidden}`); return; }
-    const old = Object.fromEntries(keys.map(key => [key, card[key] ?? null])), now = values();
+    const old = Object.fromEntries(keys.map(key => [key, was(key)])), now = values();
     told = toast(`“${title}”${undated() ? ` has no date now.${hidden}` : `: ${placeText(task(id))}`}`, false, false, { label: "Undo", run: () => {
-      if (state.project?.id !== project || !task(id)) return void toast(`Open the project of “${title}” first, and then change its date there.`, true);
-      if (values() !== now) return void toast(`“${title}” has a newer date now, so Undo did not change it.`, true);
+      if (state.project?.id !== project) return void toast(`Open the project of “${title}” first, and then change its date there.`, true);
+      if (!task(id) || values() !== now) return void toast(`“${title}” ${task(id) ? "has a newer date" : "is not there"} now, so Undo did not change it.`, true);
       drop(card, old, true);
     } });
   }

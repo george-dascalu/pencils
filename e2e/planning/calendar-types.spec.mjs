@@ -171,7 +171,7 @@ test("there is no row for one type, and a project without types has no row and n
 });
 
 test("a new card of a hidden type shows its type again", async ({ page }) => {
-  const { at, created } = await open(page, { cards: CARDS });
+  const { at, created, project } = await open(page, { cards: CARDS });
   await type(page, "Task").click();
   await page.locator(`.calendar-all-day [data-feature="date-task"][data-date="2026-11-04"]`).click();
   await page.getByLabel("Event name").fill("Buy a ladder");
@@ -193,6 +193,13 @@ test("a new card of a hidden type shows its type again", async ({ page }) => {
   await page.getByRole("button", { name: "Create card", exact: true }).click();
   await expect(page.locator(".calendar-plan-row", { hasText: "Clean the gutter" })).toBeVisible();
   await expect(type(page, "Task")).toBeChecked();
+  // A card that comes from another device leaves the type hidden.
+  await type(page, "Task").click();
+  const before = await type(page, "Task").getAttribute("aria-label");
+  await app.store.createTask(project.id, { title: "From the phone", type: "task", start: MONDAY, due: MONDAY });
+  await expect(type(page, "Task")).not.toHaveAttribute("aria-label", before);
+  await expect(type(page, "Task")).not.toBeChecked();
+  await expect(page.locator(".calendar-task", { hasText: "From the phone" })).toHaveCount(0);
 });
 
 test("an empty list says that a type is hidden", async ({ page }) => {
@@ -233,6 +240,10 @@ test("a card of another project follows the fields of its project", async ({ pag
   await expect(at(match)).toBeVisible();
   await expect(mark(at(match))).toHaveCount(0);
   await expect(at(match).locator(".calendar-card-title")).not.toHaveAccessibleName(/Bug/);
+  // It shows no type, so the row does not count it, and it stays when its type is hidden.
+  await expect(type(page, "Bug")).toHaveAccessibleName("Bug, 1 card");
+  await type(page, "Bug").click();
+  await expect(at(match)).toBeVisible();
 });
 
 test.describe("on a phone", () => {
