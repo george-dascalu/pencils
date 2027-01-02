@@ -29,6 +29,11 @@ export function saveState(
   return entries.length ? "Saving…" : "";
 }
 
+// Which cards, documents or boards a warning is about. A stored board edit has no title.
+const names = (entries) => {
+  const titles = entries.map(e => e.local?.title).filter(Boolean);
+  return titles.length ? `“${titles[0]}”${titles.length > 1 ? ` and ${titles.length - 1} more` : ""}: ` : "";
+};
 // Actionable details for the compact header warning. Keep editor save labels intact.
 export function saveIssue(entries = [], { storageError = false, online = true, copy = null, held = false, ended = false } = {}) {
   if (storageError) return {
@@ -38,7 +43,7 @@ export function saveIssue(entries = [], { storageError = false, online = true, c
   };
   if (entries.some(e => e.conflict)) return {
     title: "Conflicting edits need review",
-    cause: "This browser and another editor changed the same content. Your changes are kept in this browser.",
+    cause: `${names(entries.filter(e => e.conflict))}This browser and another editor changed the same content. Your changes are kept in this browser.`,
     action: "Open Recovery & backups, compare the conflicting values and choose which to keep.",
   };
   const failed = entries.find(e => e.error);
@@ -80,7 +85,7 @@ export function saveIssue(entries = [], { storageError = false, online = true, c
   };
   return {
     title: "Changes could not be saved",
-    cause: `${failed.error} Changes are kept in this browser.`,
+    cause: `${names([failed])}${failed.error} Changes are kept in this browser.`,
     action: failed.blocked
       ? "Correct the issue, then edit again or choose Retry save in Recovery & backups. Export the draft there if you need a copy."
       : "Saving will retry automatically. If the problem continues, open Recovery & backups to export the draft or retry manually.",
