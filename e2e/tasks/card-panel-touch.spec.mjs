@@ -1,13 +1,16 @@
 // Owner request, 2 January 2027 (F0.25-18): "I want to be able to resize the card modal on ipad". The edge of the card panel has a
 // handle for a finger there. Nothing in the card moves up or down at any width (F0.24-74), and the width stays for the next card.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
+import { chooseCardSection } from "../helpers/card-panes.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Harbour Festival", key: "FESTIVAL" });
   const card = { assignee: "Mara Lind", status: "in-progress", priority: "high", start: "2026-11-15", due: "2026-11-15", start_time: "09:00", due_time: "17:30", tags: ["Stage", "Crew"], body: "The crew builds the stage on the morning of the first day.\n\n".repeat(30) };
   const first = await store.createTask(project.id, { title: "Build the main stage", ...card });
   const second = await store.createTask(project.id, { title: "Order the lights", ...card });
-  return { project, first, second };
+  const parent = await store.createTask(project.id, { title: "Open the gates" });
+  const child = await store.createTask(project.id, { title: "Print the tickets", parent: parent.id });
+  return { project, first, second, parent, child };
 });
 const panel = (page) => page.locator("dialog.task-dialog"), grip = (page) => page.getByRole("separator", { name: "Resize card panel", exact: true });
 const width = async (page) => Math.round((await panel(page).boundingBox()).width);
@@ -113,3 +116,20 @@ onDevices(["ipad", "ipad-portrait"], () => {
     await expect(panel(page), "the card stays open").toBeVisible();
   });
 });
+
+// In a small window of iPadOS the header with a Back button can need more room than the page has beside the handle.
+onDevices(["ipad"], () => test("a window with no room for a choice keeps the width chosen before", async ({ page }) => {
+  await open(page, app.parent);
+  const first = await width(page);
+  await chooseCardSection(page, "Relationships");
+  await page.locator(`[data-relationship-open="${app.child.id}"]`).tap();
+  await expect(page.locator("#task-form .title-input")).toHaveValue("Print the tickets");
+  await page.setViewportSize({ width: 610, height: 768 });
+  await expect.poll(() => width(page), "all of the page beside the handle").toBe(566);
+  const [now, least] = await grip(page).evaluate((el) => ["aria-valuenow", "aria-valuemin"].map((name) => Number(el.getAttribute(name))));
+  expect(least, "the smallest width is one that the card can have").toBeLessThanOrEqual(now);
+  await drag(page, 40);
+  expect(await width(page)).toBe(566);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect.poll(() => width(page), "the card has its width again").toBe(first);
+}));

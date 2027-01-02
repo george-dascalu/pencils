@@ -117,6 +117,8 @@ export function boardTaskEditor(
     const parts = [...row.children].filter((el) => el !== close).flatMap((el) => el === actions ? [...el.children] : el);
     return Math.max(360, Math.ceil(parts.reduce((sum, el) => sum + el.getBoundingClientRect().width + parseFloat(style.columnGap), parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + 2)));
   }
+  // The widest docked card. On a touch screen the handle has 32px of the page (task-tools.css), also beside that card.
+  const most = () => innerWidth - Math.max(0, $(".main")?.getBoundingClientRect().left || 0) - (touch.matches ? 44 : 24);
   function position() {
     if (!dialog.isConnected) return;
     updatePageMode();
@@ -124,9 +126,8 @@ export function boardTaskEditor(
     const r = surface?.getBoundingClientRect();
     const besideTools = onBoard && r?.width > 600;
     const inset = besideTools ? railEdge(surface) || 76 : 12;
-    // On a touch screen the handle has 32px of the page (task-tools.css), also beside the widest card.
     const available = docked
-      ? innerWidth - Math.max(0, $(".main")?.getBoundingClientRect().left || 0) - (touch.matches ? 44 : 24)
+      ? most()
       : Math.min(innerWidth - 24, (r?.width || innerWidth) - (besideTools ? inset + 14 : 24));
     const split = existing && !phone() && available >= 904;
     if (dialog.dataset.paneLayout !== (split ? 'split' : 'compact')) dialog.dataset.paneLayout = split ? 'split' : 'compact';
@@ -154,7 +155,7 @@ export function boardTaskEditor(
         available,
       );
       // The handle reports the width shown, which the window may hold below the one chosen.
-      dialog.querySelector('.task-panel-resizer')?.setAttribute('aria-valuemin', String(minimum));
+      dialog.querySelector('.task-panel-resizer')?.setAttribute('aria-valuemin', String(Math.min(minimum, Math.round(width - auxiliary))));
       dialog.querySelector('.task-panel-resizer')?.setAttribute('aria-valuenow', String(Math.round(width - auxiliary)));
       Object.assign(dialog.style, {
         left: `${innerWidth - width - (innerWidth <= 600 ? 0 : 12)}px`,
@@ -200,6 +201,7 @@ export function boardTaskEditor(
     grip.setAttribute("aria-label", "Resize card panel");
     grip.setAttribute("aria-orientation", "vertical");
     const resize = (width) => {
+      if (least() >= most()) return; // a small window gives no choice, so the width chosen before stays
       panelWidth = Math.max(least(), Math.min(1170, width));
       position();
     };

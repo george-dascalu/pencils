@@ -53,15 +53,21 @@ export function installToolbarFit(shell) {
   function update() {
     const focused = row.contains(document.activeElement) ? document.activeElement : null;
     place();
-    if (focused !== document.activeElement) focused?.focus({ preventScroll: true }); // a button that moves loses the focus
+    if (!focused) return;
+    // A button that moves loses the focus. One that is out of sight now gives it to the menu, or to the last tool.
+    const next = [focused, more.querySelector("summary"), ...[...tools].reverse()].find((el) => el.getClientRects().length);
+    if (next !== document.activeElement) next?.focus({ preventScroll: true });
   }
   function place() {
     for (const [tool, mark] of places) mark.replaceWith(tool);
     places.clear();
-    // Without the groups (Markdown, Preview) the row has only the buttons of the modes.
-    const spills = !groups.classList.contains("hidden") && full();
-    more.parentElement.hidden = !spills;
-    if (!spills) return void (more.open = false);
+    // Measured without the menu, which needs room too. Without the groups (Markdown, Preview) the row has only the buttons of the modes.
+    more.parentElement.hidden = true;
+    if (groups.classList.contains("hidden") || !full()) {
+      more.open = false;
+      return floatMenuPanel(more);
+    }
+    more.parentElement.hidden = false;
     for (const tool of order) {
       if (!full()) break;
       places.set(tool, document.createComment(""));

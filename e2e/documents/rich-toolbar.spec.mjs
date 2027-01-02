@@ -134,10 +134,11 @@ const fits = (page, scope) => page.evaluate((scope) => {
   };
 }, scope);
 // A width that the panel does not change when it finds its place again, as it does with one in its style attribute.
-const forceWidth = (page, width) => page.evaluate((width) => {
+const forceWidth = (page, width) => page.evaluate(async (width) => {
   const sheet = new CSSStyleSheet();
   if (width) sheet.replaceSync(`.task-dialog { width: ${width}px !important; min-width: 0 !important; }`);
   document.adoptedStyleSheets = [sheet];
+  for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); // the tools find their places one frame after the new width
 }, width);
 test("a narrow panel puts the tools that do not fit into the … menu, and a wide one takes them back @gate", async ({ page }) => {
   await open(page, "list", ".task-row");
@@ -173,6 +174,25 @@ test("a narrow panel puts the tools that do not fit into the … menu, and a wid
   await expect(page.locator('#task-form textarea[name="body"]')).toHaveValue("[word](https://example.com)");
   await forceWidth(page, 0);
   await expect.poll(async () => (await fits(page, scope)).row, "each tool is in its place again").toEqual(ROW);
+});
+
+// The "…" button needs room too: a row measured with it kept the menu where all the tools fit without it.
+test("the … menu goes away at the first width with room for all the tools, also when it is open", async ({ page }) => {
+  await open(page, "list", ".task-row");
+  await openTask(page, app.tasks[2].id);
+  const scope = ".task-description", more = page.locator(`${scope} .rich-more-menu > summary`);
+  await expect.poll(async () => (await fits(page, scope)).row).toEqual(ROW);
+  await page.locator(`${scope} .inline-rich`).click(); // the tools show while a person writes
+  let width = 600;
+  while (await more.isHidden() && width > 300) await forceWidth(page, width -= 8); // each call waits for the new fit
+  expect(width, "the menu is there when one tool has no room").toBeGreaterThan(300);
+  await more.click();
+  await expect(page.locator(`${scope} .rich-more-menu > .selection-popover`)).toBeVisible();
+  await more.focus();
+  await forceWidth(page, width + 8);
+  await expect.poll(async () => (await fits(page, scope)).row, `at ${width + 8}px`).toEqual(ROW);
+  await expect(page.locator(`${scope} .rich-more-menu > .selection-popover:popover-open`), "no open menu without its button").toHaveCount(0);
+  await expect(page.locator(`${scope} .rich-toolbar button:focus`), "the focus stays in the row").toHaveCount(1);
 });
 
 test("Markdown is in the row when it has room, or in the … menu, and the way back to Rich text is in the row", async ({ page }) => {
