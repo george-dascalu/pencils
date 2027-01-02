@@ -294,3 +294,32 @@ test("after Discard draft the view shows what the file has, also when the page t
   await expect(page.locator(`[data-task-order-row="${card.id}"] [data-row-field="status"]`)).toHaveValue("review");
   await expect(problem(page)).toBeHidden();
 });
+
+test("a comment on a card with a refused save stays after the page redraws for other changes", async ({ page }) => {
+  const { store, base, project } = app, [card, other] = [await store.createTask(project.id, { title: "Lunch with a comment", status: "todo", priority: "low", start: "2026-11-03", due: "2026-11-03" }), await store.createTask(project.id, { title: "Other card", status: "todo", start: "2026-11-04", due: "2026-11-04" })];
+  // With a first comment, the card on the page and the waiting save can have one list of comments.
+  await store.updateTask(project.id, card.id, { revision: card.revision, comments: [{ id: "first", author: "Ana", text: "Which place?", created: "2026-11-02T10:00:00.000Z" }] });
+  let refused = true;
+  await page.clock.setFixedTime(new Date("2026-11-04T12:00:00"));
+  await page.goto(`${base}/#project/${project.id}/list`);
+  await page.route(`**/api/projects/${project.id}/tasks/${card.id}`, (route) => refused && route.request().method() === "PATCH" ? route.fulfill({ status: 403, json: { error: "This copy is read-only." } }) : route.continue());
+  await page.locator(`[data-task-order-row="${card.id}"] [data-row-field="priority"]`).selectOption("urgent");
+  await expect(problem(page)).toBeVisible();
+  await page.evaluate((hash) => { document.activeElement?.blur(); location.hash = hash; }, `#project/${project.id}/calendar`);
+  const shown = (one) => page.locator(`[data-calendar-card="${one.id}"]:visible`).first();
+  await expect(shown(other)).toBeVisible();
+  await store.updateTask(project.id, other.id, { revision: (await saved(other.id)).revision, title: "Other card changed" });
+  await expect(shown(other)).toContainText("Other card changed");
+  await shown(card).click();
+  await page.locator('[data-feature="task-comments"]').click();
+  await page.locator('.task-comments-panel [contenteditable="true"]').fill("Bring the blue bag");
+  await page.locator(".task-comments-panel").getByRole("button", { name: "Add comment" }).click();
+  await expect(page.locator(".task-comments-panel .board-comment").last()).toContainText("Bring the blue bag");
+  await page.locator('.task-dialog [data-action="dialog-close"]').first().click();
+  await store.updateTask(project.id, card.id, { revision: (await saved(card.id)).revision, title: "Lunch in town" });
+  await expect(shown(card)).toContainText("Lunch in town");
+  refused = false;
+  await page.evaluate((hash) => { location.hash = hash; }, `#project/${project.id}/list`);
+  await page.locator(`[data-task-order-row="${card.id}"] [data-row-field="status"]`).selectOption("review");
+  await expect.poll(async () => { const now = await saved(card.id); return [now.status, now.priority, now.title, ...(now.comments || []).map((comment) => comment.text)]; }).toEqual(["review", "urgent", "Lunch in town", "Which place?", "Bring the blue bag"]);
+});

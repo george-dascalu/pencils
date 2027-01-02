@@ -12,6 +12,14 @@ import {
 // board's, a document's and a card's, each while its composer lives.
 const keptDrafts = new Set();
 keepsWork(() => [...keptDrafts].some((drafts) => [...drafts.values()].some((draft) => draft.text.trim())));
+// Changes the comments of a card and gives the card from before. The save queue can have the same list (a card whose save
+// waits), and a change in place would also change the queue's base: then no edit is left to save.
+export function changeComments(card, mutate) {
+  const base = structuredClone(card);
+  card.comments = structuredClone(card.comments);
+  mutate();
+  return base;
+}
 // A nonmodal thread anchored to its board object; drafts survive light dismiss.
 export function boardComments(ctx, author, uid, adapter = null) {
   const listeners = new AbortController();
@@ -20,8 +28,7 @@ export function boardComments(ctx, author, uid, adapter = null) {
     if (adapter) return adapter.change(mutate);
     const record = linkedTask();
     if (!record) return ctx.changeBoard(mutate);
-    const base = structuredClone(record);
-    mutate();
+    const base = changeComments(record, mutate);
     void ctx.sync.enqueue(ctx.route("tasks", record.id), base, { comments: record.comments });
     ctx.renderView(true);
   };

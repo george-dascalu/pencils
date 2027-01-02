@@ -228,6 +228,10 @@ export class SaveQueue {
     this.retry();
   }
   persist() {
+    this.store();
+    this.changed();
+  }
+  store() {
     try {
       localStorage.setItem(
         this.key(),
@@ -241,7 +245,6 @@ export class SaveQueue {
     } catch {
       this.storageError = true;
     }
-    this.changed();
   }
   enqueue(url, base, changes, { snapshot = false, delay = 0, shown = null } = {}) {
     const pending = this.entries.get(url);
@@ -493,12 +496,15 @@ export class SaveQueue {
   // starts from what the page shows. No file has the revision of this base: the next save reads the file and merges again,
   // so a record that was not the newest (an offline copy, a late answer) replaces nothing.
   catchUp(entry, record) {
-    const from = this.from(entry, entry.base), { value, conflicts } = merge(from, entry.local, record);
-    // The file is back at the value from before the edit, or has the edit. The question stays as the person saw it.
-    if (entry.conflict && !conflicts.length) return;
+    const from = this.from(entry, entry.base), seen = entry.conflict?.remote;
+    // The file can have taken back a value in question, or have the edit. That answers no question: this part stays as the
+    // person saw it, and all others are the record's. The new revision makes the save read the file again after the answer.
+    if (seen) record = { ...merge(merge(entry.local, from, seen).value, merge(entry.local, record, from).value, seen).value, revision: "waits" };
+    const { value, conflicts } = merge(from, entry.local, record);
     entry.base = { ...merge(entry.local, from, record).value, revision: "waits" };
     entry.local = value;
-    if (entry.conflict) entry.conflict = { remote: clone(record), conflicts };
+    if (seen) entry.conflict = { remote: clone(record), conflicts };
+    this.store();
   }
   // The base of a merge with the file. Where an edit met another writer's value (enqueue), it is the
   // value that the page showed; the rest of that key stays the record's, so the page's own parts hold.

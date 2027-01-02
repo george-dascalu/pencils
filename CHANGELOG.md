@@ -25,6 +25,7 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - The card shows your change, and the current values in all other fields.
   - The warning gives the name of the card. Your change stays on the device until you choose what to keep.
   - After **Discard draft**, the view shows the saved values at once.
+- **F0.25-23** A new comment or reaction on a card or a document stays when an earlier change of it is not saved yet. Before, it could go away when the same card or document changed on another device.
 - **F0.25-23** If Obsidian and the app save at the same time and only one save goes in, the other program always says "Save again". Before, it could show a technical error.
 
 ## 0.25.22 — 2027-01-02
