@@ -289,7 +289,7 @@
   .calendar-timed-card span:not(.task-repeat-mark) { display: none; }
 }
 /* The height of a card with one time says nothing about its length, so its time stays, beside the name. */
-@container (max-height: 40px) and (min-width: 96px) {
+@container (max-height: 40px) and (min-width: 92px) { /* a tile of 96px */
   .one-time > .calendar-card-title { flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; }
   .one-time > .calendar-card-title > strong { flex: 0 1 auto; min-width: 0; }
   .one-time > .calendar-card-title > .calendar-event-time { display: block; white-space: nowrap; }

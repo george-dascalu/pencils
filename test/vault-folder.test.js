@@ -269,6 +269,13 @@ test("a card with one time waits for the plugin that can read it", async (t) => 
   await fs.writeFile(note, homeNote("0f0f0f0f-0000-4000-8000-000000000001", "Desk").replace(`format: ${FORMAT}`, "format: 2"));
   one = await store.mutate(() => store.updateTask(garden.id, dig.id, { priority: "high", revision: one.revision }), { project: garden.id });
   assert.deepEqual([one.priority, one.due_time], ["high", "15:45"]);
+  // The next card of a repeat is not the choice of a person, so a done card stays possible.
+  one = await store.mutate(() => store.updateTask(garden.id, dig.id, { recurrence: { interval: 1, unit: "week" }, revision: one.revision }), { project: garden.id });
+  one = await store.mutate(() => store.updateTask(garden.id, dig.id, { status: "done", revision: one.revision }), { project: garden.id });
+  const next = (await store.children(garden.id, "tasks")).items.find(({ recurrence_source }) => recurrence_source === dig.id);
+  assert.deepEqual([one.status, next.start, next.start_time, next.due, next.due_time], ["done", "2027-01-10", "15:45", "2027-01-10", "15:45"]);
+  const later = await store.mutate(() => store.updateTask(garden.id, next.id, { due_time: "16:45", revision: next.revision }), { project: garden.id });
+  await assert.rejects(store.mutate(() => store.updateTask(garden.id, next.id, { due_time: "15:45", revision: later.revision }), { project: garden.id }), { status: 400 });
   hour = await at("16:45", one.revision);
   await assert.rejects(at("15:45", hour.revision), { status: 400 });
 });

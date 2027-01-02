@@ -256,9 +256,9 @@ export class VaultStore extends BoardStore {
   form = () => FORMAT;
   async write(file, data, markdown, existing) {
     // An older version on the home device gives such a card its last times back, and it does not show the card. A card
-    // that has one time already saves its other fields.
+    // that has one time already saves its other fields, and its repeat makes the next card.
     const ones = (record) => [record, ...[record?.data_sources ?? []].flat().flatMap((one) => Object.values(one?.plan || {}))].filter(oneTime).length;
-    if (this.form() < 3 && ones(data) > ones(existing?.data)) throw new Problem(400, "A card with one time needs the new version of the Pencils plugin. On the home device, restart Obsidian and open Pencils. Then save again.");
+    if (this.form() < 3 && (existing || !data.recurrence_source) && ones(data) > ones(existing?.data)) throw new Problem(400, "A card with one time needs the new version of the Pencils plugin. On the home device, restart Obsidian and open Pencils. Then save again.");
     const address = this.saves = this.address(file); // a new note gets its name in the save
     try {
       const now = existing && await this.read(file);

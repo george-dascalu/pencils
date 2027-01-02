@@ -60,6 +60,12 @@ test("in Week a card with one time moves as it is, and its lower edge gives it a
   const title = tile.locator(".calendar-card-title"), texts = await title.evaluate((el) => [...el.children].filter((child) => child.getClientRects().length).map((child) => child.getBoundingClientRect().toJSON()));
   expect(texts.length, "the name, and the time beside it").toBe(2);
   expect(Math.round(texts[0].right)).toBeLessThanOrEqual(Math.round(texts[1].left));
+  for (const [width, visible] of [[96, true], [92, false]]) { // cards side by side are narrow
+    await tile.evaluate((el, width) => el.style.setProperty("width", `${width}px`, "important"), width);
+    expect((await tile.boundingBox()).width).toBeCloseTo(width, 0);
+    await expect(tile.locator(".calendar-event-time")).toBeVisible({ visible });
+  }
+  await tile.evaluate((el) => el.style.removeProperty("width"));
   await title.focus();
   const edge = tile.locator('[data-calendar-time-end="due"]');
   await edge.focus();
