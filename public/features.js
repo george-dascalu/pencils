@@ -21,7 +21,7 @@ import { installHotkeys } from "./hotkeys.js";
 import { installBottomBar } from "./bottom-bar.js";
 import { installSearchItems, markWords } from "./search-items.js";
 import { taskAutosave } from "./task-autosave.js";
-import { boardComments } from "./board-comments.js";
+import { boardComments, changeComments } from "./board-comments.js";
 import { workflowEditor } from "./workflow-editor.js";
 import { projectCreateSteps } from "./project-create.js";
 import { organisationTeams, projectPeopleControls, projectPeople } from "./teams.js";
@@ -465,8 +465,7 @@ export function installFeatures(ctx) {
           item: () => (state.project?.id === projectId ? task(id) : null),
           title: () => task(id)?.title || "Card",
           change: (mutate) => {
-            const base = structuredClone(task(id));
-            mutate();
+            const base = changeComments(task(id), mutate);
             void sync.enqueue(url, base, { comments: task(id).comments });
           },
           onClose: (focus) => {
