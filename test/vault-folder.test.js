@@ -714,6 +714,19 @@ test("a repair gives a file back also if its folder is gone", async (t) => {
   assert.deepEqual(await store.of(garden.id).journal.issues(), []);
 });
 
+test("a folder in the place of a note of a stopped save is a conflict, and both programs still open", async (t) => {
+  const { store, garden, dig, folder } = await setUp(t), inner = store.of(garden.id), file = inner.file(garden.id, "tasks", dig.id), { revision } = await inner.read(file);
+  await assert.rejects(store.mutate(async () => {
+    await store.updateTask(garden.id, dig.id, { priority: "high", revision });
+    await fs.rm(file);
+    await fs.mkdir(file);
+    throw new Error("no");
+  }, { project: garden.id }), /no/);
+  assert.deepEqual((await inner.journal.issues()).map(({ files }) => files), [[path.relative(folder, file)]]);
+  await store.mutate(() => store.createTask(garden.id, { title: "Plant" }), { project: garden.id });
+  (await plugin(folder)).close();
+});
+
 test("the app saves a card whose note has a byte order mark", async (t) => {
   const { store, garden, dig } = await setUp(t), inner = store.of(garden.id), file = inner.file(garden.id, "tasks", dig.id);
   await fs.writeFile(file, `\uFEFF${await fs.readFile(file, "utf8")}`);

@@ -322,6 +322,7 @@ export class WriteJournal {
       await this.store.safe(file);
       let bytes = null;
       try {
+        if (!(await fs.lstat(file)).isFile()) { conflicts.push(item.path); continue; } // such as a folder: each repair would fail
         bytes = await fs.readFile(file);
       } catch (e) {
         if (e.code !== "ENOENT") throw e;
@@ -339,7 +340,7 @@ export class WriteJournal {
           // A repair that stops leaves its temporary file beside the backup, and discard() removes it. A rename works only
           // on one disk. The mode is that of a normal save, so a sync program can read the note.
           // shortcut: a text that ends inside a letter is no text, so nothing looks at it again. It is a part of ours, from a stop.
-          const text = new TextDecoder().decode(bytes), still = text.includes("\uFFFD") ? undefined : (now) => { if (now.replace(/^\uFEFF/, "") !== text) throw changed; };
+          const text = new TextDecoder().decode(bytes), still = text.endsWith("\uFFFD") && !item.after.includes(current) ? undefined : (now) => { if (now.replace(/^\uFEFF/, "") !== text) throw changed; };
           const back = (beside) => atomic(file, old, beside, 0o666, sure, still);
           try { await back(backup).catch((error) => { if (error.code !== "EXDEV") throw error; return back(file); }); } catch (error) { keep(error); continue; }
         } else {

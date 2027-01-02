@@ -515,3 +515,31 @@ test("a board that the phone changed joins, also if its new name is in it but no
   const { nodes, title } = await ask(desk.store, "GET", "/p-garden01/boards/b-plan0001");
   assert.deepEqual([title, nodes.map(({ id }) => id)], ["Sketch", ["n-card", "n-phone"]]);
 });
+
+for (const how of ["draws on the copy", "gives a card on it another name"]) test(`a board that a person copied under its earlier name stays a board of its own after a person ${how}`, async () => {
+  const { desk } = await devices(); desk.store.patience = 60_000; // as in Obsidian: the copy keeps the ID of the board for some minutes
+  const at = (name) => `${P}/boards/${name}.canvas`, ids = async () => (await all(desk.store)).boards.map(({ id }) => id).sort();
+  await change(desk.store, "/p-garden01/boards/b-plan0001", { title: "Sketch" });
+  desk.memory.put(at("Plan"), read(desk.memory, at("Sketch"))); desk.store.changed(`/${at("Plan")}`);
+  const both = await ids(), copy = both.find((id) => id !== "b-plan0001"); assert.equal(both.length, 2);
+  const { now } = Date; let later = 0; Date.now = () => now() + later++; // each file gets a later time than the one before it
+  try {
+    if (how.startsWith("draws")) { const board = await ask(desk.store, "GET", `/p-garden01/boards/${copy}`); await ask(desk.store, "PATCH", `/p-garden01/boards/${copy}`, { nodes: [...board.nodes, { id: "n-copy", type: "sticky", text: "Mine", x: 0, y: 0, w: 50, h: 50 }], revision: board.revision }); }
+    else await change(desk.store, ONE, { title: "Dig the beds" });
+  } finally { Date.now = now; }
+  for (const { stat } of desk.memory.files.values()) stat.mtime = Date.now() - 120_000; // no device writes them now
+  for (let n = 0; n < 2; n++) await desk.store.tidy();
+  assert.deepEqual(visible(desk.memory).filter((path) => path.includes("/boards/")), [at("Plan"), at("Sketch")]);
+  assert.equal(read(desk.memory, at("Sketch")).includes("n-copy"), false);
+});
+
+test("a version that Sync brings while a save is taken back stays, also in a note with the sign for a broken letter", async () => {
+  const base = garden({ [DIG]: note("t-one00001", "Dig", 1, "Caf\uFFFD\n\nLast line.") }), theirs = `${read(base, DIG).trimEnd()}\n${LINE}.\n`;
+  const work = async (store) => { await all(store); await store.mutate(async () => { const { revision } = await store.read(`/${DIG}`); await store.updateTask("p-garden01", "t-one00001", { priority: "high", revision }); throw new Error("no"); }); };
+  const whole = base.copy(); await assert.rejects(work(atHome(whole)), /no/);
+  for (let step = 1; step <= whole.total(); step++) {
+    const memory = base.copy(); between(memory, step, () => memory.put(DIG, theirs));
+    await work(atHome(memory)).catch(() => {});
+    assert.ok(seen(memory, LINE).length, String(step));
+  }
+});

@@ -138,10 +138,11 @@ async function strays(store) {
   // A file with an earlier name that says the name of today is a copy that a person made later. But Sync can take a note after
   // it got its new name and before its file did. If another device saved that one, its time is not of a version that is known here.
   const timeIn = async (file) => opened(await fs.readFile(file, "utf8").catch(() => ""))?.data.updated;
-  const savesIn = async (file) => { try { return JSON.parse(await fs.readFile(file, "utf8")).pencils.saves || {}; } catch { return {}; } }; // a copy has no save that the board does not know
+  // A copy of a board has no save that the board does not know, or the mark that it gets with its first save here.
+  const pencilsIn = async (file) => { try { return JSON.parse(await fs.readFile(file, "utf8")).pencils || {}; } catch { return {}; } };
   const copied = async (file, right, own, address) => {
     if (plain(String((await store.identify(file).catch(() => ({}))).saved ?? "")) !== plain(right)) return false;
-    if (file.endsWith(".canvas")) return !later(await savesIn(file), await savesIn(own));
+    if (file.endsWith(".canvas")) { const { saves = {}, copy } = await pencilsIn(file); return Boolean(copy) || !later(saves, (await pencilsIn(own)).saves || {}); }
     const time = await timeIn(file);
     return time === undefined || time === await timeIn(own) || (await versions(store, [address])).get(address).all.some(({ data }) => data.updated === time);
   };
