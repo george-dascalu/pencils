@@ -18,7 +18,7 @@ test("on an iPad the button in the header shows the search and the filters of Li
   noFaults();
 });
 
-for (const [name, ...size] of [["landscape", 1180, 820], ["portrait", 820, 1180]]) test(`on an iPad in ${name} a person drags the edge of the card panel, and the text tools have no … menu while they fit`, async () => {
+for (const [name, ...size] of [["landscape", 1180, 820], ["portrait", 820, 1180]]) test(`on an iPad in ${name} a person drags the edge of the card panel, and the text has the toolbar of Obsidian`, async () => {
   await openCardsIn("A panel in the view");
   await phone("is-tablet", ...size);
   await openPlace("List");
@@ -30,8 +30,8 @@ for (const [name, ...size] of [["landscape", 1180, 820], ["portrait", 820, 1180]
   expect(Math.min(grip.width, grip.height)).toBeGreaterThanOrEqual(44);
   expect(grip.x, "all of it is in the tab").toBeGreaterThanOrEqual(frame.x);
   await card.locator(".task-description .inline-rich").click();
-  await expect(card.getByRole("button", { name: "Code block", exact: true })).toBeVisible();
-  await expect(card.locator(".task-description .rich-more-menu")).toBeHidden();
+  await expect(page.locator(".mobile-toolbar")).toBeVisible(); // the row of Pencils and its … menu are away (F0.25-33)
+  await expect(card.locator(".task-description .rich-toolbar-shell")).toBeHidden();
   await page.mouse.move(grip.x + 22, grip.y + 48);
   await page.mouse.down();
   await page.mouse.move(grip.x + 142, grip.y + 48, { steps: 5 });

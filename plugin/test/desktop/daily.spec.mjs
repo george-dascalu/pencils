@@ -233,9 +233,12 @@ test("on a phone, the projects are in the drawer and the form of a new card fits
   await expect(text).toBeInViewport();
   await shot(page, "new-card-keyboard");
   await expect(page.locator(".notice")).toHaveCount(0);
+  await expect(page.locator(".mobile-toolbar"), "Obsidian's toolbar is between the card and the keyboard").toBeVisible();
+  expect(await space(), "and no empty strip is above it").toBe(0);
+  await text.evaluate((one) => one.blur()); // as iOS does when its keyboard goes
   await keyboard(0);
   await expect.poll(async () => (await frame.boundingBox()).height).toBeGreaterThan(700);
-  expect(await space()).toBeGreaterThan(20);
+  await expect.poll(space).toBeGreaterThan(20);
   // The same after a scroll took the bars of Obsidian away.
   await page.evaluate(() => document.body.classList.add("is-hidden-nav"));
   await keyboard(336);
