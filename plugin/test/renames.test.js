@@ -519,8 +519,8 @@ test("a board that the phone changed joins, also if its new name is in it but no
 for (const how of ["draws on the copy", "gives a card on it another name"]) test(`a board that a person copied under its earlier name stays a board of its own after a person ${how}`, async () => {
   const { desk } = await devices(); desk.store.patience = 60_000; // as in Obsidian: the copy keeps the ID of the board for some minutes
   const at = (name) => `${P}/boards/${name}.canvas`, ids = async () => (await all(desk.store)).boards.map(({ id }) => id).sort();
-  await change(desk.store, "/p-garden01/boards/b-plan0001", { title: "Sketch" });
-  desk.memory.put(at("Plan"), read(desk.memory, at("Sketch"))); desk.store.changed(`/${at("Plan")}`);
+  await change(desk.store, "/p-garden01/boards/b-plan0001", { title: "Alpha" });
+  desk.memory.put(at("Plan"), read(desk.memory, at("Alpha"))); desk.store.changed(`/${at("Plan")}`);
   const both = await ids(), copy = both.find((id) => id !== "b-plan0001"); assert.equal(both.length, 2);
   const { now } = Date; let later = 0; Date.now = () => now() + later++; // each file gets a later time than the one before it
   try {
@@ -529,8 +529,8 @@ for (const how of ["draws on the copy", "gives a card on it another name"]) test
   } finally { Date.now = now; }
   for (const { stat } of desk.memory.files.values()) stat.mtime = Date.now() - 120_000; // no device writes them now
   for (let n = 0; n < 2; n++) await desk.store.tidy();
-  assert.deepEqual(visible(desk.memory).filter((path) => path.includes("/boards/")), [at("Plan"), at("Sketch")]);
-  assert.equal(read(desk.memory, at("Sketch")).includes("n-copy"), false);
+  assert.deepEqual(visible(desk.memory).filter((path) => path.includes("/boards/")), [at("Alpha"), at("Plan")]);
+  assert.equal(read(desk.memory, at("Alpha")).includes("n-copy"), false);
 });
 
 test("a version that Sync brings while a save is taken back stays, also in a note with the sign for a broken letter", async () => {
