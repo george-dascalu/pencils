@@ -204,6 +204,7 @@ export const TIERS = [
     "e2e/lists/source-changes.spec.mjs", // a new status of an issue goes to Jira, and its dates stay here as a plan
     "e2e/lists/notes-sources.spec.mjs", // the notes of a folder or a tag show as read-only cards in each view of a project
     "e2e/lists/jira-sources.spec.mjs", // the issues of a Jira query show as read-only cards in each view of a project
+    "e2e/planning/calendar-entries.spec.mjs", // the entries of trackers show in the Calendar and a person logs there, and a new year starts a new tracker (saved data)
     "e2e/planning/calendar-events.spec.mjs", // the events of a calendar link show in the Calendar of a project
     "e2e/planning/calendar-month-order.spec.mjs", // reorder cards within a Month day
     "e2e/planning/calendar-month-more.spec.mjs", // a busy week shows four rows, and a card dropped there keeps its place

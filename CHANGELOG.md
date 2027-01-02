@@ -5,6 +5,19 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Added
+- **F0.25-26** The Calendar shows what you logged in your trackers.
+  - Week, the Planner and Agenda have one line for each tracker and day, such as “Cat food 100 g, 3×”. In Week, each tracker has a row of its own above the hours. Month stays for your cards.
+  - Today has a Log line for each tracker that has no entry yet. Press it to log.
+  - Press a line to see the entries of that day, to change one or to add one. The line of a meal plan opens the week of that day.
+  - New has a Log for each tracker, the last used one first. On Overview the button stays on the tile.
+  - A project that shows another project has the lines of its trackers too, and logs into them.
+- **F0.25-26** A tracker for each year. Write the year at the end of its name, such as “Cat food 2027”.
+  - The first entry of 2028 starts “Cat food 2028” with the same fields and the same goal. The Log panel says so before you log.
+  - An entry for a day of an earlier year goes to the tracker of that year, if you have one.
+  - Overview shows only the tracker of now. The old ones stay in the list of cards, with their charts.
+  - An example in the form of a new tracker gives the name with the year. Without a year, one tracker has all the years, as before.
+
+### Added
 - **F0.25-24** Plan the meals of a week. Choose New → Tracker, and start from Meal plan.
   - Each day has a place for breakfast, lunch and dinner. You can add a snack, or keep only dinner.
   - Press a place, write the meal and press Enter. The next empty place opens. Your earlier meals come below the text.

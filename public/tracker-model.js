@@ -7,7 +7,7 @@
 /** @typedef {{ name: string, kind: "number" | "choice" | "scale" | "text", unit?: string, options?: string[], min?: number, max?: number, week?: boolean }} Field */
 /** @typedef {{ at: string, values: Record<string, string | number>, note: string, unread: string[], raw: string }} Entry */
 /** One place of a week: `from` is what a person saw there, and `to` is what comes there. Without words it is empty. @typedef {{ day: string, field: string, from?: string, to?: string }} Cell */
-/** @typedef {{ type?: string, log?: string[], show?: string, goal?: number | null, per?: string, body?: string }} Tracker */
+/** @typedef {{ type?: string, title?: string, project?: string, archived?: boolean, log?: string[], show?: string, goal?: number | null, per?: string, body?: string }} Tracker */
 
 export const TRACKER = "tracker";
 /** A project can have a card type of its own with this name: only a card that says what it logs is a tracker. @param {Tracker | null | undefined} card */
@@ -216,6 +216,46 @@ export function suggestions(entries, field, typed, fields) {
   const words = typed.trim().toLowerCase();
   return [...found].filter(([key]) => key.includes(words) && key !== words).map(([, one]) => one).sort((a, b) => b.count - a.count || b.all - a.all || a.text.localeCompare(b.text)).map(({ text, count }) => ({ text, count }));
 }
+
+/** The values of an entry. An entry without a field only says that a person did it. @param {Pick<Entry, "values">} entry @param {Field[]} fields */
+export const entryText = ({ values }, fields) => fields.filter(({ name }) => Object.hasOwn(values, name)).map(({ name, unit }) => `${typeof values[name] === "number" ? shownNumber(values[name]) : values[name]}${unit ? ` ${unit}` : ""}`).join(", ") || (fields.length ? "" : "Done");
+/** A link has only its name. @param {string} text */
+export const plainLinks = (text) => text.replace(/\[\[(?:[^\]|]+\|)?([^\]]+)\]\]/g, "$1");
+/** The entries of one day in one line: the total or the last value of the first number, or the words. @param {Entry[]} entries of one day @param {Field[]} fields @param {string} [show] */
+export function dayText(entries, fields, show) {
+  if (show === "week") return plainLinks(fields.map((field) => cellText(entries, field)).filter(Boolean).join(", "));
+  if (entries.length === 1) return plainLinks(entryText(entries[0], fields));
+  const field = fields.filter(isNumber).find(({ name }) => entries.some(({ values }) => Object.hasOwn(values, name)));
+  if (!field) return fields.length ? plainLinks([...new Set(entries.map((entry) => entryText(entry, fields)))].join(", ")) : `Done, ${entries.length}×`;
+  const values = entries.filter(({ values }) => Object.hasOwn(values, field.name)).map(({ values }) => Number(values[field.name])), value = show === "total" && field.kind === "number" ? values.reduce((sum, one) => sum + one, 0) : values[values.length - 1];
+  return `${shownNumber(value)}${field.unit ? ` ${field.unit}` : ""}, ${entries.length}×`;
+}
+/** @type {WeakMap<Tracker, { body?: string, log?: string[], show?: string, fields: Field[], entries: Entry[], days: Map<string, Entry[]> }>} */
+const known = new WeakMap();
+/** The entries of a card and their days. A view asks for them at each draw, so the text is read only after a change. @param {Tracker} card */
+export function daysOf(card) {
+  const old = known.get(card), { body, log, show } = card;
+  if (old && old.body === body && old.log === log && old.show === show) return old;
+  const fields = trackerFault(card) ? [] : readFields(log, show), entries = trackerFault(card) ? [] : readEntries(body, fields).entries, now = { body, log, show, fields, entries, days: byDay(entries) };
+  known.set(card, now);
+  return now;
+}
+
+/** A tracker can have one year: the year at the end of its title. "Cat food 2027" has the name "Cat food". @param {string} [title] */
+export function yearly(title = "") {
+  const found = /^(.*\S)\s+((?:19|20)\d\d)$/.exec(title.trim());
+  return { name: found ? found[1] : title.trim(), year: found ? found[2] : "" };
+}
+/** The tracker for the entries of this day: of those with the same name in the same project, the last one that is not of a later year. @template {Tracker} T @param {T} card @param {T[]} cards @param {string} day @returns {T} */
+export function trackerFor(card, cards, day) {
+  const year = (/** @type {T} */ one) => yearly(one.title).year, name = (/** @type {T} */ one) => yearly(one.title).name.toLowerCase();
+  const same = cards.filter((one) => isTracker(one) && !one.archived && one.project === card.project && name(one) === name(card) && year(one) <= day.slice(0, 4)), last = same.map(year).sort().at(-1);
+  return same.includes(card) && year(card) === last ? card : same.find((one) => year(one) === last) || card;
+}
+/** True for a tracker that takes the entries of this day. @template {Tracker} T @param {T} card @param {T[]} cards @param {string} day */
+export const isOffered = (card, cards, day) => isTracker(card) && !card.archived && yearly(card.title).year <= day.slice(0, 4) && trackerFor(card, cards, day) === card;
+/** The trackers of a view that take an entry on this day. A plan is written in its own place, and a data source can be closed for changes. @template {Tracker} T @param {{ tasks: T[], data_sources?: { id: string, write?: boolean }[] | null }} state @param {string} day */
+export const logTrackers = ({ tasks, data_sources }, day) => tasks.filter((card) => isOffered(card, tasks, day) && card.show !== "week" && !trackerFault(card) && !data_sources?.some(({ id, write }) => id === card.project && !write));
 
 /** @param {string} at */
 const dayNumber = (at) => Date.parse(at.slice(0, 10)) / 86_400_000;

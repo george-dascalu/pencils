@@ -40,7 +40,7 @@ onDevices(["desktop", "phone"], () => {
     await newTracker(page);
     const form = page.locator("#tracker-form");
     await form.getByRole("radio", { name: "Weight" }).check();
-    await expect(form.getByLabel("Name", { exact: true })).toHaveValue("Weight");
+    await expect(form.getByLabel("Name", { exact: true })).toHaveValue(`Weight ${today.slice(0, 4)}`);
     await form.getByLabel("Name", { exact: true }).fill(name);
     await form.getByLabel("Name of the field").fill("Height");
     await form.getByLabel("Unit or choices").fill("cm");

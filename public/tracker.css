@@ -160,3 +160,4 @@
 .tracker-input:has(em) input { padding-right: 45%; }
 .tracker-log-foot { display: flex; gap: 8px; margin-top: 4px; }
 .tracker-log-foot .primary { flex: 1; justify-content: center; }
+.tracker-day > .tracker-entries { margin-bottom: 10px; }

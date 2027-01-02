@@ -1,7 +1,7 @@
 // The Week look of a tracker (F0.25-24): a plan with a place for each field on each day, such as the meals of a week. In a wide
 // space the days are columns. In a narrow one, such as a phone or an open card, they are a list. One HTML has both (tracker.css).
 // A change shows at once and goes to the server after the one before it, so a person can fill a week without a wait.
-import { addDays, byDay, cellText, changeLog, copyWeek, periodStart, readEntries, readFields, suggestions } from "./tracker-model.js";
+import { addDays, byDay, cellText, changeLog, copyWeek, periodStart, plainLinks as plain, readEntries, readFields, suggestions } from "./tracker-model.js";
 import { resolveCard, resolveDocument } from "./document-model.js";
 import { positionPopover } from "./popover-position.js";
 import { dragCancels } from "./drag-cancel.js";
@@ -30,7 +30,6 @@ export function weekPlans(ctx) {
   const entriesOf = (card) => readEntries(bodyOf(card), fieldsOf(card)).entries;
   const textIn = (card, day, field) => cellText(byDay(entriesOf(card)).get(day) || [], field);
   // A link opens its recipe. The name of a link that leads to nothing is only words.
-  const plain = (text) => text.replace(/\[\[(?:[^\]|]+\|)?([^\]]+)\]\]/g, "$1");
   const linkHTML = (raw) => {
     const target = raw.slice(2, -2), card = resolveCard(target, state.tasks), to = card || resolveDocument(target, state.documents || []);
     return to ? `<button type="button" class="text-link" data-action="note-open"${card ? "" : ' data-kind="document"'} data-id="${esc(to.id)}" data-project="${esc(to.project || state.project.id)}">${esc(plain(raw))}</button>` : esc(plain(raw));
@@ -297,5 +296,5 @@ export function weekPlans(ctx) {
   document.addEventListener("pointerup", (event) => { if (drag?.pointer === event.pointerId) finish(true); });
   document.addEventListener("contextmenu", (event) => { if (drag?.active) event.preventDefault(); }, true); // a long press on Android
   dragCancels(() => (drag ? drag.pointer : null), () => finish(false));
-  return { html, draw, busy: () => !!edit };
+  return { html, draw, at: (id, day) => weeks.set(id, periodStart(day, "week")), busy: () => !!edit };
 }

@@ -89,3 +89,11 @@ test("a run of weeks starts at the week holding `from` and ISO week numbers foll
   assert.equal(isoWeek("2027-01-04"), 1);
   assert.equal(isoWeek("2024-12-30"), 1);
 });
+
+test("the entries of a tracker have one row in the strip, below the cards in view", () => {
+  const entry = (tracker, day) => ({ id: `${tracker} ${day}`, tracker, start: day, due: day }), card = (id, start, due) => ({ id, start, due });
+  const [week] = calendarWeeks([card("a", "2027-01-04", "2027-01-05"), card("b", "2027-01-05", "2027-01-05"), entry("food", "2027-01-04"), entry("food", "2027-01-06"), entry("run", "2027-01-06"), entry("run", "2027-01-08"), card("late", "2027-01-07", "2027-01-07")], "2027-01-04", true, { week: true });
+  const lane = Object.fromEntries(week.segments.map((one) => [one.task.id, one.lane]));
+  assert.deepEqual(lane, { a: 0, b: 1, "food 2027-01-04": 2, "food 2027-01-06": 2, "run 2027-01-06": 3, "run 2027-01-08": 3, late: 0 });
+  assert.equal(week.lanes, 4);
+});

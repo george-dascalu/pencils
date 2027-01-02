@@ -1150,6 +1150,7 @@ function newMenuHTML(phone = false) {
     viewOn(config, "documents") && documents,
     viewOn(config, "board") && `<button type="button" data-action="board-new">${icon("board")}Board</button>`,
     `<button type="button" data-action="personal-document">${icon("person")}Personal document</button>`,
+    cardsOn(config) && tracker.menuHTML(),
   ].filter(Boolean).join('<span class="board-menu-divider" role="separator"></span>');
   return `<details class="board-menu new-menu${phone ? " phone-new-task" : ""}" data-new-menu data-board-menu="new-${phone ? "phone" : "button"}">${summary}<div class="board-menu-panel new-menu-panel">${items}</div></details>`;
 }

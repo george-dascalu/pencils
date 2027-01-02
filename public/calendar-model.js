@@ -44,15 +44,16 @@ export function calendarWeeks(tasks, anchor, weekends = true, { week: one = fals
   const first = dateKey(weekStart(from || (one ? anchor : `${anchor.slice(0, 7)}-01`)));
   const runs = given ? [given] : Array.from({ length: count || (one ? 1 : 6) }, (_, week) => Array.from({ length: weekends ? 7 : 5 }, (_, day) => shiftDate(first, week * 7 + day)));
   const weeks = runs.map(days => {
-    const lanes = [], segments = [];
+    const lanes = [], segments = [], rows = new Map(); // a tracker has a row of its own, so a person reads its days in one line
     for (const task of tasks) {
       const range = calendarRange(task);
       if (!range) continue;
       const columns = days.map((day, i) => day >= range.start && day <= range.end ? i : -1).filter(i => i >= 0);
       if (!columns.length) continue;
       const from = columns[0], to = columns.at(-1);
-      let lane = lanes.findIndex(occupied => columns.every(i => !occupied.has(i)));
+      let lane = task.tracker ? rows.get(task.tracker) ?? -1 : lanes.findIndex(occupied => columns.every(i => !occupied.has(i)));
       if (lane < 0) { lane = lanes.length; lanes.push(new Set()); }
+      if (task.tracker) { rows.set(task.tracker, lane); days.forEach((_, i) => lanes[lane].add(i)); }
       columns.forEach(i => lanes[lane].add(i));
       segments.push({ task, from, to, lane, range });
     }

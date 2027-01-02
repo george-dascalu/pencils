@@ -1,7 +1,7 @@
 // The lines of a tracker: what Pencils writes, what it reads from a text that a person wrote, and the numbers from them.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { PRESETS, readFields, fieldText, readLine, writeLine, readEntries, changeLog, trackerFault, trend, periods, dayCount, lastChange, isTracker, cellText, copyWeek, suggestions, addDays } from "../public/tracker-model.js";
+import { PRESETS, readFields, fieldText, readLine, writeLine, readEntries, changeLog, trackerFault, trend, periods, dayCount, lastChange, isTracker, cellText, copyWeek, suggestions, addDays, byDay, dayText, daysOf, yearly, trackerFor, isOffered } from "../public/tracker-model.js";
 
 const of = (...log) => readFields(log);
 const weight = of("Weight: kg"), run = of("Kind: Run | Swim | Strength", "Time: min", "Distance: km");
@@ -254,4 +254,48 @@ test("a number is no meal, and a long meal does not stop a copy", () => {
   const mixed = readFields(["Dinner: text", "Energy: kcal"], "week"), long = "a".repeat(900), { entries } = readEntries(`- 2027-01-01 Dinner: ${long}, Energy: 500 kcal\n`, mixed);
   assert.deepEqual(suggestions(entries, mixed[0], "", mixed).map(({ text }) => text), [long]);
   assert.equal(put("", copyWeek(entries, mixed, "2027-01-04", "2027-01-04"), mixed), `- 2027-01-08 Dinner: ${long}, Energy: 500 kcal\n`);
+});
+
+// The owner, 2 January 2027: "Let's have a tracker for each year".
+test("a year at the end of the title is the year of the tracker", () => {
+  for (const [title, name, year] of [["Cat food 2027", "Cat food", "2027"], ["Weight", "Weight", ""], ["Weight  2026 ", "Weight", "2026"], ["2027", "2027", ""], ["Room 1234", "Room 1234", ""], ["Run 10", "Run 10", ""]])
+    assert.deepEqual(yearly(title), { name, year }, title);
+});
+
+test("an entry goes to the tracker of its year, and only the tracker of now is on offer", () => {
+  const make = (title, more) => ({ type: "tracker", log: ["Food: g"], project: "p-1", title, ...more });
+  const all = make("Cat food"), old = make("Cat food 2026"), now = make("cat food 2027"), next = make("Cat food 2028"), other = make("Cat food 2027", { project: "p-2" }), gone = make("Cat food 2027", { archived: true }), card = { ...make("Cat food 2027"), log: undefined };
+  const cards = [next, all, old, now, other, gone, card];
+  const title = (from, day, list = cards) => trackerFor(from, list, day).title;
+  assert.equal(title(old, "2027-01-01"), "cat food 2027");
+  assert.equal(title(now, "2026-12-31"), "Cat food 2026");
+  assert.equal(title(old, "2025-05-01"), "Cat food", "the one without a year has the days of no other");
+  assert.equal(title(now, "2030-01-01"), "Cat food 2028", "the last one before that day");
+  assert.equal(title(next, "2027-06-01", [next]), "Cat food 2028", "there is no other");
+  assert.deepEqual(cards.filter((one) => isOffered(one, cards, "2027-03-01")), [now, other]);
+  assert.deepEqual([old, next].filter((one) => isOffered(one, [old, next], "2027-03-01")), [old], "the old one stays until the new year has one, and a later one waits");
+  const twins = [make("Walk"), make("Walk")];
+  assert.equal(twins.filter((one) => isOffered(one, twins, "2027-03-01")).length, 2, "two trackers of one name both stay");
+});
+
+test("the entries of one day are one line", () => {
+  const text = (log, show, ...lines) => { const fields = readFields(log, show); return dayText(readEntries(lines.map((line) => `- 2027-01-01 ${line}`).join("\n"), fields).entries, fields, show); };
+  assert.equal(text(["Weight: kg"], "line", "07:12 71.4 kg, late"), "71.4 kg");
+  assert.equal(text(["Weight: kg"], "line", "07:12 71.4 kg", "21:00 72 kg"), "72 kg, 2×", "a line has its last value");
+  assert.equal(text(["Food: g"], "total", "07:00 40 g", "12:00 20.5 g", "18:00 40 g"), "100.5 g, 3×", "a total has the sum");
+  assert.equal(text(["Kind: Run | Swim", "Time: min"], "total", "07:00 Kind: Run, Time: 30 min"), "Run, 30 min");
+  assert.equal(text(["Kind: Run | Swim", "Time: min"], "total", "07:00 Kind: Run, Time: 30 min", "18:00 Kind: Swim, Time: 20 min"), "50 min, 2×");
+  assert.equal(text([], "days", "09:00 done, chapter 3"), "Done");
+  assert.equal(text([], "days", "09:00 done", "10:00 done"), "Done, 2×");
+  assert.equal(text(["Plant: text"], "days", "09:00 Fern", "10:00 Moss", "11:00 Fern"), "Fern, Moss");
+  assert.equal(text(["Breakfast: text", "Lunch: text"], "week", "Lunch: [[d-1|Lentil soup]], bread", "Breakfast: Oats"), "Oats, Lentil soup, bread");
+});
+
+test("the days of a card are read again only after a change", () => {
+  const card = { type: "tracker", log: ["Food: g"], show: "total", title: "Cat food 2027", body: "- 2027-01-01 07:00 40 g\n- 2027-01-02 07:00 60 g\n" }, first = daysOf(card);
+  assert.deepEqual([...first.days.keys()], ["2027-01-01", "2027-01-02"]);
+  assert.equal(daysOf(card), first);
+  card.body += "- 2027-01-03 07:00 50 g\n";
+  assert.equal(daysOf(card).days.size, 3);
+  assert.equal(daysOf({ ...card, log: ["Food: g", "food: g"] }).days.size, 0, "a tracker with a wrong setting shows no entry");
 });

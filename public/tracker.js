@@ -1,6 +1,6 @@
 // Trackers: a card that holds entries over time, such as a weight, a workout or a habit. The person says what an entry holds.
 // This module has the form, the Log panel, the part of the card with the chart, and the tiles of Overview.
-import { PRESETS, TRACKER, addDays, dayCount, fieldText, isNumber, isTracker, lastChange, periods, readEntries, readFields, readLine, readValue, shownNumber, shownTrend, trackerFault, trend, writeLine } from "./tracker-model.js";
+import { PRESETS, TRACKER, addDays, dayCount, daysOf, entryText, fieldText, isNumber, isOffered, isTracker, lastChange, logTrackers, periods, readEntries, readFields, readLine, readValue, shownNumber, shownTrend, trackerFault, trackerFor, trend, writeLine, yearly } from "./tracker-model.js";
 import { barChart, dayChart, lineChart } from "./tracker-chart.js";
 import { weekPlans } from "./tracker-week.js";
 import { anchoredPanel } from "./anchored-panel.js";
@@ -63,7 +63,6 @@ export function trackers(ctx) {
     return seen.length ? lineChart({ points: seen, from, to, goal, unit, name, small }) : small ? "" : `<p class="field-hint">${points.length ? "No entry in this time." : `The line starts with your first ${entries.length ? field.name : "entry"}.`}</p>`;
   }
   const when = (at) => `${formatDayTitle(`${at.slice(0, 10)}T12:00`)}${at.length > 10 ? ` ${at.slice(11)}` : ""}`;
-  const said = ({ values }, fields) => fields.filter(({ name }) => Object.hasOwn(values, name)).map(({ name, unit }) => `${typeof values[name] === "number" ? shownNumber(values[name]) : values[name]}${unit ? ` ${unit}` : ""}`).join(", ") || (fields.length ? "" : "Done");
   const nowHTML = (one, short = false) => { const [value, unit, words] = now(one, short); return `<div class="tracker-now"><div><strong>${esc(value)}</strong>${unit ? ` <span>${esc(unit)}</span>` : ""}</div><small>${esc(words)}</small></div>`; };
   // On Overview the button has an address, so the focus finds it again after a log, and a name of its own.
   const logButton = (tile = null) => `<button type="button" class="button${tile ? `" id="log-${esc(tile.id)}" aria-label="Log ${esc(tile.title)}"` : ' primary"'} data-tracker="log" aria-haspopup="dialog" aria-expanded="false">${icon("plus")}Log</button>`;
@@ -71,6 +70,8 @@ export function trackers(ctx) {
 
   // A file that a person changed by hand can have a wrong setting. The form corrects it.
   const faultHTML = (fault) => `<p class="field-hint" role="note">${esc(fault)}</p><button type="button" class="button" data-tracker="edit">${icon("settings")}Correct</button>`;
+
+  const entriesHTML = (list, fields, time, pick = "") => `<ul class="tracker-entries">${list.map((entry) => `<li><button type="button" data-tracker="entry" data-line="${esc(entry.raw)}" aria-haspopup="dialog" aria-expanded="false" title="Change this entry"><strong>${esc(entryText(entry, fields) || pick)}</strong><span>${esc(entry.note)}</span><time datetime="${esc(entry.at.replace(" ", "T"))}">${esc(time(entry.at))}</time></button></li>`).join("")}</ul>`;
 
   // The part of an open card between its fields and its text.
   function cardHTML(card) {
@@ -84,14 +85,19 @@ export function trackers(ctx) {
       ${show !== "days" && numbers.length > 1 ? choices("field", numbers.map(({ name }) => [name, name]), field.name, "Field of the chart") : ""}
       ${show === "line" && points.length ? `<div class="tracker-tools">${choices("range", RANGES, range, "Time of the chart")}<div class="tracker-key" aria-hidden="true"><span><i class="line"></i>Trend</span><span><i class="dot"></i>${esc(field.name)}</span></div></div>` : ""}
       ${chart(one)}
-      ${rows.length ? `<ul class="tracker-entries">${rows.map((entry) => `<li><button type="button" data-tracker="entry" data-line="${esc(entry.raw)}" aria-haspopup="dialog" aria-expanded="false" title="Change this entry"><strong>${esc(said(entry, fields) || pick)}</strong><span>${esc(entry.note)}</span><time datetime="${esc(entry.at.replace(" ", "T"))}">${esc(when(entry.at))}</time></button></li>`).join("")}</ul>` : ""}
+      ${rows.length ? entriesHTML(rows, fields, when, pick) : ""}
       ${last.length > 5 ? `<button type="button" class="text-link" data-tracker="look" data-key="all" data-value="${look.all ? "" : "1"}">${look.all ? "Show fewer" : `Show all ${last.length} entries`}</button>` : ""}
       ${unreadHTML(unread)}
     </section>`;
   }
-  // The trackers of this project, first on Overview.
+  // New has a Log for each tracker, the last used one first. On Overview the button is on the tile.
+  function menuHTML() {
+    const last = (card) => daysOf(card).entries.at(-1)?.at || "", list = state.view === "overview" ? [] : logTrackers(state, localDate());
+    return list.sort((a, b) => (last(a) > last(b) ? -1 : 1)).map((card) => `<button type="button" data-tracker="log" data-tracker-card="${esc(card.id)}" aria-haspopup="dialog">${typeIcon(icon, state.config, card.type)}Log ${esc(yearly(card.title).name)}</button>`).join("");
+  }
+  // The trackers of this project, first on Overview. That of a past year leaves when a later one is there.
   function tilesHTML() {
-    const list = state.tasks.filter((card) => isTracker(card) && !card.archived && !fromSource(state, card)).sort((a, b) => (a.created < b.created ? -1 : 1)); // a new one comes last
+    const today = localDate(), list = state.tasks.filter((card) => isTracker(card) && !card.archived && !fromSource(state, card) && (yearly(card.title).year > today || isOffered(card, state.tasks, today))).sort((a, b) => (a.created < b.created ? -1 : 1)); // a new one comes last
     const week = (card) => card.show === "week" && !trackerFault(card), rest = list.filter((card) => !week(card));
     return list.filter(week).map((card) => plans.html(card)).join("") + (rest.length ? `<div class="tracker-tiles">${rest.map((card) => {
       const one = facts(card), last = one.entries.at(-1);
@@ -124,9 +130,16 @@ export function trackers(ctx) {
   let told = null; // the last message: a new one takes its place, so there is one Undo
   const undo = (id, url, change) => ({ label: "Undo", run: () => save(id, url, change).catch((error) => toast(error.message, true)) });
 
-  function logPanel(button, card, entry = null) {
-    const url = `${route("tasks", card.id)}/log`, { fields, every: entries, choice, pick } = facts(card), moment = new Date(), day = entry ? entry.at.slice(0, 10) : localDate(moment);
-    const time = entry ? entry.at.slice(11) : `${String(moment.getHours()).padStart(2, "0")}:${String(moment.getMinutes()).padStart(2, "0")}`;
+  // The entries of one day, from its line in the Calendar.
+  function dayPanel(button, card, day) {
+    const { fields, days } = daysOf(card), log = logTrackers(state, day).includes(card);
+    const el = panel.show(button, `${yearly(card.title).name}, ${formatDayTitle(`${day}T12:00`)}`, `<div class="tracker-day" data-tracker-card="${esc(card.id)}">${entriesHTML(days.get(day) || [], fields, (at) => at.slice(11))}<div class="tracker-log-foot"><button type="button" class="button" data-action="task-open" data-id="${esc(card.id)}">Open the card</button>${log ? `<button type="button" class="button primary" data-tracker="log" data-day="${esc(day)}" aria-haspopup="dialog">${icon("plus")}Log</button>` : ""}</div></div>`, 340);
+    el?.querySelector('[data-action="task-open"]').addEventListener("click", () => panel.close());
+  }
+  function logPanel(button, card, entry = null, given = "") {
+    const url = route("tasks", card.id), { fields, every: entries, choice, pick } = facts(card), moment = new Date(), today = localDate(moment), day = entry ? entry.at.slice(0, 10) : given || today;
+    // The time of now says nothing about another day.
+    const time = entry ? entry.at.slice(11) : day !== today ? "" : `${String(moment.getHours()).padStart(2, "0")}:${String(moment.getMinutes()).padStart(2, "0")}`;
     // A new entry starts with the values of the last one, and of the last one of the same choice, such as the load of
     // this exercise. A scale and a text with words start empty, because old words are not true today. "12/12/10" has none.
     const about = (one) => one?.values[choice?.name] ?? "", start = (chosen) => {
@@ -142,6 +155,7 @@ export function trackers(ctx) {
     };
     const el = panel.show(button, card.title, `<form class="tracker-log"><div class="tracker-values">${fields.map(control).join("")}</div>
       <div class="tracker-when"><label class="field"><span>Day</span><input type="date" name="day" value="${esc(day)}" required></label><label class="field"><span>Time</span><input type="time" name="time" value="${esc(time)}"></label></div>
+      <p class="field-hint" data-tracker-year role="status" hidden></p>
       <label class="field"><span>Note</span><input name="note" value="${esc(entry?.note || "")}" maxlength="500" autocomplete="off"></label>
       <p class="form-error hidden" role="alert"></p>
       <div class="tracker-log-foot">${entry ? `<button type="button" class="button" data-tracker-delete>${icon("trash")}Delete</button>` : ""}<button type="submit" class="button primary">${entry ? "Save" : "Log"}</button></div></form>`, 340, { at: button.getBoundingClientRect() }); // it can lie over its button, so a phone shows it whole
@@ -174,10 +188,30 @@ export function trackers(ctx) {
       if (!entry && entries.some((one) => writeLine(one, fields) === line)) throw new Error("This entry is there already. Change its time, or close this panel.");
       return line;
     };
+    // An entry goes to the tracker of its year (F0.25-26). The first one of a new year starts that tracker, with the same fields.
+    const { name, year } = yearly(card.title), inYear = () => {
+      const on = form.elements.day.value, wanted = on.slice(0, 4);
+      if (entry || !year || wanted === year) return card;
+      const other = trackerFor(card, state.allTasks, on);
+      return yearly(other.title).year === wanted ? other : wanted > year && wanted <= today.slice(0, 4) ? null : card;
+    };
+    const hint = form.querySelector("[data-tracker-year]"), follow = () => { hint.hidden = !!inYear(); hint.textContent = hint.hidden ? "" : `This starts “${name} ${form.elements.day.value.slice(0, 4)}”.`; };
+    form.elements.day.addEventListener("input", follow);
+    follow();
+    const holder = async () => {
+      const other = inYear();
+      if (other && !same(other.log, card.log)) throw new Error(`“${other.title}” has other fields. Log this day there.`);
+      return other || api(url.slice(0, -card.id.length - 1), { method: "POST", body: { title: `${name} ${form.elements.day.value.slice(0, 4)}`, type: TRACKER, log: card.log, show: card.show, goal: card.goal, per: card.per, tags: card.tags, creation_request: form.dataset.request ||= randomUUID() } });
+    };
     const send = async (change, message, back) => {
       const buttons = el.querySelectorAll(".tracker-log-foot button"), fault = form.querySelector(".form-error");
       for (const one of buttons) one.disabled = true;
-      try { await save(card.id, url, change()); told?.(); told = toast(message, false, false, undo(card.id, url, back())); }
+      try {
+        const next = change(), to = await holder(), log = `${url.slice(0, -card.id.length)}${to.id}/log`;
+        await save(to.id, log, next);
+        told?.();
+        told = toast(to === card ? message : `Logged in “${to.title}”.`, false, false, undo(to.id, log, back()));
+      }
       catch (error) { if (panel.element !== el) toast(error.message, true); fault.textContent = error.message; fault.classList.remove("hidden"); }
       finally { for (const one of buttons) one.disabled = false; }
     };
@@ -200,6 +234,7 @@ export function trackers(ctx) {
     showDialog(`<dialog class="dialog tracker-dialog" aria-label="${card ? "Change tracker" : "New tracker"}"><form id="tracker-form" data-id="${esc(card?.id || "")}">${dialogHead(card ? "Change tracker" : "New tracker")}<div class="dialog-body"><div class="form-error hidden" role="alert"></div>
       ${card ? "" : group("Start from", `${pills("start", Object.keys(PRESETS).map((name) => [name, name]), "Empty")}${own.length ? `<select name="copy" class="tracker-copy" aria-label="Start from one of your trackers"><option value="">One of your trackers…</option>${own.map((one) => `<option value="${esc(one.id)}">${esc(one.title)}</option>`).join("")}</select>` : ""}`)}
       <label class="field">Name<input name="title" value="${esc(card?.title || "")}" required maxlength="300" autocomplete="off" autofocus></label>
+      ${card ? "" : '<p class="field-hint tracker-year-hint">A tracker can have one year: write the year at the end of its name. The first entry of the next year then starts a new tracker. Without a year, one tracker has all the years.</p>'}
       <div class="field tracker-what" role="group" aria-labelledby="tracker-what"><span id="tracker-what">What do you log?</span><div data-tracker-fields>${fields.map(rowHTML).join("")}</div><button type="button" class="button small" data-tracker="field-add">${icon("plus")}Add a field</button><p class="field-hint">${card ? "Entries from before keep their old names and units. An entry that no longer fits stays in the text." : "With no field, each entry only says that you did it."}</p></div>
       ${group("Show", pills("show", SHOWS, show))}
       <div class="field tracker-goal-row" role="group" aria-labelledby="tracker-goal"><span id="tracker-goal">Goal, if you have one</span><div><input name="goal" value="${esc(Number.isFinite(card?.goal) ? card.goal : "")}" inputmode="decimal" aria-label="Goal" autocomplete="off"><select name="per" aria-label="Goal for each">${perHTML(show, per)}</select></div></div>
@@ -212,6 +247,11 @@ export function trackers(ctx) {
     per.closest(".tracker-goal-row").toggleAttribute("data-line", show === "line");
     per.closest(".tracker-goal-row").hidden = show === "week"; // a plan has no goal
   }
+  // The name of a new tracker has the year of now. A plan goes on through the years, and a tracker that has all the years gives no name.
+  const nameNow = (from) => {
+    const { name, year } = yearly(from), preset = PRESETS[from];
+    return from === "Empty" || (!preset && !year) ? "" : preset?.show === "week" ? name : `${name} ${localDate().slice(0, 4)}`;
+  };
   const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
   async function submit(el) {
     const fault = el.querySelector(".form-error"), button = el.querySelector('[type="submit"]'), { id } = el.dataset;
@@ -248,7 +288,9 @@ export function trackers(ctx) {
     else if (tracker === "field-add") { const list = document.querySelector("[data-tracker-fields]"); list.insertAdjacentHTML("beforeend", rowHTML(list.closest("form").elements.show.value === "week" ? { name: "", kind: "text" } : undefined)); if (allowsTextAutofocus()) list.lastElementChild.querySelector("input").focus(); }
     else if (tracker === "field-remove") { el.closest(".tracker-field").remove(); document.querySelector('[data-tracker="field-add"]').focus(); }
     else if (!card) return;
-    else if (tracker === "log") logPanel(el, card);
+    else if (tracker === "log") { const menu = el.closest("details"); menu?.removeAttribute("open"); logPanel(menu?.querySelector("summary") || el, card, null, el.dataset.day); }
+    else if (tracker === "day" && card.show === "week") { plans.at(card.id, el.dataset.day); taskDialog(card.id); }
+    else if (tracker === "day") dayPanel(el, card, el.dataset.day);
     else if (tracker === "entry") logPanel(el, card, readLine(el.dataset.line, readFields(card.log)));
     else if (tracker === "edit") void Promise.resolve(!openCard(card.id) || flushTask()).then((saved) => (saved ? form(task(card.id)) : toast("The text of this card is not saved yet. Save it, and then try again.", true)));
     else if (tracker === "look") {
@@ -280,8 +322,8 @@ export function trackers(ctx) {
     el.querySelector("[data-tracker-fields]").innerHTML = readFields(from.card ? from.card.log : from.log).map(rowHTML).join("");
     el.querySelector(`[name="show"][value="${from.show}"]`).checked = true;
     el.elements.per.value = from.per;
-    if (!title.value || title.value === el.dataset.named) title.value = el.dataset.named = PRESETS[target.value] && target.value !== "Empty" ? target.value : "";
+    if (!title.value || title.value === el.dataset.named) title.value = el.dataset.named = nameNow(from.card?.title || target.value);
     followShow();
   });
-  return { cardHTML, tilesHTML, cardSaved };
+  return { cardHTML, tilesHTML, menuHTML, cardSaved };
 }
