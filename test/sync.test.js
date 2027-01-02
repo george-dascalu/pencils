@@ -735,3 +735,26 @@ test('the values of the file win after a question that the file no longer asks, 
     assert.equal(w.queue.entries.size,0);assert.deepEqual({...w.file,revision:0},{...file,revision:0},`late ${late}`);
   }
 });
+test('two questions inside one value: the one that the file takes back stays, and each answer holds',async t=>{
+  const first={...lunch,fields:{size:'S',colour:'red',note:'old'}};
+  for(const choice of ['local','remote']){
+    const w=underRecord(t,first);w.write({fields:{size:'M',colour:'blue',note:'old'}});
+    await w.queue.enqueue(lunchURL,structuredClone(first),{fields:{size:'XL',colour:'green',note:'old'}});
+    w.write({fields:{size:'S',colour:'blue',note:'new'}});
+    const entry=w.queue.entries.get(lunchURL);
+    assert.deepEqual(w.draw().fields,{size:'XL',colour:'green',note:'new'},'the part that is not in question is current');
+    assert.deepEqual(entry.conflict.conflicts.map(c=>[c.path,c.remote]),[['fields.size','M'],['fields.colour','blue']]);
+    await w.queue.resolve(lunchURL,choice);
+    if(choice==='local'){
+      assert.deepEqual(entry.conflict.conflicts.map(c=>[c.path,c.remote]),[['fields.size','S']],'the person has not seen this value');
+      await w.queue.resolve(lunchURL,'local');
+    }
+    assert.equal(w.queue.entries.size,0);
+    assert.deepEqual(w.file.fields,choice==='local'?{size:'XL',colour:'green',note:'new'}:{size:'S',colour:'blue',note:'new'});
+  }
+});
+test('the questions of a redraw are in the storage, so a new start of the page has them also when the file took them back',async t=>{
+  const w=underRecord(t);w.write({start_time:'12:00'});await w.edit({start_time:'11:45',title:'My lunch'});
+  w.write({title:'Their lunch'});w.draw();
+  assert.deepEqual(JSON.parse(localStorage.getItem(w.queue.key()))[0].conflict.conflicts.map(c=>c.path),['title','start_time']);
+});
