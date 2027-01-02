@@ -5,6 +5,11 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Changed
+- **F0.25-28** The messages, labels and help texts of the app and of the Obsidian plugin are in Simplified Technical English (ASD-STE100): short sentences, one meaning for each word, and a clear next step.
+  - Some names are different now, for example **Turn on auto sync** and **Text format** in the settings.
+  - The words "Saving…" and "Loading…" stay, because they say that the app is busy.
+
+### Changed
 - **F0.25-23** The file of a card has the ID of the card before its title, for example `GARD-12 Dig the beds.md`.
   - You can find a card by its ID in Obsidian and in the files. Two cards with one title need no number.
   - The name follows when you change the title of the card or the key of the project. The links in the cards, documents and boards of the project follow too.
