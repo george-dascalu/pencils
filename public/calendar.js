@@ -602,7 +602,7 @@ export function calendarView(ctx) {
   async function drop({ id, title }, changes) {
     const saved = save(id, changes), undated = () => task(id) && !calendarRange(task(id));
     if (undated()) renderView(true); // the list has the card before the server answers
-    if (await saved && undated() && unscheduled.open && !unscheduled.reveal(id)) toast(`“${title}” has no date now. The search or the filters hide it.`);
+    if (await saved && undated() && state.view === "calendar" && unscheduled.open && !unscheduled.reveal(id)) toast(`“${title}” has no date now. The search or the filters hide it.`);
   }
   function finish(cancel = false) {
     const d = drag; if (!d) return;

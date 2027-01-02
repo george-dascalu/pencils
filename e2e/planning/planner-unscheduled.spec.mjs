@@ -179,9 +179,15 @@ test("with a slow save the list has the card at once", async ({ page }) => {
   await expect(row(page, cards.stall)).toBeVisible();
   await expect(inDays(page, cards.stall)).toHaveCount(0);
   expect(await dates(cards.stall), "the server has not answered").toEqual([day, day, "09:00", "10:30"]);
+  // In another view, the answer says nothing about the list.
+  await page.evaluate((id) => { location.hash = `#project/${id}/list`; }, project.id);
+  await expect(list(page)).toHaveCount(0);
+  await page.evaluate(() => { window.said = []; new MutationObserver(() => window.said.push(...[...document.querySelectorAll(".toast")].map((el) => el.textContent))).observe(document.body, { childList: true, subtree: true }); });
   answer();
   await expect.poll(() => dates(cards.stall)).toEqual([null, null, null, null]);
-  await expect(row(page, cards.stall)).toBeVisible();
+  await page.evaluate((id) => { location.hash = `#project/${id}/calendar`; }, project.id);
+  await expect(inDays(page, cards.menu)).toBeVisible();
+  expect((await page.evaluate(() => window.said)).join()).not.toContain("has no date now");
 });
 
 test("the hours do not scroll while a card is over the list at the edge of the page", async ({ page }) => {
