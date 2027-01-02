@@ -60,7 +60,7 @@ export class TabView extends ItemView {
   scroller = { scrollTop: 0 }; // stands for the scroller in the frame, for Obsidian's full screen
   constructor(leaf, pencils) { super(leaf); this.pencils = pencils; }
   getViewType() { return TAB; }
-  getDisplayText() { return this.form && Platform.isPhone ? this.form : this.place.title || "Pencils"; } // on a phone the form of a new card has the full page
+  getDisplayText() { return this.form && Platform.isPhone ? this.form : this.place.title || "Pencils"; } // on a phone a card and the form of a new one have the full page
   getIcon() { return iconOf(this.place); }
   getState() { return { ...super.getState(), ...this.place }; }
   async setState({ project, projectTitle, view, board, title }, result) {

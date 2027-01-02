@@ -12,6 +12,11 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - Projects, organisations, documents and boards keep only their title as the name.
   - A card that you have now keeps its file name until you change its title. To change all old names, use **Settings → Pencils → Names of the files → Change old names** in Obsidian, on the home device. You see the new names first.
 
+### Fixed
+- **F0.25-23** In Obsidian, a line above the view says when a change is not saved. Tap it to see the reason and what to do.
+  - Before, a tab of Obsidian did not show this warning. On a phone, you saw only an empty place at the right of the Calendar's bar.
+- **F0.25-23** On a phone in Obsidian, a card opens in the card panel if **Settings → Pencils → Open a card in** has **A panel in the view**. Before, a phone always opened the note.
+
 ## 0.25.22 — 2027-01-02
 
 ### Fixed

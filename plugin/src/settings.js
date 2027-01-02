@@ -40,7 +40,7 @@ export class Settings extends PluginSettingTab {
       this.field = text.setValue(this.pencils.folder).inputEl;
       this.field.addEventListener("change", () => this.apply()); // not at each key: a change opens a new store
     });
-    new Setting(this.containerEl).setName("Open a card in").setDesc("What a click on a card in a view opens. On a phone it is always the note, and a note of a data source opens as itself.")
+    new Setting(this.containerEl).setName("Open a card in").setDesc("What a click on a card in a view opens. On a phone, each of them has the full page. A note of a data source opens as itself.")
       .addDropdown((list) => list.addOptions({ note: "A note beside the view", panel: "A panel in the view" }).setValue(this.plugin.settings.cards).onChange(async (value) => {
         this.plugin.settings.cards = value;
         await this.plugin.saveData(this.plugin.settings);

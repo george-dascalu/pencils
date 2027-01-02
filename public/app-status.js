@@ -10,6 +10,8 @@ export function appStatus({ state, sync, version, icon, esc, held }) {
   const panel = () => document.querySelector("#save-warning-details");
   const trigger = () => document.querySelector("#save-warning-toggle");
   let closeTimer, pinned = false;
+  // A tab of Obsidian has no top bar, so there the warning is a line of the notices above the view, with its words.
+  const line = Boolean(window.pencilsHost), own = text => line ? text.replace(/(in )?(this) browser/gi, (all, where, word) => `${where ? "on " : ""}${word} device`) : text;
   // In the sidebar's footer (owner request, 30 Oct 2026: not in the top bar).
   function versionHTML() {
     const outdated = state.serverAppVersion && state.serverAppVersion !== version;
@@ -17,7 +19,7 @@ export function appStatus({ state, sync, version, icon, esc, held }) {
     return `<span class="version app-version" title="${esc(title)}" aria-label="${esc(title)}">v${version}${outdated ? `<span class="app-update-available" aria-hidden="true">${icon("refresh")}</span>` : ""}</span>`;
   }
   function details(issue) {
-    return `<header><strong id="save-warning-title">${esc(issue.title)}</strong><button type="button" class="icon-button" data-save-warning-close aria-label="Close save warning">${icon("close")}</button></header><p id="save-warning-cause">${esc(issue.cause)}</p><p><strong>How to resolve it</strong><br>${esc(issue.action)}</p><button type="button" class="button" data-feature="recovery">${icon("clock")}Recovery & backups</button>`;
+    return `<header><strong id="save-warning-title">${esc(issue.title)}</strong><button type="button" class="icon-button" data-save-warning-close aria-label="Close save warning">${icon("close")}</button></header><p id="save-warning-cause">${esc(own(issue.cause))}</p><p><strong>How to resolve it</strong><br>${esc(own(issue.action))}</p><button type="button" class="button" data-feature="recovery">${icon("clock")}Recovery & backups</button>`;
   }
   function position() {
     if (panel()?.matches(":popover-open") && trigger())
@@ -84,7 +86,7 @@ export function appStatus({ state, sync, version, icon, esc, held }) {
     versionHTML,
     html() {
       const issue = getIssue();
-      return `<div class="app-save-warning" ${issue ? "" : "hidden"}><button type="button" class="icon-button app-save-warning-toggle" id="save-warning-toggle" popovertarget="save-warning-details" aria-controls="save-warning-details" aria-expanded="false" aria-label="${esc(issue ? `Save warning: ${issue.title}` : "Save warning")}" aria-describedby="save-warning-cause">${icon("warning")}</button><section id="save-warning-details" class="app-save-warning-panel" popover="auto" aria-labelledby="save-warning-title">${issue ? details(issue) : ""}</section></div><span class="sr-only" data-save-announcement role="status">${esc(issue?.title || "")}</span>`;
+      return `<div class="app-save-warning" ${issue ? "" : "hidden"}><button type="button" class="${line ? "" : "icon-button "}app-save-warning-toggle" id="save-warning-toggle" popovertarget="save-warning-details" aria-controls="save-warning-details" aria-expanded="false" aria-label="${esc(issue ? `Save warning: ${issue.title}` : "Save warning")}" aria-describedby="save-warning-cause">${icon("warning")}${line ? `<span>${esc(issue?.title || "")}</span>` : ""}</button><section id="save-warning-details" class="app-save-warning-panel" popover="auto" aria-labelledby="save-warning-title">${issue ? details(issue) : ""}</section></div><span class="sr-only" data-save-announcement role="status">${esc(issue?.title || "")}</span>`;
     },
     update() {
       const root = document.querySelector("#save-state");
@@ -96,6 +98,7 @@ export function appStatus({ state, sync, version, icon, esc, held }) {
       warning.hidden = !issue;
       if (issue) {
         trigger().setAttribute("aria-label", `Save warning: ${issue.title}`);
+        if (line) trigger().querySelector("span").textContent = issue.title;
         if (panel().innerHTML !== details(issue)) panel().innerHTML = details(issue);
       }
       const announcement = root.querySelector("[data-save-announcement]");

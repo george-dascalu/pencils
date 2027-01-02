@@ -972,7 +972,7 @@ html.table-viewport-view body {
   .main.project-main > :is(.topbar, #view-toolbar) { grid-row: 1; grid-column: 1; align-self: start; }
   .main.project-main > #view-toolbar { min-width: 0; margin-inline: calc(var(--control-height) + 16px) 8px; }
   /* The warning of an unsaved change keeps its place at the right. */
-  .main.project-main:has(.app-save-warning:not([hidden])) > #view-toolbar { margin-inline-end: calc(var(--control-height) + 16px); }
+  .main.project-main:has(> .topbar .app-save-warning:not([hidden])) > #view-toolbar { margin-inline-end: calc(var(--control-height) + 16px); }
   .main.project-main > #view-toolbar > :is(.toolbar, .board-toolbar) { padding-inline: 0; }
   .main.project-main > #view-toolbar .toolbar-left > .search { min-width: 0; }
   .topbar .top-actions { gap: 2px; flex: 0 0 auto; }

@@ -52,9 +52,14 @@ html[data-tab="new"] #app { visibility: hidden; }
   html[data-tab="new"] .project-create-dialog { box-sizing: border-box; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: var(--inset-top, 0px) 0 max(0px, var(--inset-bottom, 0px)); border: 0; border-radius: 0; }
   html[data-tab="new"] .project-create-dialog .dialog-head { display: none; }
 }
+/* A change that is not saved: the page has the warning in its top bar, and a tab has it as a line above the view. */
+html[data-tab] #save-state { display: contents; }
+html[data-tab] .app-save-warning:not([hidden]) { margin: 0 8px 4px; }
+html[data-tab] .app-save-warning-toggle { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--control-height); padding: 0 8px; border: 0; border-radius: var(--control-radius); background: var(--surface-soft); color: var(--danger, #b34438); font-size: var(--type-body); text-align: start; }
+html[data-tab] .app-save-warning-toggle > .icon { flex: none; width: var(--control-icon-size); height: var(--control-icon-size); }
 /* The List runs under Obsidian's header, because the header goes when the List scrolls. A notice is above the List, so then it does not. */
-html[data-tab]:not([data-tools]) .main.project-main[data-layout-view="list"]:not(:has(> .page-notices > *)) { padding-top: 0; }
-html[data-tab]:not([data-tools]) .main.project-main[data-layout-view="list"]:not(:has(> .page-notices > *)) > #view-content { padding-top: var(--inset-top, 0px); }
+html[data-tab]:not([data-tools]) .main.project-main[data-layout-view="list"]:not(:has(> .page-notices > :not(#save-state), > .page-notices .app-save-warning:not([hidden]))) { padding-top: 0; }
+html[data-tab]:not([data-tools]) .main.project-main[data-layout-view="list"]:not(:has(> .page-notices > :not(#save-state), > .page-notices .app-save-warning:not([hidden]))) > #view-content { padding-top: var(--inset-top, 0px); }
 `;
 
 // The limits of the Pencils server, for a page that is one text: it makes no request at all. A request to the address of
