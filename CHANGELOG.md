@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## 0.25.27 — 2027-01-02
+## Unreleased
 
 ### Added
 - **F0.25-30** The Calendar shows what type a card is.
@@ -20,6 +20,8 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - Drag a card to the all-day row to make it an all-day card. Drag an all-day card to the hours to give it a time.
   - At the edge of the week, the days wait for a moment and then move slowly. Before, they ran away.
   - On a touch screen, a shorter hold lifts the card. A small slip of the finger or the mouse moves nothing.
+
+## 0.25.27 — 2027-01-02
 
 ### Added
 - **F0.25-27** The Calendar shows what you logged in your trackers.
