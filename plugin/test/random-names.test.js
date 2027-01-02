@@ -112,7 +112,7 @@ async function run(seed, log = null) {
     const unknown = (text) => homes && /are the same (card|document|board)/.test(text);
     assert.deepEqual([status, data.error, data.warnings?.filter((text) => !lost(text) && !unknown(text))], [200, undefined, []], `device ${device.at}`);
     for (const one of [...data.tasks, ...data.documents, ...data.boards, data.project]) {
-      const name = (one.on_disk ?? one.file).split("/").pop().replace(/\.(md|canvas)$/, ""), wants = [wantedName(one), ...(before && /^t-(one|two)0/.test(one.id) ? [readableName(one.title)] : [])];
+      const name = (one.on_disk ?? one.file).split("/").pop().replace(/\.(md|canvas)$/, ""), wants = [wantedName(one), ...(before && { "t-one00001": "dig", "t-two00001": "plant" }[one.id] === one.title.toLowerCase() ? [readableName(one.title)] : [])];
       assert.ok(wants.some((want) => name.toLowerCase().startsWith(want.toLowerCase()) && /^( \d+)?$/.test(name.slice(want.length))), `"${name}" has the title "${one.title}"`);
     }
   }

@@ -430,7 +430,8 @@ export function installCanvas(Store) {
           path.posix.basename(relative, ".md"),
         ]);
       try {
-        const record = await this.read(this.resolveFile(relative));
+        const place = this.resolveFile(relative), record = await this.read(place);
+        names.add(path.basename(place, ".md"));
         if (record.data.title) names.add(record.data.title);
         for (const alias of record.data.aliases || []) names.add(alias);
       } catch {}
@@ -453,7 +454,8 @@ export function installCanvas(Store) {
             );
           } catch {}
         }
-        if (refs.some((ref) => names.has(ref) || names.has(this.address(ref)))) {
+        // "GARD-12 An earlier title": a note keeps the name that the file of the card had, and the key says which card it is.
+        if (refs.some((ref) => [ref, this.address(ref), this.address(`${ref}.md`), /^(\S+-\d+) /.exec(ref)?.[1]].some((one) => names.has(one)))) {
           let title = note.title,
             id = null;
           try {

@@ -77,6 +77,11 @@ test("card mentions resolve by key, an older key, id or alias", () => {
   assert.equal(resolveCard("OLD-3", tasks), card);
   assert.equal(resolveCard("Projects/p-a/tasks/t-1.md", tasks), card);
   assert.equal(resolveCard("fix login", tasks), card, "titles resolve through aliases, as in Obsidian");
+  // The name of a file from before the card got another title, in a comment or on a board (F0.25-23).
+  for (const text of ["WEB-12 An earlier title", "../tasks/WEB-12 An earlier title.md#Plan|the fix", "old-3 An earlier title"]) assert.equal(resolveCard(text, tasks), card, text);
+  const spare = { id: "t-9", key: "WEB-90", title: "WEB-12 spare part", aliases: [] };
+  assert.equal(resolveCard("WEB-12 spare part", [card, spare]), spare, "a title goes before the ID at its start");
+  for (const text of ["WEB-123 Another card", "WEB-12x", "The WEB-12 fix"]) assert.equal(resolveCard(text, tasks), null, text);
   assert.equal(resolveCard("Missing", tasks), null);
   assert.equal(resolveCard("", tasks), null);
   assert.equal(resolveCard('t-solo', [{ id: 't-solo', key: '', aliases: [] }]).id, 't-solo');

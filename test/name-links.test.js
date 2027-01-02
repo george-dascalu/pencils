@@ -25,6 +25,32 @@ test("a card and a document with one title have two names, so a link has one tar
   assert.equal(await body(store, project, links), "[[Planning|Brief]] [[GARDEN-1 Dig]]");
 });
 
+test("the notes that link to a card are found by the name of its file, also by one from before a new title", async (t) => {
+  const { store, make, card, document, change, at } = await vault(t), project = await make("Garden"), dig = await card(project, "Dig"), brief = await document(project, "Brief"), twin = await document(project, "Brief");
+  await fs.mkdir(at("Projects/Garden/notes"));
+  const note = `Projects/${project.id}/notes/Plan.md`, found = async (one, text) => { await fs.writeFile(at("Projects/Garden/notes/Plan.md"), text); return (await store.canvasBacklinks(project.id, one.file)).some(({ file }) => file === note); };
+  for (const text of ["[[GARDEN-1 Dig]]", "[[GARDEN-1 Dig|the work]]", "[[Projects/Garden/tasks/GARDEN-1 Dig]]", "[[GARDEN-1]]", "[[Dig]]"]) assert.equal(await found(dig, text), true, text);
+  assert.deepEqual([await found(twin, "[[Brief 2]]"), await found(brief, "[[Brief 2]]")], [true, false]);
+  await change(dig, { title: "Plant" });
+  for (const text of ["[[GARDEN-1 Dig]]", "[[GARDEN-1 Plant]]"]) assert.equal(await found(dig, text), true, text); // a note is not a card or a document, so its link stays as it is
+  for (const text of ["[[GARDEN-12 Dig]]", "[[House/GARDEN-1 Dig]]", "GARDEN-1 Dig"]) assert.equal(await found(dig, text), false, text);
+});
+
+test("a document has the name that a card needs: the card gets a number, and keeps it until its title changes", async (t) => {
+  const { make, card, document, change, names } = await vault(t), project = await make("Garden"), files = () => names("Projects/Garden/tasks"), first = await document(project, "GARDEN-1 Dig"), dig = await card(project, "Dig");
+  assert.deepEqual(await files(), ["GARDEN-1 Dig 2.md"]);
+  await change(dig, { title: "dig" });
+  await change(dig, { title: "Dig?", body: "More" });
+  assert.deepEqual(await files(), ["GARDEN-1 Dig 2.md"], "a change of only the case keeps the file");
+  await change(first, { title: "Plan" });
+  await change(dig, { body: "Much more" });
+  assert.deepEqual(await files(), ["GARDEN-1 Dig 2.md"], "also when the document has another name");
+  await change(dig, { title: "Plant" });
+  assert.deepEqual(await files(), ["GARDEN-1 Plant.md"]);
+  await change(dig, { title: "Dig" });
+  assert.deepEqual(await files(), ["GARDEN-1 Dig.md"]);
+});
+
 test("a card and a document with one name from a person: the link belongs to the document, as in the app", async (t) => {
   const { store, make, card, document, change, rename } = await vault(t), project = await make("Garden"), brief = await document(project, "Brief"), dig = await card(project, "Dig"), links = await document(project, "Links", "[[Same]]");
   await rename("Projects/Garden/documents/Brief.md", "Projects/Garden/documents/Same.md");
@@ -63,8 +89,12 @@ test("each form of a link follows a new title, and the rest of the text stays", 
   await change(dig, { title: "Plant (50% off)" });
   await change(brief, { title: "Design" });
   await change(project, { title: "Big garden" });
-  const now = await body(store, project, links), want = text("GARDEN-1 Plant (50% off)", "Design", "Big garden").replace(/\]\(([^)]*)GARDEN-1 Plant \(50% off\)/g, "]($1GARDEN-1%20Plant%20%2850%25%20off%29");
-  assert.deepEqual(now.split("\n"), want.split("\n"));
+  const check = async (name, encoded) => assert.deepEqual((await body(store, project, links)).split("\n"), text(name, "Design", "Big garden").replaceAll(/(?<=\]\([^)]*)GARDEN-1 [^.]*(?=\.md)/g, encoded).split("\n"));
+  await check("GARDEN-1 Plant (50% off)", "GARDEN-1%20Plant%20%2850%25%20off%29");
+  // Now each link has the new form, with the ID, and it follows once more.
+  await change(dig, { title: "Mow it" });
+  await check("GARDEN-1 Mow it", "GARDEN-1%20Mow%20it");
+  await change(dig, { title: "Plant (50% off)" });
   const { tasks, documents } = await store.snapshot(project.id);
   assert.equal(resolveCard("../tasks/GARDEN-1 Plant (50% off)", tasks).id, dig.id);
   assert.equal(resolveDocument("./Design", documents).id, brief.id);

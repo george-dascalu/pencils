@@ -26,12 +26,15 @@ export function resolveDocument(reference, documents, tasks = []) {
 export const linkPath = (href) => { try { return decodeURIComponent(href); } catch { return href; } };
 
 // A card named by its key, id, file or an alias: "[[WEB-12]]" in a document. Aliases hold older keys and
-// titles, so "[[Card title]]" also names the card, as in Obsidian; callers check documents first.
+// titles, so "[[Card title]]" also names the card, as in Obsidian; callers check documents first. "[[WEB-12 A title]]" was
+// the name of its file: a link in a comment or on a board keeps an earlier title, and its key still says which card it is.
 export function resolveCard(reference, tasks) {
   const name = plain(reference.split("|")[0].split("#")[0].split("/").pop().replace(/\.md$/i, "").trim());
   if (!name) return null;
+  const key = /^(\S+-\d+) /.exec(name)?.[1];
   return tasks.find(t => t.id.toLocaleLowerCase() === name || (t.key || "").toLocaleLowerCase() === name) ||
-    tasks.find(t => plain(fileName(t)) === name) || tasks.find(t => [...(t.aliases || []), t.title || ""].some(a => plain(a) === name)) || null;
+    tasks.find(t => plain(fileName(t)) === name) || tasks.find(t => [...(t.aliases || []), t.title || ""].some(a => plain(a) === name)) ||
+    (key && tasks.find(t => [t.key || "", ...(t.aliases || [])].some(a => plain(a) === key))) || null;
 }
 
 export function documentHeadings(text) {
