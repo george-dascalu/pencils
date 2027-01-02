@@ -33,11 +33,15 @@ export function boardComments(ctx, author, uid, adapter = null) {
     ctx.renderView(true);
   };
   const embedded = !!adapter?.mount;
-  const savedSize = ctx.storage?.get('comments-panel-size', {}) || {};
-  let panelSize = {
-    width: Math.max(300, Math.min(1000, Number(savedSize.width) || 360)),
-    height: Math.max(300, Math.min(1200, Number(savedSize.height) || 480)),
-  };
+  let panelSize;
+  function readPanelSize() { // each time the panel opens: a second tab can have a new one
+    const saved = ctx.storage?.get('comments-panel-size', {}) || {};
+    panelSize = {
+      width: Math.max(300, Math.min(1000, Number(saved.width) || 360)),
+      height: Math.max(300, Math.min(1200, Number(saved.height) || 480)),
+    };
+  }
+  readPanelSize();
   function resizeComments(width, height) {
     panelSize = { width: Math.max(Math.min(300, innerWidth - 24), Math.min(width, innerWidth - 24)), height: Math.max(Math.min(300, innerHeight - 24), Math.min(height, innerHeight - 24)) };
     position();
@@ -219,6 +223,7 @@ export function boardComments(ctx, author, uid, adapter = null) {
     if (panel && target === n.id && boardId === (adapter ? null : board().id))
       return focusComposer();
     close();
+    readPanelSize();
     target = n.id;
     boardId = adapter ? null : board().id;
     projectId = state.project.id;

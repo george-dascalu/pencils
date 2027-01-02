@@ -68,7 +68,7 @@ export function unscheduledList(ctx, iconSelect, name, note) {
     if (open) return close();
     const page = document.getElementById("view-content");
     open = true;
-    box = storage.get("calendar-unscheduled-box") || box; // another tab can have a new place
+    box = storage.get("calendar-unscheduled-box") || box; // a second tab can have a new place
     // Its first place is below its button.
     box.x ??= Math.round(button().getBoundingClientRect().left - page.getBoundingClientRect().left);
     page.insertAdjacentHTML("beforeend", html(cards));
@@ -100,6 +100,7 @@ export function unscheduledList(ctx, iconSelect, name, note) {
   }
   // The place of the list on the page as it is now, and the largest size that it can have there.
   function measure() {
+    box = storage.get("calendar-unscheduled-box") || box; // the list can be open in a second tab too
     const el = panel(), r = el.getBoundingClientRect(), page = el.parentElement.getBoundingClientRect(), x = r.left - page.left, y = r.top - page.top;
     return { from: { x, y, w: r.width, h: r.height }, most: { w: page.width - 8 - x, h: page.height - (parseFloat(getComputedStyle(el).getPropertyValue("--below")) || 0) - 8 - y } };
   }

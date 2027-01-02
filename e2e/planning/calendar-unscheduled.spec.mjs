@@ -174,6 +174,10 @@ test("Month moves the list away from the days that it covers, and the arrow keys
   for (const key of ["ArrowRight", "ArrowDown", "Alt+ArrowRight", "Alt+ArrowDown", "Alt+ArrowDown"]) await page.keyboard.press(key);
   expect(await box(list(page))).toMatchObject({ width: first.width + 16, height: first.height + 16, left: (await box(page.locator("#view-content"))).left + 24, top: first.top + 32 });
   await expect(grip(page)).toBeFocused();
+  // The list is open in two tabs (F0.25-34). One gives it a new size, and a move in the other does not take that size away.
+  await page.evaluate(() => localStorage.setItem("pencils:calendar-unscheduled-box", JSON.stringify({ x: 24, y: 40, w: 300, h: 320 })));
+  await page.keyboard.press("Alt+ArrowRight");
+  expect(await box(list(page))).toMatchObject({ width: 300, height: 320 });
   await page.keyboard.press("Escape");
   await expect(list(page)).toHaveCount(0);
   await expect(toggle(page)).toBeFocused();

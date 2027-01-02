@@ -74,6 +74,11 @@ test("the comments panel resizes by pointer and keyboard, keeping its size and d
   await card.locator("[data-pro=comments]").click();
   expect(await panel.getByRole("textbox", { name: "Comment", exact: true }).innerText()).toBe("A draft survives resizing");
   expect((await panel.boundingBox()).width).toBeGreaterThan(start.width + 90);
+  await panel.getByRole("button", { name: "Close comments", exact: true }).click();
+  await page.evaluate(() => localStorage.setItem("pencils:comments-panel-size", JSON.stringify({ width: 420, height: 500 }))); // as a second tab does
+  await card.locator("[data-pro=comments]").click();
+  const other = await panel.boundingBox();
+  expect([other.width, other.height], "the size of another tab (F0.25-34)").toEqual([420, 500]);
   await panel.locator(".rich-format-menu > summary").click();
   await panel.getByRole("button", { name: "Heading 2", exact: true }).click();
   await expect(panel.locator(".inline-rich h2")).toHaveText("A draft survives resizing");

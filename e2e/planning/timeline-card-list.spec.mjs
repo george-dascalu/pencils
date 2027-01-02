@@ -103,6 +103,10 @@ onDevices(["desktop", "ipad-portrait"], () => test("a drag of the list's edge ch
   await page.reload();
   await page.locator(".timeline-row").first().waitFor();
   expect(await width(), "remembered").toBe(146);
+  await page.evaluate(() => localStorage.setItem("pencils:timeline-list-width", "200")); // as a second tab does (F0.25-34)
+  await choose(page, "number");
+  await choose(page, "full");
+  expect(await width(), "the next draw has the width of another tab").toBe(200);
   await choose(page, "number");
   await expect(edge, "numbers have one width").toBeHidden();
 }));

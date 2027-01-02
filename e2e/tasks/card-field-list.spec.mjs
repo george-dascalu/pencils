@@ -68,6 +68,23 @@ test.describe("the card panel", () => {
     await expect.poll(() => shown(page), "a smaller window makes it narrow").toBeLessThan(620);
     await page.setViewportSize({ width: 1538, height: 900 });
     await expect.poll(() => shown(page), "and does not change the choice").toBe(720);
+    // The choice is wider than the window. A try to make the card wider there changes nothing, so the choice stays.
+    await toWidth(page, 1100);
+    await page.setViewportSize({ width: 900, height: 900 });
+    await expect.poll(() => shown(page)).toBeLessThan(900);
+    const most = await shown(page), grip = await box(page.locator(".task-panel-resizer"));
+    await page.locator(".task-panel-resizer").focus();
+    await page.keyboard.press("ArrowLeft");
+    await page.mouse.move(grip.x + 2, 400);
+    await page.mouse.down();
+    await page.mouse.move(grip.x - 20, 400, { steps: 3 });
+    await page.mouse.up();
+    expect(await shown(page)).toBe(most);
+    await page.setViewportSize({ width: 1538, height: 900 });
+    await expect.poll(() => shown(page)).toBe(1100);
+    await page.reload();
+    await open(page, app.usual);
+    expect(await shown(page)).toBe(1100);
   });
 
   for (const kind of ["usual", "empty"]) test(`nothing moves up or down at any width, in the ${kind} card @gate`, async ({ page }) => {

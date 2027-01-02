@@ -51,6 +51,7 @@ export function timelineHTML(
   group = "none",
 ) {
   const { esc } = ctx;
+  listWidth = ctx.storage.get("timeline-list-width", listWidth); // at each draw: a second tab can have a new one
   if (!["full", "number", "hidden"].includes(list)) list = "full";
   const config = ctx.state?.config || {}, groups = GROUPS.filter(([key]) => key === "none" || fieldOn(config, key));
   if (!groups.some(([key]) => key === group)) group = "none";
@@ -332,7 +333,6 @@ export function timelineInteractions(ctx, onOption) {
     e.preventDefault();
     e.stopImmediatePropagation();
   };
-  listWidth = ctx.storage.get("timeline-list-width", listWidth);
   let edge = null;
   function setListWidth(value) {
     listWidth = Math.round(Math.min(LIST_MAX, Math.max(LIST_MIN, value)));

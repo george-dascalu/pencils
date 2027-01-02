@@ -203,8 +203,10 @@ export function boardTaskEditor(
     grip.setAttribute("aria-label", "Resize card panel");
     grip.setAttribute("aria-orientation", "vertical");
     const resize = (width) => {
-      if (least() >= most()) return; // a small window gives no choice, so the width chosen before stays
-      panelWidth = Math.max(least(), Math.min(1170, width));
+      const next = Math.max(least(), Math.min(1170, width));
+      // A small window gives no choice, or not a wider one. The width chosen before stays then.
+      if (least() >= most() || Math.round(Math.min(next, most() - beside())) === shown()) return;
+      panelWidth = next;
       position();
     };
     const shown = () => Number(grip.getAttribute("aria-valuenow"));
@@ -225,19 +227,19 @@ export function boardTaskEditor(
         drag.on = true;
         drag.x = event.clientX;
       }
-      drag.changed = true;
       resize(drag.width + drag.x - event.clientX);
     });
     grip.addEventListener("lostpointercapture", (event) => {
       if (drag?.id !== event.pointerId) return;
-      if (drag.changed) writeSize("card-panel-width", panelWidth);
+      if (shown() !== drag.width) writeSize("card-panel-width", panelWidth);
       drag = null;
     });
     grip.addEventListener("keydown", (event) => {
       if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
       event.preventDefault();
-      resize(shown() + (event.key === "ArrowLeft" ? 20 : -20));
-      writeSize("card-panel-width", panelWidth);
+      const before = shown();
+      resize(before + (event.key === "ArrowLeft" ? 20 : -20));
+      if (shown() !== before) writeSize("card-panel-width", panelWidth);
     });
     dialog.prepend(grip);
     position();
