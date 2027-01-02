@@ -188,10 +188,9 @@
 .calendar-hourly { --hour-height: 64px; --hour-gutter: 56px; min-width: 0; height: 100%; display: flex; flex-direction: column; }
 .calendar-hours-scroll { flex: 1; min-height: 0; container-type: size; isolation: isolate; overflow: auto; overscroll-behavior: none; overflow-anchor: none; scrollbar-width: none; scroll-padding-left: var(--hour-gutter); }
 .calendar-hours-scroll::-webkit-scrollbar { display: none; }
-/* A finger's fling ends on a day. A wheel has no fling, and the browser would pull each swipe back: weekAlign in
-   calendar.js brings it to a day. Not while a card is dragged or the days glide, a little at a time. */
-@media (pointer: coarse) { .calendar-hours-scroll { scroll-snap-type: x mandatory; } }
-.calendar-hours-scroll[data-gliding], #app:has(~ .calendar-drag-preview) .calendar-hours-scroll { scroll-snap-type: none; }
+/* A swipe has one direction (F0.25-12, installAxisLockedScroll): the browser scrolls up and down, and the page sideways.
+   calendar.js also brings each scroll to a day: scroll-snap-type would pull a swipe of the wheel back. */
+:is(.calendar-hours-scroll, .calendar-all-day-scroll, .week-board-scroll) { touch-action: pan-y; }
 .calendar-run { width: calc(var(--hour-gutter) + var(--calendar-run) * max(90px, (100% - var(--hour-gutter)) / var(--calendar-columns))); }
 .calendar-run-head { position: sticky; top: 0; z-index: 7; display: grid; grid-template-columns: var(--hour-gutter) minmax(0, 1fr); background: var(--paper); }
 /* The corner clips its name while the strip has no row of cards. */
@@ -208,7 +207,7 @@
 .calendar-hours { display: grid; grid-template-columns: var(--hour-gutter) repeat(var(--calendar-run), minmax(0, 1fr)); }
 .calendar-hour-labels { display: grid; grid-template-rows: repeat(24, var(--hour-height)); position: sticky; left: 0; background: var(--surface); z-index: 6; overflow: hidden; }
 .calendar-hour-labels > span { font-size: var(--type-small); color: var(--muted); text-align: right; padding: 2px 8px; }
-.calendar-hours-day { position: relative; scroll-snap-align: start; height: calc(24 * var(--hour-height)); border-right: 1px solid var(--line); }
+.calendar-hours-day { position: relative; height: calc(24 * var(--hour-height)); border-right: 1px solid var(--line); }
 /* The browser draws no cards and hours of a day out of view until it comes near. */
 .calendar-hours-day[inert] { content-visibility: auto; }
 .calendar-hours-day > .calendar-hour-slot { display: block; width: 100%; height: var(--hour-height) !important; min-height: 0 !important; border-radius: 0; border-top: 1px solid var(--line); padding: 0; background: transparent; touch-action: auto; user-select: none; -webkit-touch-callout: none; }
@@ -387,17 +386,14 @@
 /* The Planner sits on the page: a day's number leads its column, over a 2px line (F0.24-24). */
 .week-board-corner, .week-board-day-head { position: sticky; top: 0; z-index: 2; height: var(--week-board-head); background: var(--paper); border-bottom: 2px solid var(--control-border); }
 /* Scrolled either way, the board settles on a day and a row (F0.22-79), just clear of the sticky day and
-   row names; not while a card or row is dragged or the days glide, which scrolls it a little at a time. With a mouse
+   row names; not while a card or row is dragged or the days move, which scrolls it a little at a time.
    calendar.js brings it to a day, as in Week. */
 .week-board-scroll { --week-board-names: 40px; --week-board-head: 52px; overflow-anchor: none; scrollbar-width: none; scroll-snap-type: y mandatory; scroll-padding: var(--week-board-head) 0 0 var(--week-board-names); }
 .week-board-scroll::-webkit-scrollbar { display: none; }
-@media (pointer: coarse) { .week-board-scroll { scroll-snap-type: both mandatory; } }
 .week-board-scroll:has(> [data-rows="none"]) { --week-board-names: 0px; }
 .week-board-scroll:is([data-gliding], :has(.task-reorder-source), :has(+ .week-board-backlog[data-drag])) { scroll-snap-type: none; }
-/* The rows and the cells, not the sticky names, which Chromium takes as out of view once scrolled past. A cell for both
-   directions would pull the days to its own column when the rows change (F0.24-83). */
+/* The rows, not the sticky names, which Chromium takes as out of view once scrolled past. */
 .week-board-row { scroll-snap-align: start none; }
-.week-board-cell { scroll-snap-align: none start; }
 /* Dividers run through the header between days. */
 .week-board-day-head { border-left: 1px solid var(--line); }
 .week-board-corner { left: 0; z-index: 3; }

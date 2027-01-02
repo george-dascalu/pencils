@@ -34,6 +34,7 @@ import { stepIn } from "./motion.js";
 import { snapTranslation, paintAlignmentGuides } from "./alignment-guides.js";
 import { bottomBarTop } from "./popover-position.js";
 import { liveMatch } from "./open-focus.js";
+import { installAxisLockedScroll } from "./scroll-gestures.js";
 
 export function calendarView(ctx) {
   const { state, esc, icon, storage, renderView, task, patchTask, toast } = ctx;
@@ -749,7 +750,7 @@ export function calendarView(ctx) {
     if (e.pointerType === "touch" && card.matches(".agenda-row") && !e.target.closest("[data-calendar-move]")) return;
     const t = task(card.dataset.calendarCard); if (!t || sourceReadOnly(t,"due")) return;
     const timeEnd = target.closest('[data-calendar-time-end]')?.dataset.calendarTimeEnd;
-    if (card.matches('.calendar-timed-card') && (e.pointerType !== 'touch' || timeEnd)) eventControls.select(card);
+    if (card.matches('.calendar-timed-card') && (!finger || timeEnd)) eventControls.select(card);
     // A finger moves a bar only after a long press, and its date grips wait until then: a swipe scrolls.
     const bar = finger && card.matches(".calendar-task");
     const handle = timeEnd || (bar && !card.hasAttribute("data-calendar-lifted") ? undefined : e.target.closest("[data-calendar-end]")?.dataset.calendarEnd);
@@ -759,7 +760,7 @@ export function calendarView(ctx) {
     drag = { card, grab: { x: e.clientX - box.left, y: e.clientY - box.top, w: box.width }, fromRow: card.closest(".week-board-cell")?.dataset.weekBoardValue ?? "", timedDay, offset, hours: timeEnd && card.closest('.calendar-hours-day'), originalStyle: card.getAttribute('style'), originalTime: card.querySelector('.calendar-event-time')?.textContent, panel: card.closest(".calendar-unscheduled"), task: { ...t }, project: state.project.id, pointer: e.pointerId, handle, grabbed: dayAt(e.clientX, e.clientY) || calendarRange(t)?.start, x: e.clientX, y: e.clientY, originX: e.clientX, originY: e.clientY, active: false };
     if (handle) e.preventDefault();
     // A board or timed card lifts after a long press; moving first scrolls as usual.
-    if (!handle && (bar || e.pointerType === "touch" && card.matches(".week-board-card, .calendar-timed-card"))) drag.hold = setTimeout(() => {
+    if (!handle && (bar || finger && card.matches(".week-board-card, .calendar-timed-card"))) drag.hold = setTimeout(() => {
       if (drag?.card !== card) return;
       if (card.matches('.calendar-timed-card')) eventControls.select(card);
       if (bar) { lifted = t.id; document.querySelectorAll(`.calendar-task[data-calendar-card="${CSS.escape(t.id)}"]`).forEach(el => el.setAttribute("data-calendar-lifted", "")); }
@@ -1047,9 +1048,9 @@ export function calendarView(ctx) {
   }
   // The all-day strip has the rows of the days in view. The hours stay where they are on the screen.
   function weekLanes(sc) {
-    const strip = sc.querySelector(".calendar-all-day"), before = strip.offsetHeight, lanes = String(Math.max(0, ...[...strip.querySelectorAll(":scope > :is(.calendar-task, .calendar-week-draft):not([inert])")].map(el => parseInt(el.style.gridRowStart) - 1)));
+    const strip = sc.querySelector(".calendar-all-day"), box = strip.parentElement, before = box.offsetHeight, lanes = String(Math.max(0, ...[...strip.querySelectorAll(":scope > :is(.calendar-task, .calendar-week-draft):not([inert])")].map(el => parseInt(el.style.gridRowStart) - 1)));
     if (strip.style.getPropertyValue("--calendar-lanes") !== lanes) strip.style.setProperty("--calendar-lanes", lanes);
-    return strip.offsetHeight - before;
+    return box.offsetHeight - before; // the part that shows: many cards scroll in it
   }
   function weekScrolled(sc) {
     scrollFrame = 0;
@@ -1074,7 +1075,8 @@ export function calendarView(ctx) {
   // `swipe`: how far the wheel or the trackpad went a moment ago, when, and the goal of the glide that it stopped.
   let glide = null, swipe = null;
   function weekStop() { glide?.sc.removeAttribute("data-gliding"); glide = null; }
-  function weekGlide(sc, to) {
+  // `speed`: of the finger that lets the days go, in pixels for each millisecond. The days then only slow down.
+  function weekGlide(sc, to, speed = 0) {
     swipe = null;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
       const end = Math.max(0, Math.min(sc.scrollWidth - sc.clientWidth, to));
@@ -1085,14 +1087,15 @@ export function calendarView(ctx) {
     }
     if (glide?.sc === sc) { glide.to = to; return; }
     weekStop();
-    const g = glide = { sc, to, x: sc.scrollLeft, at: sc.scrollLeft, speed: 0, time: performance.now() };
+    const far = Math.abs(to - sc.scrollLeft), pull = speed ? Math.min(.05, Math.max(.006, Math.abs(speed) / far)) : .012;
+    const g = glide = { sc, to, x: sc.scrollLeft, at: sc.scrollLeft, speed: Math.sign(speed) * Math.min(Math.abs(speed), pull * far), time: performance.now() };
     sc.setAttribute("data-gliding", "");
     requestAnimationFrame(function step(time) {
       if (glide !== g) return;
       // Another scroll, a press on a card or a redraw takes over.
       if (!sc.isConnected || drag || Math.abs(sc.scrollLeft - g.at) > 1) return weekStop();
       // It slows down towards its goal and does not go past it: most of the way in a quarter of a second.
-      const ms = Math.min(50, Math.max(0, time - g.time)), pull = .012, fade = Math.exp(-pull * ms), far = g.x - g.to, push = g.speed + pull * far;
+      const ms = Math.min(50, Math.max(0, time - g.time)), fade = Math.exp(-pull * ms), far = g.x - g.to, push = g.speed + pull * far;
       g.time = time;
       g.x = g.to + (far + push * ms) * fade;
       g.speed = (g.speed - pull * push * ms) * fade;
@@ -1103,15 +1106,22 @@ export function calendarView(ctx) {
     });
   }
   // A scroll came to rest. Between two days a swipe goes on to the next one in its direction, and any other scroll
-  // to the nearest. On touch the browser does this itself (scroll-snap-type), together with the fling.
+  // to the nearest. A finger that lets the days go does this itself (weekFling).
   function weekAlign(sc) {
     const width = weekly() && state.view === "calendar" && sc.isConnected && !drag && !touching && !glide && columnWidth(sc);
-    if (width && /^(none|y)/.test(getComputedStyle(sc).scrollSnapType)) {
+    if (width) {
       const at = sc.scrollLeft / width, from = swipe && performance.now() - swipe.time < 1000 ? swipe : {}, way = Math.abs(from.x) > Math.abs(from.y) ? from.x : 0;
       // The last place is not always at a day: there the days wait for more days. A glide adds them on its way.
       const to = !way && Number.isFinite(from.goal) ? Math.round(from.goal / width) * width : Math.min(sc.scrollWidth - sc.clientWidth, (!way ? Math.round(at) : way > 0 ? Math.ceil(at - .1) : Math.floor(at + .1)) * width);
       if (Math.abs(sc.scrollLeft - to) > 1) { weekGlide(sc, to); return true; }
     }
+  }
+  // A finger lets the days go: they go on as far as its speed takes them, and rest on a day.
+  function weekFling(sc, speed) {
+    const width = weekly() && state.view === "calendar" && sc.isConnected && columnWidth(sc);
+    if (!width) return;
+    const at = sc.scrollLeft / width, end = Math.round(at + speed * 325 / width);
+    weekGlide(sc, (Math.abs(speed) < .1 ? Math.round(at) : speed > 0 ? Math.max(Math.ceil(at), end) : Math.min(Math.floor(at), end)) * width, speed);
   }
   // Shift and a notch of the wheel, or an arrow key, go a whole day on.
   function weekTurn(sc, days) {
@@ -1298,6 +1308,8 @@ export function calendarView(ctx) {
     const day = glide && e.target.closest?.(".calendar-hours-day, .week-board-cell[data-calendar-date]");
     if (day) weekGlide(glide.sc, weekNear(glide.sc, day.dataset.calendarDate));
   }, true);
+  // A card that waits for its long press does not hold the finger yet.
+  installAxisLockedScroll(".calendar-hours-scroll, .week-board-scroll", { sideways: true, busy: () => state.taskReordering || drag && (drag.armed || !drag.hold), release: weekFling });
   document.addEventListener("touchstart", e => { if (e.target instanceof Element && e.target.closest(".calendar-scroll")) { touching = true; wheeled = false; weekStop(); } }, { capture: true, passive: true });
   for (const type of ["touchend", "touchcancel"])
     document.addEventListener(type, e => {

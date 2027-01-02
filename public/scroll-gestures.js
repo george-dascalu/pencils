@@ -67,7 +67,12 @@ export function installPageZoomGuard() {
 // keeps its momentum along that axis. Mouse, trackpad and wheel input keep
 // native scrolling. Drag handles with their own touch-action: none, and the
 // text field being edited, keep their gestures.
-export function installAxisLockedScroll(selector) {
+// `sideways` (Calendar and Timeline, with touch-action: pan-y): the browser
+// scrolls up and down itself, and only a sideways swipe is driven here. The
+// left edge stays free for the swipe that opens the sidebar. `busy`: something
+// that a person drags has the finger. `release(scroller, speed)` moves the
+// content on after the swipe, in place of the glide; speed is in px per ms.
+export function installAxisLockedScroll(selector, { sideways = false, busy, release } = {}) {
   const SLOP = 8, FRICTION = 0.998, MIN_SPEED = 0.02;
   let gesture = null, glide = null, swallowClick = 0;
   const stopGlide = () => {
@@ -81,11 +86,13 @@ export function installAxisLockedScroll(selector) {
     return false;
   };
   const down = event => {
+    swallowClick = 0; // Only the click of the swipe itself goes, not a tap after it.
     if (event.pointerType === "mouse") return;
     stopGlide();
-    if (gesture) { gesture = null; return; } // A second finger ends the swipe.
+    // A second finger ends the swipe. A first one finds an old swipe when a redraw took its container away.
+    if (gesture) { gesture = null; if (!event.isPrimary) return; }
     const scroller = event.target.closest?.(selector);
-    if (!scroller || ownGesture(event.target, scroller)) return;
+    if (!scroller || sideways && event.clientX < 20 || ownGesture(event.target, scroller)) return;
     gesture = { id: event.pointerId, scroller, x: event.clientX, y: event.clientY, left: scroller.scrollLeft, top: scroller.scrollTop, axis: null, samples: [] };
   };
   const move = event => {
@@ -94,6 +101,7 @@ export function installAxisLockedScroll(selector) {
     if (!gesture.axis) {
       if (Math.hypot(dx, dy) < SLOP) return;
       gesture.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+      if (sideways && (gesture.axis === "y" || event.defaultPrevented || busy?.())) { gesture = null; return; }
       // Count from here so the axis starts without a jump.
       gesture.x = event.clientX; gesture.y = event.clientY;
       gesture.left = gesture.scroller.scrollLeft; gesture.top = gesture.scroller.scrollTop;
@@ -113,8 +121,9 @@ export function installAxisLockedScroll(selector) {
     swallowClick = event.timeStamp + 500;
     const first = samples[0], last = samples[samples.length - 1];
     const span = last && first ? last.t - first.t : 0;
-    if (event.type === "pointercancel" || span <= 0 || event.timeStamp - last.t > 80) return;
-    const velocity = -(last.v - first.v) / span; // px per ms in scroll direction
+    const rested = event.type === "pointercancel" || span <= 0 || event.timeStamp - last.t > 80;
+    const velocity = rested ? 0 : -(last.v - first.v) / span; // px per ms in scroll direction
+    if (release) return release(scroller, velocity);
     if (Math.abs(velocity) < 0.1) return;
     const property = axis === "x" ? "scrollLeft" : "scrollTop";
     let speed = velocity, previous = performance.now(), position = scroller[property], expected = position;
@@ -135,24 +144,30 @@ export function installAxisLockedScroll(selector) {
     };
     glide = { frame: requestAnimationFrame(step) };
   };
+  // iOS would still start its own scroll up and down during a sideways swipe.
+  const hold = event => { if (gesture?.axis && event.cancelable) event.preventDefault(); };
   const click = event => {
     if (event.timeStamp > swallowClick) return;
     swallowClick = 0;
     event.preventDefault();
     event.stopPropagation();
   };
-  document.addEventListener("pointerdown", down, true);
+  // On window, because a select on a card stops its own press at the document. A move is not, so that the hours of
+  // Calendar can take it first (`defaultPrevented`).
+  window.addEventListener("pointerdown", down, true);
   document.addEventListener("pointermove", move, { capture: true, passive: false });
-  document.addEventListener("pointerup", up, true);
-  document.addEventListener("pointercancel", up, true);
-  document.addEventListener("click", click, true);
+  window.addEventListener("pointerup", up, true);
+  window.addEventListener("pointercancel", up, true);
+  window.addEventListener("click", click, true);
+  if (sideways) document.addEventListener("touchmove", hold, { passive: false });
   return () => {
     stopGlide();
-    document.removeEventListener("pointerdown", down, true);
+    window.removeEventListener("pointerdown", down, true);
     document.removeEventListener("pointermove", move, { capture: true });
-    document.removeEventListener("pointerup", up, true);
-    document.removeEventListener("pointercancel", up, true);
-    document.removeEventListener("click", click, true);
+    window.removeEventListener("pointerup", up, true);
+    window.removeEventListener("pointercancel", up, true);
+    window.removeEventListener("click", click, true);
+    document.removeEventListener("touchmove", hold);
   };
 }
 

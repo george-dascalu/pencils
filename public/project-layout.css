@@ -557,6 +557,8 @@ html.table-viewport-view body {
 #view-content > .task-timeline > :not(.timeline-scroll) { flex-shrink: 0; }
 #view-content > .task-timeline > .timeline-scroll {
   min-height: 0;
+  /* A swipe has one direction: the browser scrolls up and down, and installAxisLockedScroll sideways. */
+  touch-action: pan-y;
   border: 1px solid var(--line);
   border-radius: 8px;
 }

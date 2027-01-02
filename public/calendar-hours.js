@@ -98,8 +98,8 @@ export function calendarHourSelection(ctx, eventControls, startWeek) {
     const slot=event.target.closest('[data-hour]');
     if(!slot || event.button!==0 || ctx.state.view!=='calendar')return;
     const day=slot.closest('.calendar-hours-day'), from=minutes(day,event.clientY);
-    // A mouse has the line to aim with, so it goes by quarters at every zoom; a finger by the step of moves and resizes.
-    const touch=event.pointerType==='touch', step=touch?calendarTimeStep(day.getBoundingClientRect().height/24):QUARTER;
+    // A mouse has the line to aim with, so it goes by quarters at every zoom; a finger or a pen by the step of moves and resizes.
+    const touch=event.pointerType!=='mouse', step=touch?calendarTimeStep(day.getBoundingClientRect().height/24):QUARTER;
     const d=selection={slot,day,from,to:from,step,pointer:event.pointerId,x:event.clientX,y:event.clientY,touch,active:!touch};
     line.remove();
     if(d.active){event.preventDefault();slot.setPointerCapture(event.pointerId);paint();autoScroll();}
