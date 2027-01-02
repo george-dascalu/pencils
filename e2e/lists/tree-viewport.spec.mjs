@@ -46,6 +46,12 @@ async function open(page, project = app.project) {
   await page.waitForFunction(() => history.state?.scroll);
   await area(page).waitFor();
 }
+// Page Down scrolls for some frames: this waits until the position is the same for ten of them.
+const scrolled = (page) => area(page).evaluate((el) => new Promise((done) => {
+  let top = el.scrollTop, same = 0;
+  const look = () => { same = el.scrollTop === top ? same + 1 : 0; top = el.scrollTop; if (same === 10) done(); else requestAnimationFrame(look); };
+  look();
+}));
 async function fits(page) {
   const actual = await area(page).evaluate((el) => {
     const r = el.getBoundingClientRect();
@@ -132,6 +138,7 @@ test("keyboard scrolling, collapse and expand keep the tree's position and focus
   await area(page).focus();
   await page.keyboard.press("PageDown");
   await page.waitForFunction(() => document.querySelector(".tree-wrapper").scrollTop > 100);
+  await scrolled(page);
   await fits(page);
   await toggle(page, branch.id).scrollIntoViewIfNeeded();
   const previousTop = await area(page).evaluate((el) => el.scrollTop);

@@ -61,10 +61,12 @@ onDevices(["phone", "ipad", "desktop"], device => {
     await expect(form.locator('.task-assignee')).toHaveAttribute('title', app.name);
     if (width === 320) {
       await page.setViewportSize({ width: 430, height: 844 });
-      const actions = await form.locator('.task-secondary-actions').boundingBox();
-      const close = await form.locator('[data-action=dialog-close]').boundingBox();
-      expect(actions.y + actions.height / 2).toBeCloseTo(close.y + close.height / 2, 0);
-      expect(actions.x + actions.width).toBeLessThanOrEqual(close.x);
+      await expect(async () => { // the page applies the new width a moment later
+        const actions = await form.locator('.task-secondary-actions').boundingBox();
+        const close = await form.locator('[data-action=dialog-close]').boundingBox();
+        expect(actions.y + actions.height / 2).toBeCloseTo(close.y + close.height / 2, 0);
+        expect(actions.x + actions.width).toBeLessThanOrEqual(close.x);
+      }).toPass({ timeout: 5000 });
       await page.setViewportSize({ width: 320, height: 844 });
       await expect(form.locator('[name=due]')).toHaveValue('2026-11-09');
     }

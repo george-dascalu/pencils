@@ -68,7 +68,7 @@ test('worksheet names, cross-sheet references, deleting and undo retain values',
 });
 
 test('frozen rows and columns stay aligned after scroll and track resizing persists @gate',async({page})=>{
- const record=await open(page);const handle=page.getByRole('separator',{name:'Resize column B',exact:true});const box=await handle.boundingBox();await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.mouse.move(box.x+box.width/2+70,box.y+box.height/2,{steps:4});await page.mouse.up();
+ const record=await open(page);const handle=page.getByRole('separator',{name:'Resize column B',exact:true});await handle.hover();const box=await handle.boundingBox();await page.mouse.down();await page.mouse.move(box.x+box.width/2+70,box.y+box.height/2,{steps:4});await page.mouse.up(); // hover waits until the sheet is drawn
  await expect.poll(async()=> (await app.store.getDocument(app.project.id,record.id)).table.workbook.sheets['sheet-1'].columnData?.[1]?.w).toBe(190);
  await page.getByRole('button',{name:'Freeze rows and columns',exact:true}).click();const panel=page.getByRole('dialog',{name:'Freeze rows and columns',exact:true});await panel.getByLabel('Rows',{exact:true}).fill('1');await panel.getByLabel('Columns',{exact:true}).fill('1');await panel.getByRole('button',{name:'Apply',exact:true}).click();
  await page.locator('.document-sheet-scroll').evaluate(el=>{el.scrollTop=8000;el.scrollLeft=500;});await expect(cell(page,'A1')).toBeVisible();
