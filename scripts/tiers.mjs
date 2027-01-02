@@ -38,7 +38,6 @@ export const TIERS = [
     "test/calendar-model.test.js", // move/resize calendar dates across DST
     "test/calendar-read.test.js", // the events of a calendar file: repeats, clock changes, time zones
     "test/calendar-time.test.js", // hour selection and resize snapping
-    "test/calendar-backlog.test.js", // places in the Week board's Unscheduled row
     "test/canvas.test.js", // board persistence, drafts, validation
     "test/unsent-work.test.js", // a self-reload waits for work kept in memory (data safety)
     "test/calendar-feed.test.js", // a project's secret calendar link and what it serves (access, security)
@@ -226,8 +225,8 @@ export const TIERS = [
     "e2e/planning/calendar-now.spec.mjs", // live local-time marker follows the visible week
     "e2e/planning/calendar-resize.spec.mjs", // resize timed card endpoints
     "e2e/planning/calendar-scheduling.spec.mjs", // move, resize and schedule cards in Month
-    "e2e/planning/week-board-arrange.spec.mjs", // arrange dock cards without altering dates or fields
     "e2e/planning/calendar-unscheduled.spec.mjs", // plan cards from the list that floats over the days
+    "e2e/planning/planner-unscheduled.spec.mjs", // the same list in the Planner, and a card that goes back to it
     "e2e/planning/calendar-workspace.spec.mjs", // use calendar viewport and drop unscheduled cards
     "e2e/platform/vault-folder.spec.mjs", // a project in Obsidian opens in the app, and a folder that is away shows a message (data safety)
     "e2e/platform/tls.spec.mjs", // serve over HTTPS (data safety)
@@ -430,10 +429,9 @@ export const TIERS = [
     "e2e/planning/week-board-daypart.spec.mjs", // group the Week board by time of day
     "e2e/planning/week-board-row-toggle.spec.mjs", // choose Week board rows with Group by
     "e2e/planning/week-board-empty-box.spec.mjs", // no empty field box on Week board cards
-    "e2e/planning/week-board-backlog.spec.mjs", // arrange the Week board's Unscheduled row
     "e2e/planning/week-board-narrow.spec.mjs", // Week board on a narrow window
     "e2e/planning/week-board-snap.spec.mjs", // Week board settles on a day and a row
-    "e2e/planning/week-board-dock.spec.mjs", // hide the Week board's Unscheduled dock; it tucks away while dragging
+    "e2e/planning/planner-drag.spec.mjs", // cancel a drag in the Planner, and the page that it fills
     "e2e/planning/calendar-today.spec.mjs", // today underlined in the Calendar
     "e2e/platform/audit-loading.spec.mjs", // open task views and document history
     "e2e/platform/backend-capacity.spec.mjs", // 100 members using the server at once

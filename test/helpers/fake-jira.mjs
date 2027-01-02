@@ -5,7 +5,7 @@ export const EMAIL = "ada@example.test", TOKEN = "private-7781", STATUS = { 1: [
 const named = (id) => ({ id, name: STATUS[id][0], statusCategory: { key: STATUS[id][1] } });
 export async function fakeJira() {
   const jira = { status: "2", steps: ["1", "3", "4"], tick: 0, writes: [], searches: 0 };
-  const issue = (id) => ({ id, key: `OPS-${id}`, fields: { summary: id === "1" ? "Robot stops" : "Order belts", status: named(id === "1" ? jira.status : "1"), issuetype: { name: "Bug" }, duedate: jira.bare ? null : "2027-01-08", created: "2027-01-01T08:00:00.000+0000", updated: `2027-01-01T09:00:0${jira.tick}.000+0000` } });
+  const issue = (id) => ({ id, key: `OPS-${id}`, fields: { summary: id === "1" ? "Robot stops" : "Order belts", status: named(id === "1" ? jira.status : "1"), issuetype: { name: "Bug" }, duedate: "2027-01-08", created: "2027-01-01T08:00:00.000+0000", updated: `2027-01-01T09:00:0${jira.tick}.000+0000` } });
   const server = http.createServer(async (req, res) => {
     const { pathname } = new URL(req.url, "http://jira"), say = (status, data) => res.writeHead(status, { "Content-Type": "application/json" }).end(data && JSON.stringify(data));
     let text = "";

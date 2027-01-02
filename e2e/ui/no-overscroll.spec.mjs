@@ -34,14 +34,17 @@ onDevices(["ipad", "phone"], () => {
       await expect(page.locator(`#view-content[data-layout-view="${view}"]`)).toBeVisible();
       await expect.poll(() => bouncing(page), view).toEqual([]);
     }
-    // Every Calendar layout, the Week board's Unscheduled board included.
+    // Every Calendar layout, with the list of cards with no date.
     await page.goto(`${app.base}/#project/${app.project.id}/calendar`);
     for (const layout of ["month", "week", "board", "agenda"]) {
       await (await reveal(page.locator("#calendar-mode"))).selectOption(layout);
       await expect(page.locator("#view-content .calendar-scroll, #view-content .calendar-agenda").first()).toBeVisible();
       await expect.poll(() => bouncing(page), layout).toEqual([]);
-      // The Week board and its Unscheduled board, however full.
-      if (layout === "board") expect(await page.locator(".week-board-scroll, .week-board-backlog-board").evaluateAll((els) => els.map((el) => getComputedStyle(el).overscrollBehavior))).toEqual(["none", "none"]);
+      if (layout !== "board") continue;
+      await (await reveal(page.locator("[data-calendar-unscheduled]"))).click();
+      await expect.poll(() => bouncing(page), "the list").toEqual([]);
+      // The Planner and the list, however full.
+      expect(await page.locator(".week-board-scroll, .calendar-unscheduled-list").evaluateAll((els) => els.map((el) => getComputedStyle(el).overscrollBehavior))).toEqual(["none", "none"]);
     }
   });
 });

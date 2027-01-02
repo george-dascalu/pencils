@@ -132,8 +132,6 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
 onDevices(['desktop', 'phone'], () => {
   test('dragging on the Week board moves dates and changes the row’s field @gate', async ({ page }) => {
     await open(page);
-    // Expose the bottom row before dragging its cards; the dock now floats over the grid.
-    await page.getByRole('button', { name: 'Hide Unscheduled', exact: true }).click();
     // Alt + arrows on a card's own fields leave its dates alone.
     await card(page, app.one.id).locator('[data-row-field="status"]').focus();
     await page.keyboard.press('Alt+ArrowRight');
@@ -262,7 +260,6 @@ onDevices(['phone'], () => {
 // the box shows them; they didn't save at all. (Assignee names the rows, so the box leaves it out.)
 test('the Week board saves a card\'s status and priority from its field box', async ({ page }) => {
   await open(page);
-  await page.getByRole('button', { name: 'Hide Unscheduled', exact: true }).click();
   const fields = card(page, app.loose.id).locator('.week-board-fields');
   const choose = async (name, value) => {
     await fields.getByRole('combobox', { name: `${name} for Nobody on Friday`, exact: true }).click();

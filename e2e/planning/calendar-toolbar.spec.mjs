@@ -177,7 +177,7 @@ onDevices(['desktop', 'ipad', 'phone'], () => test('calendar icon menus show nam
   if (device === 'desktop') await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto(`${app.base}/#project/${app.project.id}/calendar`);
   await (await reveal(page.locator('#calendar-mode'))).selectOption('board');
-  await expect(page.locator('[data-calendar-unscheduled]')).toHaveCount(0);
+  await expect(page.locator('[data-calendar-unscheduled]')).toHaveCount(1);
   const layout = page.locator('#calendar-mode-button'), rows = page.locator('#week-board-rows-button');
   await (await reveal(rows)).click();
   const menu = page.getByRole('listbox', { name: 'Group by', exact: true });
