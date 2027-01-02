@@ -5,7 +5,7 @@ import { readOnlyCard, sourceReadOnly } from "./source-model.js";
 import { calendarDaysHTML, calendarHoursHTML, calendarHourSelection, hoursTop } from "./calendar-hours.js";
 import { repeatLabel, repeatMarkHTML } from "./task-time-fields.js";
 import { calendarZoom } from "./calendar-zoom.js";
-import { HOLD, SLIP, edgeScroll, glideFrom } from "./calendar-carry.js";
+import { HOLD, SLIP, edgeScroll, glideFrom, overWeek } from "./calendar-carry.js";
 import { timedCard, calendarAllDay, calendarTimeMove, calendarTimeSelection, calendarTimeResize, calendarTimeStep, hourlySegments, hoursText, timeMinutes, DAYPARTS, daypart, daypartChange } from "./calendar-time.js";
 import { mainWidth } from "./layout-width.js";
 import { calendarRange, clearSchedule, calendarDateChange, calendarWeeks, isoWeek, agendaGroups, AGENDA_RANGES, agendaRange, shiftAgendaRange } from "./calendar-model.js";
@@ -421,15 +421,16 @@ export function calendarView(ctx) {
   // takes its times away, and the hours give it one.
   function carryChange(d, x, y) {
     const sc = weekScroll(), r = sc.getBoundingClientRect();
-    if (x < r.left || x > r.right || y < r.top || y > r.bottom) return null;
+    if (!overWeek(r, x, y)) return null;
     const days = weekColumns(sc), first = days[0].getBoundingClientRect(), middle = Math.max(r.left + weekNames(sc) + 1, Math.min(r.right - 1, x + d.aim));
     const day = days[Math.max(0, Math.min(days.length - 1, Math.floor((middle - first.left) / first.width)))].dataset.calendarDate, timed = timedCard(d.task);
     if (sourceReadOnly(d.task, "start_time") || !timed && y < hoursTop(sc)) return calendarDateChange(d.task, d.grabbed, day); // Jira has no times
     if (y < hoursTop(sc)) return calendarAllDay(d.task, d.grabbed, day);
-    const minutes = (y - first.top) / first.height * 1440, held = d.offset - (stamp(d.grabbed) - stamp(d.task.start)) / DAY * 1440;
+    const minutes = (y - first.top) / first.height * 1440, later = (stamp(d.grabbed) - stamp(d.task.start)) / DAY, held = d.offset - later * 1440;
     d.step = calendarTimeStep(first.height / 24);
-    // `held`: the minutes of the card above the pointer on this day. So its start does not go to the day before.
-    return timed ? calendarTimeMove(d.task, day, Math.max(minutes, held), d.offset, d.step) : calendarTimeSelection(day, minutes, minutes, d.step);
+    // `held`: the minutes of the card above the pointer on this day. So its start does not go to the day before, and the
+    // free space below the hours does not take it to the day after.
+    return timed ? calendarTimeMove(d.task, day, Math.min(Math.max(minutes, held), 1440 - d.step + d.offset), d.offset, d.step, later) : calendarTimeSelection(day, minutes, minutes, d.step);
   }
   // Over a Week board row's or day's name the landing place stays in its cell, and a drop there
   // lands in it (F0.22-9). After the list of cards with no date there is no cell.
@@ -587,7 +588,7 @@ export function calendarView(ctx) {
     d.cancel?.classList.toggle("calendar-drop-target", cancel);
     const week = weekScroll(), scroll = week || document.querySelector(".calendar-scroll"), scroller = week || document.querySelector(".calendar-scroll, .calendar-agenda");
     if (mode === "week") {
-      const r = week.getBoundingClientRect(), column = week.querySelector(COLUMN).getBoundingClientRect(), inside = !list && !cancel && d.x >= r.left && d.x <= r.right && d.y >= r.top && d.y <= r.bottom;
+      const r = week.getBoundingClientRect(), column = week.querySelector(COLUMN).getBoundingClientRect(), inside = !list && !cancel && overWeek(r, d.x, d.y);
       edgeScroll(d, week, inside && { left: r.left + weekNames(week) - 28, right: r.right, top: hoursTop(week), bottom: Math.min(r.bottom, bottomBarTop()) }, { day: column.width, hour: column.height / 24 });
     } else if (!cancel && !list) {
       if (scroll) {
@@ -645,7 +646,8 @@ export function calendarView(ctx) {
     hint.textContent = d.hours ? range ? `${range.start !== range.end ? `${range.start} ${next.start_time} → ${range.end} ${next.due_time}` : hoursText(next)} · ${d.step} min steps` : 'Release to cancel' : cancel ? "Release to cancel" : range ? `${range.start}${d.next.start_time ? ` · ${hoursText(next)}` : ` → ${range.end}`}` : d.next ? "Unscheduled" : "Move over a day to schedule";
     d.ghost.firstElementChild.classList.toggle("invalid", !d.next && !cancel);
     // In Week the card itself is at its place, and the copy shows only where the week has no place for it (F0.25-29).
-    const own = d.carry && d.placements[0];
+    // The label is at the part of the day that the person holds: a card over midnight has two.
+    const own = d.carry && (d.placements.find(el => el.getBoundingClientRect().right > d.x + d.aim) ?? d.placements[0]);
     copy.hidden = !!own;
     if (own) {
       hint.textContent = placeText(next);
@@ -684,18 +686,20 @@ export function calendarView(ctx) {
   // A drop in Week has a message with Undo (F0.25-29), and only the last one shows.
   let told = null;
   async function drop(card, changes, back = false, from = null) {
-    const { id, title } = card, week = mode === "week", project = state.project.id;
+    const { id, title } = card, week = mode === "week", project = state.project.id, keys = Object.keys(changes);
+    const values = () => JSON.stringify(keys.map(key => task(id)[key] ?? null));
     // Week draws the new place at once, and not again with the answer: a person can hold the next card by then. Jira can answer with another date.
     const saved = save(id, changes, null, !week || readOnlyCard(card)), undated = () => task(id) && !calendarRange(task(id));
     if (undated() || week) redrawWeek(id, from);
-    if (!await saved || back || state.view !== "calendar") return;
+    if (!await saved || back || state.view !== "calendar" || !task(id)) return;
+    told?.();
     const hidden = undated() && unscheduled.open && !unscheduled.reveal(id) ? " The search or the filters hide it." : "";
     if (!week) { if (hidden) toast(`“${title}” has no date now.${hidden}`); return; }
-    const old = Object.fromEntries(Object.keys(changes).map(key => [key, card[key] ?? null]));
-    told?.();
-    told = toast(`“${title}”${undated() ? ` has no date now.${hidden}` : `: ${placeText({ ...card, ...changes })}`}`, false, false, { label: "Undo", run: () => {
-      if (state.project?.id === project && task(id)) return void drop(card, old, true);
-      toast(`Open the project of “${title}” first, and then change its date there.`, true);
+    const old = Object.fromEntries(keys.map(key => [key, card[key] ?? null])), now = values();
+    told = toast(`“${title}”${undated() ? ` has no date now.${hidden}` : `: ${placeText(task(id))}`}`, false, false, { label: "Undo", run: () => {
+      if (state.project?.id !== project || !task(id)) return void toast(`Open the project of “${title}” first, and then change its date there.`, true);
+      if (values() !== now) return void toast(`“${title}” has a newer date now, so Undo did not change it.`, true);
+      drop(card, old, true);
     } });
   }
   // A drop at an edge can leave Week between two days: the new week starts there too, and goes on to the day. The card
@@ -715,6 +719,7 @@ export function calendarView(ctx) {
   function finish(cancel = false) {
     const d = drag; if (!d) return;
     drag = null; state.toolDragging = false;
+    if (!cancel) touching = false; // the week draws now, and the end of the touch goes to the old card
     if (weekScroll()) { weekAlign(weekScroll()); settle(weekScroll()); } // a drag at the edge stops between two days
     cancelAnimationFrame(d.frame); clearTimeout(d.hold);
     document.removeEventListener("touchmove", holdScroll, true);

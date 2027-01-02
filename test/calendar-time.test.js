@@ -145,7 +145,11 @@ test('a card that keeps its hour keeps its exact minutes, also in the second day
   assert.deepEqual(calendarTimeMove(t,'2026-11-04',1248,30,15),{start:'2026-11-04',due:'2026-11-04',start_time:'20:15',due_time:'21:00'});
   const night={start:'2026-11-02',due:'2026-11-03',start_time:'23:10',due_time:'01:10'};
   // Pressed at 00:30 of the second day, which is 80 minutes after the start, and moved to the day after that.
-  assert.deepEqual(calendarTimeMove(night,'2026-11-04',33,80,15),{start:'2026-11-03',due:'2026-11-04',start_time:'23:10',due_time:'01:10'});
+  assert.deepEqual(calendarTimeMove(night,'2026-11-04',33,80,15,1),{start:'2026-11-03',due:'2026-11-04',start_time:'23:10',due_time:'01:10'});
+  // A card that starts just before midnight goes to the top of the day, and not to the day before.
+  const late={start:'2026-11-03',due:'2026-11-04',start_time:'23:55',due_time:'00:25'};
+  assert.deepEqual(calendarTimeMove(late,'2026-11-03',5,5,15),{start:'2026-11-03',due:'2026-11-03',start_time:'00:00',due_time:'00:30'});
+  assert.deepEqual(calendarTimeMove(late,'2026-11-05',12,17,15,1),{start:'2026-11-04',due:'2026-11-05',start_time:'23:55',due_time:'00:25'});
 });
 
 test('a card with times that goes to the all-day row takes the day under it and keeps its length in days (F0.25-29)', () => {

@@ -24,11 +24,11 @@ export function calendarTimeResize(task, day, minutes, end, step) {
   return { [end]: shiftDate(day, Math.floor(offset / 1440)), [`${end}_time`]: minuteTime((value % 1440 + 1440) % 1440) };
 }
 
-// The grab offset includes earlier segments of an overnight card.
-export function calendarTimeMove(task, day, minutes, offset, step) {
+// The grab offset includes earlier segments of an overnight card. `days`: how many days after its start a person holds it.
+export function calendarTimeMove(task, day, minutes, offset, step, days = 0) {
   // Less than half a step from the hour it has, the card keeps its exact minutes (F0.25-29).
-  const own = timeMinutes(task.start_time), by = minutes - offset - own, days = Math.round(by / 1440) * 1440;
-  const start = Math.abs(by - days) < step / 2 ? own + days : Math.round((minutes - offset) / step) * step;
+  const own = timeMinutes(task.start_time), here = own - days * 1440;
+  const start = Math.abs(minutes - offset - here) < step / 2 ? here : Math.round((minutes - offset) / step) * step;
   const duration = (stamp(task.due) - stamp(task.start)) / DAY * 1440 + timeMinutes(task.due_time) - timeMinutes(task.start_time);
   const end = start + duration;
   return { start: shiftDate(day, Math.floor(start / 1440)), due: shiftDate(day, Math.floor(end / 1440)),

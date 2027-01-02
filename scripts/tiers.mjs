@@ -38,6 +38,7 @@ export const TIERS = [
     "test/calendar-model.test.js", // move/resize calendar dates across DST
     "test/calendar-read.test.js", // the events of a calendar file: repeats, clock changes, time zones
     "test/calendar-time.test.js", // hour selection and resize snapping
+    "test/calendar-carry.test.js", // how an edge moves the days and the hours of Week
     "test/canvas.test.js", // board persistence, drafts, validation
     "test/unsent-work.test.js", // a self-reload waits for work kept in memory (data safety)
     "test/calendar-feed.test.js", // a project's secret calendar link and what it serves (access, security)

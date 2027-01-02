@@ -175,6 +175,92 @@ test("a card over midnight moves in both of its parts, and a card held low does 
   await expect.poll(() => saved(cards.early)).toEqual(["2026-11-04", "00:00", "2026-11-04", "03:00"]);
 });
 
+test("with its morning part in the hand, a card over midnight still shows its new time", async ({ page }) => {
+  const { cards, at } = await open(page, [["night", "Night train", "2026-11-03", "22:00", "06:00", "2026-11-04"]]);
+  await page.locator(".calendar-hours-scroll").evaluate((el) => { el.scrollTop = 0; });
+  const { to } = await press(page, at(cards.night).last(), 40, 100);
+  await to(0, 64);
+  await expect(label(page)).toHaveText(/23:00 – 07:00$/);
+  const tip = await label(page).boundingBox(), day = await page.locator(DAY("2026-11-04")).boundingBox();
+  expect(tip.y).toBeGreaterThan(0);
+  expect(tip.y + tip.height).toBeLessThan(page.viewportSize().height);
+  expect(Math.abs(tip.x - day.x), "on the day under the pointer").toBeLessThan(8);
+});
+
+onDevices(["phone"], () => test("below the end of the hours the card stops at the last quarter of its day", async ({ page }) => {
+  const { cards, at, saved } = await open(page, [["late", "Night shift", "2026-11-02", "18:00", "21:00"]]);
+  const grid = page.locator(".calendar-hours-scroll");
+  await grid.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  const day = await page.locator(DAY("2026-11-02")).boundingBox(), { b } = await press(page, at(cards.late), 20, 30);
+  await page.mouse.move(b.x + 20, day.y + day.height + 50, { steps: 8 }); // the free space above the bottom bar
+  await expect(label(page)).toHaveText(/Mon.* · 23:45 – 02:45$/);
+  await page.mouse.up();
+  await expect.poll(() => saved(cards.late)).toEqual(["2026-11-02", "23:45", "2026-11-03", "02:45"]);
+}));
+
+test("Undo leaves a newer date as it is, and a move in another layout takes an old Undo away", async ({ page }) => {
+  const { cards, at, saved, project } = await open(page, [SURVEY]), message = page.locator(".toast", { hasText: "Pond survey" });
+  const first = await press(page, at(cards.long));
+  await first.to(0, 64);
+  await page.mouse.up();
+  await expect(message).toContainText("10:00 – 12:00");
+  // Another person gives it a new day.
+  const now = (await app.store.snapshot(project.id)).tasks.find((t) => t.id === cards.long.id);
+  await app.store.updateTask(project.id, now.id, { revision: now.revision, start: "2026-11-05", due: "2026-11-05" });
+  await expect(page.locator(`${DAY("2026-11-05")} > .calendar-timed-card[data-id="${cards.long.id}"]`)).toBeVisible();
+  await message.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.locator(".toast.error")).toContainText("“Pond survey” has a newer date now, so Undo did not change it.");
+  expect(await saved(cards.long)).toEqual(["2026-11-05", "10:00", "2026-11-05", "12:00"]);
+  await page.locator("[data-toast-close]").click();
+  const second = await press(page, at(cards.long));
+  await second.to(0, 64);
+  await page.mouse.up();
+  await expect(message).toContainText("11:00 – 13:00");
+  await (await reveal(page.locator("#calendar-mode"))).selectOption("month");
+  const tile = page.locator(`.calendar-task[data-id="${cards.long.id}"]`), b = await tile.boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2 - b.width * 1.2, b.y + b.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(() => saved(cards.long)).toEqual(["2026-11-04", "11:00", "2026-11-04", "13:00"]);
+  await expect(page.locator(".toast")).toHaveCount(0);
+});
+
+test.describe("a save that the server refuses", () => {
+  test.use({ allowErrors: [/400|409/] });
+  test("keeps the card at its new place, and Undo takes the change out of the queue", async ({ page }) => {
+    const { cards, at, saved } = await open(page, [SURVEY]), message = page.locator(".toast", { hasText: "Pond survey" });
+    const refuse = (route) => route.request().method() === "PATCH" ? route.fulfill({ status: 400, json: { error: "Not today." } }) : route.fallback();
+    await page.route("**/tasks/**", refuse);
+    const { to } = await press(page, at(cards.long));
+    await to(0, 64);
+    await page.mouse.up();
+    await expect(at(cards.long)).toContainText("10:00 – 12:00");
+    await page.unroute("**/tasks/**", refuse);
+    await message.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(at(cards.long)).toContainText("09:00 – 11:00");
+    await expect.poll(() => saved(cards.long)).toEqual(["2026-11-03", "09:00", "2026-11-03", "11:00"]);
+    await expect(page.locator("[data-save-review], .conflict-dialog")).toHaveCount(0);
+  });
+  test("with another date in the file, Undo keeps the date of the file", async ({ page }) => {
+    const { cards, at, saved, project } = await open(page, [SURVEY]), message = page.locator(".toast", { hasText: "Pond survey" });
+    // The other person is a moment earlier than this save.
+    await page.route("**/tasks/**", async (route) => {
+      if (route.request().method() === "PATCH") {
+        const now = (await app.store.snapshot(project.id)).tasks.find((t) => t.id === cards.long.id);
+        if (now.start_time === "09:00") await app.store.updateTask(project.id, now.id, { revision: now.revision, start_time: "14:00", due_time: "16:00" });
+      }
+      await route.fallback();
+    });
+    const { to } = await press(page, at(cards.long));
+    await to(0, 64);
+    await page.mouse.up();
+    await message.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(at(cards.long)).toContainText("14:00 – 16:00");
+    expect(await saved(cards.long)).toEqual(["2026-11-03", "14:00", "2026-11-03", "16:00"]);
+  });
+});
+
 // Each place of the scroll with its time, from now on.
 const record = (page) => page.evaluate(() => {
   const el = document.querySelector(".calendar-hours-scroll"), start = performance.now(), width = document.querySelector(".calendar-hours-day").getBoundingClientRect().width;
@@ -271,3 +357,20 @@ onDevices(["ipad", "phone"], () => test("a finger lifts a card of Week after a q
   await touch("touchEnd");
   await expect.poll(() => saved(cards.long)).toEqual(["2026-11-02", "09:30", "2026-11-02", "11:30"]);
 }));
+
+test.describe("a drop at an edge", () => {
+  onDevices(["phone"], () => test("the days go on to a full day after a finger lets the card go", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "Raw touches need Chromium DevTools");
+    const { cards, at } = await open(page, [["long", "Pond survey", "2026-11-02", "09:00", "11:00"]]);
+    const cdp = await page.context().newCDPSession(page), touch = (type, ...touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+    const b = await at(cards.long).boundingBox(), p = { x: b.x + b.width / 2, y: b.y + 40 }, grid = page.locator(".calendar-hours-scroll");
+    const off = () => grid.evaluate((el) => { const width = el.querySelector(".calendar-hours-day").getBoundingClientRect().width, days = el.scrollLeft / width; return Math.abs(days - Math.round(days)); });
+    await touch("touchStart", p);
+    await expect(at(cards.long)).toHaveClass(/calendar-armed/);
+    const edge = page.viewportSize().width - 4;
+    for (let i = 1; i <= 8; i++) await touch("touchMove", { x: p.x + (edge - p.x) * i / 8, y: p.y });
+    await expect.poll(off, { intervals: [16] }).toBeGreaterThan(.2);
+    await touch("touchEnd");
+    await expect.poll(off).toBeLessThan(.02);
+  }));
+});
