@@ -49,7 +49,12 @@ async function again(store, address, file) {
   const saves = store.undone.get(address), now = await store.read(file).catch((error) => { if (error.status < 500 && error.status !== 404) return null; store.undone.delete(address); throw error; });
   if (!saves || !now) return; // damaged: it waits for the home device
   let { data, body } = now;
-  for (const { from, to } of saves) { const [old, mine] = [opened(from), opened(to)]; data = fields(data, old.data, mine.data); body = lines(body, old.body, mine.body); }
+  for (const { from, to } of saves) {
+    const [old, mine] = [opened(from), opened(to)];
+    if (!old || !mine) continue; // the correction of a damaged note: the home device does it again
+    data = fields(data, old.data, mine.data);
+    body = lines(body, old.body, mine.body);
+  }
   const valid = await store.checks(address), good = (data) => { try { valid(data); return true; } catch { return false; } };
   if (!good(data)) { // each property that fits stays
     const all = data;
