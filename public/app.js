@@ -3366,6 +3366,9 @@ function unsent() {
   const cardWindow = itemWindow()?.kind === "card" && !features.taskHasChanges() && !features.taskBusy();
   return !!(writing || state.dirty || features.refreshBlocked({ leaving: true, cardWindow }) || hasTypedText());
 }
+// Obsidian asks a page before it starts again (`leave` in plugin/src/frame-host.js). An open card keeps its first text as the default
+// of its fields, so these count only while the page has an unsaved change. A field without a name is not in the save of a card.
+if (window.pencilsHost) window.pencilsHost.typed = (unsaved) => hasUnsentWork() || hasTypedText((field) => !unsaved && field.name && field.form?.id === "task-form");
 watchAppVersion(version => {
   state.serverAppVersion = version;
   updateSaveState();

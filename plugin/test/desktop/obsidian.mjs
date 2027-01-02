@@ -57,7 +57,7 @@ export async function settingsWindow() {
 // The choice "Open a card in" of the settings of Pencils.
 export async function openCardsIn(name) {
   await page.evaluate(() => { window.app.setting.open(); window.app.setting.openTabById("pencils"); });
-  await (await settingsWindow()).locator(".setting-item", { hasText: "Open a card in" }).locator("select").selectOption({ label: name });
+  await (await settingsWindow()).locator(".setting-item", { hasText: "Open a card in" }).locator("select").first().selectOption({ label: name }); // 1.16 has a hidden second one
   await page.evaluate(() => window.app.setting.close());
   await expect.poll(() => page.context().pages().length).toBe(1);
 }

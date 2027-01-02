@@ -179,6 +179,15 @@ export class TabView extends ItemView {
     if (!this.warned) new Notice("Obsidian cannot keep a copy of this change. Leave this tab open until Pencils saves it.");
     this.warned = true;
   }
+  // Obsidian starts again. The page sends its last changes. The answer is the name of this tab if a restart would lose something in it.
+  leave() {
+    if (!this.port) return "";
+    this.send({ leave: true });
+    return new Promise((done) => {
+      this.left = (typed) => done(typed ? this.getDisplayText() : "");
+      setTimeout(this.left, 7000); // a page that gives no answer
+    });
+  }
   send(message) { if (this.port) this.port.postMessage(message); else this.early?.push(message); }
   // The page went to another place by itself, for example from a number on Overview to its cards. The tab follows it.
   async went(hash) {
@@ -191,7 +200,7 @@ export class TabView extends ItemView {
     this.arrived = true; // Obsidian keeps the place before, so that Back returns to it
     try { await this.leaf.setViewState({ type: TAB, state: place }); } finally { this.arrived = false; }
   }
-  async receive({ id, card, document, project = this.place.project, went, scroll, key, focus, copy, keep, save, file, closed, form, more, ...request }, port) {
+  async receive({ id, card, document, project = this.place.project, went, scroll, key, focus, copy, keep, save, file, closed, form, more, typed, ...request }, port) {
     const { workspace, keymap, mobileNavbar } = this.app; // the last two are not in the published API
     if (card) return this.openCard(project, card);
     if (document) return this.pencils.openDocument({ project, document });
@@ -203,6 +212,7 @@ export class TabView extends ItemView {
     if (keep) return this.keep(keep);
     if (form !== undefined) { this.form = form; return this.dress(); }
     if (more) return this.more(more);
+    if (typed !== undefined) return this.left?.(typed || (request.unsaved && this.warned)); // another unsaved change has its copy on this device
     if (closed) return void (this.made || this.leaf.detach());
     if (key) { // as Obsidian's own web viewer does, but only while a person types in this frame
       if ((key.ctrlKey || key.metaKey) && this.frame?.ownerDocument.activeElement === this.frame) keymap.onKeyEvent(new KeyboardEvent("keydown", key));
