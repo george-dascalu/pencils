@@ -88,6 +88,27 @@ test("a line with a value goes into its tracker, and each other line is a card",
   assert.deepEqual([(await entries(store))["Weight 2026"].length, (await entries(store))["Cat food"].length, (await titles(store)).filter((one) => one === "Cat food: 45 g").length], [1, 3, 1]);
 });
 
+test("two lines that give one entry stay two", async () => {
+  const memory = garden(""), store = open(memory);
+  await makeTrackers(store);
+  const text = ["- 2027-01-02 09:00 Cat food: 30 g yesterday", "- 2027-01-02 19:00 Cat food: 30 g yesterday", "- 2027-01-02 08:00:05 Cat food: 25 g", "- 2027-01-02 08:00:40 Cat food: 25 g", "- 2027-01-02 08:00:40 Cat food: 25 g"].join("\n");
+  memory.put(NOTE, text);
+  assert.deepEqual(await takeInbox(store, "p-garden01"), { cards: 3, entries: 2 }, "the last line is the one before it");
+  assert.deepEqual([(await entries(store))["Cat food"], await titles(store)], [["- 2027-01-01 30 g", "- 2027-01-02 08:00 25 g"], ["Cat food: 25 g", "Cat food: 30 g yesterday"]]);
+});
+
+test("a tracker of the new year that a person changed does not stop the note", async () => {
+  const memory = garden(""), store = open(memory), at = new Date(2027, 0, 1, 9);
+  await makeTrackers(store);
+  memory.put(NOTE, "- Weight: 71 kg\n");
+  await takeInbox(store, "p-garden01", at);
+  const made = (await cards(store)).find(({ title }) => title === "Weight 2027");
+  await store.mutate(() => store.updateTask("p-garden01", made.id, { revision: made.revision, title: "Scale", log: ["Height: cm"], body: "" }));
+  memory.put(NOTE, "- Buy soil\n- Weight: 72 kg\n");
+  assert.deepEqual(await takeInbox(store, "p-garden01", at), { cards: 2, entries: 0 });
+  assert.deepEqual([await titles(store), read(memory, NOTE)], [["Buy soil", "Weight: 72 kg"], ""]);
+});
+
 test("a tracker that is full gives a card, and the other lines go on", async () => {
   const memory = garden(""), store = open(memory);
   await makeTrackers(store, "x".repeat(199_995));

@@ -446,12 +446,13 @@ export const tasksMethods = {
     }
   },
   // The entry of a line of text (`entry` of lineReader). Gives the tracker, or null if the line must become a card: the tracker
-  // does not take it, for example because it is full, or the entry is there already and `once` does not say that it is the same one.
-  async logLine(project, { to, starts, add }, once) {
+  // does not take it, for example because it is full, or the entry is there already and `again` does not say that it is the same one.
+  async logLine(project, { to, starts, add }, again = false) {
     try {
       const card = starts ? await this.createTask(project, starts) : await this.listedTask(project, to.id);
-      if (!card || (!once && changeLog(card.body, { add }, readFields(card.log, card.show)) === card.body)) return null;
-      return await this.logTask(project, card.id, { add });
+      if (!card || card.archived || (starts && card.title !== starts.title)) return null; // a person changed the tracker of the new year
+      const made = await this.logTask(project, card.id, { add });
+      return again || made.body !== card.body ? made : null;
     } catch (error) {
       if (error instanceof Problem && error.status < 500) return null;
       throw error;

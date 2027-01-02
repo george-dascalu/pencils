@@ -55,7 +55,7 @@ test("a card that the app makes gets the next number, and the plugin gives its f
 test("a line of text goes into a tracker of the folder", async (t) => {
   const { store, desk, garden } = await setUp(t), rain = await store.mutate(() => store.createTask(garden.id, { title: "Rain 2026", type: "tracker", log: ["Rain: mm"], show: "total" }));
   const { entry } = lineReader([await store.list().then(({ projects }) => projects.find(({ id }) => id === garden.id))], garden.id, (await store.children(garden.id, "tasks")).items)("Rain: 5 mm", new Date(2027, 0, 1, 7));
-  const made = await store.mutate(() => store.logLine(garden.id, entry, true));
+  const made = await store.mutate(() => store.logLine(garden.id, entry));
   assert.deepEqual([rain.title, made.title, (await desk.children(garden.id, "tasks")).items.find(({ id }) => id === made.id).body], ["Rain 2026", "Rain 2027", "- 2027-01-01 07:00 5 mm\n"]);
 });
 

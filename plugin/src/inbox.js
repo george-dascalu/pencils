@@ -53,10 +53,13 @@ export function takeInbox(store, project, changed = new Date()) {
       const at = new Date(time || NaN);
       return read(name, Number.isNaN(at.getTime()) ? changed : at);
     });
+    const first = new Map(); // the line that gave an entry
     let entries = 0;
     for (const { project: home, entry, ...card } of cards) {
-      // A line with a time is the same entry when it comes a second time. Two equal lines without one can be two meals.
-      if (entry && await store.logLine(entry.to.project, entry, Boolean(card.creation_request))) entries++;
+      // A line with a time that Sync brings back is the same entry. Two lines that give one entry can be two meals, so the second one is a card.
+      const line = card.creation_request, key = entry && `${entry.to.id} ${entry.add}`;
+      if (entry && !first.has(key)) first.set(key, line);
+      if (entry && await store.logLine(entry.to.project, entry, Boolean(line) && !entry.timed && first.get(key) === line)) entries++;
       else await store.createTask(home, card, { assign: true });
     }
     await store.write(file, note.data, rest, note);

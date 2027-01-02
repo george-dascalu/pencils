@@ -85,7 +85,7 @@ test("a line with the name of a tracker and its value is an entry of it", () => 
   for (const [text, title, add] of [
     ["Weight: 71.4 kg", "Weight 2026", "2026-12-30 14:05 71.4 kg"], ["weight: 71,4", "Weight 2026", "2026-12-30 14:05 71.4 kg"], ["Weight 2026: 71.4kg", "Weight 2026", "2026-12-30 14:05 71.4 kg"],
     ["Life weight: 71.4 kg", "Weight 2026", "2026-12-30 14:05 71.4 kg"], ["LIFE / cat-food: 40 g, all of it", "Cat food", "2026-12-30 14:05 40 g, all of it"],
-    ["Workout: Run, 35 min, 5.2 km", "Workout 2026", "2026-12-30 14:05 Kind: Run, Time: 35 min, Distance: 5.2 km"], ["Workout: time: 35 min, swim, in the lake", "Workout 2026", "2026-12-30 14:05 Kind: Swim, Time: 35 min, in the lake"],
+    ["Workout: Run, 35 min, 5.2 km", "Workout 2026", "2026-12-30 14:05 Kind: Run, Time: 35 min, Distance: 5.2 km"], ["Workout: Time: 35 yesterday", "Workout 2026", "2026-12-29 Time: 35 min"], ["Workout: run, 35 min 08:10", "Workout 2026", "2026-12-30 08:10 Kind: Run, Time: 35 min"], ["Workout: time: 35 min, swim, in the lake", "Workout 2026", "2026-12-30 14:05 Kind: Swim, Time: 35 min, in the lake"],
     ["Stretch: done", "Stretch", "2026-12-30 14:05 done"], ["Stretch: Done, on the mat", "Stretch", "2026-12-30 14:05 done, on the mat"],
     ["Plants: Ficus, 5 ml", "Plants", "2026-12-30 14:05 Plant: Ficus, Dose: 5 ml"], ["Plants: Plant: Ficus", "Plants", "2026-12-30 14:05 Plant: Ficus"],
   ]) assert.deepEqual(logged(text), [title, `- ${add}`], text);
@@ -98,12 +98,16 @@ test("each example of the help page is correct", () => {
   const { html } = helpArticles.flatMap(({ sections }) => sections).find(({ id }) => id === "line-entry"), examples = [...html.matchAll(/<code>([^<]+: [^<]+)<\/code>/g)].map(([, text]) => text);
   const among = [...life, { id: "p-help0001", key: "HQ", title: "Home", schema: config(["task", "tracker"]) }], cards = [weight, workout, stretch, { ...food, project: "p-help0001" }];
   assert.ok(examples.length >= 10);
-  for (const text of examples) assert.equal(!logged(text, { cards, among: among.filter(({ id }) => id !== "p-home0001") }), text.endsWith("tomorrow"), text);
+  for (const text of examples) assert.equal(!logged(text, { cards, among: among.filter(({ id }) => id !== "p-home0001") }), /tomorrow$|same as/.test(text), text);
 });
 
 test("a line that is not certain stays a card, with all its words", () => {
   const old = lineReader(life, "p-home0001");
   for (const text of ["Weight", "Weight: buy a scale", "Weight: 71.4 lb", "Weight: 1,234", "Weight: 71.4 kg #health", "Height: 180 cm", "Workout: new shoes", "Workout: Run, 35", "Workout: 35 min, 10 min", "Stretch: buy a mat", "Plants: buy soil", "Meals: Dinner: Soup", "Meals: Soup",
+    // Two words for one field, and words that say a different day than the entry would have.
+    "Workout: Run, Swim", "Workout: Run, 35 min, swim", "Cat food: 40 g, 2 days ago", "Cat food: 40 g, from last night", "Workout: Run, the one of Monday morning",
+    // A day or a time after a note or a text can be a part of these words.
+    "Cat food: 40 g, same as yesterday", "Cat food: 40 g, ask Ada at 10:00", "Stretch: done, before the train of 9:00", "Workout: Run, Place: the party yesterday", "Plants: Plant: Ficus today",
     // A day or a time that is not over is a plan, and a day that is not sure is no day.
     "Workout: Run tomorrow", "Workout: Run 18:00", "Workout: Run Friday 9:00", "Cat food: 40 g 31 Dec", "Workout: Run 9:00-9:45", "Workout: Run, next Monday", "Workout: Run every Monday", "Cat food: 40 g 6:30", "Cat food: today", "Cat food: 14:00",
     // The project and the type come first.

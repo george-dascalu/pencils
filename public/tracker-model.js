@@ -115,7 +115,8 @@ export function quickLine(text, at, fields) {
     return own.length === 1 ? `${own[0].name}: ${part}` : part;
   });
   const entry = readLine(`- ${at} ${parts.join(", ")}`, fields);
-  if (!entry || entry.unread.length || /(?:^|, )[-−+]?\d[\d.,]*(?:, |$)/.test(entry.note)) return ""; // a number alone is a value, but not of a certain field
+  // In the note, a number alone is a value of no certain field, and the name of a field is a second value for it.
+  if (!entry || entry.unread.length || /(?:^|, )[-−+]?\d[\d.,]*(?:, |$)/.test(entry.note) || entry.note.split(", ").some((part) => fields.some((field) => names(part, field)))) return "";
   if (fields.length ? !fields.some((field) => Object.hasOwn(entry.values, field.name) && (field.kind !== "text" || parts.some((part) => names(part, field)))) : !/^done(?:,|$)/i.test(text)) return "";
   const line = writeLine(entry, fields), back = readLine(line, fields);
   return back && !back.unread.length && writeLine(back, fields) === line ? line : "";

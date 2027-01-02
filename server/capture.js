@@ -117,7 +117,7 @@ export class Capture {
       this.store.auditUser = account.username;
       const now = input.at ? phoneTime(input.at) : new Date();
       const { entry: line, ...fields } = captureCard(text, project, now ? (await this.store.children(entry.project, "tasks", { shared: true })).items : [], now || undefined);
-      const logged = line && await this.store.logLine(entry.project, line, true); // a second try of the phone sends the same minute
+      const logged = line && await this.store.logLine(entry.project, line);
       const card = logged || await this.store.createTask(entry.project, fields);
       return { id: card.id, key: card.key, title: card.title, project: entry.project, ...(logged && { logged: line.add.slice(2) }) };
     });

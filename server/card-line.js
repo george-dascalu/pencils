@@ -20,6 +20,8 @@ const last = (words) => new RegExp(`(?:^|[\\s,])(?:due:? )?(?:(?:on|by|at|from|f
 const days = (words) => last(`(${words}|${WEEK.join("|")})|(\\d{4}-\\d\\d-\\d\\d)|(\\d\\d?)(?:st|nd|rd|th)? (${MONTH})(?: (\\d{4}))?`);
 const DATE = days("today|tomorrow"), ENTRY_DATE = days("today|tomorrow|yesterday");
 const TIME = last(`(${CLOCK})(?: ?(?:-|–| to ) ?(${CLOCK}))?`);
+// Words of a note that say a day. An entry with them can be of a different day than its line.
+const DAY = new RegExp(`\\b(?:ago|yesterday|today|tomorrow|tonight|every|(?:last|next|this) (?:night|week|month|morning|afternoon|evening)|${WEEK.join("|")})\\b`, "i");
 // "every Monday", "the first Friday", "a week from Monday" and "the day after tomorrow" are not one certain day.
 const UNSURE = /(?:^|\s)(?:next|last|this|every|each|any|other|first|second|third|fourth|\d(?:st|nd|rd|th)|weeks?|not|no|after|before|until|till|since|of|the|and|or|to|black|good|easter|[-–&+])$/i;
 
@@ -70,7 +72,7 @@ function entryTime(text, now) {
     words = end.left;
   }
   const at = `${day || today} ${time || (!day || day === today ? clockNow : "")}`.trim();
-  return at > `${today} ${clockNow}` ? null : { at, words };
+  return at > `${today} ${clockNow}` ? null : { at, words, timed: Boolean(day || time) };
 }
 
 const plain = (text) => String(text ?? "").toLowerCase().replace(/[\s,/_-]+/g, " ").trim();
@@ -101,8 +103,11 @@ export function lineReader(projects, project, cards = []) {
       places.set(place.to.id, place);
     }
     const [place] = places.values(); // with two trackers, the line does not say which one
-    const add = places.size === 1 && open(place.to) && quickLine(time.words, time.at, readFields(place.to.log));
-    return add ? { ...place, add } : null;
+    if (places.size !== 1 || !open(place.to) || DAY.test(time.words)) return null;
+    const fields = readFields(place.to.log), add = quickLine(time.words, time.at, fields);
+    // After a note or a text, a day or a time can be a part of these words ("same as yesterday").
+    const sure = !time.timed || quickLine(time.words.split(", ").at(-1), time.at, fields.filter(({ kind }) => kind !== "text"));
+    return add && sure ? { ...place, add, timed: time.timed } : null;
   };
   return (text, now = new Date()) => {
     let home = homes.find(({ id }) => id === project), type, entry, line = text.trim();
