@@ -256,7 +256,7 @@ export class VaultStore extends BoardStore {
   form = () => FORMAT;
   async write(file, data, markdown, existing) {
     // An older version on the home device gives such a card its last times back, and it does not show the card.
-    if (this.form() < 3 && [data, ...(data.data_sources || []).flatMap(({ plan }) => Object.values(plan || {}))].some(oneTime)) throw new Problem(409, "A card with one time needs the new version of the Pencils plugin. Restart Obsidian on the home device, and then save again.");
+    if (this.form() < 3 && [data, ...(data.data_sources || []).flatMap(({ plan }) => Object.values(plan || {}))].some(oneTime)) throw new Problem(400, "A card with one time needs the new version of the Pencils plugin. Restart Obsidian on the home device, and then save again.");
     const address = this.saves = this.address(file); // a new note gets its name in the save
     try {
       const now = existing && await this.read(file);

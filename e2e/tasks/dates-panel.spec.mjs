@@ -174,7 +174,7 @@ onDevices(["desktop", "ipad"], (device) => test("a press on another field or on 
   await page.keyboard.type("1100");
   await press(to);
   await expect(to).toHaveValue("12:00");
-  await expect(times(page).locator("[data-time]").first()).toHaveText(/^11:15\s*15 min$/);
+  await expect(times(page).locator("[data-time]").first()).toHaveText(/^11:00\s*One time$/);
   await expect.poll(saved).toEqual(["2026-11-03", "11:00", "2026-11-03", "12:00"]);
   await page.keyboard.press("Escape");
   await write();
@@ -200,7 +200,7 @@ test("a row says it when it closes with a wrong time, because nothing keeps that
   await page.keyboard.type("14");
   await page.mouse.click(700, 700);
   await expect(panel).toBeHidden();
-  await expect(page.locator(".toast")).toContainText("The end must be after the start. Choose 16:00 or later. The last change is not saved.");
+  await expect(page.locator(".toast")).toContainText("The end is before the start. Choose 15:45 or later. The last change is not saved.");
   expect(await saved()).toEqual(["2026-11-03", "15:45", "2026-11-03", "16:45"]);
 });
 
