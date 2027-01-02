@@ -65,6 +65,28 @@ test("a person adds a calendar by its link in Settings → Data sources, a proje
   await own.click(); // the other tests count the events of one calendar
   await expect.poll(shown).toBe(2);
 });
+
+// A planned card had a coloured bar at its left that said the same as its fill (until F0.24-97). Now the bar means "from another calendar".
+test("a card is a pastel fill with a thin line, and only an event from another calendar has a bar at its left", { tag: "@gate" }, async ({ page }) => {
+  const look = (el) => el.evaluate((node) => { const css = getComputedStyle(node); return { left: css.borderLeftWidth, right: css.borderRightWidth, oneLine: css.borderLeftColor === css.borderTopColor, fill: css.backgroundColor }; });
+  const fill = (el) => el.evaluate((node) => { const probe = node.appendChild(document.createElement("i")); probe.style.background = "color-mix(in srgb, var(--task-field-color) var(--plan-fill), var(--surface))"; const value = getComputedStyle(probe).backgroundColor; probe.remove(); return value; });
+  for (const [mode, card, event] of [
+    ["week", ".calendar-timed-card:not(.calendar-event) > .calendar-card-title", ".calendar-event.calendar-timed-card > .calendar-card-title"],
+    ["week", ".calendar-all-day .calendar-task:not(.calendar-event)", ".calendar-all-day .calendar-event"],
+    ["month", ".calendar-task:not(.calendar-event)", ".calendar-event.calendar-task"],
+  ]) {
+    await calendar(page, mode);
+    await page.reload();
+    const own = page.locator(card).first(), other = page.locator(event).first();
+    await expect(other, "the events are there, so the view is not drawn again").toBeVisible();
+    expect(await look(own), `${mode}: a card`).toEqual({ left: "1px", right: "1px", oneLine: true, fill: await fill(own) });
+    expect(await look(other), `${mode}: an event`).toMatchObject({ left: "3px", right: "1px", oneLine: false });
+  }
+  await page.goto(`${app.base}/#project/${app.garden.id}/timeline`);
+  const bar = page.locator(".timeline-bar[data-task-color]", { hasText: "Dig the bed" });
+  await expect(bar).toBeVisible();
+  expect(await look(bar), "a Timeline bar").toEqual({ left: "1px", right: "1px", oneLine: true, fill: await fill(bar) });
+});
 test.describe("the events", () => {
   test("Week shows an event at its hour beside a card, and a press shows its details and not a card", async ({ page }) => {
     await calendar(page, "week");

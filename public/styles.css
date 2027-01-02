@@ -2153,6 +2153,7 @@ input[type="search"]:not(.search input) {
   overflow-wrap: anywhere;
 }
 .task-description {
+  position: relative;
   margin: 32px 0;
   min-width: 0;
 }
@@ -2184,32 +2185,55 @@ input[type="search"]:not(.search input) {
 .task-rich-tools .inline-error:empty {
   display: none;
 }
+/* It is only its text and Expand until a person writes in it, and then a soft fill with its tools below the text (F0.24-99,
+   task-description.js). The tools keep their room at rest, so nothing moves. The text begins where the names of the fields begin:
+   the padding takes what the negative margin gives back. */
 .task-description :is(.inline-rich, .inline-preview, .markdown-source) {
-  width: 100%;
+  width: calc(100% + 16px);
+  margin-inline: -8px;
   min-height: 150px;
   max-height: 330px;
   overflow: auto;
   overscroll-behavior: none;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-top: 0;
-  border-radius: 0 0 calc(7px * var(--style-roundness, 1)) calc(7px * var(--style-roundness, 1));
+  padding: 10px var(--control-height) 10px 8px; /* at the right, the room of Expand */
+  border: 0;
+  border-radius: var(--field-radius) var(--field-radius) 0 0;
   font-family: inherit;
   font-size: 13px;
   line-height: 1.6;
   color: var(--ink);
-  background: var(--surface);
+  background: none;
   overflow-wrap: anywhere;
   cursor: text;
 }
-.task-description .inline-rich:focus {
-  outline: var(--focus-ring);
-  outline-offset: -1px;
+.task-description :is(.inline-rich, .markdown-source):focus { outline: none; caret-color: var(--green); }
+.task-description[data-editing] { --description-fill: color-mix(in srgb, var(--green) 6%, var(--surface)); }
+.task-description[data-editing] > :is(.inline-rich, .markdown-source) { background: var(--description-fill); }
+.task-dialog #task-form .task-description > .task-rich-tools { /* the id outweighs the rules of the other toolbars */
+  flex-wrap: nowrap;
+  max-width: none;
+  margin-inline: -8px;
+  padding: 3px var(--control-height) 3px 4px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 var(--field-radius) var(--field-radius);
+  background: var(--description-fill, none);
 }
+.task-description:not([data-editing]) > .task-rich-tools { visibility: hidden; }
+.task-description:not([data-editing]) :is(.task-rich-tools, .rich-toolbar-shell) { position: static; } /* so Expand stands at the top of the description */
+.task-description [data-description-expand] { position: absolute; top: 3px; right: 0; border: 0; background: none; color: var(--muted); }
+.task-description:not([data-editing]) [data-description-expand] { visibility: visible; top: calc(26px - var(--control-height) / 2); right: -8px; }
+.task-description .rich-toolbar-shell { transition: opacity var(--menu-motion); }
+.task-description:not([data-editing]) .rich-toolbar-shell { opacity: 0; }
+/* On a phone the tools stay above the keyboard, and above the buttons of a new card. The line with the caret stays above the tools. */
+.task-editor-page #task-form:has(.task-description[data-editing]) { scroll-padding-bottom: calc(var(--control-height) + 24px); }
+.task-editor-page #task-form.task-create-form:has(.task-description[data-editing]) { scroll-padding-bottom: calc(2 * var(--control-height) + 40px); }
+.task-editor-page .task-description[data-editing] > .task-rich-tools { position: sticky; z-index: 1; bottom: 0; }
+.task-editor-page .task-create-form .task-description[data-editing] > .task-rich-tools { bottom: calc(var(--control-height) + 20px); }
+@media (forced-colors: active) { .task-description :is(.inline-rich, .markdown-source):focus { outline: 1px solid Highlight; } }
 .task-description .inline-rich[data-empty="true"]::before {
   content: attr(data-placeholder);
   color: var(--muted);
-  font-style: italic;
   pointer-events: none;
 }
 :is(.task-description, .task-note-card) .canvas-markdown p {

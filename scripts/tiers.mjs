@@ -653,6 +653,7 @@ export const TIERS = [
     "e2e/tasks/card-document-link.spec.mjs", // open a document from a card description
     "e2e/tasks/card-board.spec.mjs", // open a card's board
     "e2e/tasks/description-resize.spec.mjs", // resize card description
+    "e2e/tasks/description-quiet.spec.mjs", // the description shows its tools only while a person writes
     "e2e/tasks/task-boards.spec.mjs", // link a card to a board
     "e2e/tasks/task-dependencies.spec.mjs", // set dependencies via board arrows
     "e2e/tasks/task-field-alignment.spec.mjs", // new card with optional fields off

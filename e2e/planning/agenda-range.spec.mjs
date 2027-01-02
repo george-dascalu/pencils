@@ -80,14 +80,9 @@ onDevices(['desktop', 'ipad'], () => {
     for (const mode of ['month', 'week', 'board', 'agenda']) {
       await layout(page, mode);
       const options = page.locator('.planning-options');
-      const order = await options.evaluate(el => [...el.children].filter(c => c.getClientRects().length).map(c => c.matches('.planning-separator') ? 'separator' : c.querySelector('#calendar-mode') ? 'layout' : 'own'));
+      const order = await options.evaluate(el => [...el.children].filter(c => c.getClientRects().length).map(c => c.querySelector('#calendar-mode') ? 'layout' : 'own'));
       expect(order.at(-1), `${mode}: the shared menu last`).toBe('layout');
-      expect(order.slice(0, -1), `${mode}: own controls, then a divider`).toEqual(mode === 'month' ? [] : [...order.slice(0, -2).map(() => 'own'), 'separator']);
-      if (mode !== 'month') {
-        const line = await options.locator('.planning-separator').evaluate(el => { const s = getComputedStyle(el); return { width: s.width, color: s.backgroundColor }; });
-        expect(line.width).toBe('1px');
-        expect(line.color).not.toBe('rgba(0, 0, 0, 0)');
-      }
+      expect(order.slice(0, -1), `${mode}: its own control first, with no line between them (F0.24-100)`).toEqual(mode === 'month' ? [] : ['own']);
       spots[mode] = Math.round((await page.locator('#calendar-mode-button').boundingBox()).x);
     }
     expect(spots.week, 'Week keeps the shared controls where Month has them').toEqual(spots.month);
