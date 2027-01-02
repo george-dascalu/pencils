@@ -87,8 +87,9 @@ export function installTaskTimes(form) {
   const line = form.querySelector('[data-date-length]'), texts = [start, due].map((date) => [date, form.querySelector(`[data-date-text="${date.name}"]`)]);
   const isTimed = () => !!allDay && !allDay.checked;
   const read = () => ({ start: start.value, due: due.value, ...(isTimed() && { start_time: from.value, due_time: to.value }) });
-  // The range before the edit of one field, and the times that All day took away.
-  let before = read(), times = isTimed() ? [from.value, to.value] : [];
+  line.id = `${form.id}-dates-note`;
+  // The range before the edit of one field, if a person types a time now, and the times that All day took away.
+  let before = read(), writes = false, times = isTimed() ? [from.value, to.value] : [];
   // A person writes this date now: the browser calls "2" a year, and then "20".
   const partOf = (date) => date.validity.badInput || (date.value && date.value < '1000');
   const sync = (typing = false) => {
@@ -97,7 +98,10 @@ export function installTaskTimes(form) {
     for (const time of allDay ? [from, to] : []) time.hidden = !isTimed();
     // Only what changed: a new limit makes Chromium forget the first digits of a year that a person types.
     for (const [date, limit, value] of [[due, 'min', start.value], [start, 'max', due.disabled && due.value || LAST]]) if (date[limit] !== value) date[limit] = value;
-    for (const field of [start, due, from, to]) field?.setCustomValidity(fault?.field === field.name ? fault.text : '');
+    for (const field of [start, due, from, to]) if (field) {
+      field.setCustomValidity(fault?.field === field.name ? fault.text : '');
+      if (fault?.field === field.name) field.setAttribute('aria-describedby', line.id); else if (field.getAttribute('aria-describedby') === line.id) field.removeAttribute('aria-describedby');
+    }
     for (const [date, text] of texts) { text.textContent = date.value ? dayText(date.value) : 'Add date'; text.toggleAttribute('data-empty', !date.value); }
     const text = fault?.text || lengthText(range);
     if (!typing && document.activeElement !== part) { // what is not complete yet is no fault to read
@@ -131,15 +135,16 @@ export function installTaskTimes(form) {
   // An edit ends where its field loses the focus, or at the next press (a tap focuses no date). Not where a field
   // gets the focus: Chromium says that again when a script sets the date.
   for (const type of ['focusout', 'pointerdown']) form.addEventListener(type, ({ target }) => {
-    if (!own(target)) return;
-    before = read();
+    if (!own(target) || (type === 'pointerdown' && writes)) return; // the time that a person wrote is a change only after this press
+    before = read(); writes = false;
     if (type === 'focusout' && partOf(target)) setTimeout(sync); // now it is a fault
   });
   form.addEventListener('input', ({ target }) => {
     if (!own(target)) return;
     // A restored draft says so with an event of Repeat: its times tell if the card has the whole day.
-    if (allDay && target === form.elements.repeat_unit) allDay.checked = !from.value && !to.value;
-    sync(target.matches('[data-time-field]'));
+    if (target === form.elements.repeat_unit) { if (allDay) allDay.checked = !from.value && !to.value; before = read(); }
+    writes = target.matches('[data-time-field]');
+    sync(writes);
   }, true);
   sync();
   // After the times: switching to timed can set the dates the rule needs.

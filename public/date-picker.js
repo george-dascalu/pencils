@@ -93,7 +93,8 @@ export function installDatePickers({ icon, esc }) {
   function paintTimes() {
     const value = (name) => input.closest("[data-date-range]").querySelector(`[name="${name}"]`).value;
     const range = Object.fromEntries(["start", "due", "start_time", "due_time"].map((name) => [name, value(name)]));
-    popup.innerHTML = timeSteps(range, input.name).map(({ time, length }) => `<div role="option" id="time-${time.replace(":", "")}" data-time="${time}" aria-selected="${time === input.value}"><span>${time}</span>${length && `<span>${length}</span>`}</div>`).join("");
+    range[input.name] = readTime(input.value) ?? input.value; // a person can type before the list opens
+    popup.innerHTML = timeSteps(range, input.name).map(({ time, length }) => `<div role="option" id="time-${time.replace(":", "")}" data-time="${time}" aria-selected="${time === range[input.name]}"><span>${time}</span>${length && `<span>${length}</span>`}</div>`).join("");
     mark(popup.querySelector('[aria-selected="true"]') || popup.firstElementChild);
   }
   function mark(option) {
@@ -107,6 +108,8 @@ export function installDatePickers({ icon, esc }) {
     if (target.disabled || target.readOnly) return;
     if (popup && input === target) return close(true);
     close();
+    const writes = document.activeElement;
+    if (writes !== target && isTime(writes)) writes.blur(); // on touch it keeps the focus, and its time is not a change yet
     input = target;
     page = location.hash;
     typed = false;
@@ -130,7 +133,8 @@ export function installDatePickers({ icon, esc }) {
     (trigger || input).setAttribute("aria-controls", popup.id);
     if (time) paintTimes();
     else {
-      const date = clamp(parse(input.value) || parse(input.min) || new Date());
+      const other = line && [...line.parentElement.querySelectorAll('input[type="date"]')].find((date) => date !== input);
+      const date = clamp(parse(input.value) || parse(other?.value) || new Date());
       focused = key(date);
       month = new Date(date);
       month.setDate(1);
@@ -218,13 +222,14 @@ export function installDatePickers({ icon, esc }) {
     const date = target.matches('input[type="date"]') ? target : target.closest("input, button, select, textarea, a") ? null : target.closest("label")?.control;
     return date?.matches('.date-field > input[type="date"]') && !date.disabled && !date.readOnly ? date : null;
   };
-  let tap = null, tapped = null;
+  let tap = null, tapped = null, entered = null; // entered: a press gave this time field the focus
   for (const type of ["pointerdown", "mousedown"])
     document.addEventListener(
       type,
       (e) => {
         const date = field(e.target);
         if (!date || (e.button != null && e.button !== 0)) return;
+        if (type === "pointerdown") entered = isTime(date) && document.activeElement !== date ? date : null;
         const mouse = !e.pointerType || e.pointerType === "mouse", opened = tapped?.date === date && performance.now() < tapped.until;
         if (isTime(date) && !opened && (mouse || (popup && input === date))) return; // the browser puts the cursor in it
         e.preventDefault();
@@ -266,9 +271,9 @@ export function installDatePickers({ icon, esc }) {
       // A double click's second click leaves the calendar open.
       if (e.detail > 1) return;
       if (tapped?.date === date && performance.now() < tapped.until) return void (tapped = null);
-      if (isTime(date) && popup && input === date) return;
-      open(date, false);
-      if (isTime(date) && document.activeElement === date) date.select();
+      const opens = !isTime(date) || !popup || input !== date;
+      if (opens) open(date, false);
+      if (isTime(date) && (opens || entered === date) && document.activeElement === date) date.select(); // what a person types takes its place
     },
     true,
   );
