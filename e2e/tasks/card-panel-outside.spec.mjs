@@ -18,12 +18,11 @@ async function open(page, id = app.first.id) {
   await page.locator(`[data-action="task-open"][data-id="${id}"]:visible`).first().click();
   await expect(page.locator(`#task-form[data-id="${id}"]`)).toBeVisible();
 }
-// A point on the List below its rows and left of the panel, where nothing can be pressed.
+// A point on the List below its rows and left of the panel, where nothing can be pressed: also below the handle of the panel on an iPad.
 async function emptyPoint(page) {
   const point = await page.evaluate(() => {
-    const rows = [...document.querySelectorAll(".task-row")].at(-1).getBoundingClientRect();
     const panel = document.querySelector("dialog.task-dialog").getBoundingClientRect();
-    return { x: Math.round(Math.min(40, panel.left / 2)), y: Math.round(Math.min(rows.bottom + 80, innerHeight - 140)) };
+    return { x: Math.round(Math.min(40, panel.left / 2)), y: innerHeight - 140 };
   });
   const hit = await page.evaluate(({ x, y }) => {
     const el = document.elementFromPoint(x, y);

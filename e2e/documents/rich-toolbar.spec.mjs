@@ -1,6 +1,6 @@
 // One formatting toolbar everywhere (description, comments, documents, board text) with the same control set. In a card's text
-// and its comments nothing scrolls (F0.24-98): the tools used least, and those that do not fit, are in a "…" menu. The toolbar
-// of a document scrolls sideways with snap and edge indicators on narrow screens.
+// and its comments nothing scrolls (F0.24-98): the tools that do not fit are in a "…" menu, and the menu is there only for them
+// (F0.25-17). The toolbar of a document scrolls sideways with snap and edge indicators on narrow screens.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { openList } from "../helpers/menu-controls.mjs";
 import { chooseCardPane } from "../helpers/card-panes.mjs";
@@ -21,14 +21,12 @@ const openTask = async (page, id) => {
   await page.locator(`[data-action="task-open"][data-id="${id}"]:visible`).first().click();
   await page.locator("#task-form .task-description .inline-rich").waitFor();
 };
-// The formatting controls every surface must offer, in order: a document has them in one line, a card's text has the last
-// four in its "…" menu.
+// The formatting controls every surface must offer, in order, in one line.
 const FORMATTING = ["Text style", "Bold", "Italic", "Strikethrough", "Highlight", "Inline code", "Bullet list", "Numbered list", "Checklist", "Link", "Code block", "Divider"];
-const ROW = ["Text style", "Bold", "Italic", "Highlight", "Bullet list", "Numbered list", "Checklist", "Link", "More tools"];
-const MORE = ["Strikethrough", "Inline code", "Code block", "Divider"];
+const ROW = [...FORMATTING, "Markdown"]; // the description and the notes, which have no Preview (F0.22-96)
 const STYLES = ["Paragraph", "Heading 1", "Heading 2", "Heading 3", "Quote"];
 const names = (page, scope) => page.evaluate((scope) => [...document.querySelectorAll(`${scope} .rich-toolbar :is(button, summary)`)]
-  .filter((el) => !el.closest(".selection-popover") && !el.matches("[data-rich-scroll]"))
+  .filter((el) => !el.closest(".selection-popover") && !el.matches("[data-rich-scroll]") && el.getClientRects().length)
   .map((el) => el.getAttribute("aria-label")), scope);
 const moreItems = (page, scope) => page.evaluate((scope) => [...document.querySelectorAll(`${scope} .rich-more-menu .selection-popover button`)].map((el) => el.getAttribute("aria-label")), scope);
 const styleItems = (page, scope) => page.evaluate((scope) => [...document.querySelectorAll(`${scope} .rich-format-menu .selection-popover button`)].map((el) => el.getAttribute("aria-label")), scope);
@@ -38,14 +36,14 @@ test("the description, comments and documents share one formatting control set",
   await openTask(page, app.tasks[0].id);
   expect(await names(page, ".task-description"), "the description").toEqual(ROW);
   expect(await styleItems(page, ".task-description")).toEqual(STYLES);
-  // The description keeps Markdown but has no Preview (F0.22-96); comments keep both modes.
-  expect(await moreItems(page, ".task-description")).toEqual([...MORE, "Markdown"]);
+  await expect(page.locator(".task-description .rich-more-menu"), "all its tools fit, so it has no menu").toBeHidden();
   await page.locator('[data-feature="task-comments"]').click();
-  await page.locator(".comment-rich-tools").waitFor();
-  // The narrow composer may have some tools of the row in its menu.
+  await expect(page.locator(".comment-rich-tools .rich-more-menu > summary")).toBeVisible();
+  // The narrow composer has the tools that do not fit in its menu. Comments have Preview too.
   const row = await names(page, ".comment-rich-tools"), menu = await moreItems(page, ".comment-rich-tools");
-  expect(row, "comment composer").toEqual(ROW.filter((name) => row.includes(name)));
-  expect(menu).toEqual([...ROW.filter((name) => !row.includes(name)), ...MORE, "Markdown", "Preview"]);
+  const all = [...ROW, "Preview"];
+  expect(row, "comment composer").toEqual([...all.filter((name) => row.includes(name)), "More tools"]);
+  expect(menu).toEqual(all.filter((name) => !row.includes(name)));
   await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
   await open(page, "documents", ".documents-workspace");
   await openList(page);
@@ -130,21 +128,39 @@ const fits = (page, scope) => page.evaluate((scope) => {
     inside: seen.every(({ box }) => box.left >= r.left - 1 && box.right <= r.right + 1),
     rows: new Set(seen.map(({ box }) => Math.round(box.top))).size,
     arrows: document.querySelectorAll(`${scope} [data-rich-scroll]`).length,
+    free: r.right - Math.max(...seen.map(({ box }) => box.right)) - seen[1].box.width - 10, // less than 0: one more tool and the gap before its group do not fit
     small: seen.filter(({ box }) => Math.min(box.width, box.height) < 44).map(({ name }) => name),
     row: seen.map(({ name }) => name),
   };
 }, scope);
+// A width that the panel does not change when it finds its place again, as it does with one in its style attribute.
+const forceWidth = (page, width) => page.evaluate((width) => {
+  const sheet = new CSSStyleSheet();
+  if (width) sheet.replaceSync(`.task-dialog { width: ${width}px !important; min-width: 0 !important; }`);
+  document.adoptedStyleSheets = [sheet];
+}, width);
 test("a narrow panel puts the tools that do not fit into the … menu, and a wide one takes them back @gate", async ({ page }) => {
   await open(page, "list", ".task-row");
   await openTask(page, app.tasks[2].id);
-  const scope = ".task-description", panel = page.locator(".task-dialog");
-  await expect.poll(async () => (await fits(page, scope)).row).toEqual(ROW);
-  await panel.evaluate((el) => { el.style.setProperty("width", "280px", "important"); el.style.setProperty("min-width", "0", "important"); });
-  await expect.poll(async () => { const { scrolls, inside, rows, arrows } = await fits(page, scope); return { scrolls, inside, rows, arrows }; }).toEqual({ scrolls: false, inside: true, rows: 1, arrows: 0 });
-  const { row } = await fits(page, scope), moved = ROW.filter((name) => !row.includes(name));
-  expect(moved.length, "some tools are in the menu now").toBeGreaterThan(0);
-  expect(row, "the text style, the checklist and the menu stay").toEqual(expect.arrayContaining(["Text style", "Checklist", "More tools"]));
-  expect(await moreItems(page, scope), "first in the menu, in the order of the row").toEqual([...moved, ...MORE, "Markdown"]);
+  const scope = ".task-description";
+  await expect.poll(async () => (await fits(page, scope)).row, "all the tools, and no menu").toEqual(ROW);
+  // The tools leave one at a time, those used least first, and the menu has them in the order of the row.
+  const leave = ["Markdown", "Divider", "Code block", "Inline code", "Strikethrough", "Numbered list", "Link", "Highlight", "Italic", "Bullet list", "Bold"];
+  const counts = new Set();
+  for (const width of [520, 480, 440, 400, 360, 320, 280, 240]) {
+    await forceWidth(page, width);
+    await expect.poll(async () => { const { scrolls, inside, rows, arrows } = await fits(page, scope); return { scrolls, inside, rows, arrows }; }, `at ${width}px`).toEqual({ scrolls: false, inside: true, rows: 1, arrows: 0 });
+    const { row, free } = await fits(page, scope), moved = ROW.filter((name) => !row.includes(name));
+    counts.add(moved.length);
+    expect(moved, `at ${width}px the tools used least leave first`).toEqual(ROW.filter((name) => leave.slice(0, moved.length).includes(name)));
+    expect(row.includes("More tools"), `at ${width}px the menu is there only for tools that do not fit`).toBe(moved.length > 0);
+    if (moved.length) {
+      expect(await moreItems(page, scope), `at ${width}px, in the order of the row`).toEqual(moved);
+      expect(free, `at ${width}px the row has no room for one more tool`).toBeLessThan(1);
+    }
+  }
+  expect(counts.size, "the row changes with its width").toBeGreaterThan(3);
+  expect((await fits(page, scope)).row, "the text style, the checklist and the menu stay").toEqual(expect.arrayContaining(["Text style", "Checklist", "More tools"]));
   // A tool of the menu still works, and the link field opens from there.
   await page.locator(`${scope} .inline-rich`).click();
   await page.keyboard.type("word");
@@ -155,21 +171,27 @@ test("a narrow panel puts the tools that do not fit into the … menu, and a wid
   await page.keyboard.type("https://example.com");
   await page.keyboard.press("Enter");
   await expect(page.locator('#task-form textarea[name="body"]')).toHaveValue("[word](https://example.com)");
-  await panel.evaluate((el) => { el.style.removeProperty("width"); el.style.removeProperty("min-width"); });
+  await forceWidth(page, 0);
   await expect.poll(async () => (await fits(page, scope)).row, "each tool is in its place again").toEqual(ROW);
 });
 
-test("Markdown is in the … menu, and the way back to Rich text is in the row", async ({ page }) => {
+test("Markdown is in the row when it has room, or in the … menu, and the way back to Rich text is in the row", async ({ page }) => {
   await open(page, "list", ".task-row");
   await openTask(page, app.tasks[0].id);
-  const scope = page.locator(".task-description");
-  await richTool(scope, "Markdown");
-  await expect(page.locator('#task-form textarea[name="body"]')).toBeFocused();
-  await expect(scope.locator(".rich-more-menu")).toBeHidden();
-  await scope.getByRole("button", { name: "Rich text", exact: true }).click();
-  await expect(scope.locator(".inline-rich")).toBeFocused();
-  await expect(scope.locator(".rich-more-menu > summary")).toBeVisible();
-  await expect(scope.getByRole("button", { name: "Markdown", exact: true }), "in the closed menu again").toBeHidden();
+  const scope = page.locator(".task-description"), markdown = scope.getByRole("button", { name: "Markdown", exact: true }), more = scope.locator(".rich-more-menu > summary");
+  for (const width of [0, 300]) {
+    await forceWidth(page, width);
+    await scope.locator(".inline-rich").click();
+    await expect(width ? more : markdown).toBeVisible();
+    await expect(width ? markdown : more).toBeHidden();
+    await richTool(scope, "Markdown");
+    await expect(page.locator('#task-form textarea[name="body"]')).toBeFocused();
+    await expect(more).toBeHidden();
+    await scope.getByRole("button", { name: "Rich text", exact: true }).click();
+    await expect(scope.locator(".inline-rich")).toBeFocused();
+    await expect(width ? more : markdown, "as before").toBeVisible();
+    await expect(width ? markdown : more).toBeHidden();
+  }
 });
 
 onDevices(["desktop", "phone"], () => test("the field for a link has its name at the start and its button inside the panel @gate", async ({ page, device }) => {
@@ -204,10 +226,23 @@ onDevices(["desktop", "phone"], () => test("each row of the … menu of a commen
   await expect(scope.getByRole("button", { name: "Back to edit", exact: true })).toBeFocused();
 }));
 
+// The owner's request of 2 January 2027 (F0.25-17): on an iPad the row was half empty, with a menu beside the free room.
+onDevices(["ipad", "ipad-portrait"], () => test("on iPad the text of a card and its full page have every tool in the row, and no … menu", async ({ page }) => {
+  await open(page, "list", ".task-row");
+  await openTask(page, app.tasks[2].id);
+  const scope = ".task-description", whole = { scrolls: false, inside: true, rows: 1, small: [], row: ROW };
+  const state = async () => { const { scrolls, inside, rows, small, row } = await fits(page, scope); return { scrolls, inside, rows, small, row }; };
+  await page.locator(`${scope} .inline-rich`).tap();
+  await expect.poll(state).toEqual(whole);
+  await page.getByRole("button", { name: "Expand description", exact: true }).tap();
+  await expect(page.locator(".task-dialog")).toHaveAttribute("data-description-expanded");
+  await expect.poll(state, "the full page too").toEqual(whole);
+}));
+
 onDevices(["phone"], () => test("on phones each tool of a card's text and comments has 44px, and nothing scrolls", async ({ page }) => {
   await open(page, "list", ".task-row");
   await openTask(page, app.tasks[2].id);
-  const quiet = { scrolls: false, inside: true, rows: 1, arrows: 0, small: [] }, state = async (scope) => { const { row, ...rest } = await fits(page, scope); return rest; };
+  const quiet = { scrolls: false, inside: true, rows: 1, arrows: 0, small: [] }, state = async (scope) => { const { row, free, ...rest } = await fits(page, scope); return rest; };
   await page.locator(".task-description .inline-rich").tap();
   await expect.poll(() => state(".task-description")).toEqual(quiet);
   await chooseCardPane(page, "comments");

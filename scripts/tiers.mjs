@@ -248,6 +248,7 @@ export const TIERS = [
     "e2e/tasks/create-another.spec.mjs", // create cards, failed create, Create another
     "e2e/tasks/task-all-day.spec.mjs", // toggle All day on a card
     "e2e/tasks/card-field-list.spec.mjs", // the card editor: one row for each field, nothing moves with the width, the dates are one value
+    "e2e/tasks/card-panel-touch.spec.mjs", // on iPad a finger drags the edge of the card panel
     "e2e/tasks/compact-dates.spec.mjs", // set a card's dates and times on one compact line
     "e2e/tasks/card-panel-slim.spec.mjs", // a slim card panel keeps its header and dates box in place
     "e2e/tasks/task-autosave.spec.mjs", // edit a card and let it autosave
