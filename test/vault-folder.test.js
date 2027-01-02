@@ -684,6 +684,40 @@ test("a version of a card that Sync brings just before the app saves stays, and 
   assert.deepEqual([now.id, /^priority: high$/m.test(await fs.readFile(file, "utf8")), /A line from the phone/.test(await fs.readFile(file, "utf8"))], [dig.id, true, true]);
 });
 
+for (const what of ["deleted card", "new card"]) test(`a version that Sync brings while the app takes a ${what} back stays`, async (t) => {
+  const { store, garden, dig } = await setUp(t), inner = store.of(garden.id), { journal } = inner, { fingerprint } = journal, { readFile } = fs, { revision } = await inner.read(inner.file(garden.id, "tasks", dig.id));
+  let file = inner.file(garden.id, "tasks", dig.id), came = 0; const text = `${(await fs.readFile(file, "utf8")).trimEnd()}\nA line from the phone.\n`;
+  const sync = async () => { if (journal.active?.closing && !came++) await fs.writeFile(file, text); }; // after the app looked at the file of this save
+  t.after(() => { fs.readFile = readFile; });
+  if (what === "deleted card") journal.fingerprint = async (...all) => { const hash = await fingerprint.apply(journal, all); await sync(); return hash; };
+  else fs.readFile = async (...all) => { const bytes = await readFile(...all); if (all[0] === file) await sync(); return bytes; };
+  await assert.rejects(store.mutate(async () => {
+    if (what === "deleted card") await store.deleteTask(garden.id, dig.id, revision);
+    else file = inner.file(garden.id, "tasks", (await store.createTask(garden.id, { title: "Fresh" })).id);
+    throw new Error("no");
+  }, { project: garden.id }), /no/);
+  assert.deepEqual([await fs.readFile(file, "utf8"), came > 0], [text, true]);
+  assert.equal((await journal.issues()).length, 1); // both versions are there, and the settings say so
+});
+
+test("the app saves a card whose note has a byte order mark", async (t) => {
+  const { store, garden, dig } = await setUp(t), inner = store.of(garden.id), file = inner.file(garden.id, "tasks", dig.id);
+  await fs.writeFile(file, `\uFEFF${await fs.readFile(file, "utf8")}`);
+  inner.cache.delete(file);
+  const { revision } = await inner.read(file);
+  await store.mutate(() => store.updateTask(garden.id, dig.id, { priority: "high", revision }), { project: garden.id });
+  assert.match(await fs.readFile(file, "utf8"), /^priority: high$/m);
+});
+
+for (const when of ["before", "after"]) test(`a card that Sync deletes directly ${when} the last look of the app leaves no conflict`, async (t) => {
+  const { store, garden, dig } = await setUp(t), inner = store.of(garden.id), { journal, saving } = inner, file = inner.file(garden.id, "tasks", dig.id), stage = journal.stage.bind(journal), touch = saving.touch.bind(saving), { revision } = await inner.read(file);
+  let ready = false;
+  journal.stage = async (...all) => { await stage(...all); if (when === "before") await fs.rm(file); else ready = true; };
+  saving.touch = async (...all) => { await touch(...all); if (ready) { ready = false; await fs.rm(file); } };
+  await assert.rejects(store.mutate(() => store.updateTask(garden.id, dig.id, { priority: "high", revision }), { project: garden.id }), ({ status }) => [404, 409].includes(status));
+  assert.deepEqual(await journal.issues(), []);
+});
+
 test("the log of a board says when an earlier title came back", async (t) => {
   const { garden, store } = await setUp(t), id = garden.id, inner = store.of(id), save = (work) => store.mutate(work, { project: id });
   const made = await save(() => store.createBoard(id, { title: "Plan" })), now = async () => (await store.snapshot(id)).boards.find((board) => board.id === made.id);

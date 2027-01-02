@@ -98,7 +98,7 @@ export function vaultFs(adapter, vault = null) {
       const target = await info(to), data = target?.type === "file" && await fs.readFile(from, still && "utf8");
       await sure?.();
       if (data === false) return adapter.rename(at(from), at(to));
-      if (still) await adapter.process(at(to), (now) => { still(now); return data; });
+      if (still) await orMissing(adapter.process(at(to), (now) => { still(now); return data; }), to);
       else await put(to, data);
       await adapter.remove(at(from));
     },

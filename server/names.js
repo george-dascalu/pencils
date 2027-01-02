@@ -377,7 +377,8 @@ export function installNames(Store) {
     },
     // Another device or program changed the file while this save made its new text.
     still(file, now, was) {
-      if (now === was) return;
+      const bare = (text) => text?.replace(/^\uFEFF/, ""); // `raw` of a record has no byte order mark
+      if (bare(now) === bare(was)) return;
       this.journal.missed(file);
       throw new Problem(409, "This file changed while the save was being prepared. Your edit is retained for review.");
     },
@@ -388,8 +389,10 @@ export function installNames(Store) {
       const still = (now) => this.still(file, now, was); // Sync waits for no lock, so it can write the file up to the last moment
       await sure();
       // shortcut: a server has no step that checks and writes, so Sync has less than a millisecond between the two.
-      if (this.saving && !this.adapter && was !== null) still(await fs.readFile(file, "utf8"));
-      await fs.rename(temporary, file, sure, still); // an app first reads the new text
+      try {
+        if (this.saving && !this.adapter && was !== null) still(await fs.readFile(file, "utf8"));
+        await fs.rename(temporary, file, sure, still); // an app first reads the new text
+      } catch (error) { if (error.code === "ENOENT") still(); throw error; } // Sync deleted the file
       if (!this.adapter || !key) return;
       this.turn++; // a look that runs now starts again
       if (this.placeOf(address) === place) return;

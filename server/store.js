@@ -583,7 +583,7 @@ export class Store {
         }
       }
       await this.journal.stage(file,text,temporary);
-      const last=existing&&await this.read(file);
+      const last=existing&&await this.read(file).catch((error)=>{this.journal.missed(file);throw error;});
       if(last)this.still(file,last.revision,existing.revision);
       this.recentWrites.set(file,{hash:hash(text)});if(this.recentWrites.size>2000)this.recentWrites.delete(this.recentWrites.keys().next().value);
       if(existing)await this.replace(temporary,file,last.raw);

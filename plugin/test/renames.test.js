@@ -413,3 +413,105 @@ test("a version of a card that Sync brings at any step of the repair after a sto
     assert.match(read(memory, at), /A line from the phone/, String(step));
   }
 });
+
+// Sync does `change` before one call to Obsidian: the call with the number `step`.
+const between = (memory, step, change) => { let left = step; for (const [name, run] of Object.entries(memory.adapter)) memory.adapter[name] = (...values) => { if (!--left) change(memory); return run(...values); }; };
+const atHome = (memory) => desktop.makeStore({ adapter: memory.adapter, vault: memory.vault }, "Pencils", { home: true, device: "desk" });
+const DIG = `${P}/tasks/Dig.md`, ONE = "/p-garden01/tasks/t-one00001", LINE = "A line from the phone";
+const fromPhone = async () => { const { desk, phone } = await devices(); await change(phone.store, ONE, { body: `First line.\n\n${LINE}.\n\nLast line.` }); return { base: desk.memory, theirs: read(phone.memory, DIG) }; };
+const seen = (memory, text) => visible(memory).filter((path) => read(memory, path).includes(text));
+
+test("an old file that Sync brings back while a new name is taken back stays", async () => {
+  const { base, theirs } = await fromPhone();
+  const work = async (store) => { await all(store); await store.mutate(async () => { const { revision } = await store.read(`/${DIG}`); await store.updateTask("p-garden01", "t-one00001", { title: "Dig the beds", revision }); await store.settleNames(); throw new Error("no"); }); };
+  const whole = base.copy(); await assert.rejects(work(atHome(whole)), /no/);
+  assert.ok(whole.total() > 60, String(whole.total()));
+  for (let step = 1; step <= whole.total(); step++) {
+    const memory = base.copy(); between(memory, step, () => memory.put(DIG, theirs));
+    await work(atHome(memory)).catch(() => {});
+    assert.ok(seen(memory, LINE).length, String(step));
+  }
+});
+
+test("an old file that Sync brings back during the repair of a new name stays", async () => {
+  const { base, theirs } = await fromPhone(), stops = [];
+  for (let stop = 1, done = false; !done; stop++) {
+    const memory = base.copy({ stop }), store = atHome(memory);
+    done = await all(store).then(() => change(store, ONE, { title: "Dig the beds" })).then(() => true, () => false);
+    if (!done && !memory.files.has(DIG)) stops.push(memory); // the file has its new name, and the save is not complete
+  }
+  assert.ok(stops.length);
+  for (const stopped of stops) {
+    const whole = stopped.copy(); await all(atHome(whole));
+    for (let step = 1; step <= whole.total(); step++) {
+      const memory = stopped.copy(); between(memory, step, () => memory.put(DIG, theirs));
+      await all(atHome(memory));
+      assert.ok(seen(memory, LINE).length, String(step));
+    }
+  }
+});
+
+test("a file that Sync puts in the way of a new name stays", async () => {
+  const { base } = await fromPhone(), to = `${P}/tasks/Dig the beds.md`, theirs = note("t-new00001", "Dig the beds", 3, LINE);
+  const whole = base.copy(); await change(atHome(whole), ONE, { title: "Dig the beds" });
+  for (let step = 1; step <= whole.total(); step++) {
+    const memory = base.copy(); let put = false; between(memory, step, () => { if (!memory.files.has(to)) { memory.put(to, theirs); put = true; } });
+    await change(atHome(memory), ONE, { title: "Dig the beds" }).catch((error) => assert.match(error.message, /409|name of another file|changed/, `${step}: ${error.stack}`));
+    if (put) assert.ok(seen(memory, LINE).length, String(step));
+  }
+});
+
+test("the repair after a stop gives the whole note back, also if the stop was inside a letter", async () => {
+  const base = garden({ [DIG]: note("t-one00001", "Dig", 1, "Caf\u00e9 \u20ac100 \u2013 na\u00efve.\n\nLast line.") }), old = read(base, DIG), memory = base.copy(), store = atHome(memory); await all(store);
+  let full = null;
+  for (const [name, run] of Object.entries(memory.adapter)) memory.adapter[name] = async (...values) => {
+    if (full === null && name === "process" && values[0] === DIG) full = values[1](old);
+    if (full !== null) throw new Error("The app stopped.");
+    return run(...values);
+  };
+  await assert.rejects(change(store, ONE, { priority: "high" }));
+  const bytes = new TextEncoder().encode(full), from = bytes.length - 40;
+  for (let cut = from; cut < bytes.length; cut++) {
+    const next = memory.copy(); next.put(DIG, bytes.slice(0, cut).buffer);
+    const two = atHome(next); await all(two);
+    assert.equal(read(next, DIG), old, String(cut));
+    assert.deepEqual(await two.issues(), [], String(cut));
+  }
+});
+
+test("a card whose note has a byte order mark can be saved", async () => {
+  const memory = garden(), store = atHome(memory); memory.put(DIG, `\uFEFF${read(memory, DIG)}`);
+  for (const priority of ["high", "low"]) assert.equal((await change(store, ONE, { priority })).priority, priority);
+});
+
+test("the correction of a damaged note comes again after Sync wrote the note in that moment", async () => {
+  const memory = garden(), store = atHome(memory), { process } = memory.adapter; await all(store); await store.tidy(true);
+  const bad = read(memory, DIG).replace("tags: []\n", "tags:\n  - bed\ntags:\n  - soil\n"); let met = 0;
+  memory.put(DIG, bad); store.changed(`/${DIG}`); await all(store);
+  memory.adapter.process = (path, run) => { if (path === DIG && !met++) memory.put(DIG, `${bad.trimEnd()}\n${LINE}.\n`); return process(path, run); };
+  for (let n = 0; n < 2; n++) await store.tidy();
+  assert.ok(met > 1, String(met));
+  const { tasks: [one], warnings } = await all(store);
+  assert.deepEqual([one.title, one.body.includes(LINE), warnings, store.before.size], ["Dig", true, [], 0]);
+});
+
+test("a card that Sync deletes at any step before a save wrote it leaves no conflict", async () => {
+  const base = garden(), whole = base.copy(), store = atHome(whole); await all(store);
+  const before = whole.total(); await change(store, ONE, { tags: ["bed"] });
+  for (let step = 1; step <= whole.total() - before; step++) {
+    const memory = base.copy(), one = atHome(memory); let written; await all(one); between(memory, step, () => { written = /- bed/.test(read(memory, DIG)); memory.files.delete(DIG); });
+    await change(one, ONE, { tags: ["bed"] }).catch(() => {});
+    if (!written) assert.deepEqual(await one.issues(), [], String(step));
+  }
+});
+
+test("a board that the phone changed joins, also if its new name is in it but not yet on its file", async () => {
+  const { desk, phone, carry } = await devices(), from = `${P}/boards/Plan.canvas`;
+  await change(desk.store, "/p-garden01/boards/b-plan0001", { title: "Sketch" });
+  phone.memory.put(from, read(desk.memory, `${P}/boards/Sketch.canvas`)); phone.store.changed(`/${from}`);
+  await draw(phone.store, "n-phone");
+  for (let n = 0; n < 2; n++) { await carry(); await desk.store.tidy(); }
+  assert.deepEqual(visible(desk.memory).filter((path) => path.includes("/boards/")), [`${P}/boards/Sketch.canvas`]);
+  const { nodes, title } = await ask(desk.store, "GET", "/p-garden01/boards/b-plan0001");
+  assert.deepEqual([title, nodes.map(({ id }) => id)], ["Sketch", ["n-card", "n-phone"]]);
+});

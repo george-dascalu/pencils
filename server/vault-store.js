@@ -221,7 +221,7 @@ export class VaultStore extends BoardStore {
       }
       this.waits.delete(file);
       return { config };
-    });
+    }).catch((error) => { if (error.status === 409 && !this.before.has(file)) this.before.set(file, old); throw error; }); // Sync wrote the note now, so the next look corrects it
     if (task && now) await this.correct(() => this.follow(file, old.data, now.config)); // a save of its own: the store can refuse it, for example an unknown person
   }
   // What Pencils itself does with a new title, a new person and a done card: the names for links, the ID of the person,

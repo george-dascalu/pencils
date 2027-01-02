@@ -20,7 +20,7 @@ const NAMES = "names"; // in `saves`, for the new paths that the home device wri
 const SHOWN = 200; // changes that the app can undo
 export const line = (one) => `\n${JSON.stringify(one)}`; // the line end comes first, so half a line from a stop spoils no other line
 const most = (a, b = {}) => { const all = { ...a }; for (const [device, save] of Object.entries(b)) all[device] = Math.max(all[device] || 0, save); return all; };
-const later = (a, b) => Object.entries(a).some(([device, save]) => save > (b[device] || 0)); // a has a save that b does not know
+export const later = (a, b) => Object.entries(a).some(([device, save]) => save > (b[device] || 0)); // a has a save that b does not know
 const drawing = (text) => hash(text.slice(0, text.lastIndexOf('\n"pencils":'))).slice(0, 16);
 
 // The file lacks a save of this device, or has one that this device did not complete.

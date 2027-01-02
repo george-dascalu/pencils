@@ -259,6 +259,15 @@ export class WriteJournal {
     }
     return digest(await fs.readFile(file));
   }
+  // A rename that writes over no file. Obsidian refuses a file in the way, and with `taken` also one that comes at the last moment.
+  // shortcut: a server has no such move, so Sync has less than a millisecond between the look and the rename.
+  async place(source, target) {
+    const sure = async () => this.store.saving?.touch(), there = () => fs.lstat(target).then(() => true, () => false);
+    const taken = () => { throw new Problem(409, `"${path.basename(target)}" is the name of another file now. Save again.`); };
+    if (await there()) taken();
+    await sure(); // the last one: a program can sleep in the look
+    await fs.rename(source, target, sure, taken).catch(async (error) => { if (this.store.adapter && error.code !== "ENOENT" && await there()) taken(); throw error; });
+  }
   async move(source, target) {
     const tx = this.active;
     if (!tx || this.foreign(tx)) return fs.rename(source, target);
@@ -274,11 +283,7 @@ export class WriteJournal {
       });
       await this.persist();
     }
-    // shortcut: no file system has a move that fails on a file in the way, so this looks at the last moment.
-    if (await fs.lstat(target).then(() => true, () => false)) throw new Problem(409, `"${path.basename(target)}" is the name of another file now. Save again.`);
-    const sure = async () => this.store.saving?.touch();
-    await sure();
-    await fs.rename(source, target, sure).catch((error) => { throw error.code === "ENOENT" ? new Problem(409, `Another program moved "${path.basename(source)}". Save again.`) : error; });
+    await this.place(source, target).catch((error) => { throw error.code === "ENOENT" ? new Problem(409, `Another program moved "${path.basename(source)}". Save again.`) : error; });
   }
   // On an adapter a stop can leave a part of the new text, or of the old one if it stopped a rollback (`restoring`).
   // Without a rollback a shorter old text is the work of a person who deleted lines.
@@ -308,7 +313,7 @@ export class WriteJournal {
         continue;
       }
       if ((await has(target)) && (await this.fingerprint(target)) === move.hash)
-        await sure().then(() => fs.rename(target, source, sure));
+        await this.place(target, source).catch((error) => { if (error.status !== 409) throw error; conflicts.push(move.source); });
       else conflicts.push(move.source);
     }
     for (const item of [...record.files].reverse()) {
@@ -323,6 +328,7 @@ export class WriteJournal {
       const current = bytes ? digest(bytes) : null;
       if (current === item.before) { await this.sweep(item); continue; }
       if (current && (item.after.includes(current) || await this.partOfOurs(record, item, bytes))) {
+        const changed = new Error("Sync writes this file now."), keep = (error) => { if (error !== changed && error.code !== "ENOENT") throw error; conflicts.push(item.path); };
         if (item.before) {
           const backup = path.join(this.root, record.id, item.backup);
           await this.store.safe(backup);
@@ -331,10 +337,15 @@ export class WriteJournal {
           if (this.store.adapter && !record.restoring) { record.restoring = true; await this.persist(record); }
           // A repair that stops leaves its temporary file beside the backup, and discard() removes it. A rename works only
           // on one disk. The mode is that of a normal save, so a sync program can read the note.
-          const changed = new Error("Sync writes this file now."), still = (now) => { if (digest(now) !== current) throw changed; };
+          // shortcut: a text that ends inside a letter is no text, so nothing looks at it again. It is a part of ours, from a stop.
+          const text = new TextDecoder().decode(bytes), still = text.includes("\uFFFD") ? undefined : (now) => { if (now.replace(/^\uFEFF/, "") !== text) throw changed; };
           const back = (beside) => atomic(file, old, beside, 0o666, sure, still);
-          try { await back(backup).catch((error) => { if (error.code !== "EXDEV") throw error; return back(file); }); } catch (error) { if (error !== changed) throw error; conflicts.push(item.path); continue; }
-        } else await sure().then(() => fs.rm(file, { force: true }, sure));
+          try { await back(backup).catch((error) => { if (error.code !== "EXDEV") throw error; return back(file); }); } catch (error) { keep(error); continue; }
+        } else {
+          // shortcut: no program has a step that checks and removes, so a moment stays.
+          const last = async () => { if (digest(await fs.readFile(file)) !== current) throw changed; await sure(); };
+          try { await last(); await fs.rm(file, { force: true }, last); } catch (error) { if (error.code !== "ENOENT") { keep(error); continue; } } // it is gone already
+        }
         await this.sweep(item);
       } else if (!(current === null && item.before === null))
         conflicts.push(item.path);

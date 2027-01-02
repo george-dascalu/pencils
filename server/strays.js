@@ -8,7 +8,7 @@ import { KINDS, fold, numbered, readableName } from "./names.js";
 import { hash, now } from "./values.js";
 import { formatDateTime } from "../public/format-date.js";
 import { TRACKER_KEYS } from "../public/tracker-model.js";
-import { kept, line, replace } from "./vault-boards.js";
+import { kept, later, line, replace } from "./vault-boards.js";
 import { joined, mend, opened, same } from "./mend.js";
 
 const DAYS = 90, FOLDER = /^Projects\/[^/]+$/;
@@ -138,9 +138,11 @@ async function strays(store) {
   // A file with an earlier name that says the name of today is a copy that a person made later. But Sync can take a note after
   // it got its new name and before its file did. If another device saved that one, its time is not of a version that is known here.
   const timeIn = async (file) => opened(await fs.readFile(file, "utf8").catch(() => ""))?.data.updated;
+  const savesIn = async (file) => { try { return JSON.parse(await fs.readFile(file, "utf8")).pencils.saves || {}; } catch { return {}; } }; // a copy has no save that the board does not know
   const copied = async (file, right, own, address) => {
     if (plain(String((await store.identify(file).catch(() => ({}))).saved ?? "")) !== plain(right)) return false;
-    const time = file.endsWith(".canvas") ? undefined : await timeIn(file);
+    if (file.endsWith(".canvas")) return !later(await savesIn(file), await savesIn(own));
+    const time = await timeIn(file);
     return time === undefined || time === await timeIn(own) || (await versions(store, [address])).get(address).all.some(({ data }) => data.updated === time);
   };
   const beside = async (names, log, address, fileOf) => {
