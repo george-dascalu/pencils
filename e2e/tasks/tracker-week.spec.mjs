@@ -397,4 +397,26 @@ test("a comment that is not sent yet stays when a meal comes in the open card", 
   await saved(one).toBe(`- ${day(3)} Dinner: Fish\n`);
   await expect(dialog.locator(`.week-cell[data-day="${day(3)}"][data-field="Dinner"]`)).toContainText("Fish");
   await expect(comment).toContainText("Buy bread");
+  await expect(message(page, "after you send or remove your comment")).toBeVisible();
+});
+
+test("a meal stays on the page when the clock of another device was ahead", async ({ page }, info) => {
+  const [one, name] = await start(page, info, "");
+  await page.route("**/log", async (route) => { const response = await route.fetch(); await route.fulfill({ response, json: { ...await response.json(), updated: "2020-01-01T00:00:00.000Z" } }); });
+  await press(page, name, "Lunch", day(3));
+  await page.keyboard.type("Fish");
+  const answer = page.waitForResponse("**/log");
+  await page.keyboard.press("Enter"); // the next place is open, so no refresh comes
+  await (await answer).finished();
+  await saved(one).toContain("Fish");
+  await expect.poll(() => page.evaluate(() => { const event = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; })).toBe(false);
+  await expect(cell(page, name, "Lunch", day(3))).toContainText("Fish", { timeout: 300 });
+});
+
+test("words in a place are saved when the page goes to the background", async ({ page }, info) => {
+  const [one, name] = await start(page, info, "");
+  await press(page, name, "Lunch", day(3));
+  await page.keyboard.type("Fish");
+  await page.evaluate(() => { Object.defineProperty(document, "hidden", { value: true, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
+  await saved(one).toBe(`- ${day(3)} Lunch: Fish\n`);
 });

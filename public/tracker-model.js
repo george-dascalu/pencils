@@ -4,7 +4,7 @@
 //   - 2026-12-28 18:30 Kind: Run, Time: 35 min, a note
 // With one field the line has no name (`- 2027-01-01 07:12 80.6 kg`), and without fields it says `done`.
 // Pencils stores only these lines. Each total and trend comes from them, here, for the page and the server.
-/** @typedef {{ name: string, kind: "number" | "choice" | "scale" | "text", unit?: string, options?: string[], min?: number, max?: number, commas?: boolean }} Field */
+/** @typedef {{ name: string, kind: "number" | "choice" | "scale" | "text", unit?: string, options?: string[], min?: number, max?: number, week?: boolean }} Field */
 /** @typedef {{ at: string, values: Record<string, string | number>, note: string, unread: string[], raw: string }} Entry */
 /** One place of a week: `from` is what a person saw there, and `to` is what comes there. Without words it is empty. @typedef {{ day: string, field: string, from?: string, to?: string }} Cell */
 /** @typedef {{ type?: string, log?: string[], show?: string, goal?: number | null, per?: string, body?: string }} Tracker */
@@ -32,7 +32,7 @@ function readField(text) {
   return rest === "text" ? { name, kind: "text" } : { name, kind: "number", unit: rest === "number" ? "" : rest };
 }
 /** In a week the words after a comma belong to the text before them ("Lunch: Rice, beans"). In another look they are a note. @param {string[] | null | undefined} log @param {string} [show] */
-export const readFields = (log, show) => (Array.isArray(log) ? log : []).map((text) => readField(String(text))).map((field) => (show === "week" && field.kind === "text" ? { ...field, commas: true } : field));
+export const readFields = (log, show) => (Array.isArray(log) ? log : []).map((text) => readField(String(text))).map((field) => (show === "week" ? { ...field, week: true } : field));
 /** @param {Field} field */
 export const fieldText = ({ name, kind, unit, options = [], min, max }) => `${name}: ${kind === "choice" ? options.join(" | ") : kind === "scale" ? `${min}-${max}` : kind === "text" ? "text" : unit || "number"}`;
 /** @param {Field} field */
@@ -84,9 +84,9 @@ export function readLine(raw, fields) {
   rest.trim().split(", ").forEach((part, index) => {
     const field = fields.find(({ name }) => !Object.hasOwn(entry.values, name) && part.toLowerCase().startsWith(`${name.toLowerCase()}:`)), first = index === 0 && !field ? fields[0] : undefined;
     const value = field ? readValue(field, part.slice(field.name.length + 1).trim()) : first && readValue(first, part);
-    if (value !== undefined) { const { name, commas } = /** @type {Field} */ (field || first); entry.values[name] = value; open = commas ? name : ""; }
+    if (value !== undefined) { const { name, kind, week } = /** @type {Field} */ (field || first); entry.values[name] = value; open = week && kind === "text" ? name : ""; }
     else if (!field && open) entry.values[open] += `, ${part}`;
-    else if (field?.commas) open = ""; // "Lunch:" with no words is an empty place
+    else if (field?.week && part.trim().length === field.name.length + 1) open = ""; // "Lunch:" with no words is an empty place
     else if (field || unclear(part, fields, !!first)) entry.unread.push(part);
     else if (part && !(index === 0 && !fields.length && part.toLowerCase() === "done")) note.push(part);
   });
@@ -137,10 +137,11 @@ function setCells(body, cells, fields) {
     const found = all.filter(({ entry }) => entry.at.slice(0, 10) === day && !entry.unread.length), now = cellText(byDay(readEntries(body, fields).entries).get(day) || [], field); // as the page shows it
     if (now === (value === undefined ? "" : cellText([{ at: day, values: { [name]: value }, note: "", unread: [], raw: "" }], field))) continue; // the same change a second time
     if (now !== from) throw Object.assign(new Error(`${name} of this day has other words now.`), { gone: true });
-    const holders = found.filter(({ entry }) => Object.hasOwn(entry.values, name)), target = holders[0] || found.find(({ entry }) => !entry.note); // words after a note would be a part of it
+    const first = (/** @type {{ entry: Entry }} */ one) => found.find(({ entry }) => meaning(entry) === meaning(one.entry)) === one, twice = found.filter((one) => !first(one)), holders = found.filter(first).filter(({ entry }) => Object.hasOwn(entry.values, name)), target = holders[0] || found.find(({ entry }) => !entry.note); // words after a note would be a part of it
     if (target) {
       /** @type {(string | null)[]} */
       const next = [...lines];
+      for (const { index } of twice) next[index] = null; // the page shows two equal lines as one
       for (const { index, entry } of holders.length ? holders : [target]) {
         const { [name]: _, ...values } = entry.values;
         if (index === target.index && value !== undefined) values[name] = value;

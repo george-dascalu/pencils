@@ -1,4 +1,4 @@
-// The Week look of a tracker (F0.25-23): a plan with a place for each field on each day, such as the meals of a week. In a wide
+// The Week look of a tracker (F0.25-24): a plan with a place for each field on each day, such as the meals of a week. In a wide
 // space the days are columns. In a narrow one, such as a phone or an open card, they are a list. One HTML has both (tracker.css).
 // A change shows at once and goes to the server after the one before it, so a person can fill a week without a wait.
 import { addDays, byDay, cellText, changeLog, copyWeek, periodStart, readEntries, readFields, suggestions } from "./tracker-model.js";
@@ -19,7 +19,7 @@ const fieldsOf = (card) => readFields(card.log, "week");
 
 export function weekPlans(ctx) {
   const { state, esc, icon, api, route, task, toast, refresh, flushTask, taskDialog, openCard, unreadHTML } = ctx;
-  const weeks = new Map(), earlier = new Set(), waiting = new Map(), stale = new Set(); // by card: its Monday, if it shows the days before today, its changes on their way, a form with the text from before
+  const weeks = new Map(), earlier = new Set(), waiting = new Map(), stale = new Map(); // by card: its Monday, if it shows the days before today, its changes on their way, a form with the text from before
   let edit = null, menu = null, active = -1, drag = null, last = Promise.resolve(), told = null;
   const unsent = () => [...waiting.values()].some((sets) => sets.length) || (!!edit && typed(edit) !== edit.from);
   keepsWork(unsent);
@@ -67,29 +67,32 @@ export function weekPlans(ctx) {
     const form = document.querySelector("#task-form"), at = document.activeElement;
     if (!stale.has(id)) return form.querySelector(".task-description")?.removeAttribute("inert");
     if (form.contains(at) && at.matches("input, textarea, select, [contenteditable]") && !at.closest("[data-week]")) return; // the card waits for the words that a person types in another field
-    if ([...document.querySelectorAll(".task-comments-panel :is(textarea, [contenteditable=true])")].some((el) => (el.value ?? el.textContent).trim())) return; // and for a comment that is not sent
+    if ([...document.querySelectorAll(".task-comments-panel :is(textarea, [contenteditable=true])")].some((el) => (el.value ?? el.textContent).trim())) { // and for a comment that is not sent
+      if (!stale.get(id)) toast("The text of the card shows the new meal after you send or remove your comment.");
+      return void stale.set(id, true);
+    }
     if (!(await flushTask()) || !ready() || !stale.delete(id)) return;
     const place = document.activeElement?.closest(".task-dialog .week-cell")?.id, restoreScroll = keepScroll(document);
     taskDialog(id, {}, true);
     restoreScroll();
     if (place) document.getElementById(place)?.querySelector(".week-open").focus({ preventScroll: true });
   }
-  document.addEventListener("focusout", () => { if (stale.size) setTimeout(() => stale.forEach((id) => void settle(id))); });
+  document.addEventListener("focusout", () => { if (stale.size) setTimeout(() => [...stale.keys()].forEach((id) => void settle(id))); });
   const logURL = (id) => `${route("tasks", id)}/log`; // with the project of now: the page can show another one when the change goes
   const lost = (set) => `Not saved: ${set.map(({ day, field, to }) => `${field}, ${formatDay(day)}: ${to ? plain(to) : "empty"}`).slice(0, 3).join("; ")}`;
   const back = (set) => set.map((one) => ({ ...one, from: one.to || "", to: one.from || "" })).reverse();
   // `say` is a message with Undo. A change that cannot be saved comes back to the person, who can send it again.
   function change(id, set, say = "", url = logURL(id)) {
     waiting.set(id, [...(waiting.get(id) || []), set]);
-    stale.add(id);
+    if (!stale.has(id)) stale.set(id, false); // true: the person knows why the text waits
     hold(id);
     draw(id);
     last = last.then(async () => {
       try {
         hold(id); // a card that opened after the change
         if (openCard(id) && !(await flushTask())) throw new Error("The text of this card is not saved yet. Save it, and then try again.");
-        const saved = await api(url, { method: "POST", body: { set } }), card = task(id);
-        if (card && !(saved.updated < card.updated)) Object.assign(card, saved); // a live refresh can be first
+        const sent = task(id)?.revision, saved = await api(url, { method: "POST", body: { set } }), card = task(id);
+        if (card && (card.revision === sent || !(saved.updated < card.updated))) Object.assign(card, saved); // a live refresh can bring a newer one before this answer
         if (say) { told?.(); told = toast(say, false, false, { label: "Undo", run: () => change(id, back(set), "", url) }); }
       } catch (error) {
         const words = `${error.message} ${lost(set)}`;
@@ -146,7 +149,9 @@ export function weekPlans(ctx) {
     else { draw(one.card); void settle(one.card); }
   }
   // Another view, a closed card or Back takes the field away, and only Chromium tells it with an event.
-  const away = new MutationObserver(() => { if (edit && !edit.input.isConnected && good(edit)) end(edit); });
+  const leave = () => { if (edit && good(edit)) end(edit); };
+  document.addEventListener("visibilitychange", () => { if (document.hidden) leave(); }); // a phone can close the app without a word
+  const away = new MutationObserver(() => { if (edit && !edit.input.isConnected) leave(); });
   function open(cell) {
     const before = edit, section = cell.closest("[data-week]"), id = section.dataset.trackerCard, { day, field } = cell.dataset, one = fieldsOf(task(id)).find(({ name }) => name === field);
     if (before && !good(before)) return before.input.focus();
@@ -217,7 +222,7 @@ export function weekPlans(ctx) {
     }
   }, true);
   document.addEventListener("mousedown", (event) => { if (event.target.closest?.(".week-menu")) event.preventDefault(); });
-  document.addEventListener("focusout", (event) => { if (edit && event.target === edit.input && good(edit)) end(edit); });
+  document.addEventListener("focusout", (event) => { if (event.target === edit?.input) leave(); });
   document.addEventListener("scroll", placeMenu, true);
   window.addEventListener("resize", placeMenu);
   window.visualViewport?.addEventListener("resize", placeMenu);

@@ -226,6 +226,8 @@ test("what the page shows in a place is what a change expects there, also with o
   const day = "2027-01-04", shown = (body) => cellText(readEntries(body, meals).entries, meals[1]), change = (body, to) => put(body, [{ day, field: "Lunch", from: shown(body), to }]);
   // The same line two times, and a later hour above an earlier one.
   assert.equal(change(`- ${day} Lunch: Soup\n- ${day} Lunch: Soup\n`, "Fish"), `- ${day} Lunch: Fish\n`);
+  const twice = `- ${day} Lunch: Soup, Dinner: Pizza\n`.repeat(2);
+  assert.equal(change(twice, "Fish"), `- ${day} Lunch: Fish, Dinner: Pizza\n`, "one line stays, so Dinner is not there two times");
   const hours = `- ${day} 19:00 Lunch: Soup\n- ${day} 12:00 Lunch: Rice\n`;
   assert.equal(shown(hours), "Rice, Soup");
   assert.equal(change(hours, "Fish"), `- ${day} 19:00 Lunch: Fish\n`);
@@ -238,6 +240,11 @@ test("a note of the day does not stop a meal, and the lines below a meal stay wi
   const below = `- 2027-01-03 Dinner: Rice\n- ${day} Dinner: Pizza\n  - from the shop\n`, set = [{ day, field: "Dinner", from: "Pizza", to: "" }], empty = put(below, set);
   assert.equal(empty, below.replace("Pizza", "").replace("Dinner: \n", "Dinner:\n"));
   assert.equal(put(empty, [{ day, field: "Dinner", from: "", to: "Pizza" }]), below);
+  // An empty place of a number is empty too, and no line that Pencils cannot read.
+  const count = `- ${day} Energy: 500 kcal\n  - with cake\n`, off = put(count, [{ day, field: "Energy", from: "500 kcal", to: "" }], mixed);
+  assert.deepEqual([off, readEntries(off, mixed)], [`- ${day} Energy:\n  - with cake\n`, { entries: [], unread: [] }]);
+  assert.equal(put(off, [{ day, field: "Energy", from: "", to: "500" }], mixed), count);
+  assert.deepEqual(readEntries(off, readFields(["Energy: kcal", "Dinner: text"])).unread, [`- ${day} Energy:`], "another look says so, as before");
   // The same with one meal, where the line has no name.
   const one = readFields(["Dinner: text"], "week"), alone = `- ${day} Pizza\n  - from the shop\n`;
   assert.equal(put(put(alone, set, one), [{ day, field: "Dinner", from: "", to: "Pizza" }], one), alone);

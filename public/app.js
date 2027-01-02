@@ -80,7 +80,7 @@ import { taskTree } from "./tree-view.js";
 import { showViewTools } from "./view-tools.js";
 import { compareTaskOrder } from "./task-order-model.js";
 import { SaveQueue } from "./sync.js";
-import { setHTML } from "./morph.js";
+import { morphHTML, setHTML } from "./morph.js";
 import { keepScroll } from "./keep-scroll.js";
 import { createMarkdown } from "./markdown.js";
 import { installFeatures } from "./features.js";
@@ -308,7 +308,7 @@ const planningViews = ["calendar", "timeline", "capacity"];
 // Views whose redraws patch the page rather than replace it (F0.22-41): the toolbar, which scripts
 // rearrange after drawing, is still replaced. Table draws every row, which takes longer to compare
 // than to replace; Calendar and Timeline place their items from scripts.
-const morphViews = ["overview", "list", "tree", "kanban"];
+const morphViews = ["list", "tree", "kanban"];
 // The guides and the roadmap load when Help is first opened (an eighth of the app's code); every
 // path that sets state.helpArticle awaits it first.
 let help = null, helpLoading = null;
@@ -1327,7 +1327,10 @@ function renderViewNow(onlyContent) {
     !["kanban", "overview", "capacity", "table", "timeline", "calendar"].includes(state.view)
       ? `<div class="empty">${icon("leaf")}<h2>${state.tasks.length ? "No matching cards" : noCards(state)?.[0] || "Create your first card"}</h2><p>${state.tasks.length ? "No cards match the current filters. Archived cards are hidden unless Include archived is selected." : noCards(state)?.[1] || (["list", "tree"].includes(state.view) ? "Choose New → Card to add your first card." : "Add your first card, then make the plan your own.")}</p>${state.tasks.length ? '<button class="button soft" data-action="filters-reset">Clear filters</button>' : ["list", "tree"].includes(state.view) ? "" : '<button class="button soft" data-action="task-new">${icon("plus")}Add a card</button>'}</div>`
       : renderers[state.view](tasks);
-  setHTML(content, view.html ?? view, morphPage(), [".week-cell.editing"]); // a person types a meal there (tracker-week.js)
+  // Overview is replaced, but not the place where a person types a meal now (tracker-week.js).
+  const html = view.html ?? view, plan = state.view === "overview" && content.querySelector(".week-cell.editing")?.closest("[data-tracker-card]");
+  if (plan && task(plan.dataset.trackerCard)) morphHTML(content, html, [".week-cell.editing"]);
+  else setHTML(content, html, morphPage());
   const controls = $(".view-controls");
   if (controls) controls.innerHTML = view.controls || "";
   if (state.view === "kanban") kanban.cardTaps(content);

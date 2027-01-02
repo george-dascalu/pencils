@@ -5,7 +5,7 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Added
-- **F0.25-23** Plan the meals of a week. Choose New → Tracker, and start from Meal plan.
+- **F0.25-24** Plan the meals of a week. Choose New → Tracker, and start from Meal plan.
   - Each day has a place for breakfast, lunch and dinner. You can add a snack, or keep only dinner.
   - Press a place, write the meal and press Enter. The next empty place opens. Your earlier meals come below the text.
   - Copy last week fills only the empty places, from today.
