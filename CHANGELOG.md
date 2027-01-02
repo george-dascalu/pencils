@@ -2,6 +2,15 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Fixed
+- **F0.25-6** A draft that you keep with "Keep draft and close" stays until you choose "Restore draft" or "Discard draft", for 30 days at most.
+  - Before, the draft was lost when you opened the card again and closed it, loaded the page again, or changed the card.
+  - This is the same for a new card, a draft card on a board, a new project, a new organisation and the Details & people page in Settings.
+  - A card in a second window does not delete the draft that you keep in the first window.
+  - When you keep a second draft of the same card, you see the newest one first. After your answer, the older one is there the next time that you open the card.
+
 ## 0.24.95 — 2027-01-01
 
 ### Fixed
