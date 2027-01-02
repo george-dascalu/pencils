@@ -26,7 +26,7 @@ export class VaultStore extends BoardStore {
   get givesNames() { return this.home && !this.correcting; }
   earlier = new Map(); // address of a note -> its text before this save
   recent = new Map(); // address of a note -> the saves of this device in the last seconds: Sync can write over them (overwritten.js)
-  times = new Map(); // address of a note -> the values of `updated` that it had here in the last minutes
+  seen = new Map(); // address of a note -> the texts that it had here in the last minutes, as hashes
   undone = new Map(); // address of a note -> the saves that it must get again
   writing = [];
   repairing = 0; // how many times this change is a repair
@@ -56,7 +56,7 @@ export class VaultStore extends BoardStore {
     if (!this.writes) { this.writes = true; this.initialising = null; }
     const saves = []; // of this change: the next one can start before this one is told of its end
     const done = super.mutate(() => { this.earlier.clear(); this.writing = saves; return work(); }, options).then(async (result) => {
-      if (keepSaves(this, saves)) void redo(this).catch(console.error);
+      if (await keepSaves(this, saves).catch(console.error)) void redo(this).catch(console.error);
       if (this.adapter) await notice(this).catch(console.error); // the save is complete, so this is no error for the person
       return result;
     }, async (error) => {

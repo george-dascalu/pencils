@@ -4,9 +4,10 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { opened, same } from "./mend.js";
+import { hash } from "./values.js";
 
 const KEEP = 10_000, WAIT = 60_000; // how long a save can be lost, and how long it waits for a note that is damaged or there two times
-const UNDO = 600_000; // how long an undo of a person is known by its time
+const UNDO = 600_000; // how long an undo of a person is known
 const TURNS = 3; // two devices that put back their own values must come to an end
 const OWN = new Set(["id", "kind", "project", "updated", "version"]), TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 const timeOf = (text) => /^updated: *["']?([^"'\r\n]*)/m.exec(text)?.[1].trim();
@@ -22,17 +23,17 @@ const young = (all, time) => (all || []).filter(({ at }) => at > Date.now() - ti
 
 // The saves that this text may not have, as { all, first, turn }, or null if its time says that no save is lost. `all`: the texts in
 // their order; one that is not `own` came from another program or device. `first`: the other device had this one.
-function doubtful(text, saves, times) {
+function doubtful(text, saves, seen) {
   const last = saves.at(-1), moment = momentOf(text), all = [];
   if (!last || last.turn >= TURNS) return null;
   for (const { from, to, at } of saves) {
     if (from !== all.at(-1)?.text) all.push({ text: from, at: all.length ? momentOf(from) ?? at : 0 });
     if (to !== from) all.push({ text: to, at, own: true });
   }
-  // A person who works in the editor does not change the time. So a text with a time that the note had here was made by a person,
-  // for example with an undo. A text that is later than the last save was made from it.
-  if (all.some((one) => one.text === text) || times.some(({ time }) => time === timeOf(text)) || moment > last.at) return null;
-  return { at: Date.now(), all, first: moment === null ? proved(text, all) : all.findLastIndex(({ at }) => at < moment), turn: last.turn };
+  // A text that is later than the last save was made from it, and also a text with its time, because a person in the editor does not
+  // change the time.
+  if (moment > last.at || timeOf(text) === timeOf(last.to) || earlier(text, seen)) return null;
+  return { at: Date.now(), all, first: moment === null ? proved(text, all) : all.findLastIndex((one) => one.at < moment || timeOf(one.text) === timeOf(text)), turn: last.turn };
 }
 // Without a time: the last save that the text shows. It has a new line of that save, or the ID of a new comment. A tick, a value or a
 // tag is no proof, because two devices often make the same one.
@@ -50,6 +51,9 @@ function proved(text, all) {
   }
   return first;
 }
+
+// An undo in the editor gives a text that the note had here before.
+const earlier = (text, seen) => young(seen, UNDO).some((one) => one.hash === hash(text));
 
 // The record with the saves that it does not have, or null if it has all of them.
 function restored(now, { all, first }) {
@@ -188,32 +192,34 @@ function part(was, mine, now) {
 
 const mark = (store, address, one) => void store.undone.set(address, [...young(store.undone.get(address), WAIT), one]);
 // A save is lost, or nobody can say it now, because Sync also damaged the note.
-const lost = (store, address, text, saves) => { const one = doubtful(text, saves, store.times.get(address) || []), now = one && opened(text); return one && (!now || restored(now, one)) ? one : null; };
+const lost = (store, address, text, saves) => { const one = doubtful(text, saves, store.seen.get(address)), now = one && opened(text); return one && (!now || restored(now, one)) ? one : null; };
 // The kept saves of a note. Sync writes over a save only in the same file. With a new name from another device, the note comes as
-// another file, and the old one still has the save: join() in strays.js puts the two together.
-const here = (store, address, place) => young(store.recent.get(address), KEEP).filter((one) => one.place === place);
+// another file, and if the old one is still there, it has the save: join() in strays.js puts the two together.
+async function here(store, address, place) {
+  const all = young(store.recent.get(address), KEEP), other = new Set();
+  for (const old of new Set(all.map((one) => one.place))) if (old !== place && await fs.stat(path.join(store.root, old)).catch(() => null)) other.add(old);
+  return all.filter((one) => !other.has(one.place));
+}
 
 // The saves of one change, when it is complete: [address, the text before, the text after, how many times this is a repair, the place of
 // the note before]. This device can save a note again before it looks at the text of Sync. True: a note must get a save again.
-export function keepSaves(store, saves) {
+export async function keepSaves(store, saves) {
   let again = false;
   for (const [address, from, to, turn, before] of saves) {
     let all = young(store.recent.get(address), KEEP);
     if (all.length && from !== all.at(-1).to) {
-      all = here(store, address, before);
+      all = await here(store, address, before);
       const one = lost(store, address, from, all);
       if (one) { mark(store, address, one); all = []; }
     }
     again ||= !turn && store.undone.has(address); // also after the correction of a damaged note
     const place = store.placeOf(address); // this save can have given the note its name
-    const times = young(store.times.get(address), UNDO).slice(-200);
-    for (const time of [from, to].map(timeOf)) if (times.at(-1)?.time !== time) times.push({ at: Date.now(), time });
-    store.times.set(address, times);
+    store.seen.set(address, [...young(store.seen.get(address), UNDO), ...[from, to].map((text) => ({ at: Date.now(), hash: hash(text) }))].slice(-400));
     store.recent.set(address, [...all.map((one) => ({ ...one, place })), { at: Date.now(), from, to, turn, place }]);
   }
   if (saves.length) {
     clearTimeout(store.forgets);
-    store.forgets = setTimeout(() => { for (const [address, all] of store.recent) if (!young(all, KEEP).length) store.recent.delete(address); }, KEEP + 1000);
+    store.forgets = setTimeout(() => { for (const [kept, time] of [[store.recent, KEEP], [store.seen, UNDO]]) for (const [address, all] of kept) if (!young(all, time).length) kept.delete(address); }, KEEP + 1000);
     store.forgets.unref?.();
   }
   return again;
@@ -230,8 +236,10 @@ export async function overwritten(store, file) {
   await again(store, address, async (now) => {
     const text = await fs.readFile(now, "utf8").catch(() => "");
     if (path.resolve(file) !== path.resolve(now) || !text.trim()) return; // without a text, Sync writes it now
-    const one = lost(store, address, text, here(store, address, store.placeOf(address)));
-    if (one) { mark(store, address, one); store.recent.delete(address); }
+    const all = await here(store, address, store.placeOf(address)), one = lost(store, address, text, all);
+    if (one) mark(store, address, one);
+    // After an undo, the next letters of the person are not the work of another device.
+    if (one || (text !== all.at(-1)?.to && earlier(text, store.seen.get(address)))) store.recent.delete(address);
   });
 }
 // Also the notes that Sync damaged, after the home device corrected them.

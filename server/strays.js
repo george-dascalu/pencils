@@ -271,11 +271,11 @@ function bases({ all, first, since }, { data, body }) {
   const named = (one) => same(one.data.saved_as, short(data.saved_as)); // two devices can save in the same millisecond
   const exact = all.filter((one) => one.data.updated === data.updated && named(one)), known = all.slice(first), { created, updated } = known[0]?.data || {}, from = (Date.parse(data.updated) || WEEK) - WEEK;
   if (exact.length) return { like: exact, week: exact };
-  if (!known.length || (since > from && updated !== created && !(Math.abs(Date.parse(updated) - Date.parse(created)) < 1000) && !(Date.parse(updated) <= from))) return { like: [], week: [] };
+  if (!known.length || (since > from && updated !== created && !(Math.abs(Date.parse(updated) - Date.parse(created)) < 10) && !(Date.parse(updated) <= from))) return { like: [], week: [] };
   const past = known.filter((one) => !(Date.parse(one.data.updated) > Date.parse(data.updated))), of = past.filter(named);
   const counts = (of.length ? of : past.length ? past : known).map((one) => [differs(data, one.data).length + (one.body !== hash(body.trim())), one]), least = Math.min(...counts.map(([count]) => count));
   const near = counts.filter(([count]) => count === least).map(([, one]) => one);
-  return { like: near, week: [...near, ...past.filter(({ at }) => at > from)] };
+  return { like: near, week: past.length ? [...near, ...past.filter(({ at }) => at > from)] : [] }; // each version is later than this file, so the one that it was made from is not here
 }
 // A repair gives a damaged time the value of the present file, and this file would then be its newest version.
 const timeOf = (text, time) => (text.match(/^updated: *["']?(.*?)["']?\s*$/m)?.[1] === time ? time : "");

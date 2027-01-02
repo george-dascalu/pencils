@@ -161,14 +161,16 @@ test("a line that this device and the phone change, and a box that gets its mark
   assert.equal((await two.now()).body.trim(), "First line.\n\n- [x] Water\n\nLast line.\n\nFrom the phone.");
 });
 
-test("the undo of a person in the editor stays, also with one more letter or with two steps", async () => {
+test("the undo of a person in the editor stays, also with two steps and with the next letters", async () => {
   const { save, sync, now, base } = await open();
   await save({ status: "done" });
+  await sync(base);
   await sync(base.replace("Last line.", "Last line!"));
   assert.deepEqual([(await now()).status, (await now()).body.trim()], ["todo", "First line.\n\nLast line!"]);
   const two = await open();
   await two.save({ body: "First line.\n\nOne.\n\nLast line.\n" });
   await two.save({ body: "First line.\n\nOne.\n\nTwo.\n\nLast line.\n" });
+  await two.sync(two.base);
   await two.sync(two.base.replace("First line.", "First line!"));
   assert.equal((await two.now()).body.trim(), "First line!\n\nLast line.");
 });
@@ -387,6 +389,15 @@ test("a save that was there before the last one stays lost only if the text show
   await save({ body: list("- [x] Buy", "- [ ] Water") });
   await sync(base.replace("- [ ] Buy", "- [x] Buy").replace(/updated: .*/, `updated: ${MIXED}`));
   assert.equal((await now()).status, "done");
+});
+
+test("a save comes back when a person wrote in the editor of the other device, because the text then keeps its old time", async () => {
+  const { memory, save, sync, now } = await open({ home: false });
+  await save({ priority: "high" });
+  const base = read(memory, CARD);
+  await save({ status: "done", body: "First line.\n\nFrom here.\n\nLast line.\n" });
+  await sync(base.replace("Last line.", "Last line, by hand."));
+  assert.deepEqual(say(await now()), { status: "done", priority: "high", tags: ["bed"], body: "First line.\n\nFrom here.\n\nLast line, by hand." });
 });
 
 test("two devices that each take one tag away leave no tag", async () => {

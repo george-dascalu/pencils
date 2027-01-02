@@ -121,3 +121,8 @@ test("devices with and without a connection, and names that change: no word goes
   for (; seed < first + 40 || Date.now() < end; seed++) await run(seed).catch((error) => { throw new Error(`SEED=${seed}: ${error.message}`, { cause: error }); });
   t.diagnostic(`${seed - first} runs`);
 });
+
+// A change of these files broke each of these runs one time.
+for (const [seed, what] of [[300282, "a repair of a save in a folder with an old name"], [701422, "a card whose first version the home device never saw"], [500182, "a card that changed directly after it was made"]]) {
+  test(`a run that lost a word before: ${what}`, () => run(seed));
+}

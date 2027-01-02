@@ -947,6 +947,17 @@ test("a save of the app that Sync wrote over comes back after the plugin correct
   assert.match(text, /^priority: high$/m);
 });
 
+for (const both of [false, true]) test(`a save of the app that Sync wrote over, when the card then has another file: ${both ? "the old file still has the save, so the plugin joins them" : "it comes back in the new one"}`, async (t) => {
+  const { store, garden, dig, disk } = await setUp(t, { adapter: true }), inner = store.of(garden.id), file = disk("Projects", garden.id, "tasks", `${dig.id}.md`), other = path.join(path.dirname(file), "Another name.md"), base = await fs.readFile(file, "utf8");
+  await store.mutate(async () => store.updateTask(garden.id, dig.id, { status: "done", revision: (await store.read(store.file(garden.id, "tasks", dig.id))).revision }), { project: garden.id });
+  await fs.writeFile(other, base.replace("priority: medium", "priority: high").replace(/^updated: .*$/m, "updated: 2026-12-031T10:050:00.000Z").replace(/^saved_as: .*\n/m, "").replace("\nkind: task", "\nsaved_as: Another name\nkind: task"));
+  if (!both) await fs.rm(file);
+  inner.changed(null);
+  await inner.list();
+  for (const one of [file, other]) { inner.changed(one); await inner.outside(one); }
+  assert.match(await fs.readFile(other, "utf8"), both ? /^status: todo$/m : /^status: done$/m);
+});
+
 test("a change that a person takes back in Obsidian some seconds after the save in the app stays taken back", async (t) => {
   const { store, desk, garden, dig, disk } = await setUp(t, { adapter: true }), inner = store.of(garden.id), file = disk("Projects", garden.id, "tasks", `${dig.id}.md`);
   const save = (one, values) => one.mutate(async () => one.updateTask(garden.id, dig.id, { ...values, revision: (await one.read(one.file(garden.id, "tasks", dig.id))).revision }), { project: garden.id });
