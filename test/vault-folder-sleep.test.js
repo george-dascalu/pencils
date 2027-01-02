@@ -1,6 +1,6 @@
 // One program sleeps before a file call of its save, for longer than the lock waits. The other one saves in that time.
 // A save that says "ok" must be there for both programs, and of a save that failed nothing stays.
-// It tries some of the calls, and for one kind of save all of those at its end. STEP=1 tries each call (some minutes).
+// It tries some of the calls, and for one kind of save all of those at its end. STEP=1 tries each call (approximately 15 minutes).
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -60,6 +60,7 @@ async function sleepAt(at, { work, seen }, wakes) {
     }
   }
   for (const work of last) await work();
+  for (const one of [desk, inner, store]) one.journal.context.disable(); // Node keeps each one, and each later await gets slower
   return { where, calls, ends, problems: problems.map((text) => `${where ?? at} ${wakes}: ${text}`) };
 }
 
