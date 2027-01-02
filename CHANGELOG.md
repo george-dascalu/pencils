@@ -2,6 +2,13 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Added
+- **F0.25-7** In Obsidian, two new links help you to make iPhone shortcuts.
+  - `obsidian://pencils?view=today` opens the list "Today" in the panel of the projects. It has the cards of all projects that are due today or earlier. If no card is due, Pencils says so.
+  - `obsidian://pencils?new=document&project=GARD` starts a new document in a project. Write the key of your project for `GARD`. Pencils opens a small form for the title, and makes the document only when you press Create. To fill in the title, add `&title=` and a text to the link.
+
 ## 0.25.6 — 2027-01-02
 
 ### Changed
