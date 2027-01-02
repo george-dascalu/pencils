@@ -21,8 +21,8 @@ const ORDER = {
   created: (a, b) => String(b.created ?? "").localeCompare(String(a.created ?? "")),
 };
 
-// `iconSelect` and `name`, a card's title as HTML, are those of the calendar. `showType` shows the type of a new card.
-export function unscheduledList(ctx, iconSelect, name, showType) {
+// `iconSelect` and `name`, a card's title as HTML, are those of the calendar. `note` says if a card type is hidden.
+export function unscheduledList(ctx, iconSelect, name, note) {
   const { state, esc, icon, storage } = ctx;
   let open = false, cards = [], project = null, sort = storage.get("calendar-unscheduled-sort", "priority");
   let query = null, title = "", request = null, busy = false; // the search while it is open, and the card of the last line
@@ -41,7 +41,7 @@ export function unscheduledList(ctx, iconSelect, name, showType) {
   const sorted = () => sorts().some(([key]) => key === sort) ? sort : "title";
   function rows() {
     const words = (query ?? "").trim().toLowerCase(), found = cards.filter((t) => `${t.key ?? ""} ${t.title}`.toLowerCase().includes(words)).sort(ORDER[sorted()]);
-    return found.map(row).join("") || `<p class="field-hint">${cards.length ? "No card has this text." : "All matching cards are scheduled."}</p>`;
+    return found.map(row).join("") || `<p class="field-hint">${cards.length ? "No card has this text." : `All matching cards are scheduled.${note()}`}</p>`;
   }
   // The calendar calls this at each draw, also while the list is closed.
   function html(undated) {
@@ -88,7 +88,6 @@ export function unscheduledList(ctx, iconSelect, name, showType) {
       if (shown !== project) return;
       if (title.trim() === typed) title = "";
       request = null; query = null;
-      showType(created.type);
       const fresh = await ctx.refresh().then(() => true, (error) => ctx.toast(error.message, true));
       const field = document.getElementById("calendar-unscheduled-title");
       if (field) field.value = title;

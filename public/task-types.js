@@ -3,6 +3,7 @@
 import { fieldOn } from "./card-fields.js";
 import { themeMatch, validColor } from "./color-model.js";
 import { esc } from "./escape.js";
+import { configOf } from "./source-join.js";
 export const DEFAULT_TASK_TYPES = Object.freeze([
   "epic", "milestone", "story", "task", "activity", "bug",
 ]);
@@ -34,13 +35,13 @@ export function typeIcon(icon, config, type) {
   return light ? svg.replace("<svg ", `<svg style="color:${light};color:light-dark(${light}, ${dark})" `) : svg;
 }
 // The name of a type where the Calendar and the Timeline say what a card is (F0.25-30). The plain type says nothing, as in List on
-// a phone, so the other types are easy to find.
-/** @param {any} config @param {string | undefined} type */
-export const typeWord = (config, type) => (!type || type === "task" || !fieldOn(config, "type") ? "" : type.replace(/^./, (c) => c.toUpperCase()));
-/** That word as an icon before the name of the card. @param {(name: string) => string} icon @param {any} config @param {string | undefined} type */
-export function typeMark(icon, config, type) {
-  const word = esc(typeWord(config, type)), own = type && Object.hasOwn(DEFAULT_TYPE_COLORS, type) ? /** @type {Record<string, string>} */ (DEFAULT_TYPE_COLORS)[type] : "";
-  return word && `<span class="type-mark" role="img" aria-label="${word}" title="${word}"${own ? ` style="color:${own}"` : ""}>${typeIcon(icon, config, type)}</span>`;
+// a phone, so the other types are easy to find. The open project or the project of the card can have the field Type off.
+/** @param {any} config @param {any} card */
+export const typeWord = (config, { type, project }) => (!type || type === "task" || ![config, configOf(config, { project })].every((one) => fieldOn(one, "type")) ? "" : type.replace(/^./, (/** @type {string} */ c) => c.toUpperCase()));
+/** That word as an icon before the name of the card. @param {(name: string) => string} icon @param {any} config @param {any} card */
+export function typeMark(icon, config, card) {
+  const { type } = card, word = esc(typeWord(config, card)), own = type && Object.hasOwn(DEFAULT_TYPE_COLORS, type) ? /** @type {Record<string, string>} */ (DEFAULT_TYPE_COLORS)[type] : "";
+  return word && `<span class="type-mark" role="img" aria-label="${word}" title="${word}"${own ? ` style="color:${own}"` : ""}>${typeIcon(icon, configOf(config, card), type)}</span>`;
 }
 /**
  * A type's light- and dark-mode colours (F0.22-72), only valid #rrggbb ones; one chosen for one mode

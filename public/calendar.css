@@ -398,7 +398,7 @@
 .calendar-hourly :is(.calendar-timed-card.calendar-armed:not(.calendar-origin) > .calendar-card-title, .calendar-task.calendar-armed:not(.calendar-origin)) { box-shadow: var(--shadow-popover); }
 .calendar-timed-card strong { font-weight: 600; }
 /* On a narrow card the name is more useful than the ID. */
-.calendar-week > .calendar-task { container-type: inline-size; }
+:is(.calendar-week, .calendar-drag-preview) > .calendar-task { container-type: inline-size; }
 @container (max-width: 130px) { :is(.calendar-timed-card, .calendar-task) .card-key { display: none; } }
 /* The edges that change the dates show only on a lifted card there, so the name can have their space. */
 @media (pointer: coarse) { @container (max-width: 130px) { .calendar-task:not([data-calendar-lifted]) > .calendar-card-title { padding-inline: 6px 2px; } } }

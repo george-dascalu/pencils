@@ -6,14 +6,14 @@ import { typeIcon } from "./task-types.js";
 import { isTracker } from "./tracker-model.js";
 
 export function calendarTypes(ctx) {
-  const { state, esc, icon, label, renderView } = ctx, off = new Set();
+  const { state, esc, icon, label, renderView } = ctx, off = new Map(); // each hidden type, with the time of the newest card of then
   let project = null, cards = [], names = [];
   const says = (type, count) => `${label(type)}, ${count} ${count === 1 ? "card" : "cards"}`;
   const counter = (inPeriod) => { const shown = inPeriod(cards); return (type) => shown.filter((t) => t.type === type).length; };
   document.addEventListener("click", (e) => {
     const type = e.target.closest("[data-calendar-type]")?.dataset.calendarType;
     if (type === undefined) return;
-    if (!off.delete(type)) off.add(type);
+    if (!off.delete(type)) off.set(type, state.tasks.reduce((last, { created = "" }) => created > last ? created : last, ""));
     renderView(true);
   });
   return {
@@ -21,6 +21,7 @@ export function calendarTypes(ctx) {
     filter(all, here) {
       if (project !== state.project.id) { project = state.project.id; off.clear(); }
       cards = fieldOn(state.config, "type") ? all.filter((t) => !isTracker(t) && here(t)) : [];
+      for (const { type, created } of cards) if (created > off.get(type)) off.delete(type); // a new card is never hidden
       const used = new Set(cards.map((t) => t.type));
       names = used.size > 1 ? [...new Set([...state.config.types, ...used])].filter((type) => used.has(type)) : [];
       return names.length ? all.filter((t) => isTracker(t) || !off.has(t.type)) : all;
@@ -39,7 +40,6 @@ export function calendarTypes(ctx) {
         button.setAttribute("aria-label", says(type, count(type)));
       }
     },
-    show: (type) => { off.delete(type); },
     note: () => names.some((type) => off.has(type)) ? " A card type is hidden." : "",
   };
 }

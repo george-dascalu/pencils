@@ -3,6 +3,7 @@
 // shows and hides each type.
 import { test, expect, useApp, onDevices } from "../fixtures.mjs";
 import { reveal } from "../helpers/menu-controls.mjs";
+import { newCard } from "../helpers/new-card.mjs";
 
 const MEAL = "#b0702f", MONDAY = "2026-11-02";
 const app = useApp();
@@ -185,6 +186,53 @@ test("a new card of a hidden type shows its type again", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(page.locator(".calendar-plan-row", { hasText: "Sort the screws" })).toBeVisible();
   await expect(type(page, "Task")).toBeChecked();
+  // And New → Card, in the card editor.
+  await type(page, "Task").click();
+  await newCard(page);
+  await page.getByRole("textbox", { name: "Card title" }).fill("Clean the gutter");
+  await page.getByRole("button", { name: "Create card", exact: true }).click();
+  await expect(page.locator(".calendar-plan-row", { hasText: "Clean the gutter" })).toBeVisible();
+  await expect(type(page, "Task")).toBeChecked();
+});
+
+test("an empty list says that a type is hidden", async ({ page }) => {
+  await open(page, { cards: CARDS.filter(([name]) => name !== "paint") });
+  await page.locator("[data-calendar-unscheduled]").click();
+  await type(page, "Bug").click();
+  await expect(page.locator(".calendar-unscheduled-list")).toHaveText("All matching cards are scheduled. A card type is hidden.");
+  const found = await reveal(page.locator("#search"));
+  await found.fill("lamp");
+  await choose(page, "agenda");
+  await expect(row(page)).toHaveCount(0); // the search leaves one type, so nothing is hidden
+  await expect(page.locator(".calendar-agenda")).toContainText("Repair the lamp");
+});
+
+test("the copy of a narrow card under the finger has no ID too", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 900 });
+  const { cards, at } = await open(page, { cards: CARDS, layout: "month" });
+  const box = await at(cards.plan).boundingBox();
+  expect(box.width).toBeLessThan(130);
+  await page.mouse.move(box.x + 30, box.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 60, box.y + 90, { steps: 6 });
+  const copy = page.locator(".calendar-drag-preview .calendar-task");
+  await expect(copy).toContainText("Plan the sprint");
+  expect((await copy.boundingBox()).width).toBeGreaterThan(60);
+  await expect(copy.locator(".card-key")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+});
+
+test("a card of another project follows the fields of its project", async ({ page }) => {
+  const { at, project } = await open(page, { cards: CARDS });
+  const other = await app.store.createProject({ title: "Club", key: `CLB${keys}`, organisation: project.organisation, schema: { types: ["task", "bug"], off: ["type"] } });
+  const match = await app.store.createTask(other.id, { title: "Play the match", type: "bug", start: MONDAY, due: MONDAY, start_time: "17:00", due_time: "18:00" });
+  const now = (await app.store.snapshot(project.id)).project;
+  await app.store.updateProject(project.id, { revision: now.revision, data_sources: [{ id: other.id, show: "all" }] });
+  await page.reload();
+  await expect(at(match)).toBeVisible();
+  await expect(mark(at(match))).toHaveCount(0);
+  await expect(at(match).locator(".calendar-card-title")).not.toHaveAccessibleName(/Bug/);
 });
 
 test.describe("on a phone", () => {

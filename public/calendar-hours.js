@@ -25,7 +25,7 @@ export function calendarDaysHTML(tasks, days, { state, esc, icon, assigneeHTML, 
     const { hours } = s, tile = `calendar-timed-card${oneTime(s.task) ? ' one-time' : ''}`;
     if (s.task === draft?.task) return draft.html(`${position};width:calc(${100/s.columns}% - 4px)`, hours);
     if (s.task.data_source) return eventTile(s.task, { className: tile, style: position });
-    const id = esc(s.task.id), title = esc(s.task.title), says = [hours, typeWord(state.config, s.task.type), repeatLabel(s.task)].filter(Boolean).map(text => `, ${esc(text)}`).join('');
+    const id = esc(s.task.id), title = esc(s.task.title), says = [hours, typeWord(state.config, s.task), repeatLabel(s.task)].filter(Boolean).map(text => `, ${esc(text)}`).join('');
     return cardTile(state.config, s.task, "div", tile, `data-calendar-card="${id}" data-id="${id}" style="${position};--task-field-color:${cardColor(state,s.task)}"`, `<button type="button" data-action="task-open" data-id="${id}" class="calendar-card-title" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight" title="${title}${says}" aria-label="Open ${title}${says}"><strong>${leadHTML(s.task)}${titleHTML(s.task)}</strong><span class="calendar-event-time">${hours}</span>${fields(s.task)}</button>${grip(s,'start')}${grip(s,'due')}`);
   };
   return days.map(day=>`<div class="calendar-hours-day${isWeekend(day)?' weekend':''}" data-calendar-date="${day}"${view.includes(day)?'':' inert'}>${Array.from({length:24},(_,hour)=>`<button type="button" class="calendar-hour-slot" data-hour="${hour}" aria-label="New card on ${day} at ${minuteTime(hour*60)}"></button>`).join('')}${segments.filter(s=>s.day===day).map(event).join('')}</div>`);

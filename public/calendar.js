@@ -39,7 +39,7 @@ import { installAxisLockedScroll } from "./scroll-gestures.js";
 export function calendarView(ctx) {
   const { state, esc, icon, storage, renderView, task, patchTask, toast } = ctx;
   const dateEditor = taskDateEditor(ctx);
-  const types = calendarTypes(ctx), create = calendarCreate(ctx, showDay, types.show), outside = calendarEvents(ctx), entries = calendarEntries(ctx);
+  const types = calendarTypes(ctx), create = calendarCreate(ctx, showDay), outside = calendarEvents(ctx), entries = calendarEntries(ctx);
   const eventControls = calendarEventControls(state);
   calendarHourSelection(ctx, eventControls, create.startWeek);
   const now = calendarNow();
@@ -129,13 +129,13 @@ export function calendarView(ctx) {
   // The key and its space apart, so the Card IDs button and a narrow card can hide them (F0.22-61).
   const titleHTML = t => `${t.key ? `<span class="card-key">${esc(t.key)} </span>` : ""}${esc(t.title)}`;
   // What stands before a name: the icon of the type, and then the mark of a card that repeats.
-  const leadHTML = t => `${typeMark(icon, configOf(state.config, t), t.type)}${repeatMarkHTML(t, esc, icon)}`;
+  const leadHTML = t => `${typeMark(icon, state.config, t)}${repeatMarkHTML(t, esc, icon)}`;
   // A card of a type without a status is never done, so it is always one to plan. A tracker is not work to plan.
   const toPlan = t => !isTracker(t) && !isDone(configOf(state.config, t), t);
-  const unscheduled = unscheduledList(ctx, iconSelect, t => leadHTML(t) + titleHTML(t), types.show);
+  const unscheduled = unscheduledList(ctx, iconSelect, t => leadHTML(t) + titleHTML(t), types.note);
   function row(t) {
     if (t.data_source) return outside.tile(t, { className: "agenda-event", time: true });
-    return cardTile(state.config, t, "div", "agenda-row", `data-calendar-card="${esc(t.id)}"`, `<button type="button" class="agenda-task" data-action="task-open" data-id="${esc(t.id)}" title="${esc(title(t))}">${cardColorDot(state, t)}<span>${typeMark(icon, configOf(state.config, t), t.type)}${titleHTML(t)}</span></button>${ctx.inlineTaskFields(t, "agenda-fields", rangeLabel(t))}`);
+    return cardTile(state.config, t, "div", "agenda-row", `data-calendar-card="${esc(t.id)}"`, `<button type="button" class="agenda-task" data-action="task-open" data-id="${esc(t.id)}" title="${esc(title(t))}">${cardColorDot(state, t)}<span>${typeMark(icon, state.config, t)}${titleHTML(t)}</span></button>${ctx.inlineTaskFields(t, "agenda-fields", rangeLabel(t))}`);
   }
   // A quick range on one side and dates on the other, like a dashboard's time picker.
   function rangePicker(agenda, heading) {
@@ -301,7 +301,7 @@ export function calendarView(ctx) {
       if (t.data_source) return outside.tile(t, { className: "calendar-task", style: `grid-column:${s.from + 1} / ${s.to + 2};grid-row:${s.lane + 2}`, time: mode === "month" });
       if (t === draft?.task) return draft.html(`grid-column:${s.from + 1};grid-row:${s.lane + 2}`);
       const handle = (end, show) => show && !sourceReadOnly(t,"due") ? `<button type="button" class="calendar-resize" data-calendar-end="${end}" aria-label="Adjust ${end === "start" ? "start" : "end"} date for ${esc(t.title)}" title="Drag to adjust ${end === "start" ? "start" : "end"} date; arrow keys change by one day"><span aria-hidden="true"></span></button>` : "";
-      return cardTile(state.config, t, "div", `calendar-task`, `data-calendar-card="${esc(t.id)}" data-id="${esc(t.id)}"${out(s.from, s.to)}${t.id === lifted ? " data-calendar-lifted" : ""} data-task-color="status" style="--task-field-color:${cardColor(state, t)};grid-column:${s.from + 1} / ${s.to + 2};grid-row:${s.lane + 2}" title="${esc(title(t))} · ${s.range.start} – ${s.range.end}${sourceReadOnly(t,"due") ? ' · Dates managed by source' : ' · Drag to move'}"`, `${handle("start", s.resizeStart)}<button type="button" class="calendar-card-title" data-action="task-open" data-id="${esc(t.id)}" aria-label="Open ${esc([title(t), typeWord(state.config, t.type), repeatLabel(t)].filter(Boolean).join(", "))}">${leadHTML(t)}${titleHTML(t)}</button>${handle("due", s.resizeEnd)}`);
+      return cardTile(state.config, t, "div", `calendar-task`, `data-calendar-card="${esc(t.id)}" data-id="${esc(t.id)}"${out(s.from, s.to)}${t.id === lifted ? " data-calendar-lifted" : ""} data-task-color="status" style="--task-field-color:${cardColor(state, t)};grid-column:${s.from + 1} / ${s.to + 2};grid-row:${s.lane + 2}" title="${esc(title(t))} · ${s.range.start} – ${s.range.end}${sourceReadOnly(t,"due") ? ' · Dates managed by source' : ' · Drag to move'}"`, `${handle("start", s.resizeStart)}<button type="button" class="calendar-card-title" data-action="task-open" data-id="${esc(t.id)}" aria-label="Open ${esc([title(t), typeWord(state.config, t), repeatLabel(t)].filter(Boolean).join(", "))}">${leadHTML(t)}${titleHTML(t)}</button>${handle("due", s.resizeEnd)}`);
     }).join("")}${moreHTML(week)}</div>`;
   };
   // The heading opens the shared date picker; choosing a day shows the period holding it.
@@ -335,7 +335,7 @@ export function calendarView(ctx) {
     const noMatches = filtered && !all.length;
     const clear = '<button type="button" class="button soft" data-action="filters-reset">Clear filters</button>';
     const empty = noMatches ? `<div class="calendar-empty"><p>No matching cards. Clear the filters to see the schedule.</p>${clear}</div>` : "";
-    const agendaEmpty = filtered ? `<div class="calendar-empty"><p>No matching cards scheduled in this period.</p>${clear}</div>` : `<p class="field-hint">No cards scheduled in this period.${types.note()}</p>`;
+    const agendaEmpty = filtered ? `<div class="calendar-empty"><p>No matching cards scheduled in this period.${types.note()}</p>${clear}</div>` : `<p class="field-hint">No cards scheduled in this period.${types.note()}</p>`;
     const agenda = `<div class="calendar-agenda" data-keep-scroll="agenda-${from}-${to}">${groups.map(([day, items]) => `<section class="agenda-day${day === localDate() ? " today" : ""}" data-calendar-date="${day}"><h3><time datetime="${day}">${esc(format(day, { weekday: "long" }))}</time></h3>${items.filter(t => !t.tracker).map(t => row(t)).join("")}${logged(items)}</section>`).join("") || (noMatches ? "" : agendaEmpty)}</div>`;
     // Week keeps date-only cards above the hourly schedule.
     // A draw before the last one's placement ran reuses its place: that grid isn't scrolled yet.
