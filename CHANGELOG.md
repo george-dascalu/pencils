@@ -18,6 +18,8 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - Before, the save of the computer could write over a version that Sync brought a few milliseconds earlier.
   - A card that gets a new name on the computer and a change on the phone in the same seconds keeps both. Before, the change could go away, or the card had two files.
   - A save that Pencils refuses for this reason leaves no message about a conflict.
+  - A file that Sync brings while Pencils takes a save back also stays.
+  - A board that the phone changes while the computer gives it a new name stays one board.
 
 ### Changed
 - **F0.25-3** The bars of Timeline and Capacity have the style of the Calendar bar: only the search has a line.
