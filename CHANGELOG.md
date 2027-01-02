@@ -32,6 +32,14 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - Open it with the button that shows the number of these cards. It is closed until you open it.
   - Drag a row to a day, a person or a part of the day. The list has its own search, its own order and a line that adds a card.
   - In each layout of the Calendar, you can now drag a card from a day onto the list. The card then loses its dates and times.
+  - The list does not take a done card or a tracker, and a message says so.
+  - In Agenda, you can now also drag a card with a finger: hold the card, and then move it.
+- **F0.25-23** The file of a card has the ID of the card before its title, for example `GARD-12 Dig the beds.md`.
+  - You can find a card by its ID in Obsidian and in the files. Two cards with one title need no number.
+  - The name follows when you change the title of the card or the key of the project. The links in the cards, documents and boards of the project follow too.
+  - A link in a comment, in a note or on a board keeps the earlier name. It still opens the card, because the ID is in the link.
+  - Projects, organisations, documents and boards keep only their title as the name.
+  - A card that you have now keeps its file name until you change its title. To change all old names, use **Settings → Pencils → Names of the files → Change old names** in Obsidian, on the home device. You see the new names first.
 
 ### Removed
 - **F0.25-25** The tray at the bottom of the Planner.

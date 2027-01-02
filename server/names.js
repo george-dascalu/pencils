@@ -4,9 +4,10 @@
 // "Projects/p-1a2b3c4d/tasks/t-5e6f7a8b.md". So history, an open page, a board and a link stay right when a name changes.
 // This module has the two directions, and it is the only one that knows the names on the disk.
 //
-// Pencils gives each file the title as its name, and the name follows a new title (F0.24-94). `saved_as` in the file is
-// the name that Pencils gave. A file with another name has it from a person, so it stays. An old file with its ID as the
-// name has no `saved_as`, and stays until the person changes the folder (scripts/readable-names.mjs).
+// Pencils gives each file the title as its name, and the name follows a new title (F0.24-94). A card has its key before
+// the title: "GARD-12 Dig" (F0.25-23). `saved_as` in the file is the name that Pencils gave. A file with another name has
+// it from a person, so it stays. An old file with its ID as the name has no `saved_as`, and stays until the person
+// changes the folder (scripts/readable-names.mjs). So does an old card that has only the title as its name.
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Problem } from "./problem.js";
@@ -88,6 +89,7 @@ export function readableName(title) {
   name = trim(name.replace(/(?:\.(?:md|canvas))+$/i, "")); // "README.md" is no name of "README.md.md": a link would not find it
   return name.replace(/^(con|prn|aux|nul|com[\d¹²³]|lpt[\d¹²³])(?=\.|$)/i, "$1_").replace(/^([tdbpoa])-(?=[\w-]+$)/, "$1 ") || "Untitled"; // "t-shirt" looks like an ID
 }
+export const wantedName = ({ kind, key, title }) => readableName(kind === "task" && typeof key === "string" && key ? `${key} ${title}` : title);
 export const boardID = (name) => (idPattern.test(name) ? name : `b-${hash(name).slice(0, 16)}`); // of a canvas that Pencils did not write
 export const boardSays = (id, name) => (typeof id === "string" && idPattern.test(id) ? { id, written: true } : { id: boardID(name), written: false }); // `id` is what the file says
 export const gone = () => new Problem(404, "This file no longer exists. Refresh the workspace.");
@@ -405,7 +407,7 @@ export function installNames(Store) {
     async named(file, data, existing) {
       const key = recordOf(this.address(file));
       if (!key || existing?.plain || typeof data.title !== "string") return { file, data };
-      const id = idOf(key), present = this.present(key), want = readableName(data.title), { saved_as: saved, title } = existing?.data || {};
+      const id = idOf(key), present = this.present(key), want = wantedName(data), { saved_as: saved, ...old } = existing?.data || {};
       if (this.coming.get(key) === id) return { file, data: { ...data, saved_as: undefined } }; // the way back
       if (!existing) {
         if (present !== id) return { file, data };
@@ -415,10 +417,11 @@ export function installNames(Store) {
       }
       const soon = this.coming.get(key), { active } = this.journal;
       if (!(soon || this.gaveName(key, saved)) || !this.givesNames || !active || active.closing || this.journal.foreign(active) || (this.renaming && !soon)) return { file, data: { ...data, saved_as: saved } };
+      const same = data.title === old.title && (data.key ?? null) === (old.key ?? null);
       let name = soon;
-      if (!soon || !(await this.fits(key, soon, want, data.title === title))) {
+      if (!soon || !(await this.fits(key, soon, data, same))) {
         this.coming.delete(key);
-        name = await this.fits(key, present, want, data.title === title) ? present : await this.freeName(key, want, (name) => this.coming.set(key, name));
+        name = await this.fits(key, present, data, same) ? present : await this.freeName(key, want, (name) => this.coming.set(key, name));
       }
       return { file, data: { ...data, saved_as: name } };
     },
@@ -438,16 +441,20 @@ export function installNames(Store) {
     async ownIDs(gone) {
       for (const { file, id, first, rested } of this.copies()) if (rested || [first, this.address(file)].includes(gone)) await this.repath(file, { id }).catch((error) => { if (!(error.status < 500 || missing(error) || damaged(error))) throw error; });
     },
-    // "Dig 2" is right for the title "Dig" while it has this title, also if the other "Dig" is gone.
-    async fits(key, name, want, same) { return fold(name) === fold(want) || (numbered(name, want) && (same || await this.taken(key, want))); },
+    // "Dig 2" is right for the title "Dig" while it has this title, also if the other "Dig" is gone. `same`: the record has the
+    // title and the key that it had. Then a card also keeps a name with only the title, and `old` changes that one.
+    async fits(key, name, data, same, old = false) {
+      const want = wantedName(data), first = readableName(data.title);
+      return fold(name) === fold(want) || (numbered(name, want) && (same || await this.taken(key, want))) || (same && !old && (fold(name) === fold(first) || numbered(name, first)));
+    },
     // The files that do not have the name of their title, of one project ("Projects/p-1a2b3c4d") or of all: a program or
-    // another device changed the title. `old`: also those with the ID as the name from before F0.24-94. `back`: all get
+    // another device changed the title. `old`: also those from before F0.24-94 and the cards from before F0.25-23. `back`: all get
     // the ID as the name again, for an older version of Pencils. `only`: says if a file can have a new name now. `most`: at most so many files.
     async misnamed({ within = "", old = false, back = false, only = () => true, most = Infinity } = {}) {
-      const list = [], look = async (key, { title, saved_as: saved }) => {
+      const list = [], look = async (key, one) => {
         if (this.twins.has(key) || list.length >= most) return;
-        const id = idOf(key), present = this.present(key), want = readableName(title), own = back ? present !== id && boardID(present) !== id : this.gaveName(key, saved) || (old && present === id && typeof saved !== "string" && !this.copied(key));
-        if (!own || (!back && await this.fits(key, present, want, true)) || !(await only(key))) return;
+        const { title, saved_as: saved } = one, id = idOf(key), present = this.present(key), want = wantedName(one), own = back ? present !== id && boardID(present) !== id : this.gaveName(key, saved) || (old && present === id && typeof saved !== "string" && !this.copied(key));
+        if (!own || (!back && await this.fits(key, present, one, true, old)) || !(await only(key))) return;
         let to = id;
         if (back) this.coming.set(key, id); else to = await this.freeName(key, want, (name) => this.coming.set(key, name));
         list.push({ key, title, from: present, to });

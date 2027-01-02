@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Gives the files of a vault from before F0.24-94 the names of their titles (server/names.js). First stop the server that
-// uses the vault.
+// Gives the files of a vault from before F0.24-94 the names of their titles, and the cards from before F0.25-23 their ID
+// before the title (server/names.js). First stop the server that uses the vault.
 //   node scripts/readable-names.mjs <vault>                          shows the new names and changes nothing
 //   node scripts/readable-names.mjs <vault> --apply --copy <folder>  makes a copy of the vault, checks it, and gives the names
 //   node scripts/readable-names.mjs <vault> --back                   the same for the way back: each file gets its ID as the name

@@ -8,8 +8,10 @@ Part of the project rules. `AGENTS.md` has the rules that hold in every area; re
   - Its head moves it and its corner changes its size. A move saves `x` and `y`; a new size saves all four numbers (`calendar-unscheduled-box`). `calendar.css` keeps the list on the page and above the bottom bar, so do not correct a saved place for a smaller page.
   - The full row is the handle, with no dots. A finger pulls a row to the side, or holds it first and then moves it in any direction. A swipe up or down scrolls the list.
   - While its card is over the list, a drop changes nothing. When the card leaves the list, `data-drag` makes the list faint, and the days under it take the card.
-  - A card of the days that a person drops on the list loses its dates and times (`clearSchedule`), and the list has the look of a drop target before the release. An edge of a card does not do this.
-  - Until 0.25.21 the Planner had a tray with a free place for each card. Those places stay in the files (`backlog: { x, y, z }`), and no view reads them.
+  - A card of the days that a person drops on the list loses its dates and times (`clearSchedule`), and the list has the look of a drop target before the release. An edge of a card does not do this. The list refuses a card that it would not show (`toPlan`), with a message. If its search or a filter hides the card, a message says so.
+  - The list shows the card before the server answers (`drop` in `public/calendar.js`).
+  - A finger takes a card to the list in each layout, also in Agenda: it holds the card first.
+  - Until 0.25.22 the Planner had a tray with a free place for each card. Those places stay in the files (`backlog: { x, y, z }`), and no view reads them.
   - Each row has its priority, its name and a button for its dates. The last line makes a card with no date, with the values of the filters (`calendarFilterDefaults`).
   - On a phone it takes the lower half of the page, and the New button goes away while it is open.
 - The entries of trackers are in Week, Planner and Agenda (owner choice, F0.25-27; `public/calendar-entries.js`, `e2e/planning/calendar-entries.spec.mjs`), and not in Month. One line has one tracker and one day (`dayText` in `public/tracker-model.js`), with the name without its year.

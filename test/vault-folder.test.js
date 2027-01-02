@@ -43,11 +43,11 @@ test("a card that the app makes gets the next number, and the plugin gives its f
   desk.stale = true; // Obsidian tells the plugin
   desk.distrust();
   await desk.tidy();
-  assert.ok(await exists(path.join(cards, "Buy seeds.md")));
+  assert.ok(await exists(path.join(cards, "GARDEN-2 Buy seeds.md")));
   // The app saves the same card at once, before its watcher knows the new name.
   const now = await store.mutate(async () => { const { revision } = await store.getTask?.(garden.id, made.id) ?? await store.read(store.file(garden.id, "tasks", made.id)); return store.updateTask(garden.id, made.id, { priority: "low", revision }); }, { project: garden.id });
   assert.equal(now.priority, "low");
-  assert.deepEqual((await fs.readdir(cards)).sort(), ["Buy seeds.md", "Dig the beds.md"]);
+  assert.deepEqual((await fs.readdir(cards)).sort(), ["GARDEN-1 Dig the beds.md", "GARDEN-2 Buy seeds.md"]);
   assert.equal((await desk.read(desk.register(garden.id))).data.tasks[made.id], made.number);
 });
 
@@ -347,7 +347,7 @@ for (const [what, input] of [["backup", { body: "From Obsidian" }], ["write", { 
   if (what === "way back") { const { open } = fs; fs.open = async (...all) => { if (desk.journal.active?.closing && /before-[^/]+\.tmp$/.test(all[0])) { fs.open = open; await sleep(); } return open(...all); }; t.after(() => { fs.open = open; }); }
   await assert.rejects(desk.mutate(async () => { await desk.updateTask(id, dig.id, { ...input, revision }); if (what === "way back") throw new Problem(409, "Another save came first"); }), { status: 423 });
   for (const one of [desk, inner]) { const { title, body } = await now(one); assert.deepEqual([title, body.trim()], ["Dig the beds", "From the app"]); }
-  assert.equal(path.basename(inner.file(id, "tasks", dig.id)), "Dig the beds.md");
+  assert.equal(path.basename(inner.file(id, "tasks", dig.id)), "GARDEN-1 Dig the beds.md");
   for (const one of [desk, inner]) assert.deepEqual(await one.journal.issues(), []);
 });
 
@@ -875,13 +875,13 @@ test("a project that the app puts back from Trash has its folder name, and its b
     await store.mutate(async () => store.restoreTrash((await store.trash())[0].key));
   };
   await back();
-  assert.deepEqual([await fs.readdir(path.join(folder, "Projects")), await paths()], [["Garden"], ["Pencils/Projects/Garden/tasks/Dig the beds.md"]]);
+  assert.deepEqual([await fs.readdir(path.join(folder, "Projects")), await paths()], [["Garden"], ["Pencils/Projects/Garden/tasks/GARDEN-1 Dig the beds.md"]]);
   // Another project took the name.
   await store.mutate(async () => store.removeRecord(garden.id, "project", "", (await store.snapshot(garden.id)).project.revision), at);
   desk.stale = true;
   await desk.mutate(() => desk.createProject({ title: "Garden" }));
   await store.mutate(async () => store.restoreTrash((await store.trash())[0].key));
-  assert.deepEqual(await paths(), ["Pencils/Projects/Garden 2/tasks/Dig the beds.md"]);
+  assert.deepEqual(await paths(), ["Pencils/Projects/Garden 2/tasks/GARDEN-1 Dig the beds.md"]);
   desk.stale = true;
   desk.distrust();
   await desk.tidy();
@@ -908,7 +908,7 @@ test("a board has the paths of the vault, and keeps the objects of both programs
   const { id, revision } = await store.mutate(() => store.createBoard(garden.id, { title: "Plan" }), { project: garden.id });
   const board = await store.mutate(() => store.updateBoard(garden.id, id, { revision, nodes: [node("a"), { id: "c", type: "task", task: dig.id, x: 0, y: 0, w: 200, h: 90 }], edges: [] }), { project: garden.id });
   const file = disk("Projects", garden.id, "boards", `${board.id}.canvas`);
-  assert.ok(JSON.parse(await fs.readFile(file, "utf8")).nodes.some(({ file }) => file === `Pencils/Projects/Garden/tasks/Dig the beds.md`), await fs.readFile(file, "utf8"));
+  assert.ok(JSON.parse(await fs.readFile(file, "utf8")).nodes.some(({ file }) => file === `Pencils/Projects/Garden/tasks/GARDEN-1 Dig the beds.md`), await fs.readFile(file, "utf8"));
   desk.changed(null);
   const there = (await desk.children(garden.id, "boards")).items.find(({ id }) => id === board.id);
   await desk.mutate(() => desk.updateBoard(garden.id, board.id, { revision: there.revision, nodes: [...there.nodes, node("b")], edges: [] }));

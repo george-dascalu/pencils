@@ -1949,7 +1949,7 @@ async function patchTask(id, changes, rerender = true, shown = null) {
 // A card that is in no project (F0.24-65): its source gets the change at once, and no queue keeps it for later, when the
 // card can be another one. A view also sends what only a card of a project has; that stays out. The changes of one card go
 // one after the other, because each one needs the revision that the one before it gave. card: what the source has.
-const ONLY_HERE = ["start_time", "due_time", "recurrence", "backlog", "order"], outsideSaves = new Map();
+const ONLY_HERE = ["start_time", "due_time", "recurrence", "order"], outsideSaves = new Map();
 async function patchOutside({ id }, changes, rerender) {
   const own = Object.fromEntries(Object.entries(changes).filter(([field]) => !ONLY_HERE.includes(field) || !sourceReadOnly(task(id), field)));
   if (Object.keys(own).some((field) => sourceReadOnly(task(id), field))) throw new Error(READ_ONLY);

@@ -245,8 +245,8 @@ export function validateExtras(data, config) {
     fail("Estimate must be a non-negative number.");
   if (data.order != null && !Number.isFinite(data.order))
     fail("Order must be a number.");
-  // A place on the Week board's Unscheduled board (F0.22-54): x and y in pixels and a layer, or a
-  // column and a row from the grid 0.22.53 kept.
+  // A place on the Unscheduled board that the Planner had until 0.25.22: x and y in pixels and a layer, or a
+  // column and a row. No view reads it, but old files have it.
   const backlog = data.backlog, keys = backlog && typeof backlog === "object" ? Object.keys(backlog).sort().join() : "";
   const within = (value, most) => Number.isInteger(value) && value >= 0 && value <= most;
   if (backlog != null && (Array.isArray(backlog) || !(

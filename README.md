@@ -184,7 +184,7 @@ vault/
   Projects/Garden/             the title is the name of the folder
     project.md
     identity.md              reserved task numbers and next sequence
-    tasks/Dig the beds.md
+    tasks/GARD-12 Dig the beds.md    the ID of the card, then its title
     documents/Plan.md          project documents with Markdown content
     boards/Sketch.canvas
     notes/… .md               optional ordinary project notes
@@ -198,11 +198,11 @@ vault/
 
 Tasks have YAML properties and a normal Markdown body. Titles are also stored as Obsidian aliases. Keep the identifiers and the project references intact. Unknown frontmatter and YAML comments are preserved when editing existing notes in Pencils. **Import notes** copies selected `.md` files into new task notes, preserving body text and foreign properties except reserved Pencils properties; it does not modify the originals.
 
-The title of a project, an organisation, a card, a document or a board is the name of its folder or file. So you can search for a file by its title. When you change the title in Pencils, the name follows, with the links in the cards, documents and boards of the project. A link in a note outside Pencils does not change. Characters that Obsidian, Windows or iOS do not permit become spaces, a long name becomes shorter, and a second file with the same name gets a number. A card and a document of one project do not have the same name, so that a link opens the right one. You can give a file or a folder another name: Pencils finds it by the ID in the file, and then leaves its name alone. An attachment keeps its name.
+The title of a project, an organisation, a document or a board is the name of its folder or file. The file of a card has the ID of the card before its title, such as `GARD-12 Dig the beds.md`. So you can search for a file by its title or its ID. When you change the title in Pencils, or the key of a project, the name follows, with the links in the cards, documents and boards of the project. A link in a note outside Pencils does not change. Characters that Obsidian, Windows or iOS do not permit become spaces, a long name becomes shorter, and a second file with the same name gets a number. A card and a document of one project never have the same name, so that a link opens the right one. You can give a file or a folder another name: Pencils finds it by the ID in the file, and then leaves its name alone. An attachment keeps its name.
 
 If you copy the file of a card or a document, both files have the same ID. Pencils then shows an error for this card and changes neither file, until you remove one of them. A copy of a board is a board of its own.
 
-Files from before 0.24.94 have their ID as the name, and keep it. To give them the names of their titles, stop the server, and run this script, which shows the new names and changes nothing:
+Files from before 0.24.94 have a long ID such as `t-1a2b3c4d` as the name, and keep it. Cards from before 0.25.23 have only their title, and keep it until their title changes. To give all of them the new names, stop the server, and run this script, which shows the new names and changes nothing:
 
 ```bash
 node scripts/readable-names.mjs /path/to/vault

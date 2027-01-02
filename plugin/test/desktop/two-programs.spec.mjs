@@ -64,7 +64,7 @@ test("Obsidian and the app save at the same moment, also new titles: no save goe
   expect(all.length - mine.length).toBeGreaterThan(20);
   const folder = path.dirname(store.file(id, "tasks", cards[0]));
   await expect.poll(async () => (await fs.readdir(folder)).length).toBe(6);
-  await expect.poll(async () => (await fs.readdir(folder)).filter((name) => !/^(Card \d|Name \d( \d+)?)\.md$/.test(name)), "the plugin gives the names").toEqual([]);
+  await expect.poll(async () => (await fs.readdir(folder)).filter((name) => !/^GARDEN-\d (Card|Name) \d\.md$/.test(name)), "the plugin gives the names").toEqual([]);
   expect([(await ask("GET", "")).warnings, (await store.list()).warnings]).toEqual([[], []]);
   store.close();
 });

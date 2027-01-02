@@ -8,15 +8,15 @@ import * as three from "../dist/test-host.mjs?three"; // each copy of the code k
 
 const KINDS = [one, two, three], stamp = "created: 2026-12-01T10:00:00.000Z\nupdated: 2026-12-01T10:00:00.000Z\n";
 export const P = "Pencils/Projects/Garden", CARD = "/p-garden01/tasks/t-one00001";
-export const note = (id, title, number) => `---\nid: ${id}\nkind: task\nproject: p-garden01\ntitle: ${title}\ntype: task\nstatus: todo\npriority: medium\nparent: null\nassignee: ""\ndue: null\ntags: []\n${stamp}aliases:\n  - GARD-${number}\n  - ${title}\nnumber: ${number}\nkey: GARD-${number}\nsaved_as: ${title}\n---\nFirst line.\n\nLast line.\n`;
+export const note = (id, title, number) => `---\nid: ${id}\nkind: task\nproject: p-garden01\ntitle: ${title}\ntype: task\nstatus: todo\npriority: medium\nparent: null\nassignee: ""\ndue: null\ntags: []\n${stamp}aliases:\n  - GARD-${number}\n  - ${title}\nnumber: ${number}\nkey: GARD-${number}\nsaved_as: GARD-${number} ${title}\n---\nFirst line.\n\nLast line.\n`;
 export const project = (more = "") => `---\nid: p-garden01\nkind: project\nkey: GARD\norganisation: o-default\ntitle: Garden\ncolor: "#587563"\nsaved_as: Garden\n${more}---\n`;
 export const garden = (more = {}) => one.memoryVault({
   "Pencils/Organisations/Ours.md": "---\nid: o-default\nkind: organisation\ntitle: Ours\ncolor: \"#66856f\"\nsaved_as: Ours\n---\n",
   [`${P}/project.md`]: project(),
   [`${P}/identity.md`]: "---\nkind: task-identities\nproject: p-garden01\nnext: 3\ntasks:\n  t-one00001: 1\n  t-two00001: 2\n---\nTask number registry. Keep this file with the project when moving or backing up the vault.\n",
-  [`${P}/tasks/Dig.md`]: note("t-one00001", "Dig", 1), [`${P}/tasks/Plant.md`]: note("t-two00001", "Plant", 2),
+  [`${P}/tasks/GARD-1 Dig.md`]: note("t-one00001", "Dig", 1), [`${P}/tasks/GARD-2 Plant.md`]: note("t-two00001", "Plant", 2),
   [`${P}/documents/Brief.md`]: `---\nid: d-brief0001\nkind: document\nproject: p-garden01\ntitle: Brief\n${stamp}saved_as: Brief\n---\nFirst line.\n\nLast line.\n`,
-  [`${P}/boards/Plan.canvas`]: JSON.stringify({ nodes: [{ id: "n-card", type: "file", file: `${P}/tasks/Dig.md`, x: 0, y: 0, width: 200, height: 80 }], edges: [], pencils: { id: "b-plan0001", kind: "board", project: "p-garden01", title: "Plan", saved_as: "Plan", created: "2026-12-01T10:00:00.000Z", updated: "2026-12-01T10:00:00.000Z" } }, null, 2),
+  [`${P}/boards/Plan.canvas`]: JSON.stringify({ nodes: [{ id: "n-card", type: "file", file: `${P}/tasks/GARD-1 Dig.md`, x: 0, y: 0, width: 200, height: 80 }], edges: [], pencils: { id: "b-plan0001", kind: "board", project: "p-garden01", title: "Plan", saved_as: "Plan", created: "2026-12-01T10:00:00.000Z", updated: "2026-12-01T10:00:00.000Z" } }, null, 2),
   ...more,
 });
 export const read = (memory, path) => { const data = memory.files.get(path)?.text; return data instanceof ArrayBuffer ? Buffer.from(data).toString() : data; };
