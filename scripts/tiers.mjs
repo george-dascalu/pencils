@@ -181,6 +181,7 @@ export const TIERS = [
     "e2e/lists/source-local-fields.spec.mjs", // edit imported source card fields locally (data safety)
     "e2e/lists/task-reorder.spec.mjs", // reorder cards by drag or Alt+Arrow in List/Tree/Table
     "e2e/lists/task-row-editor.spec.mjs", // edit task title/fields in List and Tree rows
+    "e2e/lists/row-open.spec.mjs", // open a card from a List or Tree row that shows no ID and no type
     "e2e/navigation/background-refresh.spec.mjs", // see other people's edits without losing focus
     "e2e/navigation/edge-swipe.spec.mjs", // open sidebar by swiping on phone
     "e2e/navigation/keyboard-shortcuts.spec.mjs", // press Ctrl+K from a menu button

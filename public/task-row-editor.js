@@ -76,7 +76,7 @@ export function taskRowEditor(ctx) {
       next.focus({ preventScroll: true });
       if (selection) next.setSelectionRange(...selection);
     } else
-      [...document.querySelectorAll("#view-content .phone-task-open, #view-content .task-row > .task-id, #view-content .agenda-task, [data-action=task-new]")]
+      [...document.querySelectorAll("#view-content .phone-task-open, #view-content .task-row > :is(.task-id, .row-open), #view-content .agenda-task, [data-action=task-new]")]
         .find(el => el.getClientRects().length && !el.closest("[inert]"))?.focus({ preventScroll: true });
   }
   function schedulePaint(project, view) {

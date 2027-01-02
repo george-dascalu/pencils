@@ -2,6 +2,12 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Fixed
+- **F0.25-35** You can open a card from its row in List and Tree when the card IDs are hidden and the project has no card types. Before, a click on the row only edited the title.
+  - Such a row now has the open button of Table, before the title. It works with the mouse, the keyboard and touch. On a phone, a tap on the row opens the card, as before.
+
 ## 0.25.34 — 2027-01-02
 
 ### Changed

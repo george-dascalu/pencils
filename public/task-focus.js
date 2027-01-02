@@ -4,7 +4,7 @@ export function taskFocus(opener, taskId) {
   const attributes = ["data-action", "data-id", "data-task", "data-pro"];
   const identityClass = ["phone-task-open", "task-id", "task-type", "task-title", "table-open"].find(name => opener?.classList?.contains(name));
   const visible = el => el?.getClientRects().length && !el.closest("[inert]");
-  const peers = () => [...document.querySelectorAll(".phone-task-open, .task-row > .task-id, .table-open, .kanban-card .task-title")].filter(visible);
+  const peers = () => [...document.querySelectorAll(".phone-task-open, .task-row > :is(.task-id, .row-open), .table-open, .kanban-card .task-title")].filter(visible);
   const index = peers().findIndex(el => el.dataset.id === taskId);
   const selector = opener?.id ? `#${CSS.escape(opener.id)}` : opener?.matches?.("button,a,input,select")
     ? (identityClass ? `.${identityClass}` : "") + attributes.filter((key) => opener.hasAttribute(key))
