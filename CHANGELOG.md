@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.25.34 — 2027-01-02
 
 ### Changed
 - **F0.25-34** Each device keeps the width that you give the card panel, also after a new start. Before, the width was lost when the page loaded again.
