@@ -440,7 +440,7 @@
 /* The header, the notices, the bar of the view and the view. Without a notice its row has no height. A long list of issues
    scrolls in its own box, so the view stays in use. */
 .page-notices { min-width: 0; max-height: 40dvh; overflow: hidden auto; overscroll-behavior-y: none; }
-.main.project-main > .page-notices { grid-row: 2; }
+.main.project-main > .page-notices { grid-row: 2; grid-column: 1; }
 .page-notices > .warning { margin: 0 12px 8px; padding: 4px 12px; }
 @media (max-width: 600px) { .page-notices > .warning { margin-inline: 6px; } }
 @media (max-width: 950px) {

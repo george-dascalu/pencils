@@ -3,7 +3,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
-import { reveal } from "../helpers/menu-controls.mjs";
+import { reveal, selectProjectView } from "../helpers/menu-controls.mjs";
 
 const odd = (project, id) => `---\nid: ${id}\nproject: ${project}\ntitle: Odd\n---\n`; // each in a file with the ID of another card
 const app = useApp(async (store) => {
@@ -18,7 +18,7 @@ const VIEWS = ["list", "tree", "table", "kanban", "timeline", "documents", "boar
 const places = (page) => page.evaluate(() => {
   const box = (one) => { const { x, y, width, bottom } = one.getBoundingClientRect(); return { x, y, width, bottom }; }, main = document.querySelector(".main");
   const bar = box(document.querySelector("#view-toolbar")), view = box(document.querySelector("#view-content")), notice = document.querySelector(".page-notices > *");
-  return { bar: bar.bottom > bar.y && [bar.x, bar.width], view: [view.x, view.width], top: view.y, bottom: Math.round(view.bottom), scrolls: main.scrollHeight > main.clientHeight, notice: notice && box(notice) };
+  return { bar: bar.bottom > bar.y && [bar.x, bar.width], lower: bar.y, view: [view.x, view.width], top: view.y, bottom: Math.round(view.bottom), scrolls: main.scrollHeight > main.clientHeight, notice: notice && box(notice) };
 });
 const open = async (page, project, view, layout) => {
   await page.goto(`${app.base}/#project/${project.id}/${view}`);
@@ -39,10 +39,38 @@ onDevices(["phone", "ipad", "desktop"], (device) => {
       await open(page, app.broken, view, layout);
       const now = await places(page), name = [view, layout].filter(Boolean).join(" ");
       expect.soft(now.bar, `${name}: the bar has its place and its width`).toEqual(without.bar);
+      expect.soft(now.lower - without.lower, `${name}: the bar is above the warning, or directly below it`).toBeLessThanOrEqual(64);
       expect.soft(now.view, `${name}: the view has its width`).toEqual(without.view);
       expect.soft(now.top - without.top, `${name}: the view moves down by the warning only`).toBeLessThanOrEqual(64);
       if (!without.scrolls && without.bottom === page.viewportSize().height) expect.soft([now.bottom, now.scrolls], `${name}: the view goes to the end of the page`).toEqual([without.bottom, false]);
     }
+  });
+
+  test("the list of the documents opens over the page, and the warning stays in its row", async ({ page }) => {
+    await open(page, app.sound, "documents");
+    const list = page.locator("#list-panel"), width = async () => { await expect(list).toBeVisible(); return (await list.boundingBox()).width; };
+    const show = async () => { if (await list.isHidden()) await page.locator('.tabs [data-view="documents"]').click(); };
+    await show();
+    const before = await width(), without = await places(page);
+    await open(page, app.broken, "documents");
+    await show();
+    expect(await width()).toBe(before);
+    expect((await places(page)).view).toEqual(without.view);
+  });
+
+  test("the line for a server that does not answer takes only its own room", async ({ page }) => {
+    await open(page, app.sound, "timeline");
+    const without = await places(page), line = page.getByText("Local server unavailable.").first();
+    await page.route("**/api/**", (route) => route.abort());
+    const failed = page.waitForEvent("requestfailed");
+    await selectProjectView(page, "list");
+    app.store.changed(); // the page asks for the change, and gets no answer
+    await failed;
+    await selectProjectView(page, "timeline");
+    await expect(page.locator(".task-timeline")).toBeVisible();
+    await expect(line).toBeVisible();
+    const now = await places(page);
+    expect([now.bottom, now.scrolls, now.view]).toEqual([without.bottom, false, without.view]);
   });
 
   test("a long list of issues scrolls in its own box, and the view stays in use", async ({ page }) => {
