@@ -163,10 +163,10 @@ export function eventsBetween({ events, zones }, from, to, zone) {
       const moment = mark(at);
       if (not.has(moment)) continue;
       not.add(moment); // a date that the rule and the list both have shows one time
-      const begin = day ? at.wall : moment + offsetAt(zone, moment), close = day ? at.wall + Math.max(size, DAY) - DAY : Math.max(moment + size + offsetAt(zone, moment + size), begin + 15 * MINUTE);
-      if (begin > last || close < first || (!day && close === first)) continue;
+      const begin = day ? at.wall : moment + offsetAt(zone, moment), close = day ? at.wall + Math.max(size, DAY) - DAY : size ? Math.max(moment + size + offsetAt(zone, moment + size), begin + 15 * MINUTE) : begin;
+      if (begin > last || close < first || (!day && size && close === first)) continue;
       // The end at midnight is the end of the day before.
-      const ends = !day && close === midnight(close) ? { due: key(close - DAY), due_time: "24:00" } : { due: key(close), due_time: day ? null : clock(close) };
+      const ends = !day && size && close === midnight(close) ? { due: key(close - DAY), due_time: "24:00" } : { due: key(close), due_time: day ? null : clock(close) };
       found.push({ id: `${one.uid} ${moment}`, title: one.title, place: one.place, text: one.text, url: one.url, start: key(begin), start_time: day ? null : clock(begin), ...ends });
       if (found.length > MOST) throw new Problem(413, `This calendar has more than ${MOST} events in these days.`);
     }

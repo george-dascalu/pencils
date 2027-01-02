@@ -1,4 +1,6 @@
 // A project's cards as an iCalendar file (RFC 5545), for calendar apps to subscribe to.
+import { oneTime } from "./model.js";
+
 const text = (value) => String(value ?? "").replace(/\r\n?/g, "\n").replace(/\t/g, " ").replace(/[\x00-\x09\x0b-\x1f\x7f]/g, "").replace(/[\\;,]/g, "\\$&").replace(/\n/g, "\\n");
 // As the app's Calendar reads a card (timedCard and calendarRange): timed only with both dates and both
 // times, and one date alone is that day.
@@ -34,7 +36,7 @@ function event(task, done) {
     `DTSTAMP:${utc(task.updated)}`,
     `LAST-MODIFIED:${utc(task.updated)}`,
     ...(timed(task)
-      ? [`DTSTART:${local(task.start, task.start_time)}`, `DTEND:${local(task.due, task.due_time)}`]
+      ? [`DTSTART:${local(task.start, task.start_time)}`, ...(oneTime(task) ? [] : [`DTEND:${local(task.due, task.due_time)}`])]
       : [`DTSTART;VALUE=DATE:${day(task.start || task.due)}`, `DTEND;VALUE=DATE:${day(dayAfter(task.due || task.start))}`]),
     `SUMMARY:${done.includes(task.status) ? "✓ " : ""}${text(task.title)}`,
     "END:VEVENT",

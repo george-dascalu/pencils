@@ -64,14 +64,14 @@ export function withFolder(main, root, place) {
     closed: `Pencils cannot write in the folder "${place}" of your Obsidian vault. You can look at its projects here, but not change them.`,
     old: `Update the Pencils plugin in Obsidian on this computer, and open Obsidian one time. Until then you can look at the projects of the folder "${place}" here, but not change them.`,
   };
-  let folder = null, away = true, problem = texts.away, known = null, agreed = null, joined = null, owed = 0, looking = null, watching = false;
+  let folder = null, away = true, problem = texts.away, known = null, agreed = null, joined = null, owed = 0, looking = null, watching = false, form = 0;
 
   const open = async () => {
     await fs.mkdir(kept, { recursive: true });
     const name = path.join(kept, "device"), device = (await fs.readFile(name, "utf8").catch(() => "")) || randomUUID().slice(0, 8);
     await fs.writeFile(name, device);
     const store = new VaultStore(root, { hidden: ".pencils-server", kept, readOnly: problem || false });
-    Object.assign(store, { place, device, home: false, person: "Pencils app", saving: new SavingLock(fs, root, "server"), audit: main.audit, automations: main.automations });
+    Object.assign(store, { place, device, home: false, person: "Pencils app", saving: new SavingLock(fs, root, "server"), form: () => form, audit: main.audit, automations: main.automations });
     // A page follows one count of changes.
     Object.assign(store, { events: main.events, changeLog: main.changeLog });
     Object.defineProperty(store, "version", { get: () => main.version, set: (value) => { main.version = value; } });
@@ -106,7 +106,9 @@ export function withFolder(main, root, place) {
     known ||= await pairs(ids);
     const note = await fs.readFile(path.join(root, HOME), "utf8").catch(() => null), back = away, closed = problem;
     away = note === null || !(await exists(path.join(root, "Projects")));
-    problem = away ? texts.away : (homeOf(note)?.format ?? 0) > FORMAT ? texts.newer : !(await exists(path.join(root, ".pencils", "saving.last"))) ? texts.old : !(await exists(path.join(root, ".pencils"), fs.constants.W_OK)) ? texts.closed : null;
+    const home = homeOf(note);
+    if (home) form = home.format ?? 0; // an empty note: a program writes it now
+    problem = away ? texts.away : form > FORMAT ? texts.newer : !(await exists(path.join(root, ".pencils", "saving.last"))) ? texts.old : !(await exists(path.join(root, ".pencils"), fs.constants.W_OK)) ? texts.closed : null;
     if (folder) folder.readOnly = problem || false;
     if (away) return;
     try {

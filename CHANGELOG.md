@@ -14,6 +14,22 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - The week is at the top of Overview. On a phone it is a list of days that starts with today.
   - Each day is one line in the file. A tracker that you have with text fields can show the week too.
 
+## 0.25.21 — 2027-01-02
+
+### Added
+- **F0.25-20** A card can have one time, such as a call at 15:45.
+  - In the dates panel, choose the first entry in the list of times for the end: "One time". The end is then the same as the start.
+  - Each view writes the time once. Week shows the card as high as half an hour, with the time beside the name where there is space.
+  - Pull an edge of the card in Week to give it a length again.
+  - In Obsidian, restart Obsidian on your computer and open Pencils first. Until then, Pencils does not save a card with one time in that vault. A phone or iPad with an older plugin shows your projects, but it saves no change until it has the new version.
+
+### Changed
+- **F0.25-20** An event of a calendar that has no length shows one time. Before, it showed 15 minutes that it did not have.
+
+### Removed
+- **F0.25-21** In Obsidian, the panel of the projects has no list "Today" now. It shows the projects with their views, boards and documents.
+  - The link `obsidian://pencils?view=today` opened that list, so it is gone too. For one project, use a link such as `obsidian://pencils?project=GARD&view=calendar`.
+
 ## 0.25.19 — 2027-01-02
 
 ### Changed

@@ -220,14 +220,16 @@ export function validDate(value) {
       new Date(value).toISOString().slice(0, 10) === value)
   );
 }
+// A card with one time starts and ends at that minute (F0.25-20). Versions with form 2 of the files cannot read it.
+export const oneTime = (data) => Boolean(data?.start_time) && data.start === data.due && data.start_time === data.due_time;
 export function validateDates(data) {
   if (!validDate(data.start)) fail("Start must be a valid date.");
   if (data.start_time != null && data.start_time !== "" || data.due_time != null && data.due_time !== "") {
     const time = value => typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
     if (!data.start || !data.due || !validDate(data.due) || !time(data.start_time) || !time(data.due_time))
       fail("Timed cards need start and due dates and times in HH:mm format.");
-    if (`${data.start}T${data.start_time}` >= `${data.due}T${data.due_time}`)
-      fail("End time must be after the start time.");
+    if (`${data.start}T${data.start_time}` > `${data.due}T${data.due_time}`)
+      fail("End time must not be before the start time.");
   }
   if (data.start && data.due && data.start > data.due)
     fail("Start must be on or before the due date.");

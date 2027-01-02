@@ -18,6 +18,7 @@ export function homeDevice(plugin, pencils) {
     get id() { return id.slice(0, 8); },
     chosen: null,
     newer: false, // the files have a form that this version does not know
+    form: FORMAT, // the form that the home device knows
     get here() { return home.chosen?.id === id && !home.newer; },
     get notePath() { return `${pencils.folder}/${HOME}`; },
     async look() {
@@ -29,6 +30,7 @@ export function homeDevice(plugin, pencils) {
       home.free = !note && (text !== null || !(await adapter.exists(home.notePath))); // with a note that nobody can read, the person decides, or two desktops would write it in turns
       if (note?.format) app.saveLocalStorage(FORM, note.format); // for a note that is deleted, empty or cut later: the files still have the newer form
       home.newer = (app.loadLocalStorage(FORM) || 0) > FORMAT;
+      home.form = home.here ? FORMAT : note ? note.format ?? 0 : app.loadLocalStorage(FORM) || FORMAT;
       if (home.here && note.format < FORMAT) await adapter.write(home.notePath, homeNote(id, home.name)); // before the first save in the new form
     },
     async claim() {

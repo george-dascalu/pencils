@@ -318,6 +318,12 @@
   .calendar-timed-card strong { flex-shrink: 0; line-height: 1; }
   .calendar-timed-card span:not(.task-repeat-mark) { display: none; }
 }
+/* The height of a card with one time says nothing about its length, so its time stays, beside the name. */
+@container (max-height: 40px) and (min-width: 92px) { /* a tile of 96px */
+  .one-time > .calendar-card-title { flex-direction: row; align-items: center; justify-content: flex-start; gap: 6px; }
+  .one-time > .calendar-card-title > strong { flex: 0 1 auto; min-width: 0; }
+  .one-time > .calendar-card-title > .calendar-event-time { display: block; white-space: nowrap; }
+}
 /* The pressed range looks as the new event that follows it (.calendar-week-draft), and its time stands where the
    form shows it, in the second row, or higher in a short range. The label is taller than a quarter: hidden
    overflow keeps it from making the hours taller. */
