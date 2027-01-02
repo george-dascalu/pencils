@@ -161,7 +161,7 @@ export class TabView extends ItemView {
       this.sendInsets();
       for (const message of this.early.splice(0)) port1.postMessage(message);
     });
-    frame.srcdoc = pageDocument({ hash: this.address(), tab: { look: look(), saved: this.saved(), kind: this.kind, phone: Platform.isPhone, card: this.place.card, panel: this.panel, bar: Boolean(this.pencils.textBar) } });
+    frame.srcdoc = pageDocument({ hash: this.address(), tab: { look: look(), saved: this.saved(), kind: this.kind, phone: Platform.isPhone, card: this.place.card, panel: this.panel, bar: this.bar } });
     if (this.kind === "new") this.send({ press: '[data-action="project-new"]' });
     this.watch = new ResizeObserver(() => { this.sendInsets(); this.dress(); });
     this.watch.observe(frame);
@@ -169,6 +169,7 @@ export class TabView extends ItemView {
   openCard(project, card) { return this.pencils.openCard(project, card, this.leaf); }
   get kind() { return this.place.view === "new" ? "new" : ""; }
   get panel() { return this.pencils.cardPanel(); } // the page opens a card in its own editor
+  get bar() { return Boolean(this.pencils.textBar) && this.contentEl.ownerDocument === document; } // the toolbar of Obsidian is in the main window only
   address() {
     const { project, view, board } = this.place;
     return this.kind === "new" ? "#home" : `#project/${project}/${view}${board ? `/${board}` : ""}`;
@@ -256,6 +257,7 @@ export class TabView extends ItemView {
   // On a phone the tab has the full screen, and Obsidian's bars are above it. They do not change the insets when they go,
   // so that nothing moves during a scroll.
   sendInsets() {
+    if (document.body.hasClass("mod-toolbar-open")) return this.send({ insets: { ...this.measure(), bottom: "0px" } }); // the toolbar of a text is below the frame, in the place of the bars
     if (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--keyboard-height")) > 0) return this.send({ insets: this.measure() }); // the bars are behind the keyboard
     if (!this.insets || !document.body.hasClass("is-hidden-nav")) this.insets = this.measure();
     this.send({ insets: this.insets });

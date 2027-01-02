@@ -42,6 +42,7 @@ html[data-host-bar] :is(#task-form[data-editor-mode="rich"] .task-description, .
 html[data-host-bar] :is(#task-form[data-editor-mode="rich"] .task-description, .task-note-card[data-editor-mode="rich"], #board-comment-form[data-editor-mode="rich"]) > .task-rich-tools > .rich-toolbar-shell { display: none; }
 html[data-host-bar] #task-form[data-editor-mode="rich"] .task-description > .task-rich-tools:has(> .rich-link-field.hidden) { position: static; }
 html[data-host-bar] #task-form[data-editor-mode="rich"] .task-description [data-description-expand] { top: calc(26px - var(--control-height) / 2); right: -8px; }
+html[data-host-bar] #task-form[data-editor-mode="rich"] .task-description > .task-rich-tools:has(> .rich-link-field:not(.hidden)) > [data-description-expand] { display: none; }
 html[data-host-bar] #task-form[data-editor-mode="rich"] .task-description > .inline-rich { border-radius: var(--field-radius); }
 /* Settings and the card editor: Obsidian has the look, the keys, the bookmarks, the files and their versions. Nothing here makes cards by itself or writes a log. */
 html[data-tab] :is(.setting-row:has([data-feature="project-history"]), .task-dialog :is([data-feature="task-history"], [data-bookmark])),

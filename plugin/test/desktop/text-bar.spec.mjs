@@ -16,10 +16,12 @@ const press = async (id) => {
   await bar().locator(".mobile-toolbar-options-list .mobile-toolbar-option").nth(at).click();
 };
 const inFrame = () => page.evaluate(() => document.activeElement.tagName);
-async function card(...kind) {
+const TOOLS = ["undo", "redo", "insert-wikilink", "toggle-bold", "toggle-highlight", "toggle-bullet-list", "set-heading-2", "toggle-blockquote", "insert-table", "toggle-keyboard"];
+async function card(kind = [], tools = TOOLS) {
   await openCardsIn("A panel in the view");
   await phone(...kind);
-  await page.evaluate((ids) => window.app.vault.setConfig("mobileToolbarCommands", ids), ["undo", "redo", "insert-wikilink", "toggle-bold", "toggle-highlight", "toggle-bullet-list", "set-heading-2", "toggle-blockquote", "insert-table", "toggle-keyboard"].map((id) => `editor:${id}`));
+  // Not with setConfig: Obsidian reads its file again after each write, and that can bring the older buttons back.
+  await page.evaluate((ids) => { const { vault } = window.app, old = vault.getConfig; vault.getConfig = function (key) { return key === "mobileToolbarCommands" ? ids : old.call(this, key); }; }, tools.map((id) => `editor:${id}`));
   await openPlace("List");
   await rows().filter({ hasText: TITLE }).first().locator('[data-action="task-open"]:visible').first().click({ timeout: 8000 });
   await expect(text()).toBeVisible();
@@ -28,7 +30,7 @@ const write = async (words) => { await text().click(); await page.keyboard.press
 const selectAll = () => page.keyboard.press("Control+a");
 
 for (const [name, ...kind] of [["a phone"], ["an iPad", "is-tablet", 1180, 820]]) test(`on ${name} the toolbar of Obsidian has the tools of the description`, async () => {
-  await card(...kind);
+  await card(kind);
   await expect(bar(), "no text is in edit").toHaveCount(0);
   await expect(row(), "the row of Pencils is not there").toBeHidden();
   const before = await text().boundingBox();
@@ -39,6 +41,7 @@ for (const [name, ...kind] of [["a phone"], ["an iPad", "is-tablet", 1180, 820]]
   expect([after.x, after.y], "nothing moves when the edit starts").toEqual([before.x, before.y]);
   const [line, area] = [await bar().boundingBox(), await page.locator("iframe[data-page]:visible").boundingBox()];
   expect(area.y + area.height, "the toolbar covers no text").toBeLessThanOrEqual(line.y + 1);
+  await expect.poll(() => inTab().locator(":root").evaluate((root) => root.style.getPropertyValue("--inset-bottom")), "and no empty strip is above it").toBe("0px");
   await selectAll();
   await press("toggle-bold");
   await expect.poll(file, { timeout: 8000 }).toContain("**Plain words**");
@@ -106,6 +109,63 @@ test("the link button asks for a note, and the link goes to the place of the cur
   noFaults();
 });
 
+test("the address of a link has its field, and the full screen button does not move with it", async () => {
+  await card();
+  await write("Plain words");
+  await selectAll();
+  await page.evaluate(() => window.app.commands.executeCommandById("editor:insert-link"));
+  const field = editor().getByLabel("Link URL");
+  await expect(field).toBeVisible();
+  await expect(editor().getByRole("button", { name: "Expand description" })).toBeHidden();
+  expect(await editor().locator("#task-form").evaluate((form) => form.scrollWidth - form.clientWidth), "nothing scrolls sideways").toBeLessThanOrEqual(0);
+  await field.fill("https://example.com/");
+  await field.press("Enter");
+  await expect.poll(file, { timeout: 8000 }).toContain("[Plain words](https://example.com/)");
+  noFaults();
+});
+
+test("a note and a comment have the toolbar too", async () => {
+  await card();
+  await editor().getByRole("button", { name: "New note" }).click();
+  const words = editor().locator(".task-note-card .inline-rich"), ours = editor().locator(".task-note-card .rich-toolbar-shell");
+  await words.click();
+  await page.keyboard.type("Words of a note");
+  await expect(bar()).toBeVisible();
+  await expect(ours).toBeHidden();
+  await selectAll();
+  await press("toggle-bold");
+  await expect.poll(file, { timeout: 8000 }).toContain("**Words of a note**");
+  await editor().getByRole("button", { name: /comments/i }).first().click();
+  const comment = editor().locator("#board-comment-form");
+  await comment.locator(".inline-rich").click();
+  await page.keyboard.type("A comment");
+  await expect(bar()).toBeVisible();
+  await expect(comment.locator(".rich-toolbar-shell")).toBeHidden();
+  await selectAll();
+  await press("toggle-highlight");
+  await expect(comment.locator("mark")).toHaveText("A comment");
+  expect(await command(page, "text-preview")).toBe(true);
+  await expect(comment.locator(".inline-preview")).toHaveText("A comment");
+  await expect(bar()).toHaveCount(0);
+  await comment.getByRole("button", { name: "Back to edit" }).click();
+  await expect(comment.locator(".rich-toolbar-shell")).toBeHidden();
+  noFaults();
+});
+
+test("on a phone the panel Card details keeps the row of Pencils, because it lies over the toolbar", async () => {
+  await phone();
+  await openPlace("List");
+  await rows().filter({ hasText: TITLE }).first().locator('[data-action="task-open"]:visible').first().click({ timeout: 8000 });
+  await expect(page.locator(".pencils-card .cm-sizer > .pencils-head h1")).toBeVisible();
+  await command(page, "card-details");
+  const panel = page.frameLocator('.workspace-leaf-content[data-type="pencils-card"] iframe[data-page]');
+  await expect(panel.locator(":root")).not.toHaveAttribute("data-host-bar");
+  await panel.getByRole("button", { name: "New note" }).click({ timeout: 8000 });
+  await panel.locator(".task-note-card .inline-rich").click();
+  await expect(panel.locator(".task-note-card .rich-toolbar-shell")).toBeVisible();
+  noFaults();
+});
+
 test("Markdown is a command, and its text has the row of Pencils with the way back", async () => {
   await card();
   await write("Plain words");
@@ -148,8 +208,7 @@ test("the full page of a description keeps its button, and a file of the papercl
 });
 
 test("a toolbar that does not come gives the row of Pencils back", async () => {
-  await card();
-  await page.evaluate(() => window.app.vault.setConfig("mobileToolbarCommands", [])); // also a person who took all buttons away
+  await card([], []); // also a person who took all buttons away
   await write("Plain words");
   await expect(row()).toBeVisible();
   await expect(bar()).toHaveCount(0);

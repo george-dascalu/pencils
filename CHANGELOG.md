@@ -2,6 +2,16 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Changed
+- **F0.25-33** In Obsidian on iPhone and iPad, the texts of a card use Obsidian's own toolbar.
+  - It works in the description, the notes and the comments, with the buttons that you chose in Obsidian. The row of Pencils is away, so the text has more space.
+  - The button for a link to a note shows your notes, and it puts the link at the cursor. The paperclip adds its file to the card.
+  - A button that a card cannot use, such as a table, is off. In Obsidian 1.12 it does nothing.
+  - “Edit this text as Markdown” and “Preview this comment” are commands now. You can add them to the toolbar in Obsidian's settings.
+  - If Obsidian's toolbar does not come, the row of Pencils comes back.
+
 ## 0.25.32 — 2027-01-02
 
 ### Added

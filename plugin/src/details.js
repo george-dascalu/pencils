@@ -15,6 +15,7 @@ export class DetailsView extends TabView {
   async setState() {}
   get kind() { return "card"; }
   get panel() { return false; }
+  get bar() { return super.bar && !Platform.isPhone; } // on a phone this panel lies over the toolbar
   address() { return `#project/${this.place.project}/overview`; }
   dress() {}
   measure() { return { top: "0px", bottom: "0px" }; }
