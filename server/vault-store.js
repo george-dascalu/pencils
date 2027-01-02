@@ -55,7 +55,7 @@ export class VaultStore extends BoardStore {
     if (!this.writes) { this.writes = true; this.initialising = null; }
     const saves = []; // of this change: the next one can start before this one is told of its end
     const done = super.mutate(() => { this.earlier.clear(); this.writing = saves; return work(); }, options).then(async (result) => {
-      keepSaves(this, saves);
+      if (keepSaves(this, saves)) void redo(this).catch(console.error);
       if (this.adapter) await notice(this).catch(console.error); // the save is complete, so this is no error for the person
       return result;
     }, async (error) => {

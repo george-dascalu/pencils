@@ -83,6 +83,17 @@ test("a save comes back when the merge of Sync also damaged the properties", asy
   assert.deepEqual(say(await now()), { status: "done", priority: "high", tags: ["bed", "spring"], body: "First line.\n\nFrom this device.\n\nLast line.\n\nFrom the phone." });
 });
 
+for (const how of ["a new save", "its own correction of the note"]) test(`a save comes back also if ${how} came before the look at the change`, async () => {
+  const { memory, store, save, now, base } = await open(), text = fromPhone(base);
+  await save({ status: "done", tags: ["bed", "spring"] });
+  memory.put(CARD, how === "a new save" ? text : text.replace(/updated: .*/, "updated: 2026-12-01T10:05:000.123450Z")); // and Obsidian did not tell of it yet
+  if (how === "a new save") await save({ due: "2026-12-24" }); else { store.changed(`/${CARD}`); await now(); await store.tidy(); }
+  await store.outside(`/${CARD}`);
+  await store.correct(() => {}); // after the work that waits
+  const one = await now();
+  assert.deepEqual([one.status, one.priority, one.tags, one.due], ["done", "high", ["bed", "spring"], how === "a new save" ? "2026-12-24" : null]);
+});
+
 test("a merge that writes over the repair gets it again, but two devices do not repeat this without an end", async () => {
   const { memory, save, sync, now, base } = await open();
   await save({ status: "done" });

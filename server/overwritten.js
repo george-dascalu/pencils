@@ -9,28 +9,39 @@ const KEEP = 10_000, TURNS = 3; // two devices that put back their own values mu
 const OWN = new Set(["id", "kind", "project", "updated", "version"]), TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 const timeOf = (text) => /^updated: *["']?([^"'\r\n]*)/m.exec(text)?.[1].trim();
 
-// The saves of one change, when it is complete: [address, the text before, the text after, how many times this is a repair].
-export function keepSaves(store, saves) {
-  for (const [address, all] of store.recent) if (all.at(-1).at < Date.now() - KEEP) store.recent.delete(address);
-  for (const [address, from, to, turn] of saves) store.recent.set(address, [...(store.recent.get(address) || []), { at: Date.now(), from, to, turn }]);
+// Nobody made this text from the last save: Sync wrote over it. A text from a later save has the same `updated`, or a later one, but a
+// merge by letters can also make a time that is no time. And the text before a save is the undo of a person.
+function lost(text, saves) {
+  const time = timeOf(text), last = saves.at(-1);
+  return Boolean(last) && last.turn < TURNS && !(TIME.test(time) && time >= timeOf(last.to)) && !saves.some(({ from, to }) => text === from || text === to);
 }
-// For each change from outside. A text that someone made from the last save has the same `updated`, or a later one. Each other text is
-// from before it. A merge by letters can also make a time that is no time.
+const recent = (store, address) => (store.recent.get(address) || []).filter(({ at }) => at > Date.now() - KEEP);
+
+// The saves of one change, when it is complete: [address, the text before, the text after, how many times this is a repair]. This device
+// can save a note again before it looks at the text of Sync. True: then the saves before that one must come back.
+export function keepSaves(store, saves) {
+  let found = false;
+  for (const address of [...store.recent.keys()]) if (!recent(store, address).length) store.recent.delete(address);
+  for (const [address, from, to, turn] of saves) {
+    const all = recent(store, address), over = from !== all.at(-1)?.to && lost(from, all);
+    if (over) store.undone.set(address, [...(store.undone.get(address) || []), ...all]);
+    found ||= over;
+    store.recent.set(address, [...(over ? [] : all), { at: Date.now(), from, to, turn }]);
+  }
+  return found;
+}
+// For each change from outside.
 export async function overwritten(store, file) {
   const address = store.address(file);
   if (store.readOnly || !(store.recent.has(address) || store.undone.has(address))) return;
   await store.correct(async () => {
-    const saves = (store.recent.get(address) || []).filter(({ at }) => at > Date.now() - KEEP), now = path.join(store.root, store.placeOf(address)), text = await fs.readFile(now, "utf8").catch(() => "");
+    const saves = recent(store, address), now = path.join(store.root, store.placeOf(address)), text = await fs.readFile(now, "utf8").catch(() => "");
     if (!text.trim()) return; // Sync writes it now, or it is gone
-    if (!store.undone.has(address)) {
-      const time = timeOf(text), last = saves.at(-1);
-      if (!last || last.turn >= TURNS || (TIME.test(time) && time >= timeOf(last.to)) || saves.some(({ from, to }) => text === from || text === to)) return; // the text before a save is the undo of a person
-      store.undone.set(address, saves);
-    }
-    await again(store, address, now);
+    if (lost(text, saves)) { store.undone.set(address, [...(store.undone.get(address) || []), ...saves]); store.recent.delete(address); }
+    if (store.undone.has(address)) await again(store, address, now);
   });
 }
-// The notes that Sync also damaged, after the home device corrected them.
+// Also the notes that Sync damaged, after the home device corrected them.
 export async function redo(store) {
   for (const address of [...store.undone.keys()]) await store.correct(() => again(store, address, path.join(store.root, store.placeOf(address)))).catch((error) => { if (!(error.status < 500)) throw error; });
 }
@@ -51,8 +62,7 @@ async function again(store, address, file) {
     store.repairing = saves.at(-1).turn + 1;
     try { await store.write(file, { ...data, ...(TIME.test(time) && { updated: new Date(Date.parse(time) + 1).toISOString() }) }, body, now); } finally { store.repairing = 0; }
   }
-  store.undone.delete(address);
-  store.recent.delete(address); // this change is a save of its own
+  store.undone.delete(address); // the repair is a save of its own
 }
 
 // Does the change from `old` to `mine` again. A property that has another value now is the work of another device and stays.
