@@ -456,6 +456,17 @@ test("a toolbar that does not come gives the row of Pencils back", async () => {
   noFaults();
 });
 
+test("a toolbar that comes late takes the row of Pencils away again", async () => {
+  await card();
+  await page.evaluate(() => { const bar = window.app.mobileToolbar; window.late = bar.update; bar.update = () => {}; });
+  await write("Plain words");
+  await expect(row()).toBeVisible();
+  await page.evaluate(() => { const bar = window.app.mobileToolbar; bar.update = window.late; bar.update(); });
+  await expect(bar()).toBeVisible();
+  await expect(row(), "the person writes nothing more").toBeHidden();
+  noFaults();
+});
+
 test("on a desktop nothing changes", async () => {
   await openCardsIn("A panel in the view");
   await openPlace("List");

@@ -87,6 +87,12 @@ export function textBar(plugin) {
     plugin.addCommand({ id, name, checkCallback: (asks) => { const can = ours() && (id !== "text-preview" || text?.preview); if (can && !asks) view.send({ tool }); return Boolean(can); } });
   }
   const shown = () => Boolean(bar.wrapperEl?.isConnected); // isVisible is true also when the toolbar stopped before its end
+  const check = () => { // again until the toolbar is there: on a slow device it can come late, and the row goes away then
+    timer = 0;
+    if (!editor.hasFocus()) return;
+    view.send({ bar: shown() });
+    if (!shown()) timer = setTimeout(check, 1000);
+  };
   const close = (from) => {
     if (from !== view || !text) return;
     text = null;
@@ -104,8 +110,7 @@ export function textBar(plugin) {
       last = { view, ...text };
       workspace.activeEditor = context;
       bar.update();
-      if (shown() && !timer) return;
-      timer ||= setTimeout(() => { timer = 0; if (editor.hasFocus()) view.send({ bar: shown() }); }, 1000);
+      timer ||= setTimeout(check, 1000);
     },
   };
 }
