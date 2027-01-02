@@ -259,13 +259,14 @@ const differs = (data, before) => Object.keys({ ...data, ...before }).filter((ke
 // week, so the version can be one that this device does not know. With no correct time, this is so for all versions.
 const WEEK = 7 * 86_400_000;
 function bases({ all, first, since }, { data, body }) {
-  const exact = all.filter((one) => one.data.updated === data.updated), known = all.slice(first), { created, updated } = known[0]?.data || {}, from = (Date.parse(data.updated) || WEEK) - WEEK;
+  const named = (one) => same(one.data.saved_as, short(data.saved_as)); // two devices can save in the same millisecond
+  const exact = all.filter((one) => one.data.updated === data.updated && named(one)), known = all.slice(first), { created, updated } = known[0]?.data || {}, from = (Date.parse(data.updated) || WEEK) - WEEK;
   if (exact.length) return { like: exact, week: exact };
   if (!known.length || (since > from && updated !== created && !(Math.abs(Date.parse(updated) - Date.parse(created)) < 1000) && !(Date.parse(updated) <= from))) return { like: [], week: [] };
-  const past = known.filter((one) => !(Date.parse(one.data.updated) > Date.parse(data.updated))), named = past.filter((one) => one.data.saved_as === data.saved_as);
-  const counts = (named.length ? named : past.length ? past : known).map((one) => [differs(data, one.data).length + (one.body !== hash(body.trim())), one]), least = Math.min(...counts.map(([count]) => count));
-  const like = counts.filter(([count]) => count === least).map(([, one]) => one);
-  return { like, week: [...like, ...past.filter(({ at }) => at > from)] };
+  const past = known.filter((one) => !(Date.parse(one.data.updated) > Date.parse(data.updated))), of = past.filter(named);
+  const counts = (of.length ? of : past.length ? past : known).map((one) => [differs(data, one.data).length + (one.body !== hash(body.trim())), one]), least = Math.min(...counts.map(([count]) => count));
+  const near = counts.filter(([count]) => count === least).map(([, one]) => one);
+  return { like: near, week: [...near, ...past.filter(({ at }) => at > from)] };
 }
 // A repair gives a damaged time the value of the present file, and this file would then be its newest version.
 const timeOf = (text, time) => (text.match(/^updated: *["']?(.*?)["']?\s*$/m)?.[1] === time ? time : "");

@@ -86,6 +86,19 @@ test("both devices change the same text of a card or a document that gets a new 
   assert.deepEqual(said.map(({ title, copy }) => [title, copy.startsWith(`${title} (another device, `)]).sort(), [["Dig the beds", true], ["The brief", true]]);
 });
 
+// The time of a save finds the version that the phone had. Here it is the time of a later version, with the new name.
+test("a phone saves a card with the old name in the same millisecond as the home device one with the new name: both texts stay", async () => {
+  const { desk, phone, sync } = await devices(), url = "/p-garden01/tasks/t-one00001", old = `${P}/tasks/Dig.md`;
+  await change(desk.store, url, { title: "Dig the beds" });
+  const { updated } = await change(desk.store, url, { body: "First line.\n\nLast line.\n\nText from the desk." });
+  await change(desk.store, url, { priority: "high" }); // the version from before is in the log now
+  await change(phone.store, url, { body: "First line.\n\nText from the phone.\n\nLast line." });
+  phone.memory.put(old, read(phone.memory, old).replace(/^updated: .*$/m, `updated: ${updated}`));
+  phone.store.changed(`/${old}`);
+  const text = (await sync()).tasks.map(({ body }) => body).join("\n");
+  for (const one of ["desk", "phone"]) assert.ok(text.includes(`Text from the ${one}.`), one);
+});
+
 test("a project gets a new name while a phone with no connection works in it: all its work is in the new folder", async () => {
   const { desk, phone, sync } = await devices();
   await draw(desk.store, "n-desk");
