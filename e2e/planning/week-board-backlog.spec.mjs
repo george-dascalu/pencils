@@ -23,12 +23,12 @@ test.beforeEach(async () => {
   }
 });
 const board = (page) => page.locator('.week-board-backlog');
-const onBoard = (page) => board(page).locator('.week-board-title').evaluateAll(els => els.map(el => el.textContent.replace(/^BL-\d+ /, '')).sort());
+const onBoard = (page) => board(page).locator('.week-board-title').evaluateAll(els => els.map(el => el.textContent.replace(/^\w+-\d+ /, '')).sort());
 // A card's place on the board, from its own box.
 const place = (page, title) => board(page).locator('.week-board-card', { hasText: title }).evaluate(el => ({ x: el.offsetLeft, y: el.offsetTop, z: getComputedStyle(el).zIndex }));
-async function open(page) {
+async function open(page, project = app.project) {
   await page.clock.setFixedTime(new Date('2026-11-04T12:00:00'));
-  await page.goto(`${app.base}/#project/${app.project.id}/calendar`);
+  await page.goto(`${app.base}/#project/${project.id}/calendar`);
   await (await reveal(page.locator('#calendar-mode'))).selectOption('board');
   await expect(page.locator('.week-board')).toBeVisible();
 }
@@ -184,6 +184,27 @@ test('a card dropped on the Unscheduled board loses its dates; one dragged to a 
   await drag(page, 'Meeting', { x: cell.x + cell.width / 2, y: cell.y + cell.height / 2 });
   await expect.poll(async () => { const t = await saved(app.meeting.id); return [t.due, t.backlog]; }).toEqual([day, kept]);
   await expect.poll(() => onBoard(page)).toEqual(['Draft', 'Legacy', 'Plan']);
+});
+
+// F0.25-22: such a card is never done, so it is always one to plan. A tracker is not work to plan.
+test('a card of a type without a status goes to Unscheduled and back to a day, and a tracker stays out', async ({ page }) => {
+  const project = await app.store.createProject({ title: 'Meals', key: 'ML', schema: { types: ['task', 'meal', 'tracker'], types_no_status: ['meal', 'tracker'] } });
+  const meal = (title) => app.store.createTask(project.id, { title, type: 'meal', due: day }), soup = await meal('Soup');
+  await meal('Porridge');
+  await app.store.createTask(project.id, { title: 'Water', type: 'tracker', log: ['Water: glass'] });
+  await open(page, project);
+  await drag(page, 'Soup', async () => {
+    const area = await board(page).locator('.week-board-backlog-board').boundingBox();
+    return { x: area.x + area.width - 120, y: area.y + 40 };
+  });
+  await expect.poll(() => onBoard(page)).toEqual(['Soup']);
+  await page.locator('.week-board-cell .week-board-card', { hasText: 'Porridge' }).click({ button: 'right' });
+  await page.getByRole('button', { name: 'Unschedule', exact: true }).click();
+  await expect.poll(() => onBoard(page)).toEqual(['Porridge', 'Soup']);
+  const cell = await page.locator(`.week-board-cell[data-calendar-date="${day}"]`).first().boundingBox();
+  await drag(page, 'Soup', { x: cell.x + cell.width / 2, y: cell.y + cell.height / 2 });
+  await expect.poll(async () => (await app.store.snapshot(project.id)).tasks.find(t => t.id === soup.id).due).toBe(day);
+  await expect.poll(() => onBoard(page)).toEqual(['Porridge']);
 });
 
 test('the Unscheduled board can be made taller or shorter, and keeps its height', async ({ page }) => {
