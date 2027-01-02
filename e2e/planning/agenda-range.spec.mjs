@@ -82,7 +82,7 @@ onDevices(['desktop', 'ipad'], () => {
       const options = page.locator('.planning-options');
       const order = await options.evaluate(el => [...el.children].filter(c => c.getClientRects().length).map(c => c.querySelector('#calendar-mode') ? 'layout' : 'own'));
       expect(order.at(-1), `${mode}: the shared menu last`).toBe('layout');
-      expect(order.slice(0, -1), `${mode}: its own control first, with no line between them (F0.24-97)`).toEqual(mode === 'month' ? [] : ['own']);
+      expect(order.slice(0, -1), `${mode}: its own control first, with no line between them (F0.24-100)`).toEqual(mode === 'month' ? [] : ['own']);
       spots[mode] = Math.round((await page.locator('#calendar-mode-button').boundingBox()).x);
     }
     expect(spots.week, 'Week keeps the shared controls where Month has them').toEqual(spots.month);

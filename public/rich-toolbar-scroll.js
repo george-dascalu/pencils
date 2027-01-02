@@ -42,7 +42,7 @@ export function installToolbarScroll(shell) {
   };
 }
 
-// In a card's text and in comments nothing scrolls (F0.24-95): the "…" menu has the tools used least, and it takes the tools that do
+// In a card's text and in comments nothing scrolls (F0.24-98): the "…" menu has the tools used least, and it takes the tools that do
 // not fit in the row, in the order of their `data-spill`. Without the menu (Markdown, Preview) the row has the buttons of the modes.
 export function installToolbarFit(shell) {
   const row = shell.querySelector(".rich-toolbar"), groups = row.querySelector(".rich-format-groups"), modes = row.querySelector(".rich-modes"), buttons = [...modes.children];

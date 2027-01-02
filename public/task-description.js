@@ -25,7 +25,7 @@ export function taskDescription(form, markdown, icon, project) {
   );
   const dialog = form.closest("dialog");
   const section = form.querySelector(".task-description");
-  // At rest it is only its text and Expand, and its tools show while a person writes in it or uses them (F0.24-96).
+  // At rest it is only its text and Expand, and its tools show while a person writes in it or uses them (F0.24-99).
   const life = new AbortController(), until = { capture: true, signal: life.signal };
   const inside = (target) => section.contains(target.closest?.(".inline-rich, .markdown-source, .task-rich-tools, .description-resize") ?? null);
   const edit = ({ target }) => {

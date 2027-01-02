@@ -100,7 +100,7 @@
   border-radius: 5px;
 }
 /* A planned card is a pastel fill of its status colour with a thin line of the same colour, in the Calendar and on the
-   Timeline. It has no bar at its left (F0.24-94): only an event from another calendar has one. */
+   Timeline. It has no bar at its left (F0.24-97): only an event from another calendar has one. */
 :root { --plan-fill: 17%; --plan-line: 40%; }
 :root[data-theme="dark"] { --plan-fill: 26%; --plan-line: 50%; }
 .calendar-task[data-task-color] {

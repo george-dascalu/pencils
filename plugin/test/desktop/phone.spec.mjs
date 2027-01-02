@@ -165,7 +165,7 @@ test("on a desktop the Calendar keeps its search in its bar, and the header has 
   noFaults();
 });
 
-// Owner request, 1 January 2027: in Obsidian the bar started 12px inside the calendar, and Week had two scrollbars (F0.24-97).
+// Owner request, 1 January 2027: in Obsidian the bar started 12px inside the calendar, and Week had two scrollbars (F0.24-100).
 test("the Calendar bar lines up with the calendar, and a part without a scrollbar in the app has none in a tab", async () => {
   await openPlace("Calendar");
   await inTab().locator("#calendar-mode").selectOption("week", { force: true });

@@ -52,7 +52,7 @@ for (const [device, width] of [["phone", 390], ["ipad-portrait", 834], ["desktop
       await expect(title, "Direct taps can edit task titles").toBeFocused();
       expect(await page.evaluate(() => window.textFocusEvents), "the focus recorder sees text fields").not.toEqual([]);
       const description = page.locator("#task-form .task-description");
-      await click(description.locator(".inline-rich")); // its tools show while a person writes in it (F0.24-96)
+      await click(description.locator(".inline-rich")); // its tools show while a person writes in it (F0.24-99)
       await passive(page, () => richTool(description, "Markdown", touch ? "tap" : "click"), "Task Markdown mode");
       await passive(page, async () => { await chooseCardPane(page, 'comments'); await page.locator(".task-comments-panel").waitFor(); }, "Open comments");
       const comment = page.locator(".task-comments-panel .inline-rich");

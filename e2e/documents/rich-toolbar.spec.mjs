@@ -1,5 +1,5 @@
 // One formatting toolbar everywhere (description, comments, documents, board text) with the same control set. In a card's text
-// and its comments nothing scrolls (F0.24-95): the tools used least, and those that do not fit, are in a "…" menu. The toolbar
+// and its comments nothing scrolls (F0.24-98): the tools used least, and those that do not fit, are in a "…" menu. The toolbar
 // of a document scrolls sideways with snap and edge indicators on narrow screens.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { openList } from "../helpers/menu-controls.mjs";

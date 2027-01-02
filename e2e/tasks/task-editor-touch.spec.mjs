@@ -46,7 +46,7 @@ const reviewTests = (device, phone) => {
       await openCard(page, device, app.review);
       await chooseCardSection(page, "Relationships");
       const tools = form(page).locator(".task-description > .task-rich-tools");
-      await form(page).locator(".task-description .inline-rich").tap(); // the tools show while a person writes (F0.24-96)
+      await form(page).locator(".task-description .inline-rich").tap(); // the tools show while a person writes (F0.24-99)
       const identity = await form(page).locator(".task-identity-row").boundingBox();
       const title = await form(page).locator('[name="title"]').boundingBox();
       expect(identity.y + identity.height, "Type/ID are above the title").toBeLessThanOrEqual(title.y);
@@ -67,7 +67,7 @@ const reviewTests = (device, phone) => {
       await page.keyboard.press("Escape");
       await expect(page.locator(".confirm-popover")).toHaveCount(0);
       await expect(form(page)).toBeVisible();
-      // Nothing scrolls (F0.24-95): Markdown is in the "…" menu.
+      // Nothing scrolls (F0.24-98): Markdown is in the "…" menu.
       await form(page).locator(".task-description .inline-rich").tap();
       await tools.locator(".rich-format-menu > summary").tap();
       await page.keyboard.press("Escape");

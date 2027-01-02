@@ -155,7 +155,7 @@ onDevices(["phone"], () => {
     await page.goto(url("list"));
     await page.locator(`[data-action=task-open][data-id="${app.dated.id}"]:visible`).first().tap();
     const description = page.locator("#task-form .task-description");
-    await richTool(description, "Link", "tap"); // in the "…" menu (F0.24-95), so the focus goes to that button
+    await richTool(description, "Link", "tap"); // in the "…" menu (F0.24-98), so the focus goes to that button
     await expect(description.locator(".rich-more-menu > summary")).toBeFocused();
     await expect(description.getByLabel("Link URL")).toBeVisible();
     expect(await typing(page)).toBe(null);

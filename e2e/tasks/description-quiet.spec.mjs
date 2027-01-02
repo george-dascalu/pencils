@@ -1,4 +1,4 @@
-// The description of a card is only its text until a person writes in it (owner decision, F0.24-96). Then the text and its tools
+// The description of a card is only its text until a person writes in it (owner decision, F0.24-99). Then the text and its tools
 // are one soft fill, with the tools at the bottom, so that the text does not move.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { richTool } from "../helpers/rich-tools.mjs";
