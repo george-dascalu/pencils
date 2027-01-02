@@ -2,7 +2,7 @@
 
 Part of the project rules. `AGENTS.md` has the rules that hold in every area; read it first.
 
-- The cards with no date are in a list that floats over the days of Month, Week and Agenda (owner choice, F0.25-20; `public/calendar-unscheduled.js`, `e2e/planning/calendar-unscheduled.spec.mjs`). The Planner has its own Unscheduled board.
+- The cards with no date are in a list that floats over the days of Month, Week and Agenda (owner choice, F0.25-19; `public/calendar-unscheduled.js`, `e2e/planning/calendar-unscheduled.spec.mjs`). The Planner has its own Unscheduled board.
   - The list is a part of `#view-content`, not a popover. It stays open while the days move, while a card opens and after each drop. Only its button, its close button and Escape close it. A new page starts without it.
   - Its head moves it and its corner changes its size. A move saves `x` and `y`; a new size saves all four numbers (`calendar-unscheduled-box`). `calendar.css` keeps the list on the page and above the bottom bar, so do not correct a saved place for a smaller page.
   - The full row is the handle, with no dots. A finger pulls a row to the side, or holds it first and then moves it in any direction. A swipe up or down scrolls the list.

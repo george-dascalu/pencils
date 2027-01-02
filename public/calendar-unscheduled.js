@@ -1,4 +1,4 @@
-// The cards with no date, in a list that floats over the days of Month, Week and Agenda (owner choice, F0.25-20). It is a part
+// The cards with no date, in a list that floats over the days of Month, Week and Agenda (owner choice, F0.25-19). It is a part
 // of the calendar's page, and it stays open while the days move and while cards go to them. Its head moves it and its corner
 // changes its size; calendar.css keeps it inside the page, so a smaller page needs no new place. calendar.js drags its rows.
 import { calendarFilterDefaults } from "./calendar-create-model.js";

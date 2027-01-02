@@ -152,7 +152,7 @@
 .agenda-fields > .row-due { display: flex; align-items: center; justify-content: center; flex: 0 0 var(--agenda-date-width); min-width: var(--control-height); white-space: nowrap; }
 .agenda-fields .row-date-summary { overflow: hidden; text-overflow: ellipsis; }
 .agenda-fields .row-date-short { display: none; }
-/* The cards with no date float over the days (F0.25-20, calendar-unscheduled.js). The place and the size that a person gives
+/* The cards with no date float over the days (F0.25-19, calendar-unscheduled.js). The place and the size that a person gives
    are in --x, --y, --w and --h. These rules keep the list on the page, above the bottom bar, at each size of the page. */
 .calendar-unscheduled {
   --w: 360px; --h: 440px; --x: 0px; --y: 8px; --below: var(--tabbar-clearance, 0px);

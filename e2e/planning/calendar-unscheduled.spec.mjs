@@ -1,4 +1,4 @@
-// Owner request, 2 January 2027 (F0.25-20): the cards with no date are in a list that floats over the days. "I can move the week
+// Owner request, 2 January 2027 (F0.25-19): the cards with no date are in a list that floats over the days. "I can move the week
 // horizontally", so it stays open, and "let me resize it". The full row takes a card to a day, and the most important card is first.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { reveal } from "../helpers/menu-controls.mjs";

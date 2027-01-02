@@ -5,7 +5,7 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Changed
-- **F0.25-20** In the Calendar, the list of cards with no date floats over the days and stays open.
+- **F0.25-19** In the Calendar, the list of cards with no date floats over the days and stays open.
   - Move the days, open a card or plan one card after the other: the list stays until you close it.
   - Drag its corner to change its size, and drag its title to move it. It opens again at the same place and size.
   - Drag the full row to a day. With a finger, pull the card to the side, or hold it first. The six dots are gone.
