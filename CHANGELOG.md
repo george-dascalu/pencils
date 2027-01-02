@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.25.14 — 2027-01-02
 
 ### Fixed
 - **F0.25-13** On iPhone and iPad, a swipe in Week, the Planner and the Timeline has one direction, as in the Table.
