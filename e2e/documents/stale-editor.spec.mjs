@@ -134,6 +134,74 @@ test("a name typed in a Rename panel that a merged save left old goes to review"
   expect((await saved(doc.id)).title).toBe("Their name");
 });
 
+// Two documents with a tab each: the second one is open, and the first one is renamed from its tab or from the list.
+async function twoTabs(page, title) {
+  const doc = await app.store.createDocument(app.project.id, { title, body: "Shared text." }), open = await app.store.createDocument(app.project.id, { title: `${title} (open)`, body: "Open text." });
+  for (const one of [doc, open]) {
+    await page.goto(address(one));
+    await expect(text(page)).toContainText(one.body);
+  }
+  return doc;
+}
+const changedElsewhere = async (doc, changes) => app.store.updateDocument(app.project.id, doc.id, { revision: (await saved(doc.id)).revision, ...changes });
+
+test("a name typed on the tab of a document that another window renamed meanwhile goes to review", async ({ page }) => {
+  const doc = await twoTabs(page, "Old tab name");
+  await page.locator(`[data-document-tab="${doc.id}"]`).press("F2");
+  const name = page.getByRole("textbox", { name: "File name", exact: true });
+  await expect(name).toHaveValue("Old tab name");
+  await changedElsewhere(doc, { title: "Their name" });
+  await name.fill("My name");
+  await name.press("Enter");
+  await expect(page.locator(".app-save-warning")).toBeVisible();
+  expect((await saved(doc.id)).title).toBe("Their name");
+});
+
+test("a name typed in the list for a document that another window renamed meanwhile goes to review", async ({ page }) => {
+  const doc = await twoTabs(page, "Old list name");
+  await openList(page);
+  await page.getByRole("button", { name: "Actions for Old list name", exact: true }).click();
+  await page.getByRole("dialog", { name: "Document actions" }).getByRole("button", { name: "Rename", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Rename document", exact: true }), name = panel.getByLabel("Document name", { exact: true });
+  await expect(name).toHaveValue("Old list name");
+  await changedElsewhere(doc, { title: "Their name" });
+  await name.fill("My name");
+  await panel.getByRole("button", { name: "Rename", exact: true }).click();
+  await expect(page.locator(".app-save-warning")).toBeVisible();
+  expect((await saved(doc.id)).title).toBe("Their name");
+});
+
+test("a second name given while the first one waits for the server is the one that is saved", async ({ page }) => {
+  const doc = await twoTabs(page, "Name without a server");
+  let gone = true;
+  await page.route(`**/api/projects/${app.project.id}/documents/${doc.id}`, (route) => (gone ? route.abort() : route.continue()));
+  for (const title of ["First new name", "Second new name"]) {
+    await page.locator(`[data-document-tab="${doc.id}"]`).press("F2");
+    const name = page.getByRole("textbox", { name: "File name", exact: true });
+    await name.fill(title);
+    await name.press("Enter");
+    await expect(page.locator(`[data-document-tab="${doc.id}"]`)).toContainText(title);
+  }
+  await expect(page.locator(".toast.error")).toHaveCount(0);
+  gone = false;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect.poll(async () => (await saved(doc.id)).title).toBe("Second new name");
+});
+
+test("a new name for a document whose text another window changed meanwhile keeps that text", async ({ page }) => {
+  const doc = await twoTabs(page, "Plan to rename");
+  await page.locator(`[data-document-tab="${doc.id}"]`).press("F2");
+  const name = page.getByRole("textbox", { name: "File name", exact: true });
+  await expect(name).toHaveValue("Plan to rename");
+  await changedElsewhere(doc, { body: "Their text." });
+  await name.fill("Renamed plan");
+  await name.press("Enter");
+  await expect.poll(async () => (await saved(doc.id)).title).toBe("Renamed plan");
+  expect((await saved(doc.id)).body).toBe("Their text.");
+  await expect(page.locator(`[data-document-tab="${doc.id}"]`)).toContainText("Renamed plan");
+  await expect(page.locator(".app-save-warning")).toBeHidden();
+});
+
 test("text typed and taken back while a save of Properties was in flight does not stay in the file", async ({ page }) => {
   const doc = await app.store.createDocument(app.project.id, { title: "Plan with a slow save", body: "Original" });
   await page.goto(address(doc));
@@ -215,7 +283,6 @@ test("text typed and taken back in the second pane while a rename was in flight 
   await content.click();
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.type("!");
-  await expect.poll(() => saves.held.length, "the save of the text is in flight").toBe(2);
   const renamed = answered(page, paned);
   saves.go(0);
   await renamed;

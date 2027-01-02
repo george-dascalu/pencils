@@ -83,7 +83,7 @@ export function taskRowEditor(ctx) {
     clearTimeout(paintTimer);
     paintTimer = setTimeout(() => repaint(project, view), 0);
   }
-  async function save(id, changes, _, shown = stillShown(id, changes)) {
+  async function save(id, changes, _, shown) {
     const project = state.project.id,
       view = state.view;
     const pending = patchTask(id, changes, false, shown);

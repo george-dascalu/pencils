@@ -237,6 +237,7 @@ export const TIERS = [
     "e2e/tasks/kept-draft.spec.mjs", // a draft on offer stays until the answer (data safety)
     "e2e/tasks/reopen-during-save.spec.mjs", // a card that opens again while its save is on its way (data safety)
     "e2e/tasks/stale-fields.spec.mjs", // an edit of a card field that a merged save left old (data safety)
+    "e2e/tasks/stale-views.spec.mjs", // a drag, a bulk edit or a board field of a card that a merged save left old (data safety)
     "e2e/tasks/closed-tab-drafts.spec.mjs", // a draft of a closed tab that waits for a review (data safety)
     "e2e/tasks/create-another.spec.mjs", // create cards, failed create, Create another
     "e2e/tasks/task-all-day.spec.mjs", // toggle All day on a card

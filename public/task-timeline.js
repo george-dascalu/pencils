@@ -322,7 +322,7 @@ export function timelineInteractions(ctx, onOption) {
     try {
       const [change] = relationshipChanges(state.tasks, state.config, l.from, l.end === "due" ? "blocks" : "blocked-by", l.target);
       const next = change?.changes.dependencies;
-      if (next && next.length !== (task(change.id)?.dependencies || []).length) await patchTask(change.id, change.changes);
+      if (next && next.length !== (task(change.id)?.dependencies || []).length) await patchTask(change.id, change.changes, true, {}); // made from the record
     } catch (err) {
       toast(err.message, true);
     }

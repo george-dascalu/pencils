@@ -132,6 +132,7 @@ export function cardMenu(ctx) {
       const field = row.dataset.cardField, name = FIELDS.find(([f]) => f === field)[1];
       if (sub?.row === row) return viaKeys && focusIn(sub.element, 0);
       closeSub(false);
+      look();
       if (narrow) {
         // Phones: the choices take the menu's place, with a row back to it.
         panel.dataset.cardSub = field;
@@ -163,9 +164,15 @@ export function cardMenu(ctx) {
     const markMixed = (root) => root.querySelectorAll("[data-mixed]").forEach((box) => { box.indeterminate = true; });
     function back() {
       delete panel.dataset.cardSub;
+      look();
       panel.innerHTML = restore();
       focusIn(panel, 0);
     }
+    // The cards as the menu showed them when it was drawn: a save can bring another writer's value while it is open.
+    let seen;
+    const look = () => { seen = new Map(cards().map((t) => [t.id, { ...t }])); };
+    const shownThen = (t, changes) => Object.fromEntries(Object.keys(changes).map((key) => [key, seen.get(t.id)?.[key]]));
+    look();
     let hover;
     panel.addEventListener("pointerover", (event) => {
       if (event.pointerType !== "mouse" || narrow) return;
@@ -186,15 +193,15 @@ export function cardMenu(ctx) {
       close(!["dates", "open"].includes(el.dataset.cardAction));
       if (el.dataset.cardSet) {
         const field = el.dataset.cardSet, val = el.dataset.value;
-        return change(list, () => ({ [field]: val }));
+        return change(list, () => ({ [field]: val }), shownThen);
       }
-      await act(el.dataset.cardAction, list, opener);
+      await act(el.dataset.cardAction, list, opener, shownThen);
     });
     panel.addEventListener("change", (event) => {
       const box = event.target.closest("[data-card-tag]");
       if (!box) return;
-      const name = box.dataset.cardTag;
-      void change(cards(), (t) => ({ tags: box.checked ? [...new Set([...(t.tags || []), name])] : (t.tags || []).filter((x) => x !== name) })).then(() => {
+      const name = box.dataset.cardTag; // made from the record: it adds or removes one tag
+      void change(cards(), (t) => ({ tags: box.checked ? [...new Set([...(t.tags || []), name])] : (t.tags || []).filter((x) => x !== name) }), () => ({})).then(() => {
         const value = panel.querySelector('[data-card-field="tags"] .card-menu-value');
         if (value) value.innerHTML = valueOf("tags");
       });
@@ -202,6 +209,7 @@ export function cardMenu(ctx) {
     const valueOf = (field) => value(field, cards());
     panel.addEventListener("input", (event) => {
       if (!event.target.matches("[data-card-search]")) return;
+      look();
       event.target.nextElementSibling.innerHTML = people(cards(), event.target.value);
     });
     // Escape and the left arrow step back from the choices before the menu closes (anchored-panel.js).
@@ -229,9 +237,9 @@ export function cardMenu(ctx) {
       }
     }, true);
   }
-  async function change(cards, changes) {
+  async function change(cards, changes, shown) {
     // Each card's own change, drawn at once; failures (such as a move the workflow forbids) report.
-    const saves = cards.map((t) => patchTask(t.id, changes(t), false));
+    const saves = cards.map((t) => { const next = changes(t); return patchTask(t.id, next, false, shown(t, next)); });
     renderApp();
     const failed = (await Promise.allSettled(saves)).find((r) => r.status === "rejected");
     if (failed) {
@@ -239,14 +247,14 @@ export function cardMenu(ctx) {
       renderApp();
     }
   }
-  async function act(action, cards, opener) {
+  async function act(action, cards, opener, shown) {
     const one = cards.length === 1, t = cards[0], count = `${cards.length} cards`;
     try {
       if (action === "open") return taskDialog(t.id);
       if (action === "new-window") return openItemWindow("card", t.project || state.project.id, t.id);
       // Beside the card, or the card drawn again in its place.
       if (action === "dates") return dates.open(t.id, () => (opener?.isConnected ? opener : cardElement(t.id)));
-      if (action === "unschedule" && one && calendarRange(t) && !sourceReadOnly(t, "due")) return change(cards, clearSchedule);
+      if (action === "unschedule" && one && calendarRange(t) && !sourceReadOnly(t, "due")) return change(cards, clearSchedule, shown);
       if (action === "copy-id") {
         const text = cards.map(idOf).join("\n");
         await copyText(text, opener);
@@ -254,7 +262,7 @@ export function cardMenu(ctx) {
       }
       if (action === "archive") {
         const archived = !cards.every((c) => c.archived);
-        await change(cards, () => ({ archived }));
+        await change(cards, () => ({ archived }), shown);
         return toast(`${one ? "Card" : count} ${archived ? "archived" : "unarchived"}.`);
       }
       if (action === "duplicate") {

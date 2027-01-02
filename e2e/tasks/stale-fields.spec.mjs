@@ -8,8 +8,9 @@ import { DEFAULT_SCHEMA } from "../../server/model.js";
 const app = useApp(async (store) => ({ project: await store.createProject({ title: "Stale fields", key: "SF", schema: { ...DEFAULT_SCHEMA, fields: [{ id: "site", name: "Site", type: "text" }, { id: "ref", name: "Ref", type: "text" }] } }) }));
 const saved = async (id) => (await app.store.snapshot(app.project.id)).tasks.find((t) => t.id === id);
 const anotherWriter = async (card, changes) => app.store.updateTask(app.project.id, card.id, { revision: (await saved(card.id)).revision, ...changes });
-// No live update: the page learns of the other writer's change only from its own save.
-const noLiveUpdates = (page) => page.route(/\/delta\?since=/, (route) => route.fulfill({ json: { version: 0, records: [] } }));
+// The live refresh gets no answer: the page learns of the other writer's change only from its own save, and the view is
+// not drawn again after it (stale-views.spec.mjs has the draw).
+const noLiveUpdates = (page) => page.route(/\/delta\?since=/, () => {});
 // Lets the first `free` saves of a card go, and holds each later one until the test lets it go.
 async function holdSaves(page, card, free = 0) {
   const saves = { held: [], open: false, all: () => { saves.open = true; saves.held.forEach((go) => go()); } };

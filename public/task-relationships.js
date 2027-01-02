@@ -287,7 +287,7 @@ export function taskRelationshipsEditor(ctx, form, { flush, changed }) {
     const value = input.value, restore = document.activeElement === input;
     busy = true; input.disabled = true;
     try {
-      await patchTask(target, { [field]: value }, false);
+      await patchTask(target, { [field]: value }, false, {}); // each change in the queue draws these rows
       const entry = sync.entries.get(url(target));
       if (entry?.error || entry?.conflict) say(entry.error || "Edit retained. Review this pending save in Recovery.", true);
       else say("");
@@ -380,7 +380,7 @@ export function taskRelationshipsEditor(ctx, form, { flush, changed }) {
           else staged.set(patch.id, { ...(staged.get(patch.id) || {}), ...patch.changes });
         } else {
           pending.add(url(patch.id));
-          await patchTask(patch.id, patch.changes, false);
+          await patchTask(patch.id, patch.changes, false, {}); // made from the record
           if (active()) changed(patch.id);
           if (sync.entries.has(url(patch.id))) break;
         }
@@ -448,7 +448,7 @@ export function taskRelationshipsEditor(ctx, form, { flush, changed }) {
         const mapped = Object.fromEntries(
           Object.entries(changes).map(([key, value]) => [key, Array.isArray(value) ? value.map(swap) : swap(value)]),
         );
-        await patchTask(taskId, mapped, false);
+        await patchTask(taskId, mapped, false, {});
         changed(taskId);
       }
       staged.clear();
