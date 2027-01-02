@@ -2,13 +2,15 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## 0.25.12 — 2027-01-02
+## Unreleased
 
 ### Fixed
 - **F0.25-13** On iPhone and iPad, a swipe in Week, the Planner and the Timeline has one direction, as in the Table.
   - The first movement chooses: the days, or the hours and the rows. The swipe keeps that direction when your finger turns.
   - A fast swipe goes on past your finger, slows down, and stops on a day.
 - **F0.25-14** In Week, the hours stay where they are when a day with many all-day cards leaves the view. Before, they went to the top.
+
+## 0.25.12 — 2027-01-02
 
 ### Fixed
 - **F0.25-12** A warning or the line "Local server unavailable" no longer breaks the view below it.
