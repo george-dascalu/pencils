@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.25.8 — 2027-01-02
 
 ### Added
 - **F0.25-7** In Obsidian, two new links help you to make iPhone shortcuts.
