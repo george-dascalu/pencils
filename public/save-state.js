@@ -12,7 +12,7 @@ export function copyBanner(at, online, held) {
 // Obsidian is not a browser, so there the texts below say "device".
 export const here = text => !globalThis.pencilsHost ? text : text
   .replace(/in this browser/g, "on this device").replace(/(t)his browser/gi, "$1his device")
-  .replace(/Browser (.)/g, (all, letter) => letter.toUpperCase()).replace(/browser storage/g, "storage");
+  .replace(/Browser (d|s)(raft|torage)/g, (all, letter, rest) => letter.toUpperCase() + rest).replace(/browser (draft|storage)/g, "$1");
 // Shared language for durable browser drafts and confirmed server writes.
 export function saveState(
   entries = [],

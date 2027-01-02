@@ -23,7 +23,7 @@ import { confirmAction } from "./confirm-popover.js";
 import { priorityOptions as priorities, priorityLabels, priorityLabel, defaultPriority } from "./task-priority.js";
 import { browserNavigation } from "./navigation.js";
 import { installEdgeSwipeGuard, installPageZoomGuard, installAxisLockedScroll } from "./scroll-gestures.js";
-import { saveState, saveIssue, copyBanner } from "./save-state.js";
+import { here, saveState, saveIssue, copyBanner } from "./save-state.js";
 import { forgetOfflineCopies, keepOfflineCopy, offlineCopy } from "./offline-copy.js";
 import { appStatus } from "./app-status.js";
 import {sourceLabel, sourceReadOnly, readOnlyCard, READ_ONLY} from "./source-model.js";
@@ -1460,7 +1460,7 @@ function closeDialog(force = false, { confirmDirty = true, keepDraft = false, re
         };
         notice.querySelector("[data-keep-draft]").onclick = () => closeDialog(false, { keepDraft: true });
       }
-      notice.querySelector("p").textContent = `${saveFault(form)} You can also keep this edit as a browser draft.`;
+      notice.querySelector("p").textContent = here(`${saveFault(form)} You can also keep this edit as a browser draft.`);
       notice.querySelector("[data-keep-editing]").focus();
       return false;
     }

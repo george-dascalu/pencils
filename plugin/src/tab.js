@@ -60,10 +60,10 @@ export class TabView extends ItemView {
   scroller = { scrollTop: 0 }; // stands for the scroller in the frame, for Obsidian's full screen
   constructor(leaf, pencils) { super(leaf); this.pencils = pencils; }
   getViewType() { return TAB; }
-  getDisplayText() { return this.form && Platform.isPhone ? this.form : this.place.title || "Pencils"; } // on a phone a card and the form of a new one have the full page
+  getDisplayText() { return (this.form && this.over) || this.place.title || "Pencils"; }
   getIcon() { return iconOf(this.place); }
   getState() { return { ...super.getState(), ...this.place, ...(this.over && { over: this.over }) }; }
-  // over: the card or the form that has the full page of a phone. It is a step of its own, so Back closes it.
+  // over: the name of the card or the form that has the full page of a phone. It is a step of its own, so Back closes it.
   async setState({ project, projectTitle, view, board, title, over = null }, result) {
     if (project && JSON.stringify([project, view, board]) !== JSON.stringify([this.place.project, this.place.view, this.place.board])) {
       const { kind } = this;
@@ -75,9 +75,12 @@ export class TabView extends ItemView {
     } else if (!over && this.over) {
       this.over = null;
       if (this.form) this.send({ press: 'dialog [data-action="dialog-close"]' });
-    } else if (over && this.form && !this.over) {
+      setTimeout(() => this.step(), 500); // a card with a wrong field stays open, and is a step again
+    }
+    if (over && !this.over) {
       this.over = over;
-      result.history = true;
+      if (this.stepping) { this.dress(); result.history = true; }
+      else this.step(); // its card is closed: a link went on from it, Forward, or a new start. So this step goes
     }
     await super.setState({}, result);
     if (this.app.workspace.layoutReady) this.app.workspace.trigger("layout-change"); // the panel marks the new place
@@ -169,7 +172,7 @@ export class TabView extends ItemView {
     const { project, view, board } = this.place;
     return this.kind === "new" ? "#home" : `#project/${project}/${view}${board ? `/${board}` : ""}`;
   }
-  async onClose() { this.clear(); }
+  async onClose() { this.over = null; this.clear(); }
   saved() { return { ...this.app.loadLocalStorage(STORED), ...this.app.loadLocalStorage(UNSAVED) }; }
   keep([key, value]) {
     if (!KEPT.test(key)) return;
@@ -198,9 +201,17 @@ export class TabView extends ItemView {
   }
   send(message) { if (this.port) this.port.postMessage(message); else this.early?.push(message); }
   // A card that opens on a phone is a step for Back. One that closes by its own button takes its step along, but not if the page went on.
-  step() {
-    if (this.form && !this.over) return this.leaf.setViewState({ type: TAB, state: { ...this.place, over: this.form } });
-    if (!this.form && this.over) setTimeout(() => { if (!this.form && this.over) this.leaf.history.back(); }, 300); // not in the published API
+  async step() {
+    if (this.form && !this.over && Platform.isPhone) {
+      this.stepping = true;
+      try { await this.leaf.setViewState({ type: TAB, state: { ...this.place, over: this.form } }); } finally { this.stepping = false; }
+    }
+    if (!this.form && this.over) setTimeout(() => {
+      const { leaf } = this; // its history and its `working` are not in the published API
+      if (this.form || !this.over) return;
+      if (leaf.working) return this.step();
+      if (leaf.history.backHistory.length) leaf.history.back(); else this.over = null;
+    }, 300);
   }
   // The page went to another place by itself, for example from a number on Overview to its cards. The tab follows it.
   async went(hash) {
@@ -223,7 +234,7 @@ export class TabView extends ItemView {
     if (file) return this.pencils.openAttachment(file);
     if (copy !== undefined) return navigator.clipboard.writeText(shared(copy, this.app.vault.getName())).catch(() => new Notice("Obsidian could not copy this."));
     if (keep) return this.keep(keep);
-    if (form !== undefined) { this.form = form; this.dress(); return Platform.isPhone && this.step(); }
+    if (form !== undefined) { this.form = form; this.dress(); return this.step(); }
     if (more) return this.more(more);
     if (typed !== undefined) return this.left?.(typed || (request.unsaved && this.warned)); // another unsaved change has its copy on this device
     if (closed) return void (this.made || this.leaf.detach());

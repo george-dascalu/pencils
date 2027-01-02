@@ -30,6 +30,8 @@ test('in Obsidian the texts say device, because there is no browser (F0.25-23)',
     for (const text of all()) assert.doesNotMatch(text, /browser/i);
     assert.equal(here(saveState([{ error: 'Disk full' }])), 'Pending — changes kept on this device: Disk full');
     assert.equal(here('Browser draft could not be stored'), 'Draft could not be stored');
+    assert.equal(here('You can keep this edit as a browser draft.'), 'You can keep this edit as a draft.');
+    assert.equal(here('"Browser support" has more than 500 frames.'), '"Browser support" has more than 500 frames.');
     assert.equal(here('This browser and another editor changed it.'), 'This device and another editor changed it.');
   } finally { delete globalThis.pencilsHost; }
 });

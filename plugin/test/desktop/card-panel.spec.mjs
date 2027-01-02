@@ -101,6 +101,35 @@ test("on a phone the choice counts too: the panel has the full page between the 
   await expect(header, "and it stays in the List").toHaveText("List");
   await expect(rows().first()).toBeVisible();
   expect(await steps()).toBe(before);
+  const back = page.locator(".mobile-navbar-action-back"), forward = () => page.evaluate(() => window.app.workspace.activeLeaf.history.forwardHistory.length);
+  await page.locator(".mobile-navbar-action-forward").click();
+  await expect.poll(steps).toBe(before + 1);
+  await expect.poll(steps, "a closed card does not come back, and its step goes").toBe(before);
+  await expect(header).toHaveText("List");
+  expect(await forward()).toBeGreaterThan(0);
+  // A card that cannot close stays a step, so the next Back does not leave the List either.
+  await open("A calm workspace");
+  await expect.poll(steps).toBe(before + 1);
+  await title().fill("");
+  for (const time of ["first", "second"]) {
+    await back.click();
+    await expect.poll(steps, `the ${time} Back`).toBe(before);
+    await expect(editor().locator(".task-close-notice")).toContainText("keep this edit as a draft");
+    await expect.poll(steps, "the card is a step again").toBe(before + 1);
+    await expect(header).toHaveText("Card");
+  }
+  await title().fill("A calm workspace");
+  await back.click();
+  await expect(editor()).toHaveCount(0);
+  await expect.poll(steps).toBe(before);
+  await page.locator(`${active} .view-action[aria-label="New card"]`).click();
+  await expect(header).toHaveText("New card");
+  await expect.poll(steps).toBe(before + 1);
+  await back.click();
+  await expect(inTab().locator(".task-create-form"), "Back closes the form of a new card").toHaveCount(0);
+  await expect(header).toHaveText("List");
+  await page.waitForTimeout(900); // longer than the time in which a card becomes a step again
+  expect(await steps(), "and no step is lost or added").toBe(before);
   await openCardsIn(NOTE);
   await open("A calm workspace");
   await expect(page.locator(".pencils-card .cm-sizer > .pencils-head h1")).toHaveText("A calm workspace");
