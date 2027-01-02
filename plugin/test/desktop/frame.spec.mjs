@@ -1,6 +1,6 @@
 // What a closed frame does not have: the clipboard, storage that lasts, and the pictures of the server.
 import { test, expect } from "@playwright/test";
-import { active, app, inTab, lines, noFaults, openPlace, page, rows, start, useObsidian } from "./obsidian.mjs";
+import { active, app, inTab, lines, noFaults, openCardsIn, openPlace, page, rows, start, useObsidian } from "./obsidian.mjs";
 
 useObsidian();
 
@@ -44,6 +44,59 @@ test("the settings of a view stay: a new tab, a moved tab and a restart", async 
   await start();
   await openList();
   await expect(sort()).toHaveValue("priority");
+  noFaults();
+});
+
+test("the size of a card and the place of the Unscheduled list stay: another open tab, a new tab and a restart", async () => {
+  await openCardsIn("A panel in the view");
+  await openPlace("Calendar");
+  const dialog = () => inTab().locator("dialog.task-dialog"), list = () => inTab().locator(".calendar-unscheduled");
+  const width = () => dialog().evaluate((el) => Math.round(el.getBoundingClientRect().width));
+  const place = () => list().evaluate((el) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round); });
+  const openList = async () => { await inTab().locator("[data-calendar-unscheduled]:visible").click(); await expect(list()).toBeVisible(); await expect(list()).not.toHaveAttribute("data-opening"); };
+  const openCard = async () => { await list().locator('[data-action="task-open"]').first().click(); await expect(dialog()).toBeVisible(); };
+  const drag = async (part, dx, dy) => {
+    const at = await part.boundingBox();
+    await page.mouse.move(at.x + 20, at.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(at.x + 20 + dx, at.y + 20 + dy, { steps: 4 });
+    await page.mouse.up();
+  };
+  await page.evaluate(async () => { // the same calendar in a second tab, which is open all the time
+    const { workspace } = window.app, first = workspace.activeLeaf, other = workspace.getLeaf("tab");
+    await other.setViewState(first.getViewState());
+    window.tabs = [first, other];
+    workspace.setActiveLeaf(other, { focus: true });
+  });
+  const go = (n) => page.evaluate((n) => window.app.workspace.setActiveLeaf(window.tabs[n], { focus: true }), n);
+  await openList();
+  await go(0);
+  await openList();
+  await drag(list().locator("> header"), 60, 30);
+  await drag(list().locator(".calendar-unscheduled-size"), 40, -50);
+  const there = await place();
+  await openCard();
+  const before = await width();
+  await inTab().locator(".task-panel-resizer").focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+  const chosen = await width();
+  expect(chosen).toBe(before - 80);
+  await go(1);
+  await openCard();
+  expect(await width(), "the other tab was open before").toBe(chosen);
+  await page.keyboard.press("Escape");
+  await expect(dialog()).toHaveCount(0);
+  await inTab().getByRole("button", { name: "Close Unscheduled" }).click();
+  await openList();
+  expect(await place(), "and the list there").toEqual(there);
+  await closeTab();
+  await app.close();
+  await start();
+  await openPlace("Calendar");
+  await openList();
+  expect(await place(), "after a restart").toEqual(there);
+  await openCard();
+  expect(await width()).toBe(chosen);
   noFaults();
 });
 

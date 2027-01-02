@@ -23,7 +23,7 @@ const NO_CARD = ["board", "settings", "new"]; // a board has its own tools for a
 // The settings of the page stay on this device, and so does work that has no save yet: the next tab saves it, or shows it
 // in its form. Obsidian decides the appearance.
 // shortcut: two open tabs do not see each other's change until one opens again, use a broadcast if that disturbs people
-const STORED = "pencils-page", UNSAVED = "pencils-unsaved", KEPT = /^pencils:(?!appearance|signed-out)/, WORK = /^pencils:(pending|draft|inline):/, LIMIT = 1_000_000;
+const STORED = "pencils-page", UNSAVED = "pencils-unsaved", KEPT = /^pencils:(?!appearance|signed-out)/, WORK = /^pencils:(pending|draft|inline):/, SIZE = /-(box|size|width|height)$/, LIMIT = 1_000_000;
 
 // The tokens of Pencils, and the variables of Obsidian that give their values.
 const LOOK = {
@@ -188,6 +188,7 @@ export class TabView extends ItemView {
     if (typeof value === "string" && !(work && ["[]", "null"].includes(value))) saved[key] = value;
     else { delete saved[key]; delete saved[`${key}:lease`]; }
     try { this.app.saveLocalStorage(name, saved); } catch { this.warn(); } // the storage of the device is full
+    if (SIZE.test(key)) for (const type of [TAB, DETAILS]) for (const { view } of this.app.workspace.getLeavesOfType(type)) if (view !== this) view.send?.({ saved: { [key]: value } }); // the tabs of a browser share their storage
   }
   warn() {
     if (!this.warned) new Notice("Obsidian cannot keep a copy of this change. Leave this tab open until Pencils saves it.");

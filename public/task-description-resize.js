@@ -1,9 +1,11 @@
 // A grip between the text and the sections of the card editor: drag it (mouse, pen, touch) or press
 // Arrow Up/Down. The sections take the height that it leaves them, in each card of this browser, and the
 // text takes the rest (F0.21-99, F0.24-74). Until a person moves it, the sections have room for three files.
-const KEY = "pencils:card-sections-height", MIN_TEXT = 180, MIN_SECTIONS = 72, STEP = 24;
-const read = () => { try { return Number(localStorage.getItem(KEY)) || 0; } catch { return 0; } };
-const write = (value) => { try { localStorage.setItem(KEY, String(value)); } catch { /* kept for this card only */ } };
+const KEY = "card-sections-height", MIN_TEXT = 180, MIN_SECTIONS = 72, STEP = 24;
+// A size that this device keeps, also the width of the card (board-task-editor.js). In Obsidian the end of the name
+// sends it to the other open tabs (plugin/src/tab.js).
+export const readSize = (key) => { try { return Number(localStorage.getItem(`pencils:${key}`)) || 0; } catch { return 0; } };
+export const writeSize = (key, value) => { try { localStorage.setItem(`pencils:${key}`, String(value)); } catch { /* kept for this card only */ } };
 
 export function installDescriptionResize(section) {
   if (!section) return;
@@ -30,7 +32,7 @@ export function installDescriptionResize(section) {
     sync();
     return size;
   };
-  const saved = read();
+  const saved = readSize(KEY);
   if (saved) apply(saved);
   requestAnimationFrame(sync); // the sections are there then
   grip.addEventListener("focus", sync);
@@ -42,7 +44,7 @@ export function installDescriptionResize(section) {
     event.preventDefault();
   });
   grip.addEventListener("pointermove", (event) => { if (drag) drag.size = set(drag.from + drag.y - event.clientY); });
-  const end = () => { if (drag?.size) write(drag.size); drag = null; };
+  const end = () => { if (drag?.size) writeSize(KEY, drag.size); drag = null; };
   grip.addEventListener("pointerup", end);
   grip.addEventListener("pointercancel", end);
   grip.addEventListener("keydown", (event) => {
@@ -50,6 +52,6 @@ export function installDescriptionResize(section) {
     if (!dir) return;
     event.preventDefault();
     event.stopPropagation();
-    write(set(height(sections()) + dir * STEP * (event.shiftKey ? 4 : 1)));
+    writeSize(KEY, set(height(sections()) + dir * STEP * (event.shiftKey ? 4 : 1)));
   });
 }

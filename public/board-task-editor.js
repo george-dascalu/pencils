@@ -1,13 +1,15 @@
 import { railEdge } from "./layout-tray.js";
 import { containPanelScroll } from "./scroll-gestures.js";
+import { readSize, writeSize } from "./task-description-resize.js";
 import { contextualPopoverSelector } from "./toolbar-scroll.js";
 // One task panel for every project view; the board anchors it beside its tools.
-// 30% wider than the first 720px (owner request F0.23-13); a width chosen with the grip lasts the session.
+// 30% wider than the first 720px (owner request F0.23-13). This device keeps a width chosen with the grip (F0.25-34).
 let panelWidth = 936;
 export function boardTaskEditor(
   dialog,
   { $, state, closeDialog },
 ) {
+  panelWidth = readSize("card-panel-width") || panelWidth; // at each card: another tab can have a new one
   dialog.classList.add("board-task-editor");
   const onBoard = ["board", "drawing"].includes(state.view);
   const existing = !!dialog.querySelector("#task-form")?.dataset.id;
@@ -223,13 +225,19 @@ export function boardTaskEditor(
         drag.on = true;
         drag.x = event.clientX;
       }
+      drag.changed = true;
       resize(drag.width + drag.x - event.clientX);
     });
-    grip.addEventListener("lostpointercapture", (event) => { if (drag?.id === event.pointerId) drag = null; });
+    grip.addEventListener("lostpointercapture", (event) => {
+      if (drag?.id !== event.pointerId) return;
+      if (drag.changed) writeSize("card-panel-width", panelWidth);
+      drag = null;
+    });
     grip.addEventListener("keydown", (event) => {
       if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
       event.preventDefault();
       resize(shown() + (event.key === "ArrowLeft" ? 20 : -20));
+      writeSize("card-panel-width", panelWidth);
     });
     dialog.prepend(grip);
     position();

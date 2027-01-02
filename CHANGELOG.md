@@ -5,6 +5,8 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Changed
+- **F0.25-34** Each device keeps the width that you give the card panel, also after a new start. Before, the width was lost when the page loaded again.
+  - In Obsidian, the other open tabs take a new width too. The same is true for the place and the size of the Unscheduled list.
 - **F0.25-33** In Obsidian on iPhone and iPad, the texts of a card use Obsidian's own toolbar.
   - It works in the description, the notes and the comments, with the buttons that you chose in Obsidian. The row of Pencils is away, so the text has more space.
   - The button for a link to a note shows your notes, and it puts the link at the cursor. In Obsidian 1.16, the paperclip adds its file to the card.

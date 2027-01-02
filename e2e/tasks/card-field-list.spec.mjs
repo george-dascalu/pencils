@@ -46,6 +46,30 @@ async function toWidth(page, width) {
 test.describe("the card panel", () => {
   test.use({ viewportSize: { width: 1538, height: 900 } });
 
+  test("the width that a person chose stays in a second tab and after a new start", async ({ page }) => {
+    const shown = (at) => at.locator("dialog.task-dialog").evaluate((el) => Math.round(el.getBoundingClientRect().width));
+    await open(page, app.usual);
+    const second = await page.context().newPage();
+    await open(second, app.usual);
+    await second.keyboard.press("Escape");
+    await expect(second.locator("dialog.task-dialog")).toHaveCount(0);
+    await toWidth(page, 700);
+    await second.locator(`[data-action="task-open"][data-id="${app.usual.id}"]:visible`).first().click();
+    await expect(second.locator("dialog.task-dialog")).toBeVisible();
+    expect(await shown(second), "a tab that was open before").toBe(700);
+    await second.close();
+    await page.locator(".task-panel-resizer").focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect.poll(() => shown(page)).toBe(720);
+    await page.reload();
+    await open(page, app.usual);
+    expect(await shown(page), "a new start, and a width from the arrow keys").toBe(720);
+    await page.setViewportSize({ width: 620, height: 900 });
+    await expect.poll(() => shown(page), "a smaller window makes it narrow").toBeLessThan(620);
+    await page.setViewportSize({ width: 1538, height: 900 });
+    await expect.poll(() => shown(page), "and does not change the choice").toBe(720);
+  });
+
   for (const kind of ["usual", "empty"]) test(`nothing moves up or down at any width, in the ${kind} card @gate`, async ({ page }) => {
     await open(page, app[kind]);
     await toWidth(page, 1170);

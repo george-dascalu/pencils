@@ -68,6 +68,7 @@ export function unscheduledList(ctx, iconSelect, name, note) {
     if (open) return close();
     const page = document.getElementById("view-content");
     open = true;
+    box = storage.get("calendar-unscheduled-box") || box; // another tab can have a new place
     // Its first place is below its button.
     box.x ??= Math.round(button().getBoundingClientRect().left - page.getBoundingClientRect().left);
     page.insertAdjacentHTML("beforeend", html(cards));

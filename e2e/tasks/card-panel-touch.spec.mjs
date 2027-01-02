@@ -84,6 +84,10 @@ onDevices(["ipad", "ipad-portrait"], () => {
     await page.locator(`[data-action="task-open"][data-id="${app.second.id}"]:visible`).first().tap();
     await expect(page.locator("#task-form .title-input")).toHaveValue("Order the lights");
     expect(await width(page)).toBe(chosen);
+    await open(page);
+    await page.reload(); // the app starts again
+    await open(page);
+    expect(await width(page), "the device keeps it (F0.25-34)").toBe(chosen);
   });
 
   test("the arrow keys change the width, inside its limits", async ({ page }) => {
