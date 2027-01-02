@@ -1,10 +1,10 @@
 /* Settings (F0.24-14): the list of sections and one column of rows. The two scroll on their own,
    so neither moves the other (the list is taller than an iPad screen); narrow screens stack them
    and scroll the page instead. */
-.main:not(.project-warning):has(> #view-content.project-settings-layout) {
+.main:has(> #view-content.project-settings-layout) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
   height: 100dvh;
 }
 .main > #view-content.project-settings-layout.project-settings-page {

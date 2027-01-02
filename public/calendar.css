@@ -188,7 +188,7 @@
 .calendar-hourly { --hour-height: 64px; --hour-gutter: 56px; min-width: 0; height: 100%; display: flex; flex-direction: column; }
 .calendar-hours-scroll { flex: 1; min-height: 0; container-type: size; isolation: isolate; overflow: auto; overscroll-behavior: none; overflow-anchor: none; scrollbar-width: none; scroll-padding-left: var(--hour-gutter); }
 .calendar-hours-scroll::-webkit-scrollbar { display: none; }
-/* A swipe has one direction (F0.25-12, installAxisLockedScroll): the browser scrolls up and down, and the page sideways.
+/* A swipe has one direction (F0.25-13, installAxisLockedScroll): the browser scrolls up and down, and the page sideways.
    calendar.js also brings each scroll to a day: scroll-snap-type would pull a swipe of the wheel back. */
 :is(.calendar-hours-scroll, .calendar-all-day-scroll, .week-board-scroll) { touch-action: pan-y; }
 .calendar-run { width: calc(var(--hour-gutter) + var(--calendar-run) * max(90px, (100% - var(--hour-gutter)) / var(--calendar-columns))); }

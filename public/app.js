@@ -1061,7 +1061,7 @@ function renderAppNow() {
     </aside>
     <main class="main">
       <header class="topbar"><div class="breadcrumb"><button class="icon-button mobile-menu" data-action="menu" aria-label="Toggle sidebar" aria-controls="workspace-sidebar" aria-expanded="${state.menu}">${icon("menu")}</button>${(p ? state.view === "settings" : state.directoryPage === "settings") ? `<button type="button" class="icon-button settings-back" data-action="settings-close" aria-label="${settingsBack}" title="${settingsBack}">${icon("arrow-left")}</button>` : ""}<strong ${p ? 'role="heading" aria-level="1"' : ""}>${esc(p?.title || (state.helpArticle ? "Help" : state.directoryPage ? label(state.directoryPage) : "Home"))}</strong></div>${p || (!state.helpArticle && !state.directoryPage && homeProject()) ? projectNavigationHTML() : ""}<div class="top-actions">${p ? newMenuHTML(true) : ""}<div class="save-state" id="save-state">${appStatusHTML()}</div></div></header>
-      ${!state.online || offlineCopy.active ? `<div class="connection-banner" ${offlineCopy.active ? "data-copy-line" : "data-away-line"}>${offlineCopy.active ? esc(copyBanner(offlineCopy.at(p?.id), state.online, features.copyHeldHere())) : "Local server unavailable. Reconnect to its network to save changes."}</div>` : ""}
+      <div class="page-notices">${!state.online || offlineCopy.active ? `<div class="connection-banner" ${offlineCopy.active ? "data-copy-line" : "data-away-line"}>${offlineCopy.active ? esc(copyBanner(offlineCopy.at(p?.id), state.online, features.copyHeldHere())) : "Local server unavailable. Reconnect to its network to save changes."}</div>` : ""}${p && !state.helpArticle && state.directoryPage !== "settings" ? projectNotices() : ""}</div>
       ${state.helpArticle ? help.helpPageHTML(state.helpArticle, { esc, icon }) : state.directoryPage === "settings" ? '<div id="view-toolbar"></div><section id="view-content" class="content"></section>' : p ? projectPage() : features.homeHTML()}
     </main></div>`;
   // Redrawing the same view patches the page around it (F0.22-41); the view fills its own parts after.
@@ -1133,7 +1133,7 @@ function welcomePage(panel) {
 
 function warningsHTML(warnings) {
   return warnings.length
-    ? `<details class="warning"><summary>${warnings.length} vault ${warnings.length === 1 ? "issue" : "issues"} need attention</summary>${warnings.map((w) => `<div>${esc(w)}</div>`).join("")}</details>`
+    ? `<details class="warning"><summary>${warnings.length} vault ${warnings.length === 1 ? "issue needs" : "issues need"} attention</summary>${warnings.map((w) => `<div>${esc(w)}</div>`).join("")}</details>`
     : "";
 }
 // One New control everywhere (PEN-6): a card, a document, a board or a personal document, in groups
@@ -1207,6 +1207,12 @@ function projectNavigationHTML() {
 }
 const lists = listPanel(state);
 installApp({ state, esc, icon });
+// What the page says above a view. One box holds it all, so that the page has the same rows with and without a notice.
+function projectNotices() {
+  return `${state.project.archived ? '<div class="connection-banner">This project is archived. Open it again in Settings → Archive &amp; delete to include it in active planning.</div>' : ""}${warningsHTML([...state.globalWarnings, ...state.warnings])}
+    ${state.unavailable ? `<p class="connection-banner">${state.unavailable} ${state.unavailable === 1 ? "data source of this project is" : "data sources of this project are"} not shown: you cannot open ${state.unavailable === 1 ? "it, or it is" : "them, or they are"} in Trash.</p>` : ""}
+    ${sourceNotes(state).map((note) => `<p class="connection-banner" role="status">${esc(note)}</p>`).join("")}`;
+}
 function projectPage() {
   if (taskViews.includes(state.view))
     storage.set(`task-view:${state.project.id}`, state.view);
@@ -1219,10 +1225,6 @@ function projectPage() {
     progress = metric.percent;
   return `<section class="hero"><div><div class="eyebrow project-kicker"><span class="project-mark" style="background:${safeColor(state.project.color)}"></span>PROJECT WORKSPACE</div><h1>${esc(state.project.title)}</h1>${description ? `<p>${esc(description)}</p>` : ""}</div></section>
     <div class="stats-strip"><span class="stat">${icon("task")}<strong>${total}</strong> cards</span><span class="stat-divider"></span><span class="stat"><span class="progress"><span style="width:${progress}%"></span></span><strong>${progress}%</strong> complete</span><span class="stat-divider"></span><span class="stat">${icon("check")}<strong>${done}</strong> done</span><span class="stat">${icon("file")}Markdown workspace</span></div>
-    ${warningsHTML([...state.globalWarnings, ...state.warnings])}
-    ${state.unavailable ? `<p class="connection-banner">${state.unavailable} ${state.unavailable === 1 ? "data source of this project is" : "data sources of this project are"} not shown: you cannot open ${state.unavailable === 1 ? "it, or it is" : "them, or they are"} in Trash.</p>` : ""}
-    ${sourceNotes(state).map((note) => `<p class="connection-banner" role="status">${esc(note)}</p>`).join("")}
-
     ${lists.html()}<div id="view-toolbar"></div><section id="view-content"></section>`;
 }
 function filteredTasks() {

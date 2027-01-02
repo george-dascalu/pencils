@@ -283,11 +283,6 @@ export function installFeatures(ctx) {
     if (metric)
       metric.title =
         "Progress counts leaf cards only, weighted by estimate when provided (otherwise 1). Parent cards are not counted twice.";
-    if (state.project?.archived)
-      $(".hero")?.insertAdjacentHTML(
-        "afterend",
-        '<div class="connection-banner">This project is archived. Open it again in Settings → Archive &amp; delete to include it in active planning.</div>',
-      );
     ctx.updateEdges();
   }
   function taskData(form) {

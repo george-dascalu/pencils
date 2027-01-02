@@ -27,7 +27,7 @@ html[data-tab] .task-editor-page { box-sizing: border-box; padding: var(--inset-
 html[data-tab] .task-editor-page > form { --inset-top: 0px; --inset-bottom: 0px; } /* the page has this space */
 html[data-tab] .task-row:hover { background: var(--selected); }
 /* The space at the left was for the menu button of Pencils, which a tab does not have. */
-@media (max-width: 600px) { html[data-tab] .main.project-main:not(.project-warning) > #view-toolbar { margin-inline-start: 8px; } }
+@media (max-width: 600px) { html[data-tab] .main.project-main > #view-toolbar { margin-inline-start: 8px; } }
 /* The menu of the header has the actions of a board. The row stays for two versions that a person must compare. Its place stays, because
    a panel opens beside the button that has its action. */
 html[data-tab] .main[data-layout-view="board"] > #view-toolbar:not(:has([data-feature="recovery"])) { position: absolute; top: var(--inset-top, 0px); inset-inline-end: 8px; height: 0; min-height: 0; margin: 0; padding: 0; border: 0; overflow: hidden; visibility: hidden; }
@@ -52,9 +52,9 @@ html[data-tab="new"] #app { visibility: hidden; }
   html[data-tab="new"] .project-create-dialog { box-sizing: border-box; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: var(--inset-top, 0px) 0 max(0px, var(--inset-bottom, 0px)); border: 0; border-radius: 0; }
   html[data-tab="new"] .project-create-dialog .dialog-head { display: none; }
 }
-/* The List runs under Obsidian's header, because the header goes when the List scrolls. */
-html[data-tab]:not([data-tools]) .main.project-main[data-layout-view="list"] { padding-top: 0; }
-html[data-tab]:not([data-tools]) .main.project-main[data-layout-view="list"] > #view-content { padding-top: var(--inset-top, 0px); }
+/* The List runs under Obsidian's header, because the header goes when the List scrolls. A notice is above the List, so then it does not. */
+html[data-tab]:not([data-tools]) .main.project-main[data-layout-view="list"]:not(:has(> .page-notices > *)) { padding-top: 0; }
+html[data-tab]:not([data-tools]) .main.project-main[data-layout-view="list"]:not(:has(> .page-notices > *)) > #view-content { padding-top: var(--inset-top, 0px); }
 `;
 
 // The limits of the Pencils server, for a page that is one text: it makes no request at all. A request to the address of
