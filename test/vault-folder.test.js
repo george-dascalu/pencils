@@ -352,7 +352,8 @@ for (const [what, input] of [["backup", { body: "From Obsidian" }], ["write", { 
 });
 
 // The next card of the repeat is a half save of Obsidian. The app must not use it, because Obsidian takes it back.
-for (const wakes of [true, false]) test(`Obsidian ${wakes ? "sleeps" : "stops"} after it made the next card of a repeat, and the app completes that card: it has one next card`, async (t) => {
+// `looked`: its last look at the lock is new, so a write does not look again. The error must still say that the other program saved.
+for (const [wakes, looked] of [[true], [true, true], [false]]) test(`Obsidian ${wakes ? "sleeps" : "stops"}${looked ? " directly after its look at the lock," : ""} after it made the next card of a repeat, and the app completes that card: it has one next card`, async (t) => {
   const { store, desk, folder, garden } = await setUp(t), id = garden.id, inner = store.of(id), { saving, write } = desk;
   inner.saving.patience = 100;
   const daily = await desk.mutate(() => desk.createTask(id, { title: "Water", due: "2027-01-02", recurrence: { unit: "day", interval: 1 } }));
@@ -360,13 +361,20 @@ for (const wakes of [true, false]) test(`Obsidian ${wakes ? "sleeps" : "stops"} 
   let asleep, last = desk;
   const slept = new Promise((done) => { asleep = done; });
   desk.write = async (...all) => {
-    if (desk.address(all[0]).endsWith(`${daily.id}.md`)) { desk.write = write; clearInterval(saving.beat); saving.touched = -Infinity; if (wakes) await complete(); else { asleep(); await new Promise(() => {}); } }
+    if (desk.address(all[0]).endsWith(`${daily.id}.md`)) { desk.write = write; clearInterval(saving.beat); saving.touched = -Infinity; if (wakes) { await complete(); if (looked) saving.touched = performance.now(); } else { asleep(); await new Promise(() => {}); } }
     return write.apply(desk, all);
   };
   const save = desk.mutate(() => desk.updateTask(id, daily.id, { status: "done", revision: daily.revision }));
   if (wakes) await assert.rejects(save, { status: 423 });
   else { await slept; desk.close(); await desk.journal.handle.close(); await complete(); last = await plugin(folder); t.after(() => last.close()); }
   for (const one of [last, inner]) { one.changed(null); const { tasks } = await one.snapshot(id); assert.deepEqual(tasks.filter((card) => card.recurrence_source === daily.id).map((card) => card.id), [tasks.find((card) => card.id === daily.id).recurrence_next]); }
+});
+
+test("a program that loses the lock while it repairs the save of the other one says so, and not that a file is missing", async (t) => {
+  const { desk, garden } = await setUp(t), { journal, saving } = desk;
+  journal.owed = true;
+  journal.claim = async () => { await fs.rm(saving.file); throw Object.assign(new Error("ENOENT: no such file"), { code: "ENOENT" }); };
+  await assert.rejects(desk.mutate(() => desk.createTask(garden.id, { title: "Water" })), { status: 423 });
 });
 
 // The app takes the lock of a stopped Obsidian, and its repair does not end. The next start of the app still owes it.

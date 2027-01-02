@@ -21,8 +21,11 @@ async function seed() {
 }
 // Since 0.19.0 touch screens get 44px comment formatting targets with 16px icons; pointers keep the compact 13px icons.
 async function oneLine(panel, { icon = 13, target = 0 } = {}) {
-  const positions = await panel.locator(".comment-rich-tools button:visible,.comment-rich-tools summary:visible").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().y));
-  expect(Math.max(...positions) - Math.min(...positions), `Toolbar wraps: ${positions}`).toBeLessThan(4);
+  // The toolbar moves what does not fit into its menu one moment after it opens.
+  await expect(async () => {
+    const positions = await panel.locator(".comment-rich-tools button:visible,.comment-rich-tools summary:visible").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().y));
+    expect(Math.max(...positions) - Math.min(...positions), `Toolbar wraps: ${positions}`).toBeLessThan(4);
+  }).toPass({ timeout: 4000 });
   const icons = await panel.locator(".comment-rich-tools button:visible > .icon").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
   expect(icons.every((width) => width <= icon), `Toolbar icons: ${icons}`).toBe(true);
   if (target) {

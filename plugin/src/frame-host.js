@@ -138,9 +138,9 @@ export function frameHost({ hash, off, phone, tab }) {
       });
       row.append(more);
     }).observe(root, { childList: true, subtree: true });
-  } else { // the form of a new card has the full page on a phone, so the header has its name
-    let open = false;
-    new MutationObserver(() => { const now = Boolean(document.querySelector("dialog .task-create-form")); if (open !== now) send({ form: (open = now) ? "New card" : null }); }).observe(root, { childList: true, subtree: true });
+  } else { // a card and the form of a new one have the full page on a phone, so the header has their name
+    let open = null;
+    new MutationObserver(() => { const now = document.querySelector("dialog .task-create-form") ? "New card" : document.querySelector("dialog .task-edit-form") ? "Card" : null; if (open !== now) send({ form: (open = now) }); }).observe(root, { childList: true, subtree: true });
   }
   const dress = ({ theme, vars }) => {
     for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);

@@ -75,3 +75,32 @@ test("the panel works like other contextual panels and keeps every comment in it
   const labels = await versions.allTextContents();
   expect(labels.length).toBe(new Set(labels).size);
 });
+
+test.describe("a save that waits", () => {
+  test.use({ allowErrors: [/403/] });
+  test("a reaction on a document with a refused save stays after the page took other changes", async ({ page }) => {
+    const other = await app.store.createDocument(app.project.id, { title: "Other notes", body: "Other" });
+    let doc = await app.store.createDocument(app.project.id, { title: "Refused", body: "Alpha beta gamma." }), refused = true;
+    doc = await app.store.updateDocument(app.project.id, doc.id, { ...doc, comments: [{ id: "first", author: "Ana", text: "Why beta?", format: "markdown", created: "2026-10-29T10:00:00.000Z", anchor: { quote: "beta" } }] });
+    await page.route(`**/documents/${doc.id}`, (route) => refused && route.request().method() === "PATCH" ? route.fulfill({ status: 403, json: { error: "This copy is read-only." } }) : route.continue());
+    await page.goto(`${app.base}/#project/${app.project.id}/documents/${doc.id}`);
+    await page.locator(".cm-content").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Delta");
+    await expect(page.locator("#save-warning-toggle")).toBeVisible();
+    await page.evaluate(() => document.activeElement?.blur());
+    await app.store.updateDocument(app.project.id, other.id, { ...other, title: "Other notes changed" });
+    await expect(page.getByText("Other notes changed").first(), "the page took the other change").toBeAttached();
+    await page.locator(".cm-content .document-comment-mark").click();
+    const comment = page.locator('.board-comments [data-comment-id="first"]');
+    await comment.getByLabel("Add reaction", { exact: true }).click();
+    await comment.locator('.comment-emoji-picker [data-emoji="🎉"]').click();
+    await expect(comment.locator('.comment-reaction[data-emoji="🎉"]:visible').first()).toBeVisible();
+    await app.store.updateDocument(app.project.id, doc.id, { revision: (await stored(doc.id)).revision, title: "Refused, then renamed" });
+    refused = false;
+    await page.locator(".cm-content").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" epsilon");
+    await expect.poll(async () => { const now = await stored(doc.id); return [now.title, now.body, now.comments?.[0]?.reactions?.map((r) => r.emoji)]; }).toEqual(["Refused, then renamed", "Alpha beta gamma. Delta epsilon", ["🎉"]]);
+  });
+});

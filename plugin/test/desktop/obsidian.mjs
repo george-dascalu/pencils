@@ -99,10 +99,10 @@ export async function openPlace(name) {
   await expect(page.locator(".is-phone .workspace-drawer.mod-left")).toBeHidden(); // Obsidian 1.12 loses the panel when it opens again before that
 }
 export const placeOf = (record) => record.on_disk || record.file; // the file has the title as its name, and `file` is the address with the ID
-export const note = async (title) => { // the file of a card, found without Obsidian
+export const note = async (title, line = `title: ${title}`) => { // the file of a card, found without Obsidian
   const folder = path.join(vault, "Pencils", "Projects");
-  for (const name of await fs.readdir(folder, { recursive: true })) if (/tasks\/.*\.md$/.test(name) && (await fs.readFile(path.join(folder, name), "utf8")).includes(`title: ${title}\n`)) return path.join(folder, name);
-  throw new Error(`No note has the title ${title}.`);
+  for (const name of await fs.readdir(folder, { recursive: true })) if (/tasks\/.*\.md$/.test(name) && (await fs.readFile(path.join(folder, name), "utf8")).includes(`${line}\n`)) return path.join(folder, name);
+  throw new Error(`No note has the line "${line}".`);
 };
 // A request from the frame to Obsidian's own address is a fault too: Obsidian shows an error window if the tab closes meanwhile.
 // "illegal access" comes from Obsidian, also with the plugin off: its Settings window closed before its code there ended.

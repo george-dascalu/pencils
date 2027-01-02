@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Store } from "../../../server/store.js";
-import { app, command, inTab, noFaults, note, openCardsIn, openPlace, page, panel, phone, rows, shot, start, tabTitle, useObsidian } from "./obsidian.mjs";
+import { active, app, command, inTab, noFaults, note, openCardsIn, openPlace, page, panel, phone, rows, shot, start, tabTitle, useObsidian } from "./obsidian.mjs";
 
 const TITLE = "Build a calmer workspace", PANEL = "A panel in the view", NOTE = "A note beside the view";
 const open = (name) => rows().filter({ hasText: name }).first().locator('[data-action="task-open"]:visible').first().click({ timeout: 8000 });
@@ -69,12 +69,70 @@ test("a choice from Sync reaches an open view, a change stays when its tab close
   noFaults();
 });
 
-test("on a phone a card stays a note in the full tab, also with the choice of a panel", async () => {
+// Owner's report, 2 January 2027: "why are we not opening our card modal and we're opening the note instead?" (F0.25-23)
+test("on a phone the choice counts too: the panel has the full page between the bars of Obsidian, and its change goes into the note", async () => {
   await openCardsIn(PANEL);
   await phone();
   await openPlace("List");
+  // The card is a step for Back: the button Back closes it, and the List stays.
+  const steps = () => page.evaluate(() => window.app.workspace.activeLeaf.history.backHistory.length), before = await steps();
+  const header = page.locator(`${active} .view-header-title`), tools = page.locator(`${active} .view-action:is([aria-label="Search and filter"], [aria-label="New card"])`);
   await open(TITLE);
-  await expect(page.locator(".pencils-card .cm-sizer > .pencils-head h1")).toHaveText(TITLE);
+  await expect(title()).toHaveValue(TITLE);
+  expect(await notes(), "no note opens").toBe(0);
+  await expect(header, "the header says what is open").toHaveText("Card");
+  for (const one of await tools.all()) await expect(one).toBeHidden();
+  const bar = await page.locator(`${active} .view-header`).boundingBox(), close = editor().locator('[data-action="dialog-close"]:visible').first(), top = await close.boundingBox(), box = await editor().boundingBox();
+  expect(top.y, "its first row is below the header").toBeGreaterThanOrEqual(bar.y + bar.height - 1);
+  expect([box.x, box.width]).toEqual([0, 390]);
+  await shot(page, "phone-card-panel");
+  await title().fill("A calm workspace");
+  await expect.poll(() => note("A calm workspace").then(() => true, () => false), { timeout: 8000 }).toBe(true);
+  await close.click();
+  await expect(editor()).toHaveCount(0);
+  await expect.poll(steps, "the closed card is no step").toBe(before);
+  await expect(header).toHaveText("List");
+  for (const one of await tools.all()) await expect(one).toBeVisible();
+  await open("A calm workspace");
+  await expect(title()).toHaveValue("A calm workspace");
+  await expect.poll(steps).toBe(before + 1);
+  await page.locator(".mobile-navbar-action-back").click();
+  await expect(editor(), "Back closes the card").toHaveCount(0);
+  await expect(header, "and it stays in the List").toHaveText("List");
+  await expect(rows().first()).toBeVisible();
+  expect(await steps()).toBe(before);
+  const back = page.locator(".mobile-navbar-action-back"), forward = () => page.evaluate(() => window.app.workspace.activeLeaf.history.forwardHistory.length);
+  await page.locator(".mobile-navbar-action-forward").click();
+  await expect.poll(steps).toBe(before + 1);
+  await expect.poll(steps, "a closed card does not come back, and its step goes").toBe(before);
+  await expect(header).toHaveText("List");
+  expect(await forward()).toBeGreaterThan(0);
+  // A card that cannot close stays a step, so the next Back does not leave the List either.
+  await open("A calm workspace");
+  await expect.poll(steps).toBe(before + 1);
+  await title().fill("");
+  for (const time of ["first", "second"]) {
+    await back.click();
+    await expect.poll(steps, `the ${time} Back`).toBe(before);
+    await expect(editor().locator(".task-close-notice")).toContainText("keep this edit as a draft");
+    await expect.poll(steps, "the card is a step again").toBe(before + 1);
+    await expect(header).toHaveText("Card");
+  }
+  await title().fill("A calm workspace");
+  await back.click();
+  await expect(editor()).toHaveCount(0);
+  await expect.poll(steps).toBe(before);
+  await page.locator(`${active} .view-action[aria-label="New card"]`).click();
+  await expect(header).toHaveText("New card");
+  await expect.poll(steps).toBe(before + 1);
+  await back.click();
+  await expect(inTab().locator(".task-create-form"), "Back closes the form of a new card").toHaveCount(0);
+  await expect(header).toHaveText("List");
+  await page.waitForTimeout(900); // longer than the time in which a card becomes a step again
+  expect(await steps(), "and no step is lost or added").toBe(before);
+  await openCardsIn(NOTE);
+  await open("A calm workspace");
+  await expect(page.locator(".pencils-card .cm-sizer > .pencils-head h1")).toHaveText("A calm workspace");
   noFaults();
 });
 });

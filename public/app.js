@@ -23,7 +23,7 @@ import { confirmAction } from "./confirm-popover.js";
 import { priorityOptions as priorities, priorityLabels, priorityLabel, defaultPriority } from "./task-priority.js";
 import { browserNavigation } from "./navigation.js";
 import { installEdgeSwipeGuard, installPageZoomGuard, installAxisLockedScroll } from "./scroll-gestures.js";
-import { saveState, saveIssue, copyBanner } from "./save-state.js";
+import { here, saveState, saveIssue, copyBanner } from "./save-state.js";
 import { forgetOfflineCopies, keepOfflineCopy, offlineCopy } from "./offline-copy.js";
 import { appStatus } from "./app-status.js";
 import {sourceLabel, sourceReadOnly, readOnlyCard, READ_ONLY} from "./source-model.js";
@@ -902,6 +902,7 @@ function applySnapshot(snapshot) {
     fields: [],
   };
   state.progress = snapshot.progress;
+  const own = new Set(state.allTasks); // after a change of another record, the other cards are the page's own objects
   state.allTasks = snapshot.tasks;
   state.taskAvailability = snapshot.taskAvailability || {};
   state.boards = snapshot.boards;
@@ -918,9 +919,11 @@ function applySnapshot(snapshot) {
     if (entry.url.startsWith(`/projects/${state.project.id}/documents/`))
       state.documents = state.documents.map(d => d.id === entry.local.id ? entry.local : d);
     if (entry.url === route("tasks", entry.local.id))
-      state.allTasks = state.allTasks.map((t) =>
-        t.id === entry.local.id ? { ...entry.local } : t,
-      );
+      state.allTasks = state.allTasks.map((t) => {
+        if (t.id !== entry.local.id) return t;
+        if ((entry.blocked || entry.conflict) && !own.has(t)) sync.catchUp(entry, t);
+        return { ...entry.local };
+      });
     if (entry.url.startsWith(`/projects/${state.project.id}/boards/`))
       state.boards = state.boards.map((b) =>
         b.id === entry.local.id ? entry.local : b,
@@ -1063,8 +1066,8 @@ function renderAppNow() {
       <div class="side-footer"><span class="dot"></span>Local workspace${headerStatus.versionHTML()}</div></div>
     </aside>
     <main class="main">
-      <header class="topbar"><div class="breadcrumb"><button class="icon-button mobile-menu" data-action="menu" aria-label="Toggle sidebar" aria-controls="workspace-sidebar" aria-expanded="${state.menu}">${icon("menu")}</button>${(p ? state.view === "settings" : state.directoryPage === "settings") ? `<button type="button" class="icon-button settings-back" data-action="settings-close" aria-label="${settingsBack}" title="${settingsBack}">${icon("arrow-left")}</button>` : ""}<strong ${p ? 'role="heading" aria-level="1"' : ""}>${esc(p?.title || (state.helpArticle ? "Help" : state.directoryPage ? label(state.directoryPage) : "Home"))}</strong></div>${p || (!state.helpArticle && !state.directoryPage && homeProject()) ? projectNavigationHTML() : ""}<div class="top-actions">${p ? newMenuHTML(true) : ""}<div class="save-state" id="save-state">${appStatusHTML()}</div></div></header>
-      <div class="page-notices">${!state.online || offlineCopy.active ? `<div class="connection-banner" ${offlineCopy.active ? "data-copy-line" : "data-away-line"}>${offlineCopy.active ? esc(copyBanner(offlineCopy.at(p?.id), state.online, features.copyHeldHere())) : "Local server unavailable. Reconnect to its network to save changes."}</div>` : ""}${p && !state.helpArticle && state.directoryPage !== "settings" ? projectNotices() : ""}</div>
+      <header class="topbar"><div class="breadcrumb"><button class="icon-button mobile-menu" data-action="menu" aria-label="Toggle sidebar" aria-controls="workspace-sidebar" aria-expanded="${state.menu}">${icon("menu")}</button>${(p ? state.view === "settings" : state.directoryPage === "settings") ? `<button type="button" class="icon-button settings-back" data-action="settings-close" aria-label="${settingsBack}" title="${settingsBack}">${icon("arrow-left")}</button>` : ""}<strong ${p ? 'role="heading" aria-level="1"' : ""}>${esc(p?.title || (state.helpArticle ? "Help" : state.directoryPage ? label(state.directoryPage) : "Home"))}</strong></div>${p || (!state.helpArticle && !state.directoryPage && homeProject()) ? projectNavigationHTML() : ""}<div class="top-actions">${p ? newMenuHTML(true) : ""}${window.pencilsHost ? "" : appStatusHTML()}</div></header>
+      <div class="page-notices">${window.pencilsHost ? appStatusHTML() : ""}${!state.online || offlineCopy.active ? `<div class="connection-banner" ${offlineCopy.active ? "data-copy-line" : "data-away-line"}>${offlineCopy.active ? esc(copyBanner(offlineCopy.at(p?.id), state.online, features.copyHeldHere())) : "Local server unavailable. Reconnect to its network to save changes."}</div>` : ""}${p && !state.helpArticle && state.directoryPage !== "settings" ? projectNotices() : ""}</div>
       ${state.helpArticle ? help.helpPageHTML(state.helpArticle, { esc, icon }) : state.directoryPage === "settings" ? '<div id="view-toolbar"></div><section id="view-content" class="content"></section>' : p ? projectPage() : features.homeHTML()}
     </main></div>`;
   // Redrawing the same view patches the page around it (F0.22-41); the view fills its own parts after.
@@ -1466,7 +1469,7 @@ function closeDialog(force = false, { confirmDirty = true, keepDraft = false, re
         };
         notice.querySelector("[data-keep-draft]").onclick = () => closeDialog(false, { keepDraft: true });
       }
-      notice.querySelector("p").textContent = `${saveFault(form)} You can also keep this edit as a browser draft.`;
+      notice.querySelector("p").textContent = here(`${saveFault(form)} You can also keep this edit as a browser draft.`);
       notice.querySelector("[data-keep-editing]").focus();
       return false;
     }
@@ -2161,7 +2164,7 @@ function saveBoard() {
     });
 }
 function appStatusHTML() {
-  return headerStatus.html();
+  return `<div class="save-state" id="save-state">${headerStatus.html()}</div>`;
 }
 function updateSaveState() {
   const text=saveState([...sync.entries.values()],{storageError:sync.storageError,online:state.online});
