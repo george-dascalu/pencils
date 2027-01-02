@@ -430,7 +430,7 @@ export function calendarView(ctx) {
     d.step = calendarTimeStep(first.height / 24);
     // `held`: the minutes of the card above the pointer on this day. So its start does not go to the day before, and the
     // free space below the hours does not take it to the day after.
-    return timed ? calendarTimeMove(d.task, day, Math.min(Math.max(minutes, held), 1440 - d.step + d.offset), d.offset, d.step, later) : calendarTimeSelection(day, minutes, minutes, d.step);
+    return timed ? calendarTimeMove(d.task, day, Math.min(Math.max(minutes, held), Math.max(1440 - d.step, timeMinutes(d.task.start_time)) + d.offset), d.offset, d.step, later) : calendarTimeSelection(day, minutes, minutes, d.step);
   }
   // Over a Week board row's or day's name the landing place stays in its cell, and a drop there
   // lands in it (F0.22-9). After the list of cards with no date there is no cell.

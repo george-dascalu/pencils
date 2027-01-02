@@ -153,7 +153,7 @@ test("the all-day row makes the card all-day, the hours give it a time, and each
 });
 
 test("a card over midnight moves in both of its parts, and a card held low does not go to the day before", async ({ page }) => {
-  const { cards, at, saved } = await open(page, [["night", "Night train", "2026-11-03", "22:00", "01:00", "2026-11-04"], ["early", "Early shift", "2026-11-04", "01:00", "04:00"]]);
+  const { cards, at, saved } = await open(page, [["night", "Night train", "2026-11-03", "22:00", "01:00", "2026-11-04"], ["early", "Early shift", "2026-11-04", "01:00", "04:00"], ["last", "Last check", "2026-11-05", "23:55", "01:55", "2026-11-06"]]);
   const grid = page.locator(".calendar-hours-scroll");
   await grid.evaluate((el) => { el.scrollTop = el.scrollHeight; });
   const night = at(cards.night).first(), width = (await page.locator(DAY("2026-11-04")).boundingBox()).width;
@@ -165,6 +165,11 @@ test("a card over midnight moves in both of its parts, and a card held low does 
   await page.keyboard.press("Escape");
   await page.mouse.up();
   await expect(page.locator(".calendar-origin, .calendar-carried")).toHaveCount(0);
+  const last = await press(page, at(cards.last).first(), 40, 6);
+  await last.to(width, 2);
+  await expect(label(page)).toHaveText(/Fri.* · 23:55 – 01:55$/);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
   await grid.evaluate((el) => { el.scrollTop = 0; });
   const early = await at(cards.early).boundingBox();
   await page.mouse.move(early.x + 40, early.y + 170);
