@@ -22,6 +22,8 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - A board that the phone changes while the computer gives it a new name stays one board.
   - Pencils opens again after a stop also if Sync removed an empty project folder in that time. Before, each start failed with an error.
 
+## 0.25.8 — 2027-01-02
+
 ### Added
 - **F0.25-7** In Obsidian, two new links help you to make iPhone shortcuts.
   - `obsidian://pencils?view=today` opens the list "Today" in the panel of the projects. It has the cards of all projects that are due today or earlier. If no card is due, Pencils says so.
