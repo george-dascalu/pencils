@@ -239,8 +239,10 @@ export const TIERS = [
     "e2e/settings/project-archive.spec.mjs", // Archive project asks first and says what it did
     "e2e/settings/workspace-journey.spec.mjs", // new card, Table, Kanban, Tree, canvas end to end
     "e2e/tasks/tracker.spec.mjs", // make a tracker, log, change and take back an entry (saved data)
+    "e2e/tasks/kept-draft.spec.mjs", // a draft on offer stays until the answer (data safety)
     "e2e/tasks/reopen-during-save.spec.mjs", // a card that opens again while its save is on its way (data safety)
     "e2e/tasks/stale-fields.spec.mjs", // an edit of a card field that a merged save left old (data safety)
+    "e2e/tasks/closed-tab-drafts.spec.mjs", // a draft of a closed tab that waits for a review (data safety)
     "e2e/tasks/create-another.spec.mjs", // create cards, failed create, Create another
     "e2e/tasks/task-all-day.spec.mjs", // toggle All day on a card
     "e2e/tasks/card-field-list.spec.mjs", // the card editor: one row for each field, nothing moves with the width, the dates are one value

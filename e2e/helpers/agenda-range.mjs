@@ -18,7 +18,7 @@ export async function agendaQuick(page, key) {
 // The period opens a date picker. A phone has no arrows beside it in Month, Week and the Planner (F0.24-85).
 export async function goToDay(page, day) {
   const picker = page.locator("#shared-date-picker"), [year, month] = day.split("-").map(Number), soon = { timeout: 1000 };
-  // A view that draws itself again after a save closes the picker, at any of these steps.
+  // The Calendar keeps an open picker when it is drawn again, but another period on the screen closes it at any of these steps.
   await expect(async () => {
     if (!(await picker.isVisible())) await page.locator(".period-field > .date-picker-trigger").click(soon);
     await picker.getByLabel("Calendar year", { exact: true }).fill(String(year), soon);

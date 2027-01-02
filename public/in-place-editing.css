@@ -292,9 +292,6 @@
 .inline-floating-tools .inline-error:empty {
   display: none;
 }
-.inline-floating-tools .rich-link-field {
-  align-items: stretch;
-}
 .inline-floating-tools .rich-link-field label {
   font-size: 11px;
   color: var(--muted);

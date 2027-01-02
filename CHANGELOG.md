@@ -5,13 +5,38 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Added
-- **F0.25-1** You can open one project in two places: in the Pencils plugin in Obsidian, and in the app. Both use the same files.
+- **F0.25-7** You can open one project in two places: in the Pencils plugin in Obsidian, and in the app. Both use the same files.
   - The app shows the projects of the folder `Pencils` in your vault beside its own projects. A change on one side shows on the other side in approximately one second.
   - You can change a card in both places at the same moment. Each program waits for the save of the other one. Obsidian can also be closed.
   - The app gets only this folder, and nothing else of the vault. If the folder is not there, the app says so, and your other projects still work.
   - An organisation that is in both places is one: a new title, a person or a team on one side goes to the other one.
   - Obsidian needs the plugin of this version or a later one. Until then, the app shows the projects of the folder but does not change them.
   - It is off until you turn it on. The README has the steps: "One project in Obsidian and in the app".
+
+### Fixed
+- **F0.25-8** In Obsidian, a change from your phone stays when your computer saves the same card at that moment.
+  - Before, the save of the computer could write over a version that Sync brought a few milliseconds earlier.
+  - A card that gets a new name on the computer and a change on the phone in the same seconds keeps both. Before, the change could go away, or the card had two files.
+  - A save that Pencils refuses for this reason leaves no message about a conflict.
+
+### Changed
+- **F0.25-3** The bars of Timeline and Capacity have the style of the Calendar bar: only the search has a line.
+
+### Fixed
+- **F0.25-6** A draft that you keep with "Keep draft and close" stays until you choose "Restore draft" or "Discard draft", for 30 days at most.
+  - Before, the draft was lost when you opened the card again and closed it, loaded the page again, or changed the card.
+  - This is the same for a new card, a draft card on a board, a new project, a new organisation and the Details & people page in Settings.
+  - A card in a second window does not delete the draft that you keep in the first window.
+  - When you keep a second draft of the same card, you see the newest one first. After your answer, the older one is there the next time that you open the card.
+  - When you close a new card while it is being made and open the next new card, the next card stays open.
+- **F0.25-1** In the dark theme, a late date in List, Tree and Kanban is red again. It was as grey as the other dates.
+- **F0.25-2** On a phone, the field for a link shows its button ✓. It was outside the panel.
+- **F0.25-4** The end of a save no longer disturbs you in the Calendar.
+  - The date picker of the period stays open, also when a change comes from another device.
+  - The search keeps each letter that you type. Before, the save took the focus away.
+- **F0.25-5** An unsaved change of a tab that you closed stays until it is saved or you choose. A new tab takes such a change over. Before, the new tab kept it only in its memory. When the change waited in **Recovery & backups** for your choice, a reload of the page lost it without a sign.
+
+## 0.25.0 — 2027-01-02
 
 ### Changed
 - **F0.24-96** In Week, a new event looks like the card that it becomes: one box with a soft fill and a thin line.

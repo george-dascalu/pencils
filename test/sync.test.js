@@ -31,6 +31,35 @@ test('recovery adopts only abandoned drafts, preserves current drafts and refres
   assert.equal(storage.getItem(queue.key()+':lease'),String(now));now+=4000;intervals.at(-1).fn();assert.equal(storage.getItem(queue.key()+':lease'),String(now));
   assert.ok(events.has('online'));assert.equal(intervals[0].delay,4000);let retried=0;queue.retry=()=>retried++;events.get('online')();intervals[0].fn();assert.equal(retried,2);assert.ok(notifications.length>0);
 });
+// A draft that waits for the person has no save of its own, so nothing else stores it again.
+test('the drafts that a tab takes over from a closed tab are still there after its next start',t=>{
+  const {queue,storage}=setup(t);queue.namespace='me';
+  const other='pencils:pending:me:closed',remote={...base,body:'Their text',revision:'remote'};
+  const draft={url,base,local:{...base,body:'My text'},generation:1,error:'Another editor changed this.',conflict:{remote,conflicts:[{path:'body'}]}};
+  storage.setItem(other,JSON.stringify([draft]));
+  queue.load('me');
+  assert.equal(storage.getItem(other),null);
+  queue.entries.clear();queue.load('me');
+  const again=queue.entries.get(url);assert.equal(again?.local.body,'My text');assert.equal(again.conflict.remote.body,'Their text');
+  assert.equal(JSON.parse(storage.getItem(queue.key())).length,1);
+});
+test('a tab that cannot store the drafts of a closed tab leaves them where they are',t=>{
+  const {queue,storage}=setup(t);queue.namespace='me';
+  const other='pencils:pending:me:closed',text=JSON.stringify([{url,base,local:{...base,body:'My text'},generation:1,blocked:true,error:'Refused'}]);
+  storage.setItem(other,text);const original=storage.setItem;
+  Object.defineProperty(storage,'setItem',{configurable:true,value(key,value){if(key===queue.key())throw Error('Full');original.call(this,key,value);}});
+  queue.load('me');
+  assert.equal(storage.getItem(other),text);assert.equal(queue.entries.size,0);assert.equal(queue.storageError,true);
+  // No write is possible at all: then the page is the only place that has them.
+  Object.defineProperty(storage,'setItem',{configurable:true,value(){throw Error('Full');}});
+  queue.load('me');
+  assert.equal(queue.entries.get(url).local.body,'My text');
+  // Room for one copy is enough to take them over.
+  queue.entries.clear();original.call(storage,other,text);
+  Object.defineProperty(storage,'setItem',{configurable:true,value(key,value){if(Object.entries(this).reduce((size,[k,v])=>size+(k===key?0:v.length),value.length)>text.length*1.5)throw Error('Full');original.call(this,key,value);}});
+  queue.load('me');
+  assert.equal(storage.getItem(other),null);assert.equal(JSON.parse(storage.getItem(queue.key()))[0].local.body,'My text');assert.equal(queue.storageError,false);
+});
 test('validation failures stay recoverable and corrected edits retry; server/rate limits remain retryable',async t=>{
   const {queue,storage,saved}=setup(t);
   for(const status of [400,413,422,403,429,500]){
