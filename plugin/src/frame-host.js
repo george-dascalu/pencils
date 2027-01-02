@@ -161,20 +161,27 @@ export function frameHost({ hash, off, phone, tab }) {
     // Undo and Redo: each text has its own steps. The list of the browser also has the title and the other fields (in WebKit perhaps
     // a note of Obsidian), and after a tool that changes the text by itself it writes words twice.
     const past = new WeakMap();
-    const keep = (one, alone) => {
-      const html = one.innerHTML, steps = past.get(one) || { list: [], at: -1, time: 0 }, at = getSelection();
-      past.set(one, steps);
-      if (steps.list[steps.at]?.html !== html) {
-        if (alone || steps.at < 1 || Date.now() - steps.time > 800) steps.at++; // the words up to a pause are one step
-        steps.list.splice(steps.at, Infinity, { html, nodes: one.cloneNode(true) });
-        steps.time = alone ? 0 : Date.now();
-        if (steps.list.length > 100) { steps.list.shift(); steps.at--; }
+    const keep = (one, change) => { // change: "tool", "typed", or none when the page drew the text again, as after an upload
+      const html = one.innerHTML, words = one.textContent.replace(/\s/g, ""), selection = getSelection();
+      let steps = past.get(one), now = steps?.list[steps.at];
+      if (!now || (!change && now.words && !words)) past.set(one, steps = { list: [now = { html, words, nodes: one.cloneNode(true) }], at: 0, time: 0 }); // also after a comment went
+      else if (now.html !== html) {
+        const next = { html, words, nodes: one.cloneNode(true) };
+        if (!change && now.words === words) Object.assign(now, next);
+        else {
+          if (change !== "typed" || !steps.at || Date.now() - steps.time > 800) steps.at++; // the words up to a pause are one step
+          steps.list.splice(steps.at, Infinity, now = next);
+          steps.time = change === "typed" ? Date.now() : 0;
+          if (steps.list.length > 100) { steps.list.shift(); steps.at--; }
+        }
       }
-      if (at.rangeCount && one.contains(at.anchorNode) && one.contains(at.focusNode)) {
-        const { startContainer, startOffset, endContainer, endOffset } = at.getRangeAt(0), before = document.createRange();
-        before.setStart(one, 0);
-        const now = steps.list[steps.at];
-        now.last = [[startContainer, startOffset], [endContainer, endOffset]].map((end) => { before.setEnd(...end); return before.toString().length; });
+      if (selection.rangeCount && one.contains(selection.anchorNode) && one.contains(selection.focusNode)) {
+        const { startContainer, startOffset, endContainer, endOffset } = selection.getRangeAt(0);
+        now.last = [[startContainer, startOffset], [endContainer, endOffset]].map(([node, offset]) => {
+          const way = [];
+          for (; node !== one; node = node.parentNode) way.unshift([...node.parentNode.childNodes].indexOf(node));
+          return [way, offset];
+        });
         now.first ||= now.last; // Redo puts the cursor where the change left it, and Undo where it was before the next change
       }
       return steps;
@@ -186,10 +193,9 @@ export function frameHost({ hash, off, phone, tab }) {
       steps.time = 0;
       one.replaceChildren(...to.nodes.cloneNode(true).childNodes);
       one.focus({ preventScroll: true });
-      const [from, until] = ((by > 0 ? to.first : to.last) || [0, 0]).map((left) => {
-        const words = document.createTreeWalker(one, NodeFilter.SHOW_TEXT);
-        for (let node = words.nextNode(); node; left -= node.length, node = words.nextNode()) if (left <= node.length) return [node, left];
-        return [one, one.childNodes.length];
+      const [from, until] = ((by > 0 ? to.first : to.last) || [[[], 0], [[], 0]]).map(([way, offset]) => {
+        const node = way.reduce((at, index) => at.childNodes[index] || at, one);
+        return [node, Math.min(offset, node.length ?? node.childNodes.length)];
       });
       getSelection().setBaseAndExtent(...from, ...until);
       busy = true;
@@ -206,16 +212,16 @@ export function frameHost({ hash, off, phone, tab }) {
       event.stopImmediatePropagation();
       step(one, by);
     }, true);
-    let ids = 0, busy = false;
-    addEventListener("input", ({ target, inputType }) => { // at once: a selection can follow before the next frame
-      if (!busy && area && target === rich(area)) keep(target, !/^(insertText|insertCompositionText|deleteContent)/.test(inputType));
+    let ids = Date.now(), busy = false; // a file that comes late can have the number of a text of the page before
+    for (const name of ["input", "change"]) addEventListener(name, ({ target, inputType }) => { // at once: a selection can follow before the next frame
+      if (!busy && area && rich(area).contains(target)) keep(rich(area), /^(insertText|insertComposition|insertFromComposition|deleteContent|deleteComposition)/.test(inputType) ? "typed" : "tool");
     });
     const tell = () => {
       if (!area?.isConnected || rich(area).classList.contains("hidden")) area = null;
       const steps = area && keep(rich(area));
       const at = getSelection()?.anchorNode, here = (at?.nodeType === 1 ? at : at?.parentElement), now = JSON.stringify(area && {
         on: [...row(area).querySelectorAll('[data-rich-command][aria-pressed="true"]')].map((one) => one.dataset.richCommand),
-        block: here?.closest("h1, h2, h3, h4, h5, h6, blockquote")?.localName || "p",
+        block: here?.closest("h1, h2, h3, h4, h5, h6")?.localName || "p", quote: Boolean(here?.closest("blockquote")),
         id: (area.dataset.hostText ||= String(++ids)), undo: steps.at > 0, redo: steps.at < steps.list.length - 1, preview: Boolean(row(area).querySelector("[data-rich-preview]")),
         files: area.matches(".task-note-card, .task-description") && !area.matches('.task-create-form[data-create-off~="attachments"] .task-description'),
       });
@@ -242,6 +248,8 @@ export function frameHost({ hash, off, phone, tab }) {
     };
     return ({ tool, paste, caret, blur }) => {
       if (blur) document.activeElement?.blur();
+      const to = paste?.to ? document.querySelector(`[data-host-text="${paste.to}"]`) : last;
+      if (paste?.files && (!to?.isConnected || to.closest("dialog:not([open])"))) return send({ lost: paste.files[0].name }); // the form of a closed card can stay in the page
       if (!last?.isConnected) return;
       if (typeof tool === "string") row(last).querySelector(tool)?.click();
       else if (tool?.[0] === "undo" || tool?.[0] === "redo") step(rich(last), tool[0] === "undo" ? -1 : 1);
@@ -250,16 +258,15 @@ export function frameHost({ hash, off, phone, tab }) {
         busy = true;
         command(...tool);
         busy = false;
-        keep(rich(last), true);
+        keep(rich(last), "tool");
       }
       if (caret) getSelection().modify("move", /Left|Up/.test(caret) ? "backward" : "forward", /Left|Right/.test(caret) ? "character" : "line");
       if (paste) { // the page knows what to do with a text and with files that a person pastes
-        const data = new DataTransfer(), one = paste.to ? document.querySelector(`[data-host-text="${paste.to}"]`) : last;
-        if (!one) return send({ lost: paste.files.map(({ name }) => name) });
+        const data = new DataTransfer();
         if (paste.text) data.setData("text/plain", paste.text);
         for (const { name, data: bytes } of paste.files || []) data.items.add(new File([bytes], name));
-        if (one === last) command("restore"); // no tool has this name: the text only gets its cursor back
-        rich(one).dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+        if (to === last) command("restore"); // no tool has this name: the text only gets its cursor back
+        rich(to).dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
       }
       tell();
     };

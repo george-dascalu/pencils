@@ -239,7 +239,7 @@ export class TabView extends ItemView {
     if (keep) return this.keep(keep);
     if (form !== undefined) { this.form = form; this.dress(); return this.step(); }
     if (more) return this.more(more);
-    if (lost) return void new Notice(`The card is closed, so these files are not in it: ${lost.join(", ")}. Open the card and add them again.`);
+    if (lost) return this.pencils.textBar.lost(lost);
     if (text !== undefined) return text ? this.pencils.textBar.open(this, text) : this.pencils.textBar.close(this);
     if (typed !== undefined) return this.left?.(typed || (request.unsaved && this.warned)); // another unsaved change has its copy on this device
     if (closed) return void (this.made || this.leaf.detach());

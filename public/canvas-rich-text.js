@@ -220,7 +220,7 @@ export function canvasRichText(
   // put a list directly in a list, or an item in an item, and Markdown has no such text.
   function indent(out) {
     const selection = getSelection(), { anchorNode, anchorOffset, focusNode, focusOffset } = selection;
-    for (const item of selectedItems(rich)) {
+    for (const item of selectedItems(rich).filter((one, _, all) => !all.some((other) => other !== one && other.contains(one)))) { // its own items go with it
       const list = item.parentElement, before = item.previousElementSibling, owner = list.parentElement.closest("li");
       const inner = (one) => {
         if (!one.lastElementChild?.matches("ul, ol")) one.append(document.createElement(list.localName));
@@ -234,6 +234,12 @@ export function canvasRichText(
       if (!list.children.length) list.remove();
     }
     selection.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+  }
+  // A quote of a file has paragraphs in it, and the browser does not take them out of the quote.
+  function unquote() {
+    const inner = selectionElement()?.closest("p,h1,h2,h3,h4,h5,h6,li,pre,blockquote");
+    if (inner?.localName === "blockquote") document.execCommand("formatBlock", false, "p");
+    else if (inner?.closest("blockquote")) document.execCommand("outdent");
   }
   function codeBlock() {
     const existing = selectionElement()?.closest("pre");
@@ -258,13 +264,12 @@ export function canvasRichText(
     if (name === "highlight") toggleInline("mark");
     else if (name === "inlineCode") toggleInline("code");
     else if (name === "checklist") checklist();
-    else if (name === "tick") toggleRichCheckbox(rich); // the toolbar of Obsidian has this one and the next two (F0.25-33)
+    else if (name === "tick") toggleRichCheckbox(rich); // the toolbar of Obsidian has this one and the next three (F0.25-33)
     else if (name === "indent" || name === "outdent") indent(name === "outdent");
     else if (name === "codeBlock") codeBlock();
     else if (name === "divider") document.execCommand("insertHTML", false, "<hr><p><br></p>");
+    else if (name === "unquote" || (value === "p" && selectionElement()?.closest("blockquote") && !selectionElement().closest("h1,h2,h3,h4,h5,h6"))) unquote();
     else document.execCommand(name, false, value);
-    // A quote of a file has paragraphs in it, and the browser does not take them out of the quote.
-    if (name === "formatBlock" && value === "p" && selectionElement()?.closest("blockquote")) document.execCommand("outdent");
     if (name === "createLink")
       for (const link of rich.querySelectorAll("a[href]"))
         if (link.getAttribute("href") === value) link.dataset.mdHref = value;

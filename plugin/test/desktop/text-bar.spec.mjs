@@ -248,6 +248,48 @@ test("Undo and Redo go through the steps of this text, and no word comes twice",
   await expect(text()).toHaveText("Plain words");
   await page.keyboard.press("Control+Shift+z");
   await expect(text()).toHaveText("Plain words and more");
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(900); // a pause ends a step
+  await page.keyboard.type("two");
+  await press("undo");
+  await page.keyboard.type("three");
+  await expect(editor().locator('.task-description [name="body"]'), "the cursor is in the empty line again").toHaveValue(/^Plain words and more\n+three\s*$/);
+  noFaults();
+});
+
+test("a change of the page is no step of the person", async () => {
+  await card();
+  await write("Plain words");
+  await selectAll();
+  await press("toggle-bold");
+  await press("undo");
+  const can = () => page.evaluate(() => { const { editor } = window.app.workspace.activeEditor; return [editor.canUndo(), editor.canRedo()]; });
+  await expect.poll(can).toEqual([true, true]);
+  await text().evaluate((one) => { one.firstElementChild ? one.firstElementChild.setAttribute("data-again", "") : one.normalize(); one.append(document.createTextNode("\n")); }); // as after an upload, which draws the text again
+  await page.keyboard.press("ArrowLeft");
+  await page.waitForTimeout(200);
+  expect(await can(), "Redo is still there").toEqual([true, true]);
+  await press("redo");
+  await expect(text().locator("b, strong")).toHaveText("Plain words");
+  noFaults();
+});
+
+test("with two tabs of Pencils, only the one with the focus has the toolbar", async () => {
+  await card(["is-tablet", 1180, 820]);
+  await text().click();
+  await page.evaluate(async () => {
+    const { workspace } = window.app, first = workspace.activeLeaf;
+    window.first = first.view;
+    const other = workspace.createLeafBySplit(first, "vertical");
+    await other.setViewState(first.getViewState());
+    workspace.setActiveLeaf(other, { focus: true });
+  });
+  await rows().filter({ hasText: "Sketch the project dashboard" }).first().locator('[data-action="task-open"]:visible').first().click({ timeout: 8000 });
+  await text().click();
+  await expect(bar()).toBeVisible();
+  const mine = () => page.evaluate(() => { const was = []; const old = window.first.send; window.first.send = (data) => { if (data.tool) was.push(data.tool); return old.call(window.first, data); }; window.app.workspace.activeEditor.editor.undo(); window.first.send = old; return was; });
+  await page.evaluate(() => window.first.receive({ text: { on: [], block: "p", id: "x" } }));
+  expect(await mine(), "no tool goes to the other card").toEqual([]);
   noFaults();
 });
 
@@ -272,6 +314,23 @@ test("the lists, the quotes and the code of a file stay correct in the file", as
   await press("indent-list"); // no list: nothing changes
   await page.keyboard.type(" stay");
   await expect.poll(file, { timeout: 8000 }).toMatch(/^Saved words stay$/m);
+  await saved("- one\n- two\n    - three\n    - four", "four");
+  await text().evaluate((one) => {
+    const words = document.createTreeWalker(one, NodeFilter.SHOW_TEXT), found = {};
+    while (words.nextNode()) found[words.currentNode.data.trim()] = words.currentNode;
+    getSelection().setBaseAndExtent(found.two, 0, found.four, 4);
+  });
+  await press("indent-list");
+  await expect.poll(file, { message: "the items in an item go with it", timeout: 8000 }).toMatch(/^-\s+one\n(\s+)-\s+two\n(\s+)-\s+three\n\2-\s+four$/m);
+  await saved("> ## Title of it", "Title of it");
+  await press("toggle-blockquote");
+  await expect.poll(file, { timeout: 8000 }).toMatch(/^## Title of it$/m);
+  await saved("> ## Title of it", "Title of it");
+  await page.evaluate(() => window.app.workspace.activeEditor.editor.setHeading(0));
+  await expect.poll(file, { timeout: 8000 }).toMatch(/^> Title of it$/m);
+  await page.evaluate(() => window.app.workspace.activeEditor.editor.setHeading(0));
+  await page.keyboard.type("!");
+  await expect.poll(file, { message: "a quote without a heading stays", timeout: 8000 }).toMatch(/^> Title of it!$/m);
   const language = () => page.evaluate(() => window.app.workspace.activeEditor.editor.getCodeBlockLanguage());
   expect(await language()).toBe(null);
   await saved("```\nline one\nline two\n```", "line one line two");
@@ -326,8 +385,18 @@ test("a file of the paperclip goes only to the text that asked for it, and a los
   await expect(notice).toContainText("gone.txt");
   await text().click();
   await page.evaluate(() => { const old = window.fetch; window.fetch = async (...a) => { await new Promise((go) => { window.goOn = go; }); window.fetch = old; return old(...a); }; });
-  const slow = pick(["slow.txt"]);
+  const wait = () => page.evaluate(() => { const old = window.fetch; window.fetch = async (...a) => { await new Promise((go) => { window.goOn = go; }); window.fetch = old; return old(...a); }; });
+  const closed = pick(["closed.txt"]);
   await editor().locator('[data-action="dialog-close"]').first().click();
+  await expect(editor()).toBeHidden();
+  await page.evaluate(() => window.goOn());
+  await closed;
+  await expect(notice.filter({ hasText: "closed.txt" }), "no other text is open").toBeVisible();
+  await open(TITLE);
+  await wait();
+  const slow = pick(["slow.txt"]);
+  await openPlace("Table"); // a new page, which counts its texts from the start
+  await openPlace("List");
   await open("Sketch the project dashboard");
   await page.evaluate(() => window.goOn());
   await slow;

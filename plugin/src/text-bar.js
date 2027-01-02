@@ -13,7 +13,7 @@ const TOOLS = {
   "set-heading-0": ["formatBlock", "p"], ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((level) => [`set-heading-${level}`, ["formatBlock", `h${level}`]])),
 };
 const OWN = ["undo", "redo", "set-heading", "toggle-keyboard", "configure-toolbar"]; // these run as they are, with the editor below
-const NOTE = ["editor:open-search-replace", "editor:follow-link", "editor:open-link-in-new-leaf", "editor:open-link-in-new-window", "editor:open-link-in-new-split", "insert-template", "markdown:toggle-preview"]; // only for a note, but these do not say it
+const NOTE = ["editor:open-search-replace", "editor:follow-link", "editor:open-link-in-new-leaf", "editor:open-link-in-new-window", "editor:open-link-in-new-split", "insert-template", "markdown:toggle-preview", "editor:toggle-fold-properties"]; // only for a note, but these do not say it
 
 export function textBar(plugin) {
   const { app } = plugin, { commands, workspace, mobileToolbar: bar } = app;
@@ -25,7 +25,7 @@ export function textBar(plugin) {
     focus: () => run("restore"), // no tool has this name, so the text only gets its cursor back
     blur: () => view.send({ blur: true }),
     undo: () => run("undo"), redo: () => run("redo"), canUndo: () => Boolean(text?.undo), canRedo: () => Boolean(text?.redo),
-    setHeading: (level) => run(...TOOLS[`set-heading-${level}`]), getSelectionHeadingLevel: () => Number(/^h(\d)$/.exec(text?.block)?.[1] || 0),
+    setHeading: (level) => { if (level || last.block !== "p") run(...TOOLS[`set-heading-${level}`]); }, getSelectionHeadingLevel: () => Number(/^h(\d)$/.exec(text?.block)?.[1] || 0),
     exec: (motion) => view.send({ caret: motion }), // the arrows of the Aa keyboard
     // What the toolbar asks about a note. A text of a card has none of it.
     inTableCell: false, somethingSelected: () => false, getSelection: () => "", canMoveLine: () => false, getCursor: () => ({ line: 0, ch: 0 }), getLine: () => "", lineCount: () => 1, posToOffset: () => 0,
@@ -34,9 +34,10 @@ export function textBar(plugin) {
   };
   const context = { app, editor, file: null, hoverPopover: null, getMode: () => "source" };
   const ours = () => workspace.activeEditor === context;
+  const lost = (name) => new Notice(`The card is closed, so the file ${name} is not in it. Open the card and add the file again.`);
   const link = () => new Pick(app, "Link to a note", app.vault.getMarkdownFiles().sort((a, b) => b.stat.mtime - a.stat.mtime), ({ path }) => path.replace(/\.md$/, ""),
     (file) => view.send({ paste: { text: `[[${app.metadataCache.fileToLinktext(file, "", true)}]]` } })).open();
-  const on = ([tool, value]) => (value ? text?.block === value : Boolean(text?.on.includes(tool)));
+  const on = ([tool, value]) => Boolean(value === "blockquote" ? text?.quote : value ? text?.block === value : text?.on.includes(tool));
   // What a command does in a text of a card. undefined: it is no command for a text. null: a card does not have this tool.
   const work = ({ id, editorCallback, editorCheckCallback }) => {
     const name = id.replace(/^editor:/, ""), tool = TOOLS[name];
@@ -45,7 +46,8 @@ export function textBar(plugin) {
     if (!(editorCallback || editorCheckCallback) || OWN.includes(name) || (name === "attach-file" && bar.keyboard)) return undefined;
     if (name === "insert-wikilink") return link;
     if (name === "insert-link") return () => view.send({ tool: "[data-rich-link]" });
-    return tool ? () => (name === "toggle-blockquote" && on(tool) ? run("formatBlock", "p") : run(...tool)) : null;
+    if (!tool) return null;
+    return () => { if (tool[0] !== "formatBlock" || !on(tool)) run(...tool); else if (name === "toggle-blockquote") run("unquote"); }; // a second press
   };
   // Other plugins can change these functions too, so the old one comes back only if ours is still there.
   const change = (owner, name, make) => {
@@ -61,8 +63,8 @@ export function textBar(plugin) {
   });
   // A button is pressed while the cursor is in such a text. Each of them, because one that fails takes the toolbar away.
   for (const command of Object.values(commands.commands || {})) {
-    const tool = TOOLS[command.id.replace(/^editor:/, "")];
-    if (command.editorIsActive) change(command, "editorIsActive", (old) => (of, ...rest) => (of === editor ? Boolean(tool && on(tool)) : old(of, ...rest)));
+    const tool = TOOLS[command.id.replace(/^editor:/, "")], mine = command.id === "editor:set-heading" ? () => editor.getSelectionHeadingLevel() > 0 : () => Boolean(tool && on(tool));
+    if (command.editorIsActive) change(command, "editorIsActive", (old) => (of, ...rest) => (of === editor ? mine() : old(of, ...rest)));
   }
   // The paperclip: iOS gives the files to this function, and it puts them only into a note.
   if (bar.keyboard?.insertPickedFiles) change(bar.keyboard, "insertPickedFiles", (old) => async function (files, of = workspace.activeEditor?.editor, ...rest) {
@@ -70,17 +72,16 @@ export function textBar(plugin) {
     this.setMode?.("none");
     const { view: to, id, files: takes } = last; // a large file takes time, and the person can go to another card
     if (!takes) return void new Notice("This text takes no files. Add the file to the card.");
-    const read = async ({ url, name }) => {
+    for (const { url, name } of files) { // one after the other: each can have 10 MB
       try {
         const answer = await fetch(window.Capacitor?.convertFileSrc?.(url) ?? url);
         if (!answer.ok && answer.status) throw new Error(`error ${answer.status}`);
         const blob = await answer.blob();
         if (blob.size > 10000000) throw new Error("use a file under 10 MB"); // as public/task-attachments.js, before the copy for the page
-        return { name, data: await blob.arrayBuffer() };
+        const data = await blob.arrayBuffer();
+        if (to.frame?.isConnected) to.send({ paste: { to: id, files: [{ name, data }] } }); else lost(name);
       } catch ({ message }) { new Notice(`Obsidian did not add ${name}: ${message}.`); }
-    };
-    const ready = (await Promise.all(files.map(read))).filter(Boolean);
-    if (ready.length) to.send({ paste: { to: id, files: ready } });
+    }
   });
   for (const [id, name, tool] of [["text-markdown", "Edit this text as Markdown", "[data-rich-mode]"], ["text-preview", "Preview this comment", "[data-rich-preview]"]]) {
     plugin.addCommand({ id, name, checkCallback: (asks) => { const can = ours() && (id !== "text-preview" || text?.preview); if (can && !asks) view.send({ tool }); return Boolean(can); } });
@@ -95,9 +96,9 @@ export function textBar(plugin) {
   plugin.registerEvent(workspace.on("active-leaf-change", (leaf) => { if (leaf !== view?.leaf) close(view); }));
   plugin.register(() => close(view));
   return {
-    close,
+    close, lost,
     open(from, now) {
-      if (!ours() && from.frame?.ownerDocument.activeElement !== from.frame) return; // the person writes somewhere else
+      if ((from !== view || !ours()) && from.frame?.ownerDocument.activeElement !== from.frame) return; // the person writes somewhere else
       view = from;
       text = now;
       last = { view, ...text };
