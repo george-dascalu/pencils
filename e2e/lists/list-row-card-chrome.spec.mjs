@@ -165,7 +165,7 @@ test("the card view names each field once and keeps accessible names", async ({ 
   });
   // The names came back with F0.24-23, beside plain values since F0.24-74; the description still has none.
   for (const caption of CAPTIONS) expect(visibleText.filter((text) => text === caption).length, `${caption}: ${visibleText.join(" | ")}`).toBe(caption === "Description" ? 0 : 1);
-  for (const [selector, name] of [['select[name="status"]', "Status"], ['select[name="assignee"]', "Assignee"], ['input[name="start"]', "Start date"], ['input[name="due"]', "Due date"], ['.inline-rich[role="textbox"]', "Card description"]])
+  for (const [selector, name] of [['select[name="status"]', "Status"], ['select[name="assignee"]', "Assignee"], ['input[name="start"]', "Start date"], ['input[name="due"]', "End date"], ['.inline-rich[role="textbox"]', "Card description"]])
     await expect(form.locator(selector), `${selector} keeps its accessible name`).toHaveAttribute("aria-label", name);
   await expectFieldRows(page, ["Assignee", "Status", "Priority", "Dates", "Tags"]);
 });
