@@ -3,6 +3,7 @@
 // the axis; the other axis stays where it was, including during momentum.
 // Taps on cells still work, and mouse/trackpad scrolling is unchanged.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
+import { flick } from "../helpers/flick.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Table axis", key: "TA" });
@@ -86,17 +87,13 @@ onDevices(["phone", "ipad"], () => {
   });
 
   test("a flick keeps its momentum on the chosen axis only", async ({ page }) => {
+    await page.clock.install();
     await open(page);
     const cdp = await page.context().newCDPSession(page);
     const before = await position(page);
-    let released;
-    // A finger that rests 80 ms before it lifts has no momentum, and a slow computer can add that rest: then flick again.
-    await expect(async () => {
-      await area(page).evaluate((el, top) => { el.scrollTop = top; }, before.top);
-      await swipe(cdp, await centre(page), 40, -160, { steps: 6, interval: 12 });
-      released = await position(page);
-      await expect.poll(async () => (await position(page)).top, { message: "momentum carries on after release", timeout: 1500 }).toBeGreaterThan(released.top + 40);
-    }).toPass({ timeout: 9000 });
+    await flick(page, cdp, await centre(page), 40, -160);
+    const released = await position(page);
+    await expect.poll(async () => (await position(page)).top, "momentum carries on after release").toBeGreaterThan(released.top + 40);
     const after = await settled(page);
     expect(after.left, `momentum never moves sideways ${JSON.stringify({ before, released, after })}`).toBe(before.left);
   });

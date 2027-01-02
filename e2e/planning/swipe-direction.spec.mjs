@@ -1,6 +1,7 @@
 // Owner request, 2 January 2027: "on IOS i can move vertical and horizontal at the same time. I only want one, maybe
 // capture the first movement and stick to that." A swipe in Week, the Planner and the Timeline has one direction: the first one.
 import { test, expect, useApp, onDevices } from "../fixtures.mjs";
+import { flick } from "../helpers/flick.mjs";
 import { reveal } from "../helpers/menu-controls.mjs";
 
 const app = useApp();
@@ -29,6 +30,7 @@ async function open(page, mode) {
   return {
     grid, width, touch, project, box,
     place: () => grid.evaluate((el) => [Math.round(el.scrollLeft), Math.round(el.scrollTop)]),
+    fast: async () => flick(page, cdp ??= await page.context().newCDPSession(page), { x: box.x + box.width * .6, y: box.y + box.height * .4 }, -120, 0),
     // Between the corners of its way the finger goes in small steps. It rests at the end, so there is no fling.
     async finger(...corners) {
       await touch("touchStart", [0, 0]);
@@ -70,15 +72,13 @@ onDevices(["phone", "ipad"], () => {
     });
 
     test(`${mode}: a fast swipe goes on past the finger, slows down and rests on a day`, async ({ page }) => {
-      const { grid, place, touch, width } = await open(page, mode), [left, top] = await place();
+      const { grid, place, fast, width } = await open(page, mode), [left, top] = await place();
       await page.emulateMedia({ reducedMotion: "no-preference" });
-      await touch("touchStart", [0, 0]);
-      for (let i = 1; i <= 8; i++) { await touch("touchMove", [-i * 15, 0]); await page.waitForTimeout(8); }
       await grid.evaluate((el) => {
         el.places = [];
         requestAnimationFrame(function step() { el.places.push(el.scrollLeft); if (el.places.length < 200) requestAnimationFrame(step); });
       });
-      await touch("touchEnd");
+      await fast();
       await expect.poll(async () => { const way = (await place())[0] - left; return [way > 120, Math.abs(way / width - Math.round(way / width)) < .02]; }).toEqual([true, true]);
       expect((await place())[1]).toBe(top);
       const places = await grid.evaluate((el) => el.places);
@@ -87,7 +87,7 @@ onDevices(["phone", "ipad"], () => {
   }
 
   test("timeline: a swipe keeps its first direction, and a fast one goes on past the finger", async ({ page }) => {
-    const { place, finger, touch } = await open(page, "timeline"), [left, top] = await place();
+    const { place, finger, touch, fast } = await open(page, "timeline"), [left, top] = await place();
     await finger([-24, -10], [-124, -110]);
     const aside = await place();
     expect(aside[1], "a sideways swipe moves no rows").toBe(top);
@@ -98,9 +98,7 @@ onDevices(["phone", "ipad"], () => {
     expect(down[0], "a swipe up or down moves no days").toBe(aside[0]);
     expect(down[1]).toBeGreaterThan(top + 40);
     await touch("touchEnd");
-    await touch("touchStart", [0, 0]);
-    for (let i = 1; i <= 8; i++) { await touch("touchMove", [-i * 15, 0]); await page.waitForTimeout(8); }
-    await touch("touchEnd");
+    await fast();
     await expect.poll(async () => (await place())[0]).toBeGreaterThan(aside[0] + 160);
   });
 
