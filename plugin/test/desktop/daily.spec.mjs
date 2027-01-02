@@ -1,4 +1,4 @@
-// Daily work from Obsidian itself: the list "Today", the commands, links from outside, downloads, and an older version.
+// Daily work from Obsidian itself: the panel of the projects, the commands, links from outside, downloads, and an older version.
 import { test, expect } from "@playwright/test";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -22,7 +22,6 @@ useObsidian(async (vault) => {
   store.close();
 });
 
-const today = () => panel().locator(".nav-folder", { has: page.locator(":scope > .nav-folder-title", { hasText: "Today" }) }).locator(".nav-file-title");
 const link = (values) => page.evaluate((values) => window.OBS_ACT({ action: "pencils", ...values }), values); // as Obsidian does for obsidian://pencils
 const keyboard = (height) => page.evaluate((height) => { // what Obsidian does when the keyboard of a phone opens or closes
   document.documentElement.style.setProperty("--keyboard-height", `${height}px`);
@@ -38,16 +37,15 @@ const space = () => inTab().locator("html").evaluate((html) => { // the space at
 const place = async (view) => { await command(page, "projects"); await panel().locator(".nav-folder-title", { hasText: "Orchard" }).waitFor({ timeout: 8000 }); await link({ project: made.project.key, view }); };
 const choose = async (text) => { await page.locator(".prompt-input").fill(text); await page.keyboard.press("Enter"); };
 
-test("Today has the cards that are due, opens one, and lets a done card go", async () => {
+test("the panel has the projects with their places, and no list of cards", async () => {
   await place("list"); // shows the panel
-  await expect(today()).toHaveText([/Water the beans/, "Buy soil"]);
-  await expect(today().first().locator(".tree-item-flair")).toHaveText(/\d+ \w+|Mon|Tue|Wed|Thu|Fri|Sat|Sun/);
-  await shot(page, "today");
-  await today().last().click();
-  await expect(tabTitle()).toHaveText("Buy soil");
-  await page.locator('.pencils-card button[data-field="status"]').click();
-  await page.locator(".menu-item", { hasText: "Done" }).click();
-  await expect(today()).toHaveText([/Water the beans/]);
+  await rows().first().waitFor({ timeout: 8000 }); // a card that is due today, and a late one
+  await page.evaluate(() => window.app.metadataCache.trigger("resolved"));
+  await page.waitForTimeout(1500); // longer than the wait of the plugin after a change
+  await expect(panel().locator(".nav-files-container > div > .nav-folder > .nav-folder-title")).toHaveText([made.project.title, "Orchard"]);
+  await expect(panel().locator(".nav-file-title", { hasText: /Buy soil|Water the beans/ })).toHaveCount(0);
+  await expect(panel().locator(".nav-file-title", { hasText: "Calendar" })).toHaveCount(2);
+  await shot(page, "panel");
   noFaults();
 });
 
@@ -94,36 +92,6 @@ const files = async () => {
   for (const one of await fs.readdir(root, { recursive: true, withFileTypes: true })) if (one.isFile()) { const file = path.join(one.parentPath, one.name); found[path.relative(root, file)] = await fs.readFile(file, "utf8"); }
   return found;
 };
-
-test("a link opens the list Today, also when it is closed, out of sight, or the start of Obsidian", async () => {
-  await place("list");
-  await today().first().waitFor();
-  const before = await files();
-  await panel().locator(".nav-folder-title", { hasText: "Today" }).click();
-  await expect(today().first()).toBeHidden();
-  await page.setViewportSize({ width: 1280, height: 320 }); // the panel has more lines than fit
-  await panel().getByText("Orchard", { exact: true }).scrollIntoViewIfNeeded();
-  await page.evaluate(() => window.app.workspace.leftSplit.collapse());
-  await link({ view: "today" });
-  await expect(today()).toHaveText([/Water the beans/, "Buy soil"]);
-  await expect(today().first()).toBeInViewport({ ratio: 1 });
-  await app.close(); await start();
-  await page.evaluate(() => window.app.workspace.leftSplit.collapse());
-  await expect(panel()).toBeHidden();
-  await page.evaluate(() => { const { metadataCache } = window.app; window.read = metadataCache.getFileCache; metadataCache.getFileCache = () => null; }); // Obsidian did not read the notes yet
-  await link({ view: "today" });
-  await expect(panel().getByText("Orchard", { exact: true })).toBeVisible();
-  await expect(today()).toHaveCount(0);
-  await page.evaluate(() => { window.app.metadataCache.getFileCache = window.read; window.app.metadataCache.trigger("resolved"); });
-  await expect(today()).toHaveText([/Water the beans/, "Buy soil"]);
-  expect(await page.locator(".notice").count(), "no wrong message. Counted one time: a message goes away by itself").toBe(0);
-  expect(await files(), "the link changes nothing").toEqual(before);
-  for (const title of ["Water the beans", "Buy soil"]) { const file = await note(title); await fs.writeFile(file, (await fs.readFile(file, "utf8")).replace(/^due: .*\n/m, "")); }
-  await expect(today()).toHaveCount(0);
-  await link({ view: "today" });
-  await expect(page.locator(".notice", { hasText: "No card is due today or earlier." })).toBeVisible();
-  noFaults();
-});
 
 test("a link opens the form of a new document, and only the person makes the document", async () => {
   await place("list");
@@ -238,17 +206,13 @@ test("a new card opens its form in a tab that Obsidian did not load yet", async 
   noFaults();
 });
 
-test("on a phone, Today is in the drawer and the form of a new card fits above the keyboard", async () => {
+test("on a phone, the projects are in the drawer and the form of a new card fits above the keyboard", async () => {
   await phone();
   await command(page, "projects");
-  await expect(today().first()).toBeVisible();
-  await expect(today().first()).toBeInViewport({ ratio: 1 }); // the drawer is open
-  await shot(page, "today-phone");
-  const hide = async () => { await page.evaluate(() => window.app.workspace.leftSplit.collapse()); await expect(page.locator(".workspace-drawer.mod-left")).toBeHidden(); };
-  await hide();
-  await link({ view: "today" });
-  await expect(today().first()).toBeInViewport({ ratio: 1 });
-  await hide();
+  await expect(panel().locator(".nav-file-title").first()).toBeInViewport({ ratio: 1 }); // the drawer is open
+  await shot(page, "panel-phone");
+  await page.evaluate(() => window.app.workspace.leftSplit.collapse());
+  await expect(page.locator(".workspace-drawer.mod-left")).toBeHidden();
   await link({ new: "document", project: "ORCH", title: "Apples" });
   const create = page.locator(".modal").getByRole("button", { name: "Create" });
   await expect(create).toBeInViewport({ ratio: 1 });

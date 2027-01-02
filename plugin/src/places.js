@@ -1,7 +1,6 @@
 // The projects, each with its organisation and the places that the panel shows.
 import { VIEWS, nameOf, samePlace } from "./views.js";
-import { fieldOn, viewOn } from "../../public/card-fields.js";
-import { schema as rules } from "../../server/model.js";
+import { viewOn } from "../../public/card-fields.js";
 
 const byTitle = (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true });
 
@@ -33,7 +32,7 @@ export async function places(store, vault) {
       ...boards.map((board) => ({ view: "board", board: board.id, title: board.title })),
       ...documents.map((document) => ({ view: "documents", document: document.id, title: document.title, folder: trail(folders, document.folder) })),
     ];
-    return { id, key, title, done: rules(schema).done, noStatus: schema?.types_no_status, due: fieldOn(schema, "due"), folders: viewOn(schema, "documents") ? folders.map((one) => trail(folders, one.id)) : [], organisation: { id: organisation, title: organisations.find((one) => one.id === organisation).title }, places: list.map((one) => ({ project: id, projectTitle: title, ...one })) };
+    return { id, key, title, folders: viewOn(schema, "documents") ? folders.map((one) => trail(folders, one.id)) : [], organisation: { id: organisation, title: organisations.find((one) => one.id === organisation).title }, places: list.map((one) => ({ project: id, projectTitle: title, ...one })) };
   }));
   for (const [kept, at] of [[store.cache, (file) => file.slice(1)], [store.summaries, (file) => file.slice(1)], [store.known, (address) => `${root}/${store.placeOf(address)}`]])
     for (const file of kept.keys()) if (!vault.getAbstractFileByPath(at(file))) kept.delete(file); // the index forgets a deleted file

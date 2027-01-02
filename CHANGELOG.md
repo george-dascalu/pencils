@@ -14,6 +14,10 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ### Changed
 - **F0.25-20** An event of a calendar that has no length shows one time. Before, it showed 15 minutes that it did not have.
 
+### Removed
+- **F0.25-21** In Obsidian, the panel of the projects has no list "Today" now. It shows the projects with their views, boards and documents.
+  - The link `obsidian://pencils?view=today` opened that list, so it is gone too. For one project, use a link such as `obsidian://pencils?project=GARD&view=calendar`.
+
 ## 0.25.17 — 2027-01-02
 
 ### Added
