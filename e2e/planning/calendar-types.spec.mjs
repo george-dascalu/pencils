@@ -206,7 +206,7 @@ test("an empty list says that a type is hidden", async ({ page }) => {
   await open(page, { cards: CARDS.filter(([name]) => name !== "paint") });
   await page.locator("[data-calendar-unscheduled]").click();
   await type(page, "Bug").click();
-  await expect(page.locator(".calendar-unscheduled-list")).toHaveText("All matching cards are scheduled. A card type is hidden.");
+  await expect(page.locator(".calendar-unscheduled-list")).toHaveText("All cards that match are scheduled. A card type is hidden.");
   const found = await reveal(page.locator("#search"));
   await found.fill("lamp");
   await choose(page, "agenda");
