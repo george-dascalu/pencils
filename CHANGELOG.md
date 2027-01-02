@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.25.22 — 2027-01-02
 
 ### Fixed
 - **F0.25-22** A card of a type without a status stays in the Calendar when you take its date away.
