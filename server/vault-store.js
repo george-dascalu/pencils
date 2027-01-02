@@ -26,6 +26,7 @@ export class VaultStore extends BoardStore {
   get givesNames() { return this.home && !this.correcting; }
   earlier = new Map(); // address of a note -> its text before this save
   recent = new Map(); // address of a note -> the saves of this device in the last seconds: Sync can write over them (overwritten.js)
+  times = new Map(); // address of a note -> the values of `updated` that it had here in the last minutes
   undone = new Map(); // address of a note -> the saves that it must get again
   writing = [];
   repairing = 0; // how many times this change is a repair
@@ -55,8 +56,7 @@ export class VaultStore extends BoardStore {
     if (!this.writes) { this.writes = true; this.initialising = null; }
     const saves = []; // of this change: the next one can start before this one is told of its end
     const done = super.mutate(() => { this.earlier.clear(); this.writing = saves; return work(); }, options).then(async (result) => {
-      keepSaves(this, saves);
-      if (this.undone.size) void redo(this).catch(console.error);
+      if (keepSaves(this, saves)) void redo(this).catch(console.error);
       if (this.adapter) await notice(this).catch(console.error); // the save is complete, so this is no error for the person
       return result;
     }, async (error) => {
@@ -263,7 +263,7 @@ export class VaultStore extends BoardStore {
   }
   // write() gives both texts here, before Sync can write the note again.
   auditRecord(before, after, ...more) {
-    if (this.saves && before?.raw && after?.raw && NOTE.test(this.saves)) this.writing.push([this.saves, before.raw, after.raw, this.repairing]);
+    if (this.saves && before?.raw && after?.raw && NOTE.test(this.saves)) this.writing.push([this.saves, before.raw, after.raw, this.repairing, this.placeOf(this.saves)]);
     return super.auditRecord(before, after, ...more);
   }
   // One device keeps the register of the card numbers, the home device: two devices that write one file make a conflict

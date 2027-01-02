@@ -253,6 +253,112 @@ test("a change that the phone makes under the first name of a card stays when th
   assert.deepEqual([card.priority, card.comments?.length, card.body.includes("PHONE")], ["high", 1, true]);
 });
 
+test("a card that comes in the folder with the new name of the project is no lost save: the old file still has it", async () => {
+  const { memory, store, save, base } = await open({ home: false }), moved = (path) => path.replace(P, "Pencils/Projects/Yard");
+  await save({ status: "done" });
+  const files = [...memory.files.keys()].filter((path) => path.startsWith(`${P}/`));
+  for (const path of files) { memory.put(moved(path), path === CARD ? fromPhone(base) : read(memory, path)); if (path !== CARD) memory.files.delete(path); }
+  for (const path of files) for (const one of [path, moved(path)]) store.changed(`/${one}`);
+  for (const path of files) for (const one of [path, moved(path)]) await store.outside(`/${one}`);
+  assert.equal(store.placeOf("Projects/p-garden01/tasks/t-one00001.md"), moved(CARD).replace("Pencils/", ""));
+  assert.equal(read(memory, moved(CARD)), fromPhone(base));
+  assert.match(read(memory, CARD), /status: done/);
+});
+
+test("both devices add their first tag, their first comment, or the same value: each other save of this device comes back", async () => {
+  const words = (who) => ({ id: `c-${who}`, author: "Ada", text: `From the ${who}`, created: old }), yaml = (who) => `comments:\n  - id: c-${who}\n    author: Ada\n    text: From the ${who}\n    created: ${old}\n`;
+  for (const [saves, theirs, right] of [
+    [[{ tags: [] }, null, { tags: ["desk"] }], (text) => text.replace("tags: []\n", "tags:\n  - phone\n"), ({ tags }) => assert.deepEqual([...tags].sort(), ["desk", "phone"])],
+    [[null, { comments: [words("desk")] }], (text) => text.replace("updated: ", `${yaml("phone")}updated: `), ({ comments }) => assert.deepEqual(comments.map(({ id }) => id).sort(), ["c-desk", "c-phone"])],
+    [[null, { body: "First line.\n\nMine.\n\nLast line.\n" }, { status: "done" }], (text) => text.replace("status: todo", "status: done"), ({ status, body }) => assert.deepEqual([status, body.includes("Mine.")], ["done", true])],
+    [[null, { body: "First line.\n\nMine.\n\nLast line.\n" }, { due: "2026-12-24" }], (text) => text.replace("due: null", "due: 2026-12-24"), ({ due, body }) => assert.deepEqual([due, body.includes("Mine.")], ["2026-12-24", true])],
+  ]) {
+    const { memory, save, sync, now } = await open();
+    let base;
+    for (const fields of saves) if (fields) await save(fields); else base = read(memory, CARD);
+    await sync(theirs(base).replace(/updated: .*/, `updated: ${phone}`));
+    right(await now());
+  }
+});
+
+test("a comment that both devices changed keeps the words of the other device", async () => {
+  const one = { id: "c-one", author: "Ada", text: "Old", created: old }, { memory, save, sync, now } = await open();
+  await save({ comments: [one] });
+  const base = read(memory, CARD);
+  await save({ comments: [{ ...one, text: "From here" }], status: "done" });
+  await sync(base.replace("text: Old", "text: From the phone").replace(/updated: .*/, `updated: ${phone}`));
+  const { comments, status } = await now();
+  assert.deepEqual([comments.map(({ text }) => text), status], [["From the phone"], "done"]);
+});
+
+test("changes of two devices in lines side by side give each line one time, and a deleted line stays away", async () => {
+  const list = (...lines) => `First line.\n\n${lines.join("\n")}\n\nLast line.\n`;
+  for (const [mine, theirs, want] of [
+    [list("- [x] Buy", "- [ ] Water"), list("- [ ] Buy", "- [x] Water"), list("- [x] Buy", "- [x] Water")],
+    [list("- [ ] Water"), list("- [ ] Buy", "- [x] Water"), list("- [x] Water")],
+    [list("- [ ] Buy", "- [ ] Water", "- [ ] Dig"), list("- [x] Buy", "- [ ] Water"), list("- [x] Buy", "- [ ] Water", "- [ ] Dig")],
+  ]) {
+    const { memory, save, sync, now } = await open();
+    await save({ body: list("- [ ] Buy", "- [ ] Water") });
+    const base = read(memory, CARD);
+    await save({ body: mine });
+    await sync(base.replace(list("- [ ] Buy", "- [ ] Water").trimEnd(), theirs.trimEnd()).replace(/updated: .*/, `updated: ${phone}`));
+    assert.equal((await now()).body.trim(), want.trim());
+  }
+});
+
+test("a line in the middle of a long text comes back at its place", async () => {
+  const text = (at, line, ends = "") => Array.from({ length: 6000 }, (_, n) => (n === at ? line : `Line ${n}${[0, 5999].includes(n) ? ends : ""}`)).join("\n");
+  const { memory, save, sync, now } = await open();
+  await save({ body: text(-1) });
+  const base = read(memory, CARD);
+  await save({ body: text(3000, "From here") });
+  const start = Date.now();
+  await sync(base.replace("Line 0\n", "Line 0, phone\n").replace("Line 5999", "Line 5999, phone").replace(/updated: .*/, `updated: ${phone}`));
+  assert.equal((await now()).body.trim(), text(3000, "From here", ", phone"));
+  assert.ok(Date.now() - start < 2000);
+});
+
+test("a person goes back two steps in the editor, and the first step was some time ago", async (t) => {
+  const { save, sync, now, base } = await open(), real = Date.now;
+  t.after(() => { Date.now = real; });
+  await save({ priority: "high" });
+  Date.now = () => real() + 15_000;
+  await save({ status: "done" });
+  await sync(base);
+  assert.deepEqual([(await now()).status, (await now()).priority], ["todo", "medium"]);
+});
+
+test("a save that waits for the correction of a damaged note starts no work again and again", async () => {
+  const { store, save, sync, base } = await open({ home: false });
+  await save({ status: "done" });
+  let count = 0;
+  const { correct } = store;
+  store.correct = function (...values) { count++; return correct.apply(this, values); };
+  await sync(fromPhone(base).replace("status: todo", "status: todo\nstatus: [do"));
+  await soon(200);
+  assert.ok(store.undone.size);
+  assert.ok(count < 5, `${count} times`);
+});
+
+test("Sync writes the note once more while this device puts a save back: the save comes back after that", async () => {
+  const { memory, store, save, now, base } = await open({ home: false }), { adapter } = memory, { process: step } = adapter;
+  await save({ status: "done" });
+  memory.put(CARD, fromPhone(base));
+  store.changed(`/${CARD}`);
+  let once = false;
+  adapter.process = async (to, run) => {
+    if (to === CARD && !once) { once = true; memory.put(CARD, fromPhone(base).replace("From the phone.", "From the phone, later.")); }
+    return step.call(adapter, to, run);
+  };
+  await store.outside(`/${CARD}`);
+  adapter.process = step;
+  assert.ok(once);
+  store.changed(`/${CARD}`);
+  await store.outside(`/${CARD}`);
+  assert.deepEqual([(await now()).status, (await now()).body.includes("later")], ["done", true]);
+});
+
 test("a tag below a name, a number or an empty value goes back to its list too", async () => {
   for (const line of ["assignee_id: null", "status: todo", "priority: medium"]) {
     const { memory, save, sync, now } = await open();
