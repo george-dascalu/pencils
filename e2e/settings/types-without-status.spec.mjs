@@ -70,12 +70,13 @@ test.describe("the views", () => {
     expect((await part(app.pond, ".phone-task-open").boundingBox()).x).toBe((await part(app.dig, ".phone-task-open").boundingBox()).x);
   }));
 
-  test("they are in no count of Overview and Calendar, and in no filter for open or completed cards", async ({ page }) => {
+  test("they are in no count of Overview and in no filter for open or completed cards, and Calendar has them to plan", async ({ page }) => {
     await open(page, "overview");
     await expect(page.locator('[data-query="open"] strong')).toHaveText("1");
     await expect(page.locator('[data-query="done"] strong')).toHaveText("50%");
     await open(page, "calendar");
-    await expect(page.locator("[data-calendar-unscheduled]")).toHaveAttribute("aria-label", "Cards with no date: 1");
+    await page.locator("[data-calendar-unscheduled]").click();
+    await expect(page.locator(".calendar-unscheduled .agenda-task")).toHaveText([/A pond/, /Dig the bed/]);
     await open(page, "overview");
     await page.locator('[data-query="open"]').click();
     await expect(page.locator(`[data-card="${app.dig.id}"]`)).toBeVisible();

@@ -114,6 +114,27 @@ for (const mode of ["board", "week", "month", "agenda"]) test(`in the ${mode} la
   expect([(await saved(cards.stall)).assignee, (await saved(cards.stall)).backlog ?? null], "no other field changes").toEqual(["Ann", null]);
 });
 
+// F0.25-22: such a card is never done, so it is always one to plan. A tracker is not work to plan.
+test("a card of a type without a status goes to the list and back to a day, and a tracker stays out", async ({ page }) => {
+  const project = await app.store.createProject({ title: "Meals", key: "ML", schema: { types: ["task", "meal", "tracker"], types_no_status: ["meal", "tracker"] } });
+  const meal = (title) => app.store.createTask(project.id, { title, type: "meal", due: day }), soup = await meal("Soup"), oats = await meal("Porridge");
+  await app.store.createTask(project.id, { title: "Water", type: "tracker", log: ["Water: glass"] });
+  const names = list(page).locator(".agenda-task > span:last-child"), due = async (card) => (await app.store.snapshot(project.id)).tasks.find((t) => t.id === card.id).due ?? null;
+  await open(page, project);
+  await show(page);
+  await expect(list(page)).toContainText("All matching cards are scheduled.");
+  await carry(page, inDays(page, soup).locator(".week-board-title"), list(page).locator(".calendar-unscheduled-list"));
+  await page.mouse.up();
+  await expect(names).toHaveText([/Soup$/]);
+  await inDays(page, oats).click({ button: "right" });
+  await page.getByRole("button", { name: "Unschedule", exact: true }).click();
+  await expect(names).toHaveText([/Soup$/, /Porridge$/]);
+  await carry(page, row(page, soup).locator(".agenda-task"), cell(page, ""));
+  await page.mouse.up();
+  await expect.poll(() => due(soup)).toBe(day);
+  await expect(names).toHaveText([/Porridge$/]);
+});
+
 test("an edge of a card does not take its dates away over the list, and Escape keeps them", async ({ page }) => {
   const { project, cards, dates } = await seed("Bakery");
   await open(page, project, "month");

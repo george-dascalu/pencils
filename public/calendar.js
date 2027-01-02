@@ -15,7 +15,8 @@ import { configOf, fromSource } from "./source-join.js";
 import { fieldOn } from "./card-fields.js";
 import { cardIdsRow } from "./card-ids.js";
 import { priorityLabel } from "./task-priority.js";
-import { isOpen, statusLabel } from "./workflow-model.js";
+import { isDone, statusLabel } from "./workflow-model.js";
+import { isTracker } from "./tracker-model.js";
 import { dateKey, shiftDate, stamp, DAY, weekStart, isWeekend } from "./timeline-dates.js";
 import { localDate } from "./task-visibility.js";
 import { taskColorDot, taskFieldColor } from "./task-colors.js";
@@ -124,7 +125,8 @@ export function calendarView(ctx) {
   const title = t => `${t.key ? `${t.key} ` : ""}${t.title}`;
   // The key apart, so the Card IDs button can hide it (F0.22-61).
   const titleHTML = t => `${t.key ? `<span class="card-key">${esc(t.key)}</span> ` : ""}${esc(t.title)}`;
-  const open = t => isOpen(configOf(state.config, t), t);
+  // A card of a type without a status is never done, so it is always one to plan. A tracker is not work to plan.
+  const toPlan = t => !isTracker(t) && !isDone(configOf(state.config, t), t);
   const unscheduled = unscheduledList(ctx, iconSelect, titleHTML);
   function row(t) {
     if (t.data_source) return outside.tile(t, { className: "agenda-event", time: true });
@@ -306,7 +308,7 @@ export function calendarView(ctx) {
     const heading = mode === "month" || (mode === "agenda" && wholeMonth)
       ? new Date(`${mode === "month" ? anchor : from}T12:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })
       : daysText(from, to);
-    const undated = tasks.filter(t => !calendarRange(t) && open(t)), list = unscheduled.html(undated);
+    const undated = tasks.filter(t => !calendarRange(t) && toPlan(t)), list = unscheduled.html(undated);
     const events = mode === "agenda" ? outside.between(from, to) : [];
     const groups = agendaGroups([...events, ...tasks], from, to, weekends, localDate());
     const filtered = !!(state.search?.trim() || (state.status && state.status !== "all") || (state.type && state.type !== "all") || Object.values(state.extraFilters || {}).some(Boolean));

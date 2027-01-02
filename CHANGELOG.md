@@ -2,6 +2,28 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Changed
+- **F0.25-25** The Planner has the same floating list of cards with no date as Week, Month and Agenda.
+  - Open it with the button that shows the number of these cards. It is closed until you open it.
+  - Drag a row to a day, a person or a part of the day. The list has its own search, its own order and a line that adds a card.
+  - In each layout of the Calendar, you can now drag a card from a day onto the list. The card then loses its dates and times.
+
+### Removed
+- **F0.25-25** The tray at the bottom of the Planner.
+  - Its free places are gone: the list has an order by priority, by name or with the newest first.
+  - Its four buttons that made groups by priority, parent, tag and status are gone too. Use the search of the list or the filters of the Calendar.
+  - To change a field of a card with no date, press its row and change the field in the card.
+
+## 0.25.22 — 2027-01-02
+
+### Fixed
+- **F0.25-22** A card of a type without a status stays in the Calendar when you take its date away.
+  - Before, it went out of the Planner and was only in List. Now it is in Unscheduled, and you can drag it to a day again.
+  - The list of cards with no date in Month, Week and Agenda has these cards too, and its number counts them.
+  - Trackers are not in these lists.
+
 ## 0.25.21 — 2027-01-02
 
 ### Added
