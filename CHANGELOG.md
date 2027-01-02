@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.25.21 — 2027-01-02
 
 ### Added
 - **F0.25-20** A card can have one time, such as a call at 15:45.
