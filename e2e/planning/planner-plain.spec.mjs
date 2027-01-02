@@ -8,8 +8,7 @@ const app = useApp(async (store) => {
   const T = (fields) => store.createTask(project.id, { assignee: "Ann", ...fields });
   const first = await T({ title: "Confirm the two headline acts for the harbour stage", status: "in-progress", priority: "high", due: "2026-12-31" });
   const second = await T({ title: "Supplier call", status: "todo", type: "bug", start: "2026-12-31", due: "2026-12-31", start_time: "14:00", due_time: "15:00" });
-  const loose = await T({ title: "Find a rain plan", status: "backlog", priority: "low" });
-  return { project, first, second, loose };
+  return { project, first, second };
 });
 async function open(page, layout = "board") {
   await page.clock.setFixedTime(new Date("2026-12-31T12:00:00"));
@@ -80,15 +79,6 @@ onDevices(["desktop", "ipad", "phone"], () => {
     const name = one.locator(".week-board-name"), line = parseFloat((await css(name, "lineHeight"))[0]);
     expect((await name.boundingBox()).height / line, "two lines, no more").toBeCloseTo(2, 1);
   });
-
-  test("a card on the Unscheduled board keeps its box, with one border colour @gate", async ({ page }) => {
-    await open(page);
-    const box = page.locator(`.week-board-backlog [data-calendar-card="${app.loose.id}"]`);
-    await expect(box).toBeVisible();
-    const line = await paint(page, "--line");
-    expect(await css(box, "borderTopWidth", "borderLeftWidth", "borderTopColor", "borderLeftColor")).toEqual(["1px", "1px", line, line]);
-    expect(await css(box, "backgroundColor")).toEqual([await paint(page, "--surface")]);
-  });
 });
 
 test("a card names its type, unless the project turned types off", async ({ page }) => {
@@ -102,4 +92,17 @@ test("a card names its type, unless the project turned types off", async ({ page
   await expect(card(page, app.second)).toBeVisible();
   await expect(type).toBeHidden();
   await app.store.updateProject(project.id, { revision: saved.revision, schema: { ...project.schema, off: [] } });
+});
+
+test("the copy of a card that a person drags has a box, with one border colour @gate", async ({ page }) => {
+  await open(page);
+  const at = await card(page, app.first).locator(".week-board-title").boundingBox(), copy = page.locator(".calendar-drag-preview > .week-board-card");
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(at.x + at.width / 2 + 12, at.y + at.height / 2 + 6, { steps: 4 });
+  const line = await paint(page, "--line");
+  expect(await css(copy, "borderTopWidth", "borderLeftWidth", "borderTopColor", "borderLeftColor", "paddingLeft", "paddingBottom")).toEqual(["1px", "1px", line, line, "8px", "6px"]);
+  expect(await css(copy, "backgroundColor")).toEqual([await paint(page, "--surface")]);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
 });

@@ -23,8 +23,6 @@ async function open(page, { seed = async () => ({}), count = 7, rows = "none" } 
   await (await reveal(page.locator("#calendar-days"))).selectOption(String(count));
   await (await reveal(page.locator("#week-board-rows"))).selectOption(rows);
   await closeOptions(page);
-  const dock = page.getByRole("button", { name: "Hide Unscheduled", exact: true });
-  if (await dock.count()) await dock.click();
   await expect.poll(() => aligned(page)).toBe(true);
   await expect(page.locator(".week-board-cell:not([data-cards])")).toHaveCount(0); // the far days are drawn too
   const saved = async (card) => (await app.store.snapshot(project.id)).tasks.find((t) => t.id === card.id);

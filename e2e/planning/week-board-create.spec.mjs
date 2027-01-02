@@ -16,7 +16,6 @@ async function open(page, group = 'daypart') {
   await (await reveal(page.locator('#calendar-mode'))).selectOption('board');
   await (await reveal(page.locator('#week-board-rows'))).selectOption(group);
   if (await page.locator('.mobile-view-options[open]').count()) await page.getByRole('button', { name: 'Close view options', exact: true }).click();
-  await page.getByRole('button', { name: 'Hide Unscheduled', exact: true }).click();
 }
 const cell = (page, value) => page.locator(`.week-board-cell[data-calendar-date="${day}"][data-week-board-value="${value}"]`);
 const saved = async title => (await app.store.snapshot(app.project.id)).tasks.filter(t => t.title === title);

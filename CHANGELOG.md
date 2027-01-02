@@ -14,6 +14,18 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - The week is at the top of Overview. On a phone it is a list of days that starts with today.
   - Each day is one line in the file. A tracker that you have with text fields can show the week too.
 
+### Changed
+- **F0.25-25** The Planner has the same floating list of cards with no date as Week, Month and Agenda.
+  - Open it with the button that shows the number of these cards. It is closed until you open it.
+  - Drag a row to a day, a person or a part of the day. The list has its own search, its own order and a line that adds a card.
+  - In each layout of the Calendar, you can now drag a card from a day onto the list. The card then loses its dates and times.
+
+### Removed
+- **F0.25-25** The tray at the bottom of the Planner.
+  - Its free places are gone: the list has an order by priority, by name or with the newest first.
+  - Its four buttons that made groups by priority, parent, tag and status are gone too. Use the search of the list or the filters of the Calendar.
+  - To change a field of a card with no date, press its row and change the field in the card.
+
 ## 0.25.22 — 2027-01-02
 
 ### Fixed

@@ -1,4 +1,4 @@
-// The cards with no date, in a list that floats over the days of Month, Week and Agenda (owner choice, F0.25-19). It is a part
+// The cards with no date, in a list that floats over the days of each layout (owner choice, F0.25-19, F0.25-25). It is a part
 // of the calendar's page, and it stays open while the days move and while cards go to them. Its head moves it and its corner
 // changes its size; calendar.css keeps it inside the page, so a smaller page needs no new place. calendar.js drags its rows.
 import { calendarFilterDefaults } from "./calendar-create-model.js";
@@ -92,9 +92,7 @@ export function unscheduledList(ctx, iconSelect, name) {
       const fresh = await ctx.refresh().then(() => true, (error) => ctx.toast(error.message, true));
       const field = document.getElementById("calendar-unscheduled-title");
       if (field) field.value = title;
-      const added = panel()?.querySelector(`[data-calendar-card="${CSS.escape(created.id)}"]`);
-      if (added) added.scrollIntoView({ block: "nearest" });
-      else if (fresh === true && panel()) ctx.toast(`“${typed}” is added. The search or the filters hide it.`);
+      if (!reveal(created.id) && fresh === true && panel()) ctx.toast(`“${typed}” is added. The search or the filters hide it.`);
       const said = document.querySelector("[data-calendar-announcement]");
       if (said) said.textContent = `${typed} added to Unscheduled.`;
     } catch (error) { ctx.toast(error.message, true); }
@@ -122,6 +120,7 @@ export function unscheduledList(ctx, iconSelect, name) {
   document.addEventListener("pointermove", (e) => { if (moving?.pointer === e.pointerId) e.buttons ? change(moving, moving.resize, e.clientX - moving.x, e.clientY - moving.y) : end(e); });
   document.addEventListener("pointerup", end);
   document.addEventListener("pointercancel", end);
+  document.addEventListener("animationend", (e) => { if (e.animationName === "calendar-unscheduled-in") e.target.removeAttribute("data-opening"); });
   document.addEventListener("click", (e) => {
     if (e.target.closest("[data-calendar-unscheduled-close]")) close();
     else if (e.target.closest("#calendar-unscheduled-find")) find(query === null);
@@ -153,10 +152,16 @@ export function unscheduledList(ctx, iconSelect, name) {
     else return;
     e.preventDefault(); e.stopPropagation();
   });
+  // Whether the list has the card, which then comes into view.
+  function reveal(id) {
+    const el = panel()?.querySelector(`[data-calendar-card="${CSS.escape(id)}"]`);
+    el?.scrollIntoView({ block: "nearest" });
+    return !!el;
+  }
   // A card that gets a date leaves the list. The keyboard then goes to the row that takes its place.
   function after(id) {
     const dates = () => [...(panel()?.querySelectorAll("[data-calendar-dates]:not(:disabled)") ?? [])], at = dates().findIndex((el) => el.dataset.calendarDates === id);
     return () => { if (at >= 0 && document.activeElement === document.body) (dates()[at] ?? dates().at(-1) ?? panel()?.querySelector("button"))?.focus({ preventScroll: true }); };
   }
-  return { html, toggle, after, get open() { return open; } };
+  return { html, toggle, after, reveal, get open() { return open; } };
 }

@@ -24,7 +24,6 @@ async function open(page) {
   await choose(page, '#calendar-mode', 'board');
   await choose(page, '#week-board-rows', 'daypart');
   await closeOptions(page);
-  await page.getByRole('button', { name: 'Hide Unscheduled', exact: true }).click();
 }
 async function filters(page) {
   for (const [selector, value] of [['#filter-status', 'review'], ['#filter-type', 'bug'], ['#filter-assignee', '@person:Ann'], ['#filter-priority', 'high']]) await choose(page, selector, value);

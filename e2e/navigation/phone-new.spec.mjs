@@ -19,7 +19,7 @@ const open = async (page, view) => {
 const planner = async (page) => {
   await open(page, "calendar");
   await (await reveal(page.locator("#calendar-mode"))).selectOption("board");
-  await expect(page.locator(".week-board-backlog")).toBeVisible();
+  await expect(page.locator(".week-board")).toBeVisible();
 };
 const box = (locator) => locator.evaluate((el) => el.getBoundingClientRect().toJSON());
 
@@ -40,18 +40,15 @@ onDevices(["phone", "small"], () => {
     await expect(pill(page), "in the size of the page's text").toHaveCSS("font-size", await page.evaluate(() => { const i = document.body.appendChild(document.createElement("i")); i.style.fontSize = "var(--type-body)"; const size = getComputedStyle(i).fontSize; i.remove(); return size; }));
   });
 
-  test("in the Planner it stays above the Unscheduled dock, open, dragged higher or closed", async ({ page }) => {
+  test("in the Planner it steps aside for the list of cards with no date", async ({ page }) => {
     await planner(page);
-    const dock = page.locator(".week-board-backlog");
-    const gap = async () => Math.round((await box(dock)).top - (await box(pill(page))).bottom);
-    await expect.poll(gap, "above the open dock").toBe(8);
-    await page.locator(".week-board-backlog-resize").focus();
-    const before = (await box(dock)).height;
-    await page.keyboard.press("ArrowUp");
-    await expect.poll(async () => (await box(dock)).height).toBeGreaterThan(before);
-    await expect.poll(gap, "above the higher dock").toBe(8);
-    await page.getByRole("button", { name: "Hide Unscheduled", exact: true }).click();
-    await expect.poll(async () => Math.round((await box(page.locator(".topbar .tabs"))).top - (await box(pill(page))).bottom), "closed, above the bar").toBe(8);
+    const gap = async () => Math.round((await box(page.locator(".topbar .tabs"))).top - (await box(pill(page))).bottom);
+    await expect.poll(gap, "above the bar").toBe(8);
+    await (await reveal(page.locator("[data-calendar-unscheduled]"))).tap();
+    await expect(page.locator(".calendar-unscheduled")).toBeVisible();
+    await expect(pill(page)).toBeHidden();
+    await page.getByRole("button", { name: "Close Unscheduled", exact: true }).tap();
+    await expect.poll(gap, "back above the bar").toBe(8);
   });
 
   test("its menu opens above it and makes a card", async ({ page }) => {
