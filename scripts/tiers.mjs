@@ -408,6 +408,7 @@ export const TIERS = [
     "e2e/navigation/sidebar-overlay.spec.mjs", // open sidebar over content
     "e2e/navigation/splash.spec.mjs", // start the app and see splash
     "e2e/navigation/topbar-title.spec.mjs", // read top bar title per page
+    "e2e/planning/one-time-card.spec.mjs", // a card that starts and ends at one minute
     "e2e/planning/agenda-inline-fields.spec.mjs", // edit fields in Agenda rows
     "e2e/planning/card-menu-planning.spec.mjs", // right-click card menu in Calendar and Timeline, its Dates
     "e2e/lists/card-menu-touch.spec.mjs", // long-press card menu on phone/iPad

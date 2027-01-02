@@ -23,7 +23,7 @@ export function readTime(text) {
 const minutes = (range) => !range.start || !range.due || unclear(range) ? null
   : days(range) * 1440 + (timed(range) ? timeMinutes(range.due_time) - timeMinutes(range.start_time) : 0);
 
-const words = (total) => [[Math.floor(total / 1440), "day"], [Math.floor(total % 1440 / 60), "hour"]]
+const words = (total) => !total ? "One time" : [[Math.floor(total / 1440), "day"], [Math.floor(total % 1440 / 60), "hour"]]
   .map(([count, unit]) => count && `${count} ${unit}${count > 1 ? "s" : ""}`).concat(total % 60 && `${total % 60} min`).filter(Boolean).join(" ");
 export function lengthText(range) {
   const length = minutes(range);
@@ -42,21 +42,19 @@ export function moveEnd(before, now) {
 
 // The first fault of a range, with the field to correct. `locked`: a source keeps the end.
 export function rangeFault(range, locked = false) {
-  const { start, due, start_time: from, due_time: to } = range;
+  const { start, due, start_time: from } = range;
   if (unclear(range)) return { field: isTime(from) ? "due_time" : "start_time", text: "Write a time, such as 16:45." };
   if (!start || !due) return null;
   if (start > due) return locked ? { field: "start", text: `The start is after the end. Choose ${formatDay(due)} or earlier.` } : { field: "due", text: `The end is before the start. Choose ${formatDay(start)} or later.` };
-  if (!timed(range) || minutes(range) > 0) return null;
-  const first = timeMinutes(from) + QUARTER;
-  return { field: "due_time", text: `The end must be after the start. Choose ${first < 1440 ? `${minuteTime(first)} or later` : "a later day for the end"}.` };
+  return timed(range) && minutes(range) < 0 ? { field: "due_time", text: `The end is before the start. Choose ${from} or later.` } : null;
 }
 
-// The times to choose from. On one day the ends begin after the start, and each end has its length.
+// The times to choose from. On one day the ends begin at the start, and each end has its length.
 export function timeSteps(range, field) {
   const end = field === "due_time", own = isTime(range[field]) ? timeMinutes(range[field]) : -1;
-  const first = end && range.start === range.due && isTime(range.start_time) ? timeMinutes(range.start_time) + QUARTER : 0;
+  const first = end && range.start === range.due && isTime(range.start_time) ? timeMinutes(range.start_time) : 0;
   const steps = [];
-  for (let at = first < 1440 ? first : 0; at < 1440; at += QUARTER) steps.push(at);
+  for (let at = first; at < 1440; at += QUARTER) steps.push(at);
   if (own >= steps[0] && !steps.includes(own)) steps.push(own);
   return steps.sort((a, b) => a - b).map(minuteTime).map((time) => ({ time, length: end ? lengthText({ ...range, due_time: time }) : "" }));
 }
