@@ -541,6 +541,8 @@ export function canvasPro(ctx, basic) {
     if (!board()) return;
     // Task/note changes may not rebuild board geometry. Never revive stale cards.
     if (!only) parkedDetails.clear();
+    // Every card shows its record after this, except one in edit. A save can end after the board is closed.
+    if (!only && !editor && ["board", "drawing"].includes(state.view)) ctx.viewDrawn();
     const byTask = new Map(state.tasks.map((t) => [t.id, t]));
     for (const el of $$(".board-node")) {
       const n = index.get(el.dataset.node);

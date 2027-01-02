@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { Store } from "../../../server/store.js";
 import { localDate } from "../../../public/task-visibility.js";
-import { active, app, command, inTab, noFaults, OTHER_HOME, page, panel, phone, placeOf, rows, shot, start, tabTitle, useObsidian, vault } from "./obsidian.mjs";
+import { active, app, command, inTab, noFaults, note, OTHER_HOME, page, panel, phone, placeOf, rows, shot, start, tabTitle, useObsidian, vault } from "./obsidian.mjs";
 
 const PICTURE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 let made;
@@ -83,6 +83,71 @@ test("a link opens a card, a board and the form of a new card, and says what it 
   await page.evaluate(() => { window.copied = []; navigator.clipboard.writeText = async (text) => { window.copied.push(text); }; });
   await inTab().locator("body").evaluate((_, [project, board]) => navigator.clipboard.writeText(`${location.origin}/#project/${project}/board/${board}`), [made.project.id, made.board.id]);
   await expect.poll(() => page.evaluate(() => window.copied)).toEqual([`obsidian://pencils?vault=vault&project=${made.project.id}&view=board&board=${made.board.id}`]);
+  noFaults();
+});
+
+// The files of the projects with their text, after the home device wrote its own ones at the start.
+const files = async () => {
+  const root = path.join(vault, "Pencils", "Projects"), found = {};
+  await expect.poll(() => fs.access(path.join(root, "Orchard", "identity.md")).then(() => true, () => false)).toBe(true);
+  for (const one of await fs.readdir(root, { recursive: true, withFileTypes: true })) if (one.isFile()) { const file = path.join(one.parentPath, one.name); found[path.relative(root, file)] = await fs.readFile(file, "utf8"); }
+  return found;
+};
+
+test("a link opens the list Today, also when it is closed, out of sight, or the start of Obsidian", async () => {
+  await place("list");
+  await today().first().waitFor();
+  const before = await files();
+  await panel().locator(".nav-folder-title", { hasText: "Today" }).click();
+  await expect(today().first()).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 320 }); // the panel has more lines than fit
+  await panel().getByText("Orchard", { exact: true }).scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.app.workspace.leftSplit.collapse());
+  await link({ view: "today" });
+  await expect(today()).toHaveText([/Water the beans/, "Buy soil"]);
+  await expect(today().first()).toBeInViewport({ ratio: 1 });
+  await app.close(); await start();
+  await page.evaluate(() => window.app.workspace.leftSplit.collapse());
+  await expect(panel()).toBeHidden();
+  await page.evaluate(() => { const { metadataCache } = window.app; window.read = metadataCache.getFileCache; metadataCache.getFileCache = () => null; }); // Obsidian did not read the notes yet
+  await link({ view: "today" });
+  await expect(panel().getByText("Orchard", { exact: true })).toBeVisible();
+  await expect(today()).toHaveCount(0);
+  await page.evaluate(() => { window.app.metadataCache.getFileCache = window.read; window.app.metadataCache.trigger("resolved"); });
+  await expect(today()).toHaveText([/Water the beans/, "Buy soil"]);
+  expect(await page.locator(".notice").count(), "no wrong message. Counted one time: a message goes away by itself").toBe(0);
+  expect(await files(), "the link changes nothing").toEqual(before);
+  for (const title of ["Water the beans", "Buy soil"]) { const file = await note(title); await fs.writeFile(file, (await fs.readFile(file, "utf8")).replace(/^due: .*\n/m, "")); }
+  await expect(today()).toHaveCount(0);
+  await link({ view: "today" });
+  await expect(page.locator(".notice", { hasText: "No card is due today or earlier." })).toBeVisible();
+  noFaults();
+});
+
+test("a link opens the form of a new document, and only the person makes the document", async () => {
+  await place("list");
+  await rows().first().waitFor({ timeout: 8000 });
+  const before = await files(), form = page.locator(".modal"), title = form.getByRole("textbox", { name: "Title" });
+  await link({ new: "document", project: "ORCH", title: "Apples: 4/1 <b>plan</b>" });
+  await expect(form.locator(".modal-title")).toHaveText("New document in Orchard");
+  await expect(title).toHaveValue("Apples: 4/1 <b>plan</b>");
+  await shot(page, "link-new-document");
+  await page.keyboard.press("Escape");
+  await expect(form).toHaveCount(0);
+  await link({ new: "document", project: "GONE" });
+  await expect(page.locator(".notice", { hasText: 'There is no project "GONE" here.' })).toBeVisible();
+  await expect(form).toHaveCount(0);
+  await page.waitForTimeout(1000); // longer than a save takes
+  expect(await files(), "nothing is made without a press").toEqual(before);
+  await link({ new: "document", project: "ORCH", title: "Apples: 4/1 <b>plan</b>" });
+  await form.getByRole("button", { name: "Create" }).click();
+  await expect(page.locator(`${active} .pencils-head h1`)).toHaveText("Apples: 4/1 <b>plan</b>");
+  const made = Object.keys(await files()).filter((file) => !(file in before));
+  expect(made).toEqual([expect.stringMatching(/^Orchard\/documents\/.+\.md$/)]);
+  await link({ new: "document", project: "ORCH" });
+  await expect(title).toHaveValue("");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(`${active} .pencils-head h1`)).toHaveText("Untitled");
   noFaults();
 });
 
@@ -170,7 +235,17 @@ test("on a phone, Today is in the drawer and the form of a new card fits above t
   await expect(today().first()).toBeVisible();
   await expect(today().first()).toBeInViewport({ ratio: 1 }); // the drawer is open
   await shot(page, "today-phone");
-  await page.evaluate(() => window.app.workspace.leftSplit.collapse());
+  const hide = async () => { await page.evaluate(() => window.app.workspace.leftSplit.collapse()); await expect(page.locator(".workspace-drawer.mod-left")).toBeHidden(); };
+  await hide();
+  await link({ view: "today" });
+  await expect(today().first()).toBeInViewport({ ratio: 1 });
+  await hide();
+  await link({ new: "document", project: "ORCH", title: "Apples" });
+  const create = page.locator(".modal").getByRole("button", { name: "Create" });
+  await expect(create).toBeInViewport({ ratio: 1 });
+  await shot(page, "link-new-document-phone");
+  await create.click();
+  await expect(page.locator(`${active} .pencils-head h1`)).toHaveText("Apples");
   await link({ new: "card", project: "ORCH" });
   const title = inTab().locator('#task-form [name="title"]');
   await expect(title).toBeVisible({ timeout: 8000 });

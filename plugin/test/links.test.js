@@ -26,6 +26,24 @@ test("a link opens a card, a view, a board or the form of a new card", () => {
   for (const wrong of ["", "card=NO-1", "project=NO", "project=GARD&view=kanban", "project=GARD&view=documents", "project=GARD&board=b-gone", "project=GARD&view=board&board=b-gone", "new=project&project=GARD"]) assert.ok(open(wrong).error, wrong);
 });
 
+test("a link opens the list Today", () => {
+  const open = (link) => follow(link, projects, cards);
+  assert.deepEqual(open({ view: "today" }), { today: true });
+  assert.deepEqual(open({ view: "Today" }), { today: true });
+  assert.match(open({ view: "today", project: "GARD" }).error, /does not have this view/, "the list has the cards of all projects");
+});
+
+test("a link asks for a new document in a project, and the title in it is only a proposal", () => {
+  const open = (link) => follow({ new: "document", ...link }, projects, cards);
+  assert.deepEqual(open({ project: "gard" }), { document: { project: projects[0], title: "" } });
+  assert.deepEqual(open({ project: "House", title: " Roof: 2027-01-04 10:30 " }), { document: { project: projects[1], title: "Roof: 2027-01-04 10:30" } });
+  assert.deepEqual(open({ project: "GARD", title: "x".repeat(300) }).document.title.length, 300);
+  assert.equal(open({ project: "GARD", title: `${"x".repeat(300)}\n` }).document?.title.length, 300, "the end of a text from a shortcut");
+  assert.equal(open({ project: "GARD", title: "x".repeat(301) }).error, "The title in this link is too long. A title has 300 characters or fewer.");
+  assert.equal(open({ project: "NO", title: "Roof" }).error, 'There is no project "NO" here.');
+  assert.equal(open({ title: "Roof" }).error, "This link has no project for the new document.");
+});
+
 test("a copied link of the page opens the same place, and another text stays", () => {
   const link = shared("null/#project/p-garden01/board/b-plan0001", "My vault & more");
   assert.equal(link, "obsidian://pencils?vault=My%20vault%20%26%20more&project=p-garden01&view=board&board=b-plan0001");

@@ -44,6 +44,24 @@ test("cell edits persist without success notifications", async ({ page }) => {
   await expect(field(page, "status")).toHaveValue(status);
 });
 
+test("two quick edits of one card with no other writer do not draw the Table again", async ({ page }) => {
+  await open(page);
+  const before = await saved(), priority = before.priority === "high" ? "low" : "high", status = before.status === "done" ? "todo" : "done";
+  // The first save is on its way while the second edit is made.
+  let send;
+  const sent = new Promise((go) => (send = go));
+  await page.route(`**/api/projects/${app.project.id}/tasks/${app.task.id}`, async (route) => { await sent; await route.continue(); });
+  await field(page, "priority").selectOption(priority);
+  await field(page, "status").selectOption(status);
+  await page.locator("tr[data-table-task]").evaluate((row) => { row.kept = true; document.activeElement?.blur(); });
+  const live = page.waitForResponse(async (response) => response.url().includes("/delta?since=") && (await response.json()).records?.some(({ value }) => value.status === status));
+  send();
+  await live;
+  await expect.poll(async () => (await saved()).status).toBe(status);
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  expect(await page.locator("tr[data-table-task]").evaluate((row) => row.kept)).toBe(true);
+});
+
 test("a refused cell save still shows its error", async ({ page }) => {
   await open(page);
   const before = await saved(), priority = before.priority === "high" ? "low" : "high";

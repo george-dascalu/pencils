@@ -410,7 +410,8 @@ const cameraMotion = smoothZoom({
 document.addEventListener("pointerdown", () => cameraMotion.cancel(), true);
 window.addEventListener("blur", () => cameraMotion.cancel());
 // The values that the view still shows after a merged save gave the page another writer's, by card.
-// The next edit in a row or a Table cell starts from them (patchTask, `shown`); a draw ends them.
+// The next edit in the view starts from them (patchTask, `shown`), and the live refresh draws the
+// view again although the page has the values. A draw ends them.
 const undrawn = new Map();
 const sync = new SaveQueue({
   // Its edits carry the revision they started from, so the server merges or refuses an old one.
@@ -432,7 +433,7 @@ const sync = new SaveQueue({
       // A copy: the record can be the queue's own object, and patchTask changes the page's record first.
       state.allTasks = state.allTasks.map((t) => (t.id === record.id ? { ...record, ...(fromSource(state, record) && { order: undefined, guest: true }) } : t));
       // The first value stays: it is the one that the view shows.
-      if (theirs) undrawn.set(record.id, { ...theirs, ...undrawn.get(record.id) });
+      if (theirs && Object.keys(theirs).length) undrawn.set(record.id, { ...theirs, ...undrawn.get(record.id) });
     }
     else if (url.includes("/documents/")) {
       state.documents = state.documents.map(d => d.id === record.id ? record : d);
@@ -819,7 +820,7 @@ async function refresh(render = true, shouldApply = () => true, { quiet = false 
   // A copy's version may be from before a restart of the server, so changes since it prove nothing.
   if(projectId && Number.isInteger(state.snapshotVersion) && !offlineCopy.active){
     const delta=await api(`/projects/${projectId}/delta?since=${state.snapshotVersion}`);
-    if(quiet && !delta.full && state.project?.id === projectId && !deltaChangesState(delta.records)){
+    if(quiet && !delta.full && !undrawn.size && state.project?.id === projectId && !deltaChangesState(delta.records)){
       state.snapshotVersion=Math.max(state.snapshotVersion,delta.version);
       // The page already shows these revisions; keep the 30-second check from rebuilding for them.
       state.signature=signature(state);
@@ -1730,6 +1731,7 @@ const features = installFeatures({ welcomePage,
   dialogHead,
   patchTask,
   stillShown,
+  viewDrawn: (id) => (id ? undrawn.delete(id) : undrawn.clear()),
   changeBoard,
   addNode,
   saveBoard,
@@ -1913,7 +1915,8 @@ async function openHelp(article = "start") {
     $("#help-title")?.focus({ preventScroll: true });
   }
 }
-// `shown`: what an editor of its own showed before the edit, where that is not the record's value.
+// `shown`: what the person saw before the edit, where that is not the record's value. An editor that
+// draws itself gives its own ({}: it shows the record).
 async function patchTask(id, changes, rerender = true, shown = null) {
   const t = task(id);
   if (!t) throw new Error("Card no longer exists.");
@@ -1921,6 +1924,8 @@ async function patchTask(id, changes, rerender = true, shown = null) {
   const config = configOf(state.config, t);
   if (changes.status && !canTransition(config, t.status, changes.status))
     throw new Error(transitionError(config, t.status, changes.status));
+  // Not before the checks above: an edit that they refuse leaves the view as it is.
+  shown ||= stillShown(id, changes);
   const done = (status) => config.done.includes(status);
   if (changes.status && done(changes.status) && !done(t.status)) strikeTitle(id);
   const base = structuredClone(t);
@@ -2929,7 +2934,7 @@ document.addEventListener("change", async (event) => {
         return;
       }
       el.disabled = true;
-      await patchTask(id, patch, false, stillShown(id, patch));
+      await patchTask(id, patch, false);
       if (readOnlyCard(t)) return renderView(true); // its source gives the words of the cell
       el.disabled = false;
       if (field === "status")

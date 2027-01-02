@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## 0.25.6 — 2027-01-02
+## Unreleased
 
 ### Added
 - **F0.25-9** You can open one project in two places: in the Pencils plugin in Obsidian, and in the app. Both use the same files.
@@ -21,6 +21,18 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - A file that Sync brings while Pencils takes a save back also stays.
   - A board that the phone changes while the computer gives it a new name stays one board.
   - Pencils opens again after a stop also if Sync removed an empty project folder in that time. Before, each start failed with an error.
+
+### Added
+- **F0.25-7** In Obsidian, two new links help you to make iPhone shortcuts.
+  - `obsidian://pencils?view=today` opens the list "Today" in the panel of the projects. It has the cards of all projects that are due today or earlier. If no card is due, Pencils says so.
+  - `obsidian://pencils?new=document&project=GARD` starts a new document in a project. Write the key of your project for `GARD`. Pencils opens a small form for the title, and makes the document only when you press Create. To fill in the title, add `&title=` and a text to the link.
+
+### Fixed
+- **F0.25-8** An edit in a view no longer replaces what another window saved in the same card, when the view still showed the old value. Now the view shows the new value a moment later. An edit that you make before that goes to **Recovery & backups**, where you choose.
+  - This is true for the fields of a card on a board, for a card that you drag in Kanban, in the Calendar or in the Timeline, and for a bulk edit in the Table.
+  - A new name for a document that is not open no longer replaces the name that another window gave it meanwhile. This is true for a rename from its tab and from the list of documents. Without a connection to the server, the new name waits and is saved later.
+
+## 0.25.6 — 2027-01-02
 
 ### Changed
 - **F0.25-3** The bars of Timeline and Capacity have the style of the Calendar bar: only the search has a line.
