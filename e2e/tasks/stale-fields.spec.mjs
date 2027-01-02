@@ -125,41 +125,55 @@ test("a Table cell that a merged save left old keeps the other writer's value, a
   expect((await saved(card.id)).estimate).toBe(2);
 });
 
-test("an edit of the start date keeps the due date that a merged save brought", async ({ page }) => {
-  const card = await open(page, "list", { title: "Trip", start: "2026-11-02", due: "2026-11-20" });
+// A new start takes the end with it (F0.25-15), and a new end leaves the start.
+test("an edit of the due date keeps the start date that a merged save brought", async ({ page }) => {
+  const card = await open(page, "list", { title: "Trip", start: "2026-11-10", due: "2026-11-20" });
   await page.locator(`[data-task-order-row="${card.id}"] [data-row-dates]:visible`).first().click();
   const form = page.locator("#task-dates-form"), start = form.locator("[name=start]"), due = form.locator("[name=due]");
-  await expect(due).toHaveValue("2026-11-20");
-  await anotherWriter(card, { due: "2026-11-25" });
-  await setDate(start, "2026-11-03");
-  await expect.poll(async () => (await saved(card.id)).start).toBe("2026-11-03");
-  expect((await saved(card.id)).due).toBe("2026-11-25");
-  await expect(due, "the open editor is not drawn again").toHaveValue("2026-11-20");
-  await setDate(start, "2026-11-04");
-  await expect.poll(async () => (await saved(card.id)).start).toBe("2026-11-04");
-  expect((await saved(card.id)).due).toBe("2026-11-25");
-  // The due date is this person's to change too: both changed it, so it goes to review.
+  await expect(start).toHaveValue("2026-11-10");
+  await anotherWriter(card, { start: "2026-11-05" });
+  await setDate(due, "2026-11-21");
+  await expect.poll(async () => (await saved(card.id)).due).toBe("2026-11-21");
+  expect((await saved(card.id)).start).toBe("2026-11-05");
+  await expect(start, "the open editor is not drawn again").toHaveValue("2026-11-10");
   await setDate(due, "2026-11-22");
+  await expect.poll(async () => (await saved(card.id)).due).toBe("2026-11-22");
+  expect((await saved(card.id)).start).toBe("2026-11-05");
+  await expect(problem(page)).toBeHidden();
+  // The start date is this person's to change too: both changed it, so it goes to review.
+  await setDate(start, "2026-11-12");
+  await expect(problem(page)).toBeVisible();
+  expect((await saved(card.id)).start).toBe("2026-11-05");
+});
+
+test("a start that moves an end which another person changed goes to review, and their end stays", async ({ page }) => {
+  const card = await open(page, "list", { title: "Short trip", start: "2026-11-02", due: "2026-11-20" });
+  await page.locator(`[data-task-order-row="${card.id}"] [data-row-dates]:visible`).first().click();
+  const form = page.locator("#task-dates-form");
+  await expect(form.locator("[name=due]")).toHaveValue("2026-11-20");
+  await anotherWriter(card, { due: "2026-11-25" });
+  await setDate(form.locator("[name=start]"), "2026-11-03");
+  await expect(form.locator("[name=due]")).toHaveValue("2026-11-21");
   await expect(problem(page)).toBeVisible();
   expect((await saved(card.id)).due).toBe("2026-11-25");
 });
 
-test("an edit of the dates while a merged save is followed by a newer one keeps the due date that it brought", async ({ page }) => {
-  const card = await open(page, "list", { title: "Long trip", start: "2026-11-02", due: "2026-11-20" });
+test("an edit of the dates while a merged save is followed by a newer one keeps the start date that it brought", async ({ page }) => {
+  const card = await open(page, "list", { title: "Long trip", start: "2026-11-10", due: "2026-11-20" });
   await page.locator(`[data-task-order-row="${card.id}"] [data-row-dates]:visible`).first().click();
-  const start = page.locator("#task-dates-form [name=start]");
-  await expect(start).toHaveValue("2026-11-02");
-  await anotherWriter(card, { due: "2026-11-25" });
+  const due = page.locator("#task-dates-form [name=due]");
+  await expect(due).toHaveValue("2026-11-20");
+  await anotherWriter(card, { start: "2026-11-05" });
   const saves = await holdSaves(page, card, 1);
-  await setDate(start, "2026-11-03");
+  await setDate(due, "2026-11-21");
   await expect.poll(() => saves.held.length, "the merged save is in flight").toBe(1);
-  await setDate(start, "2026-11-04");
+  await setDate(due, "2026-11-22");
   saves.held[0]();
   await expect.poll(() => saves.held.length, "the newer edit follows it").toBe(2);
-  await setDate(start, "2026-11-05");
+  await setDate(due, "2026-11-23");
   saves.all();
-  await expect.poll(async () => (await saved(card.id)).start).toBe("2026-11-05");
-  expect((await saved(card.id)).due).toBe("2026-11-25");
+  await expect.poll(async () => (await saved(card.id)).due).toBe("2026-11-23");
+  expect((await saved(card.id)).start).toBe("2026-11-05");
   await expect(problem(page)).toBeHidden();
 });
 
