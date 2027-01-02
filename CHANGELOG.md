@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.25.12 — 2027-01-02
 
 ### Fixed
 - **F0.25-12** A warning or the line "Local server unavailable" no longer breaks the view below it.
