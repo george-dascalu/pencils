@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## 0.25.18 — 2027-01-02
+## Unreleased
 
 ### Changed
 - **F0.25-19** In the Calendar, the list of cards with no date floats over the days and stays open.
