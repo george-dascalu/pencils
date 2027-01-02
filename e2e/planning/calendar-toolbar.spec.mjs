@@ -1,6 +1,6 @@
 import { test, expect, useApp, onDevices } from '../fixtures.mjs';
 import { reveal } from '../helpers/menu-controls.mjs';
-const app=useApp(async store=>({project:await store.createProject({title:'Calendar toolbar'})}));
+const app=useApp(async store=>({project:await store.createProject({title:'Calendar toolbar'}),other:await store.createProject({title:'Other project'})}));
 
 onDevices(['desktop','ipad','ipad-portrait','phone'],()=>test('calendar centres its date range and its Days menu hides the weekend',{tag:'@gate'},async({page,device})=>{
   await page.goto(`${app.base}/#project/${app.project.id}/calendar`);
@@ -59,6 +59,10 @@ onDevices(['desktop','ipad'],()=>test('the Calendar bar has one style and lines 
     await expect(page.locator('.planning-period > h2')).toHaveCSS('font-size','14px');
     await expect(page.locator('.planning-period > h2')).toHaveCSS('font-weight','600');
   }
+  // The main button of the range menu keeps its fill, because the menu is not the bar.
+  await page.locator('.agenda-range-menu > summary').click();
+  await expect(page.getByRole('button',{name:'Show dates',exact:true})).toHaveCSS('background-color',await page.evaluate(()=>{const one=document.createElement('i');one.style.background='var(--button-primary)';document.body.append(one);const fill=getComputedStyle(one).backgroundColor;one.remove();return fill;}));
+  await page.keyboard.press('Escape');
   // The search and Filters keep their place in the next view, and its bar stays one row.
   const before=await box('#view-toolbar #search');
   if(device==='desktop') {
@@ -80,6 +84,92 @@ onDevices(['desktop','ipad'],()=>test('the Calendar bar has one style and lines 
   await expect(search).toHaveCSS('border-top-color',line);
   await expect(search).toHaveCSS('outline-style','none');
 }));
+
+onDevices(['desktop','ipad'],()=>test('the bars of Timeline and Capacity have the style of the Calendar bar',{tag:'@gate'},async({page,device})=>{
+  for(const view of ['timeline','capacity']) {
+    await page.goto(`${app.base}/#project/${app.project.id}/${view}`);
+    await expect(page.locator('.main')).toHaveAttribute('data-layout-view',view);
+    for(const theme of ['light','dark']) {
+      await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;},theme);
+      const looks=await page.locator('#view-toolbar :is(button,summary,.check-control)').filter({visible:true}).evaluateAll(all=>all.filter(one=>!one.closest('.board-menu-panel')&&one.getAttribute('aria-pressed')!=='true').map(one=>{
+        const style=getComputedStyle(one);
+        return {name:one.getAttribute('aria-label')||one.textContent,line:Boolean(Number.parseFloat(style.borderTopWidth)&&style.borderTopColor!=='rgba(0, 0, 0, 0)'),fill:style.backgroundColor,size:one.innerText.trim()?style.fontSize:'13px',weight:style.fontWeight,color:style.color};
+      }));
+      expect(looks.length).toBeGreaterThan(3);
+      for(const look of looks) expect(look,`${view} ${theme}`).toMatchObject({line:false,fill:'rgba(0, 0, 0, 0)',size:'13px',weight:'400'});
+      expect(new Set(looks.map(({color})=>color)).size,`${view} ${theme}: one colour ${JSON.stringify(looks)}`).toBe(1);
+    }
+    const ends=await page.evaluate(()=>{
+      const content=document.querySelector('#view-content'), r=content.getBoundingClientRect(), text=document.createRange();
+      text.selectNodeContents([...document.querySelectorAll('#view-toolbar :is([data-feature="capacity-today"],.check-control)')].at(-1));
+      return {view:r.right-Number.parseFloat(getComputedStyle(content).paddingRight),text:text.getBoundingClientRect().right};
+    });
+    expect(Math.abs(ends.view-ends.text),`${view}: the last text ends with the view`).toBeLessThanOrEqual(2);
+  }
+}));
+
+// A change on another device, or the end of a save, draws the Calendar again. The date picker that a person uses then closed (F0.25-4).
+onDevices(['desktop','phone'],()=>test('the date picker of the period stays open when the Calendar is drawn again',async({page,device})=>{
+  const press=locator=>locator[device==='phone'?'tap':'click'](), other=await app.store.createTask(app.project.id,{title:`Other ${device}`,start:'2026-11-04',due:'2026-11-04',start_time:'10:00',due_time:'11:00'});
+  await page.clock.setFixedTime(new Date('2026-11-04T12:00:00'));
+  await page.goto(`${app.base}/#project/${app.project.id}/calendar`);
+  await (await reveal(page.locator('#calendar-mode'))).selectOption('week');
+  if(await page.locator('.mobile-view-options[open]').count()) await page.getByRole('button',{name:'Close view options',exact:true}).click();
+  const picker=page.locator('#shared-date-picker'), trigger=page.locator('.period-field > .date-picker-trigger'), card=page.locator(`.calendar-timed-card[data-id="${other.id}"]`);
+  await press(trigger);
+  await picker.getByRole('button',{name:'Next month',exact:true}).click();
+  const month=await picker.getByLabel('Calendar month').inputValue();
+  await app.store.updateTask(app.project.id,other.id,{revision:other.revision,title:`Changed ${device}`});
+  await expect(card).toContainText(`Changed ${device}`);
+  await expect(picker).toBeVisible();
+  await expect(picker.getByLabel('Calendar month'),'at the month that the person chose').toHaveValue(month);
+  await expect(trigger).toHaveAttribute('aria-expanded','true');
+  await page.keyboard.press('Escape');
+  await expect(picker).toHaveCount(0);
+  // The save of a card that the person moved ends while the picker is open.
+  let answer; const wait=new Promise(done=>{answer=done;});
+  await page.route(`**/tasks/${other.id}`,async route=>{ await wait; await route.continue(); });
+  await card.locator('.calendar-card-title').focus();
+  const sent=page.waitForRequest(request=>request.method()==='PATCH');
+  await page.keyboard.press('Alt+ArrowDown');
+  await sent;
+  await press(trigger);
+  await expect(picker).toBeVisible();
+  await page.locator('.period-field').evaluate(one=>{one.dataset.before='';});
+  answer();
+  await expect(page.locator('.period-field[data-before]'),'the Calendar is drawn again').toHaveCount(0);
+  await expect(picker).toBeVisible();
+  const day=picker.locator('table [data-date-value]').first(), chosen=await day.getAttribute('data-date-value');
+  await press(day);
+  await expect(picker).toHaveCount(0);
+  await expect(page.locator(`.calendar-hours-day:not([inert])[data-calendar-date="${chosen}"]`)).toHaveCount(1);
+  // The Calendar of another project closes it, also when a person goes there with the Back button.
+  await press(trigger);
+  await expect(picker).toBeVisible();
+  await page.evaluate(hash=>{location.hash=hash;},`#project/${app.other.id}/calendar`);
+  await expect(page.locator('.main')).toContainText('Other project');
+  await expect(picker).toHaveCount(0);
+}));
+
+test('the end of a save leaves a person in the search',async({page})=>{
+  const card=await app.store.createTask(app.project.id,{title:'Sum',start:'2026-11-05',due:'2026-11-05',start_time:'10:00',due_time:'11:00'});
+  await page.clock.setFixedTime(new Date('2026-11-04T12:00:00'));
+  await page.goto(`${app.base}/#project/${app.project.id}/calendar`);
+  await page.locator('#calendar-mode').selectOption('week');
+  let answer; const wait=new Promise(done=>{answer=done;});
+  await page.route(`**/tasks/${card.id}`,async route=>{ await wait; await route.continue(); });
+  await page.locator(`.calendar-timed-card[data-id="${card.id}"] .calendar-card-title`).focus();
+  const sent=page.waitForRequest(request=>request.method()==='PATCH');
+  await page.keyboard.press('Alt+ArrowDown');
+  await sent;
+  await page.locator('#search').click();
+  await page.keyboard.type('su');
+  await page.locator('.period-field').evaluate(one=>{one.dataset.before='';});
+  answer();
+  await expect(page.locator('.period-field[data-before]'),'the Calendar is drawn again').toHaveCount(0);
+  await page.keyboard.type('m');
+  await expect(page.locator('#search')).toHaveValue('sum');
+});
 
 // Owner request: the period remains readable on hover, and compact icon menus leave room
 // for the calendar's display toggles together on the right.

@@ -12,7 +12,7 @@ const parse = (value) => {
   return key(date) === value ? date : null;
 };
 export function installDatePickers({ icon, esc }) {
-  let popup, input, trigger, month, focused, pair; // pair: a start/due calendar, staged until it closes
+  let popup, input, trigger, page, month, focused, pair; // page: where it opened; pair: a start/due calendar, staged until it closes
   // In a pair each phase honours its own input's limits; the editor's start.max = due and
   // due.min = start links are left to the range rules, and a locked due caps the start.
   function bounds() {
@@ -62,9 +62,20 @@ export function installDatePickers({ icon, esc }) {
       el.dispatchEvent(new Event("change", { bubbles: true }));
     }
   }
+  // The Calendar draws its period again after a save or a change on another device: the open calendar goes on with the new field.
+  function connected() {
+    if (input.isConnected) return true;
+    const next = input.matches(".period-date") && document.querySelector(".period-date");
+    if (!next || next.value !== input.value || page !== location.hash) return false;
+    input = next;
+    trigger = next.parentElement.querySelector("[data-date-picker]");
+    trigger.setAttribute("aria-expanded", "true");
+    trigger.setAttribute("aria-controls", popup.id);
+    return true;
+  }
   function position() {
     if (!popup) return;
-    if (!input.isConnected) return close(false, false);
+    if (!connected()) return close(false, false);
     const r = (pair?.range || input.closest(".date-field")).getBoundingClientRect();
     positionPopover(popup, r, { width: popup.getBoundingClientRect().width || 320, maxHeight: innerHeight - 16, gap: 6 });
   }
@@ -137,6 +148,7 @@ export function installDatePickers({ icon, esc }) {
     if (popup && input === target) return close(true);
     close();
     input = target;
+    page = location.hash;
     if (ends) {
       pair = { ...ends, phase: viaTrigger || target === start ? "start" : "due", sv: { start: start.value, due: due.value } };
       if (pair.dueLocked) pair.phase = "start";
@@ -355,7 +367,7 @@ export function installDatePickers({ icon, esc }) {
     for (const record of records)
       for (const node of record.addedNodes)
         if (node.nodeType === 1) enhance(node);
-    if (popup && !input.isConnected) close(false, false);
+    if (popup && !connected()) close(false, false);
   }).observe(document.body, { childList: true, subtree: true });
   enhance();
 }

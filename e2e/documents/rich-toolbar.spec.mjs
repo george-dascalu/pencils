@@ -172,6 +172,22 @@ test("Markdown is in the … menu, and the way back to Rich text is in the row",
   await expect(scope.getByRole("button", { name: "Markdown", exact: true }), "in the closed menu again").toBeHidden();
 });
 
+onDevices(["desktop", "phone"], () => test("the field for a link has its name at the start and its button inside the panel @gate", async ({ page, device }) => {
+  await open(page, "list", ".task-row");
+  await openTask(page, app.tasks[3].id);
+  const scope = page.locator(".task-description");
+  await scope.locator(".inline-rich")[device === "phone" ? "tap" : "click"]();
+  await richTool(scope, "Link");
+  const field = scope.locator(".rich-link-field"), box = async (selector) => field.locator(selector).boundingBox();
+  await expect(field).toBeVisible();
+  const panel = await field.boundingBox(), label = await box("label"), input = await box("input"), save = await box("[data-rich-link-save]");
+  expect(save.x).toBeGreaterThanOrEqual(input.x + input.width);
+  expect(save.x + save.width, "the button is inside the panel").toBeLessThanOrEqual(panel.x + panel.width - 4);
+  expect(label.x, "the name is above the start of the field").toBeCloseTo(input.x, 0);
+  expect(input.width, "there is room for an address").toBeGreaterThan(140);
+  if (device === "phone") expect(Math.min(save.width, save.height)).toBeGreaterThanOrEqual(44);
+}));
+
 onDevices(["desktop", "phone"], () => test("each row of the … menu of a comment has the width of the menu, and Preview keeps the focus", async ({ page, device }) => {
   await open(page, "list", ".task-row");
   await openTask(page, app.tasks[1].id);

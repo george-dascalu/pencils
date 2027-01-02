@@ -1091,6 +1091,7 @@ function keepFocus(render) {
   // kept it across a save.
   const settings = focused?.closest("#settings-panel") && state.settingsSection;
   const field = !key && settings && focused.form?.id && [focused.form.id, [...focused.form.elements].indexOf(focused), focused.name];
+  const caret = focused?.selectionStart != null && [focused.selectionStart, focused.selectionEnd];
   const result = render();
   if (focused && (!focused.isConnected || settings) && document.activeElement === document.body) {
     // A control in the closed sidebar can't take focus (the menu button shares its close button's action).
@@ -1098,6 +1099,7 @@ function keepFocus(render) {
       ? [...document.querySelectorAll(key)].find((el) => el.getClientRects().length && !el.closest(".sidebar:not(.open), [inert]"))
       : field && state.settingsSection === settings ? [document.getElementById(field[0])?.elements[field[1]]].find((el) => el?.name === field[2]) : null;
     again?.focus({ preventScroll: true });
+    if (caret) again?.setSelectionRange?.(...caret); // a new field starts with its caret at the start
   }
   return result;
 }

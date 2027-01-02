@@ -219,10 +219,10 @@
 .calendar-icon-select { position: relative; display: flex; align-items: center; gap: 4px; }
 .calendar-icon-select > select.sr-only { width: 1px !important; min-width: 0 !important; height: 1px !important; min-height: 0 !important; padding: 0 !important; }
 #calendar-mode-button { justify-content: center; }
-/* The bar has one style (F0.24-100): only the search has a line, because a person writes there. */
-#view-toolbar :is(.calendar-today, [data-calendar-unscheduled], .calendar-icon-select summary, .agenda-range-menu > .range-trigger) { border-color: transparent; background: transparent; color: var(--muted); font-size: var(--control-font-size); font-weight: 400; }
-.main[data-layout-view="calendar"] #view-toolbar .planning-head .icon-button:not(:hover) { color: var(--muted); }
-#view-toolbar :is(.calendar-today, [data-calendar-unscheduled], .calendar-icon-select summary, .agenda-range-menu > .range-trigger):is(:hover, [aria-expanded="true"], [open] > *) { background: var(--surface-soft); }
+/* The bars of Calendar, Timeline and Capacity have one style (F0.24-100, F0.25-3): only the search has a line, because a person writes there. */
+#view-toolbar :is(.planning-head .button, .timeline-options > .check-control, [data-calendar-unscheduled], .calendar-icon-select summary, .agenda-range-menu > .range-trigger):not(:where(.mobile-view-options-panel *, .board-menu-panel *)) { border-color: transparent; background: transparent; color: var(--muted); font-size: var(--control-font-size); font-weight: 400; }
+#view-toolbar :is(.planning-head .icon-button, [data-view-tools][aria-expanded="false"]):not(:hover) { color: var(--muted); }
+#view-toolbar :is(.planning-head .button, .timeline-options > .check-control, [data-calendar-unscheduled], .calendar-icon-select summary, .agenda-range-menu > .range-trigger):not(:where(.mobile-view-options-panel *, .board-menu-panel *)):is(:hover, [aria-expanded="true"], [open] > *) { background: var(--surface-soft); }
 .calendar-icon-select > .board-menu > .board-menu-panel { width: 200px !important; }
 /* On a phone, Calendar and Capacity have one bar (F0.24-85): the period, then its buttons. The search and the filters
    open below it (view-tools.js), and stay while one of them is on. */
@@ -257,7 +257,8 @@
   .main[data-layout-view="calendar"] #view-toolbar .toolbar-right { display: none; }
   .main[data-layout-view="calendar"] #view-toolbar :is(.view-controls, .planning-head) { display: contents; }
   .main[data-layout-view="calendar"] #view-toolbar .planning-period { grid-area: 1 / 2; justify-self: center; flex-wrap: nowrap; }
-  /* The last icon ends with the calendar, and its button goes into the margin of the page. */
+  /* The last icon or text ends with the calendar, and its button goes into the margin of the page. */
+  #view-toolbar [data-feature="capacity-today"] { margin-inline-end: calc(-1px - var(--control-padding)); }
   .main[data-layout-view="calendar"] #view-toolbar .planning-options { grid-area: 1 / 3; justify-self: end; flex-wrap: nowrap; gap: 12px; margin-inline-end: max(-12px, (var(--control-icon-size) - var(--control-height)) / 2); }
 }
 @media (min-width: 601px) and (max-width: 959px) {

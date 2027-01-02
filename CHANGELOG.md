@@ -5,6 +5,16 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Changed
+- **F0.25-3** The bars of Timeline and Capacity have the style of the Calendar bar: only the search has a line.
+
+### Fixed
+- **F0.25-1** In the dark theme, a late date in List, Tree and Kanban is red again. It was as grey as the other dates.
+- **F0.25-2** On a phone, the field for a link shows its button ✓. It was outside the panel.
+- **F0.25-4** The end of a save no longer disturbs you in the Calendar.
+  - The date picker of the period stays open, also when a change comes from another device.
+  - The search keeps each letter that you type. Before, the save took the focus away.
+
+### Changed
 - **F0.24-96** In Week, a new event looks like the card that it becomes: one box with a soft fill and a thin line.
   - You type the name in the place of the saved name, with the time below it. Before, there was a box in a box, with two colours.
 - **F0.24-97** A card in the Calendar and in the Timeline is a pastel fill with a thin line. The coloured bar at its left is gone.

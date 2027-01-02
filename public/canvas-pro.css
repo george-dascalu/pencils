@@ -700,6 +700,7 @@
   min-height: 26px;
   font-size: 12px;
 }
+.rich-link-field { align-items: stretch; flex-wrap: nowrap; }
 .rich-link-field input {
   flex: 1;
   min-width: 0;
