@@ -43,7 +43,7 @@
   min-height: 100dvh;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
 }
 .main > .topbar {
   min-height: 56px;
@@ -147,7 +147,7 @@
   flex-shrink: 0;
 }
 .main.project-main > #view-toolbar {
-  grid-row: 2;
+  grid-row: 3;
   min-width: 0;
 }
 .main.project-main > #view-toolbar[data-empty] { display: none; }
@@ -155,7 +155,7 @@
   min-height: 0; padding: 0; flex-wrap: nowrap;
 }
 .main.project-main > #view-content {
-  grid-row: 3;
+  grid-row: 4;
   min-height: 0;
   padding: 0 12px 12px;
 }
@@ -437,22 +437,12 @@
   gap: 8px;
   font-size: 12px;
 }
-/* Warnings remain visible and scrollable instead of being hidden by the compact header. */
-.main.project-main.project-warning {
-  display: flex;
-  flex-direction: column;
-  height: auto;
-  min-height: 100dvh;
-}
-.main.project-main > :is(.connection-banner, .warning) {
-  grid-column: 1 / -1;
-  grid-row: auto;
-}
-.main.project-main.project-warning
-  .canvas:not(.board-expanded) {
-  height: 65dvh;
-  min-height: 350px;
-}
+/* The header, the notices, the bar of the view and the view. Without a notice its row has no height. A long list of issues
+   scrolls in its own box, so the view stays in use. */
+.page-notices { min-width: 0; max-height: 40dvh; overflow: hidden auto; overscroll-behavior-y: none; }
+.main.project-main > .page-notices { grid-row: 2; }
+.page-notices > .warning { margin: 0 12px 8px; padding: 4px 12px; }
+@media (max-width: 600px) { .page-notices > .warning { margin-inline: 6px; } }
 @media (max-width: 950px) {
   .main.project-main .board-save {
     max-width: 150px;
@@ -490,7 +480,6 @@
 /* The same navigation and action positions apply to every project view. */
 .main:is([data-layout-view="board"], [data-layout-view="drawing"]) {
   height: 100dvh;
-  grid-template-rows: auto auto minmax(0, 1fr);
 }
 /* Data views fill the page independently of their task count. */
 .main[data-layout-view="table"],
@@ -501,7 +490,7 @@
 }
 /* The spreadsheet owns both scroll axes. Keep its surrounding page anchored,
    including Safari's edge bounce and the gap between its large and dynamic
-   viewport heights when browser chrome is visible. Warnings retain page scroll. */
+   viewport heights when browser chrome is visible. */
 html.table-viewport-view,
 html.table-viewport-view body {
   height: 100%;
@@ -979,7 +968,7 @@ html.table-viewport-view body {
   /* The view's own row (search or board, then its buttons) sits in the header's row, after the menu
      button. */
   .main.project-main > :is(.topbar, #view-toolbar) { grid-row: 1; grid-column: 1; align-self: start; }
-  .main.project-main:not(.project-warning) > #view-toolbar { min-width: 0; margin-inline: calc(var(--control-height) + 16px) 8px; }
+  .main.project-main > #view-toolbar { min-width: 0; margin-inline: calc(var(--control-height) + 16px) 8px; }
   /* The warning of an unsaved change keeps its place at the right. */
   .main.project-main:has(.app-save-warning:not([hidden])) > #view-toolbar { margin-inline-end: calc(var(--control-height) + 16px); }
   .main.project-main > #view-toolbar > :is(.toolbar, .board-toolbar) { padding-inline: 0; }

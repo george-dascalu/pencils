@@ -50,7 +50,7 @@ onDevices(["desktop", "phone"], () => {
     await away(async () => {
       await page.reload();
       await expect(project("House")).toBeVisible();
-      await page.getByText("1 vault issue need attention").first().click();
+      await page.getByText("1 vault issue needs attention").first().click();
       await expect(page.getByText('The folder "Pencils" of your Obsidian vault is not there').first()).toBeVisible();
       await expect(project("Garden")).toHaveCount(0);
       await page.goto(`${app.base}/#project/${garden.id}/list`);

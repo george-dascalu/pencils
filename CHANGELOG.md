@@ -2,6 +2,14 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Fixed
+- **F0.25-12** A warning or the line "Local server unavailable" no longer breaks the view below it.
+  - Before, Week, Table, Kanban, Tree and Documents had only a part of the page then, and Timeline had nothing. This was so in the app and in Obsidian, and most visible on a phone.
+  - The bar of the view keeps its place and its width.
+  - A long list of issues scrolls in its own box. The box lines up with the view and is lower than before.
+
 ## 0.25.11 — 2027-01-02
 
 ### Fixed

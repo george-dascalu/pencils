@@ -468,6 +468,7 @@ export const TIERS = [
     "e2e/tasks/task-children.spec.mjs", // create a new child card from a card
     "e2e/ui/button-sweep.spec.mjs", // click through screens and buttons
     "e2e/ui/control-sizing.spec.mjs", // tap and click controls
+    "e2e/ui/page-notices.spec.mjs", // a warning or the offline line leaves each view its place and its height
     "e2e/ui/no-overscroll.spec.mjs", // no view scrolls past its edges on iPad and phones
     "e2e/ui/no-overscroll-spaces.spec.mjs", // no dialog, panel or settings page scrolls past its edges or sideways
     "e2e/ui/font-scale.spec.mjs", // read card popup and Table

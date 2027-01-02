@@ -12,8 +12,7 @@ export function updateViewLayout(state) {
     ? state.view === "board" && state.boardGallery ? "board-gallery" : state.view
     : "";
   main.classList.toggle("project-main", !!main.querySelector(".tabs"));
-  main.classList.toggle("project-warning", !!main.querySelector(":scope > .connection-banner, :scope > .warning"));
-  document.documentElement.classList.toggle("table-viewport-view", view === "table" && !main.classList.contains("project-warning"));
+  document.documentElement.classList.toggle("table-viewport-view", view === "table");
   main.dataset.layoutView = view;
   // A phone layout tray belongs to the view it was opened on; leaving the view closes it.
   if (state.layoutTray && state.layoutTray !== view) state.layoutTray = null;

@@ -208,7 +208,7 @@
   .main:not(.document-focus) #document-form .document-heading > [data-document-action="focus"] { display: none; }
 }
 .main.project-main.document-focus > :is(.topbar, #view-toolbar) { display: none; }
-.main.project-main.document-focus > #view-content.documents-content { grid-row: 1 / -1; padding: 0; }
+.main.project-main.document-focus > #view-content.documents-content { grid-row: 3 / -1; padding: 0; }
 .main.document-focus .documents-workspace {
   grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
   border: 0; border-radius: 0;
