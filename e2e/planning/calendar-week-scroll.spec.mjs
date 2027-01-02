@@ -441,7 +441,7 @@ test("after a swipe, a card dragged onto the day names shows its place on the da
   await swipe(page, 5);
   await expect(heading(page)).toHaveText("7 Nov – 13 Nov 2026");
   await page.locator("[data-calendar-unscheduled]").click();
-  const grip = await page.locator(".calendar-unscheduled:popover-open .calendar-move").boundingBox(), name = await page.locator('.calendar-all-day .calendar-day[data-calendar-date="2026-11-10"]').boundingBox();
+  const grip = await page.locator(".calendar-unscheduled .agenda-task").boundingBox(), name = await page.locator('.calendar-all-day .calendar-day[data-calendar-date="2026-11-10"]').boundingBox();
   await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
   await page.mouse.down();
   await page.mouse.move(grip.x + grip.width / 2 + 12, grip.y + grip.height / 2);

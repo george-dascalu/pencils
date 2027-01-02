@@ -138,8 +138,6 @@
 }
 .agenda-row > .agenda-task { display: flex; align-items: center; gap: 8px; min-height: var(--control-height); padding: 0; }
 .agenda-task { touch-action: pan-y; }
-.calendar-draggable-row { grid-template-columns: auto minmax(0, 1fr) auto; }
-.calendar-move { touch-action: none; cursor: grab; }
 .agenda-task > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agenda-row > .calendar-dates { flex: none; overflow-wrap: normal; white-space: nowrap; }
 .agenda-row > .agenda-fields {
@@ -154,19 +152,51 @@
 .agenda-fields > .row-due { display: flex; align-items: center; justify-content: center; flex: 0 0 var(--agenda-date-width); min-width: var(--control-height); white-space: nowrap; }
 .agenda-fields .row-date-summary { overflow: hidden; text-overflow: ellipsis; }
 .agenda-fields .row-date-short { display: none; }
-.calendar-unscheduled:popover-open { display: flex; flex-direction: column; overflow: hidden; }
-.calendar-unscheduled > header { flex: none; }
-.calendar-unscheduled-list { min-height: 0; overflow: auto; overscroll-behavior: none; }
-.calendar-unscheduled-list .agenda-row { gap: 4px; padding: 0; }
-.calendar-unscheduled-list .calendar-dates { width: var(--control-height); padding-inline: 0 !important; justify-content: center; }
-.calendar-unscheduled-list .calendar-dates > span { display: none; }
+/* The cards with no date float over the days (F0.25-20, calendar-unscheduled.js). The place and the size that a person gives
+   are in --x, --y, --w and --h. These rules keep the list on the page, above the bottom bar, at each size of the page. */
+.calendar-unscheduled {
+  --w: 360px; --h: 440px; --x: 0px; --y: 8px; --below: var(--tabbar-clearance, 0px);
+  --width: min(max(var(--w), 240px), 100% - 16px); --height: min(max(var(--h), 176px), 100% - var(--below) - 16px);
+  position: absolute; z-index: 6; box-sizing: border-box; width: var(--width); height: var(--height);
+  left: clamp(8px, var(--x), 100% - var(--width) - 8px); top: clamp(8px, var(--y), 100% - var(--below) - var(--height) - 8px);
+  display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: var(--menu-radius, 10px); background: var(--surface); box-shadow: var(--shadow-popover);
+}
+.calendar-unscheduled[data-opening] { animation: week-board-dock-in var(--panel-motion) both; }
+.calendar-unscheduled[data-popup-closing] { opacity: 0; transition: opacity var(--motion-quick) var(--ease-leave); }
+.calendar-unscheduled[data-drag] { opacity: .15; pointer-events: none; transition: opacity var(--motion-quick); }
+@media (prefers-reduced-motion: reduce) { .calendar-unscheduled { animation: none !important; transition: none !important; } }
+.calendar-unscheduled > header { flex: none; display: flex; align-items: center; padding-left: 12px; border-bottom: 1px solid var(--line); cursor: move; touch-action: none; -webkit-user-select: none; user-select: none; }
+.calendar-unscheduled > header > h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--type-body); font-weight: 600; }
+.calendar-unscheduled > header > h2 > span { margin-left: 4px; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.calendar-unscheduled > header .icon-button { border-color: transparent; background: transparent; color: var(--muted); }
+.calendar-unscheduled > header .icon-button[aria-pressed="true"] { background: var(--selected); color: var(--green); }
+.calendar-unscheduled .control-label { display: none; }
+.calendar-unscheduled > input { flex: none; margin: 4px; }
+.calendar-unscheduled-list { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: none; }
+.calendar-plan-row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: var(--control-height); padding: 0 0 0 12px; border: 0; cursor: grab; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
+.calendar-plan-row + .calendar-plan-row { border-top: 1px solid var(--line); }
+.calendar-plan-row.calendar-armed { background: var(--selected); }
+.calendar-plan-row > .agenda-task { cursor: inherit; }
+.calendar-plan-row > .calendar-dates { border-color: transparent; background: transparent; color: var(--muted); }
+.calendar-unscheduled-mark { display: flex; color: var(--task-field-color, var(--muted)); }
+/* The copy that goes with the pointer has the time of the place below the name. */
+.calendar-drag-preview .calendar-plan-row { grid-template-columns: auto minmax(0, 1fr); gap: 0 8px; height: auto !important; padding: 4px 12px; border: 1px solid var(--line); border-radius: var(--field-radius, 6px); }
+.calendar-drag-preview .calendar-plan-row > .agenda-task { min-height: 0; padding-block: 4px; }
+.calendar-drag-preview .calendar-plan-row > .calendar-dates { grid-column: 2; justify-self: start; width: auto !important; height: auto !important; min-width: 0 !important; min-height: 0 !important; padding: 0 0 4px; }
+.calendar-drag-preview .calendar-plan-row > .calendar-dates:has(> span:empty), .calendar-drag-preview .calendar-plan-row > .calendar-dates > .icon { display: none; }
+.calendar-unscheduled-list > .field-hint { padding: 8px 12px; }
+.calendar-unscheduled > footer { flex: none; display: flex; align-items: center; border-top: 1px solid var(--line); }
+.calendar-unscheduled > footer > form { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; margin: 0; padding-left: 12px; color: var(--muted); }
+.calendar-unscheduled > footer > form > input { flex: 1; min-width: 0; padding-inline: 0; border-color: transparent !important; background: transparent !important; } /* each theme gives a field its own box */
+.calendar-unscheduled-size { flex: none; align-self: flex-end; border-color: transparent !important; background: transparent !important; color: var(--muted); cursor: nwse-resize; touch-action: none; }
+/* On a phone it is as wide as the page and takes the lower half, so the hours above it stay free. */
+@media (max-width: 600px) { .calendar-unscheduled { --w: 100%; --h: 46%; --y: 100%; } }
 .calendar-drag-cancel { position: fixed; z-index: 221; left: 50%; bottom: calc(var(--tabbar-clearance, 0px) + 12px); transform: translateX(-50%); box-shadow: var(--shadow-popover); }
 .calendar-drag-cancel > span { white-space: nowrap; }
 .calendar-drag-cancel.icon-button[data-week-board] { left: 0; bottom: var(--tabbar-clearance, 0px); width: calc(var(--control-height) * 2.5) !important; height: calc(var(--control-height) * 2.5) !important; transform: none; border-radius: 0 100% 0 0; border: 0; background: color-mix(in srgb, var(--surface) 55%, transparent) !important; -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 .calendar-drag-cancel.icon-button[data-week-board].calendar-drop-target { background: color-mix(in srgb, var(--green) 35%, transparent) !important; }
 /* Wide screens (the bottom bar is centred and at most 480px) leave the corner free; phones' bar spans it. */
 @media (min-width: 601px) { .calendar-drag-cancel.icon-button[data-week-board] { bottom: 0; } }
-.calendar-unscheduled-list > .field-hint { padding: 8px 12px; }
 .planning-options { display: flex; align-items: center; flex-wrap: wrap; gap: var(--control-bar-gap); }
 .planning-options > .date-field { flex: 0 1 160px; width: 160px; }
 @media (max-width: 600px) {

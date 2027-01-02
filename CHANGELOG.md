@@ -2,6 +2,18 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Changed
+- **F0.25-20** In the Calendar, the list of cards with no date floats over the days and stays open.
+  - Move the days, open a card or plan one card after the other: the list stays until you close it.
+  - Drag its corner to change its size, and drag its title to move it. It opens again at the same place and size.
+  - Drag the full row to a day. With a finger, pull the card to the side, or hold it first. The six dots are gone.
+  - When the card leaves the list, the list becomes faint, so you can also use the days under it.
+  - Each card shows its priority, and the most important cards are first. The list has its own search and sort.
+  - The last line adds a card with no date.
+  - On a phone the list takes the lower half of the page, and the hours above it stay free.
+
 ## 0.25.17 — 2027-01-02
 
 ### Added
