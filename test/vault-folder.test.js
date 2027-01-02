@@ -931,6 +931,22 @@ for (const first of ["plugin", "app"]) test(`a save of the app, and one of the p
   assert.match(await fs.readFile(file, "utf8"), /From the app\./);
 });
 
+test("a save of the app that Sync wrote over comes back after the plugin corrected the mixed time of the card", async (t) => {
+  const { store, desk, garden, dig, disk } = await setUp(t, { adapter: true }), inner = store.of(garden.id), file = disk("Projects", garden.id, "tasks", `${dig.id}.md`), base = await fs.readFile(file, "utf8");
+  await desk.tidy(true);
+  await store.mutate(async () => store.updateTask(garden.id, dig.id, { status: "done", revision: (await store.read(store.file(garden.id, "tasks", dig.id))).revision }), { project: garden.id });
+  await fs.writeFile(file, base.replace("priority: medium", "priority: high").replace(/^updated: .*$/m, "updated: 2026-12-031T10:050:00.000Z"));
+  desk.changed(file);
+  await desk.outside(file);
+  await desk.tidy();
+  assert.match(await fs.readFile(file, "utf8"), /^updated: \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/m);
+  inner.changed(file);
+  await inner.outside(file);
+  const text = await fs.readFile(file, "utf8");
+  assert.match(text, /^status: done$/m);
+  assert.match(text, /^priority: high$/m);
+});
+
 test("a change that a person takes back in Obsidian some seconds after the save in the app stays taken back", async (t) => {
   const { store, desk, garden, dig, disk } = await setUp(t, { adapter: true }), inner = store.of(garden.id), file = disk("Projects", garden.id, "tasks", `${dig.id}.md`);
   const save = (one, values) => one.mutate(async () => one.updateTask(garden.id, dig.id, { ...values, revision: (await one.read(one.file(garden.id, "tasks", dig.id))).revision }), { project: garden.id });

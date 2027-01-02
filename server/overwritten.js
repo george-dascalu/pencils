@@ -11,6 +11,12 @@ const TURNS = 3; // two devices that put back their own values must come to an e
 const OWN = new Set(["id", "kind", "project", "updated", "version"]), TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 const timeOf = (text) => /^updated: *["']?([^"'\r\n]*)/m.exec(text)?.[1].trim();
 const momentOf = (text) => (TIME.test(timeOf(text)) ? Date.parse(timeOf(text)) : null);
+// The time of a save on a text whose time Sync mixed: a time before each kept save. So it is no proof for the other program on this
+// computer, which perhaps did not look for its own saves yet. A note that never had a time gets the time of today.
+export const safeTime = (raw, time) => {
+  const times = raw.split(/\n---/, 1)[0].match(/^updated:.*/gm);
+  return !times || (times.length === 1 && momentOf(raw) !== null) ? time : new Date(Date.now() - KEEP - 1000).toISOString();
+};
 const linesOf = (text) => text.split(/\r?\n/);
 const young = (all, time) => (all || []).filter(({ at }) => at > Date.now() - time);
 
@@ -26,7 +32,23 @@ function doubtful(text, saves, times) {
   // A person who works in the editor does not change the time. So a text with a time that the note had here was made by a person,
   // for example with an undo. A text that is later than the last save was made from it.
   if (all.some((one) => one.text === text) || times.some(({ time }) => time === timeOf(text)) || moment > last.at) return null;
-  return { at: Date.now(), all, first: moment === null ? 0 : all.findLastIndex(({ at }) => at < moment), turn: last.turn };
+  return { at: Date.now(), all, first: moment === null ? proved(text, all) : all.findLastIndex(({ at }) => at < moment), turn: last.turn };
+}
+// Without a time: the last save that the text shows. It has a new line of that save, or the ID of a new comment. A tick, a value or a
+// tag is no proof, because two devices often make the same one.
+// shortcut: not for a text that the other program corrected first, because a repair there can also bring a later line of this device.
+function proved(text, all) {
+  const marks = (text) => {
+    const [top, ...body] = text.split(/\n---\r?\n/);
+    return [...linesOf(body.join("\n")).map((line) => line.replace(/^(\s*[-*+] \[).\]/, "$1]").trim()).filter((line) => /\p{L}/u.test(line)), ...(top.match(/^[ -]+id: .*$/gm) || [])];
+  };
+  const here = new Set(marks(text)), seen = new Set();
+  let first = 0;
+  for (const [at, one] of all.entries()) for (const mark of marks(one.text)) if (!seen.has(mark)) {
+    seen.add(mark);
+    if (one.own && here.has(mark)) first = at;
+  }
+  return first;
 }
 
 // The record with the saves that it does not have, or null if it has all of them.
@@ -47,7 +69,7 @@ function fields(now, texts) {
     if (mine < 0) continue;
     if (key !== "log" && [...values, now[key]].every((value) => Array.isArray(value ?? []))) {
       const list = listOf(now[key] ?? [], values.map((value) => value ?? []), texts);
-      if (list) data[key] = list.length ? list : values[mine];
+      if (list) data[key] = list.length || values[mine]?.length ? list : values[mine];
     } else if (!values.slice(mine).some((value) => same(value, now[key])) && values.slice(0, mine).some((value) => same(value, now[key]))) data[key] = values[mine]; // also undefined, which takes the property away
   }
   return data;
@@ -150,9 +172,9 @@ function joined(old, mine, now) {
 }
 function part(was, mine, now) {
   const both = (mine, now) => [...now, ...mine.filter((line) => line.trim() && !now.includes(line))];
-  if (was.length === mine.length && was.length === now.length) return was.flatMap((line, at) => (mine[at] === line ? [now[at]] : now[at] === line ? [mine[at]] : both([mine[at]], [now[at]])));
+  const [own, other] = [pairs(was, mine), pairs(was, now)], out = [], moved = [own, other].some((places) => places.some((place, at) => place >= 0 && place !== at));
+  if (!moved && was.length === mine.length && was.length === now.length) return was.flatMap((line, at) => (mine[at] === line ? [now[at]] : now[at] === line ? [mine[at]] : both([mine[at]], [now[at]])));
   // A line stays if both have it. New lines are before the next line that stays there.
-  const [own, other] = [pairs(was, mine), pairs(was, now)], out = [];
   let [j, k] = [0, 0];
   for (let at = 0; at <= was.length; at++) {
     const [endOwn, endOther] = [at === was.length ? mine.length : own[at], at === was.length ? now.length : other[at]], added = [[], []];
@@ -230,7 +252,8 @@ async function again(store, address, look) {
     const all = young(store.undone.get(address), WAIT);
     if (!all.length) return;
     const now = await store.read(file).catch((error) => { if (error.status < 500) return null; throw error; });
-    if (!now) return; // damaged: it waits for the home device
+    // Damaged: it waits for the home device. Or Obsidian did not see the last text of Sync yet, so the store has the text before it.
+    if (!now || now.raw !== (await fs.readFile(file, "utf8")).replace(/^\uFEFF/, "")) return;
     done = all;
     let { data, body } = now;
     for (const one of all) ({ data, body } = restored({ data, body }, one) || { data, body });
@@ -242,9 +265,10 @@ async function again(store, address, look) {
     }
     if (same(data, now.data) && body === now.body) return;
     // Not the time of today: another program on this computer also looks for its own saves, and a later time says that it has them.
-    const time = [now.raw, ...all.flatMap((one) => one.all.map(({ text }) => text))].map(momentOf).find((one) => one !== null);
+    // Two devices can repair the same text, so each repair gets another time.
+    const time = momentOf(now.raw);
     store.repairing = Math.max(...all.map(({ turn }) => turn)) + 1;
-    try { await store.write(file, { ...data, ...(time && { updated: new Date(time + 1).toISOString() }) }, body, now); } finally { store.repairing = 0; }
+    try { await store.write(file, { ...data, ...(time !== null && { updated: new Date(time + 1 + Math.floor(Math.random() * 20)).toISOString() }) }, body, now); } finally { store.repairing = 0; }
   });
   const left = young(store.undone.get(address), WAIT).filter((one) => !done.includes(one));
   if (left.length) store.undone.set(address, left); else if (done.length) store.undone.delete(address);

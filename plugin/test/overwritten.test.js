@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as desktop from "../dist/test-host.mjs";
-import { merged, world } from "./world.js";
+import { merged as join, world } from "./world.js";
 
 const P = "Pencils/Projects/p-garden01", CARD = `${P}/tasks/t-one00001.md`, PROJECT = `${P}/project.md`, old = "2026-12-01T10:00:00.000Z", phone = "2026-12-01T10:05:00.000Z";
 const card = (more = "") => `---\nid: t-one00001\nkind: task\nproject: p-garden01\ntitle: Dig\ntype: task\nstatus: todo\npriority: medium\nparent: null\nassignee_id: null\ndue: null\ntags:\n  - bed\nassignee: ""\ncreated: ${old}\nupdated: ${old}\naliases:\n  - GARD-1\n  - Dig\nnumber: 1\nkey: GARD-1\n${more}---\nFirst line.\n\nLast line.\n`;
@@ -13,6 +13,9 @@ const garden = () => desktop.memoryVault({
   [`${P}/identity.md`]: "---\nkind: task-identities\nproject: p-garden01\nnext: 2\ntasks:\n  t-one00001: 1\n---\nTask number registry.\n",
   [CARD]: card(),
 });
+const MIXED = "2026-12-031T10:050:00.000Z"; // the letters of two times
+// As Sync joins two texts. The two times can also make a correct one by chance, and then the repair can be wrong. So it is never correct here.
+const merged = (...texts) => join(...texts).replace(/^updated: \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/m, `updated: ${MIXED}`);
 const read = (memory, path) => { const data = memory.files.get(path)?.text; return data instanceof ArrayBuffer ? Buffer.from(data).toString() : data; };
 async function open({ home = true } = {}) {
   const memory = garden(), store = desktop.makeStore({ adapter: memory.adapter, vault: memory.vault }, "Pencils", { home, device: home ? "desk" : "phone", person: "Ada" });
@@ -357,6 +360,79 @@ test("Sync writes the note once more while this device puts a save back: the sav
   store.changed(`/${CARD}`);
   await store.outside(`/${CARD}`);
   assert.deepEqual([(await now()).status, (await now()).body.includes("later")], ["done", true]);
+});
+
+
+test("a later change of the other device stays when Sync joins it with the next save of this device", async () => {
+  const comment = { id: "c-one", author: "Ada", text: "Here", created: old };
+  for (const [first, back, right] of [
+    [{ status: "done" }, (text) => text.replace("status: done", "status: todo"), ({ status }) => assert.equal(status, "todo")],
+    [{ tags: ["bed", "here"] }, (text) => text.replace("  - here\n", ""), ({ tags }) => assert.deepEqual(tags, ["bed"])],
+    [{ comments: [comment] }, (text) => text.replace(/^comments:\n(?: .*\n)*/m, ""), ({ comments = [] }) => assert.deepEqual(comments, [])],
+  ]) {
+    const { memory, save, sync, now } = await open({ home: false });
+    await save(first);
+    await save({ body: "First line.\n\nWords of this device.\n\nLast line.\n" });
+    await sync(back(read(memory, CARD)).replace(/updated: .*/, `updated: ${MIXED}`));
+    right(await now());
+    assert.match((await now()).body, /Words of this device/);
+  }
+});
+
+test("a save that was there before the last one stays lost only if the text shows it: the same line from both devices is enough, a tick is not", async () => {
+  const list = (...lines) => `First line.\n\n${lines.join("\n")}\n\nLast line.\n`, { memory, save, sync, now } = await open({ home: false });
+  await save({ body: list("- [ ] Buy", "- [ ] Water") });
+  const base = read(memory, CARD);
+  await save({ status: "done" });
+  await save({ body: list("- [x] Buy", "- [ ] Water") });
+  await sync(base.replace("- [ ] Buy", "- [x] Buy").replace(/updated: .*/, `updated: ${MIXED}`));
+  assert.equal((await now()).status, "done");
+});
+
+test("two devices that each take one tag away leave no tag", async () => {
+  const { memory, save, sync, now } = await open();
+  await save({ tags: ["a", "b"] });
+  const base = read(memory, CARD);
+  await new Promise((done) => setTimeout(done, 3));
+  const time = new Date().toISOString(); // of the change on the phone
+  await new Promise((done) => setTimeout(done, 3));
+  await save({ tags: ["b"] });
+  await sync(base.replace("  - b\n", "").replace(/updated: .*/, `updated: ${time}`));
+  assert.deepEqual((await now()).tags, []);
+});
+
+test("a line that this device changed comes back one time when the other device moved it", async () => {
+  const list = (...lines) => `${lines.join("\n")}\n`, { memory, save, sync, now } = await open();
+  await save({ body: list("One", "Two") });
+  const base = read(memory, CARD);
+  await save({ body: list("One, from here", "Two") });
+  await sync(base.replace("One\nTwo", "New\nOne").replace(/updated: .*/, `updated: ${phone}`));
+  assert.equal((await now()).body.trim(), "New\nOne, from here");
+});
+
+test("a note whose time Sync mixed does not get the time of today: the other program on the computer still looks for its save", async () => {
+  for (const change of [async ({ save }) => save({ status: "done" }), async () => {}]) {
+    const { memory, store, save, base, now } = await open(), before = Date.now();
+    memory.put(CARD, fromPhone(base).replace(/updated: .*/, `updated: ${MIXED}`));
+    store.changed(`/${CARD}`);
+    await change({ save });
+    await store.tidy();
+    const { updated } = await now();
+    assert.ok(Date.parse(updated) < before - 10_000 && Date.parse(updated) > before - 60_000, updated);
+  }
+});
+
+test("a repair waits while Obsidian has the old time of the file in its list", async () => {
+  const { memory, store, save, now, base } = await open({ home: false }), { vault } = memory, find = vault.getAbstractFileByPath;
+  await save({ status: "done" });
+  const { stat } = find.call(vault, CARD), then = { ...stat };
+  memory.put(CARD, fromPhone(base));
+  vault.getAbstractFileByPath = (path) => { const one = find.call(vault, path); return path === CARD ? { ...one, path, stat: then } : one; };
+  await store.outside(`/${CARD}`);
+  vault.getAbstractFileByPath = find;
+  store.changed(`/${CARD}`);
+  await store.outside(`/${CARD}`);
+  assert.deepEqual([(await now()).status, (await now()).priority], ["done", "high"]);
 });
 
 test("a tag below a name, a number or an empty value goes back to its list too", async () => {
