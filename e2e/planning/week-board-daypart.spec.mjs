@@ -96,12 +96,16 @@ test('Group by Time of day splits the week into morning, afternoon and evening, 
   await expect(toggle(page)).toHaveAttribute('aria-label', 'Cards with no date: 1');
   const errand = page.locator('.week-board-all-day .week-board-card', { hasText: 'Errand' });
   await expect(errand.locator('.row-due')).toBeHidden();
+  // The page draws a card in its new place after the answer of the server, and the next drag needs that place.
+  const drawn = (part, title) => expect(page.locator(`.week-board-cell[data-week-board-value="${part}"] .week-board-title`, { hasText: title })).toBeVisible();
   // Into a part of the day: it starts at its hour, an hour long for a card without times.
   await drag(page, 'Errand', 'afternoon', '13:00 – 14:00');
   await expect.poll(async () => { const t = await saved(app.errand.id); return [t.start, t.start_time, t.due, t.due_time]; }).toEqual([day, '13:00', day, '14:00']);
+  await drawn('afternoon', 'Errand');
   // A timed card keeps its length.
   await drag(page, 'Standup', 'evening', '18:00 – 18:30');
   await expect.poll(async () => { const t = await saved(app.standup.id); return [t.start_time, t.due_time]; }).toEqual(['18:00', '18:30']);
+  await drawn('evening', 'Standup');
   // Onto the list: the date and times go.
   await toggle(page).click();
   await drag(page, 'Gym', null);
