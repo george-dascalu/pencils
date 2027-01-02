@@ -164,7 +164,8 @@ test("the board's task panel updates its card live, keeps its header actions in 
         expect(box.x).toBeGreaterThanOrEqual(p.x);
         expect(box.x + box.width).toBeLessThanOrEqual((await page.locator(".task-editor-content > .dialog-body").boundingBox()).x);
       }
-      expect(await comments(page).evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      // The text tools measure their row after the first draw.
+      await expect.poll(() => comments(page).evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       // Return to details before changing the viewport/theme.
       await chooseCardPane(page, 'details');
       await expect(comments(page)).toHaveCount(0);
