@@ -35,5 +35,5 @@ test('fixed corner handles resize the middle of touching events without changing
   await page.reload();
   await expect(cards[1]).toContainText('11:00 – 12:15');
   await expect(cards[1].locator('strong')).toHaveCSS('font-weight', '600');
-  await expect(cards[1].locator('.calendar-card-title')).toHaveCSS('border-left-width', '3px');
+  await expect(cards[1].locator('.calendar-card-title')).toHaveCSS('border-left-width', '1px');
 });

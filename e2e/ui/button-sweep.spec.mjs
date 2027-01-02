@@ -3,6 +3,7 @@
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { documentTool, openNewDocument } from "../helpers/documents.mjs";
 import { clickControl, openSettingsPage, openSidebar, showSettingsSection } from "../helpers/menu-controls.mjs";
+import { richTool } from "../helpers/rich-tools.mjs";
 
 const app = useApp(async (store) => {
   // Sorts before "Our organisation" and holds no projects.
@@ -153,8 +154,10 @@ onDevices(["phone"], () => {
   test("on touch, a description's Link and Clear dates leave the keyboard down", async ({ page }) => {
     await page.goto(url("list"));
     await page.locator(`[data-action=task-open][data-id="${app.dated.id}"]:visible`).first().tap();
-    await page.locator("#task-form [data-rich-link]").first().tap();
-    await expect(page.locator("#task-form [data-rich-link]").first()).toBeFocused();
+    const description = page.locator("#task-form .task-description");
+    await richTool(description, "Link", "tap"); // in the "…" menu (F0.24-98), so the focus goes to that button
+    await expect(description.locator(".rich-more-menu > summary")).toBeFocused();
+    await expect(description.getByLabel("Link URL")).toBeVisible();
     expect(await typing(page)).toBe(null);
     await page.keyboard.press("Escape");
     await page.goto(url("list"));

@@ -9,8 +9,9 @@ import { newCardProject, NO_NEW_CARDS } from './source-join.js';
 import { hoursTop } from './calendar-hours.js';
 import { unroll } from './motion.js';
 
-// The block always marks the chosen range. A narrow column or a short event can
-// borrow room for the controls, including at the last hour and the right edge.
+// The block always marks the chosen range, and the form covers it. A narrow column or a short event can
+// borrow room for the controls, including at the last hour and the right edge. Of an event that is partly
+// out of view, the name and the controls stand in the part that shows.
 function fitWeekDraft() {
   const block = document.querySelector('.calendar-week-draft');
   if (!block) return;
@@ -26,8 +27,13 @@ function fitWeekDraft() {
     else if (box.top < area.top + header) strip.scrollTop += box.top - area.top - header;
   } else {
     const bottom = Math.min(area.bottom, bottomBarTop(), (window.visualViewport?.height ?? innerHeight) + (window.visualViewport?.offsetTop ?? 0));
-    const controls = 2 * form.elements.title.offsetHeight;
-    form.style.top = `${Math.max(hoursTop(scroll) - box.top, Math.min(0, bottom - box.top - controls))}px`;
+    form.style.setProperty('--draft-foot', `${Math.max(0, area.bottom - bottom)}px`);
+    form.style.top = form.style.paddingTop = '';
+    const actions = form.querySelector('.week-board-create-actions'), time = form.querySelector('.calendar-event-time');
+    const controls = time.offsetTop + Math.max(time.offsetHeight, actions.offsetHeight);
+    const top = Math.max(hoursTop(scroll) - box.top, Math.min(0, bottom - box.top - controls));
+    if (top < 0) form.style.top = `${top}px`;
+    else form.style.paddingTop = `${top}px`;
   }
 }
 

@@ -35,10 +35,9 @@ onDevices(['desktop', 'phone'], () => {
   });
 });
 
-test('without start dates Group by offers no time of day, and keeps its place before the divider', async ({ page }) => {
+test('without start dates Group by offers no time of day, and keeps its place in the bar', async ({ page }) => {
   await open(page, app.dateless);
   await expect(page.locator('#week-board-rows option')).not.toHaveCount(0);
   await expect(page.locator('#week-board-rows option[value="daypart"]')).toHaveCount(0);
-  // Group by stays in the bar (F0.22-59), so the divider before the shared controls stays too.
-  await expect(page.locator('.planning-options > .planning-separator')).toHaveCount(1);
+  await expect(page.locator('.planning-options #week-board-rows-button')).toBeVisible(); // it stays in the bar (F0.22-59)
 });

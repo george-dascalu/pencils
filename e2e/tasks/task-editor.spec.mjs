@@ -7,6 +7,7 @@
 import { test, expect, useApp } from "../fixtures.mjs";
 import { acceptConfirm } from "../helpers/menu-controls.mjs";
 import { expectFieldRows, openDates } from "../helpers/card-fields.mjs";
+import { richTool } from "../helpers/rich-tools.mjs";
 
 const body = "## Scope\n\n**Keep this** and [[Reference]]\n\n- First item";
 const app = useApp(async (store) => {
@@ -93,11 +94,11 @@ test("the rich description edits bullets and Markdown, previews, fits every widt
   await rich(page).press("End");
   await rich(page).press("Enter");
   await page.keyboard.type("Next item");
-  await page.locator('#task-form [data-rich-mode="source"]').click();
+  await richTool(page.locator("#task-form .task-description"), "Markdown");
   await expect(source(page)).toHaveValue(/-\s+Tree item/);
   await expect(source(page)).toHaveValue(/-\s+Next item/);
   await source(page).fill("## Description\n\n**Rich text** with [[Reference]]\n\n- One\n- Two");
-  await page.locator('#task-form [data-rich-mode="rich"]').click();
+  await richTool(page.locator("#task-form .task-description"), "Rich text");
   await expect(rich(page).locator("strong")).toBeVisible();
   await expect(page.locator("#task-form .task-description").getByRole("button", { name: "Preview" }), "no reading-mode toggle").toHaveCount(0);
   await expect(page.locator("#task-form [data-rich-preview]")).toHaveCount(0);

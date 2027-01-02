@@ -1,8 +1,10 @@
-// One formatting toolbar everywhere (description, comments, documents, board
-// text): grouped controls, the same control set, horizontal scrolling with snap
-// and edge indicators on narrow screens.
+// One formatting toolbar everywhere (description, comments, documents, board text) with the same control set. In a card's text
+// and its comments nothing scrolls (F0.24-98): the tools used least, and those that do not fit, are in a "…" menu. The toolbar
+// of a document scrolls sideways with snap and edge indicators on narrow screens.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { openList } from "../helpers/menu-controls.mjs";
+import { chooseCardPane } from "../helpers/card-panes.mjs";
+import { richTool } from "../helpers/rich-tools.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Toolbar project", key: "TB" });
@@ -17,30 +19,33 @@ const open = async (page, view, wait) => {
 };
 const openTask = async (page, id) => {
   await page.locator(`[data-action="task-open"][data-id="${id}"]:visible`).first().click();
-  await page.locator("#task-form .task-description .rich-toolbar").waitFor();
+  await page.locator("#task-form .task-description .inline-rich").waitFor();
 };
-// The formatting controls every surface must offer, in order.
+// The formatting controls every surface must offer, in order: a document has them in one line, a card's text has the last
+// four in its "…" menu.
 const FORMATTING = ["Text style", "Bold", "Italic", "Strikethrough", "Highlight", "Inline code", "Bullet list", "Numbered list", "Checklist", "Link", "Code block", "Divider"];
+const ROW = ["Text style", "Bold", "Italic", "Highlight", "Bullet list", "Numbered list", "Checklist", "Link", "More tools"];
+const MORE = ["Strikethrough", "Inline code", "Code block", "Divider"];
 const STYLES = ["Paragraph", "Heading 1", "Heading 2", "Heading 3", "Quote"];
 const names = (page, scope) => page.evaluate((scope) => [...document.querySelectorAll(`${scope} .rich-toolbar :is(button, summary)`)]
   .filter((el) => !el.closest(".selection-popover") && !el.matches("[data-rich-scroll]"))
   .map((el) => el.getAttribute("aria-label")), scope);
+const moreItems = (page, scope) => page.evaluate((scope) => [...document.querySelectorAll(`${scope} .rich-more-menu .selection-popover button`)].map((el) => el.getAttribute("aria-label")), scope);
 const styleItems = (page, scope) => page.evaluate((scope) => [...document.querySelectorAll(`${scope} .rich-format-menu .selection-popover button`)].map((el) => el.getAttribute("aria-label")), scope);
 
 test("the description, comments and documents share one formatting control set", async ({ page }) => {
   await open(page, "list", ".task-row");
   await openTask(page, app.tasks[0].id);
-  const description = await names(page, ".task-description");
-  expect(description.slice(0, FORMATTING.length), `description toolbar: ${description.join(", ")}`).toEqual(FORMATTING);
+  expect(await names(page, ".task-description"), "the description").toEqual(ROW);
   expect(await styleItems(page, ".task-description")).toEqual(STYLES);
   // The description keeps Markdown but has no Preview (F0.22-96); comments keep both modes.
-  expect(description, "the description keeps its Markdown mode").toContain("Markdown");
-  expect(description, "the description has no Preview").not.toContain("Preview");
+  expect(await moreItems(page, ".task-description")).toEqual([...MORE, "Markdown"]);
   await page.locator('[data-feature="task-comments"]').click();
   await page.locator(".comment-rich-tools").waitFor();
-  const comment = await names(page, ".comment-rich-tools");
-  expect(comment.slice(0, FORMATTING.length), "comment composer").toEqual(FORMATTING);
-  expect(comment.includes("Markdown") && comment.includes("Preview"), "comments keep the Markdown and Preview modes").toBe(true);
+  // The narrow composer may have some tools of the row in its menu.
+  const row = await names(page, ".comment-rich-tools"), menu = await moreItems(page, ".comment-rich-tools");
+  expect(row, "comment composer").toEqual(ROW.filter((name) => row.includes(name)));
+  expect(menu).toEqual([...ROW.filter((name) => !row.includes(name)), ...MORE, "Markdown", "Preview"]);
   await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
   await open(page, "documents", ".documents-workspace");
   await openList(page);
@@ -51,25 +56,27 @@ test("the description, comments and documents share one formatting control set",
   expect(documentNames.slice(0, FORMATTING.length), `document toolbar: ${documentNames.join(", ")}`).toEqual(FORMATTING);
   expect(await styleItems(page, ".document-formatting")).toEqual(STYLES);
   expect(documentNames, "documents keep their own view modes instead of the rich/Markdown toggle").not.toContain("Markdown");
-  await expect(page.locator(".rich-more-menu, [data-document-format-select]"), "no More menu or style select remains").toHaveCount(0);
+  await expect(page.locator(".rich-more-menu, [data-document-format-select]"), "a document has no More menu or style select").toHaveCount(0);
 });
 
-test("controls sit in tight groups with separators", async ({ page }) => {
+test("controls sit in tight groups, with room between the groups and no lines or band", async ({ page }) => {
   await open(page, "list", ".task-row");
   await openTask(page, app.tasks[0].id);
   const layout = await page.evaluate(() => {
     const groups = [...document.querySelectorAll(".task-description .rich-toolbar .selection-group")].filter((g) => g.getClientRects().length);
-    const gaps = [];
+    const gaps = [], between = groups.slice(1).map((group, i) => group.getBoundingClientRect().left - groups[i].getBoundingClientRect().right);
     for (const group of groups) {
       const items = [...group.querySelectorAll(":scope > button, :scope > details > summary, :scope > details")].filter((el) => el.getClientRects().length);
       for (let i = 1; i < items.length; i++) gaps.push(items[i].getBoundingClientRect().left - items[i - 1].getBoundingClientRect().right);
     }
     const separators = groups.slice(1).filter((g) => parseFloat(getComputedStyle(g).borderLeftWidth) > 0).length;
-    return { groups: groups.length, maxGap: Math.max(...gaps), separators };
+    return { groups: groups.length, maxGap: Math.max(...gaps), minBetween: Math.min(...between), separators, band: getComputedStyle(document.querySelector(".task-description .task-rich-tools")).backgroundColor };
   });
-  expect(layout.groups, `several groups: ${JSON.stringify(layout)}`).toBeGreaterThanOrEqual(5);
-  expect(layout.maxGap, `buttons inside a group sit together: ${JSON.stringify(layout)}`).toBeLessThanOrEqual(4);
-  expect(layout.separators, `groups are separated: ${JSON.stringify(layout)}`).toBeGreaterThanOrEqual(layout.groups - 2);
+  expect(layout.groups, `several groups: ${JSON.stringify(layout)}`).toBe(5);
+  expect(layout.maxGap, `buttons inside a group sit together: ${JSON.stringify(layout)}`).toBeLessThanOrEqual(2);
+  expect(layout.minBetween, `groups are apart: ${JSON.stringify(layout)}`).toBeGreaterThanOrEqual(4);
+  expect(layout.separators, `no lines: ${JSON.stringify(layout)}`).toBe(0);
+  expect(layout.band, "no grey band").toBe("rgba(0, 0, 0, 0)");
 });
 
 test("the new rich controls round-trip to Markdown", async ({ page }) => {
@@ -84,7 +91,7 @@ test("the new rich controls round-trip to Markdown", async ({ page }) => {
   }, text);
   const apply = async (text, label, expected) => {
     await select(text);
-    await page.locator(`.task-description .rich-toolbar [aria-label="${label}"]:visible`).first().click();
+    await richTool(page.locator(".task-description"), label);
     await expect.poll(async () => (await source.inputValue()).trim(), label).toMatch(expected);
   };
   await apply("shine", "Highlight", /^==shine==$/);
@@ -96,7 +103,7 @@ test("the new rich controls round-trip to Markdown", async ({ page }) => {
   await page.locator(".task-description .rich-format-menu > summary").click();
   await page.locator('.task-description .rich-format-menu [aria-label="Heading 3"]').click();
   await expect(source, "Heading 3 writes a level-3 heading").toHaveValue(/^### title$/m);
-  await expect(page.locator(".task-description .rich-format-menu[open]"), "the style menu closes after a choice").toHaveCount(0);
+  await expect(page.locator(".task-description :is(.rich-format-menu, .rich-more-menu)[open]"), "a menu closes after a choice").toHaveCount(0);
 });
 
 test("the new document controls write Markdown", async ({ page }) => {
@@ -114,10 +121,87 @@ test("the new document controls write Markdown", async ({ page }) => {
   await expect(page.locator(".document-formatting .rich-format-menu[open]"), "the style menu closes after a choice").toHaveCount(0);
 });
 
-onDevices(["phone"], () => test("on phones the toolbar scrolls sideways with snapping and edge indicators", async ({ page }) => {
+// The tools of a card's text that do not fit go into the "…" menu, and come back when there is room.
+const fits = (page, scope) => page.evaluate((scope) => {
+  const bar = document.querySelector(`${scope} .rich-toolbar`), r = bar.getBoundingClientRect();
+  const seen = [...bar.querySelectorAll(":is(button, summary)")].filter((el) => el.getClientRects().length && !el.closest(".selection-popover")).map((el) => ({ name: el.getAttribute("aria-label"), box: el.getBoundingClientRect() }));
+  return {
+    scrolls: bar.scrollWidth > bar.clientWidth || ["auto", "scroll"].includes(getComputedStyle(bar).overflowX),
+    inside: seen.every(({ box }) => box.left >= r.left - 1 && box.right <= r.right + 1),
+    rows: new Set(seen.map(({ box }) => Math.round(box.top))).size,
+    arrows: document.querySelectorAll(`${scope} [data-rich-scroll]`).length,
+    small: seen.filter(({ box }) => Math.min(box.width, box.height) < 44).map(({ name }) => name),
+    row: seen.map(({ name }) => name),
+  };
+}, scope);
+test("a narrow panel puts the tools that do not fit into the … menu, and a wide one takes them back @gate", async ({ page }) => {
   await open(page, "list", ".task-row");
   await openTask(page, app.tasks[2].id);
-  const scope = ".task-description";
+  const scope = ".task-description", panel = page.locator(".task-dialog");
+  await expect.poll(async () => (await fits(page, scope)).row).toEqual(ROW);
+  await panel.evaluate((el) => { el.style.setProperty("width", "280px", "important"); el.style.setProperty("min-width", "0", "important"); });
+  await expect.poll(async () => { const { scrolls, inside, rows, arrows } = await fits(page, scope); return { scrolls, inside, rows, arrows }; }).toEqual({ scrolls: false, inside: true, rows: 1, arrows: 0 });
+  const { row } = await fits(page, scope), moved = ROW.filter((name) => !row.includes(name));
+  expect(moved.length, "some tools are in the menu now").toBeGreaterThan(0);
+  expect(row, "the text style, the checklist and the menu stay").toEqual(expect.arrayContaining(["Text style", "Checklist", "More tools"]));
+  expect(await moreItems(page, scope), "first in the menu, in the order of the row").toEqual([...moved, ...MORE, "Markdown"]);
+  // A tool of the menu still works, and the link field opens from there.
+  await page.locator(`${scope} .inline-rich`).click();
+  await page.keyboard.type("word");
+  await page.keyboard.press("ControlOrMeta+a");
+  await richTool(page.locator(scope), "Link");
+  await expect(page.locator(`${scope} .rich-link-field`)).toBeVisible();
+  await expect(page.getByLabel("Link URL")).toBeFocused();
+  await page.keyboard.type("https://example.com");
+  await page.keyboard.press("Enter");
+  await expect(page.locator('#task-form textarea[name="body"]')).toHaveValue("[word](https://example.com)");
+  await panel.evaluate((el) => { el.style.removeProperty("width"); el.style.removeProperty("min-width"); });
+  await expect.poll(async () => (await fits(page, scope)).row, "each tool is in its place again").toEqual(ROW);
+});
+
+test("Markdown is in the … menu, and the way back to Rich text is in the row", async ({ page }) => {
+  await open(page, "list", ".task-row");
+  await openTask(page, app.tasks[0].id);
+  const scope = page.locator(".task-description");
+  await richTool(scope, "Markdown");
+  await expect(page.locator('#task-form textarea[name="body"]')).toBeFocused();
+  await expect(scope.locator(".rich-more-menu")).toBeHidden();
+  await scope.getByRole("button", { name: "Rich text", exact: true }).click();
+  await expect(scope.locator(".inline-rich")).toBeFocused();
+  await expect(scope.locator(".rich-more-menu > summary")).toBeVisible();
+  await expect(scope.getByRole("button", { name: "Markdown", exact: true }), "in the closed menu again").toBeHidden();
+});
+
+onDevices(["desktop", "phone"], () => test("each row of the … menu of a comment has the width of the menu, and Preview keeps the focus", async ({ page, device }) => {
+  await open(page, "list", ".task-row");
+  await openTask(page, app.tasks[1].id);
+  await chooseCardPane(page, "comments");
+  const scope = page.locator(".comment-rich-tools"), more = scope.locator(".rich-more-menu > summary"), preview = scope.getByRole("button", { name: "Preview", exact: true });
+  await more[device === "phone" ? "tap" : "click"]();
+  await expect(preview).toBeVisible();
+  const rows = await scope.locator(".rich-more-menu > .selection-popover").evaluate((panel) => [...panel.querySelectorAll("button")].map((row) => ({ name: row.textContent, free: panel.clientWidth - 8 - Math.round(row.getBoundingClientRect().width), cut: row.scrollWidth > row.clientWidth })));
+  expect(rows.length).toBeGreaterThan(5);
+  for (const row of rows) expect(row).toMatchObject({ free: 0, cut: false });
+  expect((await more.locator(".icon").boundingBox()).width, "the icon has the size of the others").toBe((await scope.getByRole("button", { name: "Bold", exact: true }).locator(".icon").boundingBox()).width);
+  if (device === "phone") return;
+  await preview.press("Enter");
+  await expect(scope.getByRole("button", { name: "Back to edit", exact: true })).toBeFocused();
+}));
+
+onDevices(["phone"], () => test("on phones each tool of a card's text and comments has 44px, and nothing scrolls", async ({ page }) => {
+  await open(page, "list", ".task-row");
+  await openTask(page, app.tasks[2].id);
+  const quiet = { scrolls: false, inside: true, rows: 1, arrows: 0, small: [] }, state = async (scope) => { const { row, ...rest } = await fits(page, scope); return rest; };
+  await page.locator(".task-description .inline-rich").tap();
+  await expect.poll(() => state(".task-description")).toEqual(quiet);
+  await chooseCardPane(page, "comments");
+  await page.locator(".comment-rich-tools").waitFor();
+  await expect.poll(() => state(".comment-rich-tools")).toEqual(quiet);
+}));
+
+onDevices(["phone"], () => test("on phones the toolbar of a document scrolls sideways with snapping and edge indicators", async ({ page }) => {
+  await open(page, `documents/${app.doc.id}`, "#document-form");
+  const scope = "#document-formatting";
   const state = () => page.evaluate((scope) => {
     const scroller = document.querySelector(`${scope} .rich-toolbar`);
     const cs = getComputedStyle(scroller);

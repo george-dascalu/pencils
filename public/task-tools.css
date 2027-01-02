@@ -1391,8 +1391,6 @@ html.task-page-open,
 /* The text takes the height that is free, without a frame, and the sections lie at the bottom (F0.24-74). */
 .task-dialog .task-description { margin: 0; padding-top: 6px; }
 .task-dialog .task-relationships { margin-top: 20px; }
-.task-dialog:not(.card-board) #task-form .task-description > .task-rich-tools { border: 0; border-radius: var(--field-radius); background: var(--surface-soft); } /* the id outweighs selection-toolbar.css */
-.task-dialog:not(.card-board) .task-description > :is(.inline-rich, .inline-preview, .markdown-source) { padding: 10px 2px; border: 0; border-radius: 0; background: none; }
 .task-dialog .task-description > :is(.inline-rich, .inline-preview) > :is(p, ul, ol, blockquote, h1, h2, h3, h4, h5, h6) { max-width: 720px; }
 .task-dialog.board-task-editor:not(.task-editor-page, .card-board) .task-editor-content > .dialog-body { display: flex; flex-direction: column; padding: 2px 12px 8px; }
 .task-dialog:not(.task-editor-page, .card-board) .dialog-body > * { flex: none; }
@@ -1426,8 +1424,6 @@ html.task-page-open,
 .app-update-available { white-space: nowrap; }
 .task-dialog.board-task-editor .task-editor-head { flex-wrap: nowrap; }
 .task-relationship-sort > summary { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-.task-dialog .task-description > .task-rich-tools,
-.task-dialog .task-description .rich-toolbar { flex-wrap: nowrap; gap: 0; }
 @container (max-width: 640px) {
   .task-relationship-key { max-width: 58px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--type-meta); }
 }
@@ -1816,9 +1812,7 @@ html.task-page-open,
 .task-description[data-expanded] .task-rich-tools { flex: none; }
 .task-description[data-expanded] :is(.inline-rich, .inline-preview, .markdown-source) { flex: 1 1 0; height: auto; min-height: 0; max-height: none; overscroll-behavior: none; font-size: var(--type-body, 15px); resize: none; }
 .task-description[data-expanded] > :not(.task-rich-tools, .inline-rich, .inline-preview, .markdown-source) { flex: none; }
-.task-dialog.card-board .task-description-expand { display: none; }
-/* On a phone the sideways-scrolling toolbar keeps the way back in view while expanded. */
-.task-description[data-expanded] .task-description-expand { position: sticky; right: 0; background: var(--surface); box-shadow: -1px 0 0 var(--line); }
+.task-dialog.card-board [data-description-expand] { display: none; }
 
 /* The card's sections as tabs on desktop and iPad (F0.23-10, task-section-tabs.js): one row below the
    description that scrolls sideways in a narrow panel. The tab names its section, so the section's own

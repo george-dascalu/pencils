@@ -320,7 +320,7 @@ onDevices(["phone"], () => test("phone history pane is left-aligned and grouped 
   expect(Math.abs(geometry.months[0].left - geometry.panelLeft), "month heading is left-aligned").toBeLessThanOrEqual(2);
 }));
 
-onDevices(["phone"], () => test("phone comment composer keeps its formatting controls on one line with a More menu", async ({ page }) => {
+onDevices(["phone"], () => test("phone comment composer keeps its formatting controls on one line with a … menu", async ({ page }) => {
   await open(page, "list", ".task-row");
   await openTask(page, app.tasks[3].id);
   await chooseCardPane(page, 'comments');
@@ -328,9 +328,9 @@ onDevices(["phone"], () => test("phone comment composer keeps its formatting con
   const measure = () => page.evaluate(() => {
     const tools = document.querySelector(".comment-rich-tools");
     const tops = new Set([...tools.querySelectorAll("button, summary")].filter((el) => el.getClientRects().length && !el.closest(".selection-popover")).map((el) => Math.round(el.getBoundingClientRect().top)));
-    return { rows: tops.size, more: !!tools.querySelector('[data-rich-scroll="end"]:not([hidden])'), width: Math.round(tools.getBoundingClientRect().width) };
+    return { rows: tops.size, more: !!tools.querySelector(".rich-more-menu > summary")?.getClientRects().length, width: Math.round(tools.getBoundingClientRect().width) };
   });
-  await expect.poll(async () => (await measure()).more, "the toolbar scrolls sideways with an end indicator, like the description toolbar").toBe(true);
+  await expect.poll(async () => (await measure()).more, "the tools that do not fit are in the menu, like those of the description").toBe(true);
   const rows = await measure();
   expect(rows.rows, `toolbar controls sit on one line: ${JSON.stringify(rows)}`).toBe(1);
 }));
