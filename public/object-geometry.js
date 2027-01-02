@@ -110,7 +110,7 @@ export function paintObjectGeometry(el, n, esc) {
   }
 }
 export function objectGeometry(ctx, pick) {
-  const { changeBoard, toast, api, route } = ctx;
+  const { changeBoard, toast, api, route, board } = ctx;
   document.addEventListener("change", (e) => {
     const key = e.target.dataset.objectGeometry,
       side = e.target.dataset.cropSide,
@@ -155,6 +155,7 @@ export function objectGeometry(ctx, pick) {
     if (!action || !n || n.locked) return;
     if (action === "reset") changeBoard(() => delete n.crop);
     if (action === "replace") {
+      const from = board().id;
       const input = document.createElement("input");
       input.type = "file";
       input.accept = "image/png,image/jpeg,image/webp,image/gif";
@@ -173,9 +174,10 @@ export function objectGeometry(ctx, pick) {
             method: "POST",
             body: { name: f.name, data },
           });
-          changeBoard(() => {
-            n.src = a.path;
-          });
+          // The board can be loaded again during the upload, so the picture before it can be an old copy.
+          const now = board()?.id === from && board().nodes.find((node) => node.id === n.id);
+          if (!now) throw Error("This picture is no longer on the board.");
+          changeBoard(() => { now.src = a.path; });
         } catch (err) {
           toast(err.message, true);
         }
