@@ -141,6 +141,7 @@ test("a board's Timeline keeps a quick range of its own", async ({ page }) => {
 
 // Owner request (F0.21-89, 4 November 2026): Week board and Week shade their weekends the same way.
 test("Week board and Week shade their weekend days with Timeline's weekend colour", { tag: "@gate" }, async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-04T12:00:00")); // a Wednesday: today has a colour of its own
   await page.goto(`${app.base}/#project/${app.project.id}/calendar`);
   const probe = () => page.evaluate(() => { const p = document.createElement("span"); p.style.background = "var(--weekend-shade)"; document.body.append(p); const value = getComputedStyle(p).backgroundColor; p.remove(); return value; });
   const shade = await probe();
