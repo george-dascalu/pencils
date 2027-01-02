@@ -54,6 +54,13 @@ export class ProjectsView extends ItemView {
     this.contentEl.scrollTop = scrollTop;
     this.mark();
   }
+  // Before the first drawing it has nothing to do: the list starts open and at the top.
+  showToday() {
+    this.toggled.delete("today");
+    this.drawn = null;
+    this.draw();
+    this.contentEl.scrollTop = 0;
+  }
   project(parent, { id, title, folders, places }) {
     const list = this.folder(parent, id, title, false, () => this.menu(id, places)), documents = { folders: new Map(), places: [] };
     const at = (trail) => trail.reduce((one, { id, title }) => {
