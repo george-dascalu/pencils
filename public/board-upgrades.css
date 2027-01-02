@@ -128,7 +128,7 @@
 .task-timeline[data-list="hidden"] .timeline-task-label,
 .timeline-key-number,
 .timeline-head-number,
-.task-timeline[data-list="number"] :is(.timeline-key-full, .timeline-title, .timeline-head-full, .timeline-date-action, .timeline-list-edge) { display: none; }
+.task-timeline[data-list="number"] :is(.timeline-key-full, .timeline-title, .timeline-head-full, .timeline-date-action, .timeline-list-edge, .type-mark) { display: none; }
 .task-timeline[data-list="number"] :is(.timeline-key-number, .timeline-head-number) { display: inline; }
 /* With no list, an unscheduled row names its card in its track. */
 .timeline-hint-card { display: none; }

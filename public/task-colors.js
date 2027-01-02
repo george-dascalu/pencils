@@ -1,4 +1,6 @@
-import { statusColor } from "./workflow-model.js";
+import { configOf } from "./source-join.js";
+import { DEFAULT_TYPE_COLORS, typeColors } from "./task-types.js";
+import { hasStatus, statusColor } from "./workflow-model.js";
 
 export const priorityColors = {
   none: "#89928b",
@@ -38,6 +40,14 @@ export function taskFieldColor(state, field, value) {
     hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
   return peopleColors[hash % peopleColors.length];
 }
+
+// The colour of a card in the Calendar and the Timeline: its status or, for a type without a status, its type (F0.25-30).
+// As a status, a type has one colour there for light and dark mode.
+export function cardColor(state, card) {
+  const config = configOf(state.config, card), status = taskFieldColor(state, "status", card.status);
+  return hasStatus(config, card.type) ? status : typeColors(config, card.type)[0] || DEFAULT_TYPE_COLORS[card.type] || status;
+}
+export const cardColorDot = (state, card) => `<span class="task-color-dot" data-task-color="status" style="--task-field-color:${cardColor(state, card)}" aria-hidden="true"></span>`;
 
 export function taskColorAttributes(state, field, value) {
   const color = taskFieldColor(state, field, value);

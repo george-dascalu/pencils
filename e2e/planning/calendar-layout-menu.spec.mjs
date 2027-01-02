@@ -5,7 +5,7 @@ import { reveal } from '../helpers/menu-controls.mjs';
 
 const app = useApp(async store => {
   const project = await store.createProject({ title: 'Layout menu', key: 'LM' });
-  await store.createTask(project.id, { title: 'Water the beds', start: '2026-11-04', due: '2026-11-04' });
+  await store.createTask(project.id, { title: 'Water the beds', start: '2026-11-04', due: '2026-11-05' }); // two days: a narrow card shows no ID
   return { project };
 });
 const button = page => page.locator('#calendar-mode-button'), panel = page => page.locator('[data-board-menu="calendar-layout"] > .board-menu-panel');

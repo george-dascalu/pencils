@@ -39,8 +39,8 @@ function fitWeekDraft() {
 
 // Planner and Week share a local draft, explicit submit and an idempotent retry.
 // Only the layout sees Week's placeholder. It never enters the project's tasks.
-// `showDay` brings a day into view before its form opens.
-export function calendarCreate(ctx, showDay) {
+// `showDay` brings a day into view before its form opens, and `showType` shows the type of the new card.
+export function calendarCreate(ctx, showDay, showType) {
   const { state, esc, icon, renderView } = ctx;
   let draft = null;
   keepsWork(() => !!(draft?.busy || draft?.title?.trim()));
@@ -109,6 +109,7 @@ export function calendarCreate(ctx, showDay) {
       const created = await ctx.api(route, { method: 'POST', body: fields });
       if (draft === d) draft = null;
       if (current(d)) {
+        showType(created.type);
         await ctx.refresh().catch(error => ctx.toast(error.message, true));
         if (!draft && current(d)) returnFocus(d, created);
       }

@@ -2,8 +2,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { schema } from "../server/model.js";
-import { typeIcon, typeIconName, TYPE_ICONS } from "../public/task-types.js";
+import { typeIcon, typeIconName, TYPE_ICONS, DEFAULT_TYPE_COLORS } from "../public/task-types.js";
 import { themeMatch, hexToHSV } from "../public/color-model.js";
+import { cardColor, taskFieldColor } from "../public/task-colors.js";
 import { chooseTypeIcon, chooseTypeColor } from "../public/type-look-settings.js";
 import { movesText, underText } from "../public/workflow-editor.js";
 
@@ -35,6 +36,22 @@ test("a card type shows the icon and colour its project chose, or its own icon",
   // Only a #rrggbb colour reaches the page.
   assert.equal(typeIcon(icon, { type_colors: { bug: 'red" onclick="x' } }, "bug"), '<svg class="icon" data-name="bug"></svg>');
   for (const name of ["task", "story", "epic", "milestone", "bug", "activity"]) assert.ok(TYPE_ICONS.includes(name), name);
+});
+
+test("the app has an icon for a meal and one for sport, and a type of that name takes it", () => {
+  assert.deepEqual(["meal", "exercise"].map((name) => typeIconName({}, name)), ["meal", "exercise"]);
+  assert.deepEqual(schema({ types: ["task", "dinner"], type_icons: { dinner: "meal" } }).type_icons, { dinner: "meal" });
+});
+
+test("a card has the colour of its status, and a type without a status has the colour of its type", () => {
+  const config = { ...schema({ types: ["task", "meal", "epic", "note"], types_no_status: ["meal", "epic", "note"], type_colors: { meal: "#b0702f", task: "#123abc" } }) };
+  const color = (type, status = "", state = { config }) => cardColor(state, { type, status, project: "p" });
+  assert.equal(color("task", "done"), taskFieldColor({ config }, "status", "done"));
+  assert.equal(color("meal"), "#b0702f");
+  assert.equal(color("epic"), DEFAULT_TYPE_COLORS.epic, "a built-in type has a colour of its own");
+  assert.equal(color("note"), taskFieldColor({ config }, "status", ""), "a type with no colour stays grey");
+  // A card of another project follows the settings of its project.
+  assert.equal(color("meal", "", { config: { ...config, homes: { p: { ...config, type_colors: { meal: "#336699" } } } } }), "#336699");
 });
 
 test("a type's own icon is its name when the app offers that icon, else the task's, as Settings shows", () => {

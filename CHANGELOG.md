@@ -5,6 +5,23 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Added
+- **F0.25-30** The Calendar shows what type a card is.
+  - The icon of the type stands before the name in Week, Month, Agenda, the Unscheduled list and the list of the Timeline. A plain task has no icon, so the other types are easy to find.
+  - A card of a type without a status, such as a meal, has the colour of its type. The other cards keep the colour of their status.
+  - A row above the days has each type with its number of cards. Press a type to hide it, and press it again to show it. On a phone, the row comes with the search.
+  - On a narrow card, the ID goes away and the name stays. Month on a phone now shows the names.
+  - Settings → Card types has two new icons: Meal and Exercise. Update Pencils on all your devices before you choose one of them, because an earlier version cannot read it.
+- **F0.25-29** After you move a card in Week, the message has an Undo button.
+
+### Changed
+- **F0.25-29** In Week, the card itself moves when you drag it.
+  - It goes from place to place in steps, and its old place is a dashed outline. There is no second picture under the pointer.
+  - The new day and time stand above the card, and its start also stands beside the hours.
+  - Drag a card to the all-day row to make it an all-day card. Drag an all-day card to the hours to give it a time.
+  - At the edge of the week, the days wait for a moment and then move slowly. Before, they ran away.
+  - On a touch screen, a shorter hold lifts the card. A small slip of the finger or the mouse moves nothing.
+
+### Added
 - **F0.25-27** The Calendar shows what you logged in your trackers.
   - Week, the Planner and Agenda have one line for each tracker and day, such as “Cat food 100 g, 3×”. In Week, each tracker has a row of its own above the hours. Month stays for your cards.
   - Today has a Log line for each tracker that has no entry yet. Press it to log.
