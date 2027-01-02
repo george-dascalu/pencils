@@ -18,6 +18,27 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 - **F0.25-21** In Obsidian, the panel of the projects has no list "Today" now. It shows the projects with their views, boards and documents.
   - The link `obsidian://pencils?view=today` opened that list, so it is gone too. For one project, use a link such as `obsidian://pencils?project=GARD&view=calendar`.
 
+## 0.25.19 — 2027-01-02
+
+### Changed
+- **F0.25-19** In the Calendar, the list of cards with no date floats over the days and stays open.
+  - Move the days, open a card or plan one card after the other: the list stays until you close it.
+  - Drag its corner to change its size, and drag its title to move it. It opens again at the same place and size.
+  - Drag the full row to a day. With a finger, pull the card to the side, or hold it first. The six dots are gone.
+  - When the card leaves the list, the list becomes faint, so you can also use the days under it.
+  - Each card shows its priority, and the most important cards are first. The list has its own search and sort.
+  - The last line adds a card with no date.
+  - On a phone the list takes the lower half of the page, and the hours above it stay free.
+
+## 0.25.18 — 2027-01-02
+
+### Added
+- **F0.25-18** In Obsidian, a message tells you when a newer version of Pencils is on this device, and its button **Restart** loads it.
+  - Obsidian loads a plugin only when it starts. So a phone that stays open for days kept the old version after Sync brought the new one.
+  - The message comes one time for each version, when all files of the new version are there.
+  - Before the restart, Pencils saves the text that you typed. If a page has a change that is not saved, such as a comment that you did not send, Obsidian does not restart, and the message names that page.
+  - The first version with this message still needs one restart by hand.
+
 ## 0.25.17 — 2027-01-02
 
 ### Added

@@ -29,6 +29,7 @@ const OWN = {
   "project-documents.js": [1, `${RESIZER}the divider of a split document`],
   "task-description-resize.js": [1, `${RESIZER}the height of a description`],
   "calendar.js": [2, "a card: touch moves the capture from the title to the card, and only a loss from the card ends the drag. The backlog's height: a resizer"],
+  "calendar-unscheduled.js": [1, `${RESIZER}the size and the place of the list of cards with no date`],
   "calendar-hours.js": [2, "a range of hours: only a loss from its own slot cancels it"],
   "color-picker.js": [1, "the colour pad: each end keeps the colour, so there is no cancel"],
   "document-inline-table.js": [1, "the row and column handles of a table in a document: touch only, after a hold"],

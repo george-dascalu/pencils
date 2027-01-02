@@ -1,5 +1,5 @@
 // @ts-check
-export const APP_VERSION = '0.25.17';
+export const APP_VERSION = '0.25.19';
 
 /** @param {(version: string) => void} onVersion */
 export function watchAppVersion(onVersion) {
@@ -32,8 +32,11 @@ export function shouldReload({ loaded, server, hidden, unsent, reloaded }) {
   return !!server && server !== loaded && hidden && !unsent && reloaded !== server;
 }
 
-/** Text a person typed that nothing has sent: a field that differs from how it was drawn, or a comment. */
-export function hasTypedText() {
+/**
+ * Text a person typed that nothing has sent: a field that differs from how it was drawn, or a comment.
+ * @param {(field: HTMLInputElement) => unknown} [saved] whether the page saved the text of this field
+ */
+export function hasTypedText(saved = () => false) {
   // Not a field that code fills: a hidden one (a document mirrors its text there, and the save queue
   // has that text), one that only shows a value (a link to copy), or a table's formula bar, which
   // shows the selected cell until it is in use. A form that saves by itself makes its saved text the
@@ -41,7 +44,7 @@ export function hasTypedText() {
   const fields = 'textarea:not([hidden], [readonly]), input:not([hidden], [readonly], [type=checkbox], [type=radio], [type=search], [type=hidden], [type=range], [type=color], [type=file], [type=button], [type=submit], .sheet-formula:not(:focus))';
   return [...document.querySelectorAll(fields)].some((el) => {
     const field = /** @type {HTMLInputElement} */ (el);
-    return field.value.trim() !== '' && field.value !== field.defaultValue;
+    return field.value.trim() !== '' && field.value !== field.defaultValue && !saved(field);
   }) || [...document.querySelectorAll('.comment-input')].some((el) => el.textContent?.trim());
 }
 

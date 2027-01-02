@@ -76,13 +76,6 @@ body {
 .agenda-row input {
   max-width: 160px;
 }
-.calendar-unscheduled {
-  margin-block: 20px;
-}
-.calendar-unscheduled summary {
-  padding: 10px;
-  cursor: pointer;
-}
 .mobile-view-switcher {
   display: none;
 }

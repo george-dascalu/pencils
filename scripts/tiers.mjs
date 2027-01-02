@@ -227,6 +227,7 @@ export const TIERS = [
     "e2e/planning/calendar-resize.spec.mjs", // resize timed card endpoints
     "e2e/planning/calendar-scheduling.spec.mjs", // move, resize and schedule cards in Month
     "e2e/planning/week-board-arrange.spec.mjs", // arrange dock cards without altering dates or fields
+    "e2e/planning/calendar-unscheduled.spec.mjs", // plan cards from the list that floats over the days
     "e2e/planning/calendar-workspace.spec.mjs", // use calendar viewport and drop unscheduled cards
     "e2e/platform/vault-folder.spec.mjs", // a project in Obsidian opens in the app, and a folder that is away shows a message (data safety)
     "e2e/platform/tls.spec.mjs", // serve over HTTPS (data safety)

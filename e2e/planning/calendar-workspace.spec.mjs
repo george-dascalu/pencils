@@ -8,7 +8,7 @@ const app = useApp(async store => {
   return { project };
 });
 const toggle = page => page.locator("[data-calendar-unscheduled]");
-const panel = page => page.locator(".calendar-unscheduled:popover-open");
+const panel = page => page.locator(".calendar-unscheduled");
 async function open(page) {
   await page.clock.setFixedTime(new Date("2026-11-02T12:00:00"));
   await page.goto(`${app.base}/#project/${app.project.id}/calendar`);
@@ -18,13 +18,16 @@ async function open(page) {
 }
 async function begin(page, id) {
   await (await reveal(toggle(page))).click();
-  const grip = panel(page).locator(`[data-calendar-card="${id}"] .calendar-move`);
+  const grip = panel(page).locator(`[data-calendar-card="${id}"] .agenda-task`);
   await grip.scrollIntoViewIfNeeded();
-  const r = await grip.boundingBox();
+  const r = await grip.boundingBox(), list = await panel(page).boundingBox();
   await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
   await page.mouse.down();
   await page.mouse.move(r.x + r.width / 2 + 12, r.y + r.height / 2, { steps: 3 });
-  await expect(panel(page)).toHaveCSS("visibility", "hidden");
+  // Out of the list, and not near an edge, where the days and the hours scroll.
+  const beside = list.x + list.width + 80 < page.viewportSize().width;
+  await page.mouse.move(beside ? list.x + list.width + 60 : list.x + list.width / 2, beside ? list.y + list.height / 2 : list.y - 60, { steps: 3 });
+  await expect(panel(page)).toHaveCSS("opacity", "0.15");
   await expect(page.locator(".calendar-drag-cancel")).toBeVisible();
 }
 
@@ -58,7 +61,7 @@ onDevices(["desktop", "ipad", "phone"], () => test("calendar scrolls inside its 
   await expect(toggle(page)).toBeFocused();
 }));
 
-onDevices(["desktop", "ipad", "phone"], () => test("unscheduled cards hide their list during drag, can be cancelled, and drop at an hour", { tag: "@gate" }, async ({ page }) => {
+onDevices(["desktop", "ipad", "phone"], () => test("unscheduled cards show the days under their list during a drag, can be cancelled, and drop at an hour", { tag: "@gate" }, async ({ page }) => {
   const card = await app.store.createTask(app.project.id, { title: "Schedule this card" });
   await open(page);
   for (const cancel of ["drop", "escape", "outside"]) {
@@ -85,7 +88,7 @@ onDevices(["desktop", "ipad", "phone"], () => test("unscheduled cards hide their
   expect((await placement.boundingBox()).y).toBeCloseTo(slot.y, 0);
   await expect(page.locator('[data-calendar-date].calendar-drop-target')).toHaveCount(0);
   await page.mouse.up();
-  await expect(panel(page)).toHaveCount(0);
+  await expect(panel(page)).toHaveCSS("opacity", "1");
   await expect(page.locator(`.calendar-timed-card[data-id="${card.id}"]`)).toBeVisible();
   await expect.poll(async () => {
     const t = (await app.store.snapshot(app.project.id)).tasks.find(t => t.id === card.id);
@@ -143,12 +146,12 @@ onDevices(["ipad", "phone"], () => test("touch dragging from Unscheduled can can
   await open(page);
   await (await reveal(toggle(page))).tap();
   for (const cancel of [true, false]) {
-    const grip = panel(page).locator(`[data-calendar-card="${card.id}"] .calendar-move`);
+    const grip = panel(page).locator(`[data-calendar-card="${card.id}"] .agenda-task`);
     await grip.scrollIntoViewIfNeeded();
     const r = await grip.boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2;
     await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + 12, y }] });
-    await expect(panel(page)).toHaveCSS("visibility", "hidden");
+    await expect(page.locator(".calendar-drag-preview")).toBeVisible();
     const end = await page.locator(cancel ? '.calendar-drag-cancel' : '.calendar-all-day .calendar-day:not([inert])').first().boundingBox();
     for (let i = 1; i <= 12; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + (end.x + end.width / 2 - x) * i / 12, y: y + (end.y + end.height / 2 - y) * i / 12 }] });
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });

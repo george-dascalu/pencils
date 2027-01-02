@@ -989,7 +989,7 @@ html.table-viewport-view body {
     gap: 8px; padding-inline: 16px 20px !important; border-radius: 999px;
     font-size: var(--type-body) !important; box-shadow: 0 6px 20px rgb(0 0 0 / 0.2);
   }
-  .main:has(.phone-board-row:not([hidden]), :is(.board-menu:not(.phone-new-task, [data-expanded]), .selection-menu)[open], .calendar-week-draft, > #list-panel:not([hidden]), .drag-ghost) .phone-new-task,
+  .main:has(.phone-board-row:not([hidden]), :is(.board-menu:not(.phone-new-task, [data-expanded]), .selection-menu)[open], .calendar-week-draft, .calendar-unscheduled, > #list-panel:not([hidden]), .drag-ghost) .phone-new-task,
   .main:is([data-layout-view="settings"], [data-layout-view="help"]) .phone-new-task,
   #app:has(~ :is(.drag-ghost, .calendar-drag-preview)) .phone-new-task { display: none; }
   .toolbar-left:has(.mobile-view-options) { grid-auto-columns: var(--control-height); }

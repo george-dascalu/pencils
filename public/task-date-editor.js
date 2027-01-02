@@ -33,7 +33,9 @@ export function taskDateEditor(ctx) {
       !task(active.id) ||
       !trigger?.isConnected
     ) {
+      const { gone } = active;
       close();
+      gone?.();
       return;
     }
     trigger.setAttribute("aria-expanded", "true");
@@ -47,7 +49,8 @@ export function taskDateEditor(ctx) {
     placeDates(active.panel, active.at);
     frame = requestAnimationFrame(position);
   }
-  function open(id, anchor, { chooseOnTimeline } = {}) {
+  // gone: what to do when the panel closes because its button left the page.
+  function open(id, anchor, { chooseOnTimeline, gone } = {}) {
     // The dates button closes its own editor when pressed again (owner request T26).
     if (active && active.id === id && active.anchor() && active.anchor() === anchor()) return close(true);
     close();
@@ -76,6 +79,7 @@ export function taskDateEditor(ctx) {
       anchor,
       project: state.project.id,
       id,
+      gone,
       pending: 0,
       generation: 0,
     });

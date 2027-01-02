@@ -1,6 +1,6 @@
 // "Obsidian navigates": the projects are a panel in Obsidian's sidebar, each view and board is a tab, and a
 // card opens as its note. Pencils draws only what is in a tab, with the colours and the font of Obsidian.
-import { Keymap, MarkdownView, Notice, Platform, debounce } from "obsidian";
+import { Keymap, MarkdownView, Notice, Platform, TextFileView, debounce } from "obsidian";
 import { homeDevice } from "./home.js";
 import { makeStore } from "./host.js";
 import { indexFile } from "./index-file.js";
@@ -16,6 +16,7 @@ import { DETAILS, PANEL, TAB, samePlace } from "./views.js";
 import { placeAt, places } from "./places.js";
 import { dispatch } from "./dispatch.js";
 import { Settings, DEFAULTS } from "./settings.js";
+import { updates } from "./update.js";
 import { dataSourceHost } from "./data-source-host.js";
 import { DataSources } from "../../server/data-sources.js";
 
@@ -125,6 +126,28 @@ export function native(plugin) {
         return now && this.ask("PATCH", `/${project}/${kind}/${id}`, { ...change, revision: now.revision });
       });
     },
+    // Before a restart of Obsidian: the pages and the open notes give their last text, and each save is complete.
+    // If a restart would lose something in a page, all stays as it is, and the answer is the name of that page.
+    async settle() {
+      const pages = [], notes = [], all = (work) => { for (const type of [TAB, DETAILS]) each(type, work); };
+      const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+      document.activeElement?.blur(); // a field of a note saves its text then. A tap on an iPhone does not take the focus
+      all((view) => pages.push(view.leave()));
+      workspace.iterateAllLeaves(({ view }) => {
+        if (view.containerEl.querySelector(".pencils-add")?.value.trim()) pages.push(view.getDisplayText()); // a subtask that is not added
+        if (view instanceof TextFileView) notes.push(view);
+      });
+      const open = (await Promise.all(pages)).find(Boolean);
+      if (open) return open;
+      await edits.catch(() => {}); // the person saw this error
+      await Promise.all(notes.map(async (view) => {
+        while (view.saving) await pause(50); // Obsidian 1.12 does not wait for a save that runs already. Not in the published API
+        await view.save();
+      }));
+      all((view) => view.clear()); // a page with a save that waits for the person would stop the restart. The next start shows that save again
+      await pause(100); // what a page sends when it closes
+      await plugin.store?.queue;
+    },
     async openDetails() {
       const leaf = workspace.getLeavesOfType(DETAILS)[0] || workspace.getRightLeaf(false);
       await leaf.setViewState({ type: DETAILS, active: true });
@@ -215,6 +238,7 @@ export function native(plugin) {
     },
   };
   const home = pencils.home = homeDevice(plugin, pencils);
+  pencils.update = updates(plugin, pencils);
   // Obsidian saves a typed text after two seconds. A save of Pencils asks for it at once, or one of the two is lost.
   const flush = async () => {
     for (const { view } of workspace.getLeavesOfType("markdown")) if (view instanceof MarkdownView && view.file?.path.startsWith(`${pencils.folder}/`)) await view.save();

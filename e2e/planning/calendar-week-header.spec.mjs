@@ -62,9 +62,9 @@ test('the compact empty header accepts an all-day drop and cancellation restores
   const card = await app.store.createTask(project.id, { title: 'Schedule me' });
   await open(page, project);
   const height = (await allDay(page).boundingBox()).height;
+  await page.locator('[data-calendar-unscheduled]').click();
   for (const cancel of [true, false]) {
-    await page.locator('[data-calendar-unscheduled]').click();
-    const source = await page.locator('.calendar-unscheduled:popover-open .calendar-move').boundingBox();
+    const source = await page.locator('.calendar-unscheduled .agenda-task').boundingBox();
     const target = await head(page).first().boundingBox();
     await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2); await page.mouse.down();
     await page.mouse.move(source.x + source.width / 2 + 12, source.y + source.height / 2);
@@ -75,7 +75,6 @@ test('the compact empty header accepts an all-day drop and cancellation restores
     if (cancel) {
       await expect(page.locator('.calendar-placement')).toHaveCount(0);
       expect((await allDay(page).boundingBox()).height).toBe(height);
-      await page.keyboard.press('Escape');
     }
   }
   await expect(page.locator(`.calendar-all-day .calendar-task[data-id="${card.id}"]`)).toBeVisible();
