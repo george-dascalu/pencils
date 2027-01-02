@@ -81,7 +81,7 @@ onDevices(["desktop", "ipad", "phone"], () => test("unscheduled cards show the d
   await begin(page, card.id);
   const slot = await page.locator('.calendar-hours-day:not([inert])').first().locator('[data-hour="10"]').boundingBox();
   await page.mouse.move(slot.x + slot.width / 2, slot.y + 1, { steps: 6 });
-  await expect(page.locator(".calendar-drag-preview")).toContainText("10:00");
+  await expect(page.locator(".calendar-drag-preview")).toContainText("10:00 – 11:00"); // the move before this one ends at 10:00
   const placement = page.locator('.calendar-placement');
   await expect(placement).toHaveCSS('height', '64px');
   await expect(placement).toHaveCSS('pointer-events', 'none');
