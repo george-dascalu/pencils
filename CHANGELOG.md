@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.25.23 — 2027-01-02
 
 ### Changed
 - **F0.25-23** The file of a card has the ID of the card before its title, for example `GARD-12 Dig the beds.md`.
