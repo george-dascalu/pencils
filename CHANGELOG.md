@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.25.27 — 2027-01-02
 
 ### Changed
 - **F0.25-28** The messages, labels and help texts of the app and of the Obsidian plugin are in Simplified Technical English (ASD-STE100): short sentences, one meaning for each word, and a clear next step.
