@@ -48,7 +48,7 @@ onDevices(["desktop", "ipad", "phone"], () => {
     expect(Math.abs(bar.y - words.y - words.height), "the tools are directly below the text").toBeLessThanOrEqual(1);
     expect([Math.round(bar.x), Math.round(bar.width)]).toEqual([Math.round(words.x), Math.round(words.width)]);
     expect(end.y, "Expand is at the end of the tools").toBeGreaterThanOrEqual(bar.y);
-    expect(end.x).toBeGreaterThan((await part(page).locator(".rich-more-menu > summary").boundingBox()).x);
+    expect(end.x, "after the last tool, in the row or its menu").toBeGreaterThan(await part(page).locator(".rich-toolbar").evaluate((el) => Math.max(...[...el.querySelectorAll("button, summary")].filter((tool) => tool.getClientRects().length).map((tool) => tool.getBoundingClientRect().x))));
 
     await page.locator("#task-form .task-metadata .field-name").first()[device === "desktop" ? "click" : "tap"]();
     await atRest(page);

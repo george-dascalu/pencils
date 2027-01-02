@@ -105,6 +105,20 @@ export function boardTaskEditor(
     for (const button of panes.querySelectorAll("button")) button.setAttribute("aria-pressed", String(button.dataset.editorPane === pane));
     if (paneTitle) paneTitle.textContent = split && pane === 'comments' ? 'Comments' : split && pane === 'history' ? 'Versions' : '';
   }
+  const touch = matchMedia("(pointer: coarse)");
+  // The width of the comments or versions beside the details.
+  const beside = () => dialog.dataset.paneLayout === 'split' && activePane() !== 'details' ? 280 : 0;
+  // The narrowest details. The 44px buttons of a touch screen need more room to keep the header on one line, so nothing
+  // in the card moves (F0.24-74).
+  function least() {
+    if (beside()) return 620;
+    if (!touch.matches) return 360;
+    const row = heading.querySelector(".task-editor-header-row"), style = getComputedStyle(row);
+    const parts = [...row.children].filter((el) => el !== close).flatMap((el) => el === actions ? [...el.children] : el);
+    return Math.max(360, Math.ceil(parts.reduce((sum, el) => sum + el.getBoundingClientRect().width + parseFloat(style.columnGap), parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + 2)));
+  }
+  // The widest docked card. On a touch screen the handle has 32px of the page (task-tools.css), also beside that card.
+  const most = () => innerWidth - Math.max(0, $(".main")?.getBoundingClientRect().left || 0) - (touch.matches ? 44 : 24);
   function position() {
     if (!dialog.isConnected) return;
     updatePageMode();
@@ -113,13 +127,12 @@ export function boardTaskEditor(
     const besideTools = onBoard && r?.width > 600;
     const inset = besideTools ? railEdge(surface) || 76 : 12;
     const available = docked
-      ? Math.min(innerWidth - 24, innerWidth - Math.max(0, $(".main")?.getBoundingClientRect().left || 0) - 24)
+      ? most()
       : Math.min(innerWidth - 24, (r?.width || innerWidth) - (besideTools ? inset + 14 : 24));
     const split = existing && !phone() && available >= 904;
     if (dialog.dataset.paneLayout !== (split ? 'split' : 'compact')) dialog.dataset.paneLayout = split ? 'split' : 'compact';
     updatePanes(split);
-    const auxiliary = split && activePane() !== 'details' ? 280 : 0;
-    dialog.querySelector('.task-panel-resizer')?.setAttribute('aria-valuemin', auxiliary ? '620' : '360');
+    const auxiliary = beside();
     if (paged()) {
       // iOS keeps the layout viewport tall when the software keyboard opens.
       // Fit both existing and new task panels to the part that is visible.
@@ -136,11 +149,13 @@ export function boardTaskEditor(
       const viewport = window.visualViewport;
       const visibleTop = viewport?.offsetTop || 0;
       const visibleHeight = viewport?.height || innerHeight;
+      const minimum = least();
       const width = Math.min(
-        Math.max(panelWidth, auxiliary ? 620 : 0) + auxiliary,
+        Math.max(panelWidth, minimum) + auxiliary,
         available,
       );
       // The handle reports the width shown, which the window may hold below the one chosen.
+      dialog.querySelector('.task-panel-resizer')?.setAttribute('aria-valuemin', String(Math.min(minimum, Math.round(width - auxiliary))));
       dialog.querySelector('.task-panel-resizer')?.setAttribute('aria-valuenow', String(Math.round(width - auxiliary)));
       Object.assign(dialog.style, {
         left: `${innerWidth - width - (innerWidth <= 600 ? 0 : 12)}px`,
@@ -186,24 +201,35 @@ export function boardTaskEditor(
     grip.setAttribute("aria-label", "Resize card panel");
     grip.setAttribute("aria-orientation", "vertical");
     const resize = (width) => {
-      const minimum = dialog.dataset.paneLayout === 'split' && activePane() !== 'details' ? 620 : 360;
-      panelWidth = Math.max(minimum, Math.min(1170, width));
+      if (least() >= most()) return; // a small window gives no choice, so the width chosen before stays
+      panelWidth = Math.max(least(), Math.min(1170, width));
       position();
     };
-    grip.setAttribute("aria-valuemin", "360");
+    const shown = () => Number(grip.getAttribute("aria-valuenow"));
     grip.setAttribute("aria-valuemax", "1170");
+    let drag = null;
     grip.addEventListener("pointerdown", (event) => {
       event.preventDefault();
+      if (drag || event.button) return;
       grip.setPointerCapture(event.pointerId);
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, width: shown(), on: event.pointerType !== "touch" };
     });
     grip.addEventListener("pointermove", (event) => {
-      if (grip.hasPointerCapture(event.pointerId))
-        resize(innerWidth - event.clientX - 12 - (dialog.dataset.paneLayout === 'split' && activePane() !== 'details' ? 280 : 0));
+      if (drag?.id !== event.pointerId) return;
+      if (!drag.on) { // the first 8px of a finger choose: a swipe up or down is not a resize
+        const dx = Math.abs(event.clientX - drag.x), dy = Math.abs(event.clientY - drag.y);
+        if (Math.max(dx, dy) < 8 || drag.off) return;
+        if (dy > dx) return void (drag.off = true);
+        drag.on = true;
+        drag.x = event.clientX;
+      }
+      resize(drag.width + drag.x - event.clientX);
     });
+    grip.addEventListener("lostpointercapture", (event) => { if (drag?.id === event.pointerId) drag = null; });
     grip.addEventListener("keydown", (event) => {
       if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
       event.preventDefault();
-      resize(Number(grip.getAttribute("aria-valuenow")) + (event.key === "ArrowLeft" ? 20 : -20));
+      resize(shown() + (event.key === "ArrowLeft" ? 20 : -20));
     });
     dialog.prepend(grip);
     position();

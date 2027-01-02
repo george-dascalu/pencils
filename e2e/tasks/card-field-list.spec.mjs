@@ -35,10 +35,10 @@ const tops = (page) => page.evaluate(() => {
   return { key: at(".task-key"), title: at(".title-input"), status: at('select[name="status"]'), priority: at('[data-task-picker="priority"]'), dates: at("[data-task-dates-open]"), tags: at(".tag-combo"), text: at(".task-description .inline-rich"), tabs: at(".task-section-tabs") };
 });
 async function toWidth(page, width) {
-  const grip = await box(page.locator(".task-panel-resizer"));
+  const grip = await box(page.locator(".task-panel-resizer")), card = await box(page.locator("dialog.task-dialog"));
   await page.mouse.move(grip.x + 2, 400);
   await page.mouse.down();
-  await page.mouse.move((await page.evaluate(() => innerWidth)) - 12 - width, 400, { steps: 3 });
+  await page.mouse.move(grip.x + 2 + card.width - width, 400, { steps: 3 });
   await page.mouse.up();
   await expect.poll(async () => Math.round((await box(page.locator("dialog.task-dialog"))).width)).toBe(width);
 }

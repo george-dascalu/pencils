@@ -513,7 +513,7 @@
 .rich-scroll .icon { width: 14px; height: 14px; }
 @media (pointer: coarse) { .rich-scroll { width: 44px; } }
 /* In a card's text and in comments nothing scrolls (F0.24-98, installToolbarFit). The groups have room between them in place of lines. */
-.rich-toolbar-fit { overflow: visible; }
+.rich-toolbar-fit { overflow: hidden; } /* the fit comes one frame after a new width */
 .rich-toolbar.rich-toolbar-fit .selection-group { gap: 0; padding-inline: 0; border-left: 0; }
 .rich-toolbar-fit .selection-popover { gap: 0; padding: var(--menu-panel-padding); }
 .rich-toolbar.rich-toolbar-fit .selection-group:not(:first-child) { margin-inline-start: 6px; }

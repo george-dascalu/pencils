@@ -1099,6 +1099,13 @@ button.task-relationship-link:not(:disabled):active, .task-relationship-option:n
   cursor: ew-resize;
   touch-action: none;
 }
+/* A finger has a handle at the middle of the edge (F0.25-17): 32px on the page, and the 12px of the card that have no text. So it
+   covers nothing that a person uses, and a swipe beside it still moves the page. */
+@media (pointer: coarse) {
+  .project-task-editor .task-panel-resizer { inset: calc(50% - 48px) auto auto -33px; width: 44px; height: 96px; z-index: 1; }
+  .task-panel-resizer::after { content: ""; position: absolute; inset: 26px 9px 26px auto; width: 6px; border-radius: 3px; background: color-mix(in srgb, var(--muted) 60%, var(--surface)); box-shadow: 0 0 0 2px var(--surface); }
+  .task-panel-resizer:is(:active, :focus-visible)::after { background: var(--green); }
+}
 /* A task is its own page on phones, with one native page scroller. */
 html.task-page-open,
 .task-page-open body {

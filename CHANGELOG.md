@@ -14,6 +14,20 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ### Changed
 - **F0.25-19** An event of a calendar that has no length shows one time. Before, it showed 15 minutes that it did not have.
 
+## 0.25.17 — 2027-01-02
+
+### Added
+- **F0.25-17** On an iPad you can change the width of the card panel with your finger, in the app and in Obsidian.
+  - The left edge of the card has a handle at its middle. Drag it to the left or to the right.
+  - The next card opens with the same width. Nothing in the card moves up or down.
+  - The panel stays inside the page, and it does not get too narrow for its buttons.
+
+### Changed
+- **F0.25-16** The text tools of a card use the room that they have.
+  - Strikethrough, Inline code, Code block, Divider and Markdown are in the row now. Before, they were always in the "…" menu.
+  - The "…" menu comes only when some tools do not fit, and it has only those tools.
+  - This is the same in the description, its full page, the notes and the comments.
+
 ## 0.25.15 — 2027-01-02
 
 ### Changed
