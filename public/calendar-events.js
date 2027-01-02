@@ -3,7 +3,7 @@
 import { anchoredPanel } from "./anchored-panel.js";
 import { calendarRange } from "./calendar-model.js";
 import { detailsHTML } from "./source-card.js";
-import { timedCard } from "./calendar-time.js";
+import { hoursText } from "./calendar-time.js";
 import { shiftDate } from "./timeline-dates.js";
 import { sourceOff } from "./source-join.js";
 
@@ -49,10 +49,9 @@ export function calendarEvents(ctx) {
     return mine ? held.events.filter((event) => event.start <= to && event.due >= from && `${event.title} ${event.place}`.toLowerCase().includes(words)) : [];
   }
   const dataSource = (event) => state.outside.find((one) => one.id === event.data_source) || { title: "", color: "" };
-  const hours = (event) => (timedCard(event) ? `${event.start_time} – ${event.due_time}` : "");
   // `time`: the hours go before the title, where the place of the tile does not say them.
   function tile(event, { className = "", style = "", time = false } = {}) {
-    const when = hours(event);
+    const when = hoursText(event);
     return `<div class="calendar-event ${className}" style="--event-color:${safeColor(dataSource(event).color)};${style}"><button type="button" class="calendar-card-title" data-calendar-event="${esc(event.id)}" aria-haspopup="dialog" title="${esc([when, event.title, dataSource(event).title].filter(Boolean).join(" · "))}"><strong>${time && when ? `<span class="calendar-event-time">${when}</span> ` : ""}${esc(event.title)}</strong>${time || !when ? "" : `<span class="calendar-event-time">${when}</span>`}</button></div>`;
   }
   // What a person must know about a calendar that does not answer.
@@ -62,7 +61,7 @@ export function calendarEvents(ctx) {
     const button = e.target.closest("[data-calendar-event]"), event = button && held?.events.find((one) => one.id === button.dataset.calendarEvent);
     if (!event) return;
     const { start, end } = calendarRange(event), day = (value) => new Date(`${value}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
-    const lines = [[start === end ? day(start) : `${day(start)} – ${day(end)}`, hours(event)].filter(Boolean).join(" · "), event.place, `${dataSource(event).title} (calendar, read-only)`];
+    const lines = [[start === end ? day(start) : `${day(start)} – ${day(end)}`, hoursText(event)].filter(Boolean).join(" · "), event.place, `${dataSource(event).title} (calendar, read-only)`];
     panel.show(button, event.title, detailsHTML(ctx, lines, event.text, event.url, "Open the link of the event"));
   });
   return { between, tile, notes, close: () => panel.close() };

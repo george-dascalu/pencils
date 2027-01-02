@@ -66,7 +66,7 @@ onDevices(["desktop", "ipad", "phone"], (device) => {
 
     await press(to);
     await inside(page, panel, to, times(page));
-    await expect(times(page).getByRole("option").first(), "an end is after the start, with its length").toHaveText("16:3015 min");
+    await expect(times(page).getByRole("option").first(), "the ends begin at the start, with their length").toHaveText("16:15One time");
     await expect(time(page, "17:15")).toHaveText("17:151 hour");
     await press(time(page, "18:45"));
     await expect(note).toHaveText("2 hours 30 min");
@@ -107,7 +107,7 @@ onDevices(["desktop", "ipad", "phone"], (device) => {
     await to.click();
     await to.fill("1400");
     await to.press("Enter");
-    const text = "The end must be after the start. Choose 16:00 or later.";
+    const text = "The end is before the start. Choose 15:45 or later.";
     await expect(to).toHaveValue("14:00");
     await expect(note).toHaveText(text);
     await expect(page.locator("#task-form [data-autosave-status]")).toHaveText(text);

@@ -51,7 +51,7 @@ export function native(plugin) {
     store: () => started.then(() => ready ||= (async () => {
       const at = performance.now(), folder = pencils.folder;
       await home.look();
-      const store = makeStore({ adapter: vault.adapter, vault }, folder, { home: home.here, device: home.id, person: home.name, readOnly: home.newer }), file = indexFile(store, vault.adapter, `${plugin.manifest.dir}/index.json`);
+      const store = makeStore({ adapter: vault.adapter, vault }, folder, { home: home.here, device: home.id, person: home.name, readOnly: home.newer, form: () => home.form }), file = indexFile(store, vault.adapter, `${plugin.manifest.dir}/index.json`);
       // On a desktop the Pencils app can use the same folder. Obsidian's own files have no call for a file that only one program can make.
       if (Platform.isDesktopApp) store.saving = new SavingLock(window.require("fs").promises, vault.adapter.getFullPath(folder), "plugin");
       plugin.kept = await file.load();

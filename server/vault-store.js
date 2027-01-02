@@ -5,7 +5,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { Problem } from "./problem.js";
-import { schema } from "./model.js";
+import { FORMAT } from "./home-note.js";
+import { oneTime, schema } from "./model.js";
 import { hasStatus, isDone } from "../public/workflow-model.js";
 import { DEFAULT_ORGANISATION, color, hash, title } from "./values.js";
 import { KEY_FORMAT, validProjectKey } from "./identity.js";
@@ -251,7 +252,11 @@ export class VaultStore extends BoardStore {
     try { await this.holding(file, earlier, () => this.updateTask(data.project, data.id, { title, status, assignee: assignee || "", revision: record.revision })); }
     catch (error) { this.changed(file); throw error; } // no list keeps the card as it was
   }
+  // The form of the files that the home device knows. It is in the note of that device, and another program changes it.
+  form = () => FORMAT;
   async write(file, data, markdown, existing) {
+    // An older version on the home device gives such a card its last times back, and it does not show the card.
+    if (this.form() < 3 && [data, ...(data.data_sources || []).flatMap(({ plan }) => Object.values(plan || {}))].some(oneTime)) throw new Problem(409, "A card with one time needs the new version of the Pencils plugin. Restart Obsidian on the home device, and then save again.");
     const address = this.saves = this.address(file); // a new note gets its name in the save
     try {
       const now = existing && await this.read(file);

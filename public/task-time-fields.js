@@ -1,5 +1,5 @@
 import { localDate } from './task-visibility.js';
-import { minuteTime, timeMinutes } from './calendar-time.js';
+import { hoursText, minuteTime, timeMinutes } from './calendar-time.js';
 import { lengthText, moveEnd, rangeFault, readTime } from './date-range.js';
 import { positionPopover } from './popover-position.js';
 import { repeatText, validRepeat } from './recurrence-model.js';
@@ -73,7 +73,7 @@ export function repeatMarkHTML(task, esc, icon) {
 export function dateRangeText({ start, due, start_time: from, due_time: to }) {
   if (!start || !due) return start ? `Start ${formatDay(start)}` : due ? `Due ${formatDay(due)}` : '';
   const at = (...parts) => parts.filter(Boolean).join(', ');
-  return start === due ? at(formatDay(start), from && to && `${from} – ${to}`) : `${at(formatDay(start), from)} – ${at(formatDay(due), to)}`;
+  return start === due ? at(formatDay(start), hoursText({ start, due, start_time: from, due_time: to })) : `${at(formatDay(start), from)} – ${at(formatDay(due), to)}`;
 }
 export const repeatLabel = task => (task.start || task.due) && validRepeat(task.recurrence) ? `Repeats ${repeatText(task.recurrence)}` : '';
 

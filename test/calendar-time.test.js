@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calendarTimeMove, calendarTimeSelection, calendarTimeStep, calendarTimeResize, hourlySegments, timedCard } from '../public/calendar-time.js';
+import { daypartChange, hoursText, calendarTimeMove, calendarTimeSelection, calendarTimeStep, calendarTimeResize, hourlySegments, timedCard } from '../public/calendar-time.js';
 import { schema, validateExtras } from '../server/model.js';
 
 test('hour selections snap to quarters, work backwards, and end at next midnight', () => {
@@ -63,13 +63,28 @@ test('hour segments require complete times, omit other days and midnight-only ta
   assert.deepEqual(segments.map(s=>[s.task.id,s.lane,s.columns]),[['long',0,2],['short',1,2],['last',0,1]]);
   assert.deepEqual(hourlySegments([{...base,id:'z'},{...base,id:'a'}],[day]).map(s=>s.task.id),['a','z']);
 });
-test('task times require real dates, a pair of valid times and a positive duration', () => {
+test('a card with one time keeps a place in the day that a person can see and press (F0.25-16)', () => {
+  const day = '2026-11-02', at = (time, more) => ({ id: 'one', start: day, due: day, start_time: time, due_time: time, ...more });
+  const place = (...cards) => hourlySegments(cards, [day]).map(({ task, start, end, lane, columns }) => [task.id, start, end, lane, columns]);
+  assert.deepEqual(place(at('15:45')), [['one', 945, 975, 0, 1]]);
+  assert.deepEqual(place(at('23:50')), [['one', 1410, 1440, 0, 1]], 'the last half hour of the day');
+  assert.deepEqual(place(at('15:45'), at('16:00', { id: 'next', due_time: '17:00' })), [['one', 945, 975, 0, 2], ['next', 960, 1020, 1, 2]], 'it does not lie under the next card');
+  assert.equal(hoursText(at('15:45')), '15:45');
+  assert.equal(hoursText(at('15:45', { due_time: '16:45' })), '15:45 – 16:45');
+  assert.equal(hoursText(at('15:45', { due: '2026-11-03' })), '15:45 – 15:45', 'one day long');
+  assert.equal(hoursText({ start: day, due: day }), '');
+  assert.deepEqual(calendarTimeMove(at('15:45'), '2026-11-03', 600, 0, 15), { start: '2026-11-03', due: '2026-11-03', start_time: '10:00', due_time: '10:00' });
+  assert.deepEqual(calendarTimeResize(at('15:45'), day, 1020, 'due', 15), { due: day, due_time: '17:00' }, 'its lower edge gives it a length');
+  assert.deepEqual(daypartChange(at('15:45'), 'morning'), { start: day, due: day, start_time: '09:00', due_time: '09:00' });
+});
+test('task times require real dates, a pair of valid times and an end that is not before the start', () => {
   const good = { start:'2026-11-02', due:'2026-11-02', start_time:'09:00', due_time:'10:00' };
   const check = data => validateExtras(data, schema());
   assert.doesNotThrow(()=>check(good));
   assert.doesNotThrow(()=>check({start:good.start, due:good.due}));
   assert.doesNotThrow(()=>check({...good, due:'2026-11-03', due_time:'00:00'}));
-  for(const change of [{start:null}, {due:null}, {due:'2026-02-30'}, {start_time:null}, {due_time:''}, {start_time:0}, {start_time:'24:00'}, {due_time:'09:60'}, {start_time:'9:00'}, {due_time:'09:00'}, {due_time:'08:59'}]) assert.throws(()=>check({...good,...change}), { status:400 });
+  assert.doesNotThrow(()=>check({...good, due_time:'09:00'}), 'a card with one time (F0.25-16)');
+  for(const change of [{start:null}, {due:null}, {due:'2026-02-30'}, {start_time:null}, {due_time:''}, {start_time:0}, {start_time:'24:00'}, {due_time:'09:60'}, {start_time:'9:00'}, {due_time:'08:59'}]) assert.throws(()=>check({...good,...change}), { status:400 });
 });
 
 

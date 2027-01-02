@@ -21,7 +21,7 @@ export function calendarDaysHTML(tasks, days, { state, esc, icon, assigneeHTML, 
   };
   const event = s => {
     const position = `top:${s.start/1440*100}%;height:${(s.end-s.start)/1440*100}%;left:${s.lane/s.columns*100}%;width:${100/s.columns}%`;
-    const hours = `${minuteTime(s.start)} – ${s.end === 1440 ? '24:00' : minuteTime(s.end)}`;
+    const { hours } = s;
     if (s.task === draft?.task) return draft.html(`${position};width:calc(${100/s.columns}% - 4px)`, hours);
     if (s.task.data_source) return eventTile(s.task, { className: "calendar-timed-card", style: position });
     const id = esc(s.task.id), title = esc(s.task.title), repeats = repeatLabel(s.task) && `, ${esc(repeatLabel(s.task))}`;

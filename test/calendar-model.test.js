@@ -75,6 +75,8 @@ test('resizing an overnight timed card by date keeps a positive time range', () 
   const task={start:'2026-11-02',due:'2026-11-04',start_time:'23:00',due_time:'01:00'};
   assert.deepEqual(calendarDateChange(task,null,'2026-11-04','start'),{start:'2026-11-03'});
   assert.deepEqual(calendarDateChange(task,null,'2026-11-02','due'),{due:'2026-11-03'});
+  const one={...task,start:'2026-11-03',due:'2026-11-03',start_time:'15:45',due_time:'15:45'};
+  for(const end of ['start','due']) assert.deepEqual(calendarDateChange(one,null,'2026-11-03',end),{[end]:'2026-11-03'},'a card with one time stays on its day');
 });
 
 test("a run of weeks starts at the week holding `from` and ISO week numbers follow Monday weeks", () => {

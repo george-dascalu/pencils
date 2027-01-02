@@ -223,8 +223,8 @@ test("the dates close when the focus goes to another field, and the value says w
   await panel.getByLabel("End time", { exact: true }).fill("08:00");
   await form(page).locator('[name="title"]').focus();
   await expect(panel).toBeHidden();
-  await expect(value).toHaveAccessibleName(/The end must be after the start\. Choose 09:15 or later\.$/);
-  await expect(value).toHaveAttribute("title", "The end must be after the start. Choose 09:15 or later.");
+  await expect(value).toHaveAccessibleName(/The end is before the start\. Choose 09:00 or later\.$/);
+  await expect(value).toHaveAttribute("title", "The end is before the start. Choose 09:00 or later.");
   // Close asks first, and Keep editing opens the field that needs a correction.
   await form(page).locator('[data-action="dialog-close"]').click();
   await page.getByRole("button", { name: "Keep editing" }).press("Enter");

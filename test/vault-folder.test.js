@@ -9,7 +9,7 @@ import { Store } from "../server/store.js";
 import { VaultStore } from "../server/vault-store.js";
 import { SavingLock } from "../server/saving-lock.js";
 import { Problem } from "../server/problem.js";
-import { HOME, homeNote } from "../server/home-note.js";
+import { FORMAT, HOME, homeNote } from "../server/home-note.js";
 import { RULES, withFolder } from "../server/vault-folder.js";
 import { createServer } from "../server/http/application.js";
 import { onDisk } from "./on-disk.js";
@@ -251,6 +251,15 @@ test("with an old plugin, or with files of a newer version, the app only shows t
     assert.deepEqual((await store.list()).warnings, []);
     await store.mutate(() => store.createTask(garden.id, { title: "Now it can" }), { project: garden.id });
   }
+});
+
+test("a card with one time waits for the plugin that can read it", async (t) => {
+  const { store, folder, garden, dig } = await setUp(t, { format: 2 }), note = path.join(folder, HOME);
+  const at = (time, revision) => store.mutate(() => store.updateTask(garden.id, dig.id, { start: "2027-01-03", due: "2027-01-03", start_time: "15:45", due_time: time, revision }), { project: garden.id });
+  await assert.rejects(at("15:45", dig.revision), { status: 409, message: /Restart Obsidian/ });
+  const hour = await at("16:45", dig.revision);
+  await fs.writeFile(note, (await fs.readFile(note, "utf8")).replace("format: 2", `format: ${FORMAT}`)); // the new plugin started on the home device
+  assert.equal((await at("15:45", hour.revision)).due_time, "15:45");
 });
 
 test("a stop of the app in a save leaves whole notes, and the plugin does not touch that save", async (t) => {

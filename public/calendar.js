@@ -5,7 +5,7 @@ import { readOnlyCard, sourceReadOnly } from "./source-model.js";
 import { calendarDaysHTML, calendarHoursHTML, calendarHourSelection, hoursTop } from "./calendar-hours.js";
 import { repeatLabel, repeatMarkHTML } from "./task-time-fields.js";
 import { calendarZoom } from "./calendar-zoom.js";
-import { timedCard, calendarTimeMove, calendarTimeSelection, calendarTimeResize, calendarTimeStep, hourlySegments, minuteTime, timeMinutes, DAYPARTS, daypart, daypartChange } from "./calendar-time.js";
+import { timedCard, calendarTimeMove, calendarTimeSelection, calendarTimeResize, calendarTimeStep, hourlySegments, hoursText, timeMinutes, DAYPARTS, daypart, daypartChange } from "./calendar-time.js";
 import { anchoredPanel } from "./anchored-panel.js";
 import { mainWidth } from "./layout-width.js";
 import { calendarRange, clearSchedule, calendarDateChange, calendarWeeks, isoWeek, agendaGroups, AGENDA_RANGES, agendaRange, shiftAgendaRange } from "./calendar-model.js";
@@ -148,7 +148,7 @@ export function calendarView(ctx) {
   const format = (day, options = {}) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", ...options });
   // On a phone the words can take two lines: the break comes after the dash, not inside a date.
   const daysText = (from, to) => (from === to ? [format(from, { year: "numeric" })] : [format(from), format(to, { year: "numeric" })]).map(day => day.replaceAll(" ", "\u00a0")).join(" – ");
-  const rangeLabel = t => { const r = calendarRange(t); return r ? `${r.start === r.end ? format(r.start) : `${format(r.start)} – ${format(r.end)}`}${timedCard(t) ? ` · ${t.start_time} – ${t.due_time}` : ""}` : "Set dates"; };
+  const rangeLabel = t => { const r = calendarRange(t); return r ? `${r.start === r.end ? format(r.start) : `${format(r.start)} – ${format(r.end)}`}${timedCard(t) ? ` · ${hoursText(t)}` : ""}` : "Set dates"; };
   const title = t => `${t.key ? `${t.key} ` : ""}${t.title}`;
   // The key apart, so the Card IDs button can hide it (F0.22-61).
   const titleHTML = t => `${t.key ? `<span class="card-key">${esc(t.key)}</span> ` : ""}${esc(t.title)}`;
@@ -275,7 +275,7 @@ export function calendarView(ctx) {
   // one, a project can turn the others off, and only dated cards on the Unscheduled board show the date.
   const boxed = (cell, dated) => ["assignee", "status", "priority"].some(f => fieldOn(state.config, f) && !(cell && f === rowField())) || (dated && ["start", "due"].some(f => fieldOn(state.config, f)));
   // A timed card in a day's cell shows its hours where the date would be (owner request, F0.23-9).
-  const boardHours = (t, cell) => cell && timedCard(t) && fieldOn(state.config, "start") && fieldOn(state.config, "due") ? `${t.start_time} – ${t.due_time}` : "";
+  const boardHours = (t, cell) => cell && timedCard(t) && fieldOn(state.config, "start") && fieldOn(state.config, "due") ? hoursText(t) : "";
   const boardCard = (t, { keys = "", place = "", dated = false, cell = false } = {}, time = boardHours(t, cell)) => cardTile(state.config, t, "article", `week-board-card${dated ? " week-board-dated" : ""}${time ? " week-board-timed" : ""}`, `data-calendar-card="${esc(t.id)}" data-task-color="status" style="--task-field-color:${taskFieldColor(state, "status", t.status)}${place}"`, `<button type="button" class="week-board-title" data-action="task-open" data-id="${esc(t.id)}" title="${esc(title(t))}" ${keys}><span class="week-board-name"><span class="week-board-type" role="img" aria-label="${esc(ctx.label(t.type))}" title="${esc(ctx.label(t.type))}">${typeIcon(icon, state.config, t.type)}</span>${titleHTML(t)}</span></button>${boxed(cell, dated) || time || repeatLabel(t) ? ctx.inlineTaskFields(t, "week-board-fields", time || rangeLabel(t)) : ""}`);
   function weekBoard() {
     const field = rowField(), days = runDays(), view = boardView = shownDays(), parts = boardDrawn = boardParts(days, view);
@@ -623,11 +623,11 @@ export function calendarView(ctx) {
     boardSlot(d, d.x, d.y);
     const next = { ...d.task, ...d.next }, range = d.next && calendarRange(next);
     if (d.hours && d.next) {
-      const segment = hourlySegments([next], [d.hours.dataset.calendarDate])[0] || { start: 0, end: 0 };
+      const segment = hourlySegments([next], [d.hours.dataset.calendarDate])[0] || { start: 0, end: 0, hours: '' };
       d.card.style.visibility = segment.end > segment.start ? '' : 'hidden';
       d.card.style.top = `${segment.start / 1440 * 100}%`;
       d.card.style.height = `${(segment.end - segment.start) / 1440 * 100}%`;
-      d.card.querySelector('.calendar-event-time').textContent = `${minuteTime(segment.start)} – ${segment.end === 1440 ? '24:00' : minuteTime(segment.end)}`;
+      d.card.querySelector('.calendar-event-time').textContent = segment.hours;
     } else if (d.hours) {
       d.card.setAttribute('style', d.originalStyle);
       d.card.querySelector('.calendar-event-time').textContent = d.originalTime;
@@ -641,7 +641,7 @@ export function calendarView(ctx) {
     const inlineTime = !d.hours && (mode === 'week' || mode === 'board');
     if (inlineTime) {
       const proposed = d.next ? next : d.task, timed = timedCard(proposed) && fieldOn(state.config, 'start') && fieldOn(state.config, 'due');
-      const label = timed ? proposed.start === proposed.due ? `${proposed.start_time} – ${proposed.due_time}` : `${proposed.start} ${proposed.start_time} → ${proposed.due} ${proposed.due_time}` : '';
+      const label = timed ? proposed.start === proposed.due ? hoursText(proposed) : `${proposed.start} ${proposed.start_time} → ${proposed.due} ${proposed.due_time}` : '';
       let time = copy.querySelector('.calendar-event-time, .row-date-summary, .calendar-dates > span');
       if (!time && timed && copy.matches('.week-board-card')) {
         const fields = document.createElement('div');
@@ -657,7 +657,7 @@ export function calendarView(ctx) {
       if (copy.matches('.week-board-card')) copy.classList.toggle('week-board-timed', timed);
     }
     hint.hidden = inlineTime && !!range;
-    hint.textContent = d.hours ? range ? `${range.start !== range.end ? `${range.start} ${next.start_time} → ${range.end} ${next.due_time}` : `${next.start_time} – ${next.due_time}`} · ${d.step} min steps` : 'Release to cancel' : cancel ? "Release to cancel" : range ? `${range.start}${d.next.start_time ? ` · ${d.next.start_time} – ${d.next.due_time}` : ` → ${range.end}`}` : d.next?.backlog ? "Unscheduled" : "Move over a day to schedule";
+    hint.textContent = d.hours ? range ? `${range.start !== range.end ? `${range.start} ${next.start_time} → ${range.end} ${next.due_time}` : hoursText(next)} · ${d.step} min steps` : 'Release to cancel' : cancel ? "Release to cancel" : range ? `${range.start}${d.next.start_time ? ` · ${hoursText(next)}` : ` → ${range.end}`}` : d.next?.backlog ? "Unscheduled" : "Move over a day to schedule";
     d.ghost.firstElementChild.classList.toggle("invalid", !range && !cancel && !d.next?.backlog);
     // Over the Unscheduled board the card itself shows where it goes.
     d.ghost.style.visibility = d.next?.backlog ? "hidden" : "";
