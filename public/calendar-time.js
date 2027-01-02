@@ -35,6 +35,13 @@ export function calendarTimeMove(task, day, minutes, offset, step, days = 0) {
     start_time: minuteTime((start % 1440 + 1440) % 1440), due_time: minuteTime((end % 1440 + 1440) % 1440) };
 }
 
+// A person moves a card with times by the part of it on the day `held`, and that part goes to `day` (F0.25-29). The start
+// stays in its day: no place is before 00:00, and none is after the last step or the start that the card has.
+export function calendarTimeCarry(task, held, day, minutes, offset, step) {
+  const days = (stamp(held) - stamp(task.start)) / DAY, last = Math.max(1440 - step, timeMinutes(task.start_time));
+  return calendarTimeMove(task, day, Math.min(Math.max(minutes - offset, -days * 1440), last) + offset, offset, step, days);
+}
+
 // A card with times goes to the all-day row (F0.25-29): `day` is under the day of it that a person holds, and a night is
 // one day.
 export function calendarAllDay(task, held, day) {

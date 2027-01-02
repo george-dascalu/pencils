@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { daypartChange, hoursText, calendarAllDay, calendarTimeMove, calendarTimeSelection, calendarTimeStep, calendarTimeResize, hourlySegments, timedCard } from '../public/calendar-time.js';
+import { daypartChange, hoursText, calendarAllDay, calendarTimeCarry, calendarTimeMove, calendarTimeSelection, calendarTimeStep, calendarTimeResize, hourlySegments, timedCard } from '../public/calendar-time.js';
 import { schema, validateExtras } from '../server/model.js';
 
 test('hour selections snap to quarters, work backwards, and end at next midnight', () => {
@@ -146,10 +146,6 @@ test('a card that keeps its hour keeps its exact minutes, also in the second day
   const night={start:'2026-11-02',due:'2026-11-03',start_time:'23:10',due_time:'01:10'};
   // Pressed at 00:30 of the second day, which is 80 minutes after the start, and moved to the day after that.
   assert.deepEqual(calendarTimeMove(night,'2026-11-04',33,80,15,1),{start:'2026-11-03',due:'2026-11-04',start_time:'23:10',due_time:'01:10'});
-  // A card that starts just before midnight goes to the top of the day, and not to the day before.
-  const late={start:'2026-11-03',due:'2026-11-04',start_time:'23:55',due_time:'00:25'};
-  assert.deepEqual(calendarTimeMove(late,'2026-11-03',5,5,15),{start:'2026-11-03',due:'2026-11-03',start_time:'00:00',due_time:'00:30'});
-  assert.deepEqual(calendarTimeMove(late,'2026-11-05',12,17,15,1),{start:'2026-11-04',due:'2026-11-05',start_time:'23:55',due_time:'00:25'});
 });
 
 test('a card with times that goes to the all-day row takes the day under it and keeps its length in days (F0.25-29)', () => {
@@ -160,4 +156,20 @@ test('a card with times that goes to the all-day row takes the day under it and 
   assert.deepEqual(calendarAllDay(at('2026-11-02','23:00','2026-11-03','01:00'),'2026-11-03','2026-11-05'),{start:'2026-11-05',due:'2026-11-05',...none},'a night, held at its second part');
   assert.deepEqual(calendarAllDay(at('2026-11-02','09:00','2026-11-04','17:00'),'2026-11-03','2026-11-05'),{start:'2026-11-04',due:'2026-11-06',...none},'three days, held at the second one');
   assert.deepEqual(calendarAllDay(at('2026-11-02','09:00','2026-11-02','09:00'),'2026-11-02','2026-11-03'),{start:'2026-11-03',due:'2026-11-03',...none},'one time');
+});
+
+test('a card in the hand keeps its start on its day, at the top and at the end of the hours (F0.25-29)',()=>{
+  const at=(start_time,due_time,due)=>({start:'2026-11-03',due,start_time,due_time}), carry=(...args)=>{ const c=calendarTimeCarry(...args); return [c.start,c.start_time,c.due,c.due_time]; };
+  const day=at('20:00','21:00','2026-11-03'), late=at('23:55','00:25','2026-11-04'), night=at('22:00','06:00','2026-11-04');
+  // The pointer is 20 minutes below the start of the card. Above 00:00, and in the free space below 24:00.
+  assert.deepEqual(carry(day,'2026-11-03','2026-11-04',-30,20,15),['2026-11-04','00:00','2026-11-04','01:00']);
+  assert.deepEqual(carry(day,'2026-11-03','2026-11-04',1480,20,15),['2026-11-04','23:45','2026-11-05','00:45']);
+  assert.deepEqual(carry(day,'2026-11-03','2026-11-04',1480,20,60),['2026-11-04','23:00','2026-11-05','00:00']);
+  // A start later than the last step keeps its minutes to the side, and goes to the top of the day and not to the day before.
+  assert.deepEqual(carry(late,'2026-11-03','2026-11-05',1439,3,15),['2026-11-05','23:55','2026-11-06','00:25']);
+  assert.deepEqual(carry(late,'2026-11-03','2026-11-03',0,3,15),['2026-11-03','00:00','2026-11-03','00:30']);
+  // By its part after midnight, the card can come to that day, or go back on the day before.
+  assert.deepEqual(carry(late,'2026-11-04','2026-11-05',12,17,15),['2026-11-04','23:55','2026-11-05','00:25']);
+  assert.deepEqual(carry(night,'2026-11-04','2026-11-04',240,180,15),['2026-11-04','01:00','2026-11-04','09:00']);
+  assert.deepEqual(carry(night,'2026-11-04','2026-11-04',60,180,15),['2026-11-03','22:00','2026-11-04','06:00']);
 });

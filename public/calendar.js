@@ -6,7 +6,7 @@ import { calendarDaysHTML, calendarHoursHTML, calendarHourSelection, hoursTop } 
 import { repeatLabel, repeatMarkHTML } from "./task-time-fields.js";
 import { calendarZoom } from "./calendar-zoom.js";
 import { HOLD, SLIP, edgeScroll, glideFrom, overWeek } from "./calendar-carry.js";
-import { timedCard, calendarAllDay, calendarTimeMove, calendarTimeSelection, calendarTimeResize, calendarTimeStep, hourlySegments, hoursText, timeMinutes, DAYPARTS, daypart, daypartChange } from "./calendar-time.js";
+import { timedCard, calendarAllDay, calendarTimeCarry, calendarTimeMove, calendarTimeSelection, calendarTimeResize, calendarTimeStep, hourlySegments, hoursText, timeMinutes, DAYPARTS, daypart, daypartChange } from "./calendar-time.js";
 import { mainWidth } from "./layout-width.js";
 import { calendarRange, clearSchedule, calendarDateChange, calendarWeeks, isoWeek, agendaGroups, AGENDA_RANGES, agendaRange, shiftAgendaRange } from "./calendar-model.js";
 import { naturalGroups, inGroup, groupPreference, orderGroups, groupReorderHandle, weekBoardGroups } from "./task-group-order.js";
@@ -426,11 +426,9 @@ export function calendarView(ctx) {
     const day = days[Math.max(0, Math.min(days.length - 1, Math.floor((middle - first.left) / first.width)))].dataset.calendarDate, timed = timedCard(d.task);
     if (sourceReadOnly(d.task, "start_time") || !timed && y < hoursTop(sc)) return calendarDateChange(d.task, d.grabbed, day); // Jira has no times
     if (y < hoursTop(sc)) return calendarAllDay(d.task, d.grabbed, day);
-    const minutes = (y - first.top) / first.height * 1440, later = (stamp(d.grabbed) - stamp(d.task.start)) / DAY, held = d.offset - later * 1440;
+    const minutes = (y - first.top) / first.height * 1440;
     d.step = calendarTimeStep(first.height / 24);
-    // `held`: the minutes of the card above the pointer on this day. So its start does not go to the day before, and the
-    // free space below the hours does not take it to the day after.
-    return timed ? calendarTimeMove(d.task, day, Math.min(Math.max(minutes, held), Math.max(1440 - d.step, timeMinutes(d.task.start_time)) + d.offset), d.offset, d.step, later) : calendarTimeSelection(day, minutes, minutes, d.step);
+    return timed ? calendarTimeCarry(d.task, d.grabbed, day, minutes, d.offset, d.step) : calendarTimeSelection(day, minutes, minutes, d.step);
   }
   // Over a Week board row's or day's name the landing place stays in its cell, and a drop there
   // lands in it (F0.22-9). After the list of cards with no date there is no cell.
