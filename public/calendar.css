@@ -126,7 +126,7 @@
 .calendar-note { margin: 0; padding: 4px 8px; }
 /* An entry of a tracker (calendar-entries.js): a quiet line without the colour of a card or of a calendar. What is not there yet has a dashed edge. */
 .calendar-entry, .calendar .calendar-entry.calendar-task { border: 1px solid var(--line); border-radius: 4px; background: var(--surface); cursor: pointer; }
-.calendar-entry > .calendar-card-title { display: flex; align-items: center; gap: 6px; width: 100%; min-height: var(--control-height); padding: 0 8px; border: 0; border-radius: inherit; background: none; font-size: var(--type-small); touch-action: auto; }
+.calendar-entry > .calendar-card-title { display: flex; align-items: center; gap: 6px; width: 100%; min-height: var(--control-height); padding: 0 8px; border: 0; border-radius: inherit; background: none; touch-action: auto; }
 .calendar-entry.calendar-task > .calendar-card-title { min-height: 0; }
 .calendar-entry:hover > .calendar-card-title { background: var(--surface-soft); }
 .calendar-entry span { flex: none; max-width: 100%; overflow: hidden; color: var(--muted); text-overflow: ellipsis; }

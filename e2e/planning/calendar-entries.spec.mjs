@@ -1,4 +1,4 @@
-// The owner, 2 January 2027 (F0.25-26): "Let's have a tracker for each year, then use your recommendations". The entries of
+// The owner, 2 January 2027 (F0.25-27): "Let's have a tracker for each year, then use your recommendations". The entries of
 // trackers show in the Calendar, one line for each tracker and day, and Log is there and in New.
 import { test, expect, onDevices, useApp } from "../fixtures.mjs";
 import { reveal } from "../helpers/menu-controls.mjs";
@@ -135,6 +135,39 @@ onDevices(["desktop", "phone"], () => {
   });
 });
 
+test("the card opens from the panel of a day, and the focus comes back to the line", async ({ page }) => {
+  await open(page, app.place, "agenda");
+  await line(page, "Cat food", "2027-03-08").click();
+  await panel(page).getByRole("button", { name: "Open the card" }).click();
+  await expect(page.locator(".task-dialog .tracker")).toBeVisible();
+  await expect(panel(page)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".task-dialog")).toHaveCount(0);
+  await expect(line(page, "Cat food", "2027-03-08")).toBeFocused();
+});
+
+test("a new event of a whole day, and a card of a day that comes into view, are above the lines", async ({ page }) => {
+  const place = await seed(app.store, "Life with a new event");
+  for (const title of ["Sow peas", "Sow beans"]) await app.store.createTask(place.id, { title, start: "2027-03-15", due: "2027-03-15" });
+  // The same three trackers on that day too: then the strip has the same number of rows as before.
+  for (const [card, words] of [[place.food, "40 g"], [place.weight, "71 kg"], [place.meals, "Dinner: Soup"]]) await app.store.updateTask(place.id, card.id, { revision: card.revision, body: `${card.body}- 2027-03-15 ${words}\n` });
+  await open(page, place);
+  const top = async (locator) => Math.round((await locator.boundingBox()).y);
+  await page.locator('.calendar-all-day .calendar-day[data-calendar-date="2027-03-09"] > button').first().click();
+  const draft = page.locator(".calendar-all-day .calendar-week-draft");
+  await expect(draft).toBeVisible();
+  expect(await top(draft)).toBeLessThan(await top(line(page, "Cat food", "2027-03-09")));
+  await page.keyboard.press("Escape");
+  await expect(draft).toHaveCount(0);
+  const week = page.locator(".calendar-hours-scroll");
+  await week.focus();
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".planning-period h2")).toHaveText("13 Mar – 19 Mar 2027");
+  const sown = page.locator(".calendar-all-day [data-calendar-card]", { hasText: "Sow" }), rows = async () => Promise.all((await sown.all()).map(top));
+  await expect(sown).toHaveCount(2);
+  await expect.poll(async () => Math.max(...await rows()) < await top(line(page, "Cat food", "2027-03-15"))).toBe(true);
+});
+
 test("a plan opens at the week of its line", async ({ page }) => {
   await open(page, app.place, "agenda");
   await line(page, "Meal plan", "2027-03-11").click();
@@ -162,7 +195,7 @@ test("the first entry of a new year starts the tracker of that year, with the sa
   const log = page.locator(".tracker-log");
   await expect(log.locator("[data-tracker-year]")).toHaveText("This starts “Cat food 2028”.");
   await log.locator("[name=day]").fill("2027-12-31");
-  await expect(log.locator("[data-tracker-year]")).toBeHidden();
+  await expect(log.locator("[data-tracker-year]")).toHaveText("");
   await log.locator("[name=day]").fill("2028-01-01");
   await log.getByLabel("Food").fill("55");
   await log.getByRole("button", { name: "Log", exact: true }).click();
@@ -180,18 +213,70 @@ test("the first entry of a new year starts the tracker of that year, with the sa
   await expect(line(page, "Cat food", "2027-12-31")).toHaveText("Cat food35 g");
   expect(await textOf(place, place.food)).toContain("- 2027-12-31 09:00 35 g\n");
   expect(await cards()).toHaveLength(3);
+  // The same entry a second time is not there twice, and Undo cannot take the first one away.
+  await line(page, "Cat food", "2028-01-01").click();
+  await panel(page).getByRole("button", { name: "Log", exact: true }).click();
+  await log.locator("[name=day]").fill("2027-12-31");
+  await log.getByLabel("Food").fill("35");
+  await log.getByRole("button", { name: "Log", exact: true }).click();
+  await expect(log.getByRole("alert")).toContainText("This entry is there already");
+  expect((await textOf(place, place.food)).match(/2027-12-31/g)).toHaveLength(1);
+});
+
+test("a tracker without a year goes on in a new year, and a changed day starts no tracker", async ({ page }) => {
+  const project = await app.store.createProject({ title: "Life without years" }), log = page.locator(".tracker-log");
+  await app.store.createTask(project.id, { title: "Walk", type: "tracker", log: ["Length: min"], show: "total" });
+  await app.store.createTask(project.id, { title: "Cat food 2027", type: "tracker", log: ["Food: g"], show: "total", body: "- 2027-12-31 35 g\n" });
+  const bodies = async () => (await app.store.children(project.id, "tasks")).items.map(({ title, body }) => [title, body.trim()]).sort();
+  await open(page, project, "week", "2028-01-01T09:00:00");
+  await line(page, "Walk", "2028-01-01").click();
+  await log.getByLabel("Length").fill("20");
+  await expect(log.locator("[data-tracker-year]")).toHaveText("");
+  await log.getByRole("button", { name: "Log", exact: true }).click();
+  await expect(line(page, "Walk", "2028-01-01")).toContainText("20 min");
+  await line(page, "Cat food", "2027-12-31").click();
+  await panel(page).locator(".tracker-entries button").first().click();
+  await log.locator("[name=day]").fill("2028-01-01");
+  await expect(log.locator("[data-tracker-year]")).toHaveText("");
+  await log.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(async () => (await bodies())[0][1]).toBe("- 2028-01-01 35 g");
+  expect((await bodies()).map(([title]) => title)).toEqual(["Cat food 2027", "Walk"]);
+});
+
+test("a new year starts one tracker, also when the first log is lost on its way", async ({ page }) => {
+  const place = await seed(app.store, "Life with a bad line"), log = page.locator(".tracker-log");
+  await app.store.mutate(async () => { const { food } = place; await app.store.updateTask(place.id, food.id, { revision: food.revision, goal: 180 }); });
+  await page.clock.setFixedTime(new Date("2028-01-01T09:00:00"));
+  await page.route("**/log", (route) => route.fulfill({ status: 400, contentType: "application/json", body: '{"error":"No line"}' }), { times: 1 });
+  for (const answer of ["No line", ""]) {
+    // The old card of two years ago gives the fields of the last year, not its own.
+    await page.goto("about:blank"); // the page closes after the lost answer
+    await page.goto(`${app.base}/#project/${place.id}/list`);
+    await page.locator(`[data-action="task-open"][data-id="${place.before.id}"]`).first().click();
+    await page.locator(".task-dialog .tracker").getByRole("button", { name: "Log" }).click();
+    await log.getByLabel("Food").fill("55");
+    await log.getByRole("button", { name: "Log", exact: true }).click();
+    if (answer) await expect(log.getByRole("alert")).toContainText(answer); else await expect(page.getByText("Logged in “Cat food 2028”.")).toBeVisible();
+  }
+  const made = (await app.store.children(place.id, "tasks")).items.filter((one) => one.title === "Cat food 2028");
+  expect(made.map(({ goal, per }) => [goal, per])).toEqual([[180, "day"]]);
 });
 
 test("the form of a new tracker gives a name with the year of now, and a plan has none", async ({ page }) => {
-  await open(page, app.place);
+  const project = await app.store.createProject({ title: "Life with copies" });
+  for (const title of ["Cat food 2025", "Weight 2027"]) await app.store.createTask(project.id, { title, type: "tracker", log: ["Food: g"], show: "total" });
+  await open(page, project);
   await (await menu(page)).locator('[data-tracker="new"]').click();
   const form = page.locator("#tracker-form"), name = form.getByLabel("Name", { exact: true });
   await form.getByRole("radio", { name: "Habit" }).check();
   await expect(name).toHaveValue("Habit 2027");
   await form.getByRole("radio", { name: "Meal plan" }).check();
   await expect(name).toHaveValue("Meal plan");
-  await form.locator("[name=copy]").selectOption({ label: "Cat food 2026" });
+  // A copy of an old one has the year of now, but not the name of one that is there.
+  await form.locator("[name=copy]").selectOption({ label: "Cat food 2025" });
   await expect(name).toHaveValue("Cat food 2027");
+  await form.locator("[name=copy]").selectOption({ label: "Weight 2027" });
+  await expect(name).toHaveValue("");
   await expect(form).toContainText("write the year at the end of its name");
   // A name that a person gave stays.
   await name.fill("My habit");

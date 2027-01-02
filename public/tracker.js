@@ -16,6 +16,7 @@ const DETAIL = { number: "Unit", choice: "Run, Swim", scale: "1-5", text: "" };
 const SHOWS = [["line", "Line"], ["total", "Total"], ["days", "Days"], ["week", "Week"]];
 const RANGES = [[30, "30 days"], [90, "90 days"], [365, "1 year"], [0, "All"]];
 const MANY = 8; // more choices than this are a list with a search, not buttons
+const THERE = "This entry is there already. Change its time, or close this panel.";
 const NOW = { day: "today", week: "this week", month: "this month" };
 
 export function trackers(ctx) {
@@ -134,7 +135,7 @@ export function trackers(ctx) {
   function dayPanel(button, card, day) {
     const { fields, days } = daysOf(card), log = logTrackers(state, day).includes(card);
     const el = panel.show(button, `${yearly(card.title).name}, ${formatDayTitle(`${day}T12:00`)}`, `<div class="tracker-day" data-tracker-card="${esc(card.id)}">${entriesHTML(days.get(day) || [], fields, (at) => at.slice(11))}<div class="tracker-log-foot"><button type="button" class="button" data-action="task-open" data-id="${esc(card.id)}">Open the card</button>${log ? `<button type="button" class="button primary" data-tracker="log" data-day="${esc(day)}" aria-haspopup="dialog">${icon("plus")}Log</button>` : ""}</div></div>`, 340);
-    el?.querySelector('[data-action="task-open"]').addEventListener("click", () => panel.close());
+    el?.querySelector('[data-action="task-open"]').addEventListener("click", () => panel.close(true)); // the card then gives the focus back to the line
   }
   function logPanel(button, card, entry = null, given = "") {
     const url = route("tasks", card.id), { fields, every: entries, choice, pick } = facts(card), moment = new Date(), today = localDate(moment), day = entry ? entry.at.slice(0, 10) : given || today;
@@ -155,7 +156,7 @@ export function trackers(ctx) {
     };
     const el = panel.show(button, card.title, `<form class="tracker-log"><div class="tracker-values">${fields.map(control).join("")}</div>
       <div class="tracker-when"><label class="field"><span>Day</span><input type="date" name="day" value="${esc(day)}" required></label><label class="field"><span>Time</span><input type="time" name="time" value="${esc(time)}"></label></div>
-      <p class="field-hint" data-tracker-year role="status" hidden></p>
+      <p class="field-hint" data-tracker-year role="status"></p>
       <label class="field"><span>Note</span><input name="note" value="${esc(entry?.note || "")}" maxlength="500" autocomplete="off"></label>
       <p class="form-error hidden" role="alert"></p>
       <div class="tracker-log-foot">${entry ? `<button type="button" class="button" data-tracker-delete>${icon("trash")}Delete</button>` : ""}<button type="submit" class="button primary">${entry ? "Save" : "Log"}</button></div></form>`, 340, { at: button.getBoundingClientRect() }); // it can lie over its button, so a phone shows it whole
@@ -185,29 +186,31 @@ export function trackers(ctx) {
       if (fields.length && !Object.keys(values).length) throw new Error("Give a value.");
       const next = { at: `${text("day")} ${text("time")}`.trim(), values, note: text("note") }, line = writeLine(next, fields), back = readLine(line, fields);
       if (!back || back.unread.length || back.note !== next.note || JSON.stringify(back.values) !== JSON.stringify(values)) throw new Error("Pencils cannot read this entry back. Write the value or the note in a different way.");
-      if (!entry && entries.some((one) => writeLine(one, fields) === line)) throw new Error("This entry is there already. Change its time, or close this panel.");
+      if (!entry && entries.some((one) => writeLine(one, fields) === line)) throw new Error(THERE);
       return line;
     };
-    // An entry goes to the tracker of its year (F0.25-26). The first one of a new year starts that tracker, with the same fields.
+    // An entry goes to the tracker of its year (F0.25-27). The first one of a new year starts that tracker, with the same fields.
     const { name, year } = yearly(card.title), inYear = () => {
       const on = form.elements.day.value, wanted = on.slice(0, 4);
-      if (entry || !year || wanted === year) return card;
-      const other = trackerFor(card, state.allTasks, on);
-      return yearly(other.title).year === wanted ? other : wanted > year && wanted <= today.slice(0, 4) ? null : card;
+      if (entry || !year || wanted === year) return { to: card, starts: "" };
+      const to = trackerFor(card, state.allTasks, on), found = yearly(to.title).year === wanted, starts = !found && wanted > year && wanted <= today.slice(0, 4);
+      return { to: found || starts ? to : card, starts: starts ? `${name} ${wanted}` : "" };
     };
-    const hint = form.querySelector("[data-tracker-year]"), follow = () => { hint.hidden = !!inYear(); hint.textContent = hint.hidden ? "" : `This starts “${name} ${form.elements.day.value.slice(0, 4)}”.`; };
+    const hint = form.querySelector("[data-tracker-year]"), follow = () => { const { starts } = inYear(); hint.textContent = starts ? `This starts “${starts}”.` : ""; };
     form.elements.day.addEventListener("input", follow);
     follow();
-    const holder = async () => {
-      const other = inYear();
-      if (other && !same(other.log, card.log)) throw new Error(`“${other.title}” has other fields. Log this day there.`);
-      return other || api(url.slice(0, -card.id.length - 1), { method: "POST", body: { title: `${name} ${form.elements.day.value.slice(0, 4)}`, type: TRACKER, log: card.log, show: card.show, goal: card.goal, per: card.per, tags: card.tags, creation_request: form.dataset.request ||= randomUUID() } });
+    const holder = async (line) => {
+      const { to, starts } = inYear();
+      if (!same(to.log, card.log)) throw new Error(`“${to.title}” has other fields. Log this day there.`);
+      if (to !== card && !starts && daysOf(to).entries.some((one) => writeLine(one, fields) === line)) throw new Error(THERE);
+      // One name for the request: a second try, or another device, gets the same tracker.
+      return starts ? api(url.slice(0, -card.id.length - 1), { method: "POST", body: { title: starts, type: TRACKER, log: to.log, show: to.show, goal: to.goal, per: to.per, tags: to.tags, creation_request: `after-${to.id}-${starts.slice(-4)}` } }) : to;
     };
     const send = async (change, message, back) => {
       const buttons = el.querySelectorAll(".tracker-log-foot button"), fault = form.querySelector(".form-error");
       for (const one of buttons) one.disabled = true;
       try {
-        const next = change(), to = await holder(), log = `${url.slice(0, -card.id.length)}${to.id}/log`;
+        const next = change(), to = await holder(next.add), log = `${url.slice(0, -card.id.length)}${to.id}/log`;
         await save(to.id, log, next);
         told?.();
         told = toast(to === card ? message : `Logged in “${to.title}”.`, false, false, undo(to.id, log, back()));
@@ -247,10 +250,12 @@ export function trackers(ctx) {
     per.closest(".tracker-goal-row").toggleAttribute("data-line", show === "line");
     per.closest(".tracker-goal-row").hidden = show === "week"; // a plan has no goal
   }
-  // The name of a new tracker has the year of now. A plan goes on through the years, and a tracker that has all the years gives no name.
+  // The name of a new tracker has the year of now. A plan goes on through the years, and a tracker that has all the years
+  // gives no name. Two trackers never start with one name.
   const nameNow = (from) => {
     const { name, year } = yearly(from), preset = PRESETS[from];
-    return from === "Empty" || (!preset && !year) ? "" : preset?.show === "week" ? name : `${name} ${localDate().slice(0, 4)}`;
+    const next = from === "Empty" || (!preset && !year) ? "" : preset?.show === "week" ? name : `${name} ${localDate().slice(0, 4)}`;
+    return state.tasks.some((one) => isTracker(one) && one.title.toLowerCase() === next.toLowerCase()) ? "" : next;
   };
   const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
   async function submit(el) {

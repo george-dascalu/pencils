@@ -269,11 +269,14 @@ test("an entry goes to the tracker of its year, and only the tracker of now is o
   const title = (from, day, list = cards) => trackerFor(from, list, day).title;
   assert.equal(title(old, "2027-01-01"), "cat food 2027");
   assert.equal(title(now, "2026-12-31"), "Cat food 2026");
-  assert.equal(title(old, "2025-05-01"), "Cat food", "the one without a year has the days of no other");
+  assert.equal(title(all, "2027-01-01"), "Cat food", "one without a year has all the years");
   assert.equal(title(now, "2030-01-01"), "Cat food 2028", "the last one before that day");
   assert.equal(title(next, "2027-06-01", [next]), "Cat food 2028", "there is no other");
-  assert.deepEqual(cards.filter((one) => isOffered(one, cards, "2027-03-01")), [now, other]);
+  assert.deepEqual(cards.filter((one) => isOffered(one, cards, "2027-03-01")), [all, now, other]);
   assert.deepEqual([old, next].filter((one) => isOffered(one, [old, next], "2027-03-01")), [old], "the old one stays until the new year has one, and a later one waits");
+  const ended = [old, make("Cat food 2027", { archived: true })];
+  assert.equal(isOffered(old, ended, "2027-03-01"), false, "a person who archives the tracker of this year does not get the old one back");
+  assert.equal(title(old, "2027-03-01", [old, gone, now]), "cat food 2027", "one that is in use comes before one in the archive");
   const twins = [make("Walk"), make("Walk")];
   assert.equal(twins.filter((one) => isOffered(one, twins, "2027-03-01")).length, 2, "two trackers of one name both stay");
 });

@@ -832,7 +832,7 @@ export function calendarView(ctx) {
   const weekItems = days => [...shownTasks, ...outside.between(days[0], days.at(-1)), ...entries.between(shownTasks, days[0], days.at(-1))];
   // The columns and the all-day strip for the days of the run.
   function weekParts(draft) {
-    const days = runDays(), view = stripView = shownDays(), cards = [...weekItems(days), ...(draft ? [draft.task] : [])];
+    const days = runDays(), view = stripView = shownDays(), cards = [...(draft ? [draft.task] : []), ...weekItems(days)];
     return { days, columns: calendarDaysHTML(cards, days, { ...ctx, titleHTML, draft, eventTile: outside.tile, view }), strip: weekHTML(stripWeek(cards, days, view), draft, view) };
   }
   // Puts the first day in view at the hours' edge.
@@ -1049,7 +1049,9 @@ export function calendarView(ctx) {
     const room = weekends ? 14 : 10, strip = sc.querySelector(".calendar-all-day"), held = sc.contains(document.activeElement);
     // The rows of the strip are for the days in view when it was drawn: after a swipe some can be empty.
     // A strip with the focus waits, or the focus would move at each step of an arrow key.
-    const gap = !strip.contains(document.activeElement) && stripRows(stripWeek(weekItems(days), days, view), view) < Number(strip.style.getPropertyValue("--calendar-lanes"));
+    // A card of a day that comes into view can be below the rows of the trackers.
+    const rows = name => [...strip.querySelectorAll(`:scope > ${name}:not([inert])`)].map(el => parseInt(el.style.gridRowStart)), under = Math.max(0, ...rows(".calendar-task:not(.calendar-entry)")) > Math.min(Infinity, ...rows(".calendar-entry"));
+    const gap = !strip.contains(document.activeElement) && (under || stripRows(stripWeek(weekItems(days), days, view), view) < Number(strip.style.getPropertyValue("--calendar-lanes")));
     if (first >= room && days.length - first - view.length >= room && !gap || view.includes(create.draftDay())) {
       // Every write stops a smooth scroll that a slow frame holds up, and would leave the week between two days.
       if (shift) { sc.scrollTop += shift; if (!glide) weekPlace(sc); }

@@ -246,11 +246,12 @@ export function yearly(title = "") {
   const found = /^(.*\S)\s+((?:19|20)\d\d)$/.exec(title.trim());
   return { name: found ? found[1] : title.trim(), year: found ? found[2] : "" };
 }
-/** The tracker for the entries of this day: of those with the same name in the same project, the last one that is not of a later year. @template {Tracker} T @param {T} card @param {T[]} cards @param {string} day @returns {T} */
+/** The tracker for the entries of this day: of those with the same name in the same project, the last one that is not of a later year. One without a year has all the years, and one in the archive still has its year. @template {Tracker} T @param {T} card @param {T[]} cards @param {string} day @returns {T} */
 export function trackerFor(card, cards, day) {
   const year = (/** @type {T} */ one) => yearly(one.title).year, name = (/** @type {T} */ one) => yearly(one.title).name.toLowerCase();
-  const same = cards.filter((one) => isTracker(one) && !one.archived && one.project === card.project && name(one) === name(card) && year(one) <= day.slice(0, 4)), last = same.map(year).sort().at(-1);
-  return same.includes(card) && year(card) === last ? card : same.find((one) => year(one) === last) || card;
+  if (!year(card)) return card;
+  const same = cards.filter((one) => isTracker(one) && year(one) && one.project === card.project && name(one) === name(card) && year(one) <= day.slice(0, 4)), last = same.map(year).sort().at(-1), found = same.filter((one) => year(one) === last);
+  return found.includes(card) ? card : found.find((one) => !one.archived) || found[0] || card;
 }
 /** True for a tracker that takes the entries of this day. @template {Tracker} T @param {T} card @param {T[]} cards @param {string} day */
 export const isOffered = (card, cards, day) => isTracker(card) && !card.archived && yearly(card.title).year <= day.slice(0, 4) && trackerFor(card, cards, day) === card;

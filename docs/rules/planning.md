@@ -12,7 +12,7 @@ Part of the project rules. `AGENTS.md` has the rules that hold in every area; re
   - Until 0.25.21 the Planner had a tray with a free place for each card. Those places stay in the files (`backlog: { x, y, z }`), and no view reads them.
   - Each row has its priority, its name and a button for its dates. The last line makes a card with no date, with the values of the filters (`calendarFilterDefaults`).
   - On a phone it takes the lower half of the page, and the New button goes away while it is open.
-- The entries of trackers are in Week, Planner and Agenda (owner choice, F0.25-26; `public/calendar-entries.js`, `e2e/planning/calendar-entries.spec.mjs`), and not in Month. One line has one tracker and one day (`dayText` in `public/tracker-model.js`), with the name without its year.
+- The entries of trackers are in Week, Planner and Agenda (owner choice, F0.25-27; `public/calendar-entries.js`, `e2e/planning/calendar-entries.spec.mjs`), and not in Month. One line has one tracker and one day (`dayText` in `public/tracker-model.js`), with the name without its year.
   - An entry is not a card: it has `tracker`, and no `data-calendar-card`, so drag, resize and the card menu leave it alone. Never put it into `state.tasks`. It has no colour and no bar at its left, because those say a card and an event.
   - In the strip of Week each tracker has one row for all its days, below the cards in view (`rows` in `calendarWeeks`), so a person reads a week of it in one line. In the Planner all trackers have one row (`--week-board-tops` keeps such a row as high as its lines).
   - Only today asks for an entry that is not there, with a dashed edge (`logTrackers`). A plan does not ask.
