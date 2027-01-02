@@ -114,13 +114,13 @@ function fieldMenu(app, field, { project, task, organisation }, edit) {
   return menu;
 }
 
-class Ask extends Modal { // one line of text
-  constructor(app, hint, done) { super(app); Object.assign(this, { hint, done }); }
+export class Ask extends Modal { // one line of text. empty: what an empty line means, or nothing happens
+  constructor(app, hint, done, { label = hint, button = "Add", value = "", empty = "" } = {}) { super(app); Object.assign(this, { hint, done, label, button, value, empty }); }
   onOpen() {
     this.setTitle(this.hint);
-    const form = this.contentEl.createEl("form", "pencils-ask"), input = form.createEl("input", { attr: { type: "text", "aria-label": this.hint, enterkeyhint: "done" } });
-    form.createEl("button", { cls: "mod-cta", text: "Add", attr: { type: "submit" } });
-    form.addEventListener("submit", (event) => { event.preventDefault(); this.close(); if (input.value.trim()) this.done(input.value.trim()); });
+    const form = this.contentEl.createEl("form", "pencils-ask"), input = form.createEl("input", { value: this.value, placeholder: this.empty, attr: { type: "text", "aria-label": this.label, enterkeyhint: "done", maxlength: "300" } });
+    form.createEl("button", { cls: "mod-cta", text: this.button, attr: { type: "submit" } });
+    form.addEventListener("submit", (event) => { event.preventDefault(); this.close(); const text = input.value.trim() || this.empty; if (text) this.done(text); });
     input.focus();
   }
 }
