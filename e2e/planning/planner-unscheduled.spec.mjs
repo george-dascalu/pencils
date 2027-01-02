@@ -94,7 +94,7 @@ test("a card goes from the list to a person's day and to a part of the day, and 
   await expect(page.locator(".calendar-drag-preview"), "the copy has its new time").toContainText("13:00 – 14:00");
   await page.mouse.up();
   await expect.poll(() => dates(cards.bags)).toEqual([day, day, "13:00", "14:00"]);
-  await expect(list(page), "the last card does not close it").toContainText("All matching cards are scheduled.");
+  await expect(list(page), "the last card does not close it").toContainText("All cards that match are scheduled.");
   expect((await saved(cards.bags)).backlog, "the place on the old tray stays in the file").toEqual({ x: 40, y: 60, z: 2 });
 });
 
@@ -216,7 +216,7 @@ test("a card of a type without a status goes to the list and back to a day, and 
   const names = list(page).locator(".agenda-task > span:last-child"), due = async (card) => (await app.store.snapshot(project.id)).tasks.find((t) => t.id === card.id).due ?? null;
   await open(page, project);
   await show(page);
-  await expect(list(page)).toContainText("All matching cards are scheduled.");
+  await expect(list(page)).toContainText("All cards that match are scheduled.");
   await carry(page, inDays(page, soup).locator(".week-board-title"), list(page).locator(".calendar-unscheduled-list"));
   await page.mouse.up();
   await expect(names).toHaveText([/Soup$/]);
