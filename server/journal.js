@@ -312,8 +312,9 @@ export class WriteJournal {
         if ((await has(target)) && (await this.fingerprint(source)) !== move.hash) conflicts.push(move.source);
         continue;
       }
+      // Sync removes an empty folder, so the folder of the file can be gone.
       if ((await has(target)) && (await this.fingerprint(target)) === move.hash)
-        await this.place(target, source).catch((error) => { if (error.status !== 409) throw error; conflicts.push(move.source); });
+        await sure().then(() => fs.mkdir(path.dirname(source), { recursive: true })).then(() => this.place(target, source)).catch((error) => { if (error.status !== 409) throw error; conflicts.push(move.source); });
       else conflicts.push(move.source);
     }
     for (const item of [...record.files].reverse()) {

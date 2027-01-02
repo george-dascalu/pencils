@@ -20,6 +20,7 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - A save that Pencils refuses for this reason leaves no message about a conflict.
   - A file that Sync brings while Pencils takes a save back also stays.
   - A board that the phone changes while the computer gives it a new name stays one board.
+  - Pencils opens again after a stop also if Sync removed an empty project folder in that time. Before, each start failed with an error.
 
 ### Changed
 - **F0.25-3** The bars of Timeline and Capacity have the style of the Calendar bar: only the search has a line.

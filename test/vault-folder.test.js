@@ -700,6 +700,20 @@ for (const what of ["deleted card", "new card"]) test(`a version that Sync bring
   assert.equal((await journal.issues()).length, 1); // both versions are there, and the settings say so
 });
 
+// Sync removes an empty folder. Without this, each repair failed, and no program could open the folder again.
+test("a repair gives a file back also if its folder is gone", async (t) => {
+  const { store, garden, folder } = await setUp(t), old = path.join(folder, "Projects", "Old name"), from = path.join(old, "tasks", "Dig.md"), to = path.join(folder, ".pencils", "old", "1-Dig.md");
+  for (const file of [from, to]) await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(from, "A card.\n");
+  await assert.rejects(store.mutate(async () => {
+    await store.of(garden.id).journal.move(from, to);
+    await fs.rm(old, { recursive: true });
+    throw new Error("no");
+  }, { project: garden.id }), /no/);
+  assert.equal(await fs.readFile(from, "utf8"), "A card.\n");
+  assert.deepEqual(await store.of(garden.id).journal.issues(), []);
+});
+
 test("the app saves a card whose note has a byte order mark", async (t) => {
   const { store, garden, dig } = await setUp(t), inner = store.of(garden.id), file = inner.file(garden.id, "tasks", dig.id);
   await fs.writeFile(file, `\uFEFF${await fs.readFile(file, "utf8")}`);
