@@ -2,6 +2,7 @@ import { readOnlyCard, sourceReadOnly } from "./source-model.js";
 import { allDayOf, datesFootHTML, installTaskTimes, placeDates, readRepeat, taskDateRangeHTML } from "./task-time-fields.js";
 import { focusOnOpen } from "./open-focus.js";
 import { closePopup, finishPopupExits } from "./popup-motion.js";
+import { saveFault } from "./task-autosave.js";
 
 // Compact task scheduling uses the same date fields/calendar as every task form.
 export function taskDateEditor(ctx) {
@@ -13,6 +14,8 @@ export function taskDateEditor(ctx) {
     const current = active;
     // A typed date or time is a change as its field loses the focus.
     if (current.panel.contains(document.activeElement)) document.activeElement.blur();
+    const form = current.panel.querySelector("form");
+    if (!form.checkValidity()) ctx.toast?.(`${saveFault(form)} The last change is not saved.`, true);
     void current.save();
     active = null;
     cancelAnimationFrame(frame);

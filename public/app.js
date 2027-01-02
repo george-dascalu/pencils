@@ -36,7 +36,7 @@ import { installSelectMenus } from "./select-menu.js";
 import { taskColorAttributes, taskFieldColor, installTaskControlColors } from "./task-colors.js";
 import { boardObjectDialog } from "./board-object-panel.js";
 import { boardTaskEditor } from "./board-task-editor.js";
-import { saveFault } from "./task-autosave.js";
+import { ownFault, saveFault } from "./task-autosave.js";
 import { cardTrail } from "./task-trail.js";
 import { installDatePickers } from "./date-picker.js";
 import {
@@ -1442,7 +1442,7 @@ function closeDialog(force = false, { confirmDirty = true, keepDraft = false, re
   if (!force && form && features.taskBusy()) return false;
   if (form?.dataset.id || form?.dataset.draftNode) {
     void features.flushTask();
-    if (!force && !keepDraft && features.taskHasChanges() && (!form.checkValidity() || !form.elements.title.value.trim())) {
+    if (!force && !keepDraft && (features.taskHasChanges() ? !form.checkValidity() || !form.elements.title.value.trim() : ownFault(form))) {
       let notice = form.querySelector(".task-close-notice");
       if (!notice) {
         notice = document.createElement("div");
@@ -1453,8 +1453,10 @@ function closeDialog(force = false, { confirmDirty = true, keepDraft = false, re
         notice.querySelector("[data-keep-editing]").onclick = () => {
           notice.remove();
           const field = form.querySelector(":invalid") || form.elements.title;
-          if (field.closest(".task-dates-popover")) $("[data-task-dates-open]", form).click();
-          field.focus();
+          const dates = field.closest(".task-dates-popover");
+          if (!dates) return field.focus();
+          $("[data-task-dates-open]", form).click();
+          focusOnOpen(field, $("[data-task-dates-close]", dates));
         };
         notice.querySelector("[data-keep-draft]").onclick = () => closeDialog(false, { keepDraft: true });
       }

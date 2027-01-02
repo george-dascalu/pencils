@@ -18,6 +18,9 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 
 ### Fixed
 - **F0.25-15** In the dates of a card, a press on a text of the panel no longer closes the panel, and a year that you type keeps all its digits.
+- **F0.25-15** In a row, a wrong date or time that you leave no longer goes away without a word: a message says what is wrong, and that the change is not saved.
+
+## 0.25.14 — 2027-01-02
 
 ### Fixed
 - **F0.25-13** On iPhone and iPad, a swipe in Week, the Planner and the Timeline has one direction, as in the Table.

@@ -2,10 +2,8 @@ import { saveState } from "./save-state.js";
 import { editorShown } from "./sync.js";
 // Field edits join the durable save queue without rebuilding the active editor.
 // What keeps this form from a save. The dates and the repeat name their own fault (task-time-fields.js).
-export function saveFault(form) {
-  const field = form.querySelector(":invalid");
-  return field?.validity.customError ? field.validationMessage : "Complete the required fields to save.";
-}
+export const ownFault = (form) => [...form.querySelectorAll(":invalid")].find((field) => field.validity?.customError)?.validationMessage;
+export const saveFault = (form) => ownFault(form) || "Complete the required fields to save.";
 export function taskAutosave(
   form,
   {
@@ -71,6 +69,7 @@ export function taskAutosave(
     const changed = Object.keys(changes).length > 0;
     const entry = sync.entries.get(url);
     if (!changed && !entry) {
+      if (ownFault(form)) { say(ownFault(form), true); return Promise.resolve(false); } // half a date has no value yet
       form.dataset.revision = task()?.revision || form.dataset.revision;
       say("");
       onSaved?.({ disposed });
@@ -115,7 +114,8 @@ export function taskAutosave(
       flushing ||
       event?.target.closest(".task-history-panel") ||
       (!includeSubtasks && event?.target.closest(".task-subtasks")) ||
-      event?.target.name === "new-comment"
+      event?.target.name === "new-comment" ||
+      (event?.type === "input" && event.target.dataset?.timeField !== undefined) // a person types it now: its change follows
     )
       return;
     clearTimeout(timer);

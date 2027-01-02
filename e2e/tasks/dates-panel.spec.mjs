@@ -167,6 +167,78 @@ for (const where of ["card", "row"]) test(`a press outside keeps a time that a p
   await expect.poll(saved).toEqual(["2026-11-03", "15:45", "2026-11-03", "18:30"]);
 });
 
+onDevices(["desktop", "ipad"], (device) => test("a press on another field or on the list ends a typed start, and the end goes with it", async ({ page }) => {
+  const { from, to, saved } = await open(page, HOUR), press = (control) => (device === "desktop" ? control.click() : control.tap());
+  const write = () => expect(async () => { await press(from); await expect(from).toBeFocused({ timeout: 300 }); }).toPass(); // on touch the second tap opens the keyboard
+  await write();
+  await page.keyboard.type("1100");
+  await press(to);
+  await expect(to).toHaveValue("12:00");
+  await expect(times(page).locator("[data-time]").first()).toHaveText(/^11:15\s*15 min$/);
+  await expect.poll(saved).toEqual(["2026-11-03", "11:00", "2026-11-03", "12:00"]);
+  await page.keyboard.press("Escape");
+  await write();
+  await page.keyboard.type("14");
+  await press(time(page, "14:30"));
+  await expect(from).toHaveValue("14:30");
+  await expect(to).toHaveValue("15:30");
+}));
+
+test("the list opens at the time in the field, also at one that is not a quarter", async ({ page }) => {
+  const { from } = await open(page, HOUR);
+  await from.selectText();
+  await page.keyboard.type("1650");
+  await page.keyboard.press("ArrowDown");
+  await expect(time(page, "16:50")).toHaveAttribute("data-active", "");
+  await page.keyboard.press("Enter");
+  await expect(from).toHaveValue("16:50");
+});
+
+test("a row says it when it closes with a wrong time, because nothing keeps that edit", async ({ page }) => {
+  const { panel, to, saved } = await open(page, HOUR, "row");
+  await to.click();
+  await page.keyboard.type("14");
+  await page.mouse.click(700, 700);
+  await expect(panel).toBeHidden();
+  await expect(page.locator(".toast")).toContainText("The end must be after the start. Choose 16:00 or later. The last change is not saved.");
+  expect(await saved()).toEqual(["2026-11-03", "15:45", "2026-11-03", "16:45"]);
+});
+
+test("half a date in an empty field is a fault with a name, and the card asks before it closes", async ({ page }) => {
+  const { start, note } = await open(page);
+  await start.focus();
+  await page.keyboard.type("03");
+  await page.keyboard.press("Escape");
+  await page.locator('#task-form [name="title"]').focus();
+  await expect(note).toHaveText("Write the whole date.");
+  await page.locator('#task-form .task-editor-header-row > [data-action="dialog-close"]').click();
+  await expect(page.locator(".task-close-notice")).toContainText("Write the whole date.");
+  await page.getByRole("button", { name: "Keep editing" }).click();
+  await expect(start).toBeFocused();
+  await expect(start).toHaveAccessibleDescription("Write the whole date.");
+});
+
+test("the end keeps its distance to the start of a draft that came back", async ({ page }) => {
+  const { start, end } = await open(page);
+  await page.locator("#task-form").evaluate((form) => { // as the card takes its draft back
+    form.elements.start.value = "2026-11-10"; form.elements.due.value = "2026-11-12";
+    form.elements.repeat_unit.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await start.evaluate((field) => { field.value = "2026-11-11"; field.dispatchEvent(new Event("change", { bubbles: true })); });
+  await expect(end).toHaveValue("2026-11-13");
+});
+
+test("a calendar opens at the other date of its panel, and elsewhere at today", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-02T12:00:00"));
+  const { start } = await open(page, { due: "2027-03-10" });
+  await start.click();
+  await expect(calendar(page).getByLabel("Calendar month")).toHaveValue("2");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => document.querySelector("#task-form .dialog-body").insertAdjacentHTML("afterbegin", '<label class="field">Other <input type="date" name="other" min="2020-01-05"></label>'));
+  await page.locator('[name="other"]').click();
+  await expect(calendar(page).getByLabel("Calendar month")).toHaveValue("10");
+});
+
 test("a person types a date with the keyboard: the end keeps its distance, and a half date does not save", async ({ page }) => {
   const { start, end, note, saved } = await open(page, DAY);
   const requests = [];
