@@ -63,7 +63,7 @@ test('hour segments require complete times, omit other days and midnight-only ta
   assert.deepEqual(segments.map(s=>[s.task.id,s.lane,s.columns]),[['long',0,2],['short',1,2],['last',0,1]]);
   assert.deepEqual(hourlySegments([{...base,id:'z'},{...base,id:'a'}],[day]).map(s=>s.task.id),['a','z']);
 });
-test('a card with one time keeps a place in the day that a person can see and press (F0.25-18)', () => {
+test('a card with one time keeps a place in the day that a person can see and press (F0.25-19)', () => {
   const day = '2026-11-02', at = (time, more) => ({ id: 'one', start: day, due: day, start_time: time, due_time: time, ...more });
   const place = (...cards) => hourlySegments(cards, [day]).map(({ task, start, end, lane, columns }) => [task.id, start, end, lane, columns]);
   assert.deepEqual(place(at('15:45')), [['one', 945, 975, 0, 1]]);
@@ -85,7 +85,7 @@ test('task times require real dates, a pair of valid times and an end that is no
   assert.doesNotThrow(()=>check(good));
   assert.doesNotThrow(()=>check({start:good.start, due:good.due}));
   assert.doesNotThrow(()=>check({...good, due:'2026-11-03', due_time:'00:00'}));
-  assert.doesNotThrow(()=>check({...good, due_time:'09:00'}), 'a card with one time (F0.25-18)');
+  assert.doesNotThrow(()=>check({...good, due_time:'09:00'}), 'a card with one time (F0.25-19)');
   for(const change of [{start:null}, {due:null}, {due:'2026-02-30'}, {start_time:null}, {due_time:''}, {start_time:0}, {start_time:'24:00'}, {due_time:'09:60'}, {start_time:'9:00'}, {due_time:'08:59'}]) assert.throws(()=>check({...good,...change}), { status:400 });
 });
 

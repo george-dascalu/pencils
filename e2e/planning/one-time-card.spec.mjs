@@ -1,4 +1,4 @@
-// A card with one time (F0.25-18): it starts and ends at that minute, such as a flight or a call. The dates panel
+// A card with one time (F0.25-19): it starts and ends at that minute, such as a flight or a call. The dates panel
 // offers it, each view writes the time once, and Week gives the card a place that a person can read and press.
 import { test, expect, useApp, onDevices } from "../fixtures.mjs";
 import { reveal } from "../helpers/menu-controls.mjs";

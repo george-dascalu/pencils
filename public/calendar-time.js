@@ -4,7 +4,7 @@ export const timeMinutes = time => Number(time.slice(0, 2)) * 60 + Number(time.s
 export const minuteTime = minutes => `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 export const timedCard = task => !!(task.start && task.due && task.start_time && task.due_time);
 
-// A card with one time starts and ends at that minute (F0.25-18).
+// A card with one time starts and ends at that minute (F0.25-19).
 export const oneTime = task => timedCard(task) && task.start === task.due && task.start_time === task.due_time;
 // A card's hours as text, on one day: "15:45 – 16:45", or only "15:45".
 export const hoursText = task => !timedCard(task) ? '' : oneTime(task) ? task.start_time : `${task.start_time} – ${task.due_time}`;
