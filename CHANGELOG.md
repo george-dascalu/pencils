@@ -2,6 +2,15 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Changed
+- **F0.25-31** In Obsidian on iPhone and iPad, the panel of the projects starts with your projects.
+  - The row with two icons is gone. “Find a card” and “New project” are in the ⋯ menu of the panel, with their names. On the computer, the two icons stay.
+  - Each line has the height of a finger (44 px), and so has the ⋯ of a project. Before, that ⋯ was small and not easy to press.
+  - A folder with no projects has a button “New project”.
+  - With a version of Obsidian before 1.16, the two icons stay, because the panel has no ⋯ menu there.
+
 ## 0.25.27 — 2027-01-02
 
 ### Added

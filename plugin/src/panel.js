@@ -1,5 +1,5 @@
 // The projects in Obsidian's sidebar, each with its places.
-import { ItemView, Menu, setIcon } from "obsidian";
+import { ItemView, Menu, Platform, requireApiVersion, setIcon } from "obsidian";
 import { TabView } from "./tab.js";
 import { PANEL, iconOf, samePlace } from "./views.js";
 
@@ -7,10 +7,15 @@ import { PANEL, iconOf, samePlace } from "./views.js";
 export const PANEL_STYLE = `
 .pencils-more { margin-inline-start: auto; padding: 0 var(--size-4-1); }
 body:not(.is-mobile) .nav-folder-title:not(:hover, :focus-within) > .pencils-more { opacity: 0; }
-/* On a phone, Obsidian puts these two buttons at the bottom of a panel. There, iOS draws its own bar on top of them. */
+/* On a phone, Obsidian 1.12 puts these two buttons at the bottom of a panel. There, iOS draws its own bar on top of them. */
 .is-phone .workspace-leaf-content[data-type="${PANEL}"] .nav-buttons-container { position: static; }
 .is-phone .workspace-leaf-content[data-type="${PANEL}"] .nav-buttons-container::after { display: none !important; }
+/* 44px for a finger. The margins keep the button from making its row higher. */
+.is-mobile .workspace-leaf-content[data-type="${PANEL}"] .tree-item-self { min-height: 44px; align-items: center; }
+.is-mobile .pencils-more { flex: none; width: 44px; height: 44px; margin-block: -12px; margin-inline-end: calc(-1 * var(--size-4-2)); }
 `;
+// Since 1.16, Obsidian shows no row of buttons in a side panel on a phone or a tablet: its "More options" has them.
+const inMenu = () => Platform.isMobile && requireApiVersion("1.16.0");
 
 export class ProjectsView extends ItemView {
   toggled = new Set(); // the folders that the person opened or closed
@@ -24,6 +29,13 @@ export class ProjectsView extends ItemView {
     if (!this.pencils.started()) return this.pencils.askStart(this.contentEl);
     await this.pencils.refresh();
   }
+  // In the order of the row. The menu has the search first, as the owner saw it.
+  get actions() { return [["folder-plus", "New project", () => this.pencils.newProject()], ["search", "Find a card", () => this.pencils.findCard()]]; }
+  onPaneMenu(menu, source) {
+    super.onPaneMenu(menu, source);
+    if (source !== "more-options" || !inMenu() || !this.pencils.started()) return;
+    for (const [icon, name, run] of this.actions.reverse()) menu.addItem((item) => item.setSection("action").setTitle(name).setIcon(icon).onClick(run));
+  }
   draw(projects) {
     const now = JSON.stringify(projects);
     if (now === this.drawn) return; // a row stays in its place while a person presses it
@@ -31,13 +43,19 @@ export class ProjectsView extends ItemView {
     const { scrollTop } = this.contentEl;
     this.contentEl.empty();
     this.items = [];
-    const buttons = this.contentEl.createDiv("nav-header").createDiv("nav-buttons-container");
-    for (const [icon, name, run] of [["folder-plus", "New project", () => this.pencils.newProject()], ["search", "Find a card", () => this.pencils.findCard()]]) {
-      const button = buttons.createEl("button", { cls: "clickable-icon nav-action-button", attr: { "aria-label": name } });
-      setIcon(button, icon);
-      button.addEventListener("click", run);
+    if (!inMenu()) {
+      const buttons = this.contentEl.createDiv("nav-header").createDiv("nav-buttons-container");
+      for (const [icon, name, run] of this.actions) {
+        const button = buttons.createEl("button", { cls: "clickable-icon nav-action-button", attr: { "aria-label": name } });
+        setIcon(button, icon);
+        button.addEventListener("click", run);
+      }
     }
-    if (!projects.length) return void this.contentEl.createDiv({ cls: "pane-empty", text: "This folder has no Pencils projects." });
+    if (!projects.length) {
+      const empty = this.contentEl.createDiv({ cls: "pane-empty", text: "This folder has no Pencils projects." });
+      if (inMenu()) empty.createEl("p").createEl("button", { cls: "mod-cta", text: "New project" }).addEventListener("click", () => this.pencils.newProject());
+      return;
+    }
     const root = this.contentEl.createDiv("nav-files-container").createDiv();
     const organisations = new Map(projects.map(({ organisation }) => [organisation.id, organisation]));
     if (organisations.size < 2) for (const project of projects) this.project(root, project);
