@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.25.35 — 2027-01-02
 
 ### Fixed
 - **F0.25-35** You can open a card from its row in List and Tree when the card IDs are hidden and the project has no card types. Before, a click on the row only edited the title.
