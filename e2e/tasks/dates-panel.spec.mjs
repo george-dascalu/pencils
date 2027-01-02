@@ -388,8 +388,8 @@ test("the list of times has a thin, round scrollbar without a track or arrows @g
     expect(look.width).toBe(12);
   }
   // The lengths beside the ends stay clear of it.
-  const [list, length] = [await times(page).evaluate((el) => el.getBoundingClientRect().x + el.clientWidth), await box(time(page, "16:45").locator("span").last())];
-  expect(length.right).toBeLessThanOrEqual(list);
+  const [list, length] = await time(page, "16:45").evaluate((row) => [row.parentElement.getBoundingClientRect().x + row.parentElement.clientWidth, row.lastElementChild.getBoundingClientRect().right]); // in one step, because the panel can slide
+  expect(length).toBeLessThanOrEqual(list);
   await page.screenshot({ path: test.info().outputPath("times.png") });
   expect(await panel.evaluate((el) => el.scrollHeight - el.clientHeight), "the panel itself has room").toBeLessThanOrEqual(1);
 });
