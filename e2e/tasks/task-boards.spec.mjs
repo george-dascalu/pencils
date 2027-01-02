@@ -71,7 +71,7 @@ test('an unavailable board keeps an editable link that can be removed without op
  const card=await app.store.createTask(app.project.id,{title:'Keep the reference',boards:[board.id]});
  await app.store.removeRecord(app.project.id,'boards',board.id,board.revision);await open(page,card);
  await expect(section(page).locator(`[data-board-open="${board.id}"]`)).toBeDisabled();
- await section(page).getByRole('button',{name:'Remove Unavailable board',exact:true}).click();
+ await section(page).getByRole('button',{name:'Remove Unknown board',exact:true}).click();
  await expect.poll(async()=>(await app.store.snapshot(app.project.id)).tasks.find(v=>v.id===card.id).boards).toEqual([]);
 });
 test('turning off Boards hides its link controls and preserves existing links when editing the card',async({page})=>{

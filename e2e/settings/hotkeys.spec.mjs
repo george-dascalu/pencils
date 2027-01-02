@@ -28,7 +28,7 @@ onDevices(['desktop', 'phone'], () => test('personal hotkeys record commands and
   await bookmarked.click(); await page.keyboard.press('Control+Alt+n');
   await expect(page.locator('[data-hotkey-message]')).toContainText('In use by New card');
   await page.keyboard.press('Control+w');
-  await expect(page.locator('[data-hotkey-message]')).toContainText('reserved');
+  await expect(page.locator('[data-hotkey-message]')).toContainText('The browser or editor uses this shortcut');
   await page.keyboard.press('Control+Alt+d');
   await expect(bookmarked).toContainText('Alt + D');
   await page.reload(); await expect(create).toContainText('Alt + N');
