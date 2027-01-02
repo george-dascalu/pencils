@@ -389,7 +389,7 @@ export function calendarView(ctx) {
   function editDates(id, trigger) {
     const project = state.project.id;
     const selector = trigger.closest(".calendar-task, .calendar-timed-card") ? `[data-calendar-card="${CSS.escape(id)}"] .calendar-card-title` : `[data-calendar-dates="${CSS.escape(id)}"]`;
-    dateEditor.open(id, () => state.view === "calendar" && state.project?.id === project ? liveMatch(selector) : null);
+    dateEditor.open(id, () => state.view === "calendar" && state.project?.id === project ? liveMatch(selector) : null, { gone: unscheduled.after(id) });
   }
   function dayAt(x, y) {
     const el = document.elementFromPoint(x, y);

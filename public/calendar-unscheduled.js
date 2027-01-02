@@ -11,6 +11,7 @@ import { sourceReadOnly } from "./source-model.js";
 import { taskColorAttributes } from "./task-colors.js";
 import { priorityLabel, priorityOptions } from "./task-priority.js";
 import { typeIcon } from "./task-types.js";
+import { contextualPopoverSelector } from "./toolbar-scroll.js";
 import { keepsWork } from "./unsent-work.js";
 import { randomUUID } from "./uuid.js";
 
@@ -25,7 +26,7 @@ const ORDER = {
 export function unscheduledList(ctx, iconSelect, name) {
   const { state, esc, icon, storage } = ctx;
   let open = false, cards = [], project = null, sort = storage.get("calendar-unscheduled-sort", "priority");
-  let query = null, title = "", request = "", busy = false; // the search while it is open, and the card of the last line
+  let query = null, title = "", request = null, busy = false; // the search while it is open, and the card of the last line
   let box = storage.get("calendar-unscheduled-box") || {}, moving = null;
   keepsWork(() => busy || !!title.trim());
   const panel = () => document.querySelector(".calendar-unscheduled:not([data-popup-closing])");
@@ -46,7 +47,7 @@ export function unscheduledList(ctx, iconSelect, name) {
   // The calendar calls this at each draw, also while the list is closed.
   function html(undated) {
     cards = undated;
-    if (project !== state.project.id) { project = state.project.id; query = null; title = request = ""; }
+    if (project !== state.project.id) { project = state.project.id; query = null; title = ""; request = null; }
     if (!open) return "";
     return `<section class="calendar-unscheduled" aria-labelledby="calendar-unscheduled-name" style="${place()}"><header><h2 id="calendar-unscheduled-name">Unscheduled <span>${cards.length}</span></h2><button type="button" id="calendar-unscheduled-find" class="icon-button" aria-label="Search" title="Search" aria-pressed="${query !== null}">${icon("search")}</button>${iconSelect("calendar-unscheduled-sort", "Sort", sorted(), sorts())}<button type="button" class="icon-button" data-calendar-unscheduled-close aria-label="Close Unscheduled" title="Close Unscheduled">${icon("close")}</button></header>${query === null ? "" : `<input type="search" id="calendar-unscheduled-search" aria-label="Search cards with no date" placeholder="Find a card…" value="${esc(query)}">`}<div class="calendar-unscheduled-list" data-keep-scroll="calendar-unscheduled">${rows()}</div><footer><form data-calendar-unscheduled-add>${icon("plus")}<input id="calendar-unscheduled-title" name="title" aria-label="Add a card with no date" placeholder="Add a card…" value="${esc(title)}" maxlength="300" autocomplete="off" enterkeyhint="done"></form><button type="button" class="icon-button calendar-unscheduled-size" aria-label="Resize Unscheduled" title="Drag to change the size. The arrow keys change it too, and Alt and the arrow keys move the list."><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 9 9 20M20 15l-5 5"/></svg></button></footer></section>`;
   }
@@ -80,16 +81,20 @@ export function unscheduledList(ctx, iconSelect, name) {
     if (!typed || busy) return;
     if (target === "") return ctx.toast(NO_NEW_CARDS, true);
     const shown = project;
-    busy = true; request ||= randomUUID();
+    busy = true;
+    // The same name again after a lost answer is the same card.
+    if (request?.title !== typed) request = { title: typed, id: randomUUID() };
     try {
-      const created = await ctx.api(ctx.route("tasks"), { method: "POST", body: { ...defaults, title: typed, creation_request: request, ...(target && { project: target }) } });
+      const created = await ctx.api(ctx.route("tasks"), { method: "POST", body: { ...defaults, title: typed, creation_request: request.id, ...(target && { project: target }) } });
       if (shown !== project) return;
       if (title.trim() === typed) title = "";
-      request = ""; query = null;
-      await ctx.refresh().catch((error) => ctx.toast(error.message, true));
+      request = null; query = null;
+      const fresh = await ctx.refresh().then(() => true, (error) => ctx.toast(error.message, true));
       const field = document.getElementById("calendar-unscheduled-title");
       if (field) field.value = title;
-      panel()?.querySelector(`[data-calendar-card="${CSS.escape(created.id)}"]`)?.scrollIntoView({ block: "nearest" });
+      const added = panel()?.querySelector(`[data-calendar-card="${CSS.escape(created.id)}"]`);
+      if (added) added.scrollIntoView({ block: "nearest" });
+      else if (fresh === true && panel()) ctx.toast(`“${typed}” is added. The search or the filters hide it.`);
       const said = document.querySelector("[data-calendar-announcement]");
       if (said) said.textContent = `${typed} added to Unscheduled.`;
     } catch (error) { ctx.toast(error.message, true); }
@@ -139,12 +144,19 @@ export function unscheduledList(ctx, iconSelect, name) {
     void add(e.target);
   }, true);
   document.addEventListener("keydown", (e) => {
-    if (!open || e.defaultPrevented || e.isComposing || !e.target.closest?.(".calendar-unscheduled, [data-calendar-unscheduled]")) return;
+    // After a drop its card in the days has the focus, so Escape also works there, if nothing else is open.
+    const free = e.key === "Escape" && (e.target === document.body || (e.target.closest?.("#view-content") && !e.target.closest("form, input, textarea, select"))) && !document.querySelector(`dialog[open], ${contextualPopoverSelector}, .select-menu[open]`);
+    if (!open || e.defaultPrevented || e.isComposing || !(free || e.target.closest?.(".calendar-unscheduled, [data-calendar-unscheduled]"))) return;
     const step = { ArrowLeft: [-16, 0], ArrowRight: [16, 0], ArrowUp: [0, -16], ArrowDown: [0, 16] }[e.key];
     if (e.key === "Escape") e.target.id === "calendar-unscheduled-search" ? find(false) : close();
     else if (step && e.target.closest(".calendar-unscheduled-size")) { change(measure(), !e.altKey, ...step); keep(); }
     else return;
     e.preventDefault(); e.stopPropagation();
   });
-  return { html, toggle, get open() { return open; } };
+  // A card that gets a date leaves the list. The keyboard then goes to the row that takes its place.
+  function after(id) {
+    const dates = () => [...(panel()?.querySelectorAll("[data-calendar-dates]:not(:disabled)") ?? [])], at = dates().findIndex((el) => el.dataset.calendarDates === id);
+    return () => { if (at >= 0 && document.activeElement === document.body) (dates()[at] ?? dates().at(-1) ?? panel()?.querySelector("button"))?.focus({ preventScroll: true }); };
+  }
+  return { html, toggle, after, get open() { return open; } };
 }

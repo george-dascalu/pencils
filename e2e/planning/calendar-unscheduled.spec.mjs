@@ -238,6 +238,83 @@ onDevices(["desktop", "phone"], () => test("the last line adds cards with no dat
   await field.fill("");
 }));
 
+test("the last line says when the filters hide the new card, and a changed name after a lost answer is a new card", async ({ page }) => {
+  const seeded = await seed(app.store, "Jam kitchen"), titles = async () => (await app.store.snapshot(seeded.project.id)).tasks.map((t) => t.title);
+  await open(page, seeded);
+  await show(page);
+  const field = list(page).getByRole("textbox", { name: "Add a card with no date", exact: true });
+  // The server makes the card, and its answer does not come back.
+  let lost = false;
+  await page.route(`**/api/projects/${seeded.project.id}/tasks`, async (route) => {
+    if (route.request().method() !== "POST" || lost) return route.continue();
+    lost = true;
+    await route.fetch();
+    await route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "The answer is lost" }) });
+  });
+  await field.fill("Label jars");
+  await field.press("Enter");
+  await expect(page.getByText("The answer is lost")).toBeVisible();
+  await field.press("Enter");
+  await expect(field, "the same name is the same card").toHaveValue("");
+  expect((await titles()).filter((title) => title === "Label jars")).toHaveLength(1);
+  lost = false;
+  await field.fill("Boil jars");
+  await Promise.all([page.waitForResponse((answer) => answer.request().method() === "POST" && answer.status() === 403), field.press("Enter")]);
+  await expect(field).toHaveValue("Boil jars");
+  await field.fill("Order lids");
+  await field.press("Enter");
+  await expect(list(page).getByText("Order lids")).toBeVisible();
+  expect(await titles()).toContain("Order lids");
+  // The search of the view hides the next one.
+  await page.getByRole("searchbox", { name: "Search cards", exact: true }).fill("Order paper");
+  await expect(list(page).locator("[data-calendar-card]")).toHaveCount(1);
+  await field.fill("Cut labels");
+  await field.press("Enter");
+  await expect(page.getByText("“Cut labels” is added. The search or the filters hide it.")).toBeVisible();
+  await expect(field).toHaveValue("");
+  expect(await titles()).toContain("Cut labels");
+});
+
+test("Escape closes the list after a drop, and the keyboard stays in the list after a date", async ({ page }) => {
+  const seeded = await seed(app.store, "Seed shop"), { cards } = seeded;
+  await open(page, seeded);
+  await show(page);
+  const dates = row(page, cards["Repair the cold store"]).locator("[data-calendar-dates]");
+  await dates.focus();
+  await page.keyboard.press("Enter");
+  await page.locator(".task-dates-popover").getByLabel("Start date", { exact: true }).fill("2026-11-04");
+  await expect.poll(async () => (await saved(seeded, cards["Repair the cold store"])).start).toBe("2026-11-04");
+  await expect(row(page, cards["Repair the cold store"])).toHaveCount(0);
+  await expect(page.locator(".task-dates-popover")).toHaveCount(0);
+  await expect(list(page).locator("[data-calendar-dates]").first(), "the next card has the focus").toBeFocused();
+  const from = await row(page, cards["Order paper bags"]).locator(".agenda-task").boundingBox(), to = await hour(page, 10).boundingBox();
+  await page.mouse.move(from.x + 60, from.y + 10); await page.mouse.down(); await page.mouse.move(to.x + 30, to.y + 1, { steps: 8 }); await page.mouse.up();
+  await expect(row(page, cards["Order paper bags"])).toHaveCount(0);
+  // The card in the days has the focus now.
+  await page.keyboard.press("Escape");
+  await expect(list(page)).toHaveCount(0);
+  await expect(toggle(page)).toBeFocused();
+});
+
+test("with motion, the list comes in, goes faint for a drag and goes out", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const seeded = await seed(app.store, "Tea room"), card = seeded.cards["Choose the spring menu"];
+  await open(page, seeded);
+  await show(page);
+  await expect(list(page)).not.toHaveAttribute("data-opening", "");
+  await expect(list(page)).toHaveCSS("opacity", "1");
+  const from = await row(page, card).locator(".agenda-task").boundingBox(), to = await hour(page, 10).boundingBox();
+  await page.mouse.move(from.x + 60, from.y + 10); await page.mouse.down(); await page.mouse.move(to.x + 30, to.y + 1, { steps: 8 });
+  await expect(list(page)).toHaveCSS("opacity", "0.15");
+  await page.mouse.up();
+  await expect(list(page)).toHaveCSS("opacity", "1");
+  await expect(row(page, card)).toHaveCount(0);
+  await toggle(page).click();
+  await expect(list(page)).toHaveCount(0);
+  await toggle(page).click();
+  await expect(list(page)).toHaveCSS("opacity", "1");
+});
+
 onDevices(["phone"], () => test("on a phone the hours stay in view above the list, and nothing lies over it", async ({ page }) => {
   await open(page, app.place);
   await show(page);
