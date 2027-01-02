@@ -2,6 +2,15 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Changed
+- **F0.25-23** The file of a card has the ID of the card before its title, for example `GARD-12 Dig the beds.md`.
+  - You can find a card by its ID in Obsidian and in the files. Two cards with one title need no number.
+  - The name follows when you change the title of the card or the key of the project. The links in the cards, documents and boards of the project follow too.
+  - Projects, organisations, documents and boards keep only their title as the name.
+  - A card that you have now keeps its file name until you change its title. To change all old names, use **Settings → Pencils → Names of the files → Change old names** in Obsidian, on the home device. You see the new names first.
+
 ## 0.25.22 — 2027-01-02
 
 ### Fixed

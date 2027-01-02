@@ -69,7 +69,7 @@ export class Settings extends PluginSettingTab {
       if (!plan.length) return void new Notice("No file needs another name.");
       new Names(this.app, plan, () => store.giveNames(options)).open();
     });
-    new Setting(this.containerEl).setName("Names of the files").setDesc("A project, a document and a board give their title to the file as its name. A card gives its ID and its title, such as "GARD-12 Dig the beds". Files from an earlier version keep their name until you change them here, on the home device. You see the new names first.")
+    new Setting(this.containerEl).setName("Names of the files").setDesc("A project, a document and a board give their title to the file as its name. A card gives its ID and its title, such as GARD-12 Dig the beds. Files from an earlier version keep their name until you change them here, on the home device. You see the new names first.")
       .addButton(names("Change old names", { old: true })).addButton(names("Back to IDs", { back: true }));
     new Setting(this.containerEl).setName("Data sources").setDesc("Calendars, Jira queries and lists of notes. Each project can show them beside its own cards.")
       .addButton((button) => button.setButtonText("Open").setDisabled(!this.pencils.started()).onClick(async () => {
