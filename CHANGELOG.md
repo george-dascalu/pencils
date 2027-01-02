@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.25.0 — 2027-01-02
 
 ### Changed
 - **F0.24-96** In Week, a new event looks like the card that it becomes: one box with a soft fill and a thin line.
