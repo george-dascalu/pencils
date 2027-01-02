@@ -60,12 +60,57 @@ test("a page that loads while the bars of Obsidian are away gets the same insets
   expect(await inset()).toBe(before);
 });
 
-test("on a phone the actions of the panel are above the projects, and the form of a project is between the bars", async () => {
+// Owner's choice, 2 January 2027 (F0.25-31): the row with two icons took the height of one project and a half. Since 1.16
+// Obsidian keeps the actions of its own side panels in their menu. 1.12 has no such menu, so the buttons stay there.
+const more = () => page.locator(".workspace-drawer.mod-left .workspace-drawer-tab-menu"), line = (name) => page.locator(".menu .menu-item", { hasText: name });
+for (const [name, ...kind] of [["a phone"], ["an iPad", "is-tablet", 1180, 820]]) test(`on ${name} the projects start at the top of the panel, its menu has the actions, and a finger has 44px`, async () => {
+  await phone(...kind);
+  await command(page, "projects");
+  const project = panel().locator(".nav-folder-title").first(), dots = panel().locator(".pencils-more").first(), button = panel().getByRole("button", { name: "New project" });
+  await expect(project).toBeVisible();
+  const width = await page.evaluate(() => { // a long name must not take the width of the button
+    const { view } = window.app.workspace.getLeavesOfType("pencils-projects")[0];
+    view.draw(JSON.parse(view.drawn).map((one) => ({ ...one, title: `${one.title} `.repeat(4) })));
+    return view.contentEl.querySelector(".pencils-more").getBoundingClientRect().width;
+  });
+  expect(Math.round(width)).toBe(44);
+  for (const one of [project, panel().locator(".nav-file-title").first(), dots]) expect(Math.round((await box(one)).height)).toBe(44);
+  if (!await more().count()) {
+    expect((await box(button)).bottom, "in Obsidian 1.12 the buttons are above the projects, and not below the bar of iOS").toBeLessThanOrEqual((await box(project)).y);
+    return noFaults();
+  }
+  await expect(button).toHaveCount(0);
+  expect((await box(project)).y - (await box(panel())).y, "no row is above the projects").toBeLessThanOrEqual(16);
+  await shot(page, `panel-${kind[0] || "is-phone"}`);
+  await more().click();
+  await expect(page.locator(".menu .menu-item-title"), "the last line is from Obsidian").toHaveText(["Find a card", "New project", "Close"]);
+  await shot(page, `panel-menu-${kind[0] || "is-phone"}`);
+  await line("Find a card").click();
+  await expect(page.locator(".prompt-input")).toHaveAttribute("placeholder", "Find a card");
+  noFaults();
+});
+
+test("on a phone a folder with no projects has a button for the first one", async () => {
   await phone();
   await command(page, "projects");
-  const action = panel().getByRole("button", { name: "New project" }), [first, top] = [await box(panel().locator(".nav-folder-title").first()), await box(action)];
-  expect(top.bottom).toBeLessThanOrEqual(first.y);
-  await action.click();
+  await expect(panel().locator(".nav-folder-title").first()).toBeVisible();
+  const buttons = await page.evaluate(() => { // in one step, because the next look at the files draws the projects again
+    const { view } = window.app.workspace.getLeavesOfType("pencils-projects")[0];
+    view.draw([]);
+    const all = [...view.contentEl.querySelectorAll("button")].filter((one) => (one.ariaLabel || one.textContent) === "New project");
+    all[0]?.click();
+    return all.length;
+  });
+  expect(buttons, "one button, in the menu's version and in the version with the row").toBe(1);
+  await expect(inTab().locator("#project-form")).toBeVisible({ timeout: 8000 });
+  noFaults();
+});
+
+test("on a phone the form of a project is between the bars", async () => {
+  await phone();
+  await command(page, "projects");
+  await expect(panel().locator(".nav-folder-title").first()).toBeVisible();
+  if (await more().count()) { await more().click(); await line("New project").click(); } else await panel().getByRole("button", { name: "New project" }).click();
   const form = inTab().locator("#project-form"), next = form.locator('.dialog-foot [type="submit"]');
   await next.waitFor({ timeout: 8000 });
   const [above, below] = await inTab().locator(":root").evaluate((root) => ["top", "bottom"].map((side) => { const one = document.body.appendChild(document.createElement("div")); one.style.height = `var(--inset-${side})`; const { height } = one.getBoundingClientRect(); one.remove(); return height; }));

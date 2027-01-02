@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { active, app, command, inTab, noFaults, openPlace, page, panel, rows, settingsWindow, shot, start, tabTitle, useObsidian, vault } from "./obsidian.mjs";
+import { active, app, command, inTab, noFaults, openPlace, page, panel, phone, rows, settingsWindow, shot, start, tabTitle, useObsidian, vault } from "./obsidian.mjs";
 
 const WAIT = 'Wait until Obsidian Sync shows "Fully synced". Then start Pencils on this device.';
 const project = async () => (await fs.readdir(path.join(vault, "Pencils", "Projects")))[0];
@@ -44,6 +44,18 @@ test.describe("a new device", () => {
     await expect(page.getByText(WAIT)).toHaveCount(0);
     noFaults();
   });
+
+  test("on a phone the menu of the panel has no action before the person starts Pencils", async () => {
+    await phone();
+    await command(page, "projects");
+    const more = page.locator(".workspace-drawer.mod-left .workspace-drawer-tab-menu"), lines = page.locator(".menu .menu-item");
+    await expect(panel().getByRole("button", { name: "Start" })).toBeVisible();
+    test.skip(!await more.count(), "Obsidian 1.12 has no menu for a side panel");
+    await more.click();
+    await expect(lines.filter({ hasText: "Close" })).toBeVisible();
+    await expect(lines.filter({ hasText: /New project|Find a card/ })).toHaveCount(0);
+    noFaults();
+  });
 });
 
 test.describe("the folder", () => {
@@ -70,6 +82,7 @@ test.describe("the folder", () => {
     await expect.poll(data).toBe("Nothing");
     await close();
     await expect(panel()).toContainText("This folder has no Pencils projects.");
+    await expect(panel().getByRole("button", { name: "New project" }), "the computer has it in its row only").toHaveCount(1);
     await expect(page.locator(`${active} .view-content`)).toContainText("is not here");
     await expect(page.locator("iframe[data-page]")).toHaveCount(0);
     await expect(fs.access(path.join(vault, "Nothing"))).rejects.toThrow("ENOENT");
