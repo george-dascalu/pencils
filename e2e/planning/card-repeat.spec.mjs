@@ -97,13 +97,13 @@ onDevices(["desktop", "phone"], () => test("the date popover in List sets the ru
   await expect.poll(() => rule(it)).toEqual({ unit: "month", interval: 1 });
   await repeat.locator("input").fill("400");
   await repeat.locator("input").press("Enter");
-  await expect(popover.getByRole("alert")).toHaveText("Repeat every 1 to 365 days, weeks or months.");
+  await expect(popover.locator("[data-repeat-fault]")).toHaveText("Write a number from 1 to 365 for the repeat.");
   expect(await rule(it)).toEqual({ unit: "month", interval: 1 });
   await repeat.locator("input").fill("3");
   await repeat.locator("input").press("Enter");
   await expect.poll(() => rule(it)).toEqual({ unit: "month", interval: 3 });
   // The row redraws once the popover closes.
-  await popover.getByRole("button", { name: "Close date editor", exact: true }).click();
+  await popover.getByRole("button", { name: "Done", exact: true }).click();
   await expect(row.locator(".task-repeat-mark:visible")).toHaveAttribute("aria-label", "Repeats every 3 months");
   await row.locator("[data-row-dates]:visible").click();
   await expect(repeat.locator("option:checked")).toHaveText("Every 3 months");
@@ -112,7 +112,7 @@ onDevices(["desktop", "phone"], () => test("the date popover in List sets the ru
   await expect(unit).toBeDisabled();
   await expect(repeat).toHaveAttribute("title", "Set a start or due date to repeat this card");
   await expect(unit).toHaveAccessibleName("Repeat. Set a start or due date to repeat this card");
-  await popover.getByRole("button", { name: "Close date editor", exact: true }).click();
+  await popover.getByRole("button", { name: "Done", exact: true }).click();
   await expect(row.locator(".task-repeat-mark")).toHaveCount(0);
   await expect.poll(async () => (await it.tasks())[0].due).toBe(null);
   expect(await rule(it)).toEqual({ unit: "month", interval: 3 });
@@ -129,7 +129,7 @@ test("the card menu's Dates reaches Repeat, and untimed, Agenda, Kanban and boar
   await page.locator('[data-card-action="dates"]').click();
   await choose(page, page.locator("#task-dates-popover"), "Every day");
   await expect.poll(() => rule(it)).toEqual({ unit: "day", interval: 1 });
-  await page.getByRole("button", { name: "Close date editor", exact: true }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(kanban.locator(".task-repeat-mark")).toBeVisible();
   await page.goto(`${app.base}/#project/${it.project.id}/calendar`);
   for (const [mode, card] of [["week", ".calendar-task"], ["month", ".calendar-task"], ["agenda", ".agenda-row"], ["board", ".week-board-card"]]) {

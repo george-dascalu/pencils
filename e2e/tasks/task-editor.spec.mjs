@@ -69,7 +69,7 @@ test("metadata saves from the compact editor without changing the Markdown descr
   expect(await icon(page, "priority"), "Priority has a distinct icon").not.toBe(priorityIcon);
   await page.getByLabel("Status", { exact: true }).selectOption("review");
   await page.locator("#task-form").getByLabel("Assignee", { exact: true }).selectOption("George");
-  await (await openDates(page)).getByLabel("Due date", { exact: true }).fill("2026-11-01");
+  await (await openDates(page)).getByLabel("End date", { exact: true }).fill("2026-11-01");
   await expect(page.locator('[name="tags"]')).toBeHidden();
   await expect(rich(page)).toBeVisible();
   await expect(rich(page).locator("h2")).toBeVisible();

@@ -1,7 +1,6 @@
 import { closePopup, finishPopupExits } from "./popup-motion.js";
-import { positionPopover } from "./popover-position.js";
 import { focusOnOpen } from "./open-focus.js";
-import { allDayInHeader, dateRangeText, installTaskTimes, readRepeat, taskDateRangeHTML } from "./task-time-fields.js";
+import { dateRangeText, datesFootHTML, installTaskTimes, placeDates, readRepeat, taskDateRangeHTML } from "./task-time-fields.js";
 import { repeatText } from "./recurrence-model.js";
 
 // The title of the card editor shows whole: a text area that grows with its text (F0.24-74). A hidden copy
@@ -31,11 +30,10 @@ export function installTitle(form) {
 // The dates of the card editor are one value (F0.24-74). Its button opens the fields, in the panel that a
 // List row opens too. The fields stay in the card's form, which saves them with its other fields.
 export const datesValueHTML = (icon) => `<button type="button" class="task-dates-value" data-task-dates-open aria-haspopup="dialog" aria-expanded="false" aria-controls="card-dates"><span data-dates-text></span><span class="task-dates-repeat" data-dates-repeat hidden>${icon("repeat")}<span></span></span></button>`;
-export const datesPanelHTML = (task, esc, icon) => `<div class="selection-popover task-dates-popover" id="card-dates" popover="manual" role="dialog" aria-modal="false" aria-label="Card dates"><header class="task-dates-actions"><button type="button" class="text-link" data-task-dates-clear>Clear dates</button><button type="button" class="icon-button" data-task-dates-close aria-label="Close date editor">${icon("close")}</button></header>${taskDateRangeHTML(task, esc, icon)}</div>`;
+export const datesPanelHTML = (task, esc) => `<div class="selection-popover task-dates-popover" id="card-dates" popover="manual" role="dialog" aria-modal="false" aria-label="Card dates">${taskDateRangeHTML(task, esc)}${datesFootHTML()}</div>`;
 
 export function installDates(form) {
   const button = form.querySelector("[data-task-dates-open]"), panel = form.querySelector(".task-dates-popover"), { start, due } = form.elements;
-  allDayInHeader(panel, "card-dates-all-day");
   installTaskTimes(form);
   const paint = () => {
     const off = (document.documentElement.dataset.fieldsOff || "").split(" "), data = Object.fromEntries(new FormData(form));
@@ -73,15 +71,15 @@ export function installDates(form) {
     const place = () => {
       if (signal.aborted) return;
       if (!button.getClientRects().length) return close(); // the card closed, or shows another part of itself
-      const { scrollHeight, offsetHeight, clientHeight } = panel;
-      positionPopover(panel, button.getBoundingClientRect(), { width: 320, maxHeight: Math.min(420, scrollHeight + offsetHeight - clientHeight || 420), gap: 6 });
+      placeDates(panel, button.getBoundingClientRect());
       requestAnimationFrame(place);
     };
     place();
     focusOnOpen(first(), panel.querySelector("[data-task-dates-close]"));
     const outside = (target) => { if (!panel.contains(target) && !button.contains(target)) close(); };
     document.addEventListener("pointerdown", (event) => outside(event.target), options);
-    document.addEventListener("focusin", (event) => outside(event.target), options);
+    // A press on a text of the panel gives the focus to the card around it.
+    document.addEventListener("focusin", (event) => { if (!event.target.contains(panel)) outside(event.target); }, options);
     document.addEventListener("picker-open", (event) => outside(event.detail), options);
     // The calendar and the Repeat menu take their Escape first. This one keeps the card open.
     document.addEventListener("keydown", (event) => {

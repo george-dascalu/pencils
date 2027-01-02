@@ -58,6 +58,8 @@ onDevices(["desktop", "ipad"], () => {
     await tap(picker.locator('[data-date-value="2026-11-03"]'));
     await settled(page);
     await expect(panel(page), "a pick in the date picker").toHaveCount(1);
+    await expect(picker).toHaveCount(0);
+    await tap(page.locator('#task-form [name="due"]'));
     await expect(picker).toBeVisible();
     const empty = await emptyPoint(page);
     await press(page, device, empty);

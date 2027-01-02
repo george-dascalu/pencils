@@ -22,9 +22,9 @@ onDevices(['desktop','ipad','phone'],()=>test('Kanban field pickers save inline 
  }
  await fields.locator('[data-row-dates]').click();
  const dates=page.locator('#task-dates-form');await expect(dates).toBeVisible();
- await dates.getByLabel('Due date',{exact:true}).fill('2026-11-09');await dates.getByLabel('Due date',{exact:true}).blur();
+ await dates.getByLabel('End date',{exact:true}).fill('2026-11-09');await dates.getByLabel('End date',{exact:true}).blur();
  await expect.poll(async()=> (await current()).due).toBe('2026-11-09');
- await dates.getByRole('button',{name:'Close date editor',exact:true}).click();
+ await dates.getByRole('button',{name:'Done',exact:true}).click();
  await expect(fields.locator('[data-row-dates]')).toContainText('9 Nov');
  await expect(page.locator('#task-form')).toHaveCount(0);
  const sizes=await fields.evaluate(el=>[...el.querySelectorAll('select, [data-row-dates]')].map(control=>({h:control.getBoundingClientRect().height,w:control.getBoundingClientRect().width})));

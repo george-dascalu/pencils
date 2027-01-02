@@ -40,22 +40,22 @@ test.describe('a docked card panel', () => {
     }
   });
 
-  test('the dates open in the window, with the Timed/All day toggle and no calendar button, wide or slim', async ({ page }) => {
+  test('the dates open in the window, with the All day switch and no calendar button, wide or slim', async ({ page }) => {
     await open(page);
-    const form = page.locator('#task-form'), toggle = form.getByRole('button', { name: 'All day', exact: true });
+    const form = page.locator('#task-form'), toggle = form.getByRole('switch', { name: 'All day', exact: true });
     for (const width of [900, 400]) {
       await narrow(page, width);
       const panel = await openDates(page), p = await box(panel), value = await box(form.locator('[data-task-dates-open]'));
-      await expect(form.getByRole('button', { name: 'Choose start and due dates', exact: true })).toBeHidden();
+      await expect(form.getByRole('button', { name: 'Choose Start date', exact: true })).toBeHidden();
       await expect(toggle).toBeVisible();
       expect(p.x + p.width, `inside the window at ${width}px`).toBeLessThanOrEqual(1400);
       expect(Math.abs(p.y - value.y - value.height), `beside their value at ${width}px`).toBeLessThanOrEqual(8);
       await page.keyboard.press('Escape');
       await expect(panel).toBeHidden();
     }
-    // A click on a date opens the calendar for the range.
+    // A click on a date opens its calendar.
     await (await openDates(page)).locator('[name="start"]').click();
-    await expect(page.locator('#shared-date-picker [data-date-phase="start"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#shared-date-picker')).toBeVisible();
   });
 
   test('each field keeps its row, wide or slim', async ({ page }) => {

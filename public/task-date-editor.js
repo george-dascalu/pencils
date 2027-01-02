@@ -1,8 +1,8 @@
 import { readOnlyCard, sourceReadOnly } from "./source-model.js";
-import { allDayInHeader, taskDateRangeHTML, installTaskTimes, readRepeat } from "./task-time-fields.js";
-import { positionPopover } from "./popover-position.js";
+import { allDayOf, datesFootHTML, installTaskTimes, placeDates, readRepeat, taskDateRangeHTML } from "./task-time-fields.js";
 import { focusOnOpen } from "./open-focus.js";
 import { closePopup, finishPopupExits } from "./popup-motion.js";
+import { saveFault } from "./task-autosave.js";
 
 // Compact task scheduling uses the same date fields/calendar as every task form.
 export function taskDateEditor(ctx) {
@@ -12,7 +12,10 @@ export function taskDateEditor(ctx) {
   function close(focus = false) {
     if (!active) return;
     const current = active;
-    // Capture a typed date before removing the focused input (and its blur event).
+    // A typed date or time is a change as its field loses the focus.
+    if (current.panel.contains(document.activeElement)) document.activeElement.blur();
+    const form = current.panel.querySelector("form");
+    if (!form.checkValidity()) ctx.toast?.(`${saveFault(form)} The last change is not saved.`, true);
     void current.save();
     active = null;
     cancelAnimationFrame(frame);
@@ -41,13 +44,7 @@ export function taskDateEditor(ctx) {
     const rect = trigger.getBoundingClientRect(), last = active.rect;
     active.at = !active.at ? rect : trigger === active.el ? new DOMRect(active.at.x + rect.x - last.x, active.at.y + rect.y - last.y, active.at.width, active.at.height) : active.at;
     active.el = trigger; active.rect = rect;
-    // Its fields don't change size, so it opens below whenever they fit there, like the menus.
-    const { scrollHeight, offsetHeight, clientHeight } = active.panel;
-    positionPopover(active.panel, active.at, {
-      width: 320,
-      maxHeight: Math.min(420, scrollHeight + offsetHeight - clientHeight || 420),
-      gap: 6,
-    });
+    placeDates(active.panel, active.at);
     frame = requestAnimationFrame(position);
   }
   function open(id, anchor, { chooseOnTimeline } = {}) {
@@ -67,11 +64,11 @@ export function taskDateEditor(ctx) {
     panel.setAttribute("aria-modal", "false");
     panel.setAttribute("aria-label", `Dates for ${value.key || ""} ${value.title}`.trim());
     panel.innerHTML = `<form id="task-dates-form" novalidate>
-      <header class="task-dates-actions">${sourceDue ? "" : '<button type="button" class="text-link" data-task-dates-clear>Clear dates</button>'}<button type="button" class="icon-button" data-task-dates-close aria-label="Close date editor">${icon("close")}</button></header>
-      ${taskDateRangeHTML(value, esc, icon, { showAllDayTimes: true, sourceDue, noTimes: outside && sourceReadOnly(value, "start_time") })}
+      ${taskDateRangeHTML(value, esc, { sourceDue, noTimes: outside && sourceReadOnly(value, "start_time") })}
       ${sourceDue ? '<p id="task-dates-source" class="field-hint">The due date is managed by the connected source.</p>' : ""}
       ${chooseOnTimeline && !sourceDue ? '<button type="button" class="text-link" data-task-dates-pick>Choose on timeline</button>' : ""}
       <p class="form-error" role="alert" hidden></p>
+      ${datesFootHTML(!sourceDue)}
     </form>`;
     document.body.append(panel);
     const current = (active = {
@@ -86,8 +83,7 @@ export function taskDateEditor(ctx) {
     anchor()?.setAttribute("aria-controls", panel.id);
     panel.showPopover();
     const form = panel.querySelector("form");
-    const allDay = form.querySelector('[data-task-allday]');
-    allDayInHeader(panel, "task-dates-all-day");
+    const allDay = allDayOf(form);
     installTaskTimes(form);
     if (outside) form.querySelector("[data-task-repeat]").hidden = true;
     const start = form.elements.start,
@@ -97,33 +93,16 @@ export function taskDateEditor(ctx) {
     const values = () => ({
       start: start.value || null,
       ...(!sourceDue && { due: due.value || null }),
-      ...(allDay ? { start_time: allDay.getAttribute('aria-pressed') === 'true' ? null : form.elements.start_time.value || null, due_time: allDay.getAttribute('aria-pressed') === 'true' ? null : form.elements.due_time.value || null } : {}),
+      ...(allDay ? { start_time: allDay.checked ? null : form.elements.start_time.value || null, due_time: allDay.checked ? null : form.elements.due_time.value || null } : {}),
     });
     let lastValues = JSON.stringify(values()), lastRepeat = JSON.stringify(readRepeat(form));
-    function limits() {
-      start.max = due.value || "9999-12-31";
-      due.min = start.value;
+    form.addEventListener("change", () => {
       error.hidden = true;
-    }
-    form.addEventListener("input", (event) => {
-      if (event.target === start || event.target === due) limits();
-    });
-    form.addEventListener("change", (event) => {
-      limits();
       void current.save();
     });
     current.save = async () => {
       if (active !== current || state.project?.id !== current.project) return;
-      if (start.value && due.value && start.value > due.value) {
-        error.textContent = "Due date must be on or after the start date.";
-        error.hidden = false;
-        return;
-      }
-      if (!form.checkValidity()) {
-        error.textContent = form.elements.repeat_interval.validity.valid ? "Check the dates and times. The end must be after the start." : "Repeat every 1 to 365 days, weeks or months.";
-        error.hidden = false;
-        return;
-      }
+      if (!form.checkValidity()) return; // the panel names the fault beside its field (task-time-fields.js)
       const changes = values(), signature = JSON.stringify(changes), repeat = readRepeat(form), rule = JSON.stringify(repeat);
       if (signature === lastValues && rule === lastRepeat) return;
       // An untouched rule stays out, so one set elsewhere meanwhile is kept.
@@ -156,7 +135,6 @@ export function taskDateEditor(ctx) {
         if (!--current.pending) form.removeAttribute("aria-busy");
       }
     };
-    limits();
     position();
     // Avoid summoning a keyboard just to inspect dates on touch devices.
     (matchMedia("(pointer: coarse)").matches
@@ -171,7 +149,6 @@ export function taskDateEditor(ctx) {
       ?.addEventListener("click", () => {
         start.value = due.value = "";
         start.dispatchEvent(new Event("change", { bubbles: true }));
-        limits();
         void current.save();
         focusOnOpen(start, panel.querySelector("[data-task-dates-clear]"));
       });

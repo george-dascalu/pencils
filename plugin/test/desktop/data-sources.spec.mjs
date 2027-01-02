@@ -197,8 +197,8 @@ test("with Allow changes, a card changes the properties of its note, and an issu
     // Its dates are a plan in the note of the organisation.
     await first.locator("[data-row-dates]:visible").click();
     const dates = page.locator("iframe[data-page]:visible").contentFrame().locator("#task-dates-popover");
-    await dates.getByLabel("Due date", { exact: true }).fill("2027-01-12");
-    await dates.getByLabel("Due date", { exact: true }).blur();
+    await dates.getByLabel("End date", { exact: true }).fill("2027-01-12");
+    await dates.getByLabel("End date", { exact: true }).blur();
     await expect.poll(() => fs.readFile(path.join(vault, "Pencils/Organisations/Our organisation.md"), "utf8")).toMatch(/plan:\n\s+"?1"?:\n\s+due: "?2027-01-12/);
     await page.keyboard.press("Escape");
     await expect(first).toContainText("12 Jan");

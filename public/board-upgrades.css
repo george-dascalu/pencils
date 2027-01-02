@@ -287,41 +287,8 @@
   height: 32px;
   margin-right: 4px;
 }
-.task-dates-popover {
-  position: fixed;
-  inset: auto;
-  margin: 0;
-  padding: 14px;
-  font-size: 13px;
-}
-.task-dates-popover:not(:popover-open) { display: none; }
-.task-dates-popover::backdrop { background: transparent; pointer-events: none; }
-.task-dates-popover header,
-.task-dates-popover footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.task-dates-popover header strong { padding: 0; font-size: 15px; color: var(--ink); }
-.task-dates-popover .task-dates-title {
-  margin: 2px 0 12px;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-.task-dates-popover .field { margin-bottom: 12px; font-size: 12px; }
-.task-dates-popover input { background: var(--surface); color: var(--ink); border-color: var(--line); }
-.task-dates-popover footer { padding-top: 10px; border-top: 1px solid var(--line); }
-.task-dates-popover footer > [type="submit"] { margin-left: auto; }
-.task-dates-popover .form-error { margin: 8px 0; }
-.task-dates-popover .task-dates-actions { justify-content: flex-end; align-items: center; gap: 8px; margin-bottom: 10px; }
-.task-dates-popover .task-dates-actions > .task-allday-toggle { margin-inline-end: 0; }
-.task-dates-popover .task-dates-all-day-label { display: inline-flex; align-items: center; min-height: var(--control-height); margin-inline-end: auto; font-size: var(--control-font-size); cursor: pointer; white-space: nowrap; }
-#task-dates-form > .field:last-of-type { margin-bottom: 0; }
-#task-dates-form > [data-task-dates-pick] { margin-top: 12px; }
 @media (pointer: coarse) {
   .timeline-date-action { flex-basis: 40px; width: 40px; height: 40px; }
-  .task-dates-popover :is(input, .button, .text-link) { min-height: 44px; }
 }
 .task-timeline .timeline-track {
   flex: 1;
@@ -614,4 +581,3 @@
   box-shadow: inset 0 -2px var(--green);
 }
 
-.task-dates-popover :is(.date-field, input) { min-width: 0; max-width: 100%; }

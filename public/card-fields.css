@@ -7,7 +7,7 @@
 :root[data-fields-off~="priority"] :is(.calendar-event-fields > .field-chip-priority, .row-priority, .phone-field[data-field="priority"], #task-form .field:has(> [data-task-picker="priority"]), .kanban-card .field-chip-priority, .task-relationship-priority, .canvas-task-priority, label.field:has(> #filter-priority), [data-relationship-sort="priority"]),
 :root[data-fields-off~="start"] :is(.task-date-range > .task-date-time:has([name="start"]), label.field:has(> input[name="start"]), .canvas-task-date:has(> [data-canvas-task-date="start"])),
 :root[data-fields-off~="due"] :is(.task-date-range > .task-date-time:has([name="due"]), label.field:has(> input[name="due"]), .canvas-task-date:has(> [data-canvas-task-date="due"]), .kanban-card .field-box > :is(.due, .sr-only), .task-relationship-metadata > .due, label.field:has(> #filter-due)),
-:root:is([data-fields-off~="start"], [data-fields-off~="due"]) :is(.task-date-range > span[aria-hidden], .canvas-task-date-arrow),
+:root:is([data-fields-off~="start"], [data-fields-off~="due"])  .canvas-task-date-arrow,
 :root[data-fields-off~="start"][data-fields-off~="due"] :is([data-row-dates], #task-form .task-dates, .canvas-task-dates, .task-repeat-mark),
 :root[data-fields-off~="tags"] :is(label.field:has(> #filter-tag), .task-tags),
 :root[data-fields-off~="estimate"] label:has(> #capacity-unit),

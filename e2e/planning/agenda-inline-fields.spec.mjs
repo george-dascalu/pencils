@@ -55,10 +55,10 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
     }
     await fields.locator('[data-row-dates]').click();
     const dates = page.locator('#task-dates-form');
-    await dates.getByLabel('Due date', { exact: true }).fill('2026-11-05');
-    await dates.getByLabel('Due date', { exact: true }).blur();
+    await dates.getByLabel('End date', { exact: true }).fill('2026-11-05');
+    await dates.getByLabel('End date', { exact: true }).blur();
     await expect.poll(async () => (await current()).due).toBe('2026-11-05');
-    await dates.getByRole('button', { name: 'Close date editor', exact: true }).click();
+    await dates.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(fields.locator('[data-row-dates]')).toContainText('5 Nov');
     await expect.poll(() => scroller.evaluate(el => el.scrollTop)).toBeCloseTo(position, 0);
     await expect(page.locator('#task-form')).toHaveCount(0);

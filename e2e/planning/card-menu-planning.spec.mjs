@@ -61,6 +61,7 @@ test("Week keeps the date editor beside an evening card when its end time change
   const editor = page.locator("#task-dates-popover");
   const before = await editor.boundingBox();
   await editor.getByLabel("End time").fill("20:30");
+  await page.keyboard.press("Enter");
   await expect.poll(async () => (await saved(card.id)).due_time).toBe("20:30");
   await expect(target.locator(".calendar-event-time")).toContainText("20:30");
   // The date editor follows its anchor on each frame, including after a redraw.
