@@ -2,6 +2,16 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Fixed
+- **F0.25-27** On a board, **Replace** for a picture keeps the new picture also when the board changes during the upload.
+  - Before, the new picture was lost with no message, for example when another person moved a card at that moment.
+  - If the picture is no longer on the board, a message says so.
+- **F0.25-26** Three browser tests no longer fail on a busy computer. Nothing in the app changes.
+  - The tests of a fast swipe in the Table, the Timeline, Week and the Planner set the speed of the finger themselves.
+  - The test of a drag from Unscheduled to an hour waits for the last move.
+
 ## 0.25.22 — 2027-01-02
 
 ### Fixed
