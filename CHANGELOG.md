@@ -16,8 +16,6 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - An entry for a day of an earlier year goes to the tracker of that year, if you have one.
   - Overview shows only the tracker of now. The old ones stay in the list of cards, with their charts.
   - An example in the form of a new tracker gives the name with the year. Without a year, one tracker has all the years, as before.
-
-### Added
 - **F0.25-24** Plan the meals of a week. Choose New → Tracker, and start from Meal plan.
   - Each day has a place for breakfast, lunch and dinner. You can add a snack, or keep only dinner.
   - Press a place, write the meal and press Enter. The next empty place opens. Your earlier meals come below the text.
@@ -46,6 +44,12 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - Its free places are gone: the list has an order by priority, by name or with the newest first.
   - Its four buttons that made groups by priority, parent, tag and status are gone too. Use the search of the list or the filters of the Calendar.
   - To change a field of a card with no date, press its row and change the field in the card.
+
+### Fixed
+- **F0.25-26** On a board, **Replace** for a picture keeps the new picture also when the board changes during the upload.
+  - Before, the new picture was lost with no message, for example when another person moved a card at that moment.
+  - If the picture is no longer on the board, a message says so.
+- **F0.25-26** Three browser tests no longer fail on a busy computer. This changes nothing in the app.
 
 ## 0.25.22 — 2027-01-02
 

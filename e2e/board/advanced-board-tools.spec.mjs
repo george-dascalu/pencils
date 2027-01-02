@@ -129,3 +129,28 @@ test("the lasso selects the objects inside a freehand boundary", async ({ page }
   await page.mouse.up();
   await expect(page.locator("[data-node=note]")).toHaveClass(/\bselected\b/);
 });
+
+test("a picture is replaced also when the board changes during the upload, and not when the picture is gone", async ({ page }) => {
+  const { nodes, edges } = app.board, old = "attachments/old.png";
+  const picture = { id: "picture", type: "image", src: old, text: "Old", x: 150, y: 950, w: 240, h: 180 };
+  await seedBoard(app.store, app.project.id, { nodes: [...nodes, picture], edges });
+  await page.route("**/attachments/old.png*", (route) => route.fulfill({ contentType: "image/png", body: png }));
+  await open(page);
+  const other = async (change) => seedBoard(app.store, app.project.id, { nodes: change((await current()).nodes) });
+  const src = async () => (await current()).nodes.find((n) => n.id === picture.id)?.src;
+  // Sends the new picture, and lets another person change the board before the answer comes.
+  const replaceDuring = async (change, seen) => {
+    await page.route(`**/api/projects/${app.project.id}/attachments`, async (route) => { await other(change); await seen(); await route.continue(); }, { times: 1 });
+    await findOnBoard(page, picture.id, "Old");
+    await menu(page, "geometry");
+    const chooser = page.waitForEvent("filechooser");
+    await page.locator("[data-image-command=replace]").click();
+    await (await chooser).setFiles({ name: "new.png", mimeType: "image/png", buffer: png });
+  };
+  await replaceDuring((all) => all.map((n) => (n.id === "note" ? { ...n, text: "Changed by another person" } : n)), () => page.locator('[data-node="note"]').getByText("Changed by another person").waitFor());
+  await expect.poll(src).not.toBe(old);
+  expect((await current()).nodes.find((n) => n.id === "note").text).toBe("Changed by another person");
+  await replaceDuring((all) => all.filter((n) => n.id !== picture.id), () => expect(page.locator('[data-node="picture"]')).toHaveCount(0));
+  await expect(page.getByText("This picture is no longer on the board.")).toBeVisible();
+  expect(await src()).toBeUndefined();
+});
