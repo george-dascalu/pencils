@@ -49,7 +49,7 @@ export function cardView(plugin, pencils) {
     return id ? { project, kind, id } : null;
   };
   pencils.card = (file) => { const one = record(file); return one?.kind === "tasks" ? one : null; };
-  // The name of a file can be an ID, or an earlier title. Its tab shows the title.
+  // The name of a file can be an ID, or an earlier title, and a card has its key before the title. Its tab shows the title.
   const dressed = new WeakMap(); // view -> the path and the title of the record that it shows
   const own = MarkdownView.prototype.getDisplayText, title = function () {
     const one = dressed.get(this);

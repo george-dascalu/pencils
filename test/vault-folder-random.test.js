@@ -9,7 +9,7 @@ import { fork } from "node:child_process";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 import { HOME, homeNote } from "../server/home-note.js";
-import { readableName } from "../server/names.js";
+import { wantedName } from "../server/names.js";
 import { SavingLock } from "../server/saving-lock.js";
 import { Store } from "../server/store.js";
 import { withFolder } from "../server/vault-folder.js";
@@ -100,7 +100,7 @@ async function run(assert, seed, seconds) {
     assert.equal(new Set(tasks.map(({ number }) => number)).size, tasks.length, "two cards have one number");
     const names = (await fs.readdir(path.join(path.dirname(store.file(id, "project")), "tasks"))).map((name) => name.replace(/\.md$/, ""));
     assert.equal(names.length, tasks.length, "each card has one file");
-    for (const one of [...tasks, project]) { const name = path.basename(one.kind === "project" ? path.dirname(store.file(id, "project")) : store.file(id, "tasks", one.id), ".md"), want = readableName(one.title); assert.ok(name.startsWith(want) && /^( \d+)?$/.test(name.slice(want.length)), `"${name}" has the title "${one.title}"`); }
+    for (const one of [...tasks, project]) { const name = path.basename(one.kind === "project" ? path.dirname(store.file(id, "project")) : store.file(id, "tasks", one.id), ".md"), want = wantedName(one); assert.ok(name.startsWith(want) && /^( \d+)?$/.test(name.slice(want.length)), `"${name}" has the title "${one.title}"`); }
     return answers.length;
   } finally {
     for (const child of Object.values(children)) child.kill("SIGKILL");

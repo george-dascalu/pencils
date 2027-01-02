@@ -25,19 +25,25 @@ test("a new card, document, board or project does not get the name of a deleted 
 
 test("a name stays with its record after a restart, after a new name from a person, and on a device that becomes the home device", async () => {
   const { devices: [desk, phone], settle } = await world();
-  await desk.remove(CARD);
+  // Two cards never have one ID, so the names of documents show that a new file gets no name that another record had.
+  for (const title of ["Dig", "Plant"]) await desk.ask("POST", "/p-garden01/documents", { title });
+  const { documents } = await desk.ask("GET", "/p-garden01");
+  await desk.remove(`/p-garden01/documents/${documents.find(({ title }) => title === "Dig").id}`);
   await desk.index.save();
   await desk.open();
-  await desk.ask("POST", "/p-garden01/tasks", { title: "Dig" });
-  await desk.put({ [`${P}/tasks/Plant.md`]: undefined, [`${P}/tasks/My plants.md`]: read(desk.memory, `${P}/tasks/Plant.md`) });
+  await desk.ask("POST", "/p-garden01/documents", { title: "Dig" });
+  await desk.put({ [`${P}/documents/Plant.md`]: undefined, [`${P}/documents/My plants.md`]: read(desk.memory, `${P}/documents/Plant.md`) });
+  await desk.put({ [`${P}/tasks/GARD-2 Plant.md`]: undefined, [`${P}/tasks/My plants.md`]: read(desk.memory, `${P}/tasks/GARD-2 Plant.md`) });
   await desk.store.tidy();
+  await desk.ask("POST", "/p-garden01/documents", { title: "Plant" });
   await desk.ask("POST", "/p-garden01/tasks", { title: "Plant" });
-  assert.deepEqual(desk.names(), ["Dig 2.md", "My plants.md", "Plant 2.md"]);
+  assert.deepEqual(desk.names("documents"), ["Brief.md", "Dig 2.md", "My plants.md", "Plant 2.md"]);
+  assert.deepEqual(desk.names(), ["GARD-1 Dig.md", "GARD-3 Plant.md", "My plants.md"]);
   await desk.change("/p-garden01/documents/d-brief0001", { title: "The brief" });
   await settle();
   [desk.store.home, phone.store.home] = [false, true];
   await phone.ask("POST", "/p-garden01/documents", { title: "Brief" });
-  assert.deepEqual(phone.names("documents"), ["Brief 2.md", "The brief.md"]);
+  assert.deepEqual(phone.names("documents"), ["Brief 2.md", "Dig 2.md", "My plants.md", "Plant 2.md", "The brief.md"]);
 });
 
 test("a second reader waits while the first one reads the names at the start", async () => {
@@ -54,16 +60,16 @@ test("a second reader waits while the first one reads the names at the start", a
 });
 
 test("another card under the name of a card that is gone keeps its own ID", async (t) => {
-  const said = quiet(t), { devices: [desk] } = await world(), plant = read(desk.memory, `${P}/tasks/Plant.md`);
+  const said = quiet(t), { devices: [desk] } = await world(), plant = read(desk.memory, `${P}/tasks/GARD-2 Plant.md`);
   await desk.ask("GET", "/p-garden01");
   for (const restart of [false, true]) {
     await desk.index.save();
-    if (restart) { desk.memory.put(`${P}/tasks/Dig.md`, plant); desk.memory.files.delete(`${P}/tasks/Plant.md`); await desk.open(); }
-    else await desk.put({ [`${P}/tasks/Plant.md`]: undefined, [`${P}/tasks/Dig.md`]: plant });
+    if (restart) { desk.memory.put(`${P}/tasks/GARD-1 Dig.md`, plant); desk.memory.files.delete(`${P}/tasks/GARD-2 Plant.md`); await desk.open(); }
+    else await desk.put({ [`${P}/tasks/GARD-2 Plant.md`]: undefined, [`${P}/tasks/GARD-1 Dig.md`]: plant });
     await desk.store.tidy();
     const { tasks, warnings } = await desk.ask("GET", "/p-garden01");
     assert.deepEqual([tasks.map(({ id, title, number }) => [id, title, number]), warnings, said], [[["t-two00001", "Plant", 2]], [], []], `restart: ${restart}`);
-    await desk.put({ [`${P}/tasks/Dig.md`]: note("t-one00001", "Dig", 1), [`${P}/tasks/Plant.md`]: plant });
+    await desk.put({ [`${P}/tasks/GARD-1 Dig.md`]: note("t-one00001", "Dig", 1), [`${P}/tasks/GARD-2 Plant.md`]: plant });
     await desk.store.tidy();
     await desk.ask("GET", "/p-garden01");
   }
@@ -72,7 +78,7 @@ test("another card under the name of a card that is gone keeps its own ID", asyn
 test("a project folder that gets the name of another one keeps its own ID", async (t) => {
   quiet(t);
   const other = (text) => text.replaceAll("p-garden01", "p-other001").replace("t-one00001", "t-six00001").replace("GARD", "OTHER");
-  const { devices: [desk] } = await world(garden({ "Pencils/Projects/Garden 2/project.md": other(project()).replace("title: Garden", "title: Garden").replace("saved_as: Garden", "saved_as: Garden 2"), "Pencils/Projects/Garden 2/tasks/Dig.md": other(note("t-one00001", "Dig", 1)) }));
+  const { devices: [desk] } = await world(garden({ "Pencils/Projects/Garden 2/project.md": other(project()).replace("title: Garden", "title: Garden").replace("saved_as: Garden", "saved_as: Garden 2"), "Pencils/Projects/Garden 2/tasks/GARD-1 Dig.md": other(note("t-one00001", "Dig", 1)) }));
   await desk.ask("GET", "/p-garden01"); await desk.ask("GET", "/p-other001");
   await desk.index.save();
   const files = visible(desk.memory), texts = Object.fromEntries(files.map((path) => [path, read(desk.memory, path)]));
@@ -143,7 +149,7 @@ test("when both devices change one property, a message says where the other valu
 
 test("a file that cannot join goes into the hidden folder, and the others join", async () => {
   const rules = `schema: ${JSON.stringify({ ...SCHEMA, hierarchy: { mode: "enforced", roots: ["epic"], children: { epic: ["task"], task: [] } } })}\n`;
-  const { devices: [desk, phone], settle } = await world(garden({ [`${P}/project.md`]: project(rules), [`${P}/tasks/Plant.md`]: note("t-two00001", "Plant", 2).replace("type: task", "type: epic"), [`${P}/tasks/Dig.md`]: note("t-one00001", "Dig", 1).replace("parent: null", "parent: t-two00001") }));
+  const { devices: [desk, phone], settle } = await world(garden({ [`${P}/project.md`]: project(rules), [`${P}/tasks/GARD-2 Plant.md`]: note("t-two00001", "Plant", 2).replace("type: task", "type: epic"), [`${P}/tasks/GARD-1 Dig.md`]: note("t-one00001", "Dig", 1).replace("parent: null", "parent: t-two00001") }));
   await desk.change(CARD, { title: "Dig the beds", body: "Text of the desk." });
   await phone.change(CARD, { body: "Text of the phone." });
   await desk.change("/p-garden01/tasks/t-two00001", { title: "Sow" });
@@ -194,17 +200,17 @@ test("a device that saved a note and then is the home device corrects that note 
 test("a board with a card of another project gets its new path, because one person can read both projects", async () => {
   const { devices: [desk] } = await world(), beds = await desk.ask("POST", "", { title: "Beds" }), path = "Pencils/Projects/Beds/boards/Sketch.canvas", own = "Projects/Work/Spec.md";
   const files = () => JSON.parse(read(desk.memory, path)).nodes.map(({ file }) => file), sketch = await desk.ask("POST", `/${beds.id}/boards`, { title: "Sketch" }), text = JSON.parse(read(desk.memory, path));
-  await desk.put({ [path]: JSON.stringify({ ...text, nodes: [`${P}/tasks/Dig.md`, own].map((file, n) => ({ id: `n${n}`, type: "file", file, x: 0, y: n * 90, width: 50, height: 50 })) }, null, "\t") });
+  await desk.put({ [path]: JSON.stringify({ ...text, nodes: [`${P}/tasks/GARD-1 Dig.md`, own].map((file, n) => ({ id: `n${n}`, type: "file", file, x: 0, y: n * 90, width: 50, height: 50 })) }, null, "\t") });
   await desk.change(CARD, { title: "Dig the beds" });
   await desk.change("/p-garden01", { title: "Yard" });
-  assert.deepEqual(files(), ["Pencils/Projects/Yard/tasks/Dig the beds.md", own]);
+  assert.deepEqual(files(), ["Pencils/Projects/Yard/tasks/GARD-1 Dig the beds.md", own]);
   // An open page of this board learns the new path, or its next save would be a conflict.
   const { version } = await desk.ask("GET", `/${beds.id}`);
   await desk.change(CARD, { title: "Dig" });
   assert.deepEqual((await desk.ask("GET", `/${beds.id}/delta?since=${version}`)).records.map(({ value }) => value.revision), [(await desk.ask("GET", `/${beds.id}/boards/${sketch.id}`)).revision]);
   await desk.change(CARD, { title: "Dig the beds" });
   await desk.ask("PATCH", `/${beds.id}/boards/${sketch.id}`, { title: "Plan", revision: (await desk.ask("GET", `/${beds.id}/boards/${sketch.id}`)).revision });
-  assert.deepEqual(JSON.parse(read(desk.memory, path.replace("Sketch", "Plan"))).nodes.map(({ file }) => file), ["Pencils/Projects/Yard/tasks/Dig the beds.md", own]);
+  assert.deepEqual(JSON.parse(read(desk.memory, path.replace("Sketch", "Plan"))).nodes.map(({ file }) => file), ["Pencils/Projects/Yard/tasks/GARD-1 Dig the beds.md", own]);
 });
 
 test("a copy of a board that a person made keeps its name, and the first board keeps its ID on each device", async () => {
@@ -230,7 +236,7 @@ test("a stop takes back a new name of a project while its earlier folder is ther
   await desk.change("/p-garden01", { title: "Beds" });
   await desk.sync();
   await phone.sync({ last: true });
-  for (const path of ["project.md", "tasks/Dig.md"]) desk.memory.put(`${P}/${path}`, read(phone.memory, `${P}/${path}`) ?? project());
+  for (const path of ["project.md", "tasks/GARD-1 Dig.md"]) desk.memory.put(`${P}/${path}`, read(phone.memory, `${P}/${path}`) ?? project());
   desk.memory.put(log, `${read(desk.memory, log)}\n${JSON.stringify({ soon: { "Projects/p-garden01": ["Beds", "Yard"] }, at: Date.now() })}\n`); // and the journal took the save back
   await desk.open();
   const { tasks, project: { title } } = await settle();
@@ -280,7 +286,7 @@ test("a name from another home device is newer than the log of this one", async 
   home(0);
   await pad.change(CARD, { status: "done", tags: ["bed"] });
   const { tasks: [one] } = await settle();
-  assert.deepEqual([one.title, one.tags, desk.names()], ["Dig", ["bed"], ["Dig.md", "Plant.md"]]);
+  assert.deepEqual([one.title, one.tags, desk.names()], ["Dig", ["bed"], ["GARD-1 Dig.md", "GARD-2 Plant.md"]]);
   assert.deepEqual([one.status, desk.said], ["todo", [{ title: "Dig", copy: null }]]); // this device did not see each version, so it does not guess
 });
 
@@ -293,7 +299,7 @@ test("the log of the names is whole after a stop while it drops old lines", asyn
     await open(memory).tidy().catch(() => {});
     await new Promise((done) => setTimeout(done, 3));
     const after = memory.copy(), store = open(after);
-    assert.equal(await store.taken("Projects/p-garden01/tasks/t-new00001.md", "Dig"), true, `stop ${stop}`);
+    assert.equal(await store.taken("Projects/p-garden01/tasks/t-new00001.md", "GARD-1 Dig"), true, `stop ${stop}`);
   }
 });
 
@@ -307,11 +313,11 @@ test("a file that nobody can correct stays away, and the healthy one joins in th
   await desk.change(CARD, { title: "Dig the beds" });
   await desk.change("/p-garden01/tasks/t-two00001", { title: "Sow" });
   await desk.sync(); await phone.sync(); await desk.sync();
-  const file = `${P}/tasks/Sow.md`;
+  const file = `${P}/tasks/GARD-2 Sow.md`;
   await desk.put({ [file]: read(desk.memory, file).replace("due: null\n", "due: null\nmine: 1\nmine: 2\n") });
   await desk.store.tidy();
   assert.deepEqual(desk.names().filter((name) => /^(Dig|Plant)\.md$/.test(name)), []);
-  assert.match(read(desk.memory, `${P}/tasks/Dig the beds.md`), /From the phone one\./);
+  assert.match(read(desk.memory, `${P}/tasks/GARD-1 Dig the beds.md`), /From the phone one\./);
   assert.equal(await desk.store.tidy(), false, "nothing is left to do");
 });
 
@@ -320,14 +326,14 @@ test("a copy of a board or a card with an earlier name of it is a file of the pe
   await desk.draw("n-first");
   await desk.change("/p-garden01/boards/b-plan0001", { title: "Route" });
   await desk.change(CARD, { title: "Dig the beds" });
-  const text = read(desk.memory, `${B}/Route.canvas`), card = read(desk.memory, `${P}/tasks/Dig the beds.md`);
-  await desk.put({ [`${B}/Plan.canvas`]: without(text, "n-first"), [`${P}/tasks/Dig.md`]: card });
+  const text = read(desk.memory, `${B}/Route.canvas`), card = read(desk.memory, `${P}/tasks/GARD-1 Dig the beds.md`);
+  await desk.put({ [`${B}/Plan.canvas`]: without(text, "n-first"), [`${P}/tasks/GARD-1 Dig.md`]: card });
   await desk.store.tidy();
   assert.ok(objects(read(desk.memory, `${B}/Route.canvas`)).includes("n-first"));
   assert.deepEqual(desk.names("boards"), ["Plan.canvas", "Route.canvas"]);
   const { boards, warnings } = await desk.ask("GET", "/p-garden01");
   assert.equal(new Set(boards.map(({ id }) => id)).size, 2);
-  assert.match(warnings.join("\n"), /"Dig" and "Dig the beds" are the same card/);
+  assert.match(warnings.join("\n"), /"GARD-1 Dig" and "GARD-1 Dig the beds" are the same card/);
 });
 
 test("nobody knows if an earlier file of a board is a copy: the version that goes stays in the hidden folder, and a message says so", async () => {
@@ -415,15 +421,15 @@ test("a save that gave a name and did not complete is forgotten at each later st
   await desk.index.save();
   desk.memory.put(log, `${read(desk.memory, log)}\n${JSON.stringify({ soon: { [`Projects${CARD}.md`]: ["Dig the beds", "Dig"] }, at: Date.now() })}\n`); // the journal took the save back
   await desk.open();
-  desk.memory.put(`${P}/tasks/Dig.md`, read(phone.memory, `${P}/tasks/Dig.md`)); // Sync brings the old file while the app is closed
+  desk.memory.put(`${P}/tasks/GARD-1 Dig.md`, read(phone.memory, `${P}/tasks/GARD-1 Dig.md`)); // Sync brings the old file while the app is closed
   await desk.open();
   const { tasks } = await settle(), text = tasks.map(({ body }) => body).join();
   assert.deepEqual([text.includes("From the desk."), text.includes("From the phone.")], [true, true]);
-  assert.ok(desk.names().includes("Dig the beds.md"));
+  assert.ok(desk.names().includes("GARD-1 Dig the beds.md"));
 });
 
 test("Sync merges two times of a card into one that is no date: the texts of both devices still stay", async () => {
-  const file = `${P}/tasks/Dig.md`, { devices: [desk, phone], settle } = await world(garden({ [file]: read(garden(), file).replace(/^updated: .*$/m, "updated: 20277-001-01T199:5757:5454.9833Z") }));
+  const file = `${P}/tasks/GARD-1 Dig.md`, { devices: [desk, phone], settle } = await world(garden({ [file]: read(garden(), file).replace(/^updated: .*$/m, "updated: 20277-001-01T199:5757:5454.9833Z") }));
   await desk.change(CARD, { title: "Water", body: "First line.\n\nFrom the desk.\n\nLast line.\n" });
   await desk.change("/p-garden01", { title: "Beds" });
   await phone.change(CARD, { body: "First line.\n\nFrom the phone.\n\nLast line.\n" });
@@ -432,7 +438,7 @@ test("Sync merges two times of a card into one that is no date: the texts of bot
 });
 
 test("a time that is no date does not prove that the home device knows each version: both texts stay", async () => {
-  const file = `${P}/tasks/Dig.md`, old = read(garden(), file), text = old.replace(/^updated: .*$/m, "updated: 20277-001-01T199:5757:5454.9833Z").replace("First line.\n", "First line.\n\nFrom the desk.\n");
+  const file = `${P}/tasks/GARD-1 Dig.md`, old = read(garden(), file), text = old.replace(/^updated: .*$/m, "updated: 20277-001-01T199:5757:5454.9833Z").replace("First line.\n", "First line.\n\nFrom the desk.\n");
   const { devices: [desk, phone], settle } = await world(garden({ [file]: text }));
   await phone.put({ [file]: old.replace("priority: medium", "priority: high").replace(/^updated: .*$/m, `updated: ${new Date().toISOString()}`) }); // it was away before the log starts
   await desk.change(CARD, { title: "Water" });
@@ -467,9 +473,9 @@ test("a look at the names while this device writes a file in place, as Obsidian 
   await desk.ask("GET", "/p-garden01");
   const [{ id: copy }] = store.copies(), colour = (color) => store.mutate(async () => store.updateOrganisation("o-default", { title: "Ours", color, revision: (await store.read(`/${ORG}`)).revision }));
   const places = () => [store.file("p-garden01", "project"), ...[["tasks", "t-one00001"], ["boards", "b-plan0001"], ["boards", copy]].map(([kind, id]) => store.file("p-garden01", kind, id)), `/Pencils/${store.placeOf("Organisations/o-default.md")}`], right = places();
-  assert.deepEqual(right.slice(1), [`/${P}/tasks/Dig.md`, `/${BOARD}`, `/${COPY}`, `/${ORG}`]);
+  assert.deepEqual(right.slice(1), [`/${P}/tasks/GARD-1 Dig.md`, `/${BOARD}`, `/${COPY}`, `/${ORG}`]);
   const changes = [
-    [`${P}/tasks/Dig.md`, (n) => desk.change(CARD, { priority: ["high", "low"][n] })], [`${P}/project.md`, (n) => desk.change("/p-garden01", { color: `#11111${n}` })], [ORG, (n) => colour(`#22222${n}`)],
+    [`${P}/tasks/GARD-1 Dig.md`, (n) => desk.change(CARD, { priority: ["high", "low"][n] })], [`${P}/project.md`, (n) => desk.change("/p-garden01", { color: `#11111${n}` })], [ORG, (n) => colour(`#22222${n}`)],
     [COPY, (n) => desk.draw(`n-copy${n}`, copy)], [BOARD, (n) => desk.change("/p-garden01/documents/d-brief0001", { title: "Brief", body: `Text ${n}` }).then(() => store.mutate(() => store.repath(`/${BOARD}`, { saved: `Plan ${n}` })))],
   ];
   for (const [path, change] of changes) for (const late of [0, 1]) {
@@ -501,15 +507,15 @@ test("Sync writes the note of a card while its old file joins: no file gets the 
   const { devices: [desk, phone] } = await world(), { store, memory } = desk, { adapter } = memory, { rename } = adapter;
   await phone.change(CARD, { body: "First line.\n\nFrom the phone.\n\nLast line." });
   await desk.change(CARD, { title: "Dig the beds" });
-  const right = `${P}/tasks/Dig the beds.md`, text = read(memory, right);
-  await desk.put({ [`${P}/tasks/Dig.md`]: read(phone.memory, `${P}/tasks/Dig.md`) });
-  adapter.rename = async (from, to) => { await rename.call(adapter, from, to); if (from.endsWith("/Dig.md")) memory.put(right, ""); };
+  const right = `${P}/tasks/GARD-1 Dig the beds.md`, text = read(memory, right);
+  await desk.put({ [`${P}/tasks/GARD-1 Dig.md`]: read(phone.memory, `${P}/tasks/GARD-1 Dig.md`) });
+  adapter.rename = async (from, to) => { await rename.call(adapter, from, to); if (from.endsWith("/GARD-1 Dig.md")) memory.put(right, ""); };
   await store.tidy();
   adapter.rename = rename;
-  assert.deepEqual(desk.names(), ["Dig the beds.md", "Dig.md", "Plant.md"]);
+  assert.deepEqual(desk.names(), ["GARD-1 Dig the beds.md", "GARD-1 Dig.md", "GARD-2 Plant.md"]);
   await desk.put({ [right]: text });
   await store.tidy();
-  assert.deepEqual(desk.names(), ["Dig the beds.md", "Plant.md"]);
+  assert.deepEqual(desk.names(), ["GARD-1 Dig the beds.md", "GARD-2 Plant.md"]);
   assert.match((await desk.ask("GET", CARD)).body, /From the phone/);
 });
 
@@ -553,12 +559,12 @@ test("Sync brings the old folder of a project again while it joins: no folder ge
 for (const start of [false, true]) test(`Sync brings the earlier name of a card at the moment when the card gets it again: the save stops, and both changes stay${start ? ", also after a start" : ""}`, async () => {
   const { devices: [desk, phone] } = await world(), { store, memory } = desk, { move } = store.journal;
   await phone.change(CARD, { body: "First line.\n\nFrom the phone.\n\nLast line." });
-  const text = read(phone.memory, `${P}/tasks/Dig.md`);
+  const text = read(phone.memory, `${P}/tasks/GARD-1 Dig.md`);
   await desk.change(CARD, { title: "Dig the beds" });
   await desk.change(CARD, { tags: ["bed"] });
-  store.journal.move = async function (...values) { store.journal.move = move; memory.put(`${P}/tasks/Dig.md`, text); return move.apply(this, values); };
+  store.journal.move = async function (...values) { store.journal.move = move; memory.put(`${P}/tasks/GARD-1 Dig.md`, text); return move.apply(this, values); };
   await assert.rejects(desk.change(CARD, { title: "Dig" }), /is the name of another file now/);
-  await desk.put({ [`${P}/tasks/Dig.md`]: text });
+  await desk.put({ [`${P}/tasks/GARD-1 Dig.md`]: text });
   if (start) await desk.open();
   await desk.store.tidy();
   const { tasks, warnings } = await desk.ask("GET", "/p-garden01"), one = tasks.find(({ id }) => id === "t-one00001");
@@ -580,7 +586,7 @@ test("Sync writes the note of a project while its old folder is there again: the
     await desk.put({ [note]: text });
     await store.tidy();
     const { tasks, warnings } = await desk.ask("GET", "/p-garden01"), one = tasks.find(({ id }) => id === "t-one00001");
-    assert.deepEqual([one.tags, one.on_disk, warnings], [["bed"], "Projects/Beds/tasks/Dig.md", []], look);
+    assert.deepEqual([one.tags, one.on_disk, warnings], [["bed"], "Projects/Beds/tasks/GARD-1 Dig.md", []], look);
     assert.match(one.body, /From the phone/);
     assert.ok(visible(memory).filter((path) => path.startsWith("Pencils/Projects/")).every((path) => path.startsWith("Pencils/Projects/Beds/")));
   }
@@ -588,35 +594,35 @@ test("Sync writes the note of a project while its old folder is there again: the
 
 test("an earlier file of a card comes back and then stays empty: the later names of the card are in the log, and an old file still joins", async () => {
   const { devices: [desk] } = await world(), { memory } = desk, tasks = `${P}/tasks`;
-  const first = read(memory, `${tasks}/Dig.md`);
+  const first = read(memory, `${tasks}/GARD-1 Dig.md`);
   await desk.change(CARD, { title: "Dig more" });
-  for (const text of [first, ""]) { await desk.put({ [`${tasks}/Dig.md`]: text }); await desk.ask("GET", "/p-garden01"); }
-  const old = read(memory, `${tasks}/Dig more.md`);
+  for (const text of [first, ""]) { await desk.put({ [`${tasks}/GARD-1 Dig.md`]: text }); await desk.ask("GET", "/p-garden01"); }
+  const old = read(memory, `${tasks}/GARD-1 Dig more.md`);
   await desk.change(CARD, { title: "Pond" });
-  assert.deepEqual(visible(memory).filter((path) => path.startsWith(tasks)).map((path) => path.slice(tasks.length + 1)), ["Dig.md", "Plant.md", "Pond.md"]);
-  await desk.put({ [`${tasks}/Dig more.md`]: old.replace("Last line.", "Last line.\n\nFrom the phone.") });
+  assert.deepEqual(visible(memory).filter((path) => path.startsWith(tasks)).map((path) => path.slice(tasks.length + 1)), ["GARD-1 Dig.md", "GARD-1 Pond.md", "GARD-2 Plant.md"]);
+  await desk.put({ [`${tasks}/GARD-1 Dig more.md`]: old.replace("Last line.", "Last line.\n\nFrom the phone.") });
   await desk.store.tidy();
   const one = await desk.ask("GET", CARD);
-  assert.deepEqual([one.title, one.on_disk], ["Pond", "Projects/Garden/tasks/Pond.md"]);
+  assert.deepEqual([one.title, one.on_disk], ["Pond", "Projects/Garden/tasks/GARD-1 Pond.md"]);
   assert.match(one.body, /From the phone/);
-  assert.deepEqual(visible(memory).filter((path) => path.startsWith(tasks)).map((path) => path.slice(tasks.length + 1)), ["Dig.md", "Plant.md", "Pond.md"]);
-  assert.equal(read(memory, `${tasks}/Dig.md`), "");
+  assert.deepEqual(visible(memory).filter((path) => path.startsWith(tasks)).map((path) => path.slice(tasks.length + 1)), ["GARD-1 Dig.md", "GARD-1 Pond.md", "GARD-2 Plant.md"]);
+  assert.equal(read(memory, `${tasks}/GARD-1 Dig.md`), "");
 });
 
 test("Sync writes a card in the new folder of its project while the old folder has an old file of it: no second file", async () => {
   for (const title of ["Dig", "Pond"]) {
-    const { devices: [desk, phone] } = await world(), { memory } = desk, file = `Pencils/Projects/Beds/tasks/${title}.md`;
+    const { devices: [desk, phone] } = await world(), { memory } = desk, file = `Pencils/Projects/Beds/tasks/GARD-1 ${title}.md`;
     await phone.change(CARD, { body: "First line.\n\nFrom the phone.\n\nLast line." });
     await desk.change("/p-garden01", { title: "Beds" });
     await desk.change(CARD, { title, tags: ["bed"] });
-    const text = read(memory, file), names = desk.names(), old = read(phone.memory, `${P}/tasks/Dig.md`);
+    const text = read(memory, file), names = desk.names(), old = read(phone.memory, `${P}/tasks/GARD-1 Dig.md`);
     desk.store.patience = 60_000;
     for (const look of ["first", "in the turn"]) {
-      await desk.put({ [`${P}/tasks/Dig.md`]: old, [file]: "" }); // in a test, each file is some years old
+      await desk.put({ [`${P}/tasks/GARD-1 Dig.md`]: old, [file]: "" }); // in a test, each file is some years old
       memory.files.get(file).stat.mtime = Date.now();
       if (look === "first") await desk.ask("GET", "/p-garden01");
       await desk.store.tidy();
-      assert.deepEqual(visible(memory).filter((path) => path.startsWith("Pencils/Projects/Beds/tasks/") && !path.endsWith("/Plant.md")), [file], look);
+      assert.deepEqual(visible(memory).filter((path) => path.startsWith("Pencils/Projects/Beds/tasks/") && !path.endsWith("/GARD-2 Plant.md")), [file], look);
       await desk.put({ [file]: text });
       await desk.store.tidy();
       const one = await desk.ask("GET", CARD);
@@ -624,21 +630,21 @@ test("Sync writes a card in the new folder of its project while the old folder h
       assert.match(one.body, /From the phone/);
     }
     // A file that stays empty does not stop the join for ever.
-    await desk.put({ [`${P}/tasks/Dig.md`]: old, [file]: "" });
+    await desk.put({ [`${P}/tasks/GARD-1 Dig.md`]: old, [file]: "" });
     await desk.store.tidy();
     assert.match((await desk.ask("GET", CARD)).body, /From the phone/);
   }
 });
 
 test("a file that has no ID for a moment changes nothing in the log of the names", async () => {
-  const { devices: [desk] } = await world(), { memory } = desk, log = "Pencils/.pencils/renames.jsonl", key = `Projects${CARD}.md`, tasks = `${P}/tasks`, text = read(memory, `${tasks}/Dig.md`);
+  const { devices: [desk] } = await world(), { memory } = desk, log = "Pencils/.pencils/renames.jsonl", key = `Projects${CARD}.md`, tasks = `${P}/tasks`, text = read(memory, `${tasks}/GARD-1 Dig.md`);
   const last = () => read(memory, log).split("\n").filter(Boolean).map((line) => JSON.parse(line).names?.[key]).filter(Boolean).at(-1), look = async (files) => { await desk.put(files); await desk.ask("GET", "/p-garden01"); };
-  await look({ [`${tasks}/Dig.md`]: "" });
-  await look({ [`${tasks}/Dig.md`]: undefined, [`${tasks}/Pond.md`]: text });
-  assert.deepEqual(last(), ["Dig", "Pond"]);
+  await look({ [`${tasks}/GARD-1 Dig.md`]: "" });
+  await look({ [`${tasks}/GARD-1 Dig.md`]: undefined, [`${tasks}/Pond.md`]: text });
+  assert.deepEqual(last(), ["GARD-1 Dig", "Pond"]);
   await look({ [`${tasks}/Pool.md`]: text });
   await look({ [`${tasks}/Pond.md`]: undefined, [`${tasks}/Pool.md`]: "" });
-  assert.deepEqual(last(), ["Dig", "Pond"]);
+  assert.deepEqual(last(), ["GARD-1 Dig", "Pond"]);
   await look({ [`${tasks}/Pond.md`]: text, [`${tasks}/Pool.md`]: text });
   await look({ [`${tasks}/Pool.md`]: "" });
   await look({ [`${tasks}/Pool.md`]: undefined });
@@ -656,7 +662,7 @@ test("a file that has no ID for a moment changes nothing in the log of the names
 
 test("a person copies a project folder under an earlier name, and Sync brings another old folder back: the other projects still join", async () => {
   const { devices: [desk] } = await world(), { store, memory } = desk, under = (folder) => Object.fromEntries(visible(memory).filter((path) => path.startsWith(`${folder}/`)).map((path) => [path, read(memory, path)]));
-  const old = under(P), shed = await desk.ask("POST", "", { title: "Shed" }), card = await desk.ask("POST", `/${shed.id}/tasks`, { title: "Paint" }), paint = "Pencils/Projects/Shed/tasks/Paint.md", stray = read(memory, paint);
+  const old = under(P), shed = await desk.ask("POST", "", { title: "Shed" }), card = await desk.ask("POST", `/${shed.id}/tasks`, { title: "Paint" }), paint = "Pencils/Projects/Shed/tasks/SHED-1 Paint.md", stray = read(memory, paint);
   await desk.change(`/${shed.id}/tasks/${card.id}`, { title: "Paint it" });
   for (const title of ["Yard", "Beds"]) await desk.change("/p-garden01", { title });
   const copy = Object.fromEntries(Object.entries(under("Pencils/Projects/Beds")).map(([path, text]) => [path.replace("/Beds/", "/Yard/"), text]));
@@ -669,7 +675,7 @@ test("a person copies a project folder under an earlier name, and Sync brings an
 });
 
 test("Sync writes the right file of a card after the join looked at it: the join waits", async () => {
-  const { devices: [desk, phone] } = await world(), { store, memory } = desk, { adapter } = memory, { list } = adapter, old = `${P}/tasks/Dig.md`, right = `${P}/tasks/Dig the beds.md`;
+  const { devices: [desk, phone] } = await world(), { store, memory } = desk, { adapter } = memory, { list } = adapter, old = `${P}/tasks/GARD-1 Dig.md`, right = `${P}/tasks/GARD-1 Dig the beds.md`;
   await phone.change(CARD, { body: "First line.\n\nFrom the phone.\n\nLast line." });
   await desk.change(CARD, { title: "Dig the beds", tags: ["bed"] });
   const text = read(memory, right);
@@ -685,7 +691,7 @@ test("Sync writes the right file of a card after the join looked at it: the join
   await desk.put({ [right]: text });
   await store.tidy();
   const one = await desk.ask("GET", CARD);
-  assert.deepEqual([one.tags, desk.names().filter((name) => name.startsWith("Dig"))], [["bed"], ["Dig the beds.md"]]);
+  assert.deepEqual([one.tags, desk.names().filter((name) => name.startsWith("GARD-1"))], [["bed"], ["GARD-1 Dig the beds.md"]]);
   assert.match(one.body, /From the phone/);
 });
 
@@ -708,17 +714,17 @@ test("a look at the names while Pencils writes a document from a board, or the n
 
 // The project Garden is now Beds, and the card Dig is now "Dig the beds". Sync brings the old folder back, with a change of the phone.
 const comesBack = async () => {
-  const { devices: [desk, phone] } = await world(), { memory } = desk, tasks = "Pencils/Projects/Beds/tasks", right = `${tasks}/Dig the beds.md`;
+  const { devices: [desk, phone] } = await world(), { memory } = desk, tasks = "Pencils/Projects/Beds/tasks", right = `${tasks}/GARD-1 Dig the beds.md`;
   await phone.change(CARD, { body: "First line.\n\nFrom the phone.\n\nLast line." });
-  const old = Object.fromEntries(visible(phone.memory).filter((path) => path.startsWith(`${P}/`)).map((path) => [path, read(phone.memory, path)])), dig = read(memory, `${P}/tasks/Dig.md`);
+  const old = Object.fromEntries(visible(phone.memory).filter((path) => path.startsWith(`${P}/`)).map((path) => [path, read(phone.memory, path)])), dig = read(memory, `${P}/tasks/GARD-1 Dig.md`);
   await desk.change(CARD, { title: "Dig the beds", tags: ["bed"] });
   await desk.change("/p-garden01", { title: "Beds" });
   return { desk, memory, tasks, right, old, dig, list: () => visible(memory).filter((path) => path.startsWith("Pencils/Projects/") && path.includes("/tasks/")).map((path) => path.slice(17)) };
 };
 
 test("Sync writes an old file of a card again while it joins: the join waits, and there is no third file", async () => {
-  const { desk, memory, tasks, right, old, dig, list } = await comesBack(), { adapter } = memory, { process: step } = adapter, file = `${tasks}/Dig.md`, text = dig.replace("priority: medium", "priority: high");
-  const fresh = old[`${P}/tasks/Plant.md`].replace("t-two00001", "t-new00001").replace("title: Plant", "title: A new card"); // the join reads the names again after it
+  const { desk, memory, tasks, right, old, dig, list } = await comesBack(), { adapter } = memory, { process: step } = adapter, file = `${tasks}/GARD-1 Dig.md`, text = dig.replace("priority: medium", "priority: high");
+  const fresh = old[`${P}/tasks/GARD-2 Plant.md`].replace("t-two00001", "t-new00001").replace("title: Plant", "title: A new card"); // the join reads the names again after it
   delete old[`${P}/project.md`]; // Sync brings only the files that the phone changed
   await desk.put({ [`${P}/tasks/A new card.md`]: fresh, ...old, [file]: text });
   let again = 0;
@@ -727,7 +733,7 @@ test("Sync writes an old file of a card again while it joins: the join waits, an
   adapter.process = step;
   assert.ok(again);
   await desk.store.tidy();
-  assert.deepEqual(list().filter((path) => path.includes("Dig") || path.startsWith("Garden")), ["Beds/tasks/Dig the beds.md"]);
+  assert.deepEqual(list().filter((path) => path.includes("Dig") || path.startsWith("Garden")), ["Beds/tasks/GARD-1 Dig the beds.md"]);
   const one = await desk.ask("GET", CARD);
   assert.deepEqual([one.tags, one.priority], [["bed"], "high"]);
   assert.match(one.body, /From the phone/);
@@ -745,7 +751,7 @@ for (const [what, part] of Object.entries({ "a part of it": (text) => text.slice
     Object.assign(adapter, { write, remove });
     assert.deepEqual([turn, wait], [2, true]);
     await desk.store.tidy();
-    assert.deepEqual(list().filter((path) => path.includes("Dig") || path.startsWith("Garden")), ["Beds/tasks/Dig the beds.md"]);
+    assert.deepEqual(list().filter((path) => path.includes("Dig") || path.startsWith("Garden")), ["Beds/tasks/GARD-1 Dig the beds.md"]);
     const one = await desk.ask("GET", CARD);
     assert.equal(one.priority, "high");
     assert.match(one.body, /From the phone/);
@@ -758,7 +764,7 @@ for (const end of ["id", "kind", "created"]) for (const looks of Array.from({ le
     desk.store.patience = 60_000;
     const next = read(memory, right).replace("priority: medium", "priority: high");
     let left = 0;
-    adapter.rename = async (from, to) => { await rename.call(adapter, from, to); if (from.endsWith("/Dig.md") && to.includes(".pencils/old/")) { left = looks; memory.put(right, next.slice(0, next.indexOf(`\n${end}:`))); memory.files.get(right).stat.mtime = Date.now(); } }; // a file that Sync writes now has the time of now, and after it the time of the other device
+    adapter.rename = async (from, to) => { await rename.call(adapter, from, to); if (from.endsWith("/GARD-1 Dig.md") && to.includes(".pencils/old/")) { left = looks; memory.put(right, next.slice(0, next.indexOf(`\n${end}:`))); memory.files.get(right).stat.mtime = Date.now(); } }; // a file that Sync writes now has the time of now, and after it the time of the other device
     const look = (path) => { if (path === right && left && !--left) memory.put(right, next); };
     adapter.read = async (path) => { const text = await open.call(adapter, path); look(path); return text; };
     adapter.stat = async (path) => { look(path); return stat.call(adapter, path); };
@@ -766,14 +772,14 @@ for (const end of ["id", "kind", "created"]) for (const looks of Array.from({ le
     Object.assign(adapter, { rename, read: open, stat });
     if (left) memory.put(right, next);
     await desk.store.tidy();
-    assert.deepEqual(list().filter((path) => path.includes("Dig") || path.startsWith("Garden")), ["Beds/tasks/Dig the beds.md"]);
+    assert.deepEqual(list().filter((path) => path.includes("Dig") || path.startsWith("Garden")), ["Beds/tasks/GARD-1 Dig the beds.md"]);
     const one = await desk.ask("GET", CARD);
     assert.equal(one.priority, "high");
     assert.match(one.body, /From the phone/);
   });
 
 test("a join that cannot save, for example on a full disk, says so and puts the old file back", async (t) => {
-  const { desk, memory, old } = await comesBack(), { adapter } = memory, { write } = adapter, said = quiet(t), file = Object.keys(old).find((path) => path.endsWith("/Dig.md"));
+  const { desk, memory, old } = await comesBack(), { adapter } = memory, { write } = adapter, said = quiet(t), file = Object.keys(old).find((path) => path.endsWith("/GARD-1 Dig.md"));
   await desk.put(old);
   adapter.write = async (to, data) => { if (to.includes(".pencils/tmp/") && data.includes("From the phone")) throw new Error("No space left"); await write.call(adapter, to, data); };
   assert.equal(await desk.store.tidy(), true);
@@ -782,22 +788,22 @@ test("a join that cannot save, for example on a full disk, says so and puts the 
   assert.match(read(memory, file), /From the phone/);
 });
 
-for (const [what, copies] of Object.entries({ "another name": ["Dig copy"], "an earlier name": ["Dig"], "an earlier name, and Sync brings an old file": ["Dig", "Dig it"] }))
+for (const [what, copies] of Object.entries({ "another name": ["Dig copy"], "an earlier name": ["GARD-1 Dig"], "an earlier name, and Sync brings an old file": ["GARD-1 Dig", "GARD-1 Dig it"] }))
   test(`a person copies a card under ${what}: the join of the old folder ends, and nothing is lost`, async () => {
     const { desk, memory, tasks, right, old, dig, list } = await comesBack();
     if (copies.length > 1) { await desk.change(CARD, { title: "Dig it" }); await desk.change(CARD, { title: "Dig the beds" }); }
     const text = read(memory, right);
     await desk.put({ ...old, [`${tasks}/${copies[0]}.md`]: text, ...(copies[1] && { [`${tasks}/${copies[1]}.md`]: dig }) });
     assert.equal(await desk.store.tidy(), false);
-    assert.deepEqual(list(), ["Dig the beds", ...copies, "Plant"].map((name) => `Beds/tasks/${name}.md`).sort());
+    assert.deepEqual(list(), ["GARD-1 Dig the beds", ...copies, "GARD-2 Plant"].map((name) => `Beds/tasks/${name}.md`).sort());
     assert.equal(read(memory, right), text);
     assert.ok([...memory.files.keys()].some((path) => path.includes(".pencils/old/") && read(memory, path).includes("From the phone")));
-    assert.deepEqual(desk.said.filter(({ title }) => title !== "Plan"), [{ title: "Dig", copy: null }]);
+    assert.deepEqual(desk.said.filter(({ title }) => title !== "Plan"), [{ title: "GARD-1 Dig", copy: null }]);
   });
 
 for (const [what, time] of Object.entries({ "a time that is no date": "updated: 20277-001-01T22:22:11:39.351Z", "no time": "", "a damaged time": "updated: [2026-12-02T10", "two times": "updated: 2026-12-02T10:00:00.000Z\nupdated: 2026-12-03T10:00:00.000Z" }))
   test(`an old file with ${what} is not the newest version of its card: the later text of the home device stays`, async () => {
-    const { devices: [desk, phone], settle } = await world(), { memory } = desk, file = `${P}/tasks/Dig.md`;
+    const { devices: [desk, phone], settle } = await world(), { memory } = desk, file = `${P}/tasks/GARD-1 Dig.md`;
     await phone.change(CARD, { body: "First line.\n\nFrom the phone.\n\nLast line." });
     await desk.change(CARD, { title: "Dig the beds" });
     await desk.change(CARD, { body: "First line.\n\nFrom the desk.\n\nLast line." });
@@ -815,7 +821,7 @@ for (const [what, time] of Object.entries({ "a time that is no date": "updated: 
   });
 
 test("the time of an old file says which version the other device changed: a value that the home device had for a while after it is a change of that device", async () => {
-  const { devices: [desk, phone], settle } = await world(), file = `${P}/tasks/Dig.md`;
+  const { devices: [desk, phone], settle } = await world(), file = `${P}/tasks/GARD-1 Dig.md`;
   await phone.change(CARD, { priority: "high" });
   await phone.change(CARD, { body: "First line.\n\nFrom the phone.\n\nLast line." });
   const text = read(phone.memory, file);
@@ -842,7 +848,7 @@ test("a project or a card that a phone puts back from Trash has its title as the
   assert.deepEqual([folders(desk), folders(phone)], [["Beds"], ["Beds"]]);
   await phone.remove(CARD);
   await back();
-  assert.ok(desk.names().includes("Dig the beds.md") && phone.names().includes("Dig the beds.md"), desk.names().join());
+  assert.ok(desk.names().includes("GARD-1 Dig the beds.md") && phone.names().includes("GARD-1 Dig the beds.md"), desk.names().join());
 });
 
 // Empties a file (or leaves a part of it) when the join starts to compare, or some looks later, as Sync does. It is complete after so many looks.
@@ -857,7 +863,7 @@ const during = (memory, file, looks, part = () => "", before = 0) => {
 const PHONE = "First line.\n\nFrom the phone.\n\nLast line.";
 
 test("two dates of two devices that do not fit together: the other changes of the phone stay, and a message says that one went", async () => {
-  const { devices: [desk, phone] } = await world(), file = `${P}/tasks/Dig.md`;
+  const { devices: [desk, phone] } = await world(), file = `${P}/tasks/GARD-1 Dig.md`;
   await phone.change(CARD, { due: "2026-12-10", priority: "high", status: "done" });
   await desk.change(CARD, { title: "Dig the beds", start: "2026-12-20" });
   await desk.put({ [file]: read(phone.memory, file) });
@@ -870,7 +876,7 @@ test("two dates of two devices that do not fit together: the other changes of th
 for (const [what, part] of Object.entries({ "is empty": () => "", "has only its first lines": (text) => text.slice(0, text.indexOf("\nkind:") + 9) })) for (const before of [0, 1, 2, 3]) for (const looks of [1, 2, 3, 4])
   test(`the note of the project ${what} while a card joins, after ${before} looks and for ${looks}: no change of the phone goes away`, async () => {
     const config = { ...SCHEMA, statuses: ["todo", "on-hold", "done"] };
-    const { devices: [desk, phone] } = await world(garden({ [`${P}/project.md`]: project(`schema: ${JSON.stringify(config)}\n`) })), file = `${P}/tasks/Dig.md`;
+    const { devices: [desk, phone] } = await world(garden({ [`${P}/project.md`]: project(`schema: ${JSON.stringify(config)}\n`) })), file = `${P}/tasks/GARD-1 Dig.md`;
     await phone.change(CARD, { status: "on-hold", priority: "high", body: PHONE });
     await desk.change(CARD, { title: "Dig the beds", tags: ["bed"] });
     await desk.put({ [file]: read(phone.memory, file) });
@@ -883,7 +889,7 @@ for (const [what, part] of Object.entries({ "is empty": () => "", "has only its 
     const one = await desk.ask("GET", CARD);
     assert.deepEqual([one.status, one.priority, one.tags], ["on-hold", "high", ["bed"]]);
     assert.match(one.body, /From the phone/);
-    assert.deepEqual(desk.names(), ["Dig the beds.md", "Plant.md"]);
+    assert.deepEqual(desk.names(), ["GARD-1 Dig the beds.md", "GARD-2 Plant.md"]);
   });
 
 for (const looks of [1, 2, 3, 4, 5])
@@ -926,7 +932,7 @@ test("a file that stays empty ends the wait after some minutes, with a message w
 });
 
 test("an old file with a damaged time, and a text of the home device from ten days ago: both texts stay", async () => {
-  const { devices: [desk, phone] } = await world(), { memory } = desk, file = `${P}/tasks/Dig.md`;
+  const { devices: [desk, phone] } = await world(), { memory } = desk, file = `${P}/tasks/GARD-1 Dig.md`;
   await phone.change(CARD, { priority: "high", body: PHONE });
   await desk.change(CARD, { priority: "high", body: "First line.\n\nFrom the desk.\n\nLast line." });
   await desk.change(CARD, { title: "Dig the beds" });
@@ -939,7 +945,7 @@ test("an old file with a damaged time, and a text of the home device from ten da
 
 for (const mark of ['"', "'"])
   test(`a time in ${mark === '"' ? "double" : "single"} quotes is a correct time of an old file`, async () => {
-    const { devices: [desk, phone] } = await world(), file = `${P}/tasks/Dig.md`;
+    const { devices: [desk, phone] } = await world(), file = `${P}/tasks/GARD-1 Dig.md`;
     await phone.change(CARD, { priority: "high" });
     await phone.change(CARD, { body: PHONE });
     await new Promise((done) => setTimeout(done, 5));
@@ -952,7 +958,7 @@ for (const mark of ['"', "'"])
   });
 
 test("a write that stops in the middle of the file each time is in the log, and the old file stays", async (t) => {
-  const { desk, memory, right, old } = await comesBack(), { adapter } = memory, { process: step } = adapter, said = quiet(t), file = Object.keys(old).find((path) => path.endsWith("/Dig.md"));
+  const { desk, memory, right, old } = await comesBack(), { adapter } = memory, { process: step } = adapter, said = quiet(t), file = Object.keys(old).find((path) => path.endsWith("/GARD-1 Dig.md"));
   await desk.put(old);
   desk.store.patience = 60_000;
   adapter.process = async (to, run) => { const text = run(await adapter.read(to)), full = to === right && text.includes("From the phone"); await adapter.write(to, full ? text.slice(0, 40) : text); if (full) { memory.files.get(to).stat.mtime = Date.now(); throw new Error("Input/output error"); } };
@@ -973,7 +979,7 @@ test("two attachments with one name: the file of the home device stays, and a me
 });
 
 test("a new card whose two times differ by one millisecond is known from its start: the change of the phone stays, with no message", async () => {
-  const file = `${P}/tasks/Dig.md`, at = Date.now() - 60_000, time = (more) => new Date(at + more).toISOString();
+  const file = `${P}/tasks/GARD-1 Dig.md`, at = Date.now() - 60_000, time = (more) => new Date(at + more).toISOString();
   const { devices: [desk, phone] } = await world(garden({ [file]: note("t-one00001", "Dig", 1).replace(/^created: .*$/m, `created: ${time(0)}`).replace(/^updated: .*$/m, `updated: ${time(1)}`) }));
   await phone.change(CARD, { priority: "high" });
   await desk.change(CARD, { title: "Dig the beds" });
@@ -984,18 +990,18 @@ test("a new card whose two times differ by one millisecond is known from its sta
 });
 
 test("the note of a project that stays cut does not hold the join for ever: a message, and the other project joins", async () => {
-  const other = "Pencils/Projects/Yard", file = `${P}/tasks/Dig.md`, move = (text) => text.replaceAll("p-garden01", "p-yard0001");
-  const { devices: [desk, phone] } = await world(garden({ [`${other}/project.md`]: move(project()).replace("title: Garden", "title: Yard").replace("key: GARD", "key: YARD").replace("saved_as: Garden", "saved_as: Yard"), [`${other}/tasks/Mow.md`]: move(note("t-mow00001", "Mow", 1)) }));
+  const other = "Pencils/Projects/Yard", file = `${P}/tasks/GARD-1 Dig.md`, move = (text) => text.replaceAll("p-garden01", "p-yard0001");
+  const { devices: [desk, phone] } = await world(garden({ [`${other}/project.md`]: move(project()).replace("title: Garden", "title: Yard").replace("key: GARD", "key: YARD").replace("saved_as: Garden", "saved_as: Yard"), [`${other}/tasks/YARD-1 Mow.md`]: move(note("t-mow00001", "Mow", 1)).replaceAll("GARD-", "YARD-") }));
   await phone.change(CARD, { body: PHONE });
   await phone.change("/p-yard0001/tasks/t-mow00001", { priority: "high" });
-  const old = Object.fromEntries([file, `${other}/tasks/Mow.md`].map((path) => [path, read(phone.memory, path)]));
+  const old = Object.fromEntries([file, `${other}/tasks/YARD-1 Mow.md`].map((path) => [path, read(phone.memory, path)]));
   await desk.change(CARD, { title: "Dig the beds" });
   await desk.change("/p-yard0001/tasks/t-mow00001", { title: "Mow the grass" });
   const text = read(desk.memory, `${P}/project.md`);
   await desk.put({ ...old, [`${P}/project.md`]: text.slice(0, text.indexOf("\nkind:") + 9) });
   await desk.store.tidy();
   assert.equal((await desk.ask("GET", "/p-yard0001/tasks/t-mow00001")).priority, "high");
-  assert.deepEqual(desk.said, [{ title: "Dig the beds", copy: null }]);
+  assert.deepEqual(desk.said, [{ title: "GARD-1 Dig the beds", copy: null }]);
 });
 
 test("the note of a project that both devices changed by hand has no time: the colour of the home device and the view of the phone stay", async () => {

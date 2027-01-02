@@ -1,10 +1,11 @@
 // Two or three devices work with and without a connection, and the home device gives the files their names. No written
-// word goes, each device has the same files at the end, and each file has its title as the name.
+// word goes, each device has the same files at the end, and each file has the name that Pencils gives it. In each second run
+// the cards have only their title as the name at the start, as before F0.25-23.
 // SEED=7 repeats one run and shows its steps. SECONDS=40 looks for more.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import YAML from "yaml";
-import { readableName } from "../../server/names.js";
+import { readableName, wantedName } from "../../server/names.js";
 import * as one from "../dist/test-host.mjs";
 import * as two from "../dist/test-host.mjs?two";
 import * as three from "../dist/test-host.mjs?three"; // each copy of the code knows one vault
@@ -16,7 +17,9 @@ async function run(seed, log = null) {
   let state = (seed * 2654435761) >>> 0, count = 0;
   let home = 0, homes = 0;
   const pick = (n) => { state = (state * 1664525 + 1013904223) >>> 0; return Math.floor((state / 4294967296) * n); };
-  const base = garden(), deleted = new Set(), cloud = new Map(visible(base).map((path) => [path, read(base, path)])), words = new Set(), history = [];
+  const base = garden(), before = seed % 2 === 0;
+  if (before) for (const path of visible(base)) { const text = read(base, path).replaceAll(/(?<=\/tasks\/|^saved_as: )GARD-\d+ /gm, ""); base.files.delete(path); base.put(path.replace(/GARD-\d+ /, ""), text); }
+  const deleted = new Set(), cloud = new Map(visible(base).map((path) => [path, read(base, path)])), words = new Set(), history = [];
   const open = (device) => { const { memory, kind, at } = device; device.store = kind.makeStore({ adapter: memory.adapter, vault: memory.vault }, "Pencils", { home: at === home, device: `dev${at}`, person: `Device ${at}` }); device.index = kind.indexFile(device.store, memory.adapter, ".obsidian/plugins/pencils/index.json"); return device.index.load(); };
   const devices = KINDS.slice(0, 2 + pick(2)).map((kind, at) => ({ kind, at, memory: base.copy(), seen: new Map(cloud) }));
   const ask = async ({ kind, store }, method, url, body) => { const { status, body: text } = await kind.dispatch(store, { method, url: `/api/projects${url}`, body: body && JSON.stringify(body) }); return { status, data: JSON.parse(text) }; };
@@ -109,8 +112,8 @@ async function run(seed, log = null) {
     const unknown = (text) => homes && /are the same (card|document|board)/.test(text);
     assert.deepEqual([status, data.error, data.warnings?.filter((text) => !lost(text) && !unknown(text))], [200, undefined, []], `device ${device.at}`);
     for (const one of [...data.tasks, ...data.documents, ...data.boards, data.project]) {
-      const name = (one.on_disk ?? one.file).split("/").pop().replace(/\.(md|canvas)$/, ""), want = readableName(one.title);
-      assert.ok(name.toLowerCase().startsWith(want.toLowerCase()) && /^( \d+)?$/.test(name.slice(want.length)), `"${name}" has the title "${one.title}"`);
+      const name = (one.on_disk ?? one.file).split("/").pop().replace(/\.(md|canvas)$/, ""), wants = [wantedName(one), ...(before && { "t-one00001": "dig", "t-two00001": "plant" }[one.id] === one.title.toLowerCase() ? [readableName(one.title)] : [])];
+      assert.ok(wants.some((want) => name.toLowerCase().startsWith(want.toLowerCase()) && /^( \d+)?$/.test(name.slice(want.length))), `"${name}" has the title "${one.title}"`);
     }
   }
 }
