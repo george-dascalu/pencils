@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.25.18 — 2027-01-02
 
 ### Added
 - **F0.25-18** In Obsidian, a message tells you when a newer version of Pencils is on this device, and its button **Restart** loads it.
