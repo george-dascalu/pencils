@@ -60,13 +60,17 @@ export class WriteJournal {
   }
   // The record moves into the journal of this program first. So the other one cannot write "committed" into it any more, and a stop here is a stop in a save of this program.
   async claim(journal) {
-    const inside = (file) => this.store.safe(path.join(this.store.root, file)), sure = async () => this.store.saving.touch();
+    const { root } = this.store, sure = async () => this.store.saving.touch();
+    const usable = async ({ files, moves }) => {
+      for (const file of files) await this.store.safe(path.join(root, file.path));
+      for (const file of moves.flatMap(({ source, target }) => [path.join(root, source), path.join(root, target)])) { await this.store.safe(file); await this.fingerprint(file).catch(none); }
+    };
     await fs.mkdir(this.root, { recursive: true });
     for (const id of await fs.readdir(journal).catch(none)) if (ID.test(id)) try {
       const record = await this.record(id, journal);
       if (record?.phase === "conflict") continue;
-      // Such as a folder that is a symbolic link: this program cannot use it, so its owner repairs it. The other projects go on.
-      const refused = record && await Promise.all([...record.files.map((file) => file.path), ...record.moves.flatMap(({ source, target }) => [source, target])].map(inside)).then(() => false, (error) => { if (error.status !== 400) throw error; return true; });
+      // Such as a folder that is a symbolic link, or has one in it: this program cannot use it, so its owner repairs it. The other projects go on.
+      const refused = record && await usable(record).then(() => false, (error) => { if (error.status !== 400) throw error; return true; });
       if (refused) continue;
       await sure();
       await fs.rename(path.join(journal, id), path.join(this.root, id), sure);
@@ -232,12 +236,13 @@ export class WriteJournal {
     if (temporary) item.temporary = path.relative(this.store.root, temporary);
     await this.persist();
   }
+  // Without hidden files, such as .DS_Store: Obsidian does not list them, and the two programs must find the same.
   async fingerprint(file) {
     const stat = await fs.lstat(file);
     if (stat.isSymbolicLink())
       throw new Problem(400, "Journal moves cannot follow symlinks.");
     if (stat.isDirectory()) {
-      const entries = (await fs.readdir(file)).sort(),
+      const entries = (await fs.readdir(file)).filter((name) => !name.startsWith(".")).sort(),
         parts = [];
       for (const name of entries)
         parts.push(`${name}:${await this.fingerprint(path.join(file, name))}`);

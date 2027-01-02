@@ -344,7 +344,7 @@ for (const how of ["stops", "has a full disk"]) test(`the app ${how} while it ta
   const { journal, saving: lock } = store.of(id), add = (one) => one.mutate(() => one.createTask(id, { title: "Plant" }), { project: id });
   lock.patience = 100;
   const begun = new Promise((done) => { journal.repair = async () => { done(); if (how !== "stops") throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" }); await new Promise(() => {}); }; }), first = add(store);
-  if (how === "stops") { await begun; clearInterval(lock.beat); store.close(); for (const one of [journal, store.journal]) await one.handle?.close(); } else await assert.rejects(first, { code: "ENOSPC" });
+  if (how === "stops") { await begun; clearInterval(lock.beat); store.close(); for (const one of [journal, store.journal]) await one.handle?.close(); } else await assert.rejects(first, /ENOSPC/);
   const again = app();
   await again.init();
   await add(again);
@@ -363,6 +363,24 @@ test("Obsidian stops in a save of a folder that the app cannot use: the app save
   store.of(garden.id).saving.patience = 100;
   await store.mutate(() => store.createTask(garden.id, { title: "Plant" }), { project: garden.id });
   assert.equal((await fs.readdir(desk.journal.root)).length, 1); // Obsidian takes it back at its start
+});
+
+// Obsidian lists no hidden files and follows a link, so the app sees more in the folder than the plugin did.
+for (const inside of ["hidden file", "link"]) test(`Obsidian stops after it gave a project folder with a ${inside} its new name: the app ${inside === "link" ? "saves in the other projects" : "takes that back"}`, async (t) => {
+  const { store, desk, garden, folder, root } = await setUp(t, { adapter: true }), id = garden.id, { journal } = desk, { move } = journal, far = await desk.mutate(() => desk.createProject({ title: "Far" })), app = store.of(id);
+  app.changed(null);
+  await store.list(); // the page of the app shows the new project
+  const stopped = new Promise((done) => { journal.move = async (...files) => { await move.apply(journal, files); done(); await new Promise(() => {}); }; }), { revision } = (await desk.snapshot(id)).project;
+  desk.mutate(() => desk.updateProject(id, { title: "Yard", revision }));
+  await stopped;
+  const yard = path.join(folder, "Projects", "Yard");
+  if (inside === "link") { await fs.mkdir(path.join(root, "pictures")); await fs.symlink(path.join(root, "pictures"), path.join(yard, "pictures")); } else await fs.writeFile(path.join(yard, ".DS_Store"), "x");
+  clearInterval(desk.saving.beat);
+  app.saving.patience = 100;
+  await store.mutate(() => store.createTask(far.id, { title: "Plant" }), { project: far.id });
+  assert.deepEqual(await app.journal.issues(), []);
+  assert.equal((await fs.readdir(journal.root)).length, inside === "link" ? 1 : 0); // Obsidian takes that one back at its start
+  assert.deepEqual((await fs.readdir(path.join(folder, "Projects"))).sort(), ["Far", inside === "link" ? "Yard" : "Garden"]);
 });
 
 test("after a lost lock between two new names, the list has the old titles at once", async (t) => {
