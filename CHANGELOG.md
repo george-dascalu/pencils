@@ -2,6 +2,11 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Fixed
+- **F0.25-1** An unsaved change of a tab that you closed stays until it is saved or you choose. A new tab takes such a change over. Before, the new tab kept it only in its memory. When the change waited in **Recovery & backups** for your choice, a reload of the page lost it without a sign.
+
 ## 0.24.95 — 2027-01-01
 
 ### Fixed
