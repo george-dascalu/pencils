@@ -96,6 +96,7 @@ installEdgeSwipeGuard({
 installPageZoomGuard();
 installMotion();
 installAxisLockedScroll("#view-content > .table-scroll");
+installAxisLockedScroll("#view-content > .task-timeline > .timeline-scroll", { sideways: true, busy: () => state.toolDragging });
 installEditableControlGuard();
 installOverflowTitles();
 installQuietScrollbars();

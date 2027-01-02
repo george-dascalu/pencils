@@ -20,6 +20,14 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 - **F0.25-15** In the dates of a card, a press on a text of the panel no longer closes the panel, and a year that you type keeps all its digits.
 
 ### Fixed
+- **F0.25-13** On iPhone and iPad, a swipe in Week, the Planner and the Timeline has one direction, as in the Table.
+  - The first movement chooses: the days, or the hours and the rows. The swipe keeps that direction when your finger turns.
+  - A fast swipe goes on past your finger, slows down, and stops on a day.
+- **F0.25-14** In Week, the hours stay where they are when a day with many all-day cards leaves the view. Before, they went to the top.
+
+## 0.25.12 — 2027-01-02
+
+### Fixed
 - **F0.25-12** A warning or the line "Local server unavailable" no longer breaks the view below it.
   - Before, Week, Table, Kanban, Tree and Documents had only a part of the page then, and Timeline had nothing. This was so in the app and in Obsidian, and most visible on a phone.
   - The bar of the view keeps its place and its width.

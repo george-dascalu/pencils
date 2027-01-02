@@ -522,6 +522,16 @@ test("a press on an all-day card right after a swipe keeps hold of that card", a
   expect(await bar.evaluate((el) => el.classList.contains("calendar-armed")), "the pressed card is still on the page").toBe(true);
 });
 
+// The strip shows a part of many cards. Its full height counted, so the hours went to the top (found 2 January 2027).
+test("the hours stay where they are when a day with many all-day cards leaves the view", async ({ page }) => {
+  await open(page, async (add) => { for (let i = 0; i < 24; i++) await add(`Bed ${i}`, { due: "2026-11-02" }); });
+  const ten = page.locator(".calendar-hour-labels > :nth-child(13)"), strip = page.locator(".calendar-all-day-scroll");
+  const [{ y }, { height }] = await Promise.all([ten.boundingBox(), strip.boundingBox()]);
+  await swipe(page, 3);
+  await expect.poll(async () => (await strip.boundingBox()).height).toBeLessThan(height - 40);
+  await expect.poll(async () => Math.abs((await ten.boundingBox()).y - y)).toBeLessThan(2);
+});
+
 onDevices(["ipad", "phone"], () => test("a finger swipes through the days, also from a card, and the card stays where it is", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "Raw touches need Chromium DevTools");
   const { cards, saved } = await open(page, async (add) => ({ card: await add("Pond survey", { start: "2026-11-04", due: "2026-11-04", start_time: "09:00", due_time: "11:00" }) }));

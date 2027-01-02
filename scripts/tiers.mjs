@@ -211,6 +211,7 @@ export const TIERS = [
     "e2e/planning/calendar-move.spec.mjs", // move a timed card on the calendar
     "e2e/planning/calendar-lift.spec.mjs", // a press lifts a card in Week, and a swipe or a click does not move it
     "e2e/planning/calendar-week-scroll.spec.mjs", // scroll Week sideways through the days
+    "e2e/planning/swipe-direction.spec.mjs", // a swipe has one direction
     "e2e/planning/planner-scroll.spec.mjs", // scroll the Planner sideways through the days
     "e2e/planning/phone-bars.spec.mjs", // one bar for the Calendar and Capacity on phones
     "e2e/planning/calendar-month-touch.spec.mjs", // a finger's swipe on a Month bar never changes saved dates
