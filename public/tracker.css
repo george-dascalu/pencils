@@ -73,6 +73,59 @@
 .tracker > .text-link { align-self: flex-start; }
 .tracker-unread code { overflow-wrap: anywhere; }
 
+/* The week (public/tracker-week.js): a list of days in a narrow space, and a column for each day in a wide one. */
+.tracker-week { container: tracker-week / inline-size; display: block; padding: 8px 4px 0; color: var(--ink); font-size: var(--type-body); }
+.tracker.tracker-week { padding: 0; }
+.tracker-week > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; }
+.week-title { display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; min-height: var(--control-height); padding: 0; border: 0; background: none; color: inherit; font-weight: 600; text-align: left; }
+.week-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.week-period { display: flex; align-items: center; white-space: nowrap; }
+.week-period strong { min-width: 112px; font-weight: 600; text-align: center; }
+.week-earlier { min-height: var(--control-height); font-size: var(--type-small); }
+.week-names, .week-short { display: none; }
+.week-days:not([data-all]) > .past { display: none; }
+.week-head { margin-top: 10px; padding-bottom: 5px; border-bottom: 2px solid var(--line); font-weight: 600; }
+.today > .week-head > .week-long { margin-inline: -5px; padding: 2px 5px; border-radius: 4px; background: var(--hl); color: var(--on-hl); }
+.week-cell { position: relative; display: grid; grid-template-columns: 86px minmax(0, 1fr); align-items: center; min-height: calc(max(36px, var(--control-height)) + 1px); border-bottom: 1px solid var(--line); -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.week-name { overflow: hidden; color: var(--muted); font-size: var(--type-small); text-overflow: ellipsis; white-space: nowrap; }
+.week-open { position: absolute; inset: 0; width: 100%; min-height: 0; padding: 0; border: 0; border-radius: var(--radius-md); background: none; cursor: text; }
+.week-cell:not(.editing) > .week-open:hover { background: var(--surface-soft); }
+.week-open:focus-visible { outline: var(--focus-ring); outline-offset: -1px; }
+/* The words lie on the button of their place, and only a link takes a press of its own. */
+.week-text { position: relative; padding-block: 6px; overflow-wrap: anywhere; pointer-events: none; }
+.week-text .text-link { min-height: 0; padding: 0; color: inherit; font: inherit; text-align: start; text-decoration: underline; text-decoration-color: var(--green); text-underline-offset: 3px; pointer-events: auto; }
+.week-text .icon { width: 14px; height: 14px; color: var(--muted); vertical-align: middle; }
+/* title-states.css gives the field its look in edit. */
+.week-cell.editing > .week-text { display: none; }
+.week-input { position: relative; grid-column: 2; box-sizing: border-box; width: calc(100% + 8px); min-height: max(28px, var(--control-height) - 8px); margin: 0 0 0 -8px; padding: 0 8px; border: 0; border-radius: 4px; color: var(--ink); font: inherit; }
+.week-copy { margin-top: 10px; }
+.week-menu [role="option"] small { flex: none; color: var(--muted); font-size: var(--type-small); }
+.week-menu [aria-selected="true"] small { color: inherit; }
+.week-source { opacity: .4; }
+.week-target { background: var(--selected) !important; }
+.week-ghost { position: fixed; z-index: 1000; max-width: 220px; padding: 8px 12px; border-radius: var(--radius-md); font-size: var(--type-body); }
+@container tracker-week (max-width: 759px) {
+  .week-copy { width: 100%; justify-content: center; }
+}
+@container tracker-week (min-width: 760px) {
+  .week-earlier, .week-long { display: none; }
+  .week-days { display: grid; grid-template: auto repeat(var(--week-fields), minmax(60px, auto)) / minmax(70px, max-content) repeat(7, minmax(0, 1fr)); grid-auto-flow: column; margin-top: 4px; }
+  .week-days > :is(.week-names, .week-day), .week-days:not([data-all]) > .past { display: contents; }
+  .week-names > span { min-height: 0; padding: 9px 10px 9px 0; border-bottom: 1px solid var(--line); font-weight: 600; }
+  .week-names > span:first-child, .week-head { border-bottom: 2px solid var(--line); }
+  .week-head { margin: 0; padding: 4px 9px; border-left: 1px solid var(--line); color: var(--muted); font-size: var(--type-meta); }
+  .week-short { display: block; }
+  .week-short b { display: block; width: fit-content; margin-inline: -5px; padding-inline: 5px; border-radius: 4px; color: var(--ink); font-size: 20px; line-height: 26px; }
+  .today > .week-head b { background: var(--hl); color: var(--on-hl); }
+  .weekend > * { background: var(--weekend-shade); }
+  .today > * { background: var(--hl-wash); }
+  .week-cell { display: block; padding: 3px 9px; border-left: 1px solid var(--line); }
+  .week-name { display: none; }
+  .week-text { display: block; }
+  .week-open { border-radius: 0; }
+  .week-input { width: calc(100% + 12px); margin-left: -6px; padding-inline: 6px; }
+}
+
 /* The form and the Log panel. */
 :is(.tracker-dialog, .tracker-log) .field { font-size: var(--type-small); }
 .tracker-log .field { margin-bottom: 10px; }

@@ -344,7 +344,7 @@ test("a wrong setting from a hand-made file is named, and Overview still opens",
   await fs.writeFile(file, old.replace(/^show:.*$/m, "show: pie\ngoal: much"));
   app.store.cache.clear();
   await go(page);
-  await expect(tile(page, "By hand")).toContainText("Show is line, total or days.");
+  await expect(tile(page, "By hand")).toContainText("Show is line, total, days or week.");
   await expect(tile(page, "Walk")).toBeVisible();
   await tile(page, "By hand").getByRole("button", { name: "Correct" }).click();
   await page.locator("#tracker-form").getByRole("button", { name: "Save" }).click();

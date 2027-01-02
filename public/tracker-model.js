@@ -4,8 +4,9 @@
 //   - 2026-12-28 18:30 Kind: Run, Time: 35 min, a note
 // With one field the line has no name (`- 2027-01-01 07:12 80.6 kg`), and without fields it says `done`.
 // Pencils stores only these lines. Each total and trend comes from them, here, for the page and the server.
-/** @typedef {{ name: string, kind: "number" | "choice" | "scale" | "text", unit?: string, options?: string[], min?: number, max?: number }} Field */
+/** @typedef {{ name: string, kind: "number" | "choice" | "scale" | "text", unit?: string, options?: string[], min?: number, max?: number, commas?: boolean }} Field */
 /** @typedef {{ at: string, values: Record<string, string | number>, note: string, unread: string[], raw: string }} Entry */
+/** One place of a week: `from` is what a person saw there, and `to` is what comes there. Without words it is empty. @typedef {{ day: string, field: string, from?: string, to?: string }} Cell */
 /** @typedef {{ type?: string, log?: string[], show?: string, goal?: number | null, per?: string, body?: string }} Tracker */
 
 export const TRACKER = "tracker";
@@ -20,6 +21,7 @@ export const PRESETS = {
   Medicine: { log: ["Dose: tablet"], show: "days", per: "week" },
   Habit: { log: [], show: "days", per: "week" },
   Mood: { log: ["Mood: 1-5"], show: "line", per: "week" },
+  "Meal plan": { log: ["Breakfast: text", "Lunch: text", "Dinner: text"], show: "week", per: "week" },
 };
 
 /** @param {string} text @returns {Field} */
@@ -29,8 +31,8 @@ function readField(text) {
   if (scale) return { name, kind: "scale", min: Number(scale[1]), max: Number(scale[2]) };
   return rest === "text" ? { name, kind: "text" } : { name, kind: "number", unit: rest === "number" ? "" : rest };
 }
-/** @param {string[] | null | undefined} log */
-export const readFields = (log) => (Array.isArray(log) ? log : []).map((text) => readField(String(text)));
+/** In a week the words after a comma belong to the text before them ("Lunch: Rice, beans"). In another look they are a note. @param {string[] | null | undefined} log @param {string} [show] */
+export const readFields = (log, show) => (Array.isArray(log) ? log : []).map((text) => readField(String(text))).map((field) => (show === "week" && field.kind === "text" ? { ...field, commas: true } : field));
 /** @param {Field} field */
 export const fieldText = ({ name, kind, unit, options = [], min, max }) => `${name}: ${kind === "choice" ? options.join(" | ") : kind === "scale" ? `${min}-${max}` : kind === "text" ? "text" : unit || "number"}`;
 /** @param {Field} field */
@@ -47,7 +49,8 @@ export function trackerFault({ log, show, goal, per }) {
     if (kind === "scale" && (min >= max || max > 100)) return `Give ${name} a scale such as 1-5, up to 100.`;
     if (kind === "number" && !/^([^\d,\n][^,\n]{0,19})?$/.test(unit)) return `Give ${name} a unit of up to 20 characters without a comma.`;
   }
-  if (show != null && !["line", "total", "days"].includes(show)) return "Show is line, total or days.";
+  if (show != null && !["line", "total", "days", "week"].includes(show)) return "Show is line, total, days or week.";
+  if (show === "week" && !fields.length) return "A week needs a field, such as Dinner. Add one, or show the days.";
   if (show === "line" && !fields.some(isNumber)) return "A line needs a number or a scale. Add one, or show the days.";
   if (goal != null && (typeof goal !== "number" || !Number.isFinite(goal) || Math.abs(goal) > 1e9 || (show !== "line" && goal <= 0))) return "The goal is a number above 0.";
   if (per != null && !["day", "week", "month"].includes(per)) return "A goal is for each day, week or month.";
@@ -77,10 +80,13 @@ export function readLine(raw, fields) {
   const entry = { at: found[2] ? `${found[1]} ${found[2]}:${found[3]}` : found[1], values: {}, note: "", unread: [], raw: raw.trimEnd() };
   /** @type {string[]} */
   const note = [];
+  let open = ""; // the text that takes the words after a comma
   rest.trim().split(", ").forEach((part, index) => {
     const field = fields.find(({ name }) => !Object.hasOwn(entry.values, name) && part.toLowerCase().startsWith(`${name.toLowerCase()}:`)), first = index === 0 && !field ? fields[0] : undefined;
     const value = field ? readValue(field, part.slice(field.name.length + 1).trim()) : first && readValue(first, part);
-    if (value !== undefined) entry.values[/** @type {Field} */ (field || first).name] = value;
+    if (value !== undefined) { const { name, commas } = /** @type {Field} */ (field || first); entry.values[name] = value; open = commas ? name : ""; }
+    else if (!field && open) entry.values[open] += `, ${part}`;
+    else if (field?.commas) open = ""; // "Lunch:" with no words is an empty place
     else if (field || unclear(part, fields, !!first)) entry.unread.push(part);
     else if (part && !(index === 0 && !fields.length && part.toLowerCase() === "done")) note.push(part);
   });
@@ -112,11 +118,60 @@ export function readEntries(body, fields) {
   return { entries: /** @type {Entry[]} */ ([...entries.values()]).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0)), unread };
 }
 
+/** What is in one place of a week. Two lines of one day are one day. @param {Entry[]} entries of one day @param {Field} field */
+export const cellText = (entries, { name, unit }) => entries.filter(({ values }) => Object.hasOwn(values, name)).map(({ values }) => `${values[name]}${unit ? ` ${unit}` : ""}`).join(", ");
+/** The line of an entry, or an error if these words would read back as something else. @param {Entry} entry @param {Field[]} fields */
+function safeLine(entry, fields) {
+  const line = writeLine(entry, fields), back = readLine(line, fields), same = (/** @type {Entry} */ one) => JSON.stringify([one.at, fields.map(({ name }) => one.values[name] ?? null), one.note]);
+  if (!back || back.unread.length || same(back) !== same(entry)) throw new Error(entry.note ? `The line of this day has the note “${entry.note}”. Change that line in the text of the card.` : "Pencils cannot read these words back. Write them in a different way.");
+  return line;
+}
+/** Puts words in places of a week, or takes them out. One line holds a day, and the days stay in their order. @param {string} body @param {unknown} cells @param {Field[]} fields */
+function setCells(body, cells, fields) {
+  if (!Array.isArray(cells) || !cells.length || cells.length > 100) throw new Error("Give 1 to 100 places to change.");
+  for (const cell of /** @type {Cell[]} */ (cells)) {
+    const { day, field: name, from = "", to = "" } = cell || {}, field = fields.find((one) => one.name === name);
+    if (!field || !/^\d{4}-\d\d-\d\d$/.test(day) || !realDay(day) || typeof from !== "string" || typeof to !== "string" || to.length > 2000 || /[\r\n]/.test(to)) throw new Error("This is not a place of this tracker.");
+    const value = to ? readValue(field, to) : undefined, lines = body.split("\n"), all = lines.flatMap((line, index) => { const entry = readLine(line, fields); return entry ? [{ index, entry }] : []; });
+    if (to && value === undefined) throw new Error(`Pencils cannot read “${to}” as ${name}.`);
+    const found = all.filter(({ entry }) => entry.at.slice(0, 10) === day && !entry.unread.length), now = cellText(byDay(readEntries(body, fields).entries).get(day) || [], field); // as the page shows it
+    if (now === (value === undefined ? "" : cellText([{ at: day, values: { [name]: value }, note: "", unread: [], raw: "" }], field))) continue; // the same change a second time
+    if (now !== from) throw Object.assign(new Error(`${name} of this day has other words now.`), { gone: true });
+    const holders = found.filter(({ entry }) => Object.hasOwn(entry.values, name)), target = holders[0] || found.find(({ entry }) => !entry.note); // words after a note would be a part of it
+    if (target) {
+      /** @type {(string | null)[]} */
+      const next = [...lines];
+      for (const { index, entry } of holders.length ? holders : [target]) {
+        const { [name]: _, ...values } = entry.values;
+        if (index === target.index && value !== undefined) values[name] = value;
+        const below = /^\s+\S/.test(lines[index + 1] ?? ""); // these lines stay with their day, below an empty place
+        next[index] = Object.keys(values).length || entry.note ? safeLine({ ...entry, values }, fields) : below ? `- ${entry.at} ${name}:` : null;
+      }
+      body = next.filter((line) => line !== null).join("\n");
+      continue;
+    }
+    const line = safeLine({ at: day, values: { [name]: /** @type {string | number} */ (value) }, note: "", unread: [], raw: "" }, fields), later = all.find(({ entry }) => entry.at.slice(0, 10) > day);
+    if (!all.length) { body = append(body, line); continue; }
+    let place = later ? later.index : all[all.length - 1].index + 1;
+    while (!later && /^\s+\S/.test(lines[place] ?? "")) place++; // the lines below an entry stay with it
+    lines.splice(place, 0, line);
+    body = `${lines.join("\n").trimEnd()}\n`;
+  }
+  return body;
+}
+/** @param {string} body @param {string} line */
+function append(body, line) {
+  const text = body.trimEnd(), last = text.slice(text.lastIndexOf("\n") + 1);
+  return `${text}${text ? (/^ {0,3}[-*+] /.test(last) ? "\n" : "\n\n") : ""}${line}\n`;
+}
+
 /**
  * The text after one change: `add` is a new line, `remove` is a line that is there now, and both together change an entry.
- * @param {string} body @param {{ add?: unknown, remove?: unknown }} change @param {Field[]} fields
+ * `set` changes places of a week, all of them or none.
+ * @param {string} body @param {{ add?: unknown, remove?: unknown, set?: unknown }} change @param {Field[]} fields
  */
-export function changeLog(body, { add, remove }, fields) {
+export function changeLog(body, { add, remove, set }, fields) {
+  if (set !== undefined) return setCells(body, set, fields);
   const lines = body.split("\n"), find = (/** @type {unknown} */ line) => {
     const entry = readLine(String(line), fields);
     return entry ? lines.findIndex((one) => { const other = readLine(one, fields); return other && meaning(other) === meaning(entry); }) : -1;
@@ -133,8 +188,32 @@ export function changeLog(body, { add, remove }, fields) {
     return lines.join("\n");
   }
   if (find(add) >= 0) return body;
-  const text = body.trimEnd(), last = text.slice(text.lastIndexOf("\n") + 1);
-  return `${text}${text ? (/^ {0,3}[-*+] /.test(last) ? "\n" : "\n\n") : ""}${add}\n`;
+  return append(body, String(add));
+}
+
+/** The entries of each day. @param {Entry[]} entries @returns {Map<string, Entry[]>} */
+export function byDay(entries) {
+  const days = new Map();
+  for (const entry of entries) { const day = entry.at.slice(0, 10), list = days.get(day); if (list) list.push(entry); else days.set(day, [entry]); }
+  return days;
+}
+/** The changes that fill the empty places of a week from the week before. A day that is over stays as it was. @param {Entry[]} entries @param {Field[]} fields @param {string} week its Monday @param {string} today @returns {Cell[]} */
+export function copyWeek(entries, fields, week, today) {
+  const days = byDay(entries), text = (/** @type {string} */ day, /** @type {Field} */ field) => cellText(days.get(day) || [], field);
+  return Array.from({ length: 7 }, (_, i) => addDays(week, i)).filter((day) => day >= today)
+    .flatMap((day) => fields.map((field) => ({ day, field: field.name, from: text(day, field), to: text(addDays(day, -7), field) })).filter(({ from, to }) => !from && to));
+}
+/** What was in the places before, for a person who types. First the most frequent of this place, with its count, and then those of other places. @param {Entry[]} entries @param {Field} field @param {string} typed @param {Field[]} fields */
+export function suggestions(entries, field, typed, fields) {
+  /** @type {Map<string, { text: string, count: number, all: number }>} */
+  const found = new Map((field.options || []).map((text) => [text.toLowerCase(), { text, count: 0, all: 0 }]));
+  for (const entry of entries) for (const one of fields) {
+    if (!Object.hasOwn(entry.values, one.name) || (one !== field && (field.kind !== "text" || one.kind !== "text"))) continue;
+    const text = cellText([entry], one), key = text.toLowerCase(), now = found.get(key) || { text, count: 0, all: 0 };
+    found.set(key, { ...now, all: now.all + 1, count: now.count + (one.name === field.name ? 1 : 0) });
+  }
+  const words = typed.trim().toLowerCase();
+  return [...found].filter(([key]) => key.includes(words) && key !== words).map(([, one]) => one).sort((a, b) => b.count - a.count || b.all - a.all || a.text.localeCompare(b.text)).map(({ text, count }) => ({ text, count }));
 }
 
 /** @param {string} at */

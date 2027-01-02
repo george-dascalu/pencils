@@ -2,6 +2,18 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Added
+- **F0.25-23** Plan the meals of a week. Choose New → Tracker, and start from Meal plan.
+  - Each day has a place for breakfast, lunch and dinner. You can add a snack, or keep only dinner.
+  - Press a place, write the meal and press Enter. The next empty place opens. Your earlier meals come below the text.
+  - Copy last week fills only the empty places, from today.
+  - Drag a meal to another day. On a phone, hold it first. A drag onto a meal changes the two.
+  - Write `[[Lentil soup]]` to open the recipe, a document of the project, from the plan.
+  - The week is at the top of Overview. On a phone it is a list of days that starts with today.
+  - Each day is one line in the file. A tracker that you have with text fields can show the week too.
+
 ## 0.25.19 — 2027-01-02
 
 ### Changed

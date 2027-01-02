@@ -39,6 +39,7 @@ const MOVES = {
   "table-column-drag.js": [5, "the table stays in place while a column is dragged, and scrolls at the edges"],
   "table-tools.js": [2, "open: Table's menus keep the sideways position only"],
   "task-group-order.js": [1, "a drag scrolls at the edges"],
+  "tracker-week.js": [1, "a drag scrolls at the edges"],
   "task-reorder.js": [4, "a drag scrolls at the edges (3); open: the view's scroller after a move (1)"],
   "task-timeline.js": [2, "Today comes into view (1), and Timeline is followed while it scrolls, because it is drawn after the page (1)"],
   "task-row-editor.js": [1, "open: the view's scroller after a field change, a different element in each view"],

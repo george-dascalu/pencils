@@ -240,6 +240,7 @@ export const TIERS = [
     "e2e/settings/trash-audit.spec.mjs", // restore a deleted item, read audit log
     "e2e/settings/project-archive.spec.mjs", // Archive project asks first and says what it did
     "e2e/settings/workspace-journey.spec.mjs", // new card, Table, Kanban, Tree, canvas end to end
+    "e2e/tasks/tracker-week.spec.mjs", // fill, copy and move the meals of a week (saved data)
     "e2e/tasks/tracker.spec.mjs", // make a tracker, log, change and take back an entry (saved data)
     "e2e/tasks/kept-draft.spec.mjs", // a draft on offer stays until the answer (data safety)
     "e2e/tasks/reopen-during-save.spec.mjs", // a card that opens again while its save is on its way (data safety)

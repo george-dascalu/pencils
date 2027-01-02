@@ -2,6 +2,7 @@
 // This module has the form, the Log panel, the part of the card with the chart, and the tiles of Overview.
 import { PRESETS, TRACKER, addDays, dayCount, fieldText, isNumber, isTracker, lastChange, periods, readEntries, readFields, readLine, readValue, shownNumber, shownTrend, trackerFault, trend, writeLine } from "./tracker-model.js";
 import { barChart, dayChart, lineChart } from "./tracker-chart.js";
+import { weekPlans } from "./tracker-week.js";
 import { anchoredPanel } from "./anchored-panel.js";
 import { allowsTextAutofocus } from "./open-focus.js";
 import { formatDayTitle } from "./format-date.js";
@@ -12,7 +13,7 @@ import { randomUUID } from "./uuid.js";
 
 const KINDS = [["number", "Number"], ["choice", "Choice"], ["scale", "Scale"], ["text", "Text"]];
 const DETAIL = { number: "Unit", choice: "Run, Swim", scale: "1-5", text: "" };
-const SHOWS = [["line", "Line"], ["total", "Total"], ["days", "Days"]];
+const SHOWS = [["line", "Line"], ["total", "Total"], ["days", "Days"], ["week", "Week"]];
 const RANGES = [[30, "30 days"], [90, "90 days"], [365, "1 year"], [0, "All"]];
 const MANY = 8; // more choices than this are a list with a search, not buttons
 const NOW = { day: "today", week: "this week", month: "this month" };
@@ -24,10 +25,12 @@ export function trackers(ctx) {
   const list = (attributes, choices, chosen, name) => `<select ${attributes} aria-label="${esc(name)}" ${choices.length > MANY ? 'data-select-search="Search…"' : ""}>${choices.map(([value, text]) => `<option value="${esc(value)}" ${value === chosen ? "selected" : ""}>${esc(text)}</option>`).join("")}</select>`;
   const group = (name, html) => `<fieldset class="field tracker-group"><legend>${esc(name)}</legend>${html}</fieldset>`;
   const openCard = (id) => document.querySelector("#task-form")?.dataset.id === id;
+  const unreadHTML = (unread) => (unread.length ? `<p class="field-hint tracker-unread" role="note">${unread.length === 1 ? "1 line is" : `${unread.length} lines are`} not read. Correct ${unread.length === 1 ? "it" : "them"} in the text: ${unread.slice(0, 3).map((line) => `<code>${esc(line)}</code>`).join(", ")}</p>` : "");
+  const plans = weekPlans({ ...ctx, openCard, unreadHTML });
 
   function facts(card) {
     const fault = trackerFault(card), { log, show: shown, per: each, goal } = fault ? {} : card;
-    const fields = readFields(log), look = looks.get(card.id) || {}, { entries: every, unread } = readEntries(card.body, fields), today = localDate();
+    const fields = readFields(log, shown), look = looks.get(card.id) || {}, { entries: every, unread } = readEntries(card.body, fields), today = localDate();
     const numbers = fields.filter(isNumber), field = numbers.find(({ name }) => name === look.field) || numbers[0] || null;
     const show = shown || (field ? "line" : "days"), per = show === "days" && each === "day" ? "week" : each || "week";
     // The first choice says what an entry is about, such as the exercise. A line of two exercises says nothing, so it
@@ -73,6 +76,7 @@ export function trackers(ctx) {
   function cardHTML(card) {
     const one = facts(card);
     if (one.fault) return `<section class="tracker" data-tracker-card="${esc(card.id)}" aria-label="Entries">${faultHTML(one.fault)}</section>`;
+    if (one.show === "week") return plans.html(card, true);
     const { entries, unread, numbers, field, show, look, points, range, choice, used, pick } = one, fields = pick && one.fields.length > 1 ? one.fields.filter((field) => field !== choice) : one.fields, last = [...entries].reverse(), rows = look.all ? last : last.slice(0, 5);
     return `<section class="tracker" data-tracker-card="${esc(card.id)}" aria-label="Entries">
       <div class="tracker-head">${nowHTML(one)}<button type="button" class="icon-button" data-tracker="edit" aria-label="Change this tracker" title="Change this tracker">${icon("settings")}</button>${logButton()}</div>
@@ -82,22 +86,23 @@ export function trackers(ctx) {
       ${chart(one)}
       ${rows.length ? `<ul class="tracker-entries">${rows.map((entry) => `<li><button type="button" data-tracker="entry" data-line="${esc(entry.raw)}" aria-haspopup="dialog" aria-expanded="false" title="Change this entry"><strong>${esc(said(entry, fields) || pick)}</strong><span>${esc(entry.note)}</span><time datetime="${esc(entry.at.replace(" ", "T"))}">${esc(when(entry.at))}</time></button></li>`).join("")}</ul>` : ""}
       ${last.length > 5 ? `<button type="button" class="text-link" data-tracker="look" data-key="all" data-value="${look.all ? "" : "1"}">${look.all ? "Show fewer" : `Show all ${last.length} entries`}</button>` : ""}
-      ${unread.length ? `<p class="field-hint tracker-unread" role="note">${unread.length === 1 ? "1 line is" : `${unread.length} lines are`} not read. Correct ${unread.length === 1 ? "it" : "them"} in the text: ${unread.slice(0, 3).map((line) => `<code>${esc(line)}</code>`).join(", ")}</p>` : ""}
+      ${unreadHTML(unread)}
     </section>`;
   }
   // The trackers of this project, first on Overview.
   function tilesHTML() {
     const list = state.tasks.filter((card) => isTracker(card) && !card.archived && !fromSource(state, card)).sort((a, b) => (a.created < b.created ? -1 : 1)); // a new one comes last
-    return list.length ? `<div class="tracker-tiles">${list.map((card) => {
+    const week = (card) => card.show === "week" && !trackerFault(card), rest = list.filter((card) => !week(card));
+    return list.filter(week).map((card) => plans.html(card)).join("") + (rest.length ? `<div class="tracker-tiles">${rest.map((card) => {
       const one = facts(card), last = one.entries.at(-1);
       return `<section class="tracker-tile" data-tracker-card="${esc(card.id)}" aria-label="${esc(card.title)}"><header><button type="button" data-action="task-open" data-id="${esc(card.id)}" title="Open the card">${typeIcon(icon, state.config, card.type)}<span>${esc(card.title)}</span></button><small>${last ? esc(when(last.at)) : ""}</small></header>${one.fault ? faultHTML(one.fault) : `<div class="tracker-middle">${nowHTML(one, true)}<div class="tracker-small">${chart(one, true)}</div></div>${logButton(card)}`}</section>`;
-    }).join("")}</div>` : "";
+    }).join("")}</div>` : "");
   }
 
   // The text of the open card is saved: a line that a person typed there is an entry too.
   function cardSaved(id) {
     const card = task(id), section = openCard(id) && document.querySelector(".task-dialog .tracker");
-    if (section && isTracker(card) && !panel.element && !section.contains(document.activeElement)) section.outerHTML = cardHTML(card);
+    if (section && isTracker(card) && !panel.element && !plans.busy() && !section.contains(document.activeElement)) section.outerHTML = cardHTML(card);
   }
   // One change of the entries goes to the server, which changes that line in the file of now.
   async function save(id, url, change) {
@@ -186,7 +191,7 @@ export function trackers(ctx) {
   }
 
   const rowHTML = (field = { name: "", kind: "number", unit: "" }) => `<div class="tracker-field"><input name="field-name" value="${esc(field.name)}" maxlength="40" aria-label="Name of the field" placeholder="Name" autocomplete="off"><select name="field-kind" aria-label="Kind of the field">${KINDS.map(([value, text]) => `<option value="${value}" ${value === field.kind ? "selected" : ""}>${text}</option>`).join("")}</select><input name="field-detail" value="${esc(field.kind === "choice" ? field.options.join(", ") : field.kind === "scale" ? `${field.min}-${field.max}` : field.unit || "")}" maxlength="2600" aria-label="Unit or choices" placeholder="${DETAIL[field.kind]}" ${field.kind === "text" ? "disabled" : ""} autocomplete="off"><button type="button" class="icon-button" data-tracker="field-remove" aria-label="Remove this field" title="Remove this field">${icon("close")}</button></div>`;
-  const perHTML = (show, per) => (show === "days" ? ["week", "month"] : ["day", "week", "month"]).map((one) => `<option value="${one}" ${one === per ? "selected" : ""}>each ${one}</option>`).join("");
+  const perHTML = (show, per) => (["days", "week"].includes(show) ? ["week", "month"] : ["day", "week", "month"]).map((one) => `<option value="${one}" ${one === per ? "selected" : ""}>each ${one}</option>`).join("");
   // The same form makes a tracker and changes one.
   function form(card = null) {
     const old = card && facts(card), fields = readFields(card ? card.log : PRESETS.Empty.log), per = old?.per || "week";
@@ -205,6 +210,7 @@ export function trackers(ctx) {
     const el = document.querySelector("#tracker-form"), show = el.elements.show.value, { per } = el.elements;
     per.innerHTML = perHTML(show, show === "days" && per.value === "day" ? "week" : per.value);
     per.closest(".tracker-goal-row").toggleAttribute("data-line", show === "line");
+    per.closest(".tracker-goal-row").hidden = show === "week"; // a plan has no goal
   }
   const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
   async function submit(el) {
@@ -217,7 +223,7 @@ export function trackers(ctx) {
           if (read.kind !== kind || read.name !== name) throw new Error(`Write the name or the unit of “${name}” in a different way. A name has no colon.`);
           return text;
         });
-      const given = el.elements.goal.value.trim(), goal = given ? readValue({ name: "", kind: "number" }, given) : null;
+      const given = el.elements.show.value === "week" ? "" : el.elements.goal.value.trim(), goal = given ? readValue({ name: "", kind: "number" }, given) : null;
       if (goal === undefined) throw new Error(`Pencils cannot read “${given}” as the goal. Write a number such as 1234 or 12.5.`);
       const data = { title: el.elements.title.value.trim(), log, show: el.elements.show.value, goal, per: el.elements.per.value }, wrong = trackerFault(data);
       if (wrong) throw new Error(wrong);
@@ -239,7 +245,7 @@ export function trackers(ctx) {
     if (!el) return;
     const { tracker } = el.dataset, section = el.closest("[data-tracker-card]"), card = section && task(section.dataset.trackerCard);
     if (tracker === "new") { el.closest("details")?.removeAttribute("open"); form(); }
-    else if (tracker === "field-add") { const list = document.querySelector("[data-tracker-fields]"); list.insertAdjacentHTML("beforeend", rowHTML()); if (allowsTextAutofocus()) list.lastElementChild.querySelector("input").focus(); }
+    else if (tracker === "field-add") { const list = document.querySelector("[data-tracker-fields]"); list.insertAdjacentHTML("beforeend", rowHTML(list.closest("form").elements.show.value === "week" ? { name: "", kind: "text" } : undefined)); if (allowsTextAutofocus()) list.lastElementChild.querySelector("input").focus(); }
     else if (tracker === "field-remove") { el.closest(".tracker-field").remove(); document.querySelector('[data-tracker="field-add"]').focus(); }
     else if (!card) return;
     else if (tracker === "log") logPanel(el, card);

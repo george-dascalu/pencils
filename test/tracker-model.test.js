@@ -1,7 +1,7 @@
 // The lines of a tracker: what Pencils writes, what it reads from a text that a person wrote, and the numbers from them.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { PRESETS, readFields, fieldText, readLine, writeLine, readEntries, changeLog, trackerFault, trend, periods, dayCount, lastChange, isTracker } from "../public/tracker-model.js";
+import { PRESETS, readFields, fieldText, readLine, writeLine, readEntries, changeLog, trackerFault, trend, periods, dayCount, lastChange, isTracker, cellText, copyWeek, suggestions, addDays } from "../public/tracker-model.js";
 
 const of = (...log) => readFields(log);
 const weight = of("Weight: kg"), run = of("Kind: Run | Swim | Strength", "Time: min", "Distance: km");
@@ -132,4 +132,119 @@ test("a total is for each day, week or month, and a week starts on Monday", () =
   assert.deepEqual(periods(entries, null, "week", 1, "2027-01-01"), [{ start: "2026-12-28", value: 3 }], "without a number it counts the entries");
   assert.equal(dayCount(entries, "week", "2027-01-01"), 2);
   assert.equal(dayCount(readEntries("- 2027-01-01 done\n- 2027-01-01 09:00 done\n- 2026-12-29 read\n", []).entries, "week", "2027-01-01"), 2);
+});
+
+const MEALS = ["Breakfast: text", "Lunch: text", "Dinner: text"], meals = readFields(MEALS, "week");
+const put = (body, set, fields = meals) => changeLog(body, { set }, fields);
+
+test("in a week, words after a comma belong to the meal before them", () => {
+  const line = "- 2027-01-04 Breakfast: Porridge, Lunch: Rice, beans and salad, Dinner: [[Bean chilli]], bread";
+  assert.deepEqual([readLine(line, meals).values, readLine(line, meals).note, readLine(line, meals).unread], [{ Breakfast: "Porridge", Lunch: "Rice, beans and salad", Dinner: "[[Bean chilli]], bread" }, "", []]);
+  assert.equal(writeLine(readLine(line, meals), meals), line);
+  // A day that a person prepared by hand, with places that are empty.
+  assert.deepEqual([readLine("- 2027-01-04 Breakfast: , Lunch: , Dinner: Pizza", meals).values, readLine("- 2027-01-04 Breakfast: , Lunch: , Dinner: Pizza", meals).unread], [{ Dinner: "Pizza" }, []]);
+  // With one meal the line has no name.
+  assert.deepEqual(readLine("- 2027-01-04 Rice, beans", readFields(["Dinner: text"], "week")).values, { Dinner: "Rice, beans" });
+  // Another look keeps its notes: the words after the comma are no part of the text there.
+  assert.deepEqual([readLine("- 2027-01-04 Lunch: Rice, a good day", readFields(MEALS, "days")).values, readLine("- 2027-01-04 Lunch: Rice, a good day", readFields(MEALS)).note], [{ Lunch: "Rice" }, "a good day"]);
+  assert.equal(trackerFault({ log: MEALS, show: "week" }), "");
+  assert.match(trackerFault({ log: [], show: "week" }), /week needs a field/i);
+});
+
+test("a meal goes to its place, and one line holds the day", () => {
+  const monday = "- 2027-01-04 Breakfast: Porridge, Lunch: Soup";
+  assert.equal(put("", [{ day: "2027-01-04", field: "Lunch", to: "Soup" }]), "- 2027-01-04 Lunch: Soup\n");
+  assert.equal(put("My plan.", [{ day: "2027-01-04", field: "Lunch", to: "Rice, beans" }]), "My plan.\n\n- 2027-01-04 Lunch: Rice, beans\n");
+  assert.equal(put(`${monday}\n`, [{ day: "2027-01-04", field: "Dinner", to: "Pizza" }]), `${monday}, Dinner: Pizza\n`);
+  assert.equal(put(`${monday}\n`, [{ day: "2027-01-04", field: "Lunch", from: "Soup", to: "Salad" }]), "- 2027-01-04 Breakfast: Porridge, Lunch: Salad\n");
+  assert.equal(put(`${monday}\n`, [{ day: "2027-01-04", field: "Lunch", from: "Soup" }]), "- 2027-01-04 Breakfast: Porridge\n");
+  assert.equal(put("Text\n\n- 2027-01-04 Lunch: Soup\n- milk\n", [{ day: "2027-01-04", field: "Lunch", from: "Soup", to: "" }]), "Text\n\n- milk\n", "a day with no meal has no line");
+  // The days are in their order, also when a person plans Friday before Tuesday. Lines below an entry stay with it.
+  const two = "- 2027-01-04 Lunch: Soup\n    - with bread\n- 2027-01-08 Lunch: Rice\n\nMy notes\n";
+  assert.equal(put(two, [{ day: "2027-01-05", field: "Dinner", to: "Fish" }]), two.replace("- 2027-01-08", "- 2027-01-05 Dinner: Fish\n- 2027-01-08"));
+  assert.equal(put(two, [{ day: "2027-01-09", field: "Dinner", to: "Fish" }]), two.replace("Rice\n", "Rice\n- 2027-01-09 Dinner: Fish\n"));
+  assert.equal(put(two, [{ day: "2027-01-02", field: "Dinner", to: "Fish" }]), `- 2027-01-02 Dinner: Fish\n${two}`);
+  assert.equal(put("- 2027-01-04 Lunch: Soup\n    - with bread\n", [{ day: "2027-01-05", field: "Lunch", to: "Rice" }]), "- 2027-01-04 Lunch: Soup\n    - with bread\n- 2027-01-05 Lunch: Rice\n");
+  // A line of the day that Pencils cannot read stays as it is, and the new line comes after it.
+  const mixed = readFields(["Lunch: text", "Energy: kcal"], "week"), strange = "- 2027-01-05 Energy: much\n- 2027-01-06 Lunch: Rice\n";
+  assert.equal(put(strange, [{ day: "2027-01-05", field: "Lunch", to: "Soup" }], mixed), strange.replace("much\n", "much\n- 2027-01-05 Lunch: Soup\n"));
+  // The time of an entry from Log, or from a shortcut, stays.
+  assert.equal(put("- 2027-01-04 12:00 Lunch: Soup\n", [{ day: "2027-01-04", field: "Dinner", to: "Fish" }]), "- 2027-01-04 12:00 Lunch: Soup, Dinner: Fish\n");
+});
+
+test("two lines of one day are one day, and a change leaves one of each meal", () => {
+  const body = "- 2027-01-04 Lunch: Soup\n- 2027-01-04 18:00 Lunch: Bread, Dinner: Fish\n", { entries } = readEntries(body, meals);
+  assert.equal(cellText(entries, meals[1]), "Soup, Bread");
+  assert.equal(put(body, [{ day: "2027-01-04", field: "Lunch", from: "Soup, Bread", to: "Salad" }]), "- 2027-01-04 Lunch: Salad\n- 2027-01-04 18:00 Dinner: Fish\n");
+  assert.equal(put(body, [{ day: "2027-01-04", field: "Lunch", from: "Soup, Bread" }]), "- 2027-01-04 18:00 Dinner: Fish\n");
+});
+
+test("a move changes two places together, and its reverse gives the old text back", () => {
+  const body = "- 2027-01-04 Lunch: Soup\n- 2027-01-05 Lunch: Rice, Dinner: Fish\n", swap = [{ day: "2027-01-04", field: "Lunch", from: "Soup", to: "Fish" }, { day: "2027-01-05", field: "Dinner", from: "Fish", to: "Soup" }];
+  const next = put(body, swap);
+  assert.equal(next, "- 2027-01-04 Lunch: Fish\n- 2027-01-05 Lunch: Rice, Dinner: Soup\n");
+  assert.equal(put(next, swap.map((one) => ({ ...one, from: one.to, to: one.from }))), body);
+  assert.equal(put(next, swap), next, "a second send of the same change changes nothing");
+});
+
+test("a place that another device changed stays, and a wrong place is refused", () => {
+  const body = "- 2027-01-04 Lunch: Soup\n", day = "2027-01-04";
+  // One wrong place stops all of them.
+  assert.throws(() => put(body, [{ day, field: "Dinner", to: "Fish" }, { day, field: "Lunch", to: "Rice" }]), (error) => error.gone && /Lunch of this day has other words now/.test(error.message));
+  for (const set of [[], {}, "x", null, Array(101).fill({ day, field: "Lunch", to: "a" }), [null], [{ day, field: "Snack", to: "a" }], [{ day: "2027-02-30", field: "Lunch", to: "a" }], [{ day, field: "Lunch", to: "a\nb" }], [{ day, field: "Lunch", to: 5 }], [{ day, field: "Dinner", to: "a".repeat(2001) }]])
+    assert.throws(() => put(body, set), /place/, JSON.stringify(set)?.slice(0, 50));
+  // The limits themselves are good: 100 places, and 2000 characters.
+  const many = Array.from({ length: 100 }, (_, i) => ({ day: addDays("2027-02-01", i), field: "Lunch", to: "a".repeat(2000) }));
+  assert.equal(readEntries(put("", many), meals).entries.length, 100);
+  // Words that the line cannot hold are refused, and never saved as another meal.
+  for (const to of ["Soup, dinner: cake", " ", "Soup "]) assert.throws(() => put("", [{ day, field: "Lunch", to }]), /different way|place/, to);
+  assert.throws(() => put("", [{ day, field: "Dinner", to: "18:30 pizza" }], readFields(["Dinner: text"], "week")), /different way/);
+  assert.throws(() => put("", [{ day, field: "Energy", to: "much" }], readFields(["Lunch: text", "Energy: kcal"], "week")), /cannot read/);
+  assert.equal(put("", [{ day, field: "Energy", to: "500" }], readFields(["Lunch: text", "Energy: kcal"], "week")), "- 2027-01-04 Energy: 500 kcal\n");
+});
+
+test("a copy of the week before fills only empty places, and no day that is over", () => {
+  const { entries } = readEntries("- 2026-12-28 Lunch: Old\n- 2026-12-30 Breakfast: Eggs, Lunch: Soup\n- 2027-01-02 Dinner: Pizza\n- 2027-01-06 Lunch: Rice\n", meals);
+  assert.deepEqual(copyWeek(entries, meals, "2027-01-04", "2027-01-06"), [{ day: "2027-01-06", field: "Breakfast", from: "", to: "Eggs" }, { day: "2027-01-09", field: "Dinner", from: "", to: "Pizza" }]);
+  assert.deepEqual(copyWeek(entries, meals, "2027-01-18", "2027-01-06"), []);
+  const two = readEntries("- 2026-12-30 Lunch: Soup\n- 2026-12-30 Dinner: Fish\n", meals).entries;
+  assert.deepEqual(copyWeek(two, meals, "2027-01-04", "2027-01-06").map(({ to }) => to), ["Soup", "Fish"], "two lines of one day");
+});
+
+test("earlier meals come with the most frequent of that place first", () => {
+  const { entries } = readEntries("- 2027-01-01 Lunch: Soup, Dinner: Fish\n- 2027-01-02 Lunch: Salad, Dinner: Fish\n- 2027-01-03 Lunch: soup, Dinner: Fish\n- 2027-01-04 Breakfast: Soup\n", meals);
+  assert.deepEqual(suggestions(entries, meals[1], "", meals), [{ text: "Soup", count: 2 }, { text: "Salad", count: 1 }, { text: "Fish", count: 0 }]);
+  assert.deepEqual(suggestions(entries, meals[1], "S", meals).map(({ text }) => text), ["Soup", "Salad", "Fish"]);
+  assert.deepEqual(suggestions(entries, meals[2], "sal", meals).map(({ text }) => text), ["Salad"]);
+  assert.deepEqual(suggestions(entries, meals[1], "Salad", meals), [], "what is there already is no help");
+  // A choice has its options, and no words of another field.
+  const mixed = readFields(["Lunch: text", "Cook: Me | You"], "week"), plan = readEntries("- 2027-01-01 Lunch: Soup, Cook: You\n", mixed).entries;
+  assert.deepEqual(suggestions(plan, mixed[1], "", mixed), [{ text: "You", count: 1 }, { text: "Me", count: 0 }]);
+});
+
+test("what the page shows in a place is what a change expects there, also with old lines", () => {
+  const day = "2027-01-04", shown = (body) => cellText(readEntries(body, meals).entries, meals[1]), change = (body, to) => put(body, [{ day, field: "Lunch", from: shown(body), to }]);
+  // The same line two times, and a later hour above an earlier one.
+  assert.equal(change(`- ${day} Lunch: Soup\n- ${day} Lunch: Soup\n`, "Fish"), `- ${day} Lunch: Fish\n`);
+  const hours = `- ${day} 19:00 Lunch: Soup\n- ${day} 12:00 Lunch: Rice\n`;
+  assert.equal(shown(hours), "Rice, Soup");
+  assert.equal(change(hours, "Fish"), `- ${day} 19:00 Lunch: Fish\n`);
+  assert.equal(change(hours, ""), "");
+});
+
+test("a note of the day does not stop a meal, and the lines below a meal stay with their day", () => {
+  const day = "2027-01-04", mixed = readFields(["Energy: kcal", "Dinner: text"], "week"), noted = `- ${day} Energy: 500 kcal, tasty\n- 2027-01-05 Dinner: Rice\n`;
+  assert.equal(put(noted, [{ day, field: "Dinner", to: "Fish" }], mixed), noted.replace("tasty\n", `tasty\n- ${day} Dinner: Fish\n`));
+  const below = `- 2027-01-03 Dinner: Rice\n- ${day} Dinner: Pizza\n  - from the shop\n`, set = [{ day, field: "Dinner", from: "Pizza", to: "" }], empty = put(below, set);
+  assert.equal(empty, below.replace("Pizza", "").replace("Dinner: \n", "Dinner:\n"));
+  assert.equal(put(empty, [{ day, field: "Dinner", from: "", to: "Pizza" }]), below);
+  // The same with one meal, where the line has no name.
+  const one = readFields(["Dinner: text"], "week"), alone = `- ${day} Pizza\n  - from the shop\n`;
+  assert.equal(put(put(alone, set, one), [{ day, field: "Dinner", from: "", to: "Pizza" }], one), alone);
+});
+
+test("a number is no meal, and a long meal does not stop a copy", () => {
+  const mixed = readFields(["Dinner: text", "Energy: kcal"], "week"), long = "a".repeat(900), { entries } = readEntries(`- 2027-01-01 Dinner: ${long}, Energy: 500 kcal\n`, mixed);
+  assert.deepEqual(suggestions(entries, mixed[0], "", mixed).map(({ text }) => text), [long]);
+  assert.equal(put("", copyWeek(entries, mixed, "2027-01-04", "2027-01-04"), mixed), `- 2027-01-08 Dinner: ${long}, Energy: 500 kcal\n`);
 });
