@@ -8,6 +8,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { test, expect, useApp } from "../fixtures.mjs";
 import { APP_VERSION } from "../../public/app-version.js";
 import { expectFieldRows } from "../helpers/card-fields.mjs";
+import { richTool } from "../helpers/rich-tools.mjs";
 
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Card details" });
@@ -90,7 +91,7 @@ test("card comments format rich text and Markdown safely and take emoji reaction
   await expect(comment.locator(".comment-emoji-picker")).toBeVisible();
   await comment.locator('.comment-emoji-picker [data-emoji="🎉"]').click();
   await expect.poll(async () => (await saved()).comments.at(-1).reactions?.length).toBe(1);
-  await panel.getByRole("button", { name: "Markdown", exact: true }).click();
+  await richTool(panel, "Markdown");
   await panel.getByRole("textbox", { name: "Comment Markdown", exact: true }).fill("## Update\n\n- First point\n- **Second** point\n\n[Reference](https://example.com)\n\n<script>window.commentAttack=1</script>");
   await panel.getByRole("button", { name: "Rich text", exact: true }).click();
   await expect(rich.locator("li")).toHaveCount(2);
@@ -118,7 +119,7 @@ test("the card editor is compact and its history shows before and after values",
     return {
       head: rect(".task-editor-header-row"),
       title: rect("[name=title]"),
-      tools: [...form.querySelectorAll(".task-description .task-rich-tools > .selection-group,.task-description .rich-toolbar")].filter((el) => el.getClientRects().length).map((el) => el.getBoundingClientRect().y),
+      tools: [...form.querySelectorAll(".task-description .rich-toolbar .selection-group")].filter((el) => el.getClientRects().length).map((el) => el.getBoundingClientRect().y),
     };
   });
   expect(geometry.title.y).toBeGreaterThanOrEqual(geometry.head.y + geometry.head.height);

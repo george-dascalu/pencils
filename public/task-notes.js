@@ -49,7 +49,7 @@ export function taskNotes(ctx, form) {
       editing = false; slot.innerHTML = '<p class="field-hint">No notes yet.</p>'; controls(); return;
     }
     const note = notes[index];
-    slot.innerHTML = `<article class="task-note-card" data-attachment-scope data-editing="${editing}" aria-label="Note ${index + 1} of ${notes.length}"><div class="task-rich-tools" role="toolbar" aria-label="Format note">${richToolbar(icon, {alignment: null, idPrefix: 'task-note', previewAction: 'data-rich-preview'})}</div><div class="inline-rich canvas-markdown document-prose" role="textbox" aria-label="Note text" aria-multiline="true" contenteditable="true" data-placeholder="Write a note…" spellcheck="true"></div><textarea class="markdown-source hidden" name="note-body" aria-label="Note in Markdown" maxlength="${TASK_NOTE_CHARACTERS}">${esc(note.body)}</textarea><div class="inline-preview canvas-markdown document-prose" tabindex="0" role="group" aria-label="Note text"></div></article>`;
+    slot.innerHTML = `<article class="task-note-card" data-attachment-scope data-editing="${editing}" aria-label="Note ${index + 1} of ${notes.length}"><div class="task-rich-tools" role="toolbar" aria-label="Format note">${richToolbar(icon, {alignment: null, idPrefix: 'task-note', preview: false})}</div><div class="inline-rich canvas-markdown document-prose" role="textbox" aria-label="Note text" aria-multiline="true" contenteditable="true" data-placeholder="Write a note…" spellcheck="true"></div><textarea class="markdown-source hidden" name="note-body" aria-label="Note in Markdown" maxlength="${TASK_NOTE_CHARACTERS}">${esc(note.body)}</textarea><div class="inline-preview canvas-markdown document-prose" tabindex="0" role="group" aria-label="Note text"></div></article>`;
     const article = slot.firstElementChild, text = article.querySelector('textarea');
     text.addEventListener('input', () => {
       if (disposed || notes[index]?.id !== note.id) return;
@@ -60,7 +60,6 @@ export function taskNotes(ctx, form) {
       readSource: value => taskAttachmentContent(value, project).description,
       writeSource: (value, original) => retainTaskAttachments(value, original, project),
     });
-    article.querySelector('[data-rich-preview]').closest('.selection-group').hidden = true;
     if (!editing) editor.preview();
     article.querySelector('.task-rich-tools').hidden = !editing;
     files = taskAttachments(ctx, form, editor, {section: article, sourceName: 'note-body', dropTarget: article,

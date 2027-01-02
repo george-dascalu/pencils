@@ -488,7 +488,7 @@
   z-index: 1;
 }
 
-/* One formatting toolbar everywhere: the groups scroll sideways as one line,
+/* One formatting toolbar everywhere: in a document and on a board the groups scroll sideways as one line,
    snap to whole controls, and a chevron marks an edge with more tools. */
 .rich-toolbar-shell { position: relative; display: flex; align-items: stretch; flex: 1 1 auto; min-width: 0; max-width: 100%; }
 .rich-toolbar {
@@ -512,6 +512,11 @@
 .rich-scroll[hidden] { display: none; }
 .rich-scroll .icon { width: 14px; height: 14px; }
 @media (pointer: coarse) { .rich-scroll { width: 44px; } }
+/* In a card's text and in comments nothing scrolls (F0.24-98, installToolbarFit). The groups have room between them in place of lines. */
+.rich-toolbar-fit { overflow: visible; }
+.rich-toolbar.rich-toolbar-fit .selection-group { gap: 0; padding-inline: 0; border-left: 0; }
+.rich-toolbar-fit .selection-popover { gap: 0; padding: var(--menu-panel-padding); }
+.rich-toolbar.rich-toolbar-fit .selection-group:not(:first-child) { margin-inline-start: 6px; }
 .selection-menu > .selection-popover[popover] { position: fixed; inset: auto; margin: 0; }
 .rich-format-menu .selection-popover .selection-action-label { white-space: nowrap; }
 

@@ -162,8 +162,12 @@ test("a new card in Week and in Planner has the same look, and Week uses the col
   const card = await page.locator(`.calendar-timed-card[data-card="${app.stage.id}"]`).boundingBox();
   await page.mouse.click(card.x + card.width / 2, card.y + card.height * 2.6);
   const week = page.locator(".calendar-event-create > input");
-  await expectEditLook(week);
-  await expect(week).toHaveCSS("background-color", await painted(week, "color-mix(in srgb, var(--task-field-color) 12%, transparent)"));
+  // The whole new event is the fill of the edit (F0.24-96), so its name has no band of its own.
+  await expect(week).toBeFocused();
+  await expect(week).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(week).toHaveCSS("outline-style", "none");
+  await expect(week).toHaveCSS("caret-color", await painted(week, "var(--green)"));
+  await expect(page.locator(".calendar-event-create")).toHaveCSS("background-color", await painted(week, "color-mix(in srgb, var(--task-field-color) var(--plan-fill), var(--surface))"));
   await calendar("board")(page);
   await page.locator('.week-board-cell[data-calendar-date="2027-01-08"] [data-week-board-add]').first().click();
   await expectEditLook(page.locator(".week-board-create > input"));

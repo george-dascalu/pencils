@@ -18,7 +18,8 @@ const TAB_STYLE = `
 html[data-tab] :is(.topbar, .sidebar, .sidebar-overlay, .hero, .stats-strip) { display: none !important; }
 html[data-tab] { color: var(--ink); background: var(--paper); --tabbar-clearance: max(0px, var(--inset-bottom, 0px)); }
 html[data-tab] :is(.count, .kanban-column) { background: var(--surface-soft); }
-html[data-tab] * { scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent; }
+html[data-tab] * { scrollbar-color: var(--scrollbar) transparent; }
+:where(html[data-tab] *) { scrollbar-width: thin; } /* weak, so a part that hides its scrollbar in the app hides it here too */
 html[data-tab] .task-id { color: var(--muted); }
 html[data-tab] .main.project-main { box-sizing: border-box; padding-top: var(--inset-top, 0px); }
 html[data-tab] .canvas { --board-paper: var(--paper); --board-line: var(--line); background-color: var(--paper); }
@@ -26,7 +27,7 @@ html[data-tab] .task-editor-page { box-sizing: border-box; padding: var(--inset-
 html[data-tab] .task-editor-page > form { --inset-top: 0px; --inset-bottom: 0px; } /* the page has this space */
 html[data-tab] .task-row:hover { background: var(--selected); }
 /* The space at the left was for the menu button of Pencils, which a tab does not have. */
-html[data-tab] .main.project-main:not(.project-warning) > #view-toolbar { margin-inline-start: 8px; }
+@media (max-width: 600px) { html[data-tab] .main.project-main:not(.project-warning) > #view-toolbar { margin-inline-start: 8px; } }
 /* The menu of the header has the actions of a board. The row stays for two versions that a person must compare. Its place stays, because
    a panel opens beside the button that has its action. */
 html[data-tab] .main[data-layout-view="board"] > #view-toolbar:not(:has([data-feature="recovery"])) { position: absolute; top: var(--inset-top, 0px); inset-inline-end: 8px; height: 0; min-height: 0; margin: 0; padding: 0; border: 0; overflow: hidden; visibility: hidden; }
