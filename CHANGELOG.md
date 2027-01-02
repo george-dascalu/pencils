@@ -2,12 +2,14 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## 0.25.27 — 2027-01-02
+## Unreleased
 
 ### Changed
 - **F0.25-28** The messages, labels and help texts of the app and of the Obsidian plugin are in Simplified Technical English (ASD-STE100): short sentences, one meaning for each word, and a clear next step.
   - Some names are different now, for example **Turn on auto sync** and **Text format** in the settings.
   - The words "Saving…" and "Loading…" stay, because they say that the app is busy.
+
+## 0.25.27 — 2027-01-02
 
 ### Added
 - **F0.25-27** The Calendar shows what you logged in your trackers.
