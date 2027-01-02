@@ -5,10 +5,28 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Fixed
-- **F0.25-2** An edit in a view no longer replaces what another window saved in the same card, when the view still showed the old value. Now the view shows the new value a moment later. An edit that you make before that goes to **Recovery & backups**, where you choose.
+- **F0.25-8** An edit in a view no longer replaces what another window saved in the same card, when the view still showed the old value. Now the view shows the new value a moment later. An edit that you make before that goes to **Recovery & backups**, where you choose.
   - This is true for the fields of a card on a board, for a card that you drag in Kanban, in the Calendar or in the Timeline, and for a bulk edit in the Table.
   - A new name for a document that is not open no longer replaces the name that another window gave it meanwhile. This is true for a rename from its tab and from the list of documents. Without a connection to the server, the new name waits and is saved later.
-- **F0.25-1** An unsaved change of a tab that you closed stays until it is saved or you choose. A new tab takes such a change over. Before, the new tab kept it only in its memory. When the change waited in **Recovery & backups** for your choice, a reload of the page lost it without a sign.
+
+## 0.25.6 — 2027-01-02
+
+### Changed
+- **F0.25-3** The bars of Timeline and Capacity have the style of the Calendar bar: only the search has a line.
+
+### Fixed
+- **F0.25-6** A draft that you keep with "Keep draft and close" stays until you choose "Restore draft" or "Discard draft", for 30 days at most.
+  - Before, the draft was lost when you opened the card again and closed it, loaded the page again, or changed the card.
+  - This is the same for a new card, a draft card on a board, a new project, a new organisation and the Details & people page in Settings.
+  - A card in a second window does not delete the draft that you keep in the first window.
+  - When you keep a second draft of the same card, you see the newest one first. After your answer, the older one is there the next time that you open the card.
+  - When you close a new card while it is being made and open the next new card, the next card stays open.
+- **F0.25-1** In the dark theme, a late date in List, Tree and Kanban is red again. It was as grey as the other dates.
+- **F0.25-2** On a phone, the field for a link shows its button ✓. It was outside the panel.
+- **F0.25-4** The end of a save no longer disturbs you in the Calendar.
+  - The date picker of the period stays open, also when a change comes from another device.
+  - The search keeps each letter that you type. Before, the save took the focus away.
+- **F0.25-5** An unsaved change of a tab that you closed stays until it is saved or you choose. A new tab takes such a change over. Before, the new tab kept it only in its memory. When the change waited in **Recovery & backups** for your choice, a reload of the page lost it without a sign.
 
 ## 0.25.0 — 2027-01-02
 

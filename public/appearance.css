@@ -470,7 +470,7 @@ body {
     .project-card > span,
     .calendar-day.muted,
     .welcome-feature p,
-    .due,
+    .due:not(.overdue),
     .assignee,
     .task-count,
     .count,

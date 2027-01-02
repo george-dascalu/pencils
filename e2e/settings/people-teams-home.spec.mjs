@@ -48,3 +48,24 @@ test("an unsaved People edit is offered in the organisation's other projects and
   await expect(name).toHaveValue("George draft");
   await expect.poll(stored, "restoring saves the draft").toBe("George draft");
 });
+
+test("another setting that is saved leaves the organisation's draft on offer until the person discards it", async ({ page }) => {
+  const title = page.locator("#organisation-form [name=title]"), notice = page.locator(".draft-notice");
+  await page.goto(`${app.base}/#project/${app.first.id}/settings/organisation`);
+  await page.locator('[data-person="george"] > summary').click();
+  await page.locator('[data-person="george"] [data-person-field=name]').fill("George kept");
+  await page.reload();
+  await expect(notice).toBeVisible();
+  for (const name of ["Bell makers", "Bell ringers"]) {
+    await title.fill(name);
+    await title.blur();
+    await expect.poll(async () => (await app.store.getOrganisation(app.organisation.id)).title).toBe(name);
+    await settingsSaved(page);
+  }
+  await page.reload();
+  await expect(notice).toBeVisible();
+  await page.locator("[data-feature=form-discard]").click();
+  await page.reload();
+  await expect(title).toHaveValue("Bell ringers");
+  await expect(notice).toHaveCount(0);
+});

@@ -671,12 +671,13 @@ export function calendarView(ctx) {
     try {
       await patchTask(id, changes);
       const target = focusSelector && liveMatch(focusSelector);
-      if (target) target.focus({ preventScroll: true });
+      const focus = (el) => document.querySelector("#shared-date-picker, :is(input, textarea):focus") || el?.focus({ preventScroll: true }); // a person who is in the date picker or a field by then stays there
+      if (target) focus(target);
       else if (focusSelector) {
         // Moved out of the period shown: say where it went, and keep focus on the calendar.
         const t = task(id), range = t && calendarRange(t);
         document.querySelector("[data-calendar-announcement]").textContent = range ? `${t.title} moved to ${range.start === range.end ? range.start : `${range.start} – ${range.end}`}.` : "";
-        document.querySelector(".calendar-scroll, .calendar-agenda")?.focus({ preventScroll: true });
+        focus(document.querySelector(".calendar-scroll, .calendar-agenda"));
       }
       return true;
     }

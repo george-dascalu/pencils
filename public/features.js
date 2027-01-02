@@ -115,6 +115,9 @@ export function installFeatures(ctx) {
   installListGroupCollapse(ctx);
   taskRowEditor(ctx);
   const formBases = new WeakMap();
+  // For each form: its ID, the storage key of its browser draft, the draft on offer that waits for an answer, and the
+  // function that ends its own draft after a save.
+  const formDrafts = new WeakMap();
   let reloadWorkflow = null,
     reloadTeams = null,
     taskModal = null,
@@ -126,7 +129,6 @@ export function installFeatures(ctx) {
     sectionTabs = null,
     autosave = null,
     taskComments = null,
-    activeDraft = null,
     boot,
     events,
     refreshTimer,
@@ -327,6 +329,17 @@ export function installFeatures(ctx) {
     const scope = form.id === "organisation-form" ? state.organisation?.id : state.project?.id || state.organisation?.id;
     return `draft:${state.session?.user?.username || "shared"}:${scope || "workspace"}:${form.id}:${form.dataset.draftNode ? `board:${form.dataset.board}:draft:${form.dataset.draftNode}` : form.dataset.id || form.dataset.edit || "new"}`;
   }
+  const openForm = () => $("dialog form") || $("#project-form") || $("#organisation-form");
+  const openDraft = () => formDrafts.get($("#dialogs > dialog") ? $("#dialogs > dialog form") : openForm());
+  // A card has one place in the storage for its drafts. So a newer draft carries the others that wait for an answer
+  // (`kept`), and each has the ID of its form (`form`): another window can have a draft of the same card.
+  const sameDraft = (a, b) => JSON.stringify(a.data) === JSON.stringify(b.data);
+  const withoutDraft = (draft, gone) => !draft ? null : gone(draft) ? withoutDraft(draft.kept, gone) : { ...draft, kept: withoutDraft(draft.kept, gone) };
+  // An older draft is on offer the next time that the form opens.
+  function answerDraft(slot) {
+    slot.offer = null;
+    $(".draft-notice")?.remove();
+  }
   function dialogOpened(kind, pageForm) {
     finishPopupExits();
     relationships?.destroy();
@@ -347,8 +360,8 @@ export function installFeatures(ctx) {
     sectionTabs = null;
     taskEditor?.destroy();
     taskEditor = null;
-    const form = pageForm || $("dialog form");
-    activeDraft = null;
+    const form = pageForm || $("dialog form"),
+      slot = form && { id: randomUUID(), key: draftKey(form), offer: null, end: endDraft };
     reloadWorkflow = null;
     let own = ctx; // for a card: the rules, the cards and the files of its own project (source-join.js)
     reloadTeams =
@@ -392,11 +405,10 @@ export function installFeatures(ctx) {
       });
     }
     if (kind === "task" && form?.dataset.draftNode) {
-      const savedDraftKey = draftKey(form);
       autosave = draftAutosave(ctx, form, taskEditor, {
         readExtra: () => taskData(form),
         onSaved: ({ disposed }) => {
-          storage.set(savedDraftKey, null);
+          endDraft();
           if (!disposed) state.dirty = false;
         },
         refreshNode: (id) => canvas.nodeSaved(id),
@@ -406,8 +418,7 @@ export function installFeatures(ctx) {
       const id = form.dataset.id,
         url = route("tasks", id),
         projectId = state.project.id;
-      const editor = taskEditor,
-        savedDraftKey = draftKey(form);
+      const editor = taskEditor;
       const read = () => {
         const data = new FormData(form);
         const result = { ...taskData(form) };
@@ -434,12 +445,7 @@ export function installFeatures(ctx) {
         sync,
         url,
         onSaved: ({ disposed }) => {
-          // The card can be open again, or closed again with a draft of its own, which this save does not have.
-          const draft = storage.get(savedDraftKey, null);
-          if (!disposed || !draft || shows(draft)) {
-            storage.set(savedDraftKey, null);
-            if (activeDraft === savedDraftKey) $(".draft-notice")?.remove();
-          }
+          endDraft();
           if (state.project?.id !== projectId || !task(id)) return;
           if (["board", "drawing"].includes(state.view)) canvas.taskSaved(id);
           else if (state.view !== "settings") renderView(true);
@@ -521,13 +527,14 @@ export function installFeatures(ctx) {
         `<div class="task-actions">${button("project-history", "Version history")}${button("project-archive", state.project.archived ? "Unarchive project" : "Archive project")}${button("project-delete", "Delete project")}</div>`,
       );
     if (!form || !["task", "project", "organisation"].includes(kind)) return;
-    const key = draftKey(form),
-      draft = storage.get(key, null);
-    activeDraft = key;
-    // A draft that the form already shows is no offer. It stays while a save is on its way: the server can refuse it.
-    if (draft && shows(draft)) {
-      if (!sync.entries.size) storage.set(key, null);
-    } else if (draft && Date.now() - draft.time < 30 * 86400000) {
+    formDrafts.set(form, slot);
+    const stored = storage.get(slot.key, null);
+    slot.offer = withoutDraft(stored, (draft) => shows(draft) || Date.now() - draft.time >= 30 * 86400000);
+    // A draft that the form already shows is no offer. It stays while a save is on its way, as the draft of this form:
+    // the server can refuse it.
+    if (stored && !sync.entries.size) storage.set(slot.key, slot.offer);
+    else if (stored && shows(stored)) storage.set(slot.key, { ...stored, form: slot.id, kept: slot.offer });
+    if (slot.offer) {
       $(".dialog-body", form)?.insertAdjacentHTML(
         "afterbegin",
         `<div class="draft-notice">A browser draft is available. ${button("form-restore", "Restore draft")}${button("form-discard", "Discard draft")}</div>`,
@@ -553,13 +560,20 @@ export function installFeatures(ctx) {
     function shows(draft) {
       return JSON.stringify(draft.data) === JSON.stringify(formData());
     }
-    const save = () => storage.set(key, { time: Date.now(), data: formData(), base: formBases.get(form) });
+    const save = () => storage.set(slot.key, { form: slot.id, time: Date.now(), data: formData(), base: formBases.get(form), kept: withoutDraft(storage.get(slot.key, null), (draft) => draft.form === slot.id) });
     form.addEventListener("input", save);
     form.addEventListener("change", save);
+    // A save ends the draft of this form and each draft with the same text, never another one that waits for an answer.
+    // The form can be closed by then, and the card can be open again with that text on offer.
+    function endDraft() {
+      storage.set(slot.key, withoutDraft(storage.get(slot.key, null), (draft) => draft.form === slot.id || shows(draft)));
+      const open = openDraft();
+      if (open?.key === slot.key && open.offer && shows(open.offer)) answerDraft(open);
+    }
   }
-  function clearDraft() {
-    if (activeDraft) storage.set(activeDraft, null);
-    activeDraft = null;
+  // Without a form: the one that is open. A form that is saved can be closed already.
+  function clearDraft(form) {
+    (form ? formDrafts.get(form) : openDraft())?.end();
   }
   // A sign-out lasts without a connection too: the mark stays until the server has ended the session,
   // and until then every start, and every other tab of this browser, shows the sign-in page.
@@ -1098,9 +1112,9 @@ export function installFeatures(ctx) {
       renderView(true);
     }
     if (action === "form-restore") {
-      const form =
-          $("dialog form") || $("#project-form") || $("#organisation-form"),
-        draft = storage.get(activeDraft, null);
+      const form = openForm(), slot = formDrafts.get(form), draft = slot?.offer;
+      // The draft of this form now, in the place of what was typed since.
+      if (draft) storage.set(slot.key, { ...draft, form: slot.id, kept: withoutDraft(storage.get(slot.key, null), (other) => other.form === slot.id || sameDraft(other, draft)) });
       // The draft can be for another project that this one shows: the form needs the statuses and the people of that one.
       const project = draft?.data.project, choice = form.elements.project;
       if (project && choice && choice.value !== project && [...choice.options].some((option) => option.value === project)) {
@@ -1108,6 +1122,7 @@ export function installFeatures(ctx) {
         return $('[data-feature="form-restore"]')?.click();
       }
       if (draft) {
+        answerDraft(slot);
         for (const input of form.elements) {
           if (!(input.name in draft.data)) continue;
           if (form.id === 'task-form' && ['documents', 'boards'].includes(input.name)) continue;
@@ -1145,7 +1160,6 @@ export function installFeatures(ctx) {
         reloadWorkflow?.();
         if (settings) state.settingsDirty = true;
         state.dirty = true;
-        $(".draft-notice")?.remove();
         autosave?.schedule();
         // Settings save as they change, so a restored draft saves now.
         if (settings) form.dispatchEvent(new Event("change", { bubbles: true }));
@@ -1157,8 +1171,11 @@ export function installFeatures(ctx) {
       }
     }
     if (action === "form-discard") {
-      storage.set(activeDraft, null);
-      $(".draft-notice")?.remove();
+      const slot = formDrafts.get(openForm());
+      if (slot?.offer) {
+        storage.set(slot.key, withoutDraft(storage.get(slot.key, null), (draft) => sameDraft(draft, slot.offer)));
+        answerDraft(slot);
+      }
     }
     // A second tap on the open pane returns to the details: wide screens have no Info button.
     // Read before the save below, which may wait, and skip it when only closing the pane.
