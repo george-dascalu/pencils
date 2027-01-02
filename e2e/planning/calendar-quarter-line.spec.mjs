@@ -53,7 +53,7 @@ test("the line stays away from cards, and from a drag, a resize and a chosen ran
   await expect(line(page), "over a card").toHaveCount(0);
   await page.mouse.down();
   await empty();
-  await expect(page.locator(".calendar-placement")).toBeVisible();
+  await expect(page.locator(".calendar-carried")).toBeVisible();
   await expect(line(page), "while a card moves").toHaveCount(0);
   await page.keyboard.press("Escape");
   await page.mouse.up();

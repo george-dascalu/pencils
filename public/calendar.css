@@ -110,7 +110,7 @@
 .calendar-drag-preview.calendar { position: fixed; z-index: 220; display: grid; grid-template-columns: none; gap: 4px; pointer-events: none; border: 0; min-width: 0; }
 .calendar-drag-hint { justify-self: start; max-width: calc(100vw - 16px); padding: 2px 8px; border: 1px solid var(--line); border-radius: var(--field-radius, 6px); background: var(--surface); color: var(--muted); font-size: var(--type-small); }
 /* Even a short or narrow event needs room for its title and live hours while it moves. */
-.calendar-drag-preview .calendar-timed-card { min-height: calc(var(--control-height) * 2); min-width: min(200px, calc(100vw - 16px)); }
+.calendar-drag-preview .calendar-timed-card { border-radius: var(--field-radius); min-height: calc(var(--control-height) * 2); min-width: min(200px, calc(100vw - 16px)); }
 /* An event of a calendar link: the colour of its calendar on its left edge, and no grips, because nobody can move it here. */
 .calendar-event, .calendar .calendar-event.calendar-task { --task-field-color: var(--event-color); cursor: pointer; }
 .calendar-event:not(.calendar-timed-card) { border: 1px solid var(--line); border-left: 3px solid var(--event-color); border-radius: 4px; background: var(--surface); }
@@ -365,11 +365,21 @@
 .calendar-time-resize:is(:hover, :focus-visible)::after { border-color: var(--green); background: var(--green); }
 .calendar-timed-card[data-calendar-active] > .calendar-time-resize { opacity: 1; pointer-events: auto; }
 .calendar-timed-card[data-calendar-active] > .calendar-card-title { border-color: var(--task-field-color); box-shadow: 0 0 0 1px color-mix(in srgb, var(--task-field-color) 40%, transparent); }
-/* In Week a press lifts a card, and then the card follows the pointer (F0.24-72). */
+/* In Week a press lifts a card (F0.24-72), and then the card itself goes from place to place (F0.25-29): .calendar-carried is
+   the card at its next place, and .calendar-origin the outline at its old one. The card of the press stays in the page,
+   because a browser ends a touch when its element goes away. */
+.calendar-carried { pointer-events: none; }
+.calendar-task:is(.calendar-carried, .calendar-origin) { outline: none; }
+.calendar-timed-card.calendar-carried { z-index: 5; }
+.calendar .calendar-task.calendar-carried { z-index: 3; }
+:is(.calendar-timed-card.calendar-carried > .calendar-card-title, .calendar-task.calendar-carried) { box-shadow: var(--shadow-popover); }
+:is(.calendar-carried, .calendar-origin) > :is(.calendar-resize, .calendar-time-resize) { display: none; }
+.calendar-hourly :is(.calendar-timed-card.calendar-origin > .calendar-card-title, .calendar-task.calendar-origin) { border: 1px dashed var(--muted); background: none; box-shadow: none; }
+.calendar-origin > .calendar-card-title > *, .calendar-task.calendar-origin > .calendar-card-title { opacity: 0; }
+.calendar-hour-mark { position: absolute; right: 4px; top: 0; z-index: 1; margin-top: 2px; padding: 0 4px; border-radius: var(--field-radius); background: var(--selected); color: var(--green); font-size: var(--type-small); font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.4; }
 .calendar-hourly :is(.calendar-timed-card > .calendar-card-title, .calendar-task) { transition: box-shadow var(--motion-quick) var(--ease-enter); }
 .calendar-hourly :is(.calendar-timed-card, .calendar-task).calendar-armed { z-index: 4; cursor: grabbing; }
-.calendar-hourly :is(.calendar-timed-card.calendar-armed:not(.calendar-dragging) > .calendar-card-title, .calendar-task.calendar-armed:not(.calendar-dragging)) { box-shadow: var(--shadow-popover); }
-.calendar-hourly .calendar-timed-card.calendar-dragging:not(.calendar-time-resizing) { opacity: .4; }
+.calendar-hourly :is(.calendar-timed-card.calendar-armed:not(.calendar-origin) > .calendar-card-title, .calendar-task.calendar-armed:not(.calendar-origin)) { box-shadow: var(--shadow-popover); }
 .calendar-timed-card strong { font-weight: 600; }
 .calendar-timed-card .calendar-event-fields { display: none; flex: none; width: 100%; margin-block: 4px; }
 .calendar-event-assignee { flex: 1; min-width: 0; }

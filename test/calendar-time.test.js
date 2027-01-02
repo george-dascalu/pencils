@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { daypartChange, hoursText, calendarTimeMove, calendarTimeSelection, calendarTimeStep, calendarTimeResize, hourlySegments, timedCard } from '../public/calendar-time.js';
+import { daypartChange, hoursText, calendarAllDay, calendarTimeMove, calendarTimeSelection, calendarTimeStep, calendarTimeResize, hourlySegments, timedCard } from '../public/calendar-time.js';
 import { schema, validateExtras } from '../server/model.js';
 
 test('hour selections snap to quarters, work backwards, and end at next midnight', () => {
@@ -137,4 +137,23 @@ test('a card is in the part of the day it starts in, and moving it there keeps i
     const card = { start: '2026-11-02', due: '2026-11-04', ...daypartChange({ start: '2026-11-02', due: '2026-11-04' }, part) };
     assert.doesNotThrow(() => validateExtras(card, schema({})), part);
   }
+});
+
+test('a card that keeps its hour keeps its exact minutes, also in the second day of a night (F0.25-29)', () => {
+  const t={start:'2026-11-02',due:'2026-11-02',start_time:'20:10',due_time:'20:55'};
+  assert.deepEqual(calendarTimeMove(t,'2026-11-04',1245,30,15),{start:'2026-11-04',due:'2026-11-04',start_time:'20:10',due_time:'20:55'});
+  assert.deepEqual(calendarTimeMove(t,'2026-11-04',1248,30,15),{start:'2026-11-04',due:'2026-11-04',start_time:'20:15',due_time:'21:00'});
+  const night={start:'2026-11-02',due:'2026-11-03',start_time:'23:10',due_time:'01:10'};
+  // Pressed at 00:30 of the second day, which is 80 minutes after the start, and moved to the day after that.
+  assert.deepEqual(calendarTimeMove(night,'2026-11-04',33,80,15),{start:'2026-11-03',due:'2026-11-04',start_time:'23:10',due_time:'01:10'});
+});
+
+test('a card with times that goes to the all-day row takes the day under it and keeps its length in days (F0.25-29)', () => {
+  const at=(start,start_time,due,due_time)=>({start,due,start_time,due_time});
+  const none={start_time:null,due_time:null};
+  assert.deepEqual(calendarAllDay(at('2026-11-02','09:00','2026-11-02','11:00'),'2026-11-02','2026-11-05'),{start:'2026-11-05',due:'2026-11-05',...none});
+  assert.deepEqual(calendarAllDay(at('2026-11-02','00:00','2026-11-03','00:00'),'2026-11-02','2026-11-02'),{start:'2026-11-02',due:'2026-11-02',...none},'24 hours are one day');
+  assert.deepEqual(calendarAllDay(at('2026-11-02','23:00','2026-11-03','01:00'),'2026-11-03','2026-11-05'),{start:'2026-11-05',due:'2026-11-05',...none},'a night, held at its second part');
+  assert.deepEqual(calendarAllDay(at('2026-11-02','09:00','2026-11-04','17:00'),'2026-11-03','2026-11-05'),{start:'2026-11-04',due:'2026-11-06',...none},'three days, held at the second one');
+  assert.deepEqual(calendarAllDay(at('2026-11-02','09:00','2026-11-02','09:00'),'2026-11-02','2026-11-03'),{start:'2026-11-03',due:'2026-11-03',...none},'one time');
 });

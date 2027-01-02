@@ -26,11 +26,21 @@ export function calendarTimeResize(task, day, minutes, end, step) {
 
 // The grab offset includes earlier segments of an overnight card.
 export function calendarTimeMove(task, day, minutes, offset, step) {
-  const start = Math.round((minutes - offset) / step) * step;
+  // Less than half a step from the hour it has, the card keeps its exact minutes (F0.25-29).
+  const own = timeMinutes(task.start_time), by = minutes - offset - own, days = Math.round(by / 1440) * 1440;
+  const start = Math.abs(by - days) < step / 2 ? own + days : Math.round((minutes - offset) / step) * step;
   const duration = (stamp(task.due) - stamp(task.start)) / DAY * 1440 + timeMinutes(task.due_time) - timeMinutes(task.start_time);
   const end = start + duration;
   return { start: shiftDate(day, Math.floor(start / 1440)), due: shiftDate(day, Math.floor(end / 1440)),
     start_time: minuteTime((start % 1440 + 1440) % 1440), due_time: minuteTime((end % 1440 + 1440) % 1440) };
+}
+
+// A card with times goes to the all-day row (F0.25-29): `day` is under the day of it that a person holds, and a night is
+// one day.
+export function calendarAllDay(task, held, day) {
+  const minutes = (stamp(task.due) - stamp(task.start)) / DAY * 1440 + timeMinutes(task.due_time) - timeMinutes(task.start_time);
+  const more = Math.max(0, Math.ceil(minutes / 1440) - 1), start = shiftDate(day, -Math.min(more, (stamp(held) - stamp(task.start)) / DAY));
+  return { start, due: shiftDate(start, more), start_time: null, due_time: null };
 }
 
 // A new card starts at the top of the step under the pointer, so it holds the pointer rather than
