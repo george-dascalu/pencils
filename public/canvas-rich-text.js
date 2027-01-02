@@ -558,7 +558,8 @@ export function richToolbar(
   // One control set for every surface. The rich editor runs execCommand names
   // (plus a few custom verbs); documents run their Markdown editor's names.
   const rich = adapter === "rich";
-  // The text of a card, a note and a comment: one row that does not scroll, and a "…" menu (rich-toolbar-scroll.js).
+  // The text of a card, a note and a comment: one row that does not scroll, and a "…" menu for the tools that do not fit
+  // (rich-toolbar-scroll.js). The lowest `spill` leaves the row first.
   const fits = rich && alignment === null;
   const COMMANDS = {
     paragraph: ["formatBlock", "p", "paragraph"],
@@ -595,26 +596,26 @@ export function richToolbar(
   const menu = (className, label, glyph, items) =>
     `<details class="selection-menu ${className}"><summary aria-label="${label}" title="${label}">${glyph}</summary><div class="selection-popover" role="group" aria-label="${label}">${items}</div></details>`;
   const link = rich
-    ? action("Link", "link", `data-rich-link aria-expanded="false"${spill(2)}`)
+    ? action("Link", "link", `data-rich-link aria-expanded="false"${spill(8)}`)
     : action("Link", "link", 'data-document-format="link"');
-  const markdownMode = action("Markdown", "markdown", 'data-rich-mode="source" aria-pressed="false"');
-  const previewMode = preview ? action("Preview", "preview", `${previewAction} aria-pressed="false"`) : "";
+  const markdownMode = action("Markdown", "markdown", `data-rich-mode="source" aria-pressed="false"${spill(2)}`);
+  const previewMode = preview ? action("Preview", "preview", `${previewAction} aria-pressed="false"${spill(1)}`) : "";
   const modeGroups = fits ? group("Text editing mode", markdownMode + previewMode, "rich-modes")
     : group("Text editing mode", markdownMode, "rich-modes") + (previewMode && group("Text preview", previewMode));
-  const strike = control("strike", "Strikethrough", "strike"), code = control("code", "Inline code", "code");
-  const blocks = control("codeblock", "Code block", "codeblock") + control("divider", "Divider", "divider", false);
+  const strike = control("strike", "Strikethrough", "strike", true, spill(6)), code = control("code", "Inline code", "code", true, spill(5));
+  const blocks = control("codeblock", "Code block", "codeblock", true, spill(4)) + control("divider", "Divider", "divider", false, spill(3));
   return `<div class="rich-toolbar-shell">
     ${fits ? "" : `<button type="button" class="rich-scroll" data-rich-scroll="start" aria-label="Scroll formatting tools back" title="More tools" hidden>${icon("chevron-left")}</button>`}
     <div class="rich-toolbar${fits ? " rich-toolbar-fit" : ""}" role="group" aria-label="Format text">
       <div class="rich-format-groups">
         ${inlineOnly ? '' : group("Text style", menu("rich-format-menu", "Text style", icon("text") + icon("chevron"), `${control("paragraph", "Paragraph", "paragraph", false)}${control("h1", "Heading 1", "heading", false)}${control("h2", "Heading 2", "heading", false)}${control("h3", "Heading 3", "heading", false)}${control("quote", "Quote", "quote", false)}`))}
-        ${group("Text emphasis", `${control("bold", "Bold", "bold", true, spill(6))}${control("italic", "Italic", "italic", true, spill(4))}${fits ? "" : strike}${control("highlight", "Highlight", "highlighter", true, spill(3))}${fits ? "" : code}`)}
-        ${inlineOnly ? '' : group("Lists", `${control("bullet", "Bullet list", "list", true, spill(5))}${control("number", "Numbered list", "numbered", true, spill(1))}${control("check", "Checklist", "checklist")}`)}
-        ${group("Insert", `${link}${inlineOnly || fits ? '' : blocks}`)}
-        ${fits ? group("More tools", menu("rich-more-menu", "More tools", icon("more"), strike + code + blocks)) : ""}
+        ${group("Text emphasis", `${control("bold", "Bold", "bold", true, spill(12))}${control("italic", "Italic", "italic", true, spill(10))}${strike}${control("highlight", "Highlight", "highlighter", true, spill(9))}${code}`)}
+        ${inlineOnly ? '' : group("Lists", `${control("bullet", "Bullet list", "list", true, spill(11))}${control("number", "Numbered list", "numbered", true, spill(7))}${control("check", "Checklist", "checklist")}`)}
+        ${group("Insert", `${link}${inlineOnly ? '' : blocks}`)}
       </div>
       ${rich && alignment !== null ? group("Text alignment", menu("rich-align-menu", "Text alignment", icon(`text-${alignment || "left"}`) + icon("chevron"), alignmentButtons(icon, alignment))) : ""}
       ${rich && modes ? modeGroups : ""}
+      ${fits ? group("More tools", menu("rich-more-menu", "More tools", icon("more"), "")) : ""}
       ${extra}
     </div>
     ${fits ? "" : `<button type="button" class="rich-scroll" data-rich-scroll="end" aria-label="Scroll formatting tools forward" title="More tools" hidden>${icon("chevron-right")}</button>`}

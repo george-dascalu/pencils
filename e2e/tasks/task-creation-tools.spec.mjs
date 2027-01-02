@@ -67,7 +67,7 @@ test("the date picker is Monday-first with distinct weekends, stays on screen an
     expect(box.x >= 0 && box.x + box.width <= width + 1, `${width}px`).toBe(true);
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.locator("[data-date-phase=due]").click();
+  await page.locator('[data-date-range] [name="due"]').click();
   await page.locator('td [data-date-value="2026-10-19"]').click();
   await expect(page.locator("[name=due]")).toHaveValue("2026-10-19");
   await page.locator('[data-date-range] [name="start"]').click();

@@ -48,7 +48,7 @@ onDevices(['desktop', 'ipad', 'phone'], () => test('card editors and date popups
   await date.click();
   await expect(page.locator('#task-dates-popover')).toHaveCSS('opacity', '1');
   expect(parseFloat(await page.locator('#task-dates-popover').evaluate(el => getComputedStyle(el).transitionDuration))).toBeGreaterThanOrEqual(.1);
-  await page.getByRole('button', { name: 'Close date editor' }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.locator('#task-dates-popover')).toHaveCount(0);
 }));
 

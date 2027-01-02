@@ -150,26 +150,26 @@ test.describe("desktop", () => {
       await row(page).locator(".row-due").click();
       await dates(page).locator("[name=start]").fill("2026-10-20");
       await dates(page).locator("[name=due]").fill("2026-10-19");
-      await expect(dates(page).locator(".form-error")).toHaveText(/on or after/);
+      await expect(dates(page).locator("[data-date-length]")).toHaveText(/^The end is before the start/);
       await dates(page).locator("[name=due]").fill("2026-10-24");
       await expect.poll(async () => (await saved()).due).toBe("2026-10-24");
       expect((await saved()).start).toBe("2026-10-20");
       await expect(dates(page), "Autosave keeps both fields available").toHaveCount(1);
       await idle(page);
-      await dates(page).getByRole("button", { name: "Close date editor" }).click();
+      await dates(page).getByRole("button", { name: "Done", exact: true }).click();
       await dates(page).waitFor({ state: "detached" });
       await expect(row(page).locator(".row-due")).toContainText("24");
       await row(page).locator(".row-due").click();
       await dates(page).getByRole("button", { name: "Clear dates" }).click();
       await expect.poll(async () => { const t = await saved(); return !t.due && !t.start; }).toBe(true);
       await idle(page);
-      await dates(page).getByRole("button", { name: "Close date editor" }).click();
+      await dates(page).getByRole("button", { name: "Done", exact: true }).click();
       await dates(page).waitFor({ state: "detached" });
       // The repaint held back while the editor was open shows the cleared dates.
       await expect(row(page).locator(".row-due")).toHaveAttribute("title", "Start: Not set · Due: Not set");
       await row(page, app.remote.id).locator(".row-due").click();
       await expect(dates(page).locator("[name=due]")).toBeEnabled();
-      await dates(page).getByRole("button", { name: "Close date editor" }).click();
+      await dates(page).getByRole("button", { name: "Done", exact: true }).click();
       await dates(page).waitFor({ state: "detached" });
     });
 
@@ -335,7 +335,7 @@ onDevices(["desktop", "ipad"], () => test("the date editor and the field menus c
   const [trigger, panel] = [await due.boundingBox(), await page.locator("#task-dates-popover").boundingBox()];
   expect(panel.y, `${device}: below its date ${JSON.stringify({ trigger, panel })}`).toBeGreaterThanOrEqual(trigger.y + trigger.height);
   await expect(page.locator("#task-dates-popover").getByRole("heading"), `${device}: no title`).toHaveCount(0);
-  await expect(page.locator("#task-dates-popover").getByRole("button", { name: "Close date editor" })).toBeVisible();
+  await expect(page.locator("#task-dates-popover").getByRole("button", { name: "Done", exact: true })).toBeVisible();
   await tap(field(page, "priority"));
   await expect(menu).toBeVisible();
   await expect(dates(page), `${device}: opening a menu closes the dates`).toHaveCount(0);

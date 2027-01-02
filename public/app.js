@@ -36,6 +36,7 @@ import { installSelectMenus } from "./select-menu.js";
 import { taskColorAttributes, taskFieldColor, installTaskControlColors } from "./task-colors.js";
 import { boardObjectDialog } from "./board-object-panel.js";
 import { boardTaskEditor } from "./board-task-editor.js";
+import { ownFault, saveFault } from "./task-autosave.js";
 import { cardTrail } from "./task-trail.js";
 import { installDatePickers } from "./date-picker.js";
 import {
@@ -1441,22 +1442,25 @@ function closeDialog(force = false, { confirmDirty = true, keepDraft = false, re
   if (!force && form && features.taskBusy()) return false;
   if (form?.dataset.id || form?.dataset.draftNode) {
     void features.flushTask();
-    if (!force && !keepDraft && features.taskHasChanges() && (!form.checkValidity() || !form.elements.title.value.trim())) {
+    if (!force && !keepDraft && (features.taskHasChanges() ? !form.checkValidity() || !form.elements.title.value.trim() : ownFault(form))) {
       let notice = form.querySelector(".task-close-notice");
       if (!notice) {
         notice = document.createElement("div");
         notice.className = "task-close-notice";
         notice.setAttribute("role", "alert");
-        notice.innerHTML = '<p>Complete the required fields to save, or keep this edit as a browser draft.</p><button type="button" class="button small" data-keep-editing>Keep editing</button><button type="button" class="button small" data-keep-draft>Keep draft and close</button>';
+        notice.innerHTML = '<p></p><button type="button" class="button small" data-keep-editing>Keep editing</button><button type="button" class="button small" data-keep-draft>Keep draft and close</button>';
         form.querySelector(".dialog-body").prepend(notice);
         notice.querySelector("[data-keep-editing]").onclick = () => {
           notice.remove();
           const field = form.querySelector(":invalid") || form.elements.title;
-          if (field.closest(".task-dates-popover")) $("[data-task-dates-open]", form).click();
-          field.focus();
+          const dates = field.closest(".task-dates-popover");
+          if (!dates) return field.focus();
+          $("[data-task-dates-open]", form).click();
+          focusOnOpen(field, $("[data-task-dates-close]", dates));
         };
         notice.querySelector("[data-keep-draft]").onclick = () => closeDialog(false, { keepDraft: true });
       }
+      notice.querySelector("p").textContent = `${saveFault(form)} You can also keep this edit as a browser draft.`;
       notice.querySelector("[data-keep-editing]").focus();
       return false;
     }
@@ -1870,7 +1874,7 @@ function taskDialog(id = null, defaults = {}, replace = false) {
       <input type="hidden" name="notes" value="${esc(JSON.stringify(t.notes || []))}">
       </div>
       <aside class="task-history-panel" aria-label="Card version history" hidden></aside></div>
-    ${id || isDraft ? "" : `<div class="dialog-foot task-editor-foot"><div class="task-create-actions"><label class="create-another"><input type="checkbox" name="createAnother" ${t.createAnother ? "checked" : ""}>Create another</label><button class="button primary" type="submit">Create card</button></div></div>`}${datesPanelHTML(t, esc, icon)}</form></dialog>`;
+    ${id || isDraft ? "" : `<div class="dialog-foot task-editor-foot"><div class="task-create-actions"><label class="create-another"><input type="checkbox" name="createAnother" ${t.createAnother ? "checked" : ""}>Create another</label><button class="button primary" type="submit">Create card</button></div></div>`}${datesPanelHTML(t, esc)}</form></dialog>`;
   if (replace && $(".task-dialog")) {
     const template = document.createElement("template");
     template.innerHTML = html;

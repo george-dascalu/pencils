@@ -1,0 +1,69 @@
+/* The dates panel of a card (owner choice, F0.25-15; task-time-fields.js). Each line has its name at the left and
+   its value at the right. The calendar and the list of times open below their line (date-picker.js). */
+.task-dates-popover {
+  --dates-name: 60px;
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: var(--popover-padding) var(--popover-padding) 0;
+  gap: 0;
+  font-size: var(--type-body);
+  scroll-padding-block: 8px calc(var(--control-height) + 16px); /* above the foot */
+}
+.task-dates-popover:not(:popover-open) { display: none; }
+.task-dates-popover::backdrop { background: transparent; pointer-events: none; }
+:is(.task-date-time, .task-repeat) { display: grid; grid-template-columns: var(--dates-name) minmax(0, 1fr) auto; align-items: center; min-height: calc(var(--control-height) + 4px); }
+.task-date-time ~ .task-date-time, .task-all-day, .task-repeat, .task-dates-foot { border-top: 1px solid var(--line); }
+:is(.task-date-name, .task-all-day > span) { padding-inline-start: 8px; color: var(--muted); }
+/* On touch, controls.css makes the label of a checkbox as short as its text. */
+.task-all-day { display: flex !important; align-items: center; justify-content: space-between; min-height: calc(var(--control-height) + 4px); padding-inline-end: 8px; cursor: pointer; }
+
+/* The date: the browser's field is the control and lies over its text. It shows while a person types in it. */
+.task-date-time > :is(.date-field, .task-date-text) { grid-area: 1 / 2; }
+.task-date-time > .date-field > input { padding-inline: 8px !important; border: 0; background: transparent; color: var(--ink); opacity: 0; cursor: pointer; outline: none; }
+.task-date-time .date-picker-trigger { display: none !important; }
+.task-date-text { display: flex; align-items: center; min-width: 0; height: var(--control-height); padding-inline: 8px; border-radius: var(--field-radius); white-space: nowrap; pointer-events: none; }
+.task-date-text[data-empty], .date-field:has(> :disabled) ~ .task-date-text { color: var(--muted); }
+.date-field:has(> :enabled):is(:hover, :has([aria-expanded="true"])) ~ .task-date-text { background: var(--surface-soft); }
+.date-field:has(> :invalid) ~ .task-date-text { color: var(--danger); }
+:root:not([data-input="pointer"]) .task-date-time > .date-field:has(> input:focus) > input { opacity: 1; }
+:root:not([data-input="pointer"]) .task-date-time > .date-field:has(> input:focus) ~ .task-date-text { color: transparent; outline: var(--focus-ring); outline-offset: -1px; }
+
+.task-date-time > [data-time-field] { width: 68px; min-width: 0; padding-inline: 8px; border: 0; border-radius: var(--field-radius); background: transparent; color: var(--ink); font-size: var(--type-body); font-variant-numeric: tabular-nums; text-align: end; }
+.task-date-time > [data-time-field]:is(:hover, [aria-expanded="true"]) { background: var(--surface-soft); }
+.task-date-time > [data-time-field]:invalid:not(:focus) { color: var(--danger); }
+.task-date-time > [data-time-field][hidden] { display: none; }
+:root[data-input="pointer"] .task-date-time > [data-time-field]:focus { outline: none; }
+.task-date-length { margin: 0; padding: 0 8px 8px calc(var(--dates-name) + 8px); color: var(--muted); }
+.task-date-length[data-fault] { color: var(--danger); }
+
+/* Its attribute outweighs .task-dialog .field, which makes every control as wide as its field. */
+.task-repeat[data-task-repeat] > select { width: auto; min-width: 0; justify-self: start; max-width: 100%; padding-inline-start: 4px; border-color: transparent; background-color: transparent; color: var(--ink); }
+.task-repeat[data-task-repeat] > input { width: 68px; min-width: 0; color: var(--ink); background: transparent; }
+
+/* What opens in the panel. */
+.task-dates-popover [data-inline] { transition: opacity var(--menu-motion); }
+@starting-style { .task-dates-popover [data-inline] { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .task-dates-popover [data-inline] { transition: none; } }
+.date-picker-popover[data-inline] { position: static; width: auto; max-width: none; margin: 0; padding: 4px 0 8px; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+.time-list { position: relative; max-height: 176px; margin-bottom: 8px; overflow-y: auto; overscroll-behavior: none; }
+.time-list > div { display: flex; align-items: center; justify-content: space-between; min-height: var(--control-height); padding-inline: 8px; border-radius: var(--field-radius); font-variant-numeric: tabular-nums; cursor: pointer; }
+.time-list > div > span + span { color: var(--muted); }
+.time-list > div:is(:hover, [data-active]) { background: var(--surface-soft); }
+.time-list > [aria-selected="true"] { background: var(--selected); color: var(--green); font-weight: 600; }
+
+/* A thin, round scrollbar in the theme's colour, without a track and without arrows (owner request, 2 January
+   2027). Chromium draws arrows with the standard properties, so those are only for a browser without this part. */
+:is(.task-dates-popover, .time-list)::-webkit-scrollbar { width: 12px; }
+:is(.task-dates-popover, .time-list)::-webkit-scrollbar-button { display: none; }
+:is(.task-dates-popover, .time-list)::-webkit-scrollbar-track { background: transparent; }
+:is(.task-dates-popover, .time-list)::-webkit-scrollbar-thumb { min-height: 32px; border: 4px solid transparent; border-radius: 6px; background: color-mix(in srgb, var(--muted) 50%, transparent) padding-box; }
+:is(.task-dates-popover, .time-list)::-webkit-scrollbar-thumb:is(:hover, :active) { background-color: var(--muted); }
+@media (forced-colors: active) { :is(.task-dates-popover, .time-list)::-webkit-scrollbar-thumb { background-color: CanvasText; } }
+@supports not selector(::-webkit-scrollbar) { :is(.task-dates-popover, .time-list) { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 50%, transparent) transparent; } }
+
+#task-dates-form > :is(.field-hint, .form-error) { margin: 0; padding: 4px 8px 8px; }
+#task-dates-form > [data-task-dates-pick], .task-dates-foot > button { min-height: var(--control-height); padding-inline: 8px; border-radius: var(--field-radius); color: var(--muted); }
+#task-dates-form > [data-task-dates-pick]:hover, .task-dates-foot > button:hover { background: var(--surface-soft); color: var(--ink); }
+.task-dates-foot { position: sticky; bottom: 0; z-index: 1; display: flex; justify-content: space-between; padding-block: 4px; background: var(--surface); }
+.task-dates-foot > :only-child { margin-inline-start: auto; }

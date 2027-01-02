@@ -50,7 +50,7 @@ const app = useApp(async (store) => {
 
 const panel = (page) => page.locator("#task-dates-popover");
 const start = (page) => panel(page).getByLabel("Start date", { exact: true });
-const due = (page) => panel(page).getByLabel("Due date", { exact: true });
+const due = (page) => panel(page).getByLabel("End date", { exact: true });
 const trigger = (page, task) => page.locator(`[data-task-dates="${task.id}"]`);
 const current = async ({ project }, id) => (await app.store.snapshot(project.id)).tasks.find((t) => t.id === id);
 const openTimeline = async (page, { project }) => {
@@ -59,7 +59,7 @@ const openTimeline = async (page, { project }) => {
 };
 async function closeEditor(page) {
   await panel(page).locator("form:not([aria-busy=true])").waitFor();
-  await panel(page).getByRole("button", { name: "Close date editor" }).click();
+  await panel(page).getByRole("button", { name: "Done", exact: true }).click();
   await panel(page).waitFor({ state: "detached" });
 }
 // Waits until the vault holds these dates (a missing date counts as null).
@@ -84,22 +84,24 @@ test("Set dates opens a compact nonmodal popup that autosaves, uses the shared c
   await expect(page.locator("#task-form"), "Set dates stays on the timeline").toHaveCount(0);
   await expect(panel(page)).toHaveAttribute("aria-modal", "false");
   await expect(panel(page)).toHaveAttribute("aria-label", /Dates for.*Plan this task/);
-  await expect(panel(page).locator("strong,.task-dates-title,[type=submit],footer")).toHaveCount(0);
-  expect(await panel(page).locator("header button").evaluateAll((buttons) => buttons.map((b) => b.textContent.trim() || b.getAttribute("aria-label")))).toEqual(["All day", "Clear dates", "Close date editor"]);
+  await expect(panel(page).locator("strong,header,[type=submit]")).toHaveCount(0);
+  expect(await panel(page).locator("footer button").allTextContents()).toEqual(["Clear dates", "Done"]);
   await start(page).fill("2026-10-19");
   await due(page).fill("2026-10-23");
-  // One calendar chooses both: the first day is the start, the second the due date.
-  await panel(page).locator('[name="start"]').click();
+  // The end goes with a new start, and has its own calendar.
+  await start(page).click();
   await page.locator('#shared-date-picker table [data-date-value="2026-10-20"]').click();
+  await expect(due(page)).toHaveValue("2026-10-24");
+  await due(page).click();
   await page.locator('#shared-date-picker table [data-date-value="2026-10-26"]').click();
   await expect(start(page)).toHaveValue("2026-10-20");
   await expect(due(page)).toHaveValue("2026-10-26");
   await savedDates(seed, work.id, { start: "2026-10-20", due: "2026-10-26" });
   await expect(panel(page), "Autosave keeps the popup open").toHaveCount(1);
-  await start(page).fill("2026-10-27");
-  await expect(panel(page).getByRole("alert")).toHaveText(/Due date must be on or after/);
-  expect((await current(seed, work.id)).start).toBe("2026-10-20");
-  await start(page).fill("2026-10-20");
+  await due(page).fill("2026-10-19");
+  await expect(panel(page).locator("[data-date-length]")).toHaveText(/^The end is before the start\. Choose .+ or later\.$/);
+  expect((await current(seed, work.id)).due).toBe("2026-10-26");
+  await due(page).fill("2026-10-26");
   await closeEditor(page);
   expect((await current(seed, work.id)).start).toBe("2026-10-20");
   expect((await current(seed, work.id)).due).toBe("2026-10-26");
@@ -139,7 +141,7 @@ test("closing captures a typed date even before the browser fires change", { tag
     input.value = "2026-10-21";
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  await panel(page).getByRole("button", { name: "Close date editor" }).click();
+  await panel(page).getByRole("button", { name: "Done", exact: true }).click();
   await savedDates(seed, work.id, { start: "2026-10-21", due: "2026-11-01" });
 });
 
@@ -164,7 +166,7 @@ test("edits and Clear stay usable during a slow save, the latest dates win, and 
   await panel(page).getByRole("button", { name: "Clear dates" }).click();
   await due(page).fill("2026-11-07");
   await expect(start(page)).toBeEnabled();
-  await panel(page).getByRole("button", { name: "Close date editor" }).click();
+  await panel(page).getByRole("button", { name: "Done", exact: true }).click();
   await trigger(page, source).click();
   release();
   await savedDates(seed, work.id, { start: null, due: "2026-11-07" });
@@ -195,7 +197,7 @@ for (const width of [1500, 390]) {
         await page.keyboard.press("Escape");
         await expect(page.locator("#shared-date-picker")).toBeHidden();
         await expect(panel(page), "Escape closes the nested calendar first").toHaveCount(1);
-        await panel(page).getByRole("button", { name: "Close date editor" }).tap();
+        await panel(page).getByRole("button", { name: "Done", exact: true }).tap();
         await panel(page).waitFor({ state: "detached" });
       }
     });
@@ -250,7 +252,7 @@ test("an embedded Timeline schedules a due date without moving the board camera 
   await expect(panel(page).getByRole("alert")).toHaveText(/Date edit rejected/);
   await expect(start(page)).toHaveValue("2026-10-19");
   expect((await current(seed, work.id)).start ?? null).toBeNull();
-  await panel(page).getByRole("button", { name: "Close date editor" }).click();
+  await panel(page).getByRole("button", { name: "Done", exact: true }).click();
 });
 
 // Owner request (T26, 31 October 2026): the dates button closes its editor when pressed again.

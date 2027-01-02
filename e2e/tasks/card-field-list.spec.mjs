@@ -35,10 +35,10 @@ const tops = (page) => page.evaluate(() => {
   return { key: at(".task-key"), title: at(".title-input"), status: at('select[name="status"]'), priority: at('[data-task-picker="priority"]'), dates: at("[data-task-dates-open]"), tags: at(".tag-combo"), text: at(".task-description .inline-rich"), tabs: at(".task-section-tabs") };
 });
 async function toWidth(page, width) {
-  const grip = await box(page.locator(".task-panel-resizer"));
+  const grip = await box(page.locator(".task-panel-resizer")), card = await box(page.locator("dialog.task-dialog"));
   await page.mouse.move(grip.x + 2, 400);
   await page.mouse.down();
-  await page.mouse.move((await page.evaluate(() => innerWidth)) - 12 - width, 400, { steps: 3 });
+  await page.mouse.move(grip.x + 2 + card.width - width, 400, { steps: 3 });
   await page.mouse.up();
   await expect.poll(async () => Math.round((await box(page.locator("dialog.task-dialog"))).width)).toBe(width);
 }
@@ -186,7 +186,7 @@ test("the list has a row only for the fields that the project uses", async ({ pa
   await expect(form(page).locator(".task-metadata .field-name:visible")).toHaveText(["Status", "Priority", "Dates"]);
   await expect(form(page).locator("[data-task-dates-open]")).not.toContainText("–");
   await openDates(page);
-  await expect(form(page).getByLabel("Due date", { exact: true }), "the first date that shows has the focus").toBeFocused();
+  await expect(form(page).getByLabel("End date", { exact: true }), "the first date that shows has the focus").toBeFocused();
 });
 
 test("the month and the year of the calendar are not fields of the card", async ({ page }) => {
@@ -223,8 +223,8 @@ test("the dates close when the focus goes to another field, and the value says w
   await panel.getByLabel("End time", { exact: true }).fill("08:00");
   await form(page).locator('[name="title"]').focus();
   await expect(panel).toBeHidden();
-  await expect(value).toHaveAccessibleName(/Set dates and an end time after the start time/);
-  await expect(value).toHaveAttribute("title", "Set dates and an end time after the start time.");
+  await expect(value).toHaveAccessibleName(/The end must be after the start\. Choose 09:15 or later\.$/);
+  await expect(value).toHaveAttribute("title", "The end must be after the start. Choose 09:15 or later.");
   // Close asks first, and Keep editing opens the field that needs a correction.
   await form(page).locator('[data-action="dialog-close"]').click();
   await page.getByRole("button", { name: "Keep editing" }).press("Enter");

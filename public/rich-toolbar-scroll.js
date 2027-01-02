@@ -42,29 +42,38 @@ export function installToolbarScroll(shell) {
   };
 }
 
-// In a card's text and in comments nothing scrolls (F0.24-98): the "…" menu has the tools used least, and it takes the tools that do
-// not fit in the row, in the order of their `data-spill`. Without the menu (Markdown, Preview) the row has the buttons of the modes.
+// In a card's text and in comments nothing scrolls (F0.24-98). Each tool is in the row when the row has room for it (F0.25-16): only
+// the tools that do not fit go into the "…" menu, in the order of their `data-spill`, and the menu is there only for them.
 export function installToolbarFit(shell) {
-  const row = shell.querySelector(".rich-toolbar"), groups = row.querySelector(".rich-format-groups"), modes = row.querySelector(".rich-modes"), buttons = [...modes.children];
-  const panel = row.querySelector(".rich-more-menu > .selection-popover");
+  const row = shell.querySelector(".rich-toolbar"), groups = row.querySelector(".rich-format-groups");
+  const more = row.querySelector(".rich-more-menu"), panel = more.querySelector(".selection-popover");
   const tools = [...row.querySelectorAll("[data-spill]")], order = [...tools].sort((a, b) => a.dataset.spill - b.dataset.spill);
   const places = new Map(); // a tool in the menu → the comment that keeps its place in the row
+  const full = () => row.scrollWidth > row.clientWidth;
   function update() {
     const focused = row.contains(document.activeElement) ? document.activeElement : null;
     place();
-    if (focused !== document.activeElement) focused?.focus({ preventScroll: true }); // a button that moves loses the focus
+    if (!focused) return;
+    // A button that moves loses the focus. One that is out of sight now gives it to the menu, or to the last tool.
+    const next = [focused, more.querySelector("summary"), ...[...tools].reverse()].find((el) => el.getClientRects().length);
+    if (next !== document.activeElement) next?.focus({ preventScroll: true });
   }
   function place() {
-    (groups.classList.contains("hidden") ? modes : panel).append(...buttons);
-    if (!row.clientWidth) return;
     for (const [tool, mark] of places) mark.replaceWith(tool);
     places.clear();
+    // Measured without the menu, which needs room too. Without the groups (Markdown, Preview) the row has only the buttons of the modes.
+    more.parentElement.hidden = true;
+    if (groups.classList.contains("hidden") || !full()) {
+      more.open = false;
+      return floatMenuPanel(more);
+    }
+    more.parentElement.hidden = false;
     for (const tool of order) {
-      if (row.scrollWidth <= row.clientWidth) break;
+      if (!full()) break;
       places.set(tool, document.createComment(""));
       tool.replaceWith(places.get(tool));
     }
-    panel.prepend(...tools.filter((tool) => places.has(tool)));
+    panel.append(...tools.filter((tool) => places.has(tool)));
   }
   let frame = 0;
   const observer = new ResizeObserver(() => { cancelAnimationFrame(frame); frame = requestAnimationFrame(update); });

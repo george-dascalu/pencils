@@ -260,12 +260,10 @@ test('times can be edited and cleared without losing the dates',async({page})=>{
   await page.locator('.calendar-timed-card .calendar-card-title').click();
   const form=page.locator('#task-form');
   await openDates(page);
-  const allDay=await form.locator('[data-task-allday]').boundingBox();
-  expect(allDay.width, 'the All day icon stays square').toBe(allDay.height);
   await form.getByLabel('End time',{exact:true}).fill('11:30');
   await form.getByLabel('End time',{exact:true}).blur();
   await expect.poll(async()=> (await app.store.snapshot(project.id)).tasks.find(t=>t.id===card.id).due_time).toBe('11:30');
-  await form.getByRole('button',{name:'All day',exact:true}).click();
+  await form.getByRole('switch',{name:'All day',exact:true}).click();
   await expect.poll(async()=> (await app.store.snapshot(project.id)).tasks.find(t=>t.id===card.id).due_time).toBe(null);
   await page.locator('[data-action="dialog-close"]').click();
   await expect(page.locator('.calendar-timed-card')).toHaveCount(0);

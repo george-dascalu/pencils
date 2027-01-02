@@ -1,6 +1,6 @@
 // A touch screen: Pencils shows other parts there than for a mouse, also on a wide screen.
 import { test, expect } from "@playwright/test";
-import { active, inTab, noFaults, openPlace, page, phone, useObsidian } from "./obsidian.mjs";
+import { active, inTab, noFaults, openCardsIn, openPlace, page, phone, rows, useObsidian } from "./obsidian.mjs";
 
 useObsidian(null, { touch: true });
 
@@ -15,5 +15,27 @@ test("on an iPad the button in the header shows the search and the filters of Li
     await expect(inTab().locator("#search"), name).toBeVisible();
     await expect(inTab().locator('#view-toolbar [data-board-menu="filters"] > summary'), name).toBeVisible();
   }
+  noFaults();
+});
+
+for (const [name, ...size] of [["landscape", 1180, 820], ["portrait", 820, 1180]]) test(`on an iPad in ${name} a person drags the edge of the card panel, and the text tools have no … menu while they fit`, async () => {
+  await openCardsIn("A panel in the view");
+  await phone("is-tablet", ...size);
+  await openPlace("List");
+  await rows().first().waitFor({ timeout: 8000 });
+  await inTab().locator('.task-row [data-action="task-open"]:visible').first().click();
+  const card = inTab().locator("dialog.task-dialog"), handle = inTab().getByRole("separator", { name: "Resize card panel" });
+  await expect(handle).toBeVisible();
+  const frame = await page.locator(`${active} iframe[data-page]`).boundingBox(), grip = await handle.boundingBox(), wide = (await card.boundingBox()).width;
+  expect(Math.min(grip.width, grip.height)).toBeGreaterThanOrEqual(44);
+  expect(grip.x, "all of it is in the tab").toBeGreaterThanOrEqual(frame.x);
+  await card.locator(".task-description .inline-rich").click();
+  await expect(card.getByRole("button", { name: "Code block", exact: true })).toBeVisible();
+  await expect(card.locator(".task-description .rich-more-menu")).toBeHidden();
+  await page.mouse.move(grip.x + 22, grip.y + 48);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + 142, grip.y + 48, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(async () => Math.round(wide - (await card.boundingBox()).width)).toBe(120);
   noFaults();
 });

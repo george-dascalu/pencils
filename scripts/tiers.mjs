@@ -248,7 +248,8 @@ export const TIERS = [
     "e2e/tasks/create-another.spec.mjs", // create cards, failed create, Create another
     "e2e/tasks/task-all-day.spec.mjs", // toggle All day on a card
     "e2e/tasks/card-field-list.spec.mjs", // the card editor: one row for each field, nothing moves with the width, the dates are one value
-    "e2e/tasks/compact-dates.spec.mjs", // set a card's dates and times on one compact line
+    "e2e/tasks/card-panel-touch.spec.mjs", // on iPad a finger drags the edge of the card panel
+    "e2e/tasks/dates-panel.spec.mjs", // set a card's dates and times in one panel
     "e2e/tasks/card-panel-slim.spec.mjs", // a slim card panel keeps its header and dates box in place
     "e2e/tasks/task-autosave.spec.mjs", // edit a card and let it autosave
     "e2e/tasks/task-editor-page.spec.mjs", // open card editor on phone/iPad/desktop
@@ -463,7 +464,6 @@ export const TIERS = [
     "e2e/tasks/task-colors.spec.mjs", // see field colours on cards
     "e2e/tasks/task-creation-tools.spec.mjs", // create cards with subtasks and set dates
     "e2e/tasks/task-editor-adapt.spec.mjs", // open card editor at narrow widths
-    "e2e/tasks/date-range-picker.spec.mjs", // one calendar sets start and due dates
     "e2e/tasks/task-pane-info.spec.mjs", // dock comments/history panes
     "e2e/tasks/task-relationships.spec.mjs", // add and remove parent/child/blocks links
     "e2e/tasks/task-children.spec.mjs", // create a new child card from a card

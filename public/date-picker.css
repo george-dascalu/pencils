@@ -152,17 +152,5 @@
   font-weight: 700;
 }
 
-/* A start/due calendar: two buttons choose the date being set; days between them are tinted. */
-.date-range-phases { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 8px; }
-.date-range-phases button {
-  display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0;
-  padding: 0 8px; border: 1px solid var(--line); border-radius: 5px; font: inherit; white-space: nowrap;
-}
-.date-range-phases button span { color: var(--muted); font-size: var(--type-meta); }
-.date-range-phases button strong { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
-.date-range-phases button[aria-pressed="true"] { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); }
+/* The days of a card between its start and its end. */
 .date-picker-popover td.in-range:not([aria-selected="true"]) { background: color-mix(in srgb, var(--green) 16%, var(--surface)); }
-/* A start/due pair has no calendar button: a click on either date opens the calendar for the range,
-   as Alt+Down does from the keyboard, and the box ends with the Timed/All day toggle instead (F0.23-57). */
-[data-date-range] .date-field > input { padding-right: 5px !important; }
-[data-date-range] .date-picker-trigger { display: none !important; }

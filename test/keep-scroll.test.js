@@ -22,6 +22,7 @@ const MOVES = {
   "calendar-zoom.js": [3, "zoom keeps the hour under the pointer, and the Week grid is followed while it scrolls"],
   "calendar.js": [18, "a drag scrolls at the edges (6), Week and Planner stand on their first day (1), glide to a day, or go there at once, also past the days drawn (3), show the whole day of a new card (1), and hold their days, hours and rows when days are added, the strip grows or the rows change (4), Month stays on its week (1), and the place down the grid and the Unscheduled board are followed while they scroll, because a redraw can clear them first (2)"],
   "canvas-pro.js": [1, "the outline starts at the top"],
+  "date-picker.js": [1, "the chosen time comes to the middle of the list of times"],
   "document-sheet.js": [13, "the sheet draws its own cells from the scroll position"],
   "document-table-embed.js": [4, "the table draws its own cells from the scroll position"],
   "folder-tree.js": [1, "a drag scrolls at the edges"],
