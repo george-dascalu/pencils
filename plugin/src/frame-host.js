@@ -152,7 +152,16 @@ export function frameHost({ hash, off, phone, tab }) {
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text) => send({ copy: String(text) }) } });
   let { panel } = tab; // the choice of the person: a card opens in the editor of the page
   const keeps = (project) => panel && project && !/^ds-/.test(project); // the host has the answer for a note of a data source, and for a card that the page does not know
-  function fromHost({ look, saved, panel: choice = panel, insets, changed, tools, sort, scroll, press }) {
+  function fromHost({ look, saved, panel: choice = panel, insets, changed, tools, sort, scroll, press, leave }) {
+    if (leave) { // the host closes this page. A field saves its text when it loses the focus, and an editor 450 ms after the last key
+      document.activeElement?.blur();
+      const until = performance.now() + 5000, go = () => {
+        if (waiting.size && performance.now() < until) return setTimeout(go, 100);
+        const unsaved = !dispatchEvent(new Event("beforeunload", { cancelable: true })); // as a browser asks a page
+        send({ typed: Boolean(window.pencilsHost.typed?.(unsaved)), unsaved }); // public/app.js
+      };
+      setTimeout(go, 600);
+    }
     if (press) { // a button of Obsidian that does the work of one in the page, also of one that is not on the screen
       const until = performance.now() + 5000, go = () => {
         const button = document.querySelector(press);

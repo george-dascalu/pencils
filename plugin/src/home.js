@@ -41,7 +41,9 @@ export function homeDevice(plugin, pencils) {
       await home.look();
       if (home.free && !home.newer && Platform.isDesktopApp && app.vault.getAbstractFileByPath(`${pencils.folder}/Projects`)) return home.claim();
       if (!home.free && !home.chosen && !home.newer && Platform.isDesktopApp) new Notice("Two devices are the home device of Pencils, or none. Choose one in the settings of Pencils.", 0);
-      if (home.newer) new Notice("Another device has a newer version of Pencils. This device shows your projects, but it saves no change until it has that version too. Wait for Sync, then restart Obsidian.", 0);
+      const waits = home.newer && !(await pencils.update.look()); // without a new version here, there is no button "Restart"
+      home.waits?.hide();
+      if (waits) home.waits = new Notice("Another device has a newer version of Pencils. This device shows your projects, but it saves no change until it has that version too. Wait for Sync, then restart Obsidian.", 0);
       Object.assign(store, { home: home.here, person: home.name, readOnly: home.newer, patience: MINUTE });
       if (home.newer) return;
       await store.settleAll();

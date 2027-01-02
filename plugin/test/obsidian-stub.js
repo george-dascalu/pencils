@@ -4,3 +4,4 @@ export class PluginSettingTab {}
 export class Modal {}
 export class Setting {}
 export class Notice {}
+export const debounce = (run) => run;

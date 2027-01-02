@@ -4,6 +4,13 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 
 ## Unreleased
 
+### Added
+- **F0.25-15** In Obsidian, a message tells you when a newer version of Pencils is on this device, and its button **Restart** loads it.
+  - Obsidian loads a plugin only when it starts. So a phone that stays open for days kept the old version after Sync brought the new one.
+  - The message comes one time for each version, when all files of the new version are there.
+  - Before the restart, Pencils saves the text that you typed. If a page has a change that is not saved, such as a comment that you did not send, Obsidian does not restart, and the message names that page.
+  - The first version with this message still needs one restart by hand.
+
 ### Fixed
 - **F0.25-13** On iPhone and iPad, a swipe in Week, the Planner and the Timeline has one direction, as in the Table.
   - The first movement chooses: the days, or the hours and the rows. The swipe keeps that direction when your finger turns.
