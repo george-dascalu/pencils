@@ -23,6 +23,7 @@ for (const kind of ["the desktop", "a phone"]) test(`on ${kind} a line above the
   const editor = inTab().locator("dialog.task-dialog");
   await editor.locator('[name="title"]').fill("Kept on this device");
   await expect(line()).toContainText("Changes could not be saved", { timeout: 8000 });
+  await expect(editor.getByText("changes kept on this device"), "the card says it too, because it lies over the line on a phone").toBeVisible();
   await page.locator(".notice").evaluateAll((all) => all.forEach((one) => one.remove())); // it lies over the page
   await editor.locator('[data-action="dialog-close"]:visible').first().click();
   await expect(editor).toHaveCount(0);

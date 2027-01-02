@@ -9,6 +9,10 @@ export function copyLabel(at, now = new Date()) {
 export function copyBanner(at, online, held) {
   return `${copyLabel(at)}. ${!online ? "Reconnect to save changes." : held ? "The server answers again. Finish or close what is open here to load the current data." : "The server answers again. The page loads the current data."}`;
 }
+// Obsidian is not a browser, so there the texts below say "device".
+export const here = text => !globalThis.pencilsHost ? text : text
+  .replace(/in this browser/g, "on this device").replace(/(t)his browser/gi, "$1his device")
+  .replace(/Browser (.)/g, (all, letter) => letter.toUpperCase()).replace(/browser storage/g, "storage");
 // Shared language for durable browser drafts and confirmed server writes.
 export function saveState(
   entries = [],

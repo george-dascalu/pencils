@@ -1,4 +1,4 @@
-import { saveState } from "./save-state.js";
+import { here, saveState } from "./save-state.js";
 import { editorShown } from "./sync.js";
 // Field edits join the durable save queue without rebuilding the active editor.
 // What keeps this form from a save. The dates and the repeat name their own fault (task-time-fields.js).
@@ -37,10 +37,10 @@ export function taskAutosave(
     const entry = sync.entries.get(url);
     if (entry) {
       say(
-        saveState([entry], {
+        here(saveState([entry], {
           storageError: sync.storageError,
           online: navigator.onLine,
-        }),
+        })),
         !!(entry.conflict || entry.error),
       );
       return;

@@ -62,13 +62,21 @@ export class TabView extends ItemView {
   getViewType() { return TAB; }
   getDisplayText() { return this.form && Platform.isPhone ? this.form : this.place.title || "Pencils"; } // on a phone a card and the form of a new one have the full page
   getIcon() { return iconOf(this.place); }
-  getState() { return { ...super.getState(), ...this.place }; }
-  async setState({ project, projectTitle, view, board, title }, result) {
+  getState() { return { ...super.getState(), ...this.place, ...(this.over && { over: this.over }) }; }
+  // over: the card or the form that has the full page of a phone. It is a step of its own, so Back closes it.
+  async setState({ project, projectTitle, view, board, title, over = null }, result) {
     if (project && JSON.stringify([project, view, board]) !== JSON.stringify([this.place.project, this.place.view, this.place.board])) {
       const { kind } = this;
       this.place = { project, projectTitle, view, board, title };
       if (this.arrived && kind === this.kind) this.dress(); // the page is there already. The page of a form shows nothing else
       else { this.draw(); this.pencils.check(); }
+      this.over = null;
+      result.history = true;
+    } else if (!over && this.over) {
+      this.over = null;
+      if (this.form) this.send({ press: 'dialog [data-action="dialog-close"]' });
+    } else if (over && this.form && !this.over) {
+      this.over = over;
       result.history = true;
     }
     await super.setState({}, result);
@@ -101,7 +109,7 @@ export class TabView extends ItemView {
   }
   onPaneMenu(menu, source) {
     super.onPaneMenu(menu, source);
-    if (source !== "more-options") return;
+    if (source !== "more-options" || (this.form && Platform.isPhone)) return; // the view is behind the card
     const add = (section, title, icon, run) => menu.addItem((item) => item.setSection(section).setTitle(title).setIcon(icon).onClick(run));
     if (this.hidesTools) add("view", "Search and filter", "list-filter", () => this.send({ tools: true }));
     if (FILTERED.includes(this.place.view)) add("view", "Sort", "arrow-up-down", () => this.send({ sort: true }));
@@ -189,6 +197,11 @@ export class TabView extends ItemView {
     });
   }
   send(message) { if (this.port) this.port.postMessage(message); else this.early?.push(message); }
+  // A card that opens on a phone is a step for Back. One that closes by its own button takes its step along, but not if the page went on.
+  step() {
+    if (this.form && !this.over) return this.leaf.setViewState({ type: TAB, state: { ...this.place, over: this.form } });
+    if (!this.form && this.over) setTimeout(() => { if (!this.form && this.over) this.leaf.history.back(); }, 300); // not in the published API
+  }
   // The page went to another place by itself, for example from a number on Overview to its cards. The tab follows it.
   async went(hash) {
     const [, project, view, board] = hash.split("/"), to = { project, view, board: view === "settings" ? undefined : board };
@@ -210,7 +223,7 @@ export class TabView extends ItemView {
     if (file) return this.pencils.openAttachment(file);
     if (copy !== undefined) return navigator.clipboard.writeText(shared(copy, this.app.vault.getName())).catch(() => new Notice("Obsidian could not copy this."));
     if (keep) return this.keep(keep);
-    if (form !== undefined) { this.form = form; return this.dress(); }
+    if (form !== undefined) { this.form = form; this.dress(); return Platform.isPhone && this.step(); }
     if (more) return this.more(more);
     if (typed !== undefined) return this.left?.(typed || (request.unsaved && this.warned)); // another unsaved change has its copy on this device
     if (closed) return void (this.made || this.leaf.detach());

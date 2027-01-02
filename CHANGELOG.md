@@ -15,7 +15,7 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ### Fixed
 - **F0.25-23** In Obsidian, a line above the view says when a change is not saved. Tap it to see the reason and what to do.
   - Before, a tab of Obsidian did not show this warning. On a phone, you saw only an empty place at the right of the Calendar's bar.
-- **F0.25-23** On a phone in Obsidian, a card opens in the card panel if **Settings → Pencils → Open a card in** has **A panel in the view**. Before, a phone always opened the note.
+- **F0.25-23** On a phone in Obsidian, a card opens in the card panel if **Settings → Pencils → Open a card in** has **A panel in the view**. Before, a phone always opened the note. Back closes the card, and the view stays.
 
 ## 0.25.22 — 2027-01-02
 

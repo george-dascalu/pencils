@@ -74,6 +74,8 @@ test("on a phone the choice counts too: the panel has the full page between the 
   await openCardsIn(PANEL);
   await phone();
   await openPlace("List");
+  // The card is a step for Back: the button Back closes it, and the List stays.
+  const steps = () => page.evaluate(() => window.app.workspace.activeLeaf.history.backHistory.length), before = await steps();
   const header = page.locator(`${active} .view-header-title`), tools = page.locator(`${active} .view-action:is([aria-label="Search and filter"], [aria-label="New card"])`);
   await open(TITLE);
   await expect(title()).toHaveValue(TITLE);
@@ -88,8 +90,17 @@ test("on a phone the choice counts too: the panel has the full page between the 
   await expect.poll(() => note("A calm workspace").then(() => true, () => false), { timeout: 8000 }).toBe(true);
   await close.click();
   await expect(editor()).toHaveCount(0);
+  await expect.poll(steps, "the closed card is no step").toBe(before);
   await expect(header).toHaveText("List");
   for (const one of await tools.all()) await expect(one).toBeVisible();
+  await open("A calm workspace");
+  await expect(title()).toHaveValue("A calm workspace");
+  await expect.poll(steps).toBe(before + 1);
+  await page.locator(".mobile-navbar-action-back").click();
+  await expect(editor(), "Back closes the card").toHaveCount(0);
+  await expect(header, "and it stays in the List").toHaveText("List");
+  await expect(rows().first()).toBeVisible();
+  expect(await steps()).toBe(before);
   await openCardsIn(NOTE);
   await open("A calm workspace");
   await expect(page.locator(".pencils-card .cm-sizer > .pencils-head h1")).toHaveText("A calm workspace");

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { copyBanner, copyLabel, saveIssue, saveState } from '../public/save-state.js';
+import { copyBanner, copyLabel, here, saveIssue, saveState } from '../public/save-state.js';
 
 test('save warnings distinguish storage, conflict, offline, validation and retryable failures', () => {
   assert.equal(saveIssue([]), null);
@@ -20,6 +20,18 @@ test('save warnings distinguish storage, conflict, offline, validation and retry
 test('save labels explain where edits remain and what conflict action is needed', () => {
   assert.equal(saveState([], { storageError: true }), 'Browser draft storage unavailable — keep this tab open');
   assert.equal(saveState([{ conflict: {} }]), 'Edits need review — open Recovery & backups');
+});
+
+test('in Obsidian the texts say device, because there is no browser (F0.25-23)', () => {
+  const all = () => [{ storageError: true }, { online: false }, {}].flatMap(options => [[{ error: 'Disk full' }], [{ conflict: {} }]].flatMap(entries => [saveState(entries, options), ...Object.values(saveIssue(entries, options))])).filter(text => typeof text === 'string').map(here);
+  assert.ok(all().some(text => /in this browser/.test(text)), 'the app keeps its words');
+  globalThis.pencilsHost = {};
+  try {
+    for (const text of all()) assert.doesNotMatch(text, /browser/i);
+    assert.equal(here(saveState([{ error: 'Disk full' }])), 'Pending — changes kept on this device: Disk full');
+    assert.equal(here('Browser draft could not be stored'), 'Draft could not be stored');
+    assert.equal(here('This browser and another editor changed it.'), 'This device and another editor changed it.');
+  } finally { delete globalThis.pencilsHost; }
 });
 
 test('idle saves stay quiet while pending work and failures remain visible', () => {
