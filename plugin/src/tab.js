@@ -127,6 +127,7 @@ export class TabView extends ItemView {
   get takesCards() { return !["overview", ...NO_CARD].includes(this.place.view); }
   newCard() { this.send({ press: '[data-action="task-new"]' }); }
   clear() {
+    this.pencils.textBar?.close(this);
     for (const lease of this.leases) this.keep([lease, null]); // this page is gone, so the next one can save its work
     this.watch?.disconnect();
     this.frame = this.port = this.next = this.form = null;
@@ -160,7 +161,7 @@ export class TabView extends ItemView {
       this.sendInsets();
       for (const message of this.early.splice(0)) port1.postMessage(message);
     });
-    frame.srcdoc = pageDocument({ hash: this.address(), tab: { look: look(), saved: this.saved(), kind: this.kind, phone: Platform.isPhone, card: this.place.card, panel: this.panel } });
+    frame.srcdoc = pageDocument({ hash: this.address(), tab: { look: look(), saved: this.saved(), kind: this.kind, phone: Platform.isPhone, card: this.place.card, panel: this.panel, bar: Boolean(this.pencils.textBar) } });
     if (this.kind === "new") this.send({ press: '[data-action="project-new"]' });
     this.watch = new ResizeObserver(() => { this.sendInsets(); this.dress(); });
     this.watch.observe(frame);
@@ -224,7 +225,7 @@ export class TabView extends ItemView {
     this.arrived = true; // Obsidian keeps the place before, so that Back returns to it
     try { await this.leaf.setViewState({ type: TAB, state: place }); } finally { this.arrived = false; }
   }
-  async receive({ id, card, document, project = this.place.project, went, scroll, key, focus, copy, keep, save, file, closed, form, more, typed, ...request }, port) {
+  async receive({ id, card, document, project = this.place.project, went, scroll, key, focus, copy, keep, save, file, closed, form, more, typed, text, ...request }, port) {
     const { workspace, keymap, mobileNavbar } = this.app; // the last two are not in the published API
     if (card) return this.openCard(project, card);
     if (document) return this.pencils.openDocument({ project, document });
@@ -236,6 +237,7 @@ export class TabView extends ItemView {
     if (keep) return this.keep(keep);
     if (form !== undefined) { this.form = form; this.dress(); return this.step(); }
     if (more) return this.more(more);
+    if (text !== undefined) return text ? this.pencils.textBar.open(this, text) : this.pencils.textBar.close(this);
     if (typed !== undefined) return this.left?.(typed || (request.unsaved && this.warned)); // another unsaved change has its copy on this device
     if (closed) return void (this.made || this.leaf.detach());
     if (key) { // as Obsidian's own web viewer does, but only while a person types in this frame

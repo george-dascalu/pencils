@@ -36,6 +36,13 @@ html[data-tab] .toast:not(.error) { border: 1px solid var(--line); background: v
 html[data-tab]:not([data-tools]) .main:is([data-layout-view="list"], [data-layout-view="tree"], [data-layout-view="table"], [data-layout-view="kanban"]) > #view-toolbar:not(:has(.filter-active, .filter-count, #search:not(:placeholder-shown))) { display: none; }
 html[data-phone]:not([data-tools]) .main:is([data-layout-view="calendar"], [data-layout-view="capacity"]) .toolbar:not(:has(.filter-active, .filter-count, #search:not(:placeholder-shown))) > .toolbar-left,
 html[data-phone]:not([data-tools]) .main[data-layout-view="timeline"] > #view-toolbar:not(:has(.filter-active, .filter-count, #search:not(:placeholder-shown))) { display: none; }
+/* On a phone and an iPad the toolbar of Obsidian has the tools of a text (text-bar.js), so the row of Pencils goes and the text gets its place.
+   Expand stays at the top right of the description, and the field for the address of a link opens from the bottom of the text. */
+html[data-host-bar] :is(#task-form[data-editor-mode="rich"] .task-description, .task-note-card[data-editor-mode="rich"], #board-comment-form[data-editor-mode="rich"]) > .task-rich-tools { height: 0; min-height: 0; margin-block: 0; padding: 0; border: 0; }
+html[data-host-bar] :is(#task-form[data-editor-mode="rich"] .task-description, .task-note-card[data-editor-mode="rich"], #board-comment-form[data-editor-mode="rich"]) > .task-rich-tools > .rich-toolbar-shell { display: none; }
+html[data-host-bar] #task-form[data-editor-mode="rich"] .task-description > .task-rich-tools:has(> .rich-link-field.hidden) { position: static; }
+html[data-host-bar] #task-form[data-editor-mode="rich"] .task-description [data-description-expand] { top: calc(26px - var(--control-height) / 2); right: -8px; }
+html[data-host-bar] #task-form[data-editor-mode="rich"] .task-description > .inline-rich { border-radius: var(--field-radius); }
 /* Settings and the card editor: Obsidian has the look, the keys, the bookmarks, the files and their versions. Nothing here makes cards by itself or writes a log. */
 html[data-tab] :is(.setting-row:has([data-feature="project-history"]), .task-dialog :is([data-feature="task-history"], [data-bookmark])),
 html[data-tab] :is([data-settings-section="personal"], [data-settings-section="bars"], [data-settings-section="hotkeys"], [data-settings-section="account"], [data-settings-section="automation"], [data-settings-section="sources"], [data-settings-section="audit"], [data-settings-section="backups"], [data-settings-section="diagnostics"]) { display: none !important; }

@@ -152,7 +152,60 @@ export function frameHost({ hash, off, phone, tab }) {
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text) => send({ copy: String(text) }) } });
   let { panel } = tab; // the choice of the person: a card opens in the editor of the page
   const keeps = (project) => panel && project && !/^ds-/.test(project); // the host has the answer for a note of a data source, and for a card that the page does not know
-  function fromHost({ look, saved, panel: choice = panel, insets, changed, tools, sort, scroll, press, leave }) {
+  // (f) On a phone and an iPad the toolbar of Obsidian has the tools of a text (text-bar.js). The page says in which text a person writes.
+  // A tool goes to the last text, because the list of a tool can take the focus away first.
+  const useTool = tab.bar && (() => {
+    root.toggleAttribute("data-host-bar", true);
+    let area = null, last = null, told = "null";
+    const rich = (one) => one.querySelector(":scope .inline-rich"), row = (one) => one.querySelector(":scope .task-rich-tools");
+    const tell = () => {
+      if (!area?.isConnected || rich(area).classList.contains("hidden")) area = null;
+      const at = getSelection()?.anchorNode, here = (at?.nodeType === 1 ? at : at?.parentElement), now = JSON.stringify(area && {
+        on: [...row(area).querySelectorAll('[data-rich-command][aria-pressed="true"]')].map((one) => one.dataset.richCommand),
+        block: here?.closest("h1, h2, h3, h4, h5, h6, blockquote")?.localName || "p",
+        undo: document.queryCommandEnabled("undo"), redo: document.queryCommandEnabled("redo"), preview: Boolean(row(area).querySelector("[data-rich-preview]")),
+        files: area.matches(".task-note-card, .task-description") && !area.matches('.task-create-form[data-create-off~="attachments"] .task-description'),
+      });
+      if (now !== told) send({ text: JSON.parse(told = now) });
+    };
+    addEventListener("focusin", ({ target }) => {
+      const one = target.closest?.(".inline-rich, .task-rich-tools")?.closest(".task-description, .task-note-card, #board-comment-form");
+      area = one || null;
+      if (one) last = one;
+      told = ""; // the toolbar can be away although the text is the same: its last button takes the focus from this frame
+      tell();
+    });
+    addEventListener("focusout", () => setTimeout(() => { // a window of Obsidian can have the focus for a moment, such as the list of the commands
+      if (document.hasFocus() && !area?.contains(document.activeElement)) { area = null; tell(); }
+    }));
+    document.addEventListener("selectionchange", () => requestAnimationFrame(tell)); // after the page marks its own tools
+    const command = (name, value = "") => { // the page runs a tool for each button with these names, also for one that its row does not have
+      const button = document.createElement("button");
+      Object.assign(button, { type: "button", hidden: true });
+      Object.assign(button.dataset, { richCommand: name, value });
+      row(last).append(button);
+      button.click();
+      button.remove();
+    };
+    return ({ tool, paste, caret, blur }) => {
+      if (blur) document.activeElement?.blur();
+      if (!last?.isConnected) return;
+      if (typeof tool === "string") row(last).querySelector(tool)?.click();
+      else if (tool) command(...tool);
+      if (caret) getSelection().modify("move", /Left|Up/.test(caret) ? "backward" : "forward", /Left|Right/.test(caret) ? "character" : "line");
+      if (paste) { // the page knows what to do with a text and with files that a person pastes
+        const data = new DataTransfer();
+        if (paste.text) data.setData("text/plain", paste.text);
+        for (const { name, data: bytes } of paste.files || []) data.items.add(new File([bytes], name));
+        command("restore"); // no tool has this name: the text only gets its cursor back
+        rich(last).dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+      }
+      tell();
+    };
+  })();
+  function fromHost({ look, saved, panel: choice = panel, insets, changed, tools, sort, scroll, press, leave, bar, ...text }) {
+    if (bar !== undefined) root.toggleAttribute("data-host-bar", bar);
+    if (useTool) useTool(text);
     if (leave) { // the host closes this page. A field saves its text when it loses the focus, and an editor 450 ms after the last key
       document.activeElement?.blur();
       const until = performance.now() + 5000, go = () => {

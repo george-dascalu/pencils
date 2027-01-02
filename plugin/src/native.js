@@ -17,6 +17,7 @@ import { placeAt, places } from "./places.js";
 import { dispatch } from "./dispatch.js";
 import { Settings, DEFAULTS } from "./settings.js";
 import { updates } from "./update.js";
+import { textBar } from "./text-bar.js";
 import { dataSourceHost } from "./data-source-host.js";
 import { DataSources } from "../../server/data-sources.js";
 
@@ -33,6 +34,7 @@ export function native(plugin) {
   if (app.loadLocalStorage(STARTED)) go();
   const each = (type, work) => { for (const { view } of workspace.getLeavesOfType(type)) if (view instanceof { [TAB]: TabView, [PANEL]: ProjectsView, [DETAILS]: DetailsView }[type]) work(view); };
   const pencils = {
+    textBar: textBar(plugin),
     get folder() { return plugin.settings.folder; },
     started: () => Boolean(app.loadLocalStorage(STARTED)),
     // A file of the vault and a record of the store (server/names.js). Before the store is open, nobody knows them.
