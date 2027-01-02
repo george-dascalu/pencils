@@ -130,6 +130,16 @@ function setBox(root, item, checked, remove = false) {
   restore();
 }
 
+// The list items of the selection. The items around all of it do not count.
+export function selectedItems(root) {
+  const range = currentRange(root);
+  if (!range) return [];
+  const first = itemAt(range.startContainer), last = itemAt(range.endContainer);
+  const items = range.collapsed ? [first] : [...root.querySelectorAll('li')].filter(item => range.intersectsNode(item) &&
+    (item === first || item === last || !(item.contains(first) && item.contains(last))));
+  return items.filter(item => item && root.contains(item));
+}
+
 export function toggleRichCheckbox(root, formatOnly = false) {
   let range = currentRange(root);
   if (!range) return false;
@@ -148,10 +158,7 @@ export function toggleRichCheckbox(root, formatOnly = false) {
     range = currentRange(root);
   }
   if (!range) return false;
-  const first = itemAt(range.startContainer), last = itemAt(range.endContainer);
-  const items = range.collapsed ? [first] : [...root.querySelectorAll('li')].filter(item => range.intersectsNode(item) &&
-    (item === first || item === last || !(item.contains(first) && item.contains(last))));
-  const selected = items.filter(item => item && root.contains(item));
+  const selected = selectedItems(root);
   const remove = formatOnly && selected.every(item => richCheckboxIn(item));
   for (const item of selected) {
     const box = richCheckboxIn(item);

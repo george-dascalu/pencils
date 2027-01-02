@@ -158,12 +158,65 @@ export function frameHost({ hash, off, phone, tab }) {
     root.toggleAttribute("data-host-bar", true);
     let area = null, last = null, told = "null";
     const rich = (one) => one.querySelector(":scope .inline-rich"), row = (one) => one.querySelector(":scope .task-rich-tools");
+    // Undo and Redo: each text has its own steps. The list of the browser also has the title and the other fields (in WebKit perhaps
+    // a note of Obsidian), and after a tool that changes the text by itself it writes words twice.
+    const past = new WeakMap();
+    const keep = (one, alone) => {
+      const html = one.innerHTML, steps = past.get(one) || { list: [], at: -1, time: 0 }, at = getSelection();
+      past.set(one, steps);
+      if (steps.list[steps.at]?.html !== html) {
+        if (alone || steps.at < 1 || Date.now() - steps.time > 800) steps.at++; // the words up to a pause are one step
+        steps.list.splice(steps.at, Infinity, { html, nodes: one.cloneNode(true) });
+        steps.time = alone ? 0 : Date.now();
+        if (steps.list.length > 100) { steps.list.shift(); steps.at--; }
+      }
+      if (at.rangeCount && one.contains(at.anchorNode) && one.contains(at.focusNode)) {
+        const { startContainer, startOffset, endContainer, endOffset } = at.getRangeAt(0), before = document.createRange();
+        before.setStart(one, 0);
+        const now = steps.list[steps.at];
+        now.last = [[startContainer, startOffset], [endContainer, endOffset]].map((end) => { before.setEnd(...end); return before.toString().length; });
+        now.first ||= now.last; // Redo puts the cursor where the change left it, and Undo where it was before the next change
+      }
+      return steps;
+    };
+    const step = (one, by) => {
+      const steps = keep(one), to = steps.list[steps.at + by];
+      if (!to) return;
+      steps.at += by;
+      steps.time = 0;
+      one.replaceChildren(...to.nodes.cloneNode(true).childNodes);
+      one.focus({ preventScroll: true });
+      const [from, until] = ((by > 0 ? to.first : to.last) || [0, 0]).map((left) => {
+        const words = document.createTreeWalker(one, NodeFilter.SHOW_TEXT);
+        for (let node = words.nextNode(); node; left -= node.length, node = words.nextNode()) if (left <= node.length) return [node, left];
+        return [one, one.childNodes.length];
+      });
+      getSelection().setBaseAndExtent(...from, ...until);
+      busy = true;
+      one.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: by < 0 ? "historyUndo" : "historyRedo" })); // the page saves it
+      busy = false;
+      to.html = one.innerHTML;
+      tell();
+    };
+    for (const name of ["keydown", "beforeinput"]) addEventListener(name, (event) => { // also ⌘Z, and the gestures of iOS
+      const { key, inputType, shiftKey } = event, one = event.target.closest?.(".inline-rich");
+      const by = inputType === "historyUndo" ? -1 : inputType === "historyRedo" ? 1 : !(event.ctrlKey || event.metaKey) || event.altKey ? 0 : /^z$/i.test(key) ? (shiftKey ? 1 : -1) : /^y$/i.test(key) ? 1 : 0;
+      if (!by || !area || one !== rich(area)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      step(one, by);
+    }, true);
+    let ids = 0, busy = false;
+    addEventListener("input", ({ target, inputType }) => { // at once: a selection can follow before the next frame
+      if (!busy && area && target === rich(area)) keep(target, !/^(insertText|insertCompositionText|deleteContent)/.test(inputType));
+    });
     const tell = () => {
       if (!area?.isConnected || rich(area).classList.contains("hidden")) area = null;
+      const steps = area && keep(rich(area));
       const at = getSelection()?.anchorNode, here = (at?.nodeType === 1 ? at : at?.parentElement), now = JSON.stringify(area && {
         on: [...row(area).querySelectorAll('[data-rich-command][aria-pressed="true"]')].map((one) => one.dataset.richCommand),
         block: here?.closest("h1, h2, h3, h4, h5, h6, blockquote")?.localName || "p",
-        undo: document.queryCommandEnabled("undo"), redo: document.queryCommandEnabled("redo"), preview: Boolean(row(area).querySelector("[data-rich-preview]")),
+        id: (area.dataset.hostText ||= String(++ids)), undo: steps.at > 0, redo: steps.at < steps.list.length - 1, preview: Boolean(row(area).querySelector("[data-rich-preview]")),
         files: area.matches(".task-note-card, .task-description") && !area.matches('.task-create-form[data-create-off~="attachments"] .task-description'),
       });
       if (now !== told) send({ text: JSON.parse(told = now) });
@@ -191,14 +244,22 @@ export function frameHost({ hash, off, phone, tab }) {
       if (blur) document.activeElement?.blur();
       if (!last?.isConnected) return;
       if (typeof tool === "string") row(last).querySelector(tool)?.click();
-      else if (tool) command(...tool);
+      else if (tool?.[0] === "undo" || tool?.[0] === "redo") step(rich(last), tool[0] === "undo" ? -1 : 1);
+      else if (tool) { // one step, also when the tool changes the text two times
+        keep(rich(last));
+        busy = true;
+        command(...tool);
+        busy = false;
+        keep(rich(last), true);
+      }
       if (caret) getSelection().modify("move", /Left|Up/.test(caret) ? "backward" : "forward", /Left|Right/.test(caret) ? "character" : "line");
       if (paste) { // the page knows what to do with a text and with files that a person pastes
-        const data = new DataTransfer();
+        const data = new DataTransfer(), one = paste.to ? document.querySelector(`[data-host-text="${paste.to}"]`) : last;
+        if (!one) return send({ lost: paste.files.map(({ name }) => name) });
         if (paste.text) data.setData("text/plain", paste.text);
         for (const { name, data: bytes } of paste.files || []) data.items.add(new File([bytes], name));
-        command("restore"); // no tool has this name: the text only gets its cursor back
-        rich(last).dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+        if (one === last) command("restore"); // no tool has this name: the text only gets its cursor back
+        rich(one).dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
       }
       tell();
     };

@@ -8,27 +8,29 @@ import { Pick } from "./pick.js";
 // The commands of Obsidian that a text of a card has, with the tool of Pencils (command() in public/canvas-rich-text.js).
 const TOOLS = {
   "toggle-bold": ["bold"], "toggle-italics": ["italic"], "toggle-strikethrough": ["strikeThrough"], "toggle-highlight": ["highlight"], "toggle-code": ["inlineCode"],
-  "toggle-bullet-list": ["insertUnorderedList"], "toggle-numbered-list": ["insertOrderedList"], "toggle-checklist-status": ["checklist"], "cycle-list-checklist": ["checklist"],
+  "toggle-bullet-list": ["insertUnorderedList"], "toggle-numbered-list": ["insertOrderedList"], "toggle-checklist-status": ["tick"], "cycle-list-checklist": ["checklist"],
   "indent-list": ["indent"], "unindent-list": ["outdent"], "insert-codeblock": ["codeBlock"], "insert-horizontal-rule": ["divider"], "toggle-blockquote": ["formatBlock", "blockquote"],
   "set-heading-0": ["formatBlock", "p"], ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((level) => [`set-heading-${level}`, ["formatBlock", `h${level}`]])),
 };
 const OWN = ["undo", "redo", "set-heading", "toggle-keyboard", "configure-toolbar"]; // these run as they are, with the editor below
+const NOTE = ["editor:open-search-replace", "editor:follow-link", "editor:open-link-in-new-leaf", "editor:open-link-in-new-window", "editor:open-link-in-new-split", "insert-template", "markdown:toggle-preview"]; // only for a note, but these do not say it
 
 export function textBar(plugin) {
   const { app } = plugin, { commands, workspace, mobileToolbar: bar } = app;
-  if (!Platform.isMobile || ![bar?.update, commands?.executeCommand].every((one) => typeof one === "function")) return null;
-  let view, text, timer; // the tab of the text, and what the page says about the text
-  const run = (...tool) => view.send({ tool }), nothing = () => null;
+  if (!Platform.isMobile || Platform.isAndroidApp || ![bar?.update, commands?.executeCommand].every((one) => typeof one === "function")) return null;
+  let view, text, last, timer; // the tab of the text, what the page says about the text, and the same after its end
+  const run = (...tool) => { view.frame?.focus(); view.send({ tool }); }, nothing = () => null; // a menu of Obsidian can have the focus
   const editor = {
     hasFocus: () => Boolean(text && view.frame && view.frame.ownerDocument.activeElement === view.frame),
-    focus() { view.frame?.focus(); run("restore"); }, // no tool has this name, so the text only gets its cursor back
+    focus: () => run("restore"), // no tool has this name, so the text only gets its cursor back
     blur: () => view.send({ blur: true }),
     undo: () => run("undo"), redo: () => run("redo"), canUndo: () => Boolean(text?.undo), canRedo: () => Boolean(text?.redo),
     setHeading: (level) => run(...TOOLS[`set-heading-${level}`]), getSelectionHeadingLevel: () => Number(/^h(\d)$/.exec(text?.block)?.[1] || 0),
     exec: (motion) => view.send({ caret: motion }), // the arrows of the Aa keyboard
     // What the toolbar asks about a note. A text of a card has none of it.
     inTableCell: false, somethingSelected: () => false, getSelection: () => "", canMoveLine: () => false, getCursor: () => ({ line: 0, ch: 0 }), getLine: () => "", lineCount: () => 1, posToOffset: () => 0,
-    coordsAtPos: nothing, getCodeBlockLanguage: nothing, setCodeBlockLanguage: nothing, getCodeFence: nothing, getCalloutType: nothing, setCalloutType: nothing, getCallout: nothing,
+    coordsAtPos: () => { const { left, bottom } = view.frame.getBoundingClientRect(); return { left, top: bottom, bottom }; }, // the menu of the headings opens here
+    getCodeBlockLanguage: () => (text?.on.includes("codeBlock") ? "" : null), setCodeBlockLanguage: nothing, getClickableTokenAt: nothing, getCodeFence: nothing, getCalloutType: nothing, setCalloutType: nothing, getCallout: nothing,
   };
   const context = { app, editor, file: null, hoverPopover: null, getMode: () => "source" };
   const ours = () => workspace.activeEditor === context;
@@ -38,7 +40,9 @@ export function textBar(plugin) {
   // What a command does in a text of a card. undefined: it is no command for a text. null: a card does not have this tool.
   const work = ({ id, editorCallback, editorCheckCallback }) => {
     const name = id.replace(/^editor:/, ""), tool = TOOLS[name];
-    if (!ours() || !(editorCallback || editorCheckCallback) || OWN.includes(name) || (name === "attach-file" && bar.keyboard)) return undefined;
+    if (!ours()) return undefined;
+    if (NOTE.includes(id)) return null;
+    if (!(editorCallback || editorCheckCallback) || OWN.includes(name) || (name === "attach-file" && bar.keyboard)) return undefined;
     if (name === "insert-wikilink") return link;
     if (name === "insert-link") return () => view.send({ tool: "[data-rich-link]" });
     return tool ? () => (name === "toggle-blockquote" && on(tool) ? run("formatBlock", "p") : run(...tool)) : null;
@@ -55,23 +59,33 @@ export function textBar(plugin) {
     does?.();
     return Boolean(does);
   });
-  for (const [name, tool] of Object.entries(TOOLS)) { // a button is pressed while the cursor is in such a text
-    const command = commands.findCommand?.(`editor:${name}`);
-    if (command?.editorIsActive) change(command, "editorIsActive", (old) => (of, ...rest) => (of === editor ? on(tool) : old(of, ...rest)));
+  // A button is pressed while the cursor is in such a text. Each of them, because one that fails takes the toolbar away.
+  for (const command of Object.values(commands.commands || {})) {
+    const tool = TOOLS[command.id.replace(/^editor:/, "")];
+    if (command.editorIsActive) change(command, "editorIsActive", (old) => (of, ...rest) => (of === editor ? Boolean(tool && on(tool)) : old(of, ...rest)));
   }
   // The paperclip: iOS gives the files to this function, and it puts them only into a note.
-  if (bar.keyboard?.insertPickedFiles) change(bar.keyboard, "insertPickedFiles", (old) => async function (files, ...rest) {
-    if (!ours()) return old.call(this, files, ...rest);
+  if (bar.keyboard?.insertPickedFiles) change(bar.keyboard, "insertPickedFiles", (old) => async function (files, of = workspace.activeEditor?.editor, ...rest) {
+    if (of !== editor && (of || !last?.view.frame?.isConnected)) return old.call(this, files, of, ...rest); // the picker of iOS can take the focus, and no text is active then
     this.setMode?.("none");
-    if (!text?.files) return void new Notice("This text takes no files. Add the file to the card.");
-    try {
-      const read = async ({ url, name }) => ({ name, data: await (await fetch(window.Capacitor?.convertFileSrc?.(url) ?? url)).arrayBuffer() });
-      view.send({ paste: { files: await Promise.all(files.map(read)) } });
-    } catch ({ message }) { new Notice(`Obsidian did not read this file: ${message}`); }
+    const { view: to, id, files: takes } = last; // a large file takes time, and the person can go to another card
+    if (!takes) return void new Notice("This text takes no files. Add the file to the card.");
+    const read = async ({ url, name }) => {
+      try {
+        const answer = await fetch(window.Capacitor?.convertFileSrc?.(url) ?? url);
+        if (!answer.ok && answer.status) throw new Error(`error ${answer.status}`);
+        const blob = await answer.blob();
+        if (blob.size > 10000000) throw new Error("use a file under 10 MB"); // as public/task-attachments.js, before the copy for the page
+        return { name, data: await blob.arrayBuffer() };
+      } catch ({ message }) { new Notice(`Obsidian did not add ${name}: ${message}.`); }
+    };
+    const ready = (await Promise.all(files.map(read))).filter(Boolean);
+    if (ready.length) to.send({ paste: { to: id, files: ready } });
   });
   for (const [id, name, tool] of [["text-markdown", "Edit this text as Markdown", "[data-rich-mode]"], ["text-preview", "Preview this comment", "[data-rich-preview]"]]) {
     plugin.addCommand({ id, name, checkCallback: (asks) => { const can = ours() && (id !== "text-preview" || text?.preview); if (can && !asks) view.send({ tool }); return Boolean(can); } });
   }
+  const shown = () => Boolean(bar.wrapperEl?.isConnected); // isVisible is true also when the toolbar stopped before its end
   const close = (from) => {
     if (from !== view || !text) return;
     text = null;
@@ -83,14 +97,14 @@ export function textBar(plugin) {
   return {
     close,
     open(from, now) {
-      const first = !ours();
+      if (!ours() && from.frame?.ownerDocument.activeElement !== from.frame) return; // the person writes somewhere else
       view = from;
       text = now;
+      last = { view, ...text };
       workspace.activeEditor = context;
       bar.update();
-      if (!first) return;
-      clearTimeout(timer); // on Android the toolbar comes after the keyboard
-      timer = setTimeout(() => { if (editor.hasFocus()) from.send({ bar: Boolean(bar.isVisible) }); }, 1000);
+      if (shown() && !timer) return;
+      timer ||= setTimeout(() => { timer = 0; if (editor.hasFocus()) view.send({ bar: shown() }); }, 1000);
     },
   };
 }

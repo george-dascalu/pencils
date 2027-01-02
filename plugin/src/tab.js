@@ -153,6 +153,7 @@ export class TabView extends ItemView {
     if (!this.pencils.started()) return this.pencils.askStart(this.contentEl);
     const frame = this.frame = this.contentEl.createEl("iframe", { attr: { sandbox: SANDBOX, "data-page": "pencils" } });
     frame.addEventListener("load", () => {
+      this.pencils.textBar?.close(this); // the text of the old page
       const { port1, port2 } = new MessageChannel();
       port1.onmessage = ({ data }) => this.receive(data, port1);
       frame.contentWindow.postMessage({ pencilsPort: true }, "*", [port2]);
@@ -226,7 +227,7 @@ export class TabView extends ItemView {
     this.arrived = true; // Obsidian keeps the place before, so that Back returns to it
     try { await this.leaf.setViewState({ type: TAB, state: place }); } finally { this.arrived = false; }
   }
-  async receive({ id, card, document, project = this.place.project, went, scroll, key, focus, copy, keep, save, file, closed, form, more, typed, text, ...request }, port) {
+  async receive({ id, card, document, project = this.place.project, went, scroll, key, focus, copy, keep, save, file, closed, form, more, typed, text, lost, ...request }, port) {
     const { workspace, keymap, mobileNavbar } = this.app; // the last two are not in the published API
     if (card) return this.openCard(project, card);
     if (document) return this.pencils.openDocument({ project, document });
@@ -238,6 +239,7 @@ export class TabView extends ItemView {
     if (keep) return this.keep(keep);
     if (form !== undefined) { this.form = form; this.dress(); return this.step(); }
     if (more) return this.more(more);
+    if (lost) return void new Notice(`The card is closed, so these files are not in it: ${lost.join(", ")}. Open the card and add them again.`);
     if (text !== undefined) return text ? this.pencils.textBar.open(this, text) : this.pencils.textBar.close(this);
     if (typed !== undefined) return this.left?.(typed || (request.unsaved && this.warned)); // another unsaved change has its copy on this device
     if (closed) return void (this.made || this.leaf.detach());

@@ -28,6 +28,16 @@ async function card(kind = [], tools = TOOLS) {
 }
 const write = async (words) => { await text().click(); await page.keyboard.press("Control+a"); await page.keyboard.type(words); };
 const selectAll = () => page.keyboard.press("Control+a");
+// A text as it comes from the file, with the cursor at the end of these words.
+async function saved(markdown, words) {
+  await text().click();
+  expect(await command(page, "text-markdown")).toBe(true);
+  await editor().locator('.task-description [name="body"]').fill(markdown);
+  await row().getByRole("button", { name: "Rich text" }).click();
+  await text().getByText(words, { exact: true }).click();
+  await page.keyboard.press("End");
+  await expect(bar()).toBeVisible();
+}
 
 for (const [name, ...kind] of [["a phone"], ["an iPad", "is-tablet", 1180, 820]]) test(`on ${name} the toolbar of Obsidian has the tools of the description`, async () => {
   await card(kind);
@@ -205,6 +215,165 @@ test("the full page of a description keeps its button, and a file of the papercl
   await expect.poll(file, { timeout: 8000 }).toMatch(/\[picked\.txt\]\(/);
   expect(await file()).toContain("Plain words");
   noFaults();
+});
+
+test("Undo and Redo go through the steps of this text, and no word comes twice", async () => {
+  await card();
+  const title = editor().locator('[name="title"]');
+  await title.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("!");
+  await text().click();
+  await expect(bar()).toBeVisible();
+  expect(await page.evaluate(() => window.app.workspace.activeEditor.editor.canUndo()), "the title has its own steps").toBe(false);
+  await page.keyboard.type("Plain words");
+  await selectAll();
+  await press("toggle-highlight");
+  await expect(text().locator("mark")).toHaveText("Plain words");
+  await press("toggle-highlight");
+  await expect(text().locator("mark")).toHaveCount(0);
+  await press("undo");
+  await expect(text().locator("mark")).toHaveText("Plain words");
+  await press("undo");
+  await expect(text().locator("mark")).toHaveCount(0);
+  await expect(text()).toHaveText("Plain words");
+  await press("undo");
+  await expect(text()).toHaveText("");
+  await expect(title).toHaveValue(`${TITLE}!`);
+  await press("redo");
+  await expect(text()).toHaveText("Plain words");
+  await page.keyboard.type(" and more");
+  await expect(text(), "the cursor is at the end again").toHaveText("Plain words and more");
+  await page.keyboard.press("Control+z"); // a keyboard on an iPad
+  await expect(text()).toHaveText("Plain words");
+  await page.keyboard.press("Control+Shift+z");
+  await expect(text()).toHaveText("Plain words and more");
+  noFaults();
+});
+
+test("the lists, the quotes and the code of a file stay correct in the file", async () => {
+  await card([], ["indent-list", "unindent-list", "toggle-checklist-status", "toggle-blockquote", "insert-codeblock"]);
+  await saved("- one\n- two\n- three", "two");
+  await press("indent-list");
+  await expect.poll(file, { timeout: 8000 }).toMatch(/^-\s+one\n\s{2,}-\s+two\n-\s+three$/m);
+  await press("unindent-list");
+  await expect.poll(file, { timeout: 8000 }).toMatch(/^-\s+one\n-\s+two\n-\s+three$/m);
+  await saved("- one\n    - two\n    - three", "two");
+  await press("unindent-list");
+  await expect.poll(file, { timeout: 8000 }).toMatch(/^-\s+one\n-\s+two\n\s{2,}-\s+three$/m);
+  await saved("- [x] Buy milk", "Buy milk");
+  await press("toggle-checklist-status");
+  await expect.poll(file, { timeout: 8000 }).toMatch(/^-\s+\[ \] Buy milk$/m);
+  await press("toggle-checklist-status");
+  await expect.poll(file, { timeout: 8000 }).toMatch(/^-\s+\[x\] Buy milk$/m);
+  await saved("> Saved words", "Saved words");
+  await press("toggle-blockquote");
+  await expect.poll(file, { timeout: 8000 }).toMatch(/^Saved words$/m);
+  await press("indent-list"); // no list: nothing changes
+  await page.keyboard.type(" stay");
+  await expect.poll(file, { timeout: 8000 }).toMatch(/^Saved words stay$/m);
+  const language = () => page.evaluate(() => window.app.workspace.activeEditor.editor.getCodeBlockLanguage());
+  expect(await language()).toBe(null);
+  await saved("```\nline one\nline two\n```", "line one line two");
+  expect(await language(), "the Aa keyboard adds a new block only when there is none").toBe("");
+  await press("insert-codeblock");
+  await expect.poll(file, { timeout: 8000 }).toMatch(/^line one\s*\nline two$/m);
+  noFaults();
+});
+
+test("the heading button opens its menu in a card, and then in a note too", async () => {
+  await card([], ["set-heading", "insert-callout", "insert-mathblock"]);
+  await write("Plain words");
+  await expect(bar(), "a callout in the toolbar does not stop it").toBeVisible();
+  await press("set-heading");
+  await page.locator(".menu .menu-item", { hasText: "Heading 2" }).click();
+  await expect.poll(file, { timeout: 8000 }).toMatch(/^## Plain words$/m);
+  await page.evaluate(async () => {
+    const made = await window.app.vault.create("Another note.md", "Words");
+    await window.app.workspace.getLeaf("tab").openFile(made, { state: { mode: "source" } });
+    window.app.workspace.activeEditor.editor.focus();
+  });
+  await expect(bar()).toBeVisible();
+  await press("set-heading");
+  await page.locator(".menu .menu-item", { hasText: "Heading 2" }).click();
+  await expect.poll(() => page.evaluate(() => window.app.workspace.activeEditor.editor.getValue())).toBe("## Words");
+  noFaults();
+});
+
+test("a file of the paperclip goes only to the text that asked for it, and a lost file has a message", async () => {
+  await card();
+  await page.evaluate(async () => {
+    window.app.mobileToolbar.keyboard = { update() {}, setMode() {}, mode: "none", insertPickedFiles() { throw new Error("FAILED: the file went to a note"); } };
+    await window.app.plugins.disablePlugin("pencils");
+    await window.app.plugins.enablePlugin("pencils");
+  });
+  const open = async (title) => {
+    await rows().filter({ hasText: title }).first().locator('[data-action="task-open"]:visible').first().click({ timeout: 8000 });
+    await text().click();
+    await expect(bar()).toBeVisible();
+  };
+  const pick = (...files) => page.evaluate((all) => window.app.mobileToolbar.keyboard.insertPickedFiles(all), files.map(([name, url = "data:text/plain,Hello"]) => ({ name, url })));
+  const list = editor().locator(".task-attachment-list"), notice = page.locator(".notice");
+  await openPlace("List");
+  await open(TITLE);
+  await page.evaluate(() => { const { activeEditor } = window.app.workspace; activeEditor.editor.blur(); }); // the window of iOS took the focus
+  await expect(bar()).toHaveCount(0);
+  await pick(["after.txt"]);
+  await expect(list).toContainText("after.txt");
+  await text().click();
+  await pick(["gone.txt", "data:broken"], ["good.txt"]);
+  await expect(list).toContainText("good.txt");
+  await expect(notice).toContainText("gone.txt");
+  await text().click();
+  await page.evaluate(() => { const old = window.fetch; window.fetch = async (...a) => { await new Promise((go) => { window.goOn = go; }); window.fetch = old; return old(...a); }; });
+  const slow = pick(["slow.txt"]);
+  await editor().locator('[data-action="dialog-close"]').first().click();
+  await open("Sketch the project dashboard");
+  await page.evaluate(() => window.goOn());
+  await slow;
+  await expect(notice.filter({ hasText: "slow.txt" })).toBeVisible();
+  await expect(editor().locator(".task-attachment-list")).not.toContainText("slow.txt");
+  noFaults();
+});
+
+test("the toolbar goes with its text: after a new load of the page, without the focus, and with the plugin off", async () => {
+  await card();
+  const active = () => page.evaluate(() => Boolean(window.app.workspace.activeEditor));
+  await page.evaluate(() => { document.activeElement.blur(); window.app.workspace.activeLeaf.view.receive({ text: { on: [], block: "p" } }); });
+  expect(await active(), "a page without the focus takes no toolbar").toBe(false);
+  await write("Plain words");
+  await expect(bar()).toBeVisible();
+  await expect.poll(file, { timeout: 8000 }).toContain("Plain words");
+  await page.evaluate(() => { const { frame } = window.app.workspace.activeLeaf.view; frame.srcdoc += " "; }); // as when Obsidian moves the tab
+  await expect(bar()).toHaveCount(0);
+  expect(await active()).toBe(false);
+  await openPlace("List");
+  await rows().filter({ hasText: TITLE }).first().locator('[data-action="task-open"]:visible').first().click({ timeout: 8000 });
+  await text().click();
+  await expect(bar()).toBeVisible();
+  await page.evaluate(() => window.app.plugins.disablePlugin("pencils"));
+  await expect(bar()).toHaveCount(0);
+  expect(await active()).toBe(false);
+  await page.evaluate(async () => {
+    const made = await window.app.vault.create("Another note.md", "Words");
+    await window.app.workspace.getLeaf("tab").openFile(made, { state: { mode: "source" } });
+    const { editor } = window.app.workspace.activeEditor;
+    editor.focus();
+    editor.setSelection({ line: 0, ch: 0 }, { line: 0, ch: 5 });
+  });
+  await press("toggle-bold");
+  await expect.poll(() => page.evaluate(() => window.app.workspace.activeEditor.editor.getValue())).toBe("**Words**");
+  noFaults();
+});
+
+test("a toolbar that fails gives the row of Pencils back", async () => {
+  await card();
+  await page.evaluate(() => { window.app.mobileToolbar.compileToolbar = () => { throw new Error("another version of Obsidian"); }; });
+  await write("Plain words");
+  await expect(row()).toBeVisible();
+  await selectAll();
+  await row().getByRole("button", { name: "Bold" }).click();
+  await expect.poll(file, { timeout: 8000 }).toContain("**Plain words**");
 });
 
 test("a toolbar that does not come gives the row of Pencils back", async () => {

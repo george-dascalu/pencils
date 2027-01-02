@@ -7,10 +7,15 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ### Changed
 - **F0.25-33** In Obsidian on iPhone and iPad, the texts of a card use Obsidian's own toolbar.
   - It works in the description, the notes and the comments, with the buttons that you chose in Obsidian. The row of Pencils is away, so the text has more space.
-  - The button for a link to a note shows your notes, and it puts the link at the cursor. The paperclip adds its file to the card.
+  - The button for a link to a note shows your notes, and it puts the link at the cursor. In Obsidian 1.16, the paperclip adds its file to the card.
+  - Undo and Redo go through the steps of the text that you edit, and not of other fields.
   - A button that a card cannot use, such as a table, is off. In Obsidian 1.12 it does nothing.
   - “Edit this text as Markdown” and “Preview this comment” are commands now. You can add them to the toolbar in Obsidian's settings.
   - If Obsidian's toolbar does not come, the row of Pencils comes back.
+
+### Fixed
+- **F0.25-33** In a card, a quote that was saved can become a paragraph again.
+- **F0.25-33** When you take a code block away from a card's text, its lines stay separate lines.
 
 ## 0.25.32 — 2027-01-02
 

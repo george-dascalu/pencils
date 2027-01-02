@@ -11,7 +11,9 @@ const app = useApp(async (store) => {
   const tasks = [];
   for (let i = 0; i < 4; i++) tasks.push(await store.createTask(project.id, { title: `Toolbar task ${i}` }));
   const doc = await store.createDocument(project.id, { title: "Toolbar document", body: "First line\n\nSecond line" });
-  return { project, tasks, doc };
+  const quote = await store.createTask(project.id, { title: "Saved quote", body: "> Saved words\n" });
+  const code = await store.createTask(project.id, { title: "Saved code", body: "```\nline one\nline two\n```\n" });
+  return { project, tasks, doc, quote, code };
 });
 const open = async (page, view, wait) => {
   await page.goto(`${app.base}/#project/${app.project.id}/${view}`);
@@ -309,3 +311,20 @@ onDevices(["phone"], () => test("on phones the toolbar of a document scrolls sid
   await toolbar.evaluate((el) => el.scrollTo({ left: 1e4, behavior: "instant" }));
   await expect.poll(async () => { const s = await state(); return [s.start, s.end]; }, "only the start indicator shows at the end").toEqual([true, false]);
 }));
+
+// Engines edit a quote in different ways, so this also runs in Firefox and WebKit.
+test("a saved quote becomes a paragraph, and a code block that goes away keeps its lines", { tag: "@gate" }, async ({ page }) => {
+  await open(page, "list", ".task-row");
+  await openTask(page, app.quote.id);
+  const scope = page.locator("#task-form .task-description"), source = scope.locator('[name="body"]');
+  await scope.locator(".inline-rich blockquote").click();
+  await scope.locator(".rich-format-menu > summary").click();
+  await scope.locator(".rich-format-menu").getByRole("button", { name: "Paragraph" }).click();
+  await expect(source).toHaveValue(/^Saved words\s*$/);
+  await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+  await open(page, "list", ".task-row");
+  await openTask(page, app.code.id);
+  await scope.locator(".inline-rich pre").click();
+  await richTool(scope, "Code block");
+  await expect(source).toHaveValue(/^line one\s*\nline two\s*$/);
+});

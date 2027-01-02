@@ -6,7 +6,7 @@ import { installToolbarScroll, installToolbarFit, floatMenuPanel } from "./rich-
 import TurndownService from "/vendor/turndown.js";
 import { gfm } from "/vendor/turndown-gfm.js";
 import { checkboxChanges } from './checklist.js';
-import { installRichCheckboxRules, richCheckboxIn, prepareRichCheckboxes, toggleRichCheckbox, typeRichCheckbox, continueRichChecklist } from './rich-checklist.js';
+import { installRichCheckboxRules, richCheckboxIn, prepareRichCheckboxes, toggleRichCheckbox, selectedItems, typeRichCheckbox, continueRichChecklist } from './rich-checklist.js';
 
 // The source textarea remains authoritative for saving, drafts and Obsidian.
 export function canvasRichText(
@@ -216,11 +216,31 @@ export function canvasRichText(
   function checklist() {
     toggleRichCheckbox(rich, true);
   }
+  // An item goes into the item before it, or out of the item that holds its list. The commands of the browser
+  // put a list directly in a list, or an item in an item, and Markdown has no such text.
+  function indent(out) {
+    const selection = getSelection(), { anchorNode, anchorOffset, focusNode, focusOffset } = selection;
+    for (const item of selectedItems(rich)) {
+      const list = item.parentElement, before = item.previousElementSibling, owner = list.parentElement.closest("li");
+      const inner = (one) => {
+        if (!one.lastElementChild?.matches("ul, ol")) one.append(document.createElement(list.localName));
+        return one.lastElementChild;
+      };
+      if (!out && before) inner(before).append(item);
+      if (!out || !owner || !rich.contains(owner)) continue;
+      const after = [...list.children].slice([...list.children].indexOf(item) + 1);
+      if (after.length) inner(item).append(...after);
+      owner.after(item);
+      if (!list.children.length) list.remove();
+    }
+    selection.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+  }
   function codeBlock() {
     const existing = selectionElement()?.closest("pre");
     if (existing) {
       const paragraph = document.createElement("p");
-      paragraph.textContent = existing.textContent;
+      for (const line of existing.textContent.replace(/\n$/, "").split("\n")) paragraph.append(line, document.createElement("br"));
+      paragraph.lastChild.remove();
       existing.replaceWith(paragraph);
       return;
     }
@@ -238,9 +258,13 @@ export function canvasRichText(
     if (name === "highlight") toggleInline("mark");
     else if (name === "inlineCode") toggleInline("code");
     else if (name === "checklist") checklist();
+    else if (name === "tick") toggleRichCheckbox(rich); // the toolbar of Obsidian has this one and the next two (F0.25-33)
+    else if (name === "indent" || name === "outdent") indent(name === "outdent");
     else if (name === "codeBlock") codeBlock();
     else if (name === "divider") document.execCommand("insertHTML", false, "<hr><p><br></p>");
     else document.execCommand(name, false, value);
+    // A quote of a file has paragraphs in it, and the browser does not take them out of the quote.
+    if (name === "formatBlock" && value === "p" && selectionElement()?.closest("blockquote")) document.execCommand("outdent");
     if (name === "createLink")
       for (const link of rich.querySelectorAll("a[href]"))
         if (link.getAttribute("href") === value) link.dataset.mdHref = value;
