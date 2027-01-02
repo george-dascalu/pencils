@@ -280,7 +280,7 @@ export function native(plugin) {
     files.clear();
     for (const file of all) if (!(await store.ownWrite(`/${file}`))) {
       taking = true; store.changed(`/${file}`); taking = false;
-      if (file.endsWith(".canvas")) await store.returned(`/${file}`).catch(console.error);
+      await store.outside(`/${file}`);
       home.tend();
     }
     if (!home.chosen) home.tend(); // the first project of a new folder

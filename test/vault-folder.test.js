@@ -911,6 +911,40 @@ test("a version that the full disk did not take is in the log after the next try
   assert.match(text, new RegExp(`"address":"[^"]+${dig.id}[^"]*","text":"${revision}"`), inner.root);
 });
 
+// A merge of Sync writes with no second look, so a save in that time is not in the text.
+test("a save of the app, and one of the plugin, while Sync merges the same card both stay", async (t) => {
+  const { store, desk, garden, dig, disk } = await setUp(t, { adapter: true }), inner = store.of(garden.id), file = disk("Projects", garden.id, "tasks", `${dig.id}.md`), base = await fs.readFile(file, "utf8");
+  const save = (one, values) => one.mutate(async () => one.updateTask(garden.id, dig.id, { ...values, revision: (await one.read(one.file(garden.id, "tasks", dig.id))).revision }), { project: garden.id });
+  await save(store, { status: "done" });
+  desk.changed(null);
+  await save(desk, { tags: ["soil"] });
+  inner.changed(null);
+  await save(store, { body: "From the app.\n" });
+  await fs.writeFile(file, base.replace("priority: medium", "priority: high"));
+  for (const one of [desk, inner, desk]) { one.changed(file); await one.outside(file); }
+  desk.changed(null);
+  const { status, tags, priority } = (await desk.children(garden.id, "tasks")).items[0];
+  assert.deepEqual({ status, tags, priority }, { status: "done", tags: ["soil"], priority: "high" });
+  assert.match(await fs.readFile(file, "utf8"), /From the app\./);
+});
+
+test("a change that a person takes back in Obsidian some seconds after the save in the app stays taken back", async (t) => {
+  const { store, desk, garden, dig, disk } = await setUp(t, { adapter: true }), inner = store.of(garden.id), file = disk("Projects", garden.id, "tasks", `${dig.id}.md`);
+  const save = (one, values) => one.mutate(async () => one.updateTask(garden.id, dig.id, { ...values, revision: (await one.read(one.file(garden.id, "tasks", dig.id))).revision }), { project: garden.id });
+  await save(store, { status: "done", tags: ["soil"] });
+  desk.changed(null);
+  await new Promise((done) => setTimeout(done, 2));
+  await save(desk, { status: "todo" });
+  inner.changed(file);
+  await inner.outside(file);
+  const text = await fs.readFile(file, "utf8");
+  assert.match(text, /^status: todo$/m);
+  await fs.writeFile(file, text.replace("  - soil\n", "").replace("tags:\n", "tags: []\n")); // in the source of the note
+  inner.changed(file);
+  await inner.outside(file);
+  assert.match(await fs.readFile(file, "utf8"), /^tags: \[\]$/m);
+});
+
 // Sync can bring a new name of a board before it takes the old file away, and only the plugin knows that (strays.js).
 test("the app leaves the ID of a copied board, and the log of the names, to the plugin", async (t) => {
   const { store, desk, folder, garden, dig, disk } = await setUp(t), inner = store.of(garden.id), at = { project: garden.id };
@@ -933,7 +967,7 @@ test("the app leaves the ID of a copied board, and the log of the names, to the 
 // A call with no rule could save in the wrong place, so it stops, and this test says it first.
 test("each store call of the server has a rule for two places", () => {
   const here = new URL("../server/", import.meta.url), names = new Set();
-  const inside = /^(store|names|journal|recovery|canvas|identity|vault-\w+|strays|mend|saving-lock)\.js$/;
+  const inside = /^(store|names|journal|recovery|canvas|identity|vault-\w+|strays|mend|overwritten|saving-lock)\.js$/;
   for (const file of readdirSync(here, { recursive: true })) if (/\.(js|ts)$/.test(file) && !inside.test(file) && !file.startsWith("services")) {
     for (const [, name] of readFileSync(new URL(file, here), "utf8").matchAll(/\bstore\??\.(\w+)\s*\(/g)) names.add(name);
   }

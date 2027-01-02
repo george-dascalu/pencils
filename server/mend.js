@@ -15,10 +15,19 @@ function parts(text) {
     const name = /^([^\s#-][^:]*):(?: |$)/.exec(line)?.[1];
     if (name || !all.length || line.startsWith("#")) all.push({ name, lines: line }); else all.at(-1).lines += `\n${line}`;
   }
-  return all.map((part) => {
+  const read = (part) => {
     if (!part.name) return part;
     try { const [[name, value]] = Object.entries(YAML.parse(part.lines)); return { ...part, name, value, good: true }; } catch { return part; } // the name can have quotes
-  });
+  };
+  const found = all.map(read);
+  // A merge can put the last lines of a list below the property after it, which has one value. They go back to the list.
+  for (const [at, part] of found.entries()) if (part.name && !part.good && Array.isArray(found[at - 1]?.value)) {
+    const [first, ...items] = part.lines.split("\n"), list = found[at - 1];
+    if (!items.every((line) => /^ *- /.test(line))) continue;
+    const both = [{ name: list.name, lines: [list.lines, ...items].join("\n") }, { name: part.name, lines: first }].map(read);
+    if (both.every(({ good }) => good)) found.splice(at - 1, 2, ...both);
+  }
+  return found;
 }
 // Two lists of the same property, for example the comments of two devices, become one list.
 export function joined(lists) {

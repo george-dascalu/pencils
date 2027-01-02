@@ -12,6 +12,7 @@ import { KEY_FORMAT, validProjectKey } from "./identity.js";
 import { directory } from "./teams.js";
 import { BoardStore } from "./vault-boards.js";
 import { mend, opened } from "./mend.js";
+import { keepSaves, overwritten, redo } from "./overwritten.js";
 import { failed, join, keepVersions, notice, recordOfText, remember, reserved } from "./strays.js";
 
 const NOTE = /^(?:Projects\/([\w-]+)\/(?:(tasks|documents)\/[\w-]+|project)|Organisations\/[\w-]+)\.md$/;
@@ -24,6 +25,10 @@ export class VaultStore extends BoardStore {
   // while it corrects a note, because another device can write that note now: nameRested() does it later.
   get givesNames() { return this.home && !this.correcting; }
   earlier = new Map(); // address of a note -> its text before this save
+  recent = new Map(); // address of a note -> the saves of this device in the last seconds: Sync can write over them (overwritten.js)
+  undone = new Map(); // address of a note -> the saves that it must get again
+  writing = [];
+  repairing = 0; // how many times this change is a repair
   // A save that fails clears the cache of the store. Here each record stays as the last correct version of its note, and the next read reads the file again.
   cache = Object.assign(new Map(), { clear: () => {
     for (const [file, { record }] of [...this.cache]) {
@@ -48,7 +53,9 @@ export class VaultStore extends BoardStore {
     await this.flush?.(); // the text that a person types in an open note is on the disk before Pencils changes that note
     await this.init();
     if (!this.writes) { this.writes = true; this.initialising = null; }
-    const done = super.mutate(() => { this.earlier.clear(); return work(); }, options).then(async (result) => {
+    const saves = []; // of this change: the next one can start before this one is told of its end
+    const done = super.mutate(() => { this.earlier.clear(); this.writing = saves; return work(); }, options).then(async (result) => {
+      keepSaves(this, saves);
       if (this.adapter) await notice(this).catch(console.error); // the save is complete, so this is no error for the person
       return result;
     }, async (error) => {
@@ -109,8 +116,12 @@ export class VaultStore extends BoardStore {
   // Obsidian keeps versions of the notes itself, in its file recovery and in Sync. The server keeps its own.
   async recordHistory(...values) { if (!this.adapter) return super.recordHistory(...values); }
   async autoBackup() { if (!this.adapter) return super.autoBackup(); }
-  // A board that another device or program wrote can need the changes of this one again. In Obsidian the plugin calls this.
-  async outside(file) { if (file?.endsWith(".canvas")) await this.returned(file).catch(console.error); }
+  // A board that another device or program wrote can need the changes of this one again.
+  // The same is true for a note, if Sync wrote over a save.
+  async outside(file) {
+    if (file?.endsWith(".canvas")) await this.returned(file).catch(console.error);
+    else if (file?.endsWith(".md")) await overwritten(this, file).catch((error) => error.status < 500 || console.error(error)); // Sync wrote it again: its next change comes here too
+  }
   // The list of files in Obsidian shows each file beside the notes, and Sync carries it.
   temporary() { return path.join(this.hidden, "tmp", `${randomUUID()}.tmp`); }
   // A record from the index has no document of its own, and Obsidian can be late with its list of the files. So a save
@@ -160,6 +171,7 @@ export class VaultStore extends BoardStore {
     await adopt();
     for (const { id } of (await this.list()).projects) for (const kind of ["tasks", "documents"]) await this.children(id, kind, { shared: true });
     await adopt();
+    await redo(this);
     const copies = wait ? [] : this.copies();
     if (copies.some(({ rested }) => rested)) await this.correct(() => this.ownIDs());
     if (always || await this.untidy()) await this.repair();
@@ -246,6 +258,11 @@ export class VaultStore extends BoardStore {
       if (this.adapter) await super.read(path.join(this.root, this.placeOf(address))); // the version before the next change from outside, also for a device that is the home device later
       return saved;
     } finally { this.saves = null; }
+  }
+  // write() gives both texts here, before Sync can write the note again.
+  auditRecord(before, after, ...more) {
+    if (this.saves && before?.raw && after?.raw && NOTE.test(this.saves)) this.writing.push([this.saves, before.raw, after.raw, this.repairing]);
+    return super.auditRecord(before, after, ...more);
   }
   // One device keeps the register of the card numbers, the home device: two devices that write one file make a conflict
   // in Sync. Another device gives a new card the next number that it knows, and the home device puts it in the register.
