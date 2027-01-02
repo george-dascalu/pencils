@@ -5,6 +5,9 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 ## Unreleased
 
 ### Fixed
+- **F0.25-2** An edit in a view no longer replaces what another window saved in the same card, when the view still showed the old value. Now the view shows the new value a moment later. An edit that you make before that goes to **Recovery & backups**, where you choose.
+  - This is true for the fields of a card on a board, for a card that you drag in Kanban, in the Calendar or in the Timeline, and for a bulk edit in the Table.
+  - A new name for a document that is not open no longer replaces the name that another window gave it meanwhile. This is true for a rename from its tab and from the list of documents. Without a connection to the server, the new name waits and is saved later.
 - **F0.25-1** An unsaved change of a tab that you closed stays until it is saved or you choose. A new tab takes such a change over. Before, the new tab kept it only in its memory. When the change waited in **Recovery & backups** for your choice, a reload of the page lost it without a sign.
 
 ## 0.24.95 — 2027-01-01

@@ -162,15 +162,16 @@ export function projectDocuments(ctx) {
     updateExplorer(); syncChanged();
     toast("Document moved.");
   }
-  // Renames a document other than the open one (whose title field saves its own name).
-  async function renameDocument(id, title) {
-    const pid = state.project.id;
-    await flushDocument(id);
-    const url = endpoint(pid, id), latest = await api(url);
-    const record = await api(url, { method: "PATCH", body: { revision: latest.revision, title } });
-    if (state.project?.id !== pid) return;
-    state.documents = all().map(d => d.id === id ? record : d);
+  // Renames a document other than the open one (whose title field saves its own name). shown: the name
+  // that the field opened with. Where another window renamed it meanwhile, the save queue asks.
+  async function renameDocument(id, title, shown) {
+    const pid = state.project.id, base = all().find(d => d.id === id);
+    if (!base) return;
+    state.documents = all().map(d => d.id === id ? { ...d, title } : d);
+    const saving = sync.enqueue(endpoint(pid, id), base, { title }, { shown: { title: shown } });
     updateExplorer(); updateTabs(true);
+    await saving;
+    if (state.project?.id === pid) { updateExplorer(); updateTabs(true); }
   }
   // A document's ⋯ menu in the list (owner request T84), for any document, open or not.
   function rowMenu(button, id) {
@@ -212,7 +213,7 @@ export function projectDocuments(ctx) {
       // A new document that keeps its name still gets the caret in its text.
       if (title === doc.title && !created) return closePanel(true);
       if (doc.id !== current?.id) {
-        try { await renameDocument(doc.id, title); closePanel(true); } catch (error) { toast(error.message, true); }
+        try { await renameDocument(doc.id, title, doc.title); closePanel(true); } catch (error) { toast(error.message, true); }
         return;
       }
       form.elements.title.value = title;
@@ -859,7 +860,7 @@ export function projectDocuments(ctx) {
         if (current?.id === id && form?.isConnected) {
           form.elements.title.value = title;
           form.elements.title.dispatchEvent(new CustomEvent('input', { bubbles: true, detail: { shown: doc.title } }));
-        } else void renameDocument(id, title).catch(error => toast(error.message, true));
+        } else void renameDocument(id, title, doc.title).catch(error => toast(error.message, true));
       }
       if (restoreFocus) document.querySelector(`[data-document-tab="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
     };

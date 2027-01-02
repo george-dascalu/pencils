@@ -1593,6 +1593,7 @@ export function canvasFeatures(ctx) {
             .map((n) => n.id),
         ),
       );
+      ctx.viewDrawn(id);
       updateEdges();
     },
     finaliseDraft: (id) => pro.click("convert", { dataset: { id } }),
