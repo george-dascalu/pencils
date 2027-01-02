@@ -45,7 +45,7 @@ onDevices(["desktop", "ipad", "phone"], () => test("the end can be the start: th
   await expect(planned).not.toContainText("15:45 – 15:45");
 }));
 
-test("in Week a card with one time moves as it is, and its lower edge gives it a length", async ({ page }) => {
+test("in Week a card with one time moves as it is, and its lower edge gives it a length @gate", async ({ page }) => {
   const { saved, tile } = await week(page, AT);
   await tile.scrollIntoViewIfNeeded();
   const box = await tile.boundingBox(), hour = (await page.locator('.calendar-hours-day[data-calendar-date="2026-11-03"] [data-hour="15"]').boundingBox()).height;
