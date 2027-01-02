@@ -12,8 +12,9 @@ const TURNS = 3; // two devices that put back their own values must come to an e
 const OWN = new Set(["id", "kind", "project", "updated", "version"]), TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 const timeOf = (text) => /^updated: *["']?([^"'\r\n]*)/m.exec(text)?.[1].trim();
 const momentOf = (text) => (TIME.test(timeOf(text)) ? Date.parse(timeOf(text)) : null);
-// The time of a save on a text whose time Sync mixed: a time before each kept save. So it is no proof for the other program on this
-// computer, which perhaps did not look for its own saves yet. A note that never had a time gets the time of today.
+// The time of a correction by Pencils itself, when Sync mixed the time of the text: a time before each kept save. So it is no proof for
+// the other program on this computer, which perhaps did not look for its own saves yet. A change of a person has the time of today, or
+// the other device takes it back. A note that never had a time gets the time of today too.
 export const safeTime = (raw, time) => {
   const times = raw.split(/\n---/, 1)[0].match(/^updated:.*/gm);
   return !times || (times.length === 1 && momentOf(raw) !== null) ? time : new Date(Date.now() - KEEP - 1000).toISOString();

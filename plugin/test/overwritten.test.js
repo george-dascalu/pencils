@@ -421,15 +421,15 @@ test("a line that this device changed comes back one time when the other device 
   assert.equal((await now()).body.trim(), "New\nOne, from here");
 });
 
-test("a note whose time Sync mixed does not get the time of today: the other program on the computer still looks for its save", async () => {
-  for (const change of [async ({ save }) => save({ status: "done" }), async () => {}]) {
-    const { memory, store, save, base, now } = await open(), before = Date.now();
+test("the correction of a mixed time is not the time of today, because the other program on the computer still looks for its save, but a change of a person is", async () => {
+  for (const [home, change, today] of [[true, false, false], [true, true, true], [false, true, true]]) {
+    const { memory, store, save, base, now } = await open({ home }), before = Date.now();
     memory.put(CARD, fromPhone(base).replace(/updated: .*/, `updated: ${MIXED}`));
     store.changed(`/${CARD}`);
-    await change({ save });
+    if (change) await save({ status: "done" });
     await store.tidy();
-    const { updated } = await now();
-    assert.ok(Date.parse(updated) < before - 10_000 && Date.parse(updated) > before - 60_000, updated);
+    const { updated } = await now(), time = Date.parse(updated);
+    assert.ok(today ? time >= before : time < before - 10_000 && time > before - 60_000, updated);
   }
 });
 
