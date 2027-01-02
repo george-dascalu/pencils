@@ -4,7 +4,7 @@
 // joins the two files later. The file that came back goes into .pencils/old. What nobody can join is in a second card or document.
 import fs from "node:fs/promises";
 import path from "node:path";
-import { KINDS, fold, numbered, readableName } from "./names.js";
+import { KINDS, fold, numbered, readableName, wantedName } from "./names.js";
 import { hash, now } from "./values.js";
 import { formatDateTime } from "../public/format-date.js";
 import { TRACKER_KEYS } from "../public/tracker-model.js";
@@ -301,7 +301,7 @@ async function take(store, address, file, text, known, said) {
   if (mine.plain || ![id, project].includes(mine.data.id)) throw await still(unreadable(file)); // an empty file is a plain one, with its name as the ID
   const correct = mend(text, mine.data, valid), theirs = correct && { data: { ...correct.data, updated: timeOf(text, correct.data.updated) }, body: correct.record.body }, { like: from, week } = theirs ? bases(known, theirs) : { like: [], week: [] };
   // A title that the file had its name from is no change, also if this device was not the home device then.
-  if (theirs && !from.some((one) => one.data.saved_as === theirs.data.saved_as)) { const { title, saved_as: saved } = theirs.data, name = readableName(title); if (saved && (fold(name) === fold(saved) || numbered(saved, name))) theirs.data.title = mine.data.title; }
+  if (theirs && !from.some((one) => one.data.saved_as === theirs.data.saved_as)) { const { title, saved_as: saved } = theirs.data; if (saved && [wantedName(theirs.data), readableName(title)].some((name) => fold(name) === fold(saved) || numbered(saved, name))) theirs.data.title = mine.data.title; }
   const unsure = from.some((one) => !differs(theirs.data, one.data).length && one.body === hash(theirs.body.trim())) && differs(theirs.data, version(mine).data).length > 0;
   const { data: wanted, both } = theirs ? fields(from.at(-1)?.data, mine.data, theirs.data) : { data: mine.data };
   let data = wanted, { body } = mine, second = null, refused = false;

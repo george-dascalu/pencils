@@ -22,7 +22,14 @@ export async function vault(t, { watch = false } = {}) {
   // Another program, such as Obsidian, gives a file or a folder another name.
   const rename = async (from, to) => { await fs.rename(at(from), at(to)); store.changed(at(from)); store.changed(at(to)); };
   const at = (...parts) => path.join(root, ...parts), names = async (...parts) => (await fs.readdir(at(...parts))).sort();
+  // Gives the file of a card the name that it had before F0.25-23: only the title.
+  const before = async (one, name = one.title) => {
+    await rename(one.on_disk, `${path.posix.dirname(one.on_disk)}/${name}.md`);
+    const file = at(path.posix.dirname(one.on_disk), `${name}.md`);
+    await fs.writeFile(file, (await read(file)).replace(/^saved_as: .*$/m, `saved_as: ${name}`));
+    return one;
+  };
   await store.init();
   if (watch) store.watch();
-  return { root, store, make, card, document, board, change, rename, at, names };
+  return { root, store, make, card, document, board, change, rename, before, at, names };
 }

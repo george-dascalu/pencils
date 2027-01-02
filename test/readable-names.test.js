@@ -43,69 +43,101 @@ test("each new file has its title as its name, and its ID in the file", async (t
   const card = await store.mutate(() => store.createTask(project.id, { title: "Buy seeds", subtasks: [{ title: "Peas" }, { title: "Beans" }] }));
   const document = await store.mutate(() => store.createDocument(project.id, { title: "Brief" })), board = await store.mutate(() => store.createBoard(project.id, { title: "Beds" }));
   assert.deepEqual([await names("Projects"), await names("Organisations")], [["Garden"], ["Home.md", "Our organisation.md"]]);
-  assert.deepEqual(await Promise.all(["tasks", "documents", "boards"].map((kind) => names("Projects/Garden", kind))), [["Beans.md", "Buy seeds.md", "Peas.md"], ["Brief.md"], ["Beds.canvas", "Project canvas.canvas"]]);
-  assert.match(await read(at("Projects/Garden/tasks/Buy seeds.md")), new RegExp(`^id: ${card.id}$`, "m"));
-  assert.deepEqual([card.file, card.on_disk], [`Projects/${project.id}/tasks/${card.id}.md`, "Projects/Garden/tasks/Buy seeds.md"]);
+  assert.deepEqual(await Promise.all(["tasks", "documents", "boards"].map((kind) => names("Projects/Garden", kind))), [["GARDEN-1 Buy seeds.md", "GARDEN-2 Peas.md", "GARDEN-3 Beans.md"], ["Brief.md"], ["Beds.canvas", "Project canvas.canvas"]]);
+  assert.match(await read(at("Projects/Garden/tasks/GARDEN-1 Buy seeds.md")), new RegExp(`^id: ${card.id}$`, "m"));
+  assert.deepEqual([card.file, card.on_disk], [`Projects/${project.id}/tasks/${card.id}.md`, "Projects/Garden/tasks/GARDEN-1 Buy seeds.md"]);
   assert.deepEqual([project.on_disk, document.on_disk, board.on_disk], ["Projects/Garden", "Projects/Garden/documents/Brief.md", "Projects/Garden/boards/Beds.canvas"]);
   for (const one of [store, new Store(at())]) assert.deepEqual((await one.snapshot(project.id)).warnings, []);
 });
 
+test("the file of a card has the ID of the card before its title, and it follows a new title and a new key of the project", async (t) => {
+  const { store, make, card, change, at, names } = await vault(t), project = await make("Garden"), files = () => names("Projects/Garden/tasks"), { key } = await store.read(store.file(project.id, "project")).then(({ data }) => data);
+  const dig = await card(project, "Dig"), brief = await store.mutate(() => store.createDocument(project.id, { title: "Dig", body: `For [[${key}-1 Dig#Plan|the work]] and [[${key}-1]].` }));
+  const two = await card(project, "Dig");
+  assert.deepEqual([dig.key, two.key, await files()], [`${key}-1`, `${key}-2`, [`${key}-1 Dig.md`, `${key}-2 Dig.md`]], "two cards with one title need no number");
+  assert.equal(brief.on_disk, "Projects/Garden/documents/Dig.md", "a document has only its title");
+  assert.match(await read(at(`Projects/Garden/tasks/${key}-1 Dig.md`)), new RegExp(`^saved_as: ${key}-1 Dig$`, "m"));
+  await change(dig, { title: "Plant: trees?" });
+  assert.deepEqual(await files(), [`${key}-1 Plant trees.md`, `${key}-2 Dig.md`]);
+  await change(project, { key: "BEDS" });
+  assert.deepEqual(await files(), ["BEDS-1 Plant trees.md", "BEDS-2 Dig.md"]);
+  const { documents: [document], warnings } = await new Store(at()).snapshot(project.id);
+  assert.deepEqual([document.body.trim(), warnings], [`For [[BEDS-1 Plant trees#Plan|the work]] and [[${key}-1]].`, []]);
+  const long = await card(project, "ü".repeat(200));
+  assert.ok(bytes(path.posix.basename(long.on_disk, ".md")) <= 120);
+  assert.match(long.on_disk, /tasks\/BEDS-3 ü+\.md$/);
+});
+
+test("the file of a card from before F0.25-23 has only the title, until the title changes or the person changes the names", async (t) => {
+  const { store, make, card, change, before, names } = await vault(t), project = await make("Garden"), files = () => names("Projects/Garden/tasks"), made = {};
+  for (const name of ["Dig", "Mow", "Dig 2"]) made[name] = await before(await card(project, name.replace(" 2", "")), name);
+  const brief = await store.mutate(() => store.createDocument(project.id, { title: "Brief", body: "[[Mow]] and [[Dig 2]]" })), { key } = made.Mow, number = (n) => `${key.split("-")[0]}-${n}`;
+  await change(made.Mow, { priority: "high" });
+  assert.deepEqual([await store.giveNames(), await files()], [[], ["Dig 2.md", "Dig.md", "Mow.md"]], "nothing changes by itself");
+  await change(made.Mow, { title: "Mow the grass" });
+  assert.deepEqual(await files(), ["Dig 2.md", "Dig.md", `${number(2)} Mow the grass.md`]);
+  assert.deepEqual((await store.namePlan({ old: true })).map(({ from, to }) => `${from} -> ${to}`).sort(), [`Dig -> ${number(1)} Dig`, `Dig 2 -> ${number(3)} Dig`].sort());
+  await store.giveNames({ old: true });
+  assert.deepEqual([await files(), await store.namePlan({ old: true })], [[`${number(1)} Dig.md`, `${number(2)} Mow the grass.md`, `${number(3)} Dig.md`], []]);
+  assert.equal((await store.snapshot(project.id)).documents.find(({ id }) => id === brief.id).body.trim(), `[[${number(2)} Mow the grass]] and [[${number(3)} Dig]]`);
+});
+
 test("a second file with the same name gets a number, also with another case, another accent form or in another organisation", async (t) => {
-  const { store, make, card, names } = await vault(t), other = await store.mutate(() => store.createOrganisation({ title: "Café" }));
+  const { store, make, document, names } = await vault(t), other = await store.mutate(() => store.createOrganisation({ title: "Café" }));
   const one = await make("Garden"); await make("Garden", other.id); await make("garden"); await make("Garden?");
   assert.deepEqual(await names("Projects"), ["Garden", "Garden 2", "Garden 4", "garden 3"]);
   await store.mutate(() => store.createOrganisation({ title: "Cafe\u0301" }));
   assert.deepEqual(await names("Organisations"), ["Café 2.md", "Café.md", "Our organisation.md"]);
-  await Promise.all([card(one, "Dig"), card(one, "dig"), card(one, "Dig")]);
-  assert.deepEqual((await names("Projects/Garden/tasks")).map((name) => name.toLowerCase()).sort(), ["dig 2.md", "dig 3.md", "dig.md"]);
-  assert.equal((await store.snapshot(one.id)).tasks.length, 3);
+  await Promise.all([document(one, "Dig"), document(one, "dig"), document(one, "Dig")]);
+  assert.deepEqual((await names("Projects/Garden/documents")).map((name) => name.toLowerCase()).sort(), ["dig 2.md", "dig 3.md", "dig.md"]);
+  assert.equal((await store.snapshot(one.id)).documents.length, 3);
 });
 
 test("a file that is in the folder already is not written over", async (t) => {
   const { store, make, card, at, names } = await vault(t), project = await make("Garden");
   await fs.mkdir(at("Projects/Garden/tasks"), { recursive: true });
-  await fs.writeFile(at("Projects/Garden/tasks/Dig.md"), "My own note.\n");
+  await fs.writeFile(at("Projects/Garden/tasks/GARDEN-1 Dig.md"), "My own note.\n");
   await card(project, "Dig");
-  assert.deepEqual(await names("Projects/Garden/tasks"), ["Dig 2.md", "Dig.md"]);
-  assert.equal(await read(at("Projects/Garden/tasks/Dig.md")), "My own note.\n");
+  assert.deepEqual(await names("Projects/Garden/tasks"), ["GARDEN-1 Dig 2.md", "GARDEN-1 Dig.md"]);
+  assert.equal(await read(at("Projects/Garden/tasks/GARDEN-1 Dig.md")), "My own note.\n");
   assert.ok(store);
 });
 
 test("the name follows a new title: a project, an organisation, a card, a document and a board", async (t) => {
   const { store, make, card, change, at, names } = await vault(t), organisation = await store.mutate(() => store.createOrganisation({ title: "Home" })), project = await make("Garden", organisation.id);
-  const seeds = await card(project, "Buy seeds", { body: "See [[Brief]], [[brief#Plan|the plan]] and [[Briefing]]." }), brief = await store.mutate(() => store.createDocument(project.id, { title: "Brief", body: "For [[Buy seeds]].\n![[Projects/Garden/documents/Brief#Top]]" }));
+  const seeds = await card(project, "Buy seeds", { body: "See [[Brief]], [[brief#Plan|the plan]] and [[Briefing]]." }), brief = await store.mutate(() => store.createDocument(project.id, { title: "Brief", body: "For [[GARDEN-1 Buy seeds]].\n![[Projects/Garden/documents/Brief#Top]]" }));
   const { boards: [board] } = await store.snapshot(project.id);
   await change(board, { nodes: [{ id: "n-card", type: "task", task: seeds.id, x: 0, y: 0, w: 200, h: 100 }, { id: "n-doc", type: "file", file: brief.file, x: 300, y: 0, w: 200, h: 100 }, { id: "n-image", type: "image", src: "attachments/a-1.png", x: 0, y: 300, w: 200, h: 100 }] });
   const { revision } = (await store.snapshot(project.id)).boards[0];
 
   const renamed = await change(seeds, { title: "Order seeds" });
-  assert.deepEqual([renamed.on_disk, renamed.file], ["Projects/Garden/tasks/Order seeds.md", seeds.file]);
+  assert.deepEqual([renamed.on_disk, renamed.file], ["Projects/Garden/tasks/GARDEN-1 Order seeds.md", seeds.file]);
   await change(brief, { title: "The plan" });
   await change(organisation, { title: "House" });
   assert.equal((await change(project, { title: "Beds & paths" })).on_disk, "Projects/Beds & paths");
   assert.deepEqual([await names("Projects"), await names("Organisations")], [["Beds & paths"], ["House.md", "Our organisation.md"]]);
   const P = "Projects/Beds & paths";
-  assert.deepEqual([await names(P, "tasks"), await names(P, "documents")], [["Order seeds.md"], ["The plan.md"]]);
-  assert.deepEqual(await filesOf(at(P, "boards/Project canvas.canvas")), [`${P}/tasks/Order seeds.md`, `${P}/documents/The plan.md`, `${P}/attachments/a-1.png`], "Obsidian's own Canvas opens them");
+  assert.deepEqual([await names(P, "tasks"), await names(P, "documents")], [["GARDEN-1 Order seeds.md"], ["The plan.md"]]);
+  assert.deepEqual(await filesOf(at(P, "boards/Project canvas.canvas")), [`${P}/tasks/GARDEN-1 Order seeds.md`, `${P}/documents/The plan.md`, `${P}/attachments/a-1.png`], "Obsidian's own Canvas opens them");
   for (const one of [store, new Store(at())]) {
     const { tasks: [task], documents: [document], boards: [now], warnings, project: { title } } = await one.snapshot(project.id);
     assert.deepEqual([warnings, title, task.title, now.revision], [[], "Beds & paths", "Order seeds", revision], "a page with the board open has no conflict");
     assert.deepEqual(now.nodes.map(({ task, file, src }) => task || file || src), [seeds.id, brief.file, "attachments/a-1.png"]);
     assert.equal(task.body.trim(), "See [[The plan]], [[The plan#Plan|the plan]] and [[Briefing]].");
-    assert.equal(document.body.trim(), "For [[Order seeds]].\n![[Projects/Beds & paths/documents/The plan#Top]]");
+    assert.equal(document.body.trim(), "For [[GARDEN-1 Order seeds]].\n![[Projects/Beds & paths/documents/The plan#Top]]");
   }
   // The history of a card goes back to its first title, and a version from then gives that name again.
   const { versions } = await store.historyPage(seeds.file), first = versions.at(-1);
   assert.equal(first.title, "Buy seeds");
   await store.mutate(async () => store.restoreVersion(seeds.file, first.revision, (await store.read(store.resolveFile(seeds.file))).revision));
-  assert.deepEqual(await names(P, "tasks"), ["Buy seeds.md"]);
-  assert.match(await read(at(P, "tasks/Buy seeds.md")), /^saved_as: Buy seeds$/m);
+  assert.deepEqual(await names(P, "tasks"), ["GARDEN-1 Buy seeds.md"]);
+  assert.match(await read(at(P, "tasks/GARDEN-1 Buy seeds.md")), /^saved_as: GARDEN-1 Buy seeds$/m);
 });
 
 test("a number goes when the title changes, and a change of only the case or the number keeps the file", async (t) => {
-  const { make, card, change, names } = await vault(t), project = await make("Garden"), files = () => names("Projects/Garden/tasks");
-  await card(project, "Dig");
-  const second = await card(project, "Dig");
+  const { make, document, change, names } = await vault(t), project = await make("Garden"), files = () => names("Projects/Garden/documents");
+  await document(project, "Dig");
+  const second = await document(project, "Dig");
   await change(second, { title: "dig" });
   await change(second, { title: "Dig?", body: "More" });
   assert.deepEqual(await files(), ["Dig 2.md", "Dig.md"]);
@@ -118,10 +150,10 @@ test("a number goes when the title changes, and a change of only the case or the
 
 test("a name that a person gave stays, and an old file with its ID as the name stays", async (t) => {
   const { store, make, card, change, at, names } = await vault(t), project = await make("Garden"), own = await card(project, "Dig"), old = await card(project, "Plant");
-  await fs.rename(at("Projects/Garden/tasks/Dig.md"), at("Projects/Garden/tasks/My own name.md"));
+  await fs.rename(at("Projects/Garden/tasks/GARDEN-1 Dig.md"), at("Projects/Garden/tasks/My own name.md"));
   const file = at("Projects/Garden/tasks", `${old.id}.md`);
-  await fs.writeFile(file, (await read(at("Projects/Garden/tasks/Plant.md"))).replace(/^saved_as: .*\n/m, "")); // as an older version made it
-  await fs.rm(at("Projects/Garden/tasks/Plant.md"));
+  await fs.writeFile(file, (await read(at("Projects/Garden/tasks/GARDEN-2 Plant.md"))).replace(/^saved_as: .*\n/m, "")); // as an older version made it
+  await fs.rm(at("Projects/Garden/tasks/GARDEN-2 Plant.md"));
   await fs.rename(at("Projects/Garden"), at("Projects/My garden"));
   store.changed();
   await change(own, { title: "Dig deep" });
@@ -140,18 +172,19 @@ test("two titles in one save, and a card that is made, changed and deleted in on
     const gone = await store.createTask(project.id, { title: "Gone" }), now = await title(gone.id, "Away");
     await store.removeRecord(project.id, "tasks", gone.id, now.revision);
   });
-  assert.deepEqual(await names("Projects/Garden/tasks"), ["Plant.md", "Water.md"]);
+  assert.deepEqual(await names("Projects/Garden/tasks"), ["GARDEN-1 Water.md", "GARDEN-2 Plant.md"]);
   await store.mutate(async () => { await title(one.id, "Dig"); await title(one.id, "Water"); });
-  assert.deepEqual(await names("Projects/Garden/tasks"), ["Plant.md", "Water.md"]);
+  assert.deepEqual(await names("Projects/Garden/tasks"), ["GARDEN-1 Water.md", "GARDEN-2 Plant.md"]);
 });
 
 test("Trash gives a file its name back, with a number if another file has it now", async (t) => {
-  const { store, make, card, names } = await vault(t), project = await make("Garden"), one = await card(project, "Dig");
+  const { store, make, card, rename, names } = await vault(t), project = await make("Garden"), one = await card(project, "Dig");
   const remove = (kind, id) => store.mutate(async () => store.removeRecord(project.id, kind, id, (await store.read(store.file(project.id, kind, id))).revision));
   await remove("tasks", one.id);
   await card(project, "Dig");
+  await rename("Projects/Garden/tasks/GARDEN-2 Dig.md", "Projects/Garden/tasks/GARDEN-1 Dig.md"); // the person uses the old name
   await store.mutate(() => store.restoreTask(project.id, one.id));
-  assert.deepEqual(await names("Projects/Garden/tasks"), ["Dig 2.md", "Dig.md"]);
+  assert.deepEqual(await names("Projects/Garden/tasks"), ["GARDEN-1 Dig 2.md", "GARDEN-1 Dig.md"]);
   await remove("project", null);
   await make("Garden");
   const [{ key }] = (await store.trash()).filter(({ kind }) => kind === "project");
@@ -231,7 +264,7 @@ test("a store that gives no names leaves the ID as the name, and a store that gi
   store.givesNames = true;
   await change(one, { body: "Text" });
   await change(project, { color: "#123456" });
-  assert.deepEqual([await names("Projects"), await names("Projects/Garden/tasks")], [["Garden"], ["Plant.md"]]);
+  assert.deepEqual([await names("Projects"), await names("Projects/Garden/tasks")], [["Garden"], ["GARDEN-1 Plant.md"]]);
   assert.ok(at);
 });
 
@@ -259,13 +292,13 @@ test("the plan for old files changes nothing, the change gives all of them names
   assert.deepEqual(await store.namePlan(), [], "without a wish of the person, an old file keeps its name");
   const plan = await store.namePlan({ old: true });
   assert.deepEqual(await tree(root), before);
-  assert.deepEqual(plan.map(({ to }) => to).sort(), ["Dig the beds", "Dig the beds 2", "Garden", "Garden 2", "More", "Our organisation", "Project canvas", "Project canvas", "Sketch", "The plan"]);
+  assert.deepEqual(plan.map(({ to }) => to).sort(), ["GARDEN-1 Dig the beds", "GARDEN-2 Dig the beds", "Garden", "Garden 2", "More", "Our organisation", "Project canvas", "Project canvas", "Sketch", "The plan"]);
   assert.ok(plan.every(({ key, from }) => key.includes(from)));
 
   assert.deepEqual(await store.giveNames({ old: true }), plan);
   const folder = plan.find(({ key }) => key === `Projects/${beds.id}`).to;
   assert.deepEqual([await names("Projects"), await names("Organisations"), await names("Projects", folder, "tasks"), await names("Projects", folder, "documents"), await names("Projects", folder, "boards")],
-    [["Garden", "Garden 2"], ["Our organisation.md"], ["Dig the beds 2.md", "Dig the beds.md"], ["More.md", "The plan.md"], ["Project canvas.canvas", "Sketch.canvas"]]);
+    [["Garden", "Garden 2"], ["Our organisation.md"], ["GARDEN-1 Dig the beds.md", "GARDEN-2 Dig the beds.md"], ["More.md", "The plan.md"], ["Project canvas.canvas", "Sketch.canvas"]]);
   const card = plan.find(({ key }) => key.endsWith(`${first.id}.md`)).to;
   assert.match(await read(at("Projects", folder, "documents", "The plan.md")), new RegExp(`See \\[\\[${card}\\]\\] and \\[\\[${card}\\|this card\\]\\]\\.`));
   assert.match(await read(at("Projects", folder, "documents", "More.md")), new RegExp(`!\\[\\[The plan#Top\\]\\] and \\[\\[Projects/${folder}/documents/The plan\\|the plan\\]\\]`));
@@ -283,7 +316,7 @@ test("the plan for old files changes nothing, the change gives all of them names
   await store.giveNames({ old: true });
   for (const [kind, id, work] of [["tasks", first.id, "updateTask"], ["documents", note.id, "updateDocument"], ["boards", board.id, "updateBoard"]]) {
     await store.mutate(async () => store[work](beds.id, id, { title: "Later", revision: (await store.read(store.file(beds.id, kind, id))).revision }));
-    assert.ok((await names("Projects", folder, kind)).some((name) => /^Later( 2)?\./.test(name)), kind);
+    assert.ok((await names("Projects", folder, kind)).some((name) => (kind === "tasks" ? /^GARDEN-1 Later\./ : /^Later( 2)?\./).test(name)), kind);
   }
 });
 
@@ -315,7 +348,7 @@ test("the script shows the names, and changes them only with a copy that it chec
   assert.deepEqual(await tree(copy), before);
   const after = new Store(root), { tasks, warnings } = await after.snapshot(beds.id);
   after.close();
-  assert.deepEqual([tasks.find(({ id }) => id === first.id).on_disk.replace(/ 2/g, ""), warnings], ["Projects/Garden/tasks/Dig the beds.md", []]);
+  assert.deepEqual([tasks.find(({ id }) => id === first.id).on_disk.replace("Garden 2", "Garden"), warnings], ["Projects/Garden/tasks/GARDEN-1 Dig the beds.md", []]);
   assert.match((await run()).out, /Each file has its name already/);
   await fs.rm(copy, { recursive: true });
   assert.equal((await run("--back", "--apply", "--copy", copy)).code, 0);
@@ -324,7 +357,7 @@ test("the script shows the names, and changes them only with a copy that it chec
 
 test("a file with a very long name from a person saves", async (t) => {
   const { store, make, card, change, at, names } = await vault(t), project = await make("Garden"), one = await card(project, "Dig"), long = "é".repeat(120);
-  await fs.rename(at("Projects/Garden/tasks/Dig.md"), at(`Projects/Garden/tasks/${long}.md`));
+  await fs.rename(at("Projects/Garden/tasks/GARDEN-1 Dig.md"), at(`Projects/Garden/tasks/${long}.md`));
   store.changed();
   await change(one, { body: "New text" });
   assert.deepEqual(await names("Projects/Garden/tasks"), [`${long}.md`]);
@@ -366,7 +399,7 @@ test("a look at the names while the file of a new record is not there yet does n
   store.journal.stage = async (...args) => { store.stale = true; await store.relocate(); return stage(...args); };
   const garden = await store.mutate(() => store.createProject({ title: "Second garden" }));
   const card = await store.mutate(() => store.createTask(project.id, { title: "Water the plants" }));
-  assert.equal(path.basename(store.file(project.id, "tasks", card.id)), "Water the plants.md");
+  assert.equal(path.basename(store.file(project.id, "tasks", card.id)), "GARDEN-1 Water the plants.md");
   assert.equal(path.basename(store.projectDir(garden.id)), "Second garden");
 });
 
@@ -376,5 +409,5 @@ test("a look at the names while a card, a board or a project comes back from Tra
   await store.mutate(async () => store.removeRecord(yard.id, "project", "", (await store.read(store.file(yard.id, "project"))).revision));
   store.journal.move = async (...args) => { store.stale = store.doubt = true; await store.relocate(); return move(...args); };
   for (const { key } of await store.trash()) await store.mutate(() => store.restoreTrash(key));
-  assert.deepEqual([store.file(project.id, "tasks", dig.id), store.file(project.id, "boards", plan.id), store.projectDir(yard.id)].map((file) => path.basename(file)), ["Dig.md", "Plan.canvas", "Yard"]);
+  assert.deepEqual([store.file(project.id, "tasks", dig.id), store.file(project.id, "boards", plan.id), store.projectDir(yard.id)].map((file) => path.basename(file)), ["GARDEN-1 Dig.md", "Plan.canvas", "Yard"]);
 });
