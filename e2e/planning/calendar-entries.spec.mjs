@@ -152,20 +152,22 @@ test("a new event of a whole day, and a card of a day that comes into view, are 
   // The same three trackers on that day too: then the strip has the same number of rows as before.
   for (const [card, words] of [[place.food, "40 g"], [place.weight, "71 kg"], [place.meals, "Dinner: Soup"]]) await app.store.updateTask(place.id, card.id, { revision: card.revision, body: `${card.body}- 2027-03-15 ${words}\n` });
   await open(page, place);
-  const top = async (locator) => Math.round((await locator.boundingBox()).y);
+  // In one step: the strip can draw itself again between two of them.
+  const above = (cards, count, day) => page.evaluate(([cards, count, day]) => {
+    const tops = (all) => [...all].map((el) => el.getBoundingClientRect().top), found = tops([...document.querySelectorAll(`.calendar-all-day ${cards}`)].filter((el) => cards.includes("draft") || el.textContent.includes("Sow")));
+    return found.length === count && Math.max(...found) < Math.min(...tops(document.querySelectorAll(`.calendar-all-day .calendar-entry [data-day="${day}"]`)));
+  }, [cards, count, day]);
   await page.locator('.calendar-all-day .calendar-day[data-calendar-date="2027-03-09"] > button').first().click();
   const draft = page.locator(".calendar-all-day .calendar-week-draft");
   await expect(draft).toBeVisible();
-  expect(await top(draft)).toBeLessThan(await top(line(page, "Cat food", "2027-03-09")));
+  await expect.poll(() => above(".calendar-week-draft", 1, "2027-03-09")).toBe(true);
   await page.keyboard.press("Escape");
   await expect(draft).toHaveCount(0);
   const week = page.locator(".calendar-hours-scroll");
   await week.focus();
   for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
   await expect(page.locator(".planning-period h2")).toHaveText("13 Mar – 19 Mar 2027");
-  const sown = page.locator(".calendar-all-day [data-calendar-card]", { hasText: "Sow" }), rows = async () => Promise.all((await sown.all()).map(top));
-  await expect(sown).toHaveCount(2);
-  await expect.poll(async () => Math.max(...await rows()) < await top(line(page, "Cat food", "2027-03-15"))).toBe(true);
+  await expect.poll(() => above("[data-calendar-card]", 2, "2027-03-15")).toBe(true);
 });
 
 test("a plan opens at the week of its line", async ({ page }) => {
