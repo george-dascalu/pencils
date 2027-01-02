@@ -20,8 +20,8 @@ const last = (words) => new RegExp(`(?:^|[\\s,])(?:due:? )?(?:(?:on|by|at|from|f
 const days = (words) => last(`(${words}|${WEEK.join("|")})|(\\d{4}-\\d\\d-\\d\\d)|(\\d\\d?)(?:st|nd|rd|th)? (${MONTH})(?: (\\d{4}))?`);
 const DATE = days("today|tomorrow"), ENTRY_DATE = days("today|tomorrow|yesterday");
 const TIME = last(`(${CLOCK})(?: ?(?:-|–| to ) ?(${CLOCK}))?`);
-// Words of a note that say a day. An entry with them can be of a different day than its line.
-const DAY = new RegExp(`\\b(?:ago|yesterday|today|tomorrow|tonight|every|(?:last|next|this) (?:night|week|month|morning|afternoon|evening)|${WEEK.join("|")})\\b`, "i");
+// Words that say a day or a time inside a note or a text. An entry with them can be of a different day than its line.
+const DAY = new RegExp(`\\b(?:ago|yesterday|today|tomorrow|tonight|every|days? (?:before|back)|(?:last|next|this) (?:night|week(?:end)?|month|year|morning|afternoon|evening|${WEEK.map((day) => day.slice(0, 3)).join("|")})|${WEEK.join("|")}|\\d{4}-\\d\\d-\\d\\d|\\d\\d?(?:st|nd|rd|th)? (?:${MONTH})|(?:${MONTH}) \\d\\d?|(?:at|by|from|since|until|before|after) (?:${CLOCK}))\\b`, "i");
 // "every Monday", "the first Friday", "a week from Monday" and "the day after tomorrow" are not one certain day.
 const UNSURE = /(?:^|\s)(?:next|last|this|every|each|any|other|first|second|third|fourth|\d(?:st|nd|rd|th)|weeks?|not|no|after|before|until|till|since|of|the|and|or|to|black|good|easter|[-–&+])$/i;
 
@@ -106,7 +106,7 @@ export function lineReader(projects, project, cards = []) {
     if (places.size !== 1 || !open(place.to) || DAY.test(time.words)) return null;
     const fields = readFields(place.to.log), add = quickLine(time.words, time.at, fields);
     // After a note or a text, a day or a time can be a part of these words ("same as yesterday").
-    const sure = !time.timed || quickLine(time.words.split(", ").at(-1), time.at, fields.filter(({ kind }) => kind !== "text"));
+    const clear = fields.filter(({ kind }) => kind !== "text"), sure = !time.timed || ((clear.length || !fields.length) && quickLine(time.words.split(", ").at(-1), time.at, clear));
     return add && sure ? { ...place, add, timed: time.timed } : null;
   };
   return (text, now = new Date()) => {

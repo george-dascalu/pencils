@@ -77,7 +77,7 @@ test("a project that turned a field off, or that has rules for its types, takes 
 const life = [...projects, { id: "p-life0001", key: "LIFE", title: "Life", schema: config(["task", "tracker", "walk"]) }];
 const tracker = (title, log, more) => ({ id: `t-${title}`, project: "p-life0001", type: "tracker", title, log, show: "days", ...more });
 const weight = tracker("Weight 2026", ["Weight: kg"], { show: "line", goal: 70, per: "week", tags: ["health"] }), food = tracker("Cat food", ["Food: g"]), workout = tracker("Workout 2026", ["Kind: Run | Swim", "Time: min", "Distance: km", "Place: text"]);
-const stretch = tracker("Stretch", []), plants = tracker("Plants", ["Plant: text", "Dose: ml"]), meals = tracker("Meals", ["Dinner: text"], { show: "week" }), trackers = [weight, food, workout, stretch, plants, meals];
+const stretch = tracker("Stretch", []), plants = tracker("Plants", ["Plant: text", "Dose: ml"]), meals = tracker("Meals", ["Dinner: text"], { show: "week" }), journal = tracker("Journal", ["Entry: text"]), trackers = [weight, food, workout, stretch, plants, meals, journal];
 const line = (text, { cards = trackers, at = now, among = life } = {}) => lineReader(among, "p-home0001", cards)(text, at);
 const logged = (text, more) => { const { entry } = line(text, more); return entry ? [entry.to.title, entry.add, ...(entry.starts ? [entry.starts.title] : [])] : null; };
 
@@ -87,7 +87,7 @@ test("a line with the name of a tracker and its value is an entry of it", () => 
     ["Life weight: 71.4 kg", "Weight 2026", "2026-12-30 14:05 71.4 kg"], ["LIFE / cat-food: 40 g, all of it", "Cat food", "2026-12-30 14:05 40 g, all of it"],
     ["Workout: Run, 35 min, 5.2 km", "Workout 2026", "2026-12-30 14:05 Kind: Run, Time: 35 min, Distance: 5.2 km"], ["Workout: Time: 35 yesterday", "Workout 2026", "2026-12-29 Time: 35 min"], ["Workout: run, 35 min 08:10", "Workout 2026", "2026-12-30 08:10 Kind: Run, Time: 35 min"], ["Workout: time: 35 min, swim, in the lake", "Workout 2026", "2026-12-30 14:05 Kind: Swim, Time: 35 min, in the lake"],
     ["Stretch: done", "Stretch", "2026-12-30 14:05 done"], ["Stretch: Done, on the mat", "Stretch", "2026-12-30 14:05 done, on the mat"],
-    ["Plants: Ficus, 5 ml", "Plants", "2026-12-30 14:05 Plant: Ficus, Dose: 5 ml"], ["Plants: Plant: Ficus", "Plants", "2026-12-30 14:05 Plant: Ficus"],
+    ["Plants: Ficus, 5 ml", "Plants", "2026-12-30 14:05 Plant: Ficus, Dose: 5 ml"], ["Workout: Run, 35 min, pace 5:30 in the end", "Workout 2026", "2026-12-30 14:05 Kind: Run, Time: 35 min, pace 5:30 in the end"], ["Journal: Entry: a good day, in May", "Journal", "2026-12-30 14:05 a good day, in May"], ["Plants: Plant: Ficus", "Plants", "2026-12-30 14:05 Plant: Ficus"],
   ]) assert.deepEqual(logged(text), [title, `- ${add}`], text);
   // The day and the time at the end, as for a card. A day before today has no time of its own.
   for (const [end, at] of [["today", "2026-12-30 14:05"], ["08:10", "2026-12-30 08:10"], ["at 2pm", "2026-12-30 14:00"], ["yesterday", "2026-12-29"], [", yesterday 21:30", "2026-12-29 21:30"], ["21:30 on 2026-12-28", "2026-12-28 21:30"], ["24 Dec 2026", "2026-12-24"], ["0:00", "2026-12-30 00:00"]])
@@ -105,9 +105,9 @@ test("a line that is not certain stays a card, with all its words", () => {
   const old = lineReader(life, "p-home0001");
   for (const text of ["Weight", "Weight: buy a scale", "Weight: 71.4 lb", "Weight: 1,234", "Weight: 71.4 kg #health", "Height: 180 cm", "Workout: new shoes", "Workout: Run, 35", "Workout: 35 min, 10 min", "Stretch: buy a mat", "Plants: buy soil", "Meals: Dinner: Soup", "Meals: Soup",
     // Two words for one field, and words that say a different day than the entry would have.
-    "Workout: Run, Swim", "Workout: Run, 35 min, swim", "Cat food: 40 g, 2 days ago", "Cat food: 40 g, from last night", "Workout: Run, the one of Monday morning",
+    "Workout: Run, Swim", "Workout: Run, 35 min, swim", "Cat food: 40 g, 2 days ago", "Cat food: 40 g, from last night", "Workout: Run, the one of Monday morning", "Cat food: 40 g, last weekend", "Cat food: 40 g, last Fri", "Cat food: 40 g, the day before", "Stretch: done, 2 days back", "Cat food: 40 g, on 12 Jan at the vet", "Cat food: 40 g, from 2026-12-10 evening", "Cat food: 40 g, at 7:00 before the walk",
     // A day or a time after a note or a text can be a part of these words.
-    "Cat food: 40 g, same as yesterday", "Cat food: 40 g, ask Ada at 10:00", "Stretch: done, before the train of 9:00", "Workout: Run, Place: the party yesterday", "Plants: Plant: Ficus today",
+    "Cat food: 40 g, same as yesterday", "Cat food: 40 g, ask Ada at 10:00", "Stretch: done, before the train of 9:00", "Workout: Run, Place: the party yesterday", "Plants: Plant: Ficus today", "Journal: Entry: the plan, done yesterday",
     // A day or a time that is not over is a plan, and a day that is not sure is no day.
     "Workout: Run tomorrow", "Workout: Run 18:00", "Workout: Run Friday 9:00", "Cat food: 40 g 31 Dec", "Workout: Run 9:00-9:45", "Workout: Run, next Monday", "Workout: Run every Monday", "Cat food: 40 g 6:30", "Cat food: today", "Cat food: 14:00",
     // The project and the type come first.
