@@ -9,6 +9,7 @@ import path from "node:path";
 import { test, expect, useApp } from "../fixtures.mjs";
 import { clickControl, reveal, selectProjectView, selectSettingsPage, openSettingsPage, settingsSaved } from "../helpers/menu-controls.mjs";
 import { newCard } from "../helpers/new-card.mjs";
+import { onDisk } from "../../test/on-disk.js";
 import { openDates } from "../helpers/card-fields.mjs";
 
 const app = useApp(async (store) => {
@@ -157,7 +158,7 @@ test("attachment links resolve in both the web preview and the Markdown vault", 
   await saveAndClose(page);
   const attached = (await snap()).tasks.find((t) => t.id === card.id);
   const relative = attached.body.match(/\]\(([^)]+)\)/)[1];
-  expect(await fs.readFile(path.resolve(app.root, path.dirname(attached.file), relative), "utf8")).toBe("Local attachment");
+  expect(await fs.readFile(path.join(path.dirname(onDisk(app.root, attached.file)), relative), "utf8")).toBe("Local attachment");
 });
 
 test("failed canvas saves survive reload and retry without discarding edits", async ({ page }) => {

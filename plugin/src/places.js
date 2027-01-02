@@ -35,6 +35,7 @@ export async function places(store, vault) {
     ];
     return { id, key, title, done: rules(schema).done, noStatus: schema?.types_no_status, due: fieldOn(schema, "due"), folders: viewOn(schema, "documents") ? folders.map((one) => trail(folders, one.id)) : [], organisation: { id: organisation, title: organisations.find((one) => one.id === organisation).title }, places: list.map((one) => ({ project: id, projectTitle: title, ...one })) };
   }));
-  for (const kept of [store.cache, store.summaries, store.known]) for (const file of kept.keys()) if (!vault.getAbstractFileByPath(file.slice(1))) kept.delete(file); // the index forgets a deleted file
+  for (const [kept, at] of [[store.cache, (file) => file.slice(1)], [store.summaries, (file) => file.slice(1)], [store.known, (address) => `${root}/${store.placeOf(address)}`]])
+    for (const file of kept.keys()) if (!vault.getAbstractFileByPath(at(file))) kept.delete(file); // the index forgets a deleted file
   return all;
 }

@@ -9,7 +9,7 @@ export const AUDIT_DAYS = 365;
 const DAY = 86_400_000,
   MERGE = 10 * 60_000;
 // Fields a save can't change, or that change with every board save.
-const SKIP = new Set(["id", "kind", "project", "created", "updated", "revision", "file", "number", "key", "version", "assignee_id", "nodes", "edges", "native", "operations"]);
+const SKIP = new Set(["id", "kind", "project", "created", "updated", "revision", "file", "number", "key", "version", "assignee_id", "nodes", "edges", "native", "operations", "saved_as"]);
 
 // The fields a save changed: a card's or document's fields and text, a board's name and folder.
 export function changedFields(before, after) {

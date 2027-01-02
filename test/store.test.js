@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import YAML from "yaml";
 import { Store } from "../server/store.js";
+import { onDisk } from "./on-disk.js";
 
 async function workspace(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-test-"));
@@ -21,7 +22,7 @@ test("projects, tasks and canvases persist as portable Markdown and survive rest
     body: "# Notes\n\n- [ ] Offline first\n\n[[another-note]]\n",
     tags: ["design"],
   });
-  const raw = await fs.readFile(path.join(root, task.file), "utf8");
+  const raw = await fs.readFile(onDisk(root, task.file), "utf8");
   assert.equal(task.priority, "medium");
   assert.match(raw, /^---\nid:/);
   assert.match(raw, /\[\[another-note\]\]/);
@@ -40,7 +41,7 @@ test("updates preserve Markdown and unknown YAML fields and comments", async (t)
     priority: "none",
     body: "\n## Exact Markdown\n\n<script>raw content</script>\n",
   });
-  const file = path.join(root, task.file);
+  const file = onDisk(root, task.file);
   let raw = await fs.readFile(file, "utf8");
   raw = raw
     .replace(/aliases:\n(?:  - .*\n)+/, "")
@@ -103,7 +104,7 @@ test("stale browser and Obsidian updates cannot silently overwrite each other", 
     store.updateTask(project.id, task.id, { title: "Missing revision" }),
     (e) => e.status === 428,
   );
-  const file = path.join(root, task.file),
+  const file = onDisk(root, task.file),
     raw = await fs.readFile(file, "utf8");
   await fs.writeFile(file, raw.replace("First browser", "Obsidian title"));
   await assert.rejects(
@@ -198,7 +199,7 @@ test("malformed externally edited files are reported without blocking good tasks
   const { root, store, project } = await workspace(t);
   const valid = await store.createTask(project.id, { title: "Readable" }),
     bad = await store.createTask(project.id, { title: "Broken" });
-  await fs.writeFile(path.join(root, bad.file), "---\nid: [broken\n---\nNotes");
+  await fs.writeFile(onDisk(root, bad.file), "---\nid: [broken\n---\nNotes");
   const snapshot = await store.snapshot(project.id);
   assert.equal(snapshot.tasks.length, 1);
   assert.equal(snapshot.tasks[0].id, valid.id);
@@ -211,7 +212,7 @@ test("malformed externally edited files are reported without blocking good tasks
 test("external parent cycles are reported and repairable", async (t) => {
   const { root, store, project } = await workspace(t);
   const task = await store.createTask(project.id, { title: "Cycle" }),
-    file = path.join(root, task.file);
+    file = onDisk(root, task.file);
   await fs.writeFile(
     file,
     (await fs.readFile(file, "utf8")).replace(
@@ -247,7 +248,7 @@ test("task removal is recoverable and does not orphan children", async (t) => {
   );
   await fs.rename(
     path.join(root, ".trash", trash[0]),
-    path.join(root, child.file),
+    onDisk(root, child.file),
   );
   assert.equal((await store.snapshot(project.id)).tasks.length, 2);
 });
@@ -275,7 +276,7 @@ test("board notes, layout, colors and connectors round-trip with revision checki
   });
   assert.deepEqual(result.nodes, nodes);
   assert.deepEqual(result.edges, edges);
-  const raw = await fs.readFile(path.join(root, result.file), "utf8");
+  const raw = await fs.readFile(onDisk(root, result.file), "utf8");
   assert.ok(result.file.endsWith(".canvas"));
   assert.equal(JSON.parse(raw).nodes[0].text, nodes[0].text);
   assert.equal(JSON.parse(raw).nodes[0].width, nodes[0].w);
@@ -303,11 +304,11 @@ test("path traversal and symlinked project directories cannot escape the vault",
   );
   const external = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-outside-"));
   t.after(() => fs.rm(external, { recursive: true, force: true }));
-  await fs.mkdir(path.join(root, "Projects", project.id, "tasks"), {
+  await fs.mkdir(onDisk(root, "Projects", project.id, "tasks"), {
     recursive: true,
   });
-  await fs.rmdir(path.join(root, "Projects", project.id, "tasks"));
-  await fs.symlink(external, path.join(root, "Projects", project.id, "tasks"));
+  await fs.rmdir(onDisk(root, "Projects", project.id, "tasks"));
+  await fs.symlink(external, onDisk(root, "Projects", project.id, "tasks"));
   await assert.rejects(
     store.createTask(project.id, { title: "Do not escape" }),
     /Symlinks/,
@@ -332,13 +333,13 @@ test("paths outside the vault are refused even where a caller builds them", asyn
 test("files Pencils can't trust are reported and left out: broken frontmatter, the wrong identity, invalid fields", async (t) => {
   const { root, store, project } = await workspace(t);
   const good = await store.createTask(project.id, { title: "Readable" }),
-    raw = await fs.readFile(path.join(root, good.file), "utf8"),
-    tasks = path.join(root, "Projects", project.id, "tasks");
+    raw = await fs.readFile(onDisk(root, good.file), "utf8"),
+    tasks = onDisk(root, "Projects", project.id, "tasks");
   const files = {
     "t-open": "---\nid: t-open\ntitle: Never closed\n",
     "t-list": "---\n- a list\n---\n",
     "t-json": "{ not a canvas",
-    "t-renamed": raw,
+    "t-0123abcd": raw, // it has the name of an ID from Pencils, and another ID
     "t-moved": raw.replaceAll(good.id, "t-moved").replace(`project: ${project.id}`, "project: p-elsewhere"),
     "t-shipped": raw.replaceAll(good.id, "t-shipped").replace("status: todo", "status: shipped"),
   };
@@ -349,13 +350,13 @@ test("files Pencils can't trust are reported and left out: broken frontmatter, t
   assert.match(reasons["t-open"], /Invalid YAML frontmatter/);
   assert.match(reasons["t-list"], /must be a YAML mapping/);
   assert.match(reasons["t-json"], /Invalid canvas/);
-  assert.match(reasons["t-renamed"], /ID must match the filename/);
+  assert.match(reasons["t-0123abcd"], /ID must match the filename/);
   assert.match(reasons["t-moved"], /Project ID does not match the folder/);
   assert.match(reasons["t-shipped"], /status/i);
-  const document = await store.createDocument(project.id, { title: "Notes" }), file = path.join(root, document.file);
+  const document = await store.createDocument(project.id, { title: "Notes" }), file = onDisk(root, document.file);
   await fs.writeFile(file, (await fs.readFile(file, "utf8")).replace("kind: document", "kind: task"));
   assert.match((await store.children(project.id, "documents")).warnings.join("\n"), /Expected a document/);
-  await assert.rejects(store.write(path.join(root, good.file), { title: "Again" }, ""), { status: 409, message: "File already exists." });
+  await assert.rejects(store.write(onDisk(root, good.file), { title: "Again" }, ""), { status: 409, message: "File already exists." });
 });
 test("a reopened vault undoes an interrupted write before anything reads it", async (t) => {
   const { root, store, project } = await workspace(t);
@@ -385,34 +386,31 @@ test("project settings save what they're given and refuse what they can't keep",
   assert.equal(current.templates.length, 100);
   // Changing the workflow or folders needs every task, document and board readable.
   const task = await store.createTask(project.id, { title: "Readable" }), document = await store.createDocument(project.id, { title: "Notes" });
-  await fs.mkdir(path.join(root, "Projects", project.id, "boards"), { recursive: true });
-  await fs.writeFile(path.join(root, "Projects", project.id, "boards", "Broken.canvas"), "{ broken");
+  await fs.mkdir(onDisk(root, "Projects", project.id, "boards"), { recursive: true });
+  await fs.writeFile(onDisk(root, "Projects", project.id, "boards", "Broken.canvas"), "{ broken");
   await assert.rejects(update({ board_folders: [] }), { status: 409, message: /unreadable boards/ });
-  await fs.writeFile(path.join(root, document.file), "---\nid: [broken\n---\n");
+  await fs.writeFile(onDisk(root, document.file), "---\nid: [broken\n---\n");
   await assert.rejects(update({ document_folders: [] }), { status: 409, message: /unreadable documents/ });
-  await fs.writeFile(path.join(root, task.file), "---\nid: [broken\n---\n");
+  await fs.writeFile(onDisk(root, task.file), "---\nid: [broken\n---\n");
   await assert.rejects(update({ schema: { statuses: ["todo", "done"], done: ["done"] } }), { status: 409, message: /unreadable cards/ });
 });
 test("organisation and project files that don't match their names, and broken parent chains, are reported", async (t) => {
   const { root, store, project } = await workspace(t);
-  const second = await store.createOrganisation({ title: "Second" }), raw = await fs.readFile(path.join(root, second.file), "utf8");
+  const second = await store.createOrganisation({ title: "Second" }), raw = await fs.readFile(onDisk(root, second.file), "utf8");
   const organisations = {
-    "o-copied": raw,
     "o-kind": raw.replaceAll(second.id, "o-kind").replace("kind: organisation", "kind: project"),
     "o-untitled": raw.replaceAll(second.id, "o-untitled").replace("title: Second", 'title: ""'),
     "o-colour": raw.replaceAll(second.id, "o-colour").replace(/^color: .*$/m, "color: red"),
   };
-  for (const [id, text] of Object.entries(organisations)) await fs.writeFile(path.join(root, "Organisations", `${id}.md`), text);
-  await fs.mkdir(path.join(root, "Projects", "p-copied"));
-  await fs.copyFile(path.join(root, project.file), path.join(root, "Projects", "p-copied", "project.md"));
+  // A copy has the ID of another one (names.test.js).
+  for (const [id, text] of Object.entries(organisations)) await fs.writeFile(onDisk(root, "Organisations", `${id}.md`), text);
   const { projects, warnings } = await store.list();
   assert.deepEqual(projects.map((p) => p.id), [project.id]);
   for (const id of Object.keys(organisations)) assert.match(warnings.join("\n"), new RegExp(`Organisations/${id}\\.md: `), id);
-  assert.match(warnings.join("\n"), /Organisations\/o-copied\.md: Organisation ID and kind must match its file/);
-  assert.match(warnings.join("\n"), /Project ID must match its folder name/);
+  assert.match(warnings.join("\n"), /Organisations\/o-kind\.md: Organisation ID and kind must match its file/);
   // A task whose parent is gone, and one whose ancestors loop without it.
   const [orphan, start, b, c] = await Promise.all(["Orphan", "Start", "B", "C"].map((title) => store.createTask(project.id, { title })));
-  const parent = async (task, id) => fs.writeFile(path.join(root, task.file), (await fs.readFile(path.join(root, task.file), "utf8")).replace("parent: null", `parent: ${id}`));
+  const parent = async (task, id) => fs.writeFile(onDisk(root, task.file), (await fs.readFile(onDisk(root, task.file), "utf8")).replace("parent: null", `parent: ${id}`));
   await parent(orphan, "t-missing");
   await parent(start, b.id);
   await parent(b, c.id);
@@ -435,6 +433,7 @@ test("after a restart the changes feed sends everything again to a page from bef
   await store.close();
   const reopened = new Store(root);
   t.after(() => reopened.close());
+  await reopened.init();
   assert.equal((await reopened.delta(project.id, since)).full, true, "before the first change");
   await reopened.createTask(project.id, { title: "Made after the restart" });
   for (let i = 0; i < 30; i++) await reopened.createTask(other.id, { title: `Card ${i}` });
@@ -445,7 +444,7 @@ test('timed cards keep their hours in Markdown, updates, history and a reopened 
   const {root,store,project}=await workspace(t);
   const hours={start:'2026-11-02',due:'2026-11-02',start_time:'09:15',due_time:'10:45'};
   const card=await store.createTask(project.id,{title:'Scheduled review',...hours});
-  assert.match(await fs.readFile(path.join(root,card.file),'utf8'),/start_time: ["']?09:15/);
+  assert.match(await fs.readFile(onDisk(root, card.file),'utf8'),/start_time: ["']?09:15/);
   const edited=await store.updateTask(project.id,card.id,{revision:card.revision,due_time:'11:00'});
   const reopened=new Store(root), found=(await reopened.snapshot(project.id)).tasks.find(t=>t.id===card.id);
   assert.equal(found.start_time,'09:15');assert.equal(found.due_time,'11:00');
@@ -466,6 +465,6 @@ test("Home's overview reads the boards as summaries, and still reports a board t
   assert.deepEqual(asked, [true]);
   assert.deepEqual(overview.tasks.map((task) => task.title), ["One card"]);
   assert.deepEqual(overview.warnings, []);
-  await fs.writeFile(path.join(root, board.file), "not a board");
+  await fs.writeFile(onDisk(root, board.file), "not a board");
   assert.match((await store.overview()).warnings.join("\n"), /^Home: boards\//);
 });

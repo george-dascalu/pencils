@@ -17,6 +17,7 @@ import {
   hiddenByFrame,
   routeEdge,
 } from "../public/canvas-geometry.js";
+import { onDisk } from "./on-disk.js";
 async function setup(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-canvas-")),
     store = new Store(root);
@@ -164,7 +165,7 @@ test("native JSON Canvas round trips standard fields and unknown extensions afte
     canvas: source,
   });
   assert.ok(created.file.endsWith(".canvas"));
-  const disk = path.join(root, created.file),
+  const disk = onDisk(root, created.file),
     external = JSON.parse(await fs.readFile(disk, "utf8"));
   external.nodes[1].text = "Edited in Obsidian";
   external.nodes[1].x = 95;
@@ -194,7 +195,7 @@ test("native JSON Canvas round trips standard fields and unknown extensions afte
   assert.equal((await fresh.snapshot(project.id)).boards.length, 2);
   // Friendly Obsidian filenames are discovered with stable IDs across restart.
   await fs.writeFile(
-    path.join(root, `Projects/${project.id}/boards/My ideas.canvas`),
+    onDisk(root, `Projects/${project.id}/boards/My ideas.canvas`),
     JSON.stringify(source),
   );
   const imported = (await fresh.snapshot(project.id)).boards.find(
@@ -209,7 +210,7 @@ test("native JSON Canvas round trips standard fields and unknown extensions afte
 });
 test("legacy Markdown board migration preserves source and is restart safe", async (t) => {
   const { store, project, root, board } = await setup(t);
-  const legacy = path.join(root, `Projects/${project.id}/boards/b-old.md`),
+  const legacy = onDisk(root, `Projects/${project.id}/boards/b-old.md`),
     data = {
       id: "b-old",
       kind: "board",
@@ -323,20 +324,20 @@ test("concurrent board operations merge disjoint edits, reject conflicts, persis
 test("a note with a byte order mark edits on the board and keeps its frontmatter", async (t) => {
   const { store, project, root } = await setup(t);
   const file = `Projects/${project.id}/notes/bom.md`;
-  await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
-  await fs.writeFile(path.join(root, file), "\uFEFF---\ntags: [x]\n---\nOld text\n");
+  await fs.mkdir(path.dirname(onDisk(root, file)), { recursive: true });
+  await fs.writeFile(onDisk(root, file), "\uFEFF---\ntags: [x]\n---\nOld text\n");
   const note = await store.canvasNote(project.id, file);
   assert.equal(note.body, "Old text\n");
   await store.editCanvasNote(project.id, { file, revision: note.revision, body: "New text\n" });
-  assert.equal(await fs.readFile(path.join(root, file), "utf8"), "\uFEFF---\ntags: [x]\n---\nNew text\n");
+  assert.equal(await fs.readFile(onDisk(root, file), "utf8"), "\uFEFF---\ntags: [x]\n---\nNew text\n");
 });
 test("heading and block edits preserve surrounding Markdown, frontmatter and revisions", async (t) => {
   const { store, project, root } = await setup(t);
   const file = `Projects/${project.id}/notes/plan.md`;
-  await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
+  await fs.mkdir(path.dirname(onDisk(root, file)), { recursive: true });
   const raw =
     "---\ntags: [planning]\n# keep this comment\nunknown: yes\n---\n# Plan\n\n## Scope\nFirst paragraph.\n\n### Detail\nNested.\n\n## Other\nLeave alone.\n\nA decision\nwith continuation. ^decision\n";
-  await fs.writeFile(path.join(root, file), raw);
+  await fs.writeFile(onDisk(root, file), raw);
   const note = await store.canvasNote(project.id, file),
     slice = markdownSlice(note.body, "#Scope");
   assert.match(slice.text, /Nested/);
@@ -347,7 +348,7 @@ test("heading and block edits preserve surrounding Markdown, frontmatter and rev
     subpath: "#Scope",
     body: "## Scope\nNew scope.\n\n",
   });
-  const result = await fs.readFile(path.join(root, file), "utf8");
+  const result = await fs.readFile(onDisk(root, file), "utf8");
   assert.match(result, /# keep this comment/);
   assert.match(result, /unknown: yes/);
   assert.match(result, /## Other\nLeave alone/);
@@ -667,7 +668,7 @@ test("layer reordering persists, merges with other edits, and can be undone with
 test("backlinks include project notes with wiki aliases, heading links and relative Markdown links", async (t) => {
   const { store, project, root } = await setup(t);
   const target = await store.createTask(project.id, { title: "Specification" });
-  const dir = path.join(root, `Projects/${project.id}/notes`);
+  const dir = onDisk(root, `Projects/${project.id}/notes`);
   await fs.mkdir(dir, { recursive: true });
   await fs.writeFile(
     path.join(dir, "references.md"),
@@ -685,7 +686,7 @@ test("the live note picker lists notes by title and survives odd titles and larg
   const { store, project, root } = await setup(t);
   await store.createTask(project.id, { title: "A card" });
   await store.createDocument(project.id, { title: "Meeting notes", body: "Agenda." });
-  const dir = path.join(root, `Projects/${project.id}/notes`);
+  const dir = onDisk(root, `Projects/${project.id}/notes`);
   await fs.mkdir(dir, { recursive: true });
   await fs.writeFile(path.join(dir, "year.md"), "---\ntitle: 1984\n---\nBody");
   await fs.writeFile(path.join(dir, "huge.md"), "x".repeat(2_000_001));
@@ -723,7 +724,7 @@ test("board settings persist in native canvas, stay isolated, validate and undo"
   assert.equal(saved.settings.snap, false);
   assert.equal(saved.settings.alignObjects, false);
   const native = JSON.parse(
-    await fs.readFile(path.join(root, saved.file), "utf8"),
+    await fs.readFile(onDisk(root, saved.file), "utf8"),
   );
   assert.equal(native.pencils.settings.snap, false);
   assert.equal(native.pencils.settings.alignObjects, false);
@@ -873,7 +874,7 @@ test("text alignment persists in native Canvas without changing Markdown and rej
   }));
   const saved = await write(store, project, board, { nodes });
   const source = JSON.parse(
-    await fs.readFile(path.join(root, saved.file), "utf8"),
+    await fs.readFile(onDisk(root, saved.file), "utf8"),
   );
   assert.deepEqual(
     source.nodes.map((n) => n.pencils.textAlign),

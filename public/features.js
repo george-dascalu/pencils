@@ -33,6 +33,7 @@ import { parseTags } from "./task-tags.js";
 import { taskAttachments } from "./task-attachments.js";
 import { taskRelationshipsEditor } from "./task-relationships.js";
 import { taskDocumentsEditor } from "./task-documents.js";
+import { documentReference } from "./document-model.js";
 import { taskNotes } from './task-notes.js';
 import { taskDescription } from "./task-description.js";
 import { taskSectionTabs } from "./task-section-tabs.js";
@@ -992,7 +993,7 @@ export function installFeatures(ctx) {
       const { kind, id, project, key, title } = chosen.dataset;
       // Documents resolve links to cards and documents of their own project only.
       if (kind === "board" || kind === "view" || project !== state.project?.id) { toast("Alt+Enter links cards and documents of this project.", true); return; }
-      const link = kind === "card" ? `[[${key || id}]]` : `[[Projects/${project}/documents/${id}|${title.replace(/[[\]|]/g, "")}]]`;
+      const link = kind === "card" ? `[[${key || id}]]` : `[[${documentReference((state.documents || []).find((one) => one.id === id) || { id })}|${title.replace(/[[\]|]/g, "")}]]`;
       closeDialog();
       if (!documents.insertText(link)) toast("Open a document to insert a link.", true);
     } else if (event.key === "Enter" && event.target.id === "global-search-input") {

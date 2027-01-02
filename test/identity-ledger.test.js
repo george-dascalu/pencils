@@ -6,6 +6,7 @@ import path from "node:path";
 import YAML from "yaml";
 import { ledgerFrontmatter, parseLedger } from "../server/identity-ledger.js";
 import { Store } from "../server/store.js";
+import { onDisk } from "./on-disk.js";
 
 // The card number register's own reader and writer (F0.22-51) must give exactly what the YAML
 // library gives, or step aside for it.
@@ -55,7 +56,7 @@ test("a register with comments keeps them, and one that leaves the usual form is
   t.after(async () => { store.close(); await fs.rm(root, { recursive: true, force: true }); });
   const p = await store.createProject({ title: "Register", key: "REG" });
   await store.createTask(p.id, { title: "One" });
-  const file = path.join(root, "Projects", p.id, "identity.md");
+  const file = onDisk(root, "Projects", p.id, "identity.md");
   const usual = await fs.readFile(file, "utf8");
   assert.match(usual, /^---\nkind: task-identities\nproject: [\w-]+\nnext: 2\ntasks:\n {2}t-[0-9a-f]{8}: 1\n---\n/);
   // An id YAML has to quote: the save falls back to YAML and still writes every field.
@@ -66,7 +67,7 @@ test("a register with comments keeps them, and one that leaves the usual form is
   // A hand-written comment in a register otherwise in its usual form survives the next card.
   const q = await store.createProject({ title: "Noted", key: "NOTE" });
   await store.createTask(q.id, { title: "One" });
-  const noted = path.join(root, "Projects", q.id, "identity.md");
+  const noted = onDisk(root, "Projects", q.id, "identity.md");
   await fs.writeFile(noted, (await fs.readFile(noted, "utf8")).replace("tasks:", "# Numbers are never reused.\ntasks:"));
   const card = await store.createTask(q.id, { title: "Two" });
   assert.equal(card.key, "NOTE-2");
@@ -81,12 +82,12 @@ async function vault(t, watch = false) {
   t.after(async () => { store.close(); await fs.rm(root, { recursive: true, force: true }); });
   const p = await store.createProject({ title: "Rules", key: "RUL" });
   const first = await store.createTask(p.id, { title: "First" });
-  const file = path.join(root, "Projects", p.id, "identity.md");
+  const file = onDisk(root, "Projects", p.id, "identity.md");
   const setLedger = async (data) => fs.writeFile(file, `---\n${yaml(data)}---\nTask number registry.\n`);
   const copy = async (id, number) => {
-    const source = await fs.readFile(path.join(root, first.file), "utf8");
+    const source = await fs.readFile(onDisk(root, first.file), "utf8");
     const text = source.replaceAll(first.id, id).replace(/^number: .*\n/m, number === undefined ? "" : `number: ${number}\n`).replace(/^key: .*\n/m, "");
-    await fs.writeFile(path.join(root, "Projects", p.id, "tasks", `${id}.md`), text);
+    await fs.writeFile(onDisk(root, "Projects", p.id, "tasks", `${id}.md`), text);
   };
   return { root, store, p, first, file, setLedger, copy };
 }
@@ -137,7 +138,7 @@ test("an unreadable register is refused, and numbers in use are never given out 
 test("restoring the register from history keeps it in its usual form", async (t) => {
   const { store, p, file } = await vault(t);
   await store.createTask(p.id, { title: "Second" });
-  const relative = path.relative(store.root, file).split(path.sep).join("/");
+  const relative = `Projects/${p.id}/identity.md`;
   const versions = await store.history(relative);
   const older = versions.find((v) => Object.keys(v.data.tasks).length === 1);
   assert.ok(older, "the register's history holds the one-card version");
@@ -153,7 +154,7 @@ test("restoring the register from history keeps it in its usual form", async (t)
 test("a register put back to an older version, or copied in from elsewhere, never hands out a live card's number", async (t) => {
   const { store, p, first, file, setLedger } = await vault(t, true);
   await store.createTask(p.id, { title: "Second" });
-  const relative = path.relative(store.root, file).split(path.sep).join("/");
+  const relative = `Projects/${p.id}/identity.md`;
   const older = (await store.history(relative)).find((v) => Object.keys(v.data.tasks).length === 1);
   await store.restoreVersion(relative, older.revision, (await store.read(file)).revision);
   assert.equal((await store.createTask(p.id, { title: "Third" })).number, 3);
@@ -170,7 +171,7 @@ test("a card added outside Pencils keeps its number when the next card is made",
     const { root, store, p, copy } = await vault(t, watch);
     await copy("t-ccccccc1", 2);
     // What the watcher reports once the file lands.
-    if (watch) store.changed(path.join(root, "Projects", p.id, "tasks", "t-ccccccc1.md"));
+    if (watch) store.changed(onDisk(root, "Projects", p.id, "tasks", "t-ccccccc1.md"));
     assert.equal((await store.createTask(p.id, { title: "Next" })).number, 3, `watching: ${watch}`);
     assert.equal((await store.snapshot(p.id)).tasks.find((c) => c.id === "t-ccccccc1").key, "RUL-2");
   }
@@ -178,10 +179,10 @@ test("a card added outside Pencils keeps its number when the next card is made",
 
 test("a project key changed outside Pencils renames every card's key with the next card", async (t) => {
   const { root, store, p, first } = await vault(t, true);
-  const project = path.join(root, "Projects", p.id, "project.md");
+  const project = onDisk(root, "Projects", p.id, "project.md");
   await fs.writeFile(project, (await fs.readFile(project, "utf8")).replace(/^key: RUL$/m, "key: NEW"));
   assert.equal((await store.createTask(p.id, { title: "Next" })).key, "NEW-2");
-  assert.match(await fs.readFile(path.join(root, first.file), "utf8"), /^key: NEW-1$/m);
+  assert.match(await fs.readFile(onDisk(root, first.file), "utf8"), /^key: NEW-1$/m);
 });
 
 test("a register given an updated time by an earlier restore goes back to its usual form", async (t) => {
@@ -203,7 +204,7 @@ test("a card that lands while the cards are being read is still numbered, and it
       const value = await read(...args);
       store.readChildren = read;
       await copy(id, number);
-      const file = path.join(root, "Projects", p.id, "tasks", `${id}.md`);
+      const file = onDisk(root, "Projects", p.id, "tasks", `${id}.md`);
       if (request) await fs.writeFile(file, (await fs.readFile(file, "utf8")).replace("kind: task\n", `kind: task\ncreation_request: ${request}\n`));
       store.changed(file);
       return value;
@@ -226,7 +227,7 @@ test("what changed before the watcher started, or after a backup was put back, i
   await store.mutate(async () => store.restoreBackup((await store.createBackup()).id));
   const seen = new Set(), changed = store.changed.bind(store);
   store.changed = (file, value) => { seen.add(file); return changed(file, value); };
-  const file = path.join(root, "Projects", p.id, "tasks", "t-eeeeeee2.md");
+  const file = onDisk(root, "Projects", p.id, "tasks", "t-eeeeeee2.md");
   await fs.writeFile(file, "Written elsewhere\n");
   for (let i = 0; i < 100 && !seen.has(file); i++) await new Promise((resolve) => setTimeout(resolve, 30));
   assert.ok(seen.has(file), "the watcher reports the new file");
@@ -234,13 +235,13 @@ test("what changed before the watcher started, or after a backup was put back, i
 
 test("a card put back to an earlier version keeps its number and key", async (t) => {
   const { root, store, p, first } = await vault(t, true);
-  const project = path.join(root, "Projects", p.id, "project.md");
+  const project = onDisk(root, "Projects", p.id, "project.md");
   await store.updateProject(p.id, { key: "NEW", revision: (await store.read(project)).revision });
   const card = (await store.snapshot(p.id)).tasks.find((c) => c.id === first.id);
   assert.equal(card.key, "NEW-1");
   const older = (await store.history(first.file)).find((v) => v.data.key === "RUL-1");
   await store.restoreVersion(first.file, older.revision, card.revision);
-  const restored = (await store.read(path.join(root, first.file))).data;
+  const restored = (await store.read(onDisk(root, first.file))).data;
   assert.deepEqual([restored.number, restored.key, [...restored.aliases].sort()], [1, "NEW-1", ["First", "NEW-1", "RUL-1"]]);
 });
 
@@ -251,11 +252,11 @@ test("a failed save, an attachment or a note saved from a board doesn't make the
   await store.attach(p.id, { name: "note.txt", data: Buffer.from("hello").toString("base64") });
   await store.sketch(p.id, { strokes: [{ x: 10, y: 20, color: "#aa3300", strokeWidth: 4, points: [[0, 0], [30, 10]] }] });
   const note = `Projects/${p.id}/notes/plan.md`;
-  await fs.mkdir(path.dirname(path.join(root, note)), { recursive: true });
-  await fs.writeFile(path.join(root, note), "Old text\n");
+  await fs.mkdir(path.dirname(onDisk(root, note)), { recursive: true });
+  await fs.writeFile(onDisk(root, note), "Old text\n");
   await store.editCanvasNote(p.id, { file: note, revision: (await store.canvasNote(p.id, note)).revision, body: "New text\n" });
   // Another app saves a document.
-  store.changed(path.join(root, "Projects", p.id, "documents", "d-elsewhere.md"));
+  store.changed(onDisk(root, "Projects", p.id, "documents", "d-0123abcd.md"));
   let lists = 0;
   const read = store.readChildren.bind(store);
   store.readChildren = (project, kind, ...rest) => { if (kind === "tasks") lists++; return read(project, kind, ...rest); };
@@ -267,20 +268,20 @@ test("a failed save, an attachment or a note saved from a board doesn't make the
 test("a card the workflow didn't allow is numbered once the workflow allows it", async (t) => {
   const { root, store, p, copy } = await vault(t, true);
   await copy("t-fffffff1");
-  const file = path.join(root, "Projects", p.id, "tasks", "t-fffffff1.md");
+  const file = onDisk(root, "Projects", p.id, "tasks", "t-fffffff1.md");
   await fs.writeFile(file, (await fs.readFile(file, "utf8")).replace(/^status: .*$/m, "status: parked"));
   store.changed(file);
   // Its status isn't in the workflow, so it isn't a card yet.
   await store.createTask(p.id, { title: "Before" });
   // Settings refuses to change the workflow while a card can't be read; Obsidian doesn't.
-  const project = path.join(root, "Projects", p.id, "project.md");
+  const project = onDisk(root, "Projects", p.id, "project.md");
   const [, front, body] = /^---\n([\s\S]*?\n)---\n([\s\S]*)$/.exec(await fs.readFile(project, "utf8"));
   const doc = YAML.parseDocument(front);
   doc.setIn(["schema", "statuses"], [...doc.getIn(["schema", "statuses"]).toJSON(), "parked"]);
   await fs.writeFile(project, `---\n${doc.toString({ lineWidth: 0 })}---\n${body}`);
   store.changed(project);
   await store.createTask(p.id, { title: "After" });
-  assert.ok((await store.read(path.join(root, "Projects", p.id, "identity.md"))).data.tasks["t-fffffff1"], "numbered");
+  assert.ok((await store.read(onDisk(root, "Projects", p.id, "identity.md"))).data.tasks["t-fffffff1"], "numbered");
 });
 
 test("a save whose commit fails still tells the app something changed", async (t) => {

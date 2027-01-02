@@ -116,14 +116,12 @@ export function installCanvas(Store) {
         if (e.code === "ENOENT") return;
         throw e;
       }
-      this.canvasFiles ||= new Map();
       if (!this.readOnly) for (const entry of entries.filter(
         (e) => e.isFile() && e.name.endsWith(".md"),
       )) {
-        const legacy = path.join(dir, entry.name),
-          target = legacy.slice(0, -3) + ".canvas";
+        const legacy = path.join(dir, entry.name);
         try {
-          const old = await this.read(legacy);
+          const old = await this.read(legacy), target = this.file(project, "boards", entry.name.slice(0, -3));
           if (old.data.kind !== "board" || old.data.project !== project)
             continue;
           this.validateBoard(old.data);
@@ -155,22 +153,13 @@ export function installCanvas(Store) {
             throw error; /* Malformed legacy files remain available for repair. */
         }
       }
-      for (const name of await fs.readdir(dir))
-        if (name.endsWith(".canvas")) {
-          const file = path.join(dir, name);
-          try {
-            const record = await this.read(file);
-            this.canvasFiles.set(`${project}/${record.data.id}`, file);
-          } catch {
-            /* Report in snapshot. */
-          }
-        }
     },
     async createBoard(project, input) {
       if (!input.canvas) return originalCreate.call(this, project, input);
       const id = `b-${randomUUID().slice(0, 8)}`;
       let data;
       try {
+        this.addressed(input.canvas, project);
         data = decodeCanvas(input.canvas, {
           id,
           project,
@@ -423,7 +412,7 @@ export function installCanvas(Store) {
           );
         await this.recordHistory(file, { ...current, revision: note.revision, raw });
         await this.journal.stage(file, raw.slice(0, raw.length - note.body.length) + body, temporary);
-        await fs.rename(temporary, file);
+        await this.replace(temporary, file);
         this.cache.delete(file);
         this.auditRecord(current, { data: current.data, body });
         this.changed(file);
@@ -464,7 +453,7 @@ export function installCanvas(Store) {
             );
           } catch {}
         }
-        if (refs.some((ref) => names.has(ref))) {
+        if (refs.some((ref) => names.has(ref) || names.has(this.address(ref)))) {
           let title = note.title,
             id = null;
           try {
@@ -500,7 +489,7 @@ export function installCanvas(Store) {
           const f = path.join(dir, e.name);
           if (e.isDirectory()) await walk(f);
           else if (e.name.endsWith(".md"))
-            result.push(path.relative(this.root, f).split(path.sep).join("/"));
+            result.push(this.address(f));
         }
       };
       await walk(this.projectDir(project));

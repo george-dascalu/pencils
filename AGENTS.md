@@ -33,6 +33,7 @@ The rules of each area are in a file of their own. Before you change a file of a
 | Documents and spreadsheets | `docs/rules/documents.md` | `document-`, `project-documents`, `markdown`, `folder-` |
 | Top bar, sidebar, bottom bar, Home, Search, hotkeys and desktop windows | `docs/rules/navigation.md` | `topbar-`, `project-layout`, `layout-tray`, `bottom-bar`, `list-panel`, `home`, `search-items`, `hotkeys`, `item-window` |
 | Data sources: a project that shows other projects, calendars, Jira and notes | `docs/rules/data-sources.md` | `source-` |
+| Files of the vault: their names, folders and links; the store | `docs/rules/files.md` | `document-model` |
 | Settings, new projects, and the fields and views a project turns off | `docs/rules/settings.md` | `project-settings`, `project-create`, `card-fields`, `workflow-` |
 
 Some rules reach other areas:

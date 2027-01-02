@@ -6,7 +6,7 @@ import http from "node:http";
 import path from "node:path";
 import { Store } from "../../../server/store.js";
 import { EMAIL, TOKEN, fakeJira } from "../../../test/helpers/fake-jira.mjs";
-import { inTab, noFaults, openCardsIn, page, panel, rows, settingsWindow, shot, tabTitle, useObsidian, vault } from "./obsidian.mjs";
+import { inTab, noFaults, openCardsIn, page, panel, placeOf, rows, settingsWindow, shot, tabTitle, useObsidian, vault } from "./obsidian.mjs";
 
 let garden, house, kitchen;
 useObsidian(async (vault) => {
@@ -51,7 +51,7 @@ test("a new project chooses other projects, works with a card of each, leaves on
   await expect(rows()).toHaveCount(2);
   await expect(own("My week").locator(".nav-file-title").first()).toHaveText("Overview");
   // A change goes to the note of the card, in its own project.
-  const note = path.join(vault, "Pencils", kitchen.file), row = inTab().locator(".task-row", { has: page.locator('[data-row-field="title"][value="Kitchen"]') });
+  const note = path.join(vault, "Pencils", placeOf(kitchen)), row = inTab().locator(".task-row", { has: page.locator('[data-row-field="title"][value="Kitchen"]') });
   await row.locator('[data-row-field="status"]').selectOption("built");
   await expect.poll(() => fs.readFile(note, "utf8")).toMatch(/^status: built$/m);
   await shot(page, "project-sources-list");
@@ -199,7 +199,7 @@ test("with Allow changes, a card changes the properties of its note, and an issu
     const dates = page.locator("iframe[data-page]:visible").contentFrame().locator("#task-dates-popover");
     await dates.getByLabel("Due date", { exact: true }).fill("2027-01-12");
     await dates.getByLabel("Due date", { exact: true }).blur();
-    await expect.poll(() => fs.readFile(path.join(vault, "Pencils/Organisations/o-default.md"), "utf8")).toMatch(/plan:\n\s+"?1"?:\n\s+due: "?2027-01-12/);
+    await expect.poll(() => fs.readFile(path.join(vault, "Pencils/Organisations/Our organisation.md"), "utf8")).toMatch(/plan:\n\s+"?1"?:\n\s+due: "?2027-01-12/);
     await page.keyboard.press("Escape");
     await expect(first).toContainText("12 Jan");
     await shot(page, "changes-list");
@@ -235,8 +235,8 @@ test("an address that goes on to another one gets no token there", async () => {
 
 test("with two organisations, the settings of the plugin ask which list to open", async () => {
   await page.evaluate(async () => {
-    const { store } = app.plugins.plugins.pencils, { id } = await store.createOrganisation({ title: "Village" });
-    await store.createProject({ title: "Well", key: "WEL", organisation: id });
+    const { store } = app.plugins.plugins.pencils;
+    await store.mutate(async () => store.createProject({ title: "Well", key: "WEL", organisation: (await store.createOrganisation({ title: "Village" })).id }));
   });
   await page.evaluate(() => { app.setting.open(); app.setting.openTabById("pencils"); });
   const settings = await settingsWindow(), row = settings.locator(".setting-item", { hasText: "Data sources" });

@@ -17,16 +17,15 @@ export async function agendaQuick(page, key) {
 }
 // The period opens a date picker. A phone has no arrows beside it in Month, Week and the Planner (F0.24-85).
 export async function goToDay(page, day) {
-  const picker = page.locator("#shared-date-picker"), [year, month] = day.split("-").map(Number);
-  // A view that draws itself again after a save closes the picker.
+  const picker = page.locator("#shared-date-picker"), [year, month] = day.split("-").map(Number), soon = { timeout: 1000 };
+  // A view that draws itself again after a save closes the picker, at any of these steps.
   await expect(async () => {
-    if (!(await picker.isVisible())) await page.locator(".period-field > .date-picker-trigger").click();
-    await expect(picker).toBeVisible({ timeout: 500 });
+    if (!(await picker.isVisible())) await page.locator(".period-field > .date-picker-trigger").click(soon);
+    await picker.getByLabel("Calendar year", { exact: true }).fill(String(year), soon);
+    await picker.getByLabel("Calendar year", { exact: true }).press("Tab", soon); // the year counts when the field is left
+    await picker.getByLabel("Calendar month", { exact: true }).selectOption(String(month - 1), soon);
+    await picker.locator(`table [data-date-value="${day}"]`).click(soon);
   }).toPass();
-  await picker.getByLabel("Calendar year", { exact: true }).fill(String(year));
-  await picker.getByLabel("Calendar year", { exact: true }).press("Tab"); // the year counts when the field is left
-  await picker.getByLabel("Calendar month", { exact: true }).selectOption(String(month - 1));
-  await picker.locator(`table [data-date-value="${day}"]`).click();
 }
 // Month and Week move with their arrows; this goes to the month holding `day`.
 export async function calendarMonth(page, day) {

@@ -2,7 +2,7 @@ import { markdownSlice } from "./canvas-format.js";
 import { Marked } from "/vendor/marked.js";
 import DOMPurify from "/vendor/purify.js";
 import { checklistMarkdown } from './checklist.js';
-import { resolveDocument } from './document-model.js';
+import { linkPath, resolveCard, resolveDocument } from './document-model.js';
 
 export function createMarkdown({ state, esc }) {
   const parser = new Marked({
@@ -43,12 +43,7 @@ export function createMarkdown({ state, esc }) {
         renderer(token) {
           const [ref, label] = token.target.split("|"),
             name = ref.split("#")[0].split("/").pop().replace(/\.md$/, "");
-          const task = [...state.tasks, ...(state.overview?.tasks || [])].find(
-            (t) =>
-              t.id === name ||
-              t.title === name ||
-              (t.aliases || []).includes(name),
-          );
+          const task = resolveCard(ref, [...state.tasks, ...(state.overview?.tasks || [])]);
           if (task && token.embed && embedDepth < 2) {
             const fragment = ref.includes("#")
               ? "#" + ref.split("#").slice(1).join("#")
@@ -106,20 +101,7 @@ export function createMarkdown({ state, esc }) {
         link.target = "_blank";
         link.rel = "noopener noreferrer";
       } else if (!href.startsWith("#") && !href.startsWith("mailto:")) {
-        let decoded = href;
-        try {
-          decoded = decodeURI(href);
-        } catch {}
-        const name = decoded
-            .split("/")
-            .pop()
-            .replace(/\.md(?:#.*)?$/, ""),
-          task = state.tasks.find(
-            (t) =>
-              t.id === name ||
-              t.title === name ||
-              (t.aliases || []).includes(name),
-          );
+        const task = resolveCard(linkPath(href), state.tasks);
         if (task) {
           link.removeAttribute("href");
           link.dataset.action = "note-open";

@@ -21,6 +21,7 @@ body.is-mobile .pencils-fields button { min-height: var(--input-height); }
 .pencils-warning { margin: var(--size-4-2) 0 var(--size-4-4); padding: var(--size-4-2) var(--size-4-3); border-radius: var(--radius-s); background: rgba(var(--color-orange-rgb), 0.15); font-size: var(--font-ui-small); }
 .pencils-ask { display: flex; gap: var(--size-4-2); }
 .pencils-ask input { flex: 1; }
+.pencils-names { max-height: 45vh; overflow-y: auto; overscroll-behavior: none; }
 .pencils-mark { display: inline-block; margin-inline-end: var(--size-4-1); color: var(--pencils-color); }
 .pencils-mark:empty { width: 8px; height: 8px; border-radius: 50%; background: var(--pencils-color); }
 .menu .pencils-mark { width: 14px; margin-inline-end: var(--size-4-2); text-align: center; }
@@ -42,13 +43,13 @@ body.is-mobile .pencils-fields button { min-height: var(--input-height); }
 
 export function cardView(plugin, pencils) {
   const { app } = plugin, { workspace, metadataCache } = app;
-  // By its folder, because a note with a wrong property has no properties for Obsidian.
+  // The store knows which file is which card. Obsidian does not, because a note with a wrong property has no properties there.
   const record = (file) => {
-    const [, project, kind, id] = (file?.path.startsWith(`${pencils.folder}/Projects/`) && /^([^/]+)\/(tasks|documents)\/([^/]+)\.md$/.exec(file.path.slice(pencils.folder.length + 10))) || [];
+    const [, project, kind, id] = /^Projects\/([^/]+)\/(tasks|documents)\/([^/]+)\.md$/.exec(pencils.addressOf(file)) || [];
     return id ? { project, kind, id } : null;
   };
   pencils.card = (file) => { const one = record(file); return one?.kind === "tasks" ? one : null; };
-  // The file has the ID as its name. Its tab shows the title.
+  // The name of a file can be an ID, or an earlier title. Its tab shows the title.
   const dressed = new WeakMap(); // view -> the path and the title of the record that it shows
   const own = MarkdownView.prototype.getDisplayText, title = function () {
     const one = dressed.get(this);
@@ -58,12 +59,13 @@ export function cardView(plugin, pencils) {
   const dress = async () => {
     for (const leaf of workspace.getLeavesOfType("markdown")) if (!off && leaf.view instanceof MarkdownView) {
       const { view } = leaf, { file } = view, fields = pencils.started() && record(file);
+      if (pencils.started() && file?.path.startsWith(`${pencils.folder}/Projects/`)) pencils.store().catch(() => {}); // it can be the only tab of this start
       if (!fields || dressed.get(view)?.path !== file.path) undress(leaf);
       if (!fields) continue;
       const { project: id, kind } = fields, store = await pencils.store(), load = () => store.snapshot(id, { summaries: true }).catch(() => null), project = await load();
       if (off || view.file !== file) continue; // the note can change while the store answers
-      const mine = (one) => `${pencils.folder}/${one.file}` === file.path, item = project?.[kind].find(mine); // a copy of the file has the same ID
-      const wrong = !item && project?.warnings.find((text) => text.startsWith(`${kind}/${file.name}: `));
+      const mine = (one) => `${pencils.folder}/${one.on_disk || one.file}` === file.path, item = project?.[kind].find(mine); // a copy of the file has the same ID
+      const wrong = !item && project?.warnings.find((text) => text.startsWith(`${kind}/${file.name}: `) || (text.startsWith(`${kind}: `) && text.includes(`"${file.basename}"`))); // or two files with one ID
       if (!item && !wrong) { undress(leaf); continue; }
       const edit = (change) => pencils.edit(id, kind, item.id, change), after = () => dress();
       let head = () => titleHead(item.title, { edit, after }), foot = () => null;

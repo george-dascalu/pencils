@@ -23,7 +23,7 @@ onDevices(["desktop", "phone"], () => test("document tools list unlinked mention
   await expect(page.getByRole("heading", { name: "Unlinked mentions (1)" })).toBeVisible();
   await expect(page.locator(".document-mention-context"), "the mention shows in context").toContainText(`read the launch brief ${device} twice`);
   await page.getByRole("button", { name: `Link mentions in Meeting notes ${device}`, exact: true }).click();
-  const reference = (await app.store.getDocument(app.project.id, brief.id)).file.replace(/\.md$/, "");
+  const reference = `Launch brief ${device}`; // the name of its file
   await expect.poll(async () => (await app.store.getDocument(app.project.id, notes.id)).body)
     .toBe(`We read the [[${reference}|launch brief ${device}]] twice. [[${reference}|Launch Brief ${device}]] again.`);
   await documentTool(page, "Backlinks and mentions");

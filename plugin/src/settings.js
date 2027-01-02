@@ -1,6 +1,6 @@
 // The settings of the plugin. They are in data.json, so Sync gives each device the same folder.
 import { version } from "../../package.json";
-import { Notice, PluginSettingTab, Setting, normalizePath } from "obsidian";
+import { Modal, Notice, PluginSettingTab, Setting, normalizePath } from "obsidian";
 
 export const DEFAULTS = { folder: "Pencils", cards: "note" };
 
@@ -14,6 +14,23 @@ const report = ({ ms, cards, kept, calls }) => {
   const parts = Object.entries(calls);
   return `Pencils ${version}. Last start: ${ms} ms to the list of projects. ${cards} cards. ${kept} notes from the index. ${parts.reduce((sum, [, n]) => sum + n, 0)} file calls (${parts.map((part) => part.join(" ")).join(", ")}).`;
 };
+
+// The new names before any file gets one (server/names.js).
+class Names extends Modal {
+  constructor(app, plan, change) { super(app); Object.assign(this, { plan, change }); }
+  onOpen() {
+    this.setTitle("Names of the files");
+    this.contentEl.createEl("p", { text: "First wait until Obsidian Sync is done on all your devices, and close Obsidian on the other ones." });
+    const list = this.contentEl.createEl("ul", "pencils-names"), count = this.plan.length;
+    for (const { from, to } of this.plan) list.createEl("li", { text: `${from} → ${to}` });
+    new Setting(this.contentEl).addButton((button) => button.setButtonText("Cancel").onClick(() => this.close()))
+      .addButton((button) => button.setButtonText(count === 1 ? "Change 1 name" : `Change ${count} names`).setCta().onClick(async () => {
+        button.setDisabled(true).setButtonText("Wait…"); // approximately 5 seconds for 1,000 files
+        try { await this.change(); } catch (error) { new Notice(`Not all files have the new name: ${error.message}`, 0); }
+        this.close();
+      }));
+  }
+}
 
 export class Settings extends PluginSettingTab {
   constructor(plugin, pencils) { super(plugin.app, plugin); this.pencils = pencils; }
@@ -47,6 +64,13 @@ export class Settings extends PluginSettingTab {
         await home.inbox();
       });
     });
+    const names = (text, options) => (button) => button.setButtonText(text).setDisabled(!home.here || !this.pencils.started()).onClick(async () => {
+      const store = await this.pencils.store(), plan = await store.namePlan(options);
+      if (!plan.length) return void new Notice("No file needs another name.");
+      new Names(this.app, plan, () => store.giveNames(options)).open();
+    });
+    new Setting(this.containerEl).setName("Names of the files").setDesc("A project, a card, a document and a board give their title to the file as its name. Files from an earlier version keep their ID as the name until you change them here, on the home device. You see the new names first.")
+      .addButton(names("Change old names", { old: true })).addButton(names("Back to IDs", { back: true }));
     new Setting(this.containerEl).setName("Data sources").setDesc("Calendars, Jira queries and lists of notes. Each project can show them beside its own cards.")
       .addButton((button) => button.setButtonText("Open").setDisabled(!this.pencils.started()).onClick(async () => {
         this.app.setting?.close(); // not in the published API

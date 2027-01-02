@@ -3,7 +3,9 @@
 import YAML from "yaml";
 import { hash, now } from "../../server/values.js";
 
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const NOTE = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/;
+const END = /\n[\d.:TZ-]*[\dZ](?=---(?:\r?\n|$))/; // a merge can put the rest of a time before the line that ends the properties
 const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,3})?Z$/;
 
 // The lines of each property.
@@ -19,16 +21,22 @@ function parts(text) {
   });
 }
 // Two lists of the same property, for example the comments of two devices, become one list.
-function joined(lists) {
+export function joined(lists) {
   const found = new Map();
   for (const one of lists.flat()) { const key = one?.id ?? JSON.stringify(one); if (!found.has(key)) found.set(key, one); }
   return [...found.values()];
 }
 
+// The properties and the text of a note that the store wrote, or null if Sync damaged them.
+export function opened(text) {
+  const [, top, body] = NOTE.exec(text.replace(/^\uFEFF/, "")) || [];
+  try { return top === undefined ? null : { data: YAML.parse(top), body }; } catch { return null; }
+}
+
 // Gives the record as the store reads it and its correct data, or null if the note cannot be corrected. `before` is the
 // data of the last correct version. `valid` throws for data that the store refuses.
 export function mend(text, before, valid) {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/.exec(text.replace(/^\uFEFF/, ""));
+  const whole = text.replace(/^\uFEFF/, ""), first = NOTE.exec(whole), end = END.exec(whole), match = end && !(first?.[1].length < end.index) ? NOTE.exec(whole.replace(END, "\n")) : first;
   if (!match) return null;
   const all = parts(match[1]), kept = [], repaired = {};
   for (const part of all) {
@@ -39,6 +47,8 @@ export function mend(text, before, valid) {
     else if (twins.every(({ good, value }) => good && Array.isArray(value))) repaired[part.name] = joined(twins.map(({ value }) => value));
     else if (part.good && twins.every(({ good, value }) => good && same(value, part.value))) kept.push(part.lines);
     else if (part.name in before) repaired[part.name] = before[part.name];
+    else if (part.name === "updated") repaired.updated = now(); // the first save of a note adds these two
+    else if (part.name === "version") repaired.version = Math.max(...twins.map(({ value }) => Number(value) || 1));
     else return null; // nobody knows what it was, so the person decides
   }
   const doc = YAML.parseDocument(kept.join("\n")), data = doc.errors.length ? null : doc.toJS({ maxAliasCount: 50 });

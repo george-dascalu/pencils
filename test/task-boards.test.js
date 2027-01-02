@@ -6,6 +6,7 @@ import {Store} from '../server/store.js';
 import {createServer} from '../server/index.js';
 import {Auth} from '../server/auth.js';
 import {taskChanges,taskHistoryHTML} from '../public/task-history.js';
+import { onDisk } from "./on-disk.js";
 
 async function fixture(t){
   const root=await fs.mkdtemp('/tmp/pencils-task-boards-'),store=new Store(root);await store.init();
@@ -19,7 +20,7 @@ test('card board links persist in Markdown, survive unrelated updates and restar
   const before=await store.read(store.file(project.id,'boards',board.id));
   const card=await store.createTask(project.id,{title:'Plan',boards:[board.id]});
   assert.deepEqual(card.boards,[board.id]);
-  assert.match(await fs.readFile(path.join(root,card.file),'utf8'),new RegExp(`boards:\\n\\s+- ${board.id}`));
+  assert.match(await fs.readFile(onDisk(root, card.file),'utf8'),new RegExp(`boards:\\n\\s+- ${board.id}`));
   const updated=await store.updateTask(project.id,card.id,{revision:card.revision,title:'Revised plan'});
   assert.deepEqual(updated.boards,[board.id]);
   const duplicate=await store.createTask(project.id,{...updated,title:'Copy'});assert.deepEqual(duplicate.boards,[board.id]);

@@ -20,6 +20,7 @@ import { cellBounds } from "./grid-model.js";
 import { penTools, penActive } from "./pen-tools.js";
 import { strokeMarkup, makeStroke, hitsStroke } from "./pen-model.js";
 import { boardGrid, updateGridControls } from "./board-grid.js";
+import { vaultPath } from "./document-model.js";
 import { gridSVG } from "./grid-model.js";
 import {
   framePaintOrder,
@@ -1531,9 +1532,12 @@ export function canvasFeatures(ctx) {
       return true;
     }
     if (action === "canvas-json") {
+      const file = encodeCanvas(board()), own = `Projects/${state.project.id}/`, records = new Map([...state.tasks, ...(state.documents || [])].map((record) => [record.file, record]));
+      // The paths on the disk, so that Obsidian opens the cards and the pictures of the file.
+      for (const node of file.nodes) if (node.file?.startsWith(own)) node.file = vaultPath(records.get(node.file) || node, state.project.on_disk);
       saveFile(
         `${board().title}.canvas`,
-        JSON.stringify(encodeCanvas(board()), null, 2),
+        JSON.stringify(file, null, 2),
         "application/json",
       );
       return true;

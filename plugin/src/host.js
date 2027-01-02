@@ -3,23 +3,38 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { Problem } from "../../server/problem.js";
 import { schema } from "../../server/model.js";
-import { color, hash, title } from "../../server/values.js";
+import { DEFAULT_ORGANISATION, color, hash, title } from "../../server/values.js";
 import { KEY_FORMAT, validProjectKey } from "../../server/identity.js";
 import { directory } from "../../server/teams.js";
 import { hasStatus, isDone } from "../../public/workflow-model.js";
 import { BoardStore } from "./boards.js";
-import { mend } from "./mend.js";
+import { mend, opened } from "./mend.js";
+import { failed, join, keepVersions, notice, recordOfText, remember, reserved } from "./strays.js";
 import { useAdapter } from "./shims/fs.js";
 
-const NOTE = /\/(?:Projects\/([\w-]+)\/(?:(tasks|documents)\/[\w-]+|project)|Organisations\/[\w-]+)\.md$/;
+const NOTE = /^(?:Projects\/([\w-]+)\/(?:(tasks|documents)\/[\w-]+|project)|Organisations\/[\w-]+)\.md$/;
 const FILES = ["exists", "stat", "list", "read", "readBinary", "write", "writeBinary", "append", "mkdir", "remove", "rmdir", "rename", "copy"];
 
 class VaultStore extends BoardStore {
   // Obsidian tells of each change of a file, as the watcher of the server does. The caches of the store need one.
   watcher = { close() {} };
   given = new Map(); // project -> the last card number that this device gave
+  // Two devices that give one file two names would make two files in Sync, so the home device gives them. It gives none
+  // while it corrects a note, because another device can write that note now: nameRested() does it later.
+  get givesNames() { return this.home && !this.correcting; }
+  earlier = new Map(); // address of a note -> its text before this save
+  // A save that fails clears the cache of the store. Here each record stays as the last correct version of its note, and the next read reads the file again.
+  cache = Object.assign(new Map(), { clear: () => {
+    for (const [file, { record }] of [...this.cache]) {
+      const text = this.earlier.get(this.address(file)), old = text === undefined ? record : opened(text);
+      if (this.home && old && file.endsWith(".md")) this.cache.set(file, { key: "", record: text === undefined ? old : { ...old, revision: hash(text) } }); else this.cache.delete(file);
+    }
+  } });
   // With files of a newer version, also the repair of a stopped save waits for that version.
-  async init() { if (!this.readOnly) return super.init(); }
+  async init() {
+    if (!this.readOnly) return super.init();
+    if (this.stale || this.locating) await this.locate();
+  }
   // A device that only reads makes no folder.
   async initialise() {
     if (!this.writes && !(await fs.stat(path.join(this.root, ".pencils")).catch(() => null))) return;
@@ -32,7 +47,61 @@ class VaultStore extends BoardStore {
     await this.flush?.(); // the text that a person types in an open note is on the disk before Pencils changes that note
     await this.init();
     if (!this.writes) { this.writes = true; this.initialising = null; }
-    return super.mutate(work, options);
+    const done = super.mutate(() => { this.earlier.clear(); return work(); }, options).then(async (result) => {
+      await notice(this).catch(console.error); // the save is complete, so this is no error for the person
+      return result;
+    }, async (error) => {
+      await failed(this).catch(console.error);
+      throw error;
+    });
+    this.queue = done.catch(() => {});
+    return done;
+  }
+  // What join() needs when a file comes back: the names that each record had, and the versions of the notes before each change.
+  namesSeen = new Map(); // key -> the names that this device saw last
+  soon = new Map(); // key -> [from, to]: the names of a save that is perhaps not complete
+  unlogged = []; // lines of the log that are not on the disk yet
+  versioned = new Map(); // address -> the last version that is in the log
+  complete = false; // the log has each version since the last gap: only the home device looks at each change
+  #home = false;
+  get home() { return this.#home; }
+  set home(here) { this.#home = here; if (!here) this.complete = false; }
+  async look() {
+    await super.look();
+    if (!this.journal.active) await notice(this);
+  }
+  correct(work) {
+    return this.mutate(async () => {
+      this.correcting = true;
+      try { return await work(); } finally { this.correcting = false; }
+    });
+  }
+  async settleNames() {
+    if (this.coming.size) await remember(this);
+    await super.settleNames();
+    // Before the save is complete: with a version that is not in the log, join() can take a wrong one.
+    await keepVersions(this, [...this.earlier].filter(([address]) => NOTE.test(address)).map(([address, text]) => [address, recordOfText(text)]));
+  }
+  async taken(key, name) { return await super.taken(key, name) || reserved(this, key, name); }
+  moved(from, to) {
+    for (const kept of [this.before, this.waits]) for (const [file, value] of [...kept]) if (file === from || file.startsWith(`${from}/`)) { kept.delete(file); kept.set(to + file.slice(from.length), value); }
+    const note = path.extname(from) ? to : path.join(to, "project.md"), old = this.before.get(note);
+    if (old) this.before.set(note, { ...old, data: { ...old.data, saved_as: path.basename(to, path.extname(to)) } });
+    for (const file of [...this.summaries.keys()]) if (file === from || file.startsWith(`${from}/`)) this.summaries.delete(file); // it has the old path in it
+    super.moved(from, to);
+  }
+  // The names of the files that another device made, or whose title it changed. A new name while that device writes the
+  // note makes two files in Sync, so a file first rests. True: look again later.
+  async nameRested() {
+    let wait = false;
+    const quiet = async (file) => { const { mtimeMs } = await fs.stat(file); return mtimeMs <= Date.now() - this.patience * 5; };
+    const all = async (folder) => (await Promise.all((await fs.readdir(folder, { withFileTypes: true })).map((entry) => (entry.isDirectory() ? all : quiet)(path.join(folder, entry.name))))).every(Boolean);
+    await this.giveNames({ only: async (key) => {
+      const file = path.join(this.root, this.placeOf(this.baseFile(key))), rests = await (path.extname(key) || file.endsWith(".md") ? quiet : all)(file);
+      wait ||= !rests;
+      return rests;
+    } });
+    return wait;
   }
   // Obsidian keeps versions of the notes itself, in its file recovery and in Sync.
   async recordHistory() {}
@@ -43,8 +112,8 @@ class VaultStore extends BoardStore {
     const held = this.held.get(file);
     if (held && await fs.readFile(file, "utf8") === held.raw) return held;
     const old = this.cache.get(file)?.record;
-    if (file === this.saves) this.cache.delete(file);
-    const keep = () => { if (this.home && old && NOTE.test(file) && !this.before.has(file)) this.before.set(file, old); };
+    if (this.saves && this.address(file) === this.saves) this.cache.delete(file);
+    const keep = () => { if (this.home && old && NOTE.test(this.address(file)) && !this.before.has(file)) this.before.set(file, old); };
     try {
       const now = await super.read(file);
       if (now.revision !== old?.revision) keep();
@@ -53,6 +122,7 @@ class VaultStore extends BoardStore {
   }
   // The home device corrects what another program, or a merge of Sync, left in a note.
   before = new Map(); // a note that changed from outside -> its last version here
+  get copyRest() { return this.patience * 5; }
   patience = 0; // Sync brings the notes one by one: how long a card can wait for its status in the settings, or a project for its organisation
   waits = new Map(); // a note that waits -> the time of the first look at it
   held = new Map(); // a file -> the record that a save must find there, while the text of the file is the same
@@ -60,51 +130,76 @@ class VaultStore extends BoardStore {
     this.held.set(file, record);
     try { return await work(); } finally { this.held.delete(file); }
   }
+  // True: another device writes now, so look again later.
   async tidy(always = false) {
     if (!this.home || !(await fs.stat(path.join(this.root, "Projects")).catch(() => null))) return; // a wrong name in the settings makes no folder
+    await keepVersions(this, []); // the first line, if the log has a gap now
     const adopt = async () => { for (const [file, old] of [...this.before]) { this.before.delete(file); await this.adopt(file, old).catch((error) => error.status < 500 || console.error(error)); } };
+    await this.relocate();
+    await adopt(); // the files that came back need a project that Pencils can read
+    const { wait, boards } = await join(this).catch((error) => { console.error(error); return { wait: true, boards: [] }; });
     await this.list(); // reads the projects and the organisations
     await adopt();
     for (const { id } of (await this.list()).projects) for (const kind of ["tasks", "documents"]) await this.children(id, kind, { shared: true });
     await adopt();
+    const copies = wait ? [] : this.copies();
+    if (copies.some(({ rested }) => rested)) await this.correct(() => this.ownIDs());
     if (always || await this.untidy()) await this.repair();
+    for (const [file, saves] of boards) await this.news(file, saves).catch(console.error); // the next start tries again
+    return await this.nameRested() || wait || copies.some(({ rested }) => !rested);
   }
   // The text of a file before a correction. A value that the correction takes out stays there.
   async old(file, text) {
-    const folder = path.join(this.root, ".pencils", "old"), [, project] = /\/Projects\/([\w-]+)\//.exec(file) || [];
+    const folder = path.join(this.root, ".pencils", "old"), address = this.address(file), [, project] = /^Projects\/([\w-]+)\//.exec(address) || [];
     await fs.mkdir(folder, { recursive: true });
-    await fs.writeFile(path.join(folder, [Date.now(), project, path.basename(file)].filter(Boolean).join("-")), text);
+    await fs.writeFile(path.join(folder, [Date.now(), project, path.basename(address)].filter(Boolean).join("-")), text);
+  }
+  // The rules of the store for the properties of this note: a function that throws for data that the store refuses.
+  async checks(address, rules) {
+    const [, project, kind = "project"] = NOTE.exec(address) || [], task = kind === "tasks";
+    const config = task && schema((rules || (await this.read(this.file(project, "project"))).data).schema), organisations = new Set((await this.listOrganisations()).organisations.map(({ id }) => id));
+    return Object.assign((data) => {
+      if (task) return this.validateTask(data, config);
+      if (kind === "documents") return this.validateDocument(data);
+      title(data.title);
+      color(data.color);
+      if (!project) return void directory(data.people, data.teams);
+      schema(data.schema);
+      if (data.key && !validProjectKey(data.key)) throw new Problem(422, KEY_FORMAT);
+      if (!organisations.has(data.organisation)) throw new Problem(422, "No such organisation");
+    }, { config, organisations });
   }
   async adopt(file, old) {
-    const [, project, kind = "project"] = NOTE.exec(file), task = kind === "tasks";
-    const now = await this.mutate(async () => {
-      const config = task && schema((await this.read(this.file(project, "project"))).data.schema);
+    if (!(await fs.stat(file).catch(() => null))) return;
+    const address = this.address(file), [, project, kind = "project"] = NOTE.exec(address) || [], task = kind === "tasks";
+    const owner = project && kind === "project" ? project : path.posix.basename(address, ".md");
+    if (owner !== old.data.id && !file.split(/[/\\]/).some((part) => part === owner || part === `${owner}.md`)) return; // another record has this name now
+    if (this.twins.has(`Projects/${project}`) || this.files.get(`${project}/${kind}`)?.twins.has(owner)) return void this.before.set(file, old); // join() says first which file is the right one
+    const now = await this.correct(async () => {
+      await keepVersions(this, [[address, old]]);
+      const check = await this.checks(address).catch(() => null);
+      if (!check) return void this.before.set(file, old); // its project is damaged too, or is there two times
+      const { config, organisations } = check;
       const valid = (data) => {
         for (const key of ["id", "kind", "project"]) if (data[key] !== old.data[key]) throw new Problem(422, `Another ${key}`);
-        if (task) return this.validateTask(data, config);
-        if (kind === "documents") return this.validateDocument(data);
-        title(data.title);
-        color(data.color);
-        if (!project) return void directory(data.people, data.teams);
-        schema(data.schema);
-        if (data.key && !validProjectKey(data.key)) throw new Problem(422, KEY_FORMAT);
-        if (!organisations.has(data.organisation)) throw new Problem(422, "No such organisation");
+        check(data);
       };
-      const organisations = new Set((await this.listOrganisations()).organisations.map(({ id }) => id));
       try { valid(old.data); } catch { return; } // that version was not correct too
       const now = mend(await fs.readFile(file, "utf8"), old.data, valid);
       if (!now) return;
-      if (Object.keys(now.data).some((key) => JSON.stringify(now.data[key]) !== JSON.stringify(now.record.data[key]))) {
+      now.data.saved_as = old.data.saved_as; // only this device gives the names, so another value is an old one or a wrong merge
+      if (!opened(now.record.raw) || Object.keys(now.data).some((key) => JSON.stringify(now.data[key]) !== JSON.stringify(now.record.data[key]))) {
         const { status, type, organisation } = now.record.data, alone = task ? (hasStatus(config, type) && !config.statuses.includes(status)) || !config.types.includes(type) : kind === "project" && !organisations.has(organisation);
         if (!this.waits.has(file)) this.waits.set(file, Date.now());
         if (alone && Date.now() - this.waits.get(file) < this.patience) return void this.before.set(file, old);
         await this.old(file, now.record.raw);
+        now.record.data.saved_as = now.data.saved_as; // a save keeps the name of the record
         await this.holding(file, now.record, () => this.write(file, now.data, now.record.body, now.record));
       }
       this.waits.delete(file);
       return { config };
     });
-    if (task && now) await this.mutate(() => this.follow(file, old.data, now.config)); // a save of its own: the store can refuse it, for example an unknown person
+    if (task && now) await this.correct(() => this.follow(file, old.data, now.config)); // a save of its own: the store can refuse it, for example an unknown person
   }
   // What Pencils itself does with a new title, a new person and a done card: the names for links, the ID of the person,
   // and the next card of a repeat. The store gets the card as it was, and the change as an edit.
@@ -120,11 +215,12 @@ class VaultStore extends BoardStore {
     catch (error) { this.changed(file); throw error; } // no list keeps the card as it was
   }
   async write(file, data, markdown, existing) {
-    this.saves = file;
+    const address = this.saves = this.address(file); // a new note gets its name in the save
     try {
       const now = existing && await this.read(file);
+      if (this.home && now?.raw && !this.earlier.has(address)) this.earlier.set(address, now.raw);
       const saved = await super.write(file, data, markdown, now?.revision === existing?.revision ? now : existing);
-      if (this.home) await super.read(file); // the version before the next change from outside
+      await super.read(path.join(this.root, this.placeOf(address))); // the version before the next change from outside, also for a device that is the home device later
       return saved;
     } finally { this.saves = null; }
   }
@@ -166,9 +262,9 @@ class VaultStore extends BoardStore {
     this.repairs = this.home;
     try { return await super.updateProject(id, input); } finally { this.repairs = false; }
   }
-  async createProject(...values) {
-    await this.defaultOrganisation();
-    return super.createProject(...values);
+  async createProject(input, ...more) {
+    if ((input.organisation || DEFAULT_ORGANISATION) === DEFAULT_ORGANISATION) await this.defaultOrganisation();
+    return super.createProject(input, ...more);
   }
   // True if a card has no number, or another one than the register says. A card from another device has none there.
   async untidy() {
@@ -182,7 +278,7 @@ class VaultStore extends BoardStore {
   }
   // What the server does at its start. It is one save, so a stop leaves all of it or nothing.
   async repair() {
-    await this.mutate(async () => {
+    await this.correct(async () => {
       this.repairs = true;
       try { await this.upgrade(); } finally { this.repairs = false; }
     });

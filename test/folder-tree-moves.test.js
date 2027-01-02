@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Store } from '../server/store.js';
 import { moveTree } from '../server/folder-tree-moves.js';
+import { onDisk } from "./on-disk.js";
 for (const kind of ['document', 'board']) test(`${kind} tree moves preserve content, save order and reject stale or invalid moves atomically`, async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'pencils-tree-move-'));
   const store = new Store(root); await store.init();
@@ -48,10 +49,10 @@ for (const kind of ['document', 'board']) test(`${kind} tree moves preserve cont
   assert.equal((await get(item.id)).folder, null);
   for (const tree_move of [null, {kind:'other'}]) await assert.rejects(() => store.mutate(() => moveTree(store, project.id, {revision:project.revision,tree_move})), e => e.status === 400 && /Choose Documents or Boards/.test(e.message));
   const broken = kind === 'document' ? 'broken.md' : 'broken.canvas';
-  await fs.writeFile(path.join(root, 'Projects', project.id, kind + 's', broken), '---\ninvalid: [');
+  await fs.writeFile(onDisk(root, 'Projects', project.id, kind + 's', broken), '---\ninvalid: [');
   store.changed();
   await assert.rejects(() => run({what:'folder',id:'a',parent:'b',before:null}), e => e.status === 409 && /Repair unreadable/.test(e.message));
-  await fs.unlink(path.join(root, 'Projects', project.id, kind + 's', broken)); store.changed();
+  await fs.unlink(onDisk(root, 'Projects', project.id, kind + 's', broken)); store.changed();
   const restarted = new Store(root); t.after(() => restarted.close());
   const snapshot = await restarted.snapshot(project.id);
   assert.deepEqual(snapshot.project[`${kind}_order`], project[`${kind}_order`]);

@@ -5,6 +5,7 @@ import os from "node:os";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { Store } from "../server/store.js";
+import { onDisk } from "./on-disk.js";
 
 const folder = async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-read-only-"));
@@ -21,13 +22,13 @@ test("a read-only store opens a vault that needs repairs and changes no file", a
   const project = await server.createProject({ title: "Garden" }), card = await server.createTask(project.id, { title: "Plant the beans" });
   server.close();
   // A card without a number and a board in the old form: a server numbers the one and moves the other at its start.
-  const cards = path.join(root, "Projects", project.id, "tasks"), boards = path.join(root, "Projects", project.id, "boards");
+  const cards = onDisk(root, "Projects", project.id, "tasks"), boards = onDisk(root, "Projects", project.id, "boards");
   await fs.writeFile(path.join(cards, "t-plain001.md"), `---\nid: t-plain001\nkind: task\nproject: ${project.id}\ntitle: From another app\ntype: task\nstatus: backlog\npriority: medium\n---\n`);
   await fs.writeFile(path.join(boards, "b-old00001.md"), `---\nid: b-old00001\nkind: board\nproject: ${project.id}\ntitle: Old board\nnodes: []\nedges: []\n---\n`);
   // A saved version from before the history had pages: a server adds its summary when a person opens the history.
-  const relative = path.relative(root, server.file(project.id, "tasks", card.id)), history = path.join(root, ".history", createHash("sha256").update(relative).digest("hex"));
+  const relative = card.file, history = path.join(root, ".history", createHash("sha256").update(relative).digest("hex"));
   await fs.mkdir(history, { recursive: true });
-  await fs.copyFile(path.join(root, relative), path.join(history, `${"a".repeat(64)}.md`));
+  await fs.copyFile(server.file(project.id, "tasks", card.id), path.join(history, `${"a".repeat(64)}.md`));
   const before = await files(root);
 
   const store = new Store(root, { readOnly: true });
@@ -62,14 +63,14 @@ test("a read-only store keeps its Trash, also the items that are older than 30 d
 test("a store on an adapter still refuses a path outside its folder, and looks for no link", async (t) => {
   const root = await folder(t), store = new Store(root, { adapter: true }), looked = t.mock.method(fs, "lstat");
   await assert.rejects(store.safe(path.join(root, "..", "elsewhere.md")), { status: 400, message: /outside the vault/ });
-  await store.safe(path.join(root, "Projects", "p-1", "project.md"));
+  await store.safe(onDisk(root, "Projects", "p-1", "project.md"));
   assert.equal(looked.mock.callCount(), 0);
 });
 
 test("a read-only store finds a board that another app made under its own name", async (t) => {
   const root = await folder(t), server = new Store(root), project = await server.createProject({ title: "Garden" });
   server.close();
-  const boards = path.join(root, "Projects", project.id, "boards");
+  const boards = onDisk(root, "Projects", project.id, "boards");
   await fs.mkdir(boards, { recursive: true });
   await fs.writeFile(path.join(boards, "Site plan.canvas"), '{"nodes":[],"edges":[]}');
   const store = new Store(root, { readOnly: true }), board = (await store.snapshot(project.id)).boards.find(({ title }) => title === "Site plan");

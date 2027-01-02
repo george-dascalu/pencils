@@ -10,6 +10,7 @@ import { clickControl, selectProjectView, selectSettingsPage, openSettingsPage, 
 import { newCard } from "../helpers/new-card.mjs";
 import { chooseCardSection } from "../helpers/card-panes.mjs";
 import { richTool } from "../helpers/rich-tools.mjs";
+import { onDisk } from "../../test/on-disk.js";
 
 const app = useApp();
 // One journey: each step works on the sample project, card, canvases and organisations the
@@ -180,7 +181,7 @@ test("a project keeps several named canvases", async ({ page }) => {
 
 test("Markdown edited outside the app shows live, and a conflicting edit keeps the browser draft in Recovery", async ({ page }) => {
   await openDemo(page);
-  const file = path.join(app.root, created.file);
+  const file = onDisk(app.root, created.file);
   await fs.writeFile(file, (await fs.readFile(file, "utf8")).replace("Edited in the grid", "Changed in Obsidian"));
   // List rows edit titles in place; the row's ID button opens the editor and names the task
   // (see the List and Tree row changes in CHANGELOG.md).

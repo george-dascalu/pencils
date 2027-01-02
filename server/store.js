@@ -9,6 +9,7 @@ import { hierarchyError } from "../public/hierarchy-model.js";
 import { hasStatus, initialStatus } from "../public/workflow-model.js";
 import { directory, projectPeople, membersForProject } from "./teams.js";
 import { installIdentity } from "./identity.js";
+import { KINDS, OWN, boardID, installNames, keyOf } from "./names.js";
 import { sourceList, sourcesOf } from "./source-join.js";
 import { dataSourceID, outsideSources, publicSource, withoutPlans } from "./data-sources.js";
 import fs from "node:fs/promises";
@@ -32,15 +33,14 @@ function parse(text, file, store) {
   text = text.replace(/^\uFEFF/, "");
   if (file.endsWith(".canvas") || /^\s*\{/.test(text)) {
     try {
-      const source = store.canvasSource(text),
-        parts = file.split(path.sep),
-        index = parts.lastIndexOf("Projects");
+      const address = store.address(file), [base, project] = address.split("/"),
+        source = JSON.parse(text), named = store.addressed(source, base === "Projects" ? project : undefined), said = source.pencils?.id;
       const name = path.basename(file, ".canvas");
       const defaults =
-        index >= 0
+        base === "Projects"
           ? {
-              project: parts[index + 1],
-              id: idPattern.test(name) ? name : `b-${hash(name).slice(0, 16)}`,
+              project,
+              id: boardID(path.basename(address, ".canvas")),
               title: name,
             }
           : {};
@@ -48,8 +48,9 @@ function parse(text, file, store) {
       return {
         data,
         canvas: true,
+        said, // its ID, as the file says it
         body: source.pencils?.body || "",
-        revision: hash(text),
+        revision: named ? store.boardRevision(source) : hash(text),
         raw: text,
       };
     } catch (error) {
@@ -66,13 +67,12 @@ function parse(text, file, store) {
         422,
         `Invalid YAML frontmatter in ${path.basename(file)}.`,
       );
-    const parts = file.split(path.sep),
-      index = parts.lastIndexOf("Projects");
+    const [base, project] = store.address(file).split("/");
     return {
       data: {
         id: path.basename(file, ".md"),
         kind: "note",
-        project: index >= 0 ? parts[index + 1] : undefined,
+        project: base === "Projects" ? project : undefined,
         title: path.basename(file, ".md"),
       },
       plain: true,
@@ -124,6 +124,10 @@ export class Store {
     this.changeLog=[];
     this.recentWrites=new Map();
     this.journal=new WriteJournal(this);
+    // The names on the disk (names.js). `stale`: they can be others now.
+    Object.assign(this, { places: new Map(), owners: new Map(), twins: new Map(), doubts: new Map(), found: { projects: [], organisations: [], warnings: [] }, names: null, files: new Map(), turn: 0, stale: true, doubt: false, dirty: new Set() });
+    // The names that files get at the end of this save, the count of renames, and the folders that got another name a moment ago.
+    Object.assign(this, { coming: new Map(), renames: 0, shifts: [], watchFiles: new Set() });
   }
   async init() {
     // A single, restart-safe migration. Project paths, task IDs and canvas links stay stable.
@@ -132,11 +136,13 @@ export class Store {
         this.initialising = null;
         throw error;
       });
-    return this.initialising;
+    await this.initialising;
+    if (this.stale || this.locating) await this.locate(); // another reader can be in the middle of it
   }
   async initialise() {
     if (this.readOnly) return;
     await this.prepare();
+    await this.locate();
     await this.upgrade();
   }
   // What each device needs before it writes: the repair of a save that stopped, and the folders.
@@ -156,6 +162,7 @@ export class Store {
   }
   // The first organisation, the present form of older projects, and the card numbers.
   async defaultOrganisation() {
+    if (this.places.has(`Organisations/${DEFAULT_ORGANISATION}`)) return; // also with two notes of it
     const defaultFile = this.organisationFile(DEFAULT_ORGANISATION);
     await this.safe(defaultFile);
     try {
@@ -178,16 +185,11 @@ export class Store {
   }
   async upgrade() {
     await this.defaultOrganisation();
-    const entries = await fs.readdir(path.join(this.root, "Projects"), {
-      withFileTypes: true,
-    });
-    for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
+    for (const id of this.found.projects) {
       let file, record;
       try {
-        file = this.file(entry.name, "project");
+        file = this.file(id, "project");
         record = await this.read(file);
-        if (record.data.id !== entry.name) continue;
       } catch {
         continue;
       } // Unreadable notes remain untouched and are reported by list().
@@ -203,8 +205,8 @@ export class Store {
           record,
         );
       }
-      await this.ensureTaskIdentities(entry.name);
-      await this.migrateBoards(entry.name);
+      await this.ensureTaskIdentities(id);
+      await this.migrateBoards(id);
     }
   }
   // Serialize app writers; file revisions also detect edits from Obsidian/other clients.
@@ -212,11 +214,12 @@ export class Store {
     if (this.readOnly) return Promise.reject(readOnly());
     const next = this.queue.then(async () => {
       await this.init();
+      await this.relocate();
       await this.journal.start({ scoped: true });
       this.auditPending = new Map(); this.auditUser = user; this.auditAction = action;
       const version=this.version;
       let tx;
-      try {const result=await this.journal.run(async()=>{tx=this.journal.active;await this.autoBackup();return fn();});await this.journal.finish(true);await this.pruneAfterWrite();
+      try {const result=await this.journal.run(async()=>{tx=this.journal.active;await this.autoBackup();const result=await fn();await this.settleNames();return result;});await this.journal.finish(true);await this.pruneAfterWrite();
         const changes=this.changeLog.filter(c=>c.version>version);
         if(changes.length){const projects=new Set(changes.map(c=>c.record?.kind!=="project"?c.record?.project:null));if(projects.has(null)||projects.has(undefined))this.events.emit("change",this.version,{});else for(const project of projects)this.events.emit("change",this.version,{project});}
         if (this.audit) for (const entry of this.auditPending.values()) {
@@ -225,7 +228,7 @@ export class Store {
         }
         return result;}
       catch(error){const touched=!tx||tx.files.length||tx.moves.length;await this.journal.finish(false);if(touched)this.changed();throw error;}
-      finally { this.auditPending = null; this.auditUser = null; this.auditAction = null; }
+      finally { this.coming.clear(); this.renaming = false; this.auditPending = null; this.auditUser = null; this.auditAction = null; }
     });
     this.queue = next.catch(() => {});
     return next;
@@ -244,14 +247,22 @@ export class Store {
   changed(file=null, value=null) {
     this.version++;
     if (value?.kind === "task") this.noteRequests(value.project, [value]);
-    const relative=file?path.relative(this.root,file).split(path.sep).join('/'):"";
+    else if (value?.kind === "project" || value?.kind === "organisation") {
+      const base = value.kind === "project" ? "Projects" : "Organisations";
+      if (!this.places.has(`${base}/${value.id}`)) this.know(`${base}/${value.id}`, `${base}/${value.kind === "project" ? path.basename(path.dirname(file)) : path.basename(file, ".md")}`);
+    }
+    if (!value) {
+      if (!file) this.stale = this.doubt = true;
+      else if (this.unsure(file)) file = null;
+    }
+    const relative=file?this.address(file):"";
     if (!value) {
       // Not this store's own write (another app, a restore, a rollback): read the project's cards afresh.
       const owner = file ? /^Projects\/([\w-]+)\/(?:tasks\/|identity\.md$)/.exec(relative)?.[1] : null;
       if (!file || owner) this.distrust(owner);
     }
-    const match=/^Projects\/([\w-]+)\/(?:(tasks|boards|documents)\/([\w-]+)\.(md|canvas)|project\.md)$/.exec(relative);
-    const identity=/^Projects\/([\w-]+)\/identity\.md$/.exec(relative);
+    const match=file && /^Projects\/([\w-]+)\/(?:(tasks|boards|documents)\/([\w-]+)\.(md|canvas)|project\.md)$/.exec(relative);
+    const identity=file && /^Projects\/([\w-]+)\/identity\.md$/.exec(relative);
     const record=match?{project:match[1],kind:match[2] || "project",id:match[3] || match[1]}:identity?{project:identity[1],kind:"identity",id:"identity"}:null;
     // A changed workflow can turn files that weren't cards into cards.
     if (record?.kind === "project") this.distrust(record.project);
@@ -307,13 +318,12 @@ export class Store {
         this.watchFallback.unref();
       }
     };
-    const pendingFiles=new Set();
     const changed = (file) => {
       if(file?.endsWith(".tmp"))return;
-      pendingFiles.add(file);
+      this.watchFiles.add(file);
       clearTimeout(this.watchTimer);
       this.watchTimer=setTimeout(async()=>{
-        const files=[...pendingFiles];pendingFiles.clear();
+        const files=[...this.watchFiles];this.watchFiles.clear();
         for(const file of files)if(!(await this.ownWrite(file)))this.changed(file);
       },100);this.watchTimer.unref();
     };
@@ -365,9 +375,18 @@ export class Store {
       };
       // What changed before the watcher started went unseen.
       this.distrust();
+      for (const file of [...this.watchFiles]) changed(file);
     } catch {
       fallback();
     }
+  }
+  // The watchers of a folder that moved still give its old path.
+  rewatch(follow = (file) => file) {
+    this.watchFiles = new Set([...this.watchFiles].map((file) => (file && follow(file)) || file));
+    if (!this.watcher) return;
+    this.watcher.close();
+    this.watcher = null;
+    this.watch();
   }
   close() {
     this.watcher?.close();
@@ -380,12 +399,17 @@ export class Store {
   // files, and a sync program would carry it.
   temporary(file) {
     const name = `${randomUUID()}.tmp`;
-    return this.adapter ? path.join(this.root, ".pencils", "tmp", name) : `${file}.${name}`;
+    if (this.adapter) return path.join(this.root, ".pencils", "tmp", name);
+    return Buffer.byteLength(path.basename(file)) > 200 ? path.join(path.dirname(file), name) : `${file}.${name}`; // a name has 255 bytes
   }
   // True for a file that still holds what this store wrote. Each write is told one time.
   async ownWrite(file) {
     const expected = this.recentWrites.get(file);
-    if (!expected) return false;
+    if (!expected) return this.ownMove(file);
+    if (expected.gone) {
+      this.recentWrites.delete(file);
+      return !(await fs.stat(file).catch(() => null));
+    }
     try {
       await this.safe(file);
       if (hash(await fs.readFile(file, "utf8")) !== expected.hash) return false;
@@ -393,20 +417,28 @@ export class Store {
     this.recentWrites.delete(file);
     return true;
   }
+  // An app such as Obsidian tells of each file in a folder that gets another name.
+  async ownMove(file) {
+    const inside = (folder) => file === folder || file?.startsWith(folder + path.sep), shift = this.shifts.find(({ from, to, at }) => Date.now() - at < 10_000 && (inside(from) || inside(to)));
+    if (!shift) return false;
+    const stat = await fs.stat(file, { bigint: true }).catch(() => null);
+    if (!stat || inside(shift.from)) return !stat && inside(shift.from);
+    const known = this.cache.get(file)?.key;
+    return known ? known === keyOf(stat) : Number(stat.mtimeMs) <= shift.at;
+  }
   projectDir(id) {
-    return path.join(this.root, "Projects", validId(id));
+    return this.spot("Projects", id);
   }
   organisationFile(id) {
-    return path.join(this.root, "Organisations", `${validId(id)}.md`);
+    return `${this.spot("Organisations", id)}.md`;
   }
   file(project, kind, id) {
     const dir = this.projectDir(project);
     return kind === "project"
       ? path.join(dir, "project.md")
       : kind === "boards"
-        ? this.canvasFiles?.get(`${project}/${id}`) ||
-          path.join(dir, kind, `${validId(id)}.canvas`)
-        : path.join(dir, kind, `${validId(id)}.md`);
+        ? path.join(dir, kind, `${this.nameOf(project, kind, id)}.canvas`)
+        : path.join(dir, kind, `${this.nameOf(project, kind, id)}.md`);
   }
   async safe(file) {
     // Never follow a vault symlink outside the mounted vault.
@@ -436,7 +468,7 @@ export class Store {
     await this.safe(file);
     try {
       const stat = await fs.stat(file, { bigint: true });
-      const key = `${stat.mtimeNs}:${stat.ctimeNs}:${stat.size}:${stat.ino}`;
+      const key = keyOf(stat);
       const cached = this.cache.get(file);
       if (cached?.key === key) return cached.record;
       const record = parse(await fs.readFile(file, "utf8"), file, this);
@@ -459,7 +491,7 @@ export class Store {
       ...(record.data.kind === "board" && record.data.operations ? { operations: record.data.operations.map(({ changes, ...operation }) => changes.length > 1000 ? operation : { ...operation, changes }) } : {}),
       body: record.body,
       revision: record.revision,
-      file: path.relative(this.root, file).split(path.sep).join("/"),
+      ...this.whereabouts(file, record.data.kind),
     };
   }
   boardSummary(record, file) {
@@ -467,10 +499,12 @@ export class Store {
     return { ...value, summary: true, nodeCount: nodes.length, strokeCount: nodes.filter(n => n.type === "draw").length };
   }
   // The JSON Canvas document of a board in its file. A host for another app, such as Obsidian, writes it in its own way.
-  canvasSource(text) { return JSON.parse(text); }
-  canvasText(document) { return JSON.stringify(document, null, 2) + "\n"; }
+  canvasText(document) { return JSON.stringify(this.placed(document), null, 2) + "\n"; }
   async write(file, data, markdown, existing) {
     if (this.readOnly) throw readOnly();
+    let arrived;
+    ({ file, data, arrived } = await this.named(file, data, existing));
+    markdown = this.relinked(markdown, this.address(file)); // a link of a document to itself
     await this.safe(file);
     await fs.mkdir(path.dirname(file), { recursive: true });
     // The card number register in its usual form is written without the YAML library (F0.22-51).
@@ -486,7 +520,12 @@ export class Store {
       )
         doc.set(key, value);
     }
+    if (doc && existing && "saved_as" in data) { if (data.saved_as === undefined) doc.delete("saved_as"); else doc.set("saved_as", data.saved_as); } // the template can be an older version
     const canvasDocument = file.endsWith(".canvas") ? encodeCanvas(data) : null;
+    // This file can be the new name of a board whose old file is still there. So it keeps the ID of the board for some
+    // minutes, with a mark that tells a start which file is the copy.
+    const copy = canvasDocument && existing && this.copies().find((one) => one.file === file && !one.rested);
+    if (canvasDocument) Object.assign(canvasDocument.pencils, copy ? { id: copy.said, copy: true } : { copy: undefined });
     const text = canvasDocument
       ? this.canvasText({
           ...canvasDocument,
@@ -524,14 +563,18 @@ export class Store {
       await this.journal.stage(file,text,temporary);
       if(existing && (await this.read(file)).revision!==existing.revision)throw new Problem(409,"This file changed while the save was being prepared. Your edit is retained for review.");
       this.recentWrites.set(file,{hash:hash(text)});if(this.recentWrites.size>2000)this.recentWrites.delete(this.recentWrites.keys().next().value);
-      if(existing)await fs.rename(temporary,file);
-      else {await fs.link(temporary,file);await fs.rm(temporary,{force:true});}
+      if(existing)await this.replace(temporary,file);
+      else {await fs.link(temporary,file);await fs.rm(temporary,{force:true});arrived?.();}
       const directory=await fs.open(path.dirname(file),"r");
       try{await directory.sync();}finally{await directory.close();}
       this.cache.delete(file);
       written = parse(text, file, this);
+      if (canvasDocument && !copy && this.copied(this.address(file))) { this.stale = true; this.dirty.add(file); } // the file of a copy has its own ID now
       this.auditRecord(existing, written);
       this.changed(file, this.public(written, file));
+    } catch (error) {
+      if (!existing) this.stale = true; // nobody has the name of a file that is not there
+      throw error;
     } finally {
       await this.journal.drop(temporary);
     }
@@ -551,7 +594,7 @@ export class Store {
   }
   async getOrganisation(id) {
     await this.init();
-    const file = this.organisationFile(id),
+    const file = `${this.spot("Organisations", id, true)}.md`,
       record = await this.read(file);
     if (record.data.id !== id || record.data.kind !== "organisation")
       throw new Problem(422, "Organisation ID and kind must match its file.");
@@ -562,17 +605,14 @@ export class Store {
   }
   async listOrganisations() {
     await this.init();
-    const dir = path.join(this.root, "Organisations");
-    await this.safe(dir);
-    const entries = await fs.readdir(dir, { withFileTypes: true });
+    await this.relocate();
     const organisations = [],
-      warnings = [];
-    for (const entry of entries) {
-      if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
+      warnings = this.found.warnings.filter((text) => text.startsWith("Organisations"));
+    for (const id of this.found.organisations) {
       try {
-        organisations.push(await this.getOrganisation(entry.name.slice(0, -3)));
+        organisations.push(await this.getOrganisation(id));
       } catch (error) {
-        warnings.push(`Organisations/${entry.name}: ${error.message}`);
+        warnings.push(`${this.placeOf(`Organisations/${id}.md`)}: ${error.message}`);
       }
     }
     organisations.sort((a, b) => a.title.localeCompare(b.title));
@@ -625,19 +665,12 @@ export class Store {
     const { organisations, warnings: organisationWarnings } =
       await this.listOrganisations();
     const organisationIds = new Set(organisations.map((o) => o.id));
-    await this.safe(path.join(this.root, "Projects"));
-    const entries = await fs.readdir(path.join(this.root, "Projects"), {
-      withFileTypes: true,
-    });
     const projects = [],
-      warnings = [...organisationWarnings];
-    for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
+      warnings = [...organisationWarnings, ...this.found.warnings.filter((text) => !text.startsWith("Organisations"))];
+    for (const id of this.found.projects) {
       try {
-        const file = this.file(entry.name, "project");
+        const file = this.file(id, "project");
         const record = await this.read(file);
-        if (record.data.id !== entry.name)
-          throw new Problem(422, "Project ID must match its folder name.");
         if (!organisationIds.has(record.data.organisation))
           throw new Problem(
             422,
@@ -646,7 +679,7 @@ export class Store {
         if (organisation === null || record.data.organisation === organisation)
           projects.push(this.public(record, file));
       } catch (error) {
-        warnings.push(`${entry.name}: ${error.message}`);
+        warnings.push(`${this.placeOf(`Projects/${id}`).slice(9)}: ${error.message}`);
       }
     }
     projects.sort((a, b) => String(a.title).localeCompare(String(b.title)));
@@ -726,14 +759,20 @@ export class Store {
       kind === "tasks"
         ? schema((await this.read(this.file(project, "project"))).data.schema)
         : null;
-    const files = entries.filter(entry => entry.isFile() && entry.name.endsWith(kind === "boards" ? ".canvas" : ".md"));
+    const [end] = KINDS[kind], files = entries.filter(entry => entry.isFile() && !entry.name.startsWith(".") && entry.name.endsWith(end));
+    const names = () => this.files.get(`${project}/${kind}`), nameIn = (entry) => entry.name.slice(0, -end.length);
+    if (files.some((entry) => !OWN.test(nameIn(entry)) && !names()?.all.has(nameIn(entry)))) { this.stale = true; await this.locate(); }
+    const { all, twins } = names() || { all: new Map(), twins: new Map() };
+    for (const entry of entries) if (entry.isDirectory() && !entry.name.startsWith(".") && (await this.entries(path.relative(this.root, dir), entry.name)).some(({ name }) => name.endsWith(end))) warnings.push(`${kind}/${entry.name}: Pencils does not read a folder in this folder. Move its files up.`);
     // Bounded parallel reads avoid serial stat/realpath round trips for every file.
     for (let start = 0; start < files.length; start += 16) {
       const results = await Promise.all(files.slice(start, start + 16).map(async entry => {
+      const name = nameIn(entry), id = all.get(name)?.id ?? name;
+      if (twins.has(id)) return {};
       try {
         const file = path.join(dir, entry.name),
           record = await this.read(file);
-        if (kind !== "boards" && record.data.id !== entry.name.slice(0, -3))
+        if (kind !== "boards" && record.data.id !== id)
           throw new Problem(422, "ID must match the filename.");
         if (record.data.project !== project)
           throw new Problem(422, "Project ID does not match the folder.");
@@ -748,9 +787,10 @@ export class Store {
       }));
       for (const result of results) {
         if (result.item) items.push(result.item);
-        else warnings.push(result.warning);
+        else if (result.warning) warnings.push(result.warning);
       }
     }
+    for (const text of twins.values()) warnings.push(`${kind}: ${text}`);
     return { items, warnings };
   }
   async snapshot(id, options = {}) {
@@ -768,8 +808,22 @@ export class Store {
     try { return structuredClone(await entry.work); }
     finally { if (this.snapshots.get(id) === entry) this.snapshots.delete(id); }
   }
-  async readSnapshot(id, options = {}) {
+  // A folder or a file can get another name while this reads. Then the answer has no holes, because it reads again.
+  // `whole`: also an answer without an error can have holes.
+  async steady(read, whole = false) {
+    for (;;) {
+      const { renames } = this, same = () => renames === this.renames && renames % 2 === 0; // an odd count: a file gets its name now
+      try {
+        const value = await read();
+        if (!whole || same()) return value;
+      } catch (error) { if (same()) throw error; }
+      await new Promise((done) => setTimeout(done, 1));
+    }
+  }
+  async readSnapshot(id, options = {}) { return this.steady(() => this.readProject(id, options), true); }
+  async readProject(id, options) {
     await this.init();
+    await this.relocate();
     await this.ensureTaskIdentities(id);
     const snapshotVersion=this.version;
     const file = this.file(id, "project");
@@ -1127,3 +1181,4 @@ installWorkspace(Store);
 installCanvas(Store);
 
 installIdentity(Store);
+installNames(Store);

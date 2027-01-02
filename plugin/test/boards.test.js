@@ -351,7 +351,7 @@ test("a start reads and writes no board that did not change, and the files of a 
   for (const name of ["read", "readBinary"]) { const run = later.adapter[name]; later.adapter[name] = (path) => { seen.push(path); return run(path); }; }
   await store.settleAll();
   assert.deepEqual([seen.filter((path) => /\.canvas|\.jsonl/.test(path)), later.writes() - before], [[], 0]);
-  const [gone] = [...later.files.keys()].filter((path) => path.startsWith(`${P}/boards/b-`) && path !== BOARD), side = () => [...later.files.keys()].filter((path) => /\/\.pencils\/(boards|undo)\//.test(path)).length;
+  const [gone] = [...later.files.keys()].filter((path) => path.startsWith(`${P}/boards/Board `)), side = () => [...later.files.keys()].filter((path) => /\/\.pencils\/(boards|undo)\//.test(path)).length;
   later.files.delete(gone);
   store.summaries.clear();
   assert.equal(side(), 10);

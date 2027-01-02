@@ -29,6 +29,7 @@ export function homeDevice(plugin, pencils) {
       home.free = !note && (text !== null || !(await adapter.exists(home.notePath))); // with a note that nobody can read, the person decides, or two desktops would write it in turns
       if (note?.format) app.saveLocalStorage(FORM, note.format); // for a note that is deleted, empty or cut later: the files still have the newer form
       home.newer = (app.loadLocalStorage(FORM) || 0) > FORMAT;
+      if (home.here && note.format < FORMAT) await adapter.write(home.notePath, homeNote(id, home.name)); // before the first save in the new form
     },
     async claim() {
       (await pencils.store()).home = true; // so the note, which comes back as a change, starts nothing
@@ -44,7 +45,7 @@ export function homeDevice(plugin, pencils) {
       Object.assign(store, { home: home.here, person: home.name, readOnly: home.newer, patience: MINUTE });
       if (home.newer) return;
       await store.settleAll();
-      await store.tidy(true);
+      if (await store.tidy(true)) home.later();
       await store.purgeTrash();
       await home.inbox();
     },
@@ -65,9 +66,9 @@ export function homeDevice(plugin, pencils) {
     tend: debounce(async () => {
       const store = await pencils.store();
       if (home.free && !home.newer && Platform.isDesktopApp) return home.open(store);
-      await store.tidy();
-      if (store.before.size) window.setTimeout(home.tend, MINUTE); // a value that waits for the note which explains it
+      if (await store.tidy() || store.before.size) home.later(); // a file that another device writes now, or a value that waits for the note which explains it
     }, QUIET, true),
+    later: debounce(() => home.tend(), MINUTE, true),
   };
   plugin.registerInterval(window.setInterval(() => pencils.started() && pencils.store().then((store) => store.purgeTrash()), HOUR));
   return home;

@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { Store } from "../../../server/store.js";
 import { localDate } from "../../../public/task-visibility.js";
-import { OTHER_HOME, active, command, inTab, noFaults, page, panel, phone, rows, shot, start, app, tabTitle, useObsidian, vault } from "./obsidian.mjs";
+import { active, app, command, inTab, noFaults, OTHER_HOME, page, panel, phone, placeOf, rows, shot, start, tabTitle, useObsidian, vault } from "./obsidian.mjs";
 
 const PICTURE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 let made;
@@ -99,9 +99,9 @@ test("a download is a file of the vault, and an attachment opens in Obsidian", a
   await press("none.txt");
   await expect(page.locator(".notice", { hasText: "This file is not here." })).toBeVisible();
   await press(made.files[1]);
-  await expect.poll(() => page.evaluate(() => window.outside)).toEqual([`Pencils/Projects/${made.project.id}/attachments/${made.files[1]}`]);
+  await expect.poll(() => page.evaluate(() => window.outside)).toEqual([`Pencils/${made.project.on_disk}/attachments/${made.files[1]}`]);
   await expect(tabTitle(), "no empty tab").toHaveText("Table");
-  await page.evaluate((file) => window.app.vault.create(file, "echo hi").then(() => {}), `Pencils/Projects/${made.project.id}/attachments/a-plan.sh`); // Pencils takes no such file, but another program can put it there
+  await page.evaluate((file) => window.app.vault.create(file, "echo hi").then(() => {}), `Pencils/${made.project.on_disk}/attachments/a-plan.sh`); // Pencils takes no such file, but another program can put it there
   await press("a-plan.sh");
   await expect(page.locator(".notice", { hasText: "Obsidian cannot show this kind of file." })).toBeVisible();
   expect(await page.evaluate(() => window.outside.length), "no program starts").toBe(1);
@@ -115,7 +115,7 @@ test("a download is a file of the vault, and an attachment opens in Obsidian", a
 test("this device does not take the home note while another writer has it empty", async () => {
   await place("list");
   const note = path.join(vault, "Pencils", "Home device.md"), read = () => fs.readFile(note, "utf8").catch(() => "");
-  await expect.poll(read).toContain("format: 1");
+  await expect.poll(read).toContain("format: 2");
   await fs.writeFile(note, ""); // a file is empty for a moment while a program writes it
   await page.waitForTimeout(500);
   expect(await read()).toBe("");
@@ -128,11 +128,11 @@ test("this device does not take the home note while another writer has it empty"
 test("with files of a newer version, this device shows all and changes nothing", async () => {
   await place("list");
   await rows().first().waitFor({ timeout: 8000 });
-  const note = path.join(vault, "Pencils", "Home device.md"), card = path.join(vault, "Pencils", made.now.file);
-  await expect.poll(() => fs.readFile(note, "utf8").catch(() => "")).toContain("format: 1");
+  const note = path.join(vault, "Pencils", "Home device.md"), card = path.join(vault, "Pencils", placeOf(made.now));
+  await expect.poll(() => fs.readFile(note, "utf8").catch(() => "")).toContain("format: 2");
   await fs.writeFile(note, OTHER_HOME); // a device that is not the home device, such as a phone, also stops
   await expect.poll(() => page.evaluate(() => window.app.plugins.plugins.pencils.store.home)).toBe(false);
-  await fs.writeFile(note, OTHER_HOME.replace("name:", "format: 2\nname:"));
+  await fs.writeFile(note, OTHER_HOME.replace("name:", "format: 3\nname:"));
   await expect(page.locator(".notice", { hasText: "Another device has a newer version of Pencils." })).toBeVisible({ timeout: 8000 });
   const before = await fs.readFile(card, "utf8");
   await link({ card: made.now.key });
@@ -142,7 +142,7 @@ test("with files of a newer version, this device shows all and changes nothing",
   await app.close(); await start(); await place("list"); // also from the start. A view opens the data, and Obsidian can lose the open tabs in a fast stop
   await expect(page.locator(".notice", { hasText: "Another device has a newer version of Pencils." })).toBeVisible({ timeout: 8000 });
   expect(await fs.readFile(card, "utf8")).toBe(before);
-  expect(await fs.readFile(note, "utf8")).toContain("format: 2");
+  expect(await fs.readFile(note, "utf8")).toContain("format: 3");
   const half = OTHER_HOME.slice(0, OTHER_HOME.indexOf("name:"));
   for (const [text, lost] of [[half, () => fs.writeFile(note, half)], ["", () => fs.writeFile(note, "")], ["", () => fs.rm(note)]]) { // the note is cut or gone, and the files still have the newer form
     await lost();

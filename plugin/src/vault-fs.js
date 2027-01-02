@@ -29,7 +29,7 @@ export function vaultFs(adapter, vault = null) {
       // The adapter gives milliseconds and no inode.
       return bigint
         ? { ...kind, size: BigInt(size), ino: 0n, mtimeNs: BigInt(Math.round(mtime)) * 1000000n, ctimeNs: BigInt(Math.round(ctime)) * 1000000n }
-        : { ...kind, size, ino: 0, mtimeMs: mtime, ctimeMs: ctime };
+        : { ...kind, size, ino: 0, mtimeMs: mtime, ctimeMs: ctime, birthtimeMs: ctime };
     },
     lstat: (file, options) => fs.stat(file, options),
     async access(file) { await need(file); },
@@ -78,7 +78,9 @@ export function vaultFs(adapter, vault = null) {
     },
     unlink: (file) => fs.rm(file),
     async rmdir(folder) {
-      if ((await fs.readdir(folder)).length) throw fault("ENOTEMPTY", folder);
+      await need(folder);
+      const inside = await orMissing(adapter.list(at(folder)), folder); // not the tree: Sync can have brought a file a moment ago
+      if (inside.files.some((file) => !file.endsWith("/.DS_Store")) || inside.folders.length) throw fault("ENOTEMPTY", folder);
       // Obsidian 1.16.2 on the desktop refuses an empty folder without "recursive" (1.12.7 did not).
       // shortcut: a file that comes between the check and this call goes with the folder.
       await adapter.rmdir(at(folder), true);

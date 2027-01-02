@@ -6,6 +6,7 @@ import path from "node:path";
 import { Store } from "../server/store.js";
 import { Auth } from "../server/auth.js";
 import { createServer } from "../server/index.js";
+import { onDisk } from "./on-disk.js";
 
 test('large documents and Markdown imports accept one million characters, including multibyte text, without enlarging card descriptions', async t => {
   const root=await fs.mkdtemp(path.join(os.tmpdir(),'pencils-large-documents-')),store=new Store(root);await store.init();
@@ -32,7 +33,7 @@ test("documents persist as Markdown, report changes and use revision/history/tra
   const before = store.version;
   const doc = await store.createDocument(project.id, { title: "Brief", body: "# Goals\n\n- **One**\n- Two\n" });
   assert.match(doc.file, /\/documents\/d-[\w-]+\.md$/);
-  assert.match(await fs.readFile(path.join(root, doc.file), "utf8"), /kind: document/);
+  assert.match(await fs.readFile(onDisk(root, doc.file), "utf8"), /kind: document/);
   assert.deepEqual((await store.snapshot(project.id)).documents, [doc]);
   assert.deepEqual((await store.snapshot(project.id)).tasks, []);
   assert.deepEqual((await store.delta(project.id, before)).records.map(r => r.kind), ["documents"]);
@@ -82,6 +83,7 @@ test("document folders and versions survive moves and restores without overwriti
   await store.snapshot(project.id);
   const restarted = new Store(root);
   t.after(() => restarted.close());
+  await restarted.init();
   assert.equal((await restarted.getDocument(project.id, first.id)).version, 4);
   assert.deepEqual((await restarted.snapshot(project.id)).project.document_folders, folders);
 });

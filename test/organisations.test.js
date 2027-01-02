@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { Store, DEFAULT_ORGANISATION } from "../server/store.js";
+import { onDisk } from "./on-disk.js";
 
 async function workspace(t) {
   const root = await fs.mkdtemp(
@@ -41,7 +42,7 @@ test("legacy migration preserves paths, Markdown, unknown properties, task hiera
   const { root, store } = await workspace(t);
   const project = await store.demo(),
     before = await store.snapshot(project.id),
-    file = path.join(root, project.file);
+    file = onDisk(root, project.file);
   const legacy = (await fs.readFile(file, "utf8"))
     .replace(/^organisation:.*\n/m, "")
     .replace("kind: project", "kind: project # keep this\ncustom: original");
@@ -108,7 +109,7 @@ test("organisations have independent project lists and moves keep task and canva
   const reopened = new Store(root);
   assert.equal((await reopened.list(personal.id)).projects.length, 2);
   assert.match(
-    await fs.readFile(path.join(root, studio.file), "utf8"),
+    await fs.readFile(onDisk(root, studio.file), "utf8"),
     /## About/,
   );
 });
@@ -120,7 +121,7 @@ test("organisation edits preserve custom properties, reject stale saves and do n
     title: "A project",
     organisation: organisation.id,
   });
-  const file = path.join(root, organisation.file);
+  const file = onDisk(root, organisation.file);
   await fs.writeFile(
     file,
     (await fs.readFile(file, "utf8")).replace(
@@ -181,7 +182,7 @@ test("invalid organisation references are rejected and external mistakes are rep
     (await store.snapshot(project.id)).project.revision,
     project.revision,
   );
-  const file = path.join(root, project.file),
+  const file = onDisk(root, project.file),
     invalid = (await fs.readFile(file, "utf8")).replace(
       `organisation: ${DEFAULT_ORGANISATION}`,
       "organisation: o-missing",
@@ -198,10 +199,10 @@ test("broken organisation files do not block valid organisations or overwrite le
   const { root, store } = await workspace(t),
     organisation = await store.createOrganisation({ title: "Broken" });
   await fs.writeFile(
-    path.join(root, organisation.file),
+    onDisk(root, organisation.file),
     "---\nid: [broken\n---\n",
   );
-  const brokenFile = path.join(root, "Projects", "p-broken", "project.md");
+  const brokenFile = onDisk(root, "Projects", "p-broken", "project.md");
   await fs.mkdir(path.dirname(brokenFile), { recursive: true });
   await fs.writeFile(brokenFile, "Do not overwrite this note.");
   const reopened = new Store(root),

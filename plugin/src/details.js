@@ -40,7 +40,7 @@ export class DetailsView extends TabView {
     this.contentEl.createDiv({ cls: "pane-empty", text: "Open a card to see its details." });
   }
   follow(projects, version) {
-    if (this.place.card && !this.app.vault.getAbstractFileByPath(`${this.pencils.folder}/Projects/${this.place.project}/tasks/${this.place.card}.md`)) { this.shown = ""; this.place = {}; return this.empty(); }
+    if (this.place.card && !this.app.vault.getAbstractFileByPath(this.pencils.pathOf(this.place.project, "tasks", this.place.card))) { this.shown = ""; this.place = {}; return this.empty(); }
     if (this.frame) this.send({ changed: version }); else this.show();
   }
   more({ x, y, actions }) { // the buttons of the page that manage the card, with their names

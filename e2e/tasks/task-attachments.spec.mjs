@@ -9,6 +9,7 @@ import path from "node:path";
 import { test as base, expect, useApp } from "../fixtures.mjs";
 import { newCard } from "../helpers/new-card.mjs";
 import { cardSection } from "../helpers/card-panes.mjs";
+import { onDisk } from "../../test/on-disk.js";
 import { expectFieldRows } from "../helpers/card-fields.mjs";
 import { richTool } from "../helpers/rich-tools.mjs";
 
@@ -124,7 +125,7 @@ test("a file dropped on the description uploads while typing continues, keeping 
   expect(task.related_records).toEqual([app.other.id]);
   expect((await saved(app.child.id)).parent).toBe(app.original.id);
   const attachment = task.body.match(/\]\(\.\.\/(attachments\/[^)]+)\)/)[1];
-  expect(await fs.readFile(path.resolve(app.root, path.dirname(task.file), "..", attachment), "utf8")).toBe("Document contents");
+  expect(await fs.readFile(path.join(path.dirname(onDisk(app.root, task.file)), "..", attachment), "utf8")).toBe("Document contents");
   await page.unroute(endpoint());
 });
 

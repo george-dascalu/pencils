@@ -118,7 +118,7 @@ export class ProjectsView extends ItemView {
   mark() {
     const view = this.app.workspace.getMostRecentLeaf()?.view, path = view?.file?.path;
     const open = (place) => (place.document
-      ? path === `${this.pencils.folder}/Projects/${place.project}/documents/${place.document}.md`
+      ? path === this.pencils.pathOf(place.project, "documents", place.document)
       : view instanceof TabView && samePlace(view.place, place));
     for (const [place, row] of this.items || []) row.toggleClass("is-active", Boolean(open(place)));
   }
