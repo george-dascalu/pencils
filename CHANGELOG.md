@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.25.32 — 2027-01-02
 
 ### Added
 - **F0.25-32** One line of text logs into a tracker, such as “Weight: 71.4 kg”.
