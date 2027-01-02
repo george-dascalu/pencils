@@ -2,6 +2,14 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
+## Unreleased
+
+### Fixed
+- **F0.25-22** A card of a type without a status stays in the Calendar when you take its date away.
+  - Before, it went out of the Planner and was only in List. Now it is in Unscheduled, and you can drag it to a day again.
+  - The list of cards with no date in Month, Week and Agenda has these cards too, and its number counts them.
+  - Trackers are not in these lists.
+
 ## 0.25.19 — 2027-01-02
 
 ### Changed
