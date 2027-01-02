@@ -461,7 +461,7 @@ test("the phone changes a field of a tracker while it gets a new name: the field
 });
 
 test("a look at the names while this device writes a file in place, as Obsidian does, does not lose its ID", async () => {
-  const ORG = "Pencils/Organisations/Ours.md", BOARD = `${P}/boards/Plan.canvas`, COPY = `${P}/boards/My plan.canvas`, { devices: [desk] } = await world(), { store, memory } = desk, { adapter } = memory, { read: readText, writeBinary } = adapter;
+  const ORG = "Pencils/Organisations/Ours.md", BOARD = `${P}/boards/Plan.canvas`, COPY = `${P}/boards/My plan.canvas`, { devices: [desk] } = await world(), { store, memory } = desk, { adapter } = memory, { read: readText, process: step } = adapter;
   store.patience = 60_000; // the copy of the board does not get an ID of its own in this test
   await desk.put({ [COPY]: read(memory, BOARD) });
   await desk.ask("GET", "/p-garden01");
@@ -474,8 +474,9 @@ test("a look at the names while this device writes a file in place, as Obsidian 
   ];
   for (const [path, change] of changes) for (const late of [0, 1]) {
     let look, seen = false;
-    adapter.writeBinary = async (to, data) => {
-      if (to !== path) return writeBinary.call(adapter, to, data);
+    adapter.process = async (to, run) => {
+      if (to !== path) return step.call(adapter, to, run);
+      const text = run(await readText.call(adapter, to));
       await adapter.write(to, "");
       store.stale = store.doubt = seen = true; // the first look of another view
       const part = new Promise((done) => { // this look reads the part, and ends after the write
@@ -483,10 +484,10 @@ test("a look at the names while this device writes a file in place, as Obsidian 
       });
       look = store.relocate();
       await (late ? part : look);
-      await writeBinary.call(adapter, to, data);
+      await adapter.write(to, text);
     };
     await change(late);
-    adapter.writeBinary = writeBinary;
+    adapter.process = step;
     assert.ok(seen, `${path} was not written`);
     assert.ok(places().includes(`/${path}`), `${path}, late: ${late}`); // the others at the latest after the next look
     await look;
@@ -527,19 +528,21 @@ test("Sync writes the note of an organisation while its old file joins: the next
 });
 
 test("Sync brings the old folder of a project again while it joins: no folder gets the ID as its name, and each card stays", async () => {
-  const { devices: [desk, phone] } = await world(), { store, memory } = desk, { adapter } = memory, { writeBinary } = adapter;
+  const { devices: [desk, phone] } = await world(), { store, memory } = desk, { adapter } = memory, { process: step } = adapter;
   await phone.change("/p-garden01", { default_view: "list" });
   await phone.change(CARD, { body: "First line.\n\nFrom the phone.\n\nLast line." });
   const { id } = await phone.ask("POST", "/p-garden01/tasks", { title: "Water" }), old = Object.fromEntries(visible(phone.memory).filter((path) => path.startsWith(`${P}/`)).map((path) => [path, read(phone.memory, path)]));
   await desk.change("/p-garden01", { title: "Beds" });
   await desk.put(old);
-  adapter.writeBinary = async (to, data) => {
-    await writeBinary.call(adapter, to, data);
-    if (to === "Pencils/Projects/Beds/project.md") await desk.put({ [`${P}/project.md`]: old[`${P}/project.md`] });
+  let again = 0;
+  adapter.process = async (to, run) => {
+    await step.call(adapter, to, run);
+    if (to === "Pencils/Projects/Beds/project.md") { again++; await desk.put({ [`${P}/project.md`]: old[`${P}/project.md`] }); }
   };
   await store.tidy();
+  assert.ok(again);
   assert.ok(!visible(memory).some((path) => path.includes("p-garden01")), visible(memory).join("\n"));
-  adapter.writeBinary = writeBinary;
+  adapter.process = step;
   await store.tidy();
   const { tasks, warnings, project } = await desk.ask("GET", "/p-garden01");
   assert.deepEqual([tasks.map((one) => one.id).sort(), warnings, project.default_view], [["t-one00001", "t-two00001", id].sort(), [], "list"]);
@@ -687,11 +690,11 @@ test("Sync writes the right file of a card after the join looked at it: the join
 });
 
 test("a look at the names while Pencils writes a document from a board, or the note of a project with a new title, changes nothing", async () => {
-  const { devices: [desk] } = await world(), { store, memory } = desk, { adapter } = memory, { writeBinary } = adapter;
+  const { devices: [desk] } = await world(), { store, memory } = desk, { adapter } = memory, { process: step } = adapter;
   const during = async (path, work) => {
     let seen = false;
-    adapter.writeBinary = async (to, data) => { if (to === path) { seen = true; await adapter.write(to, ""); store.stale = store.doubt = true; await store.relocate(); } return writeBinary.call(adapter, to, data); };
-    try { await work(); } finally { adapter.writeBinary = writeBinary; }
+    adapter.process = async (to, run) => { if (to !== path) return step.call(adapter, to, run); const text = run(await adapter.read(to)); seen = true; await adapter.write(to, ""); store.stale = store.doubt = true; await store.relocate(); await adapter.write(to, text); };
+    try { await work(); } finally { adapter.process = step; }
     assert.ok(seen);
   };
   const file = "Projects/p-garden01/documents/d-brief0001.md", { revision } = await store.canvasNote("p-garden01", file);
@@ -714,14 +717,14 @@ const comesBack = async () => {
 };
 
 test("Sync writes an old file of a card again while it joins: the join waits, and there is no third file", async () => {
-  const { desk, memory, tasks, right, old, dig, list } = await comesBack(), { adapter } = memory, { writeBinary } = adapter, file = `${tasks}/Dig.md`, text = dig.replace("priority: medium", "priority: high");
+  const { desk, memory, tasks, right, old, dig, list } = await comesBack(), { adapter } = memory, { process: step } = adapter, file = `${tasks}/Dig.md`, text = dig.replace("priority: medium", "priority: high");
   const fresh = old[`${P}/tasks/Plant.md`].replace("t-two00001", "t-new00001").replace("title: Plant", "title: A new card"); // the join reads the names again after it
   delete old[`${P}/project.md`]; // Sync brings only the files that the phone changed
   await desk.put({ [`${P}/tasks/A new card.md`]: fresh, ...old, [file]: text });
   let again = 0;
-  adapter.writeBinary = async (to, data) => { await writeBinary.call(adapter, to, data); if (to === right && !again++) { memory.put(file, text); desk.store.unsure(`/${file}`); } };
+  adapter.process = async (to, run) => { await step.call(adapter, to, run); if (to === right && !again++) { memory.put(file, text); desk.store.unsure(`/${file}`); } };
   await desk.store.tidy();
-  adapter.writeBinary = writeBinary;
+  adapter.process = step;
   assert.ok(again);
   await desk.store.tidy();
   assert.deepEqual(list().filter((path) => path.includes("Dig") || path.startsWith("Garden")), ["Beds/tasks/Dig the beds.md"]);
@@ -949,12 +952,12 @@ for (const mark of ['"', "'"])
   });
 
 test("a write that stops in the middle of the file each time is in the log, and the old file stays", async (t) => {
-  const { desk, memory, right, old } = await comesBack(), { adapter } = memory, { writeBinary } = adapter, said = quiet(t), file = Object.keys(old).find((path) => path.endsWith("/Dig.md"));
+  const { desk, memory, right, old } = await comesBack(), { adapter } = memory, { process: step } = adapter, said = quiet(t), file = Object.keys(old).find((path) => path.endsWith("/Dig.md"));
   await desk.put(old);
   desk.store.patience = 60_000;
-  adapter.writeBinary = async (to, data) => { const full = to === right && new TextDecoder().decode(data).includes("From the phone"); await writeBinary.call(adapter, to, full ? data.slice(0, 40) : data); if (full) { memory.files.get(to).stat.mtime = Date.now(); throw new Error("Input/output error"); } };
+  adapter.process = async (to, run) => { const text = run(await adapter.read(to)), full = to === right && text.includes("From the phone"); await adapter.write(to, full ? text.slice(0, 40) : text); if (full) { memory.files.get(to).stat.mtime = Date.now(); throw new Error("Input/output error"); } };
   assert.equal(await desk.store.tidy(), true);
-  adapter.writeBinary = writeBinary;
+  adapter.process = step;
   assert.ok(said.some((one) => /Input\/output error/.test(one?.message)));
   assert.match(read(memory, file), /From the phone/);
 });

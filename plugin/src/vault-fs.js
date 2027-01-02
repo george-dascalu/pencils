@@ -91,12 +91,15 @@ export function vaultFs(adapter, vault = null) {
     // last: without the target for a moment, Obsidian and Sync would see a delete.
     // shortcut: not atomic, a stop in the write leaves a part of the file. Phase 2 must repair it at the next start (host.test.js).
     // `sure` is a last question directly before the change, for the lock of a folder that two programs use. Node does not know it.
-    async rename(from, to, sure) {
+    // `still` gets the text that the file has now, and throws if it is not the right one. Obsidian's process() is one step
+    // of its queue, so Sync writes nothing between this check and the new text.
+    async rename(from, to, sure, still) {
       await need(from);
-      const target = await info(to), data = target?.type === "file" && await fs.readFile(from);
+      const target = await info(to), data = target?.type === "file" && await fs.readFile(from, still && "utf8");
       await sure?.();
-      if (!data) return adapter.rename(at(from), at(to));
-      await put(to, data);
+      if (data === false) return adapter.rename(at(from), at(to));
+      if (still) await adapter.process(at(to), (now) => { still(now); return data; });
+      else await put(to, data);
       await adapter.remove(at(from));
     },
     async copyFile(from, to, mode = 0) {

@@ -152,7 +152,7 @@ export class VaultStore extends BoardStore {
   async tidy(always = false) {
     if (!this.home || !(await fs.stat(path.join(this.root, "Projects")).catch(() => null))) return; // a wrong name in the settings makes no folder
     await keepVersions(this, []); // the first line, if the log has a gap now
-    const adopt = async () => { for (const [file, old] of [...this.before]) { this.before.delete(file); await this.adopt(file, old).catch((error) => error.status < 500 || console.error(error)); } };
+    const adopt = async () => { for (const [file, old] of [...this.before]) await this.adopt(file, old).catch((error) => error.status < 500 || console.error(error)); };
     await this.relocate();
     await adopt(); // the files that came back need a project that Pencils can read
     const { wait, boards } = await join(this).catch((error) => { console.error(error); return { wait: true, boards: [] }; });
@@ -188,12 +188,17 @@ export class VaultStore extends BoardStore {
     }, { config, organisations });
   }
   async adopt(file, old) {
-    if (!(await fs.stat(file).catch(() => null))) return;
+    const none = () => void (this.before.get(file) === old && this.before.delete(file));
+    if (!(await fs.stat(file).catch(() => null))) return none();
     const address = this.address(file), [, project, kind = "project"] = NOTE.exec(address) || [], task = kind === "tasks";
     const owner = project && kind === "project" ? project : path.posix.basename(address, ".md");
-    if (owner !== old.data.id && !file.split(/[/\\]/).some((part) => part === owner || part === `${owner}.md`)) return; // another record has this name now
-    if (this.twins.has(`Projects/${project}`) || this.files.get(`${project}/${kind}`)?.twins.has(owner)) return void this.before.set(file, old); // join() says first which file is the right one
+    if (owner !== old.data.id && !file.split(/[/\\]/).some((part) => part === owner || part === `${owner}.md`)) return none(); // another record has this name now
+    if (this.twins.has(`Projects/${project}`) || this.files.get(`${project}/${kind}`)?.twins.has(owner)) return; // join() says first which file is the right one
     const now = await this.correct(async () => {
+      // While this waited for its turn, a save gave the file another name, and Sync brought the old one back. That one is for
+      // join(), which takes only a text that is not in the log of the versions yet.
+      if (this.before.get(file) !== old) return;
+      this.before.delete(file);
       await keepVersions(this, [[address, old]]);
       const check = await this.checks(address).catch(() => null);
       if (!check) return void this.before.set(file, old); // its project is damaged too, or is there two times

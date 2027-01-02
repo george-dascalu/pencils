@@ -2,7 +2,7 @@
 import { VaultStore } from "../../server/vault-store.js";
 import { useAdapter } from "./shims/fs.js";
 
-const FILES = ["exists", "stat", "list", "read", "readBinary", "write", "writeBinary", "append", "mkdir", "remove", "rmdir", "rename", "copy"];
+const FILES = ["exists", "stat", "list", "read", "readBinary", "write", "writeBinary", "append", "process", "mkdir", "remove", "rmdir", "rename", "copy"];
 
 export function makeStore({ adapter, vault = null }, folder, { home = false, device = "device", person = "This device", readOnly = false } = {}) {
   const calls = {}; // the settings show them, because each call costs time on a phone

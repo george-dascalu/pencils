@@ -29,7 +29,7 @@ async function sleepAt(at, { work, seen }, wakes) {
   const save = async () => { for (let n = 0; ; n++) try { await store.mutate(() => store.createTask(id, { title: "From the app" }), { project: id }); return; } catch (error) { if (![409, 423].includes(error.status) || n > 5) throw error; } };
   const answer = await run.run(async (name, all) => {
     const shared = name === "rename" ? /\.(md|canvas|board)$|\/tx-\d+\.json$/.test(all[1]) : name === "rm" && /\/Projects\/.*\.(md|canvas)$/.test(all[0]);
-    if (shared && typeof all.at(-1) !== "function") problems.push(`${name} of a ${all[1].slice?.(-5) ?? "note"} file has no last question`);
+    if (shared && typeof all[2] !== "function") problems.push(`${name} of a ${all[1].slice?.(-5) ?? "note"} file has no last question`);
     calls++;
     if (journal.active?.phase === "committed") ends ??= calls;
     if (calls !== at) return;

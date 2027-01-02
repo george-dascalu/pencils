@@ -279,6 +279,28 @@ for (const [what, url, input, from, to] of [
   assert.deepEqual([visible(desk.memory).includes(from), visible(desk.memory).includes(to)], [false, true]);
 });
 
+// The correction waits for its turn, and the save before it gives the file another name. Then Sync brings the old file again.
+test("the home device corrects no old file that came back while it waited: the text of the phone stays", async () => {
+  const { desk, phone, carry, sync } = await devices(), url = "/p-garden01/tasks/t-one00001", from = `${P}/tasks/Dig.md`;
+  await change(phone.store, url, { tags: ["bed"] });
+  await carry();
+  await desk.store.read(`/${from}`);
+  assert.equal(desk.store.before.size, 1); // the home device looks at this change
+  await change(phone.store, url, { body: "First line.\n\nA line from the phone.\n\nLast line." });
+  const theirs = read(phone.memory, from).replace("saved_as: Dig\n", "saved_as: Dig the beds\n"); // Sync took the note of the desk before its file had the new name
+  assert.match(theirs, /saved_as: Dig the beds/);
+  let go; const gate = new Promise((done) => { go = done; }), { revision } = await desk.store.read(`/${from}`);
+  const save = desk.store.mutate(async () => { await gate; await desk.store.updateTask("p-garden01", "t-one00001", { title: "Dig the beds", revision }); });
+  const back = save.then(() => { for (const { memory } of [desk, phone]) memory.put(from, theirs); desk.store.changed(`/${from}`); });
+  const look = desk.store.tidy();
+  await new Promise((done) => setTimeout(done, 20));
+  go();
+  await back; await look;
+  const { tasks: [one] } = await sync();
+  assert.deepEqual([one.title, one.tags, one.body.trim()], ["Dig the beds", ["bed"], "First line.\n\nA line from the phone.\n\nLast line."]);
+  assert.equal(desk.store.before.size, 0);
+});
+
 test("a copy from a person, and two files that nobody knows, stay as they are", async () => {
   const { desk, sync } = await devices(), at = `${P}/tasks/Dig.md`, text = read(desk.memory, at);
   desk.memory.put(`${P}/tasks/Sow.md`, text.replace("saved_as: Dig", "saved_as: Sow")); // the home device did not give this name
@@ -347,4 +369,47 @@ test("a refused save keeps the last correct version of a note for the correction
   await desktop.dispatch(desk.store, { method: "GET", url: "/api/projects/p-garden01" });
   await desk.store.tidy();
   assert.deepEqual((await all(desk.store)).warnings, []);
+});
+
+// Sync is a part of Obsidian and waits for no lock of Pencils. So it can write a card between two steps of a save.
+test("a version of a card that Sync brings at any step of a save stays, and the save starts again", async () => {
+  const at = `${P}/tasks/Dig.md`, url = "/p-garden01/tasks/t-one00001", { desk, phone } = await devices(), whole = desk.memory.copy();
+  await change(phone.store, url, { body: "First line.\n\nA line from the phone.\n\nLast line." });
+  const theirs = read(phone.memory, at), open = (memory) => desktop.makeStore({ adapter: memory.adapter, vault: memory.vault }, "Pencils", { home: true, device: "desk" });
+  const store = open(whole); await all(store);
+  const before = whole.total(); await change(store, url, { tags: ["bed"] });
+  const count = whole.total() - before;
+  assert.ok(count > 20, String(count));
+  for (let step = 1; step <= count; step++) {
+    const memory = desk.memory.copy(), one = open(memory); let left = step;
+    await all(one);
+    for (const [name, run] of Object.entries(memory.adapter)) memory.adapter[name] = (...values) => { if (!--left) memory.put(at, theirs); return run(...values); };
+    await change(one, url, { tags: ["bed"] }).catch((error) => assert.match(error.message, /409|changed/, `${step}: ${error.stack}`));
+    assert.match(read(memory, at), /A line from the phone/, String(step));
+    assert.deepEqual(await one.issues(), [], String(step));
+    one.changed(`/${at}`);
+    await change(one, url, { tags: ["bed"] });
+    const { body, tags } = await ask(one, "GET", url);
+    assert.deepEqual([/A line from the phone/.test(body), tags], [true, ["bed"]], String(step));
+  }
+});
+
+test("a version of a card that Sync brings at any step of the repair after a stop stays", async () => {
+  const at = `${P}/tasks/Dig.md`, url = "/p-garden01/tasks/t-one00001", { desk, phone } = await devices(), old = read(desk.memory, at);
+  await change(phone.store, url, { body: "First line.\n\nA line from the phone.\n\nLast line." });
+  const theirs = read(phone.memory, at), open = (memory) => desktop.makeStore({ adapter: memory.adapter, vault: memory.vault }, "Pencils", { home: true, device: "desk" });
+  let stopped; // in the middle of the new text
+  for (let stop = 1; !stopped; stop++) {
+    const memory = desk.memory.copy({ stop }), one = open(memory);
+    await change(one, url, { tags: ["bed"] }).catch(() => {});
+    if (read(memory, at) !== old) stopped = memory;
+  }
+  const whole = stopped.copy(); await all(open(whole));
+  assert.equal(read(whole, at), old);
+  for (let step = 1; step <= whole.total(); step++) {
+    const memory = stopped.copy(); let left = step;
+    for (const [name, run] of Object.entries(memory.adapter)) memory.adapter[name] = (...values) => { if (!--left) memory.put(at, theirs); return run(...values); };
+    await all(open(memory));
+    assert.match(read(memory, at), /A line from the phone/, String(step));
+  }
 });

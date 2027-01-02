@@ -24,6 +24,14 @@ test("a rename and a remove ask their question directly before they change a fil
   steps.length = 0;
   await fs.rename("/old.md", "/moved.md", ask("rename"));
   assert.match(steps.join(), /ask,rename$/);
+  for (const one of ["new.md", "old.md"]) await nodeFs.writeFile(path.join(folder, one), one);
+  steps.length = 0;
+  await fs.rename("/new.md", "/old.md", ask("process"), (now) => assert.equal(now, "old.md"));
+  assert.match(steps.join(), /ask,process,remove$/);
+  await nodeFs.writeFile(path.join(folder, "new.md"), "newer");
+  await assert.rejects(fs.rename("/new.md", "/old.md", undefined, (now) => { throw new Error(`no: ${now}`); }), /no: new.md/);
+  assert.equal(await nodeFs.readFile(path.join(folder, "old.md"), "utf8"), "new.md");
+  await nodeFs.rm(path.join(folder, "old.md"));
   const no = async () => { throw new Error("no"); };
   await nodeFs.writeFile(path.join(folder, "new.md"), "newer");
   for (const to of ["/moved.md", "/other.md"]) await assert.rejects(fs.rename("/new.md", to, no), /no/);
@@ -52,6 +60,7 @@ function fakeAdapter(base) {
     readBinary: (file) => plain(nodeFs.readFile(at(file)).then((b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.length))),
     write: (file, text) => { assert.equal(typeof text, "string"); return plain(nodeFs.writeFile(at(file), text)); },
     writeBinary: (file, data) => { assert.ok(data instanceof ArrayBuffer); return plain(nodeFs.writeFile(at(file), new Uint8Array(data))); },
+    process: async (file, run) => { const text = run(await nodeFs.readFile(at(file), "utf8")); return plain(nodeFs.writeFile(at(file), text)); },
     append: async (file, text) => { if (!await exists(file)) throw new Error("no file"); return plain(nodeFs.appendFile(at(file), text)); },
     mkdir: (file) => plain(nodeFs.mkdir(at(file))),
     rmdir: (file, recursive) => plain(recursive ? nodeFs.rm(at(file), { recursive: true }) : nodeFs.rmdir(at(file))),

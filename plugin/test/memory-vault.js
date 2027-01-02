@@ -29,6 +29,7 @@ export function memoryVault(start = {}, { wait = 0, stop = Infinity, fail } = {}
     write: (path, data) => { home(path); if (typeof data !== "string") throw new Error("write takes a text"); put(path, data); },
     writeBinary: (path, data) => { home(path); if (!(data instanceof ArrayBuffer)) throw new Error("writeBinary takes an ArrayBuffer"); put(path, data); },
     append: (path, data) => put(path, need(path).text + data),
+    process: (path, run) => put(path, run(text(need(path).text))),
     mkdir: grow,
     remove: (path) => { need(path); files.delete(path); },
     rmdir: (path, recursive) => {
@@ -44,7 +45,7 @@ export function memoryVault(start = {}, { wait = 0, stop = Infinity, fail } = {}
     copy: (from, to) => { free(to); home(to); put(to, need(from).text); },
   };
   // What a write leaves when the app stops in the middle of it: half of the text, or nothing.
-  const half = { append: (path, data) => writing.append(path, data.slice(0, data.length >> 1)), write: (path, data) => put(path, data.slice(0, data.length >> 1)), writeBinary: (path, data) => put(path, data.slice(0, data.byteLength >> 1)), copy: (from, to) => put(to, need(from).text.slice(0, size(need(from).text) >> 1)) };
+  const half = { process: (path, run) => { const now = run(text(need(path).text)); put(path, now.slice(0, now.length >> 1)); }, append: (path, data) => writing.append(path, data.slice(0, data.length >> 1)), write: (path, data) => put(path, data.slice(0, data.length >> 1)), writeBinary: (path, data) => put(path, data.slice(0, data.byteLength >> 1)), copy: (from, to) => put(to, need(from).text.slice(0, size(need(from).text) >> 1)) };
   const adapter = Object.fromEntries(Object.entries({ ...reads, ...writing }).map(([name, run]) => [name, (...values) => {
     calls[name] = (calls[name] || 0) + 1;
     return (last = last.catch(() => {}).then(() => (wait ? new Promise((done) => setTimeout(done, wait)) : null)).then(() => {

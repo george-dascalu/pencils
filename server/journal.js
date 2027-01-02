@@ -10,7 +10,7 @@ const recordsIn = (names) => names.filter((name) => /^(transaction|tx-\d{8})\.js
 const none = (error) => { if (error.code !== "ENOENT") throw error; return []; };
 const ID = /^[a-f0-9-]{36}$/;
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
-async function atomic(file, bytes, beside = file, mode = 0o600, sure) {
+async function atomic(file, bytes, beside = file, mode = 0o600, sure, still) {
   const tmp = `${beside}.${randomUUID()}.tmp`,
     handle = await fs.open(tmp, "wx", mode);
   try {
@@ -20,7 +20,8 @@ async function atomic(file, bytes, beside = file, mode = 0o600, sure) {
     await handle.close();
   }
   await sure?.();
-  await fs.rename(tmp, file, sure);
+  still?.(await fs.readFile(file, "utf8")); // as in `replace` of names.js
+  await fs.rename(tmp, file, sure, still);
   // No folder: this program slept after the rename, and the other one removed this complete record.
   const dir = await fs.open(path.dirname(file), "r").catch((error) => { if (error.code !== "ENOENT") throw error; });
   try {
@@ -236,6 +237,14 @@ export class WriteJournal {
     if (temporary) item.temporary = path.relative(this.store.root, temporary);
     await this.persist();
   }
+  // Another program changed the file after stage(), so this text did not go in. The rollback leaves that file as it is, and
+  // it is no conflict, if this save wrote nothing else into it.
+  missed(file) {
+    const tx = this.active, at = tx && !tx.closing && !this.foreign(tx) ? tx.files.findIndex((f) => f.path === path.relative(this.store.root, file)) : -1;
+    if (at < 0) return;
+    tx.files[at].after.pop();
+    if (!tx.files[at].after.length) tx.files.splice(at, 1);
+  }
   // Without hidden files, such as .DS_Store: Obsidian does not list them, and the two programs must find the same.
   async fingerprint(file) {
     const stat = await fs.lstat(file);
@@ -322,7 +331,9 @@ export class WriteJournal {
           if (this.store.adapter && !record.restoring) { record.restoring = true; await this.persist(record); }
           // A repair that stops leaves its temporary file beside the backup, and discard() removes it. A rename works only
           // on one disk. The mode is that of a normal save, so a sync program can read the note.
-          await atomic(file, old, backup, 0o666, sure).catch((error) => { if (error.code !== "EXDEV") throw error; return atomic(file, old, file, 0o666, sure); });
+          const changed = new Error("Sync writes this file now."), still = (now) => { if (digest(now) !== current) throw changed; };
+          const back = (beside) => atomic(file, old, beside, 0o666, sure, still);
+          try { await back(backup).catch((error) => { if (error.code !== "EXDEV") throw error; return back(file); }); } catch (error) { if (error !== changed) throw error; conflicts.push(item.path); continue; }
         } else await sure().then(() => fs.rm(file, { force: true }, sure));
         await this.sweep(item);
       } else if (!(current === null && item.before === null))

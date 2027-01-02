@@ -663,6 +663,27 @@ test("two folders with one ID do not stop a save in another project of the folde
   assert.equal(saved.title, "Sweep well");
 });
 
+// Sync waits for no lock. This is the last moment before the app puts its new text in the place of the old one.
+test("a version of a card that Sync brings just before the app saves stays, and the save starts again", async (t) => {
+  const { store, garden, dig } = await setUp(t), inner = store.of(garden.id), { saving, journal } = inner, touch = saving.touch.bind(saving), stage = journal.stage.bind(journal), file = inner.file(garden.id, "tasks", dig.id);
+  const card = (await store.snapshot(garden.id)).tasks[0], save = async (revision) => store.mutate(() => store.updateTask(garden.id, dig.id, { priority: "high", revision }), { project: garden.id });
+  let ready = false, done = false;
+  journal.stage = async (...all) => { await stage(...all); ready = true; };
+  saving.touch = async (...all) => {
+    await touch(...all);
+    if (done || !ready) return;
+    done = true;
+    await fs.writeFile(file, `${(await fs.readFile(file, "utf8")).trimEnd()}\nA line from the phone.\n`);
+  };
+  await assert.rejects(save(card.revision), { status: 409 });
+  assert.ok(done);
+  assert.deepEqual(await journal.issues(), []); // nothing of this save is in the folder
+  assert.match(await fs.readFile(file, "utf8"), /A line from the phone/);
+  const now = (await store.snapshot(garden.id)).tasks[0];
+  await save((await inner.read(file)).revision);
+  assert.deepEqual([now.id, /^priority: high$/m.test(await fs.readFile(file, "utf8")), /A line from the phone/.test(await fs.readFile(file, "utf8"))], [dig.id, true, true]);
+});
+
 test("the log of a board says when an earlier title came back", async (t) => {
   const { garden, store } = await setUp(t), id = garden.id, inner = store.of(id), save = (work) => store.mutate(work, { project: id });
   const made = await save(() => store.createBoard(id, { title: "Plan" })), now = async () => (await store.snapshot(id)).boards.find((board) => board.id === made.id);

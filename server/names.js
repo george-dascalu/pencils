@@ -375,12 +375,21 @@ export function installNames(Store) {
     arrived(key, place) {
       this.know(key, path.relative(this.root, place).split(path.sep).join("/"));
     },
-    // Gives a file its new text. An app writes it in place, so a look at the names in that moment saw a part of it, with no ID.
-    async replace(temporary, file) {
+    // Another device or program changed the file while this save made its new text.
+    still(file, now, was) {
+      if (now === was) return;
+      this.journal.missed(file);
+      throw new Problem(409, "This file changed while the save was being prepared. Your edit is retained for review.");
+    },
+    // Gives a file its new text in place of `was`. An app writes it in place, so a look at the names in that moment saw a part of it, with no ID.
+    async replace(temporary, file, was) {
       const address = this.address(file), key = recordOf(address), place = path.relative(this.root, file).split(path.sep).join("/");
       const sure = async () => this.saving?.touch(); // after a long sleep, another program can have saved this file
+      const still = (now) => this.still(file, now, was); // Sync waits for no lock, so it can write the file up to the last moment
       await sure();
-      await fs.rename(temporary, file, sure); // an app first reads the new text
+      // shortcut: a server has no step that checks and writes, so Sync has less than a millisecond between the two.
+      if (this.saving && !this.adapter && was !== null) still(await fs.readFile(file, "utf8"));
+      await fs.rename(temporary, file, sure, still); // an app first reads the new text
       if (!this.adapter || !key) return;
       this.turn++; // a look that runs now starts again
       if (this.placeOf(address) === place) return;
@@ -582,9 +591,9 @@ export function installNames(Store) {
         const handle = await fs.open(temporary, "wx");
         try { await handle.writeFile(text); await handle.sync(); } finally { await handle.close(); }
         await this.journal.stage(file, text, temporary);
-        if (await fs.readFile(file, "utf8").catch((error) => { if (missing(error)) return null; throw error; }) !== before) throw new Problem(409, "This file changed while the save was being prepared. Your edit is retained for review.");
+        this.still(file, await fs.readFile(file, "utf8").catch((error) => { if (missing(error)) return null; throw error; }), before);
         this.recentWrites.set(file, { hash: hash(text) });
-        await this.replace(temporary, file);
+        await this.replace(temporary, file, before);
         this.cache.delete(file);
       } finally { await this.journal.drop(temporary); }
     },

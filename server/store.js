@@ -583,9 +583,10 @@ export class Store {
         }
       }
       await this.journal.stage(file,text,temporary);
-      if(existing && (await this.read(file)).revision!==existing.revision)throw new Problem(409,"This file changed while the save was being prepared. Your edit is retained for review.");
+      const last=existing&&await this.read(file);
+      if(last)this.still(file,last.revision,existing.revision);
       this.recentWrites.set(file,{hash:hash(text)});if(this.recentWrites.size>2000)this.recentWrites.delete(this.recentWrites.keys().next().value);
-      if(existing)await this.replace(temporary,file);
+      if(existing)await this.replace(temporary,file,last.raw);
       else {await this.saving?.touch();await fs.link(temporary,file);await fs.rm(temporary,{force:true});arrived?.();}
       const directory=await fs.open(path.dirname(file),"r");
       try{await directory.sync();}finally{await directory.close();}
