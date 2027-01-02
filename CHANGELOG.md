@@ -2,7 +2,7 @@
 
 User-facing additions, changes and fixes, newest first. Dates use Europe/London and `YYYY-MM-DD`.
 
-## Unreleased
+## 0.25.11 — 2027-01-02
 
 ### Fixed
 - **F0.25-11** A save in Pencils stays when Obsidian Sync joins the same note at that moment.
