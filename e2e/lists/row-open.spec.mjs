@@ -16,7 +16,7 @@ const VIEWS = ["list", "tree"];
 async function open(page, project, view, ids) {
   await page.addInitScript((shown) => { if (localStorage.getItem("pencils:card-ids") === null) localStorage.setItem("pencils:card-ids", shown); }, String(ids));
   await page.goto(`${app.base}/#project/${project.id}/${view}`);
-  const row = page.locator(`.task-row[data-card="${project.shed.id}"]`);
+  const row = page.locator(`.task-row${view === "tree" ? ".tree-row" : ":not(.tree-row)"}[data-card="${project.shed.id}"]`); // not the row of the view before
   await expect(row).toBeVisible();
   return row;
 }
@@ -40,6 +40,15 @@ onDevices(["desktop", "ipad", "ipad-portrait", "narrow"], () => {
     await press(button(row));
     await expect(page.locator("#task-form")).toHaveAttribute("data-id", app.plain.shed.id);
   });
+});
+
+for (const view of VIEWS) test(`where the fields of a ${view} row have a second line, the button is on the line of the title`, async ({ page }) => {
+  await page.setViewportSize({ width: 700, height: 800 });
+  const row = await open(page, app.plain, view, false), box = (el) => el.boundingBox();
+  const [opener, title, fields] = [await box(button(row)), await box(row.locator("input.task-title")), await box(row.locator(".row-fields"))];
+  expect(opener.x + opener.width).toBeLessThanOrEqual(title.x + 1);
+  expect(Math.abs(opener.y + opener.height / 2 - title.y - title.height / 2)).toBeLessThanOrEqual(1);
+  expect(fields.y, "the fields are below").toBeGreaterThanOrEqual(title.y + title.height - 1);
 });
 
 for (const view of VIEWS) test(`in ${view}, the keyboard opens the card, and the focus comes back to the button`, async ({ page }) => {
@@ -103,5 +112,7 @@ onDevices(["phone"], () => {
   for (const view of VIEWS) test(`on a phone the line of a ${view} card opens it, with no more buttons`, async ({ page }) => {
     const row = await open(page, app.plain, view, false);
     expect(await openers(row)).toEqual(["phone-task-open"]);
+    await row.locator(".phone-task-title").tap();
+    await expect(page.locator("#task-form")).toHaveAttribute("data-id", app.plain.shed.id);
   });
 });
