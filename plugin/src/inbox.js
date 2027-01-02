@@ -1,7 +1,8 @@
 // The inbox note, for a quick line from a phone, a widget or another app: each line becomes a card, of the project
-// that the line names or of the one in the settings (the words of a line: server/card-line.js).
+// that the line names or of the one in the settings, or an entry of a tracker (the words of a line: server/card-line.js).
 import path from "node:path";
 import { cardsOn } from "../../public/card-fields.js";
+import { TRACKER } from "../../public/tracker-model.js";
 import { lineReader } from "../../server/card-line.js";
 import { hash } from "../../server/values.js";
 
@@ -26,32 +27,39 @@ export function inboxLines(text, read = (name) => ({ title: name })) {
   rest.push(...empty);
   return {
     cards: items.map(({ line, time, name, more }) => {
-      const { title, ...fields } = read(name, time), long = title.length > LONGEST;
+      const { title, entry, ...fields } = read(name, time), long = title.length > LONGEST;
       return {
         ...fields,
         title: long ? `${title.slice(0, LONGEST - 1)}…` : title,
         body: [...(time ? [time] : []), ...(long ? [title] : []), ...more].join("\n"), // the time can be a date that the person needs
         // Sync can bring a line back. A line with a time is one of its kind, so it makes one card only.
         ...(time && { creation_request: `inbox-${hash(line.trim()).slice(0, 32)}` }),
+        ...(entry && !more.length && { entry }), // an entry is one line, so a line with more text below it is a card
       };
     }),
     rest: rest.some((line) => line.trim()) ? rest.join("\n") : "",
   };
 }
 
-// The cards and the shorter note are one save. Gives the number of cards. `changed` is when the person wrote the note:
+// The cards, the entries and the shorter note are one save. Gives the numbers of the two. `changed` is when the person wrote the note:
 // "tomorrow" counts from the time of its line, or from then, because the home device can read the note days later.
 export function takeInbox(store, project, changed = new Date()) {
   return store.mutate(async () => {
     const file = path.join(store.root, INBOX), note = await store.read(file);
-    if (!inboxLines(note.body).cards.length) return 0;
-    const read = lineReader((await store.list()).projects.filter((one) => !one.personal && !one.archived && cardsOn(one.schema)), project);
+    if (!inboxLines(note.body).cards.length) return { cards: 0, entries: 0 };
+    const open = (await store.list()).projects.filter((one) => !one.personal && !one.archived && cardsOn(one.schema));
+    const lists = await Promise.all(open.filter(({ schema }) => schema?.types?.includes(TRACKER)).map(({ id }) => store.children(id, "tasks", { shared: true }))), read = lineReader(open, project, lists.flatMap(({ items }) => items));
     const { cards, rest } = inboxLines(note.body, (name, time) => {
       const at = new Date(time || NaN);
       return read(name, Number.isNaN(at.getTime()) ? changed : at);
     });
-    for (const { project: home, ...card } of cards) await store.createTask(home, card, { assign: true });
+    let entries = 0;
+    for (const { project: home, entry, ...card } of cards) {
+      // A line with a time is the same entry when it comes a second time. Two equal lines without one can be two meals.
+      if (entry && await store.logLine(entry.to.project, entry, Boolean(card.creation_request))) entries++;
+      else await store.createTask(home, card, { assign: true });
+    }
     await store.write(file, note.data, rest, note);
-    return cards.length;
+    return { cards: cards.length - entries, entries };
   });
 }

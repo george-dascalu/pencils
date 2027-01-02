@@ -445,6 +445,18 @@ export const tasksMethods = {
       catch (error) { if (error.status !== 409 || tries === 3) throw error; } // another program saved the file at this moment
     }
   },
+  // The entry of a line of text (`entry` of lineReader). Gives the tracker, or null if the line must become a card: the tracker
+  // does not take it, for example because it is full, or the entry is there already and `once` does not say that it is the same one.
+  async logLine(project, { to, starts, add }, once) {
+    try {
+      const card = starts ? await this.createTask(project, starts) : await this.listedTask(project, to.id);
+      if (!card || (!once && changeLog(card.body, { add }, readFields(card.log, card.show)) === card.body)) return null;
+      return await this.logTask(project, card.id, { add });
+    } catch (error) {
+      if (error instanceof Problem && error.status < 500) return null;
+      throw error;
+    }
+  },
   // Completing a recurring task creates exactly one successor for this task ID; one without dates has
   // nothing to repeat from. Gives the successor's ID, or undefined when this change completes none.
   async nextRepeat(project, data, before, text, config) {

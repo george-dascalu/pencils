@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { Store } from "../server/store.js";
 import { VaultStore } from "../server/vault-store.js";
+import { lineReader } from "../server/card-line.js";
 import { SavingLock } from "../server/saving-lock.js";
 import { Problem } from "../server/problem.js";
 import { FORMAT, HOME, homeNote } from "../server/home-note.js";
@@ -49,6 +50,13 @@ test("a card that the app makes gets the next number, and the plugin gives its f
   assert.equal(now.priority, "low");
   assert.deepEqual((await fs.readdir(cards)).sort(), ["GARDEN-1 Dig the beds.md", "GARDEN-2 Buy seeds.md"]);
   assert.equal((await desk.read(desk.register(garden.id))).data.tasks[made.id], made.number);
+});
+
+test("a line of text goes into a tracker of the folder", async (t) => {
+  const { store, desk, garden } = await setUp(t), rain = await store.mutate(() => store.createTask(garden.id, { title: "Rain 2026", type: "tracker", log: ["Rain: mm"], show: "total" }));
+  const { entry } = lineReader([await store.list().then(({ projects }) => projects.find(({ id }) => id === garden.id))], garden.id, (await store.children(garden.id, "tasks")).items)("Rain: 5 mm", new Date(2027, 0, 1, 7));
+  const made = await store.mutate(() => store.logLine(garden.id, entry, true));
+  assert.deepEqual([rain.title, made.title, (await desk.children(garden.id, "tasks")).items.find(({ id }) => id === made.id).body], ["Rain 2026", "Rain 2027", "- 2027-01-01 07:00 5 mm\n"]);
 });
 
 test("the app finds a card at once after the plugin gave its file another name", async (t) => {

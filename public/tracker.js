@@ -1,6 +1,6 @@
 // Trackers: a card that holds entries over time, such as a weight, a workout or a habit. The person says what an entry holds.
 // This module has the form, the Log panel, the part of the card with the chart, and the tiles of Overview.
-import { PRESETS, TRACKER, addDays, dayCount, daysOf, entryText, fieldText, isNumber, isOffered, isTracker, lastChange, logTrackers, periods, readEntries, readFields, readLine, readValue, shownNumber, shownTrend, trackerFault, trackerFor, trend, writeLine, yearly } from "./tracker-model.js";
+import { PRESETS, TRACKER, addDays, dayCount, daysOf, entryText, fieldText, isNumber, isOffered, isTracker, lastChange, logTrackers, periods, readEntries, readFields, readLine, readValue, shownNumber, shownTrend, trackerFault, trend, writeLine, yearHome, yearly } from "./tracker-model.js";
 import { barChart, dayChart, lineChart } from "./tracker-chart.js";
 import { weekPlans } from "./tracker-week.js";
 import { anchoredPanel } from "./anchored-panel.js";
@@ -190,21 +190,15 @@ export function trackers(ctx) {
       return line;
     };
     // An entry goes to the tracker of its year (F0.25-27). The first one of a new year starts that tracker, with the same fields.
-    const { name, year } = yearly(card.title), inYear = () => {
-      const on = form.elements.day.value, wanted = on.slice(0, 4);
-      if (entry || !year || wanted === year) return { to: card, starts: "" };
-      const to = trackerFor(card, state.allTasks, on), found = yearly(to.title).year === wanted, starts = !found && wanted > year && wanted <= today.slice(0, 4);
-      return { to: found || starts ? to : card, starts: starts ? `${name} ${wanted}` : "" };
-    };
-    const hint = form.querySelector("[data-tracker-year]"), follow = () => { const { starts } = inYear(); hint.textContent = starts ? `This starts “${starts}”.` : ""; };
+    const inYear = () => (entry ? { to: card, starts: null } : yearHome(card, state.allTasks, form.elements.day.value, today));
+    const hint = form.querySelector("[data-tracker-year]"), follow = () => { const { starts } = inYear(); hint.textContent = starts ? `This starts “${starts.title}”.` : ""; };
     form.elements.day.addEventListener("input", follow);
     follow();
     const holder = async (line) => {
       const { to, starts } = inYear();
       if (!same(to.log, card.log)) throw new Error(`“${to.title}” has other fields. Log this day there.`);
       if (to !== card && !starts && daysOf(to).entries.some((one) => writeLine(one, fields) === line)) throw new Error(THERE);
-      // One name for the request: a second try, or another device, gets the same tracker.
-      return starts ? api(url.slice(0, -card.id.length - 1), { method: "POST", body: { title: starts, type: TRACKER, log: to.log, show: to.show, goal: to.goal, per: to.per, tags: to.tags, creation_request: `after-${to.id}-${starts.slice(-4)}` } }) : to;
+      return starts ? api(url.slice(0, -card.id.length - 1), { method: "POST", body: starts }) : to;
     };
     const send = async (change, message, back) => {
       const buttons = el.querySelectorAll(".tracker-log-foot button"), fault = form.querySelector(".form-error");

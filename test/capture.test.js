@@ -74,6 +74,26 @@ test("capture tokens add cards to one project as their owner, and nothing else",
   assert.deepEqual([other.project, other.title, (await store.read(store.file(inbox.id, "tasks", other.id))).data.due], [inbox.id, "GARD: Weed the bed", "2027-02-03"]);
   assert.equal((await store.children(garden.id, "tasks")).items.length, 0);
 
+  // A line with the name of a tracker and its value is an entry (F0.25-32). The phone can say when it was, because its clock can have another zone.
+  const weight = await store.mutate(() => store.createTask(inbox.id, { title: "Weight 2026", type: "tracker", log: ["Weight: kg"], show: "line", body: "My notes" }));
+  const elsewhere = await store.mutate(() => store.createTask(garden.id, { title: "Rain", type: "tracker", log: ["Rain: mm"], show: "total" }));
+  const text = async (project, task) => (await store.read(store.file(project, "tasks", task))).body, count = async () => (await store.children(inbox.id, "tasks")).items.length, before = await count();
+  const send = async (body) => { const answer = await capture(token, body); assert.equal(answer.status, 201, JSON.stringify(body)); return answer.json(); };
+  assert.deepEqual(await send({ text: "Weight: 71.4 kg", at: "2026-07-01T08:10:33+01:00" }), { id: weight.id, key: weight.key, title: "Weight 2026", project: inbox.id, logged: "2026-07-01 08:10 71.4 kg" });
+  await send({ text: "Weight: 71.4 kg", at: "2026-07-01T08:10:59+01:00" }); // the Shortcut sent it a second time
+  assert.deepEqual([await text(inbox.id, weight.id), await count()], ["My notes\n\n- 2026-07-01 08:10 71.4 kg\n", before]);
+  const [first, second] = [await send({ text: "Weight: 70.9 kg", at: "2027-01-01T07:12:00Z" }), await send({ text: "Weight: 71 kg", at: "2027-01-02T07:15:00Z" })];
+  assert.deepEqual([first.title, second.id, await text(inbox.id, first.id), await count()], ["Weight 2027", first.id, "- 2027-01-01 07:12 70.9 kg\n- 2027-01-02 07:15 71 kg\n", before + 1], "a new year starts one tracker");
+  // Each other line is a card: another project, more text, and a tracker that is full.
+  assert.equal((await send({ text: "Rain: 5 mm" })).title, "Rain: 5 mm");
+  assert.equal(await text(garden.id, elsewhere.id), "");
+  assert.equal((await send({ text: "Weight: 71.4 kg\nafter a week away", at: "2026-07-02T08:10:00Z" })).title, "Weight: 71.4 kg");
+  const now = await store.read(store.file(inbox.id, "tasks", weight.id));
+  await store.mutate(() => store.updateTask(inbox.id, weight.id, { revision: now.revision, body: "x".repeat(199_990) }));
+  assert.equal((await send({ text: "Weight: 71.4 kg", at: "2026-07-03T08:10:00Z" })).title, "Weight: 71.4 kg");
+  assert.equal(await count(), before + 4);
+  for (const at of ["3 Jan 2027 at 08:10", 5, "2026-02-30T08:10:00Z"]) assert.equal((await send({ text: "Weight: 72 kg", at })).title, "Weight: 72 kg", "a time that is not clear");
+
   for (const [bad, body, type] of [["wrong", { text: "x" }], [token, { text: "  " }], [token, { text: 5 }], [token, { text: "x" }, "text/plain"]])
     assert.notEqual((await capture(bad, body, type)).status, 201, JSON.stringify([bad === token, body, type]));
   assert.equal((await capture("wrong", { text: "x" })).status, 401);

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { lineReader } from "../server/card-line.js";
+import { helpArticles } from "../public/help-content.js";
 import { validateDates } from "../server/model.js";
 import { tags as checkTags } from "../server/values.js";
 
@@ -70,4 +71,62 @@ test("a project that turned a field off, or that has rules for its types, takes 
   const broken = { ...projects[1], schema: { types: [] } };
   assert.deepEqual(card("GARD: Fix it", { projects: [projects[0], broken] }), ["GARD: Fix it", "home", "task", null], "a project whose note has an error");
   assert.deepEqual(lineReader([], null)("Call Ada tomorrow #phone", now), { project: null, title: "Call Ada tomorrow", tags: ["phone"] }, "without a project, only the tags");
+});
+
+// Owner request, 2 January 2027 (F0.25-32): "Build it: tracker". A line with the name of a tracker and a value is an entry.
+const life = [...projects, { id: "p-life0001", key: "LIFE", title: "Life", schema: config(["task", "tracker", "walk"]) }];
+const tracker = (title, log, more) => ({ id: `t-${title}`, project: "p-life0001", type: "tracker", title, log, show: "days", ...more });
+const weight = tracker("Weight 2026", ["Weight: kg"], { show: "line", goal: 70, per: "week", tags: ["health"] }), food = tracker("Cat food", ["Food: g"]), workout = tracker("Workout 2026", ["Kind: Run | Swim", "Time: min", "Distance: km", "Place: text"]);
+const stretch = tracker("Stretch", []), plants = tracker("Plants", ["Plant: text", "Dose: ml"]), meals = tracker("Meals", ["Dinner: text"], { show: "week" }), trackers = [weight, food, workout, stretch, plants, meals];
+const line = (text, { cards = trackers, at = now, among = life } = {}) => lineReader(among, "p-home0001", cards)(text, at);
+const logged = (text, more) => { const { entry } = line(text, more); return entry ? [entry.to.title, entry.add, ...(entry.starts ? [entry.starts.title] : [])] : null; };
+
+test("a line with the name of a tracker and its value is an entry of it", () => {
+  for (const [text, title, add] of [
+    ["Weight: 71.4 kg", "Weight 2026", "2026-12-30 14:05 71.4 kg"], ["weight: 71,4", "Weight 2026", "2026-12-30 14:05 71.4 kg"], ["Weight 2026: 71.4kg", "Weight 2026", "2026-12-30 14:05 71.4 kg"],
+    ["Life weight: 71.4 kg", "Weight 2026", "2026-12-30 14:05 71.4 kg"], ["LIFE / cat-food: 40 g, all of it", "Cat food", "2026-12-30 14:05 40 g, all of it"],
+    ["Workout: Run, 35 min, 5.2 km", "Workout 2026", "2026-12-30 14:05 Kind: Run, Time: 35 min, Distance: 5.2 km"], ["Workout: time: 35 min, swim, in the lake", "Workout 2026", "2026-12-30 14:05 Kind: Swim, Time: 35 min, in the lake"],
+    ["Stretch: done", "Stretch", "2026-12-30 14:05 done"], ["Stretch: Done, on the mat", "Stretch", "2026-12-30 14:05 done, on the mat"],
+    ["Plants: Ficus, 5 ml", "Plants", "2026-12-30 14:05 Plant: Ficus, Dose: 5 ml"], ["Plants: Plant: Ficus", "Plants", "2026-12-30 14:05 Plant: Ficus"],
+  ]) assert.deepEqual(logged(text), [title, `- ${add}`], text);
+  // The day and the time at the end, as for a card. A day before today has no time of its own.
+  for (const [end, at] of [["today", "2026-12-30 14:05"], ["08:10", "2026-12-30 08:10"], ["at 2pm", "2026-12-30 14:00"], ["yesterday", "2026-12-29"], [", yesterday 21:30", "2026-12-29 21:30"], ["21:30 on 2026-12-28", "2026-12-28 21:30"], ["24 Dec 2026", "2026-12-24"], ["0:00", "2026-12-30 00:00"]])
+    assert.deepEqual(logged(`Cat food: 40 g ${end}`), ["Cat food", `- ${at} 40 g`], end);
+});
+
+test("each example of the help page is correct", () => {
+  const { html } = helpArticles.flatMap(({ sections }) => sections).find(({ id }) => id === "line-entry"), examples = [...html.matchAll(/<code>([^<]+: [^<]+)<\/code>/g)].map(([, text]) => text);
+  const among = [...life, { id: "p-help0001", key: "HQ", title: "Home", schema: config(["task", "tracker"]) }], cards = [weight, workout, stretch, { ...food, project: "p-help0001" }];
+  assert.ok(examples.length >= 10);
+  for (const text of examples) assert.equal(!logged(text, { cards, among: among.filter(({ id }) => id !== "p-home0001") }), text.endsWith("tomorrow"), text);
+});
+
+test("a line that is not certain stays a card, with all its words", () => {
+  const old = lineReader(life, "p-home0001");
+  for (const text of ["Weight", "Weight: buy a scale", "Weight: 71.4 lb", "Weight: 1,234", "Weight: 71.4 kg #health", "Height: 180 cm", "Workout: new shoes", "Workout: Run, 35", "Workout: 35 min, 10 min", "Stretch: buy a mat", "Plants: buy soil", "Meals: Dinner: Soup", "Meals: Soup",
+    // A day or a time that is not over is a plan, and a day that is not sure is no day.
+    "Workout: Run tomorrow", "Workout: Run 18:00", "Workout: Run Friday 9:00", "Cat food: 40 g 31 Dec", "Workout: Run 9:00-9:45", "Workout: Run, next Monday", "Workout: Run every Monday", "Cat food: 40 g 6:30", "Cat food: today", "Cat food: 14:00",
+    // The project and the type come first.
+    "Life walk: 5", "GARD: 5 g", `Cat food: 40 g, ${"a ".repeat(600)}`]) {
+    assert.equal(logged(text), null, text);
+    assert.deepEqual(line(text), old(text, now), text);
+  }
+  const garden = { ...weight, id: "t-other", project: "p-garden01" };
+  assert.equal(logged("Weight: 71.4 kg", { cards: [...trackers, garden] }), null, "two projects have a tracker with this name");
+  assert.deepEqual(line("GARD weight: 71.4 kg", { cards: [...trackers, garden] }).entry.to, garden);
+  assert.equal(logged("Weight: 71.4 kg", { cards: [weight, { ...weight, id: "t-twin" }] }), null, "two trackers of one project");
+  assert.equal(logged("Weight: 71.4 kg", { cards: [weight, { ...weight, id: "t-all", title: "Weight" }] }), null, "one of them without a year");
+  for (const cards of [[{ ...weight, archived: true }], [{ ...weight, log: ["Weight: kg", "weight: kg"] }], [{ ...weight, log: null }], [{ ...weight, project: "p-closed01" }]]) assert.equal(logged("Weight: 71.4 kg", { cards }), null);
+  assert.equal(logged("Weight: 71.4 kg", { cards: [weight, { ...weight, id: "t-old", title: "Weight 2025" }] })?.[0], "Weight 2026");
+  // A word that is a project or a type of the chosen project has its meaning from before.
+  assert.equal(line("Home: 71.4 kg", { cards: [{ ...weight, title: "Home" }] }).entry, undefined);
+});
+
+test("the first line of a new year starts the tracker of that year", () => {
+  const at = new Date(2027, 0, 1, 7, 12), { entry } = line("Weight: 71.4 kg", { at });
+  assert.deepEqual([entry.to, entry.add, entry.starts], [weight, "- 2027-01-01 07:12 71.4 kg", { title: "Weight 2027", type: "tracker", log: weight.log, show: "line", goal: 70, per: "week", tags: ["health"], creation_request: "after-t-Weight 2026-2027" }]);
+  assert.deepEqual(logged("Weight: 71.4 kg yesterday", { at }), ["Weight 2026", "- 2026-12-31 71.4 kg"]);
+  const next = { ...weight, id: "t-next", title: "Weight 2027" };
+  assert.deepEqual(logged("Weight: 71.4 kg", { at, cards: [weight, next] }), ["Weight 2027", "- 2027-01-01 07:12 71.4 kg"]);
+  assert.equal(logged("Weight: 71.4 kg", { at, cards: [weight, { ...next, archived: true }] }), null, "the tracker of this year is in the archive");
 });

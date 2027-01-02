@@ -52,7 +52,7 @@ export class Settings extends PluginSettingTab {
     new Setting(this.containerEl).setName("Home device")
       .setDesc(`One device gives the cards their numbers and repairs them: ${home.here ? "this one" : chosen ? chosen.name : "none yet"}. Choose a desktop that you use each day.`)
       .addButton((button) => button.setButtonText("Use this device").setDisabled(home.here || home.newer || !this.pencils.started()).onClick(async () => { await home.claim(); this.display(); }));
-    const inbox = new Setting(this.containerEl).setName("Inbox note").setDesc(`Each line of the note ${home.inboxPath} becomes a card of this project, one minute after the last change. The home device makes the cards. A line can name another project, a type, a date, a time and tags: “Garden bug: Fix the gate tomorrow 14:00-15:30 #tools”.`);
+    const inbox = new Setting(this.containerEl).setName("Inbox note").setDesc(`Each line of the note ${home.inboxPath} becomes a card of this project, one minute after the last change. The home device makes the cards. A line can name another project, a type, a date, a time and tags: “Garden bug: Fix the gate tomorrow 14:00-15:30 #tools”. A line such as “Weight: 71.4 kg” goes into the tracker with that name.`);
     // Not after a wait: a list that joins the open page later stops the window of Obsidian 1.16.2.
     if (this.pencils.known) inbox.addDropdown((list) => {
       list.addOption("", "Off");

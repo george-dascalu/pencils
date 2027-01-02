@@ -33,7 +33,15 @@ test("the lines of the inbox note become cards of the chosen project, or of the 
   await expect.poll(async () => (await texts()).length).toBe(1);
   expect((await texts())[0]).toContain("10 bags");
   expect(await adapter("read", "Pencils/Inbox.md")).toBe("");
-  await expect(page.locator(".notice", { hasText: "The line of the inbox note is a card now." })).toBeVisible();
+  await expect(page.locator(".notice", { hasText: "New from the inbox note: 1 card." })).toBeVisible();
+
+  // A line with the name of a tracker and its value (F0.25-32). The other line is a plan, so it is a card.
+  await page.evaluate((id) => window.app.plugins.plugins.pencils.store.mutate(() => window.app.plugins.plugins.pencils.store.createTask(id, { title: "Rain", type: "tracker", log: ["Rain: mm"], show: "total" })), orchard.id);
+  await adapter("write", "Pencils/Inbox.md", "- 2026-12-30 07:12 Rain: 5.4 mm, a storm\n- Rain: 6 mm tomorrow\n");
+  await command(page, "inbox");
+  await expect(page.locator(".notice", { hasText: "New from the inbox note: 1 card and 1 entry in trackers." })).toBeVisible();
+  expect((await texts(orchard.id, "title: Rain\n"))[0]).toContain("\n- 2026-12-30 07:12 5.4 mm, a storm\n");
+  expect(await texts(project, "Rain: 6 mm")).toHaveLength(1);
 
   await adapter("write", "Pencils/Inbox.md", "- Orchard bug: Oil the hinge tomorrow 14:00-15:30 #tools\n");
   const day = localDate(new Date(Date.now() + 86_400_000));

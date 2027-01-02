@@ -61,8 +61,9 @@ export function homeDevice(plugin, pencils) {
       if (!now) await (await pencils.store()).flush(); // a line that a person types now is a change too
       if (!now && Date.now() - file.stat.mtime < MINUTE - 1000) return void home.inboxLater();
       try {
-        const count = await takeInbox(await pencils.store(), project, new Date(file.stat.mtime));
-        if (count) new Notice(count === 1 ? "The line of the inbox note is a card now." : `${count} lines of the inbox note are cards now.`);
+        const { cards, entries } = await takeInbox(await pencils.store(), project, new Date(file.stat.mtime));
+        const made = [cards && `${cards} ${cards === 1 ? "card" : "cards"}`, entries && `${entries} ${entries === 1 ? "entry" : "entries"} in trackers`].filter(Boolean);
+        if (made.length) new Notice(`New from the inbox note: ${made.join(" and ")}.`);
       } catch (error) { new Notice(`The lines of the inbox note stay there: ${error.message}`); }
     },
     inboxLater: debounce(() => home.inbox(), MINUTE, true),
