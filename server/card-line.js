@@ -2,8 +2,10 @@
 //   Garden bug: Fix the gate tomorrow 14:00-15:30 #tools
 // Before the first colon: the project, the type, or both. At the end: a date and a time. Anywhere: #tags.
 // A word that can mean something else stays in the title, because a person sees the card later and not at once.
+// With the name of a tracker before the colon, a line can be an entry of it: "Weight: 71.4 kg" (F0.25-32).
 import { fieldOn } from "../public/card-fields.js";
 import { canParent, childType } from "../public/hierarchy-model.js";
+import { isTracker, quickLine, readFields, trackerFault, yearHome, yearly } from "../public/tracker-model.js";
 import { schema, validDate } from "./model.js";
 
 const TAG = /(?:^|\s)#([\p{L}\p{N}_/-]{1,80})(?![\p{L}\p{N}_/-])/gu;
@@ -15,8 +17,11 @@ const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "
 const MONTH = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
 const CLOCK = "(?:[01]?\\d|2[0-3]):[0-5]\\d|(?:[01]?\\d(?::[0-5]\\d)?) ?[ap]m";
 const last = (words) => new RegExp(`(?:^|[\\s,])(?:due:? )?(?:(?:on|by|at|from|for) )?(?:${words})$`, "i");
-const DATE = last(`(today|tomorrow|${WEEK.join("|")})|(\\d{4}-\\d\\d-\\d\\d)|(\\d\\d?)(?:st|nd|rd|th)? (${MONTH})(?: (\\d{4}))?`);
+const days = (words) => last(`(${words}|${WEEK.join("|")})|(\\d{4}-\\d\\d-\\d\\d)|(\\d\\d?)(?:st|nd|rd|th)? (${MONTH})(?: (\\d{4}))?`);
+const DATE = days("today|tomorrow"), ENTRY_DATE = days("today|tomorrow|yesterday");
 const TIME = last(`(${CLOCK})(?: ?(?:-|–| to ) ?(${CLOCK}))?`);
+// Words that say a day or a time inside a note or a text. An entry with them can be of a different day than its line.
+const DAY = new RegExp(`\\b(?:ago|yesterday|today|tomorrow|tonight|every|days? (?:before|back)|(?:last|next|this) (?:night|week(?:end)?|month|year|morning|afternoon|evening|${WEEK.map((day) => day.slice(0, 3)).join("|")})|${WEEK.join("|")}|\\d{4}-\\d\\d-\\d\\d|\\d\\d?(?:st|nd|rd|th)? (?:${MONTH})|(?:${MONTH}) \\d\\d?|(?:at|by|from|since|until|before|after) (?:${CLOCK}))\\b`, "i");
 // "every Monday", "the first Friday", "a week from Monday" and "the day after tomorrow" are not one certain day.
 const UNSURE = /(?:^|\s)(?:next|last|this|every|each|any|other|first|second|third|fourth|\d(?:st|nd|rd|th)|weeks?|not|no|after|before|until|till|since|of|the|and|or|to|black|good|easter|[-–&+])$/i;
 
@@ -27,7 +32,7 @@ const later = (day, days) => new Date(Date.parse(day) + days * 86_400_000).toISO
 
 function readDate([, word, iso, day, month, year], now) {
   const today = dayOf(now), name = word?.toLowerCase();
-  if (name) return name === "today" ? today : later(today, name === "tomorrow" ? 1 : (WEEK.indexOf(name) - now.getDay() + 7) % 7 || 7);
+  if (name) return name === "today" ? today : later(today, name === "tomorrow" ? 1 : name === "yesterday" ? -1 : (WEEK.indexOf(name) - now.getDay() + 7) % 7 || 7);
   const of = (year) => `${year}-${two(MONTHS.indexOf(month.slice(0, 3).toLowerCase()) + 1)}-${two(day)}`;
   const date = iso || of(year || now.getFullYear()), next = iso || year || date >= today ? date : of(now.getFullYear() + 1);
   return validDate(next) && next.startsWith("2") ? next : null;
@@ -54,12 +59,30 @@ function ending(text, words, read) {
   return { left, value: UNSURE.test(before) || words.test(left) ? null : read(match) }; // "Monday, Tuesday" are two
 }
 
+// When an entry was, and the words before that: a day before today can have no time, and without a day and a time it is now.
+// Null for a day or a time that is not sure or that is not over, because such a line is a plan.
+function entryTime(text, now) {
+  const today = dayOf(now), clockNow = clock(now.getHours() * 60 + now.getMinutes());
+  let words = text, day = "", time = "";
+  for (;;) {
+    const date = !day && ending(words, ENTRY_DATE, (match) => readDate(match, now)), hour = !date && !time && ending(words, TIME, (match) => (match[2] ? null : readTime(match))), end = date || hour;
+    if (!end) break;
+    if (!end.value || !end.left) return null;
+    if (date) day = end.value; else time = clock(end.value[0]);
+    words = end.left;
+  }
+  const at = `${day || today} ${time || (!day || day === today ? clockNow : "")}`.trim();
+  return at > `${today} ${clockNow}` ? null : { at, words, timed: Boolean(day || time) };
+}
+
 const plain = (text) => String(text ?? "").toLowerCase().replace(/[\s,/_-]+/g, " ").trim();
 const MOST_TAGS = 29; // the store takes 30, and a capture adds "inbox"
 
 // Gives the function that reads a line. `projects` are the ones that can take a card, and `project` is the ID of the
-// one for a line that names none. `now` is when the person wrote the line.
-export function lineReader(projects, project) {
+// one for a line that names none. `now` is when the person wrote the line. `cards` has the cards of the projects: a line
+// that is for certain an entry of one of them has `entry` too (for logLine in services/tasks.js), beside the fields of the card
+// that it becomes if that tracker does not take it.
+export function lineReader(projects, project, cards = []) {
   const homes = projects.flatMap((one) => { try { return [{ ...one, schema: schema(one.schema) }]; } catch { return []; } }); // the note of a project can have an error
   const index = (names) => {
     const found = new Map();
@@ -68,8 +91,26 @@ export function lineReader(projects, project) {
   };
   const keys = index(({ id, key }) => [id, key]), titles = index(({ title }) => [title]), named = (words) => keys.get(words) || titles.get(words);
   const typed = (home, words) => home && fieldOn(home.schema, "type") && home.schema.types.find((type) => plain(type) === words && canParent(home.schema, type));
+  const open = (card) => !card.archived && card.show !== "week" && !trackerFault(card), trackers = cards.filter((card) => isTracker(card) && homes.some(({ id }) => id === card.project));
+  const entryOf = (words, text, now) => {
+    const time = text.length <= 1000 && entryTime(text, now);
+    if (!time) return null;
+    const places = new Map();
+    for (const card of trackers.filter(open)) {
+      const { id, key, title } = homes.find((one) => one.id === card.project), before = ["", id, key, title].filter((one) => one != null).map(plain);
+      if (![card.title, yearly(card.title).name].some((name) => before.some((one) => `${one} ${plain(name)}`.trim() === words))) continue;
+      const place = yearHome(card, trackers, time.at.slice(0, 10), dayOf(now));
+      places.set(place.to.id, place);
+    }
+    const [place] = places.values(); // with two trackers, the line does not say which one
+    if (places.size !== 1 || !open(place.to) || DAY.test(time.words)) return null;
+    const fields = readFields(place.to.log), add = quickLine(time.words, time.at, fields);
+    // After a note or a text, a day or a time can be a part of these words ("same as yesterday").
+    const clear = fields.filter(({ kind }) => kind !== "text"), sure = !time.timed || ((clear.length || !fields.length) && quickLine(time.words.split(", ").at(-1), time.at, clear));
+    return add && sure ? { ...place, add, timed: time.timed } : null;
+  };
   return (text, now = new Date()) => {
-    let home = homes.find(({ id }) => id === project), type, line = text.trim();
+    let home = homes.find(({ id }) => id === project), type, entry, line = text.trim();
     const [, before, rest] = /^([^:]{1,200}):\s+(.*\S)$/.exec(line) || [];
     if (rest) {
       const words = plain(before), parts = words.split(" ");
@@ -80,7 +121,7 @@ export function lineReader(projects, project) {
         if (type) found = one;
       }
       if (!found) { type = typed(home, words); if (type) found = home; }
-      if (found) { home = found; line = rest; }
+      if (found) { home = found; line = rest; } else entry = entryOf(words, rest, now);
     }
     const has = (field) => !home || fieldOn(home.schema, field), tags = has("tags") ? [...new Set(lineTags(line))].slice(0, MOST_TAGS) : [];
     const bare = tags.length ? line.replace(TAG, (all, tag) => (tags.includes(tag) ? "" : all)).trim() : line;
@@ -99,6 +140,7 @@ export function lineReader(projects, project) {
     return {
       project: home?.id ?? project, title, tags, ...(home && { type: type || childType(home.schema, null) }), ...(day && { due: day }),
       ...(time && { start, start_time: clock(time[0]), due: later(start, Math.floor(time[1] / 1440)), due_time: clock(time[1]) }),
+      ...(entry && { entry }),
     };
   };
 }

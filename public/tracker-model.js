@@ -7,7 +7,7 @@
 /** @typedef {{ name: string, kind: "number" | "choice" | "scale" | "text", unit?: string, options?: string[], min?: number, max?: number, week?: boolean }} Field */
 /** @typedef {{ at: string, values: Record<string, string | number>, note: string, unread: string[], raw: string }} Entry */
 /** One place of a week: `from` is what a person saw there, and `to` is what comes there. Without words it is empty. @typedef {{ day: string, field: string, from?: string, to?: string }} Cell */
-/** @typedef {{ type?: string, title?: string, project?: string, archived?: boolean, log?: string[], show?: string, goal?: number | null, per?: string, body?: string }} Tracker */
+/** @typedef {{ id?: string, tags?: string[], type?: string, title?: string, project?: string, archived?: boolean, log?: string[], show?: string, goal?: number | null, per?: string, body?: string }} Tracker */
 
 export const TRACKER = "tracker";
 /** A project can have a card type of its own with this name: only a card that says what it logs is a tracker. @param {Tracker | null | undefined} card */
@@ -101,6 +101,25 @@ export const shownTrend = (value) => shownNumber(Number(value.toFixed(1)));
 export function writeLine({ at, values, note }, fields) {
   const parts = fields.filter(({ name }) => Object.hasOwn(values, name)).map(({ name, unit }) => `${fields.length > 1 ? `${name}: ` : ""}${values[name]}${unit ? ` ${unit}` : ""}`);
   return `- ${[at, [...(fields.length ? parts : ["done"]), note].filter(Boolean).join(", ")].filter(Boolean).join(" ")}`;
+}
+
+/**
+ * The line of an entry from the quick words of a person ("Run, 35 min"), or "" if they do not say for certain what they are. A choice, or a number with
+ * its unit, can leave out the name of its field if only one field takes it. Words alone are no entry: they can be a thing to do.
+ * @param {string} text @param {string} at @param {Field[]} fields
+ */
+export function quickLine(text, at, fields) {
+  const names = (/** @type {string} */ part, /** @type {Field} */ { name }) => part.toLowerCase().startsWith(`${name.toLowerCase()}:`);
+  const parts = text.split(", ").map((part) => {
+    const own = fields.some((field) => names(part, field)) ? [] : fields.filter((field) => (field.kind === "choice" || (field.unit && part.toLowerCase().endsWith(field.unit.toLowerCase()))) && readValue(field, part) !== undefined);
+    return own.length === 1 ? `${own[0].name}: ${part}` : part;
+  });
+  const entry = readLine(`- ${at} ${parts.join(", ")}`, fields);
+  // In the note, a number alone is a value of no certain field, and the name of a field is a second value for it.
+  if (!entry || entry.unread.length || /(?:^|, )[-−+]?\d[\d.,]*(?:, |$)/.test(entry.note) || entry.note.split(", ").some((part) => fields.some((field) => names(part, field)))) return "";
+  if (fields.length ? !fields.some((field) => Object.hasOwn(entry.values, field.name) && (field.kind !== "text" || parts.some((part) => names(part, field)))) : !/^done(?:,|$)/i.test(text)) return "";
+  const line = writeLine(entry, fields), back = readLine(line, fields);
+  return back && !back.unread.length && writeLine(back, fields) === line ? line : "";
 }
 
 /** Two lines with one meaning are one entry. The text editor can write other marks for the same words. @param {Entry} entry */
@@ -252,6 +271,18 @@ export function trackerFor(card, cards, day) {
   if (!year(card)) return card;
   const same = cards.filter((one) => isTracker(one) && year(one) && one.project === card.project && name(one) === name(card) && year(one) <= day.slice(0, 4)), last = same.map(year).sort().at(-1), found = same.filter((one) => year(one) === last);
   return found.includes(card) ? card : found.find((one) => !one.archived) || found[0] || card;
+}
+/**
+ * Where an entry of this day goes: `to`, or a new tracker for the year of the day. `starts` is then the card to make, with the fields of `to`.
+ * Its request has one name, so a second try or another device gets the same tracker. No year after this one starts, because such a day is a typing error.
+ * @template {Tracker} T @param {T} card @param {T[]} cards @param {string} day @param {string} today
+ */
+export function yearHome(card, cards, day, today) {
+  const { name, year } = yearly(card.title), wanted = day.slice(0, 4);
+  if (!year || wanted === year) return { to: card, starts: null };
+  const to = trackerFor(card, cards, day), found = yearly(to.title).year === wanted;
+  if (found || wanted < year || wanted > today.slice(0, 4)) return { to: found ? to : card, starts: null };
+  return { to, starts: { title: `${name} ${wanted}`, type: TRACKER, log: to.log, show: to.show, goal: to.goal, per: to.per, tags: to.tags, creation_request: `after-${to.id}-${wanted}` } };
 }
 /** True for a tracker that takes the entries of this day. @template {Tracker} T @param {T} card @param {T[]} cards @param {string} day */
 export const isOffered = (card, cards, day) => isTracker(card) && !card.archived && yearly(card.title).year <= day.slice(0, 4) && trackerFor(card, cards, day) === card;

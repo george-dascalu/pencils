@@ -4,11 +4,12 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { Problem } from "./problem.js";
 import { sourceAccess } from "./source-access.js";
 import { lineReader, lineTags } from "./card-line.js";
+import { validDate } from "./model.js";
 
 // Phone quick capture (owner request, 29 Oct 2026): an iOS Shortcut posts text with a token made in
 // Settings → Account & phone, and the text becomes a card in the token's project. Tokens are kept only as
 // SHA-256 hashes, act as their owner with that person's access checked on every capture, and can
-// only add cards.
+// only add cards, and entries to the trackers of that project.
 export const tokenHash = (token) => createHash("sha256").update(String(token)).digest("hex");
 export const newToken = () => randomBytes(32).toString("base64url");
 // The person who made a token, as they are now, or undefined once their account is gone.
@@ -29,17 +30,24 @@ export function addressLimit(message) {
 
 // The first line is the title, with a type, a date, a time and #tags as in card-line.js; the rest is the
 // description. #tags and "inbox" tag the card. The project of the token takes each line: a token adds to one only.
-// shortcut: "today" is the day of the server, until a phone sends its own time.
-export function captureCard(text, project) {
+// One line alone can be an entry of a tracker (`entry`). `now` is the time of the phone, or else of the server.
+export function captureCard(text, project, cards, now) {
   const [first, ...rest] = text.replace(/\r\n?/g, "\n").trim().split("\n");
-  const { project: _, title, tags: named, ...fields } = lineReader(project ? [project] : [], project?.id)(first);
+  const { project: _, title, tags: named, entry, ...fields } = lineReader(project ? [project] : [], project?.id, cards)(first, now);
   const tags = [...new Set([...named, ...lineTags(rest.join("\n"))])].slice(0, 29);
   return {
     ...fields,
     title: title.slice(0, 300),
     body: title.length > 300 ? text.trim() : rest.join("\n").trim(),
     tags: [...tags.filter((t) => t !== "inbox"), "inbox"],
+    ...(entry && !rest.length && { entry }),
   };
+}
+// The day and the hour on the clock of the phone ("2027-07-01T08:10:33+01:00"), because the server can be in another time zone.
+// Null for a text that is no time: a Shortcut shows no error, so the line then becomes a card and not an entry at a wrong time.
+function phoneTime(at) {
+  const [, day, clock] = /^(\d{4}-\d\d-\d\d)[T ]((?:[01]\d|2[0-3]):[0-5]\d)/.exec(at) || [];
+  return day && validDate(day) ? new Date(`${day}T${clock}`) : null;
 }
 
 export class Capture {
@@ -107,8 +115,11 @@ export class Capture {
       if (typeof text !== "string" || !text.trim() || text.length > 50_000) throw new Problem(400, "Send the text to capture, up to 50,000 characters.");
       const project = await this.project(account, entry.project);
       this.store.auditUser = account.username;
-      const card = await this.store.createTask(entry.project, captureCard(text, project));
-      return { id: card.id, key: card.key, title: card.title, project: entry.project };
+      const now = input.at ? phoneTime(input.at) : new Date();
+      const { entry: line, ...fields } = captureCard(text, project, now ? (await this.store.children(entry.project, "tasks", { shared: true })).items : [], now || undefined);
+      const logged = line && await this.store.logLine(entry.project, line);
+      const card = logged || await this.store.createTask(entry.project, fields);
+      return { id: card.id, key: card.key, title: card.title, project: entry.project, ...(logged && { logged: line.add.slice(2) }) };
     });
   }
 }

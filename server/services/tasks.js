@@ -445,6 +445,19 @@ export const tasksMethods = {
       catch (error) { if (error.status !== 409 || tries === 3) throw error; } // another program saved the file at this moment
     }
   },
+  // The entry of a line of text (`entry` of lineReader). Gives the tracker, or null if the line must become a card: the tracker
+  // does not take it, for example because it is full, or the entry is there already and `again` does not say that it is the same one.
+  async logLine(project, { to, starts, add }, again = false) {
+    try {
+      const card = starts ? await this.createTask(project, starts) : await this.listedTask(project, to.id);
+      if (!card || card.archived || (starts && card.title !== starts.title)) return null; // a person changed the tracker of the new year
+      const made = await this.logTask(project, card.id, { add });
+      return again || made.body !== card.body ? made : null;
+    } catch (error) {
+      if (error instanceof Problem && error.status < 500) return null;
+      throw error;
+    }
+  },
   // Completing a recurring task creates exactly one successor for this task ID; one without dates has
   // nothing to repeat from. Gives the successor's ID, or undefined when this change completes none.
   async nextRepeat(project, data, before, text, config) {

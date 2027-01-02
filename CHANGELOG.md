@@ -13,6 +13,18 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - Each line has the height of a finger (44 px), and so has the ⋯ of a project. Before, that ⋯ was small and not easy to press.
   - A folder with no projects has a button “New project”.
   - With a version of Obsidian before 1.16, the two icons stay, because the panel has no ⋯ menu there.
+### Added
+- **F0.25-32** One line of text logs into a tracker, such as “Weight: 71.4 kg”.
+  - It works in the inbox note of Obsidian and for text that an iPhone Shortcut sends.
+  - Write more values with a comma between them, such as “Workout: Run, 35 min, 5.2 km”. Write “done” for a tracker with no field.
+  - The line can have a day and a time at its end: “Cat food: 40 g yesterday 18:30”.
+  - The first entry of a new year starts the tracker of that year, as in the Log panel.
+  - Pencils does not guess. A line that fits no tracker, or more than one, becomes a card, as before. A plan for tomorrow becomes a card too.
+  - A Shortcut can send the time of the phone with the text, because the clock of the server can show a different hour. “Today” and “tomorrow” then count from that time too.
+  - The help page “An entry from one line” has all the words.
+
+### Changed
+- **F0.25-32** The notice after a run of the inbox note gives the number of the new cards and of the new entries.
 
 ## 0.25.27 — 2027-01-02
 
