@@ -2687,7 +2687,7 @@ document.addEventListener("submit", async (event) => {
         body: { ...data, ...(id ? { revision: form.dataset.revision } : {}) },
       });
       // An edit still to save keeps its browser draft.
-      if (!id || state.settingsEdits === edits) closeDialog(true);
+      if (!id || state.settingsEdits === edits) { features.clearDraft(form); closeDialog(true); }
       applyWorkspace(await fetchWorkspace());
       // The open project takes the save's version too, or its change event draws the page a second time.
       if (id && state.project) await refresh(false);
@@ -2734,6 +2734,7 @@ document.addEventListener("submit", async (event) => {
       });
       state.settingsDirty = false;
       state.dirty = false;
+      features.clearDraft(form);
       closeDialog(true);
       await refresh(false);
       await openProject(p.id);
@@ -2790,8 +2791,11 @@ document.addEventListener("submit", async (event) => {
         }
         await features.commitRelationships(created.id);
       }
+      features.clearDraft(form);
       const wasPanel = !!state.boardTaskEditor;
-      if (createAnother) {
+      // Closed while it was made: another form can be open now.
+      if (!form.isConnected) await refresh();
+      else if (createAnother) {
         await refresh();
         closeDialog(true);
         taskDialog(null, {
