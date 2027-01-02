@@ -16,6 +16,8 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - The "…" menu comes only when some tools do not fit, and it has only those tools.
   - This is the same in the description, its full page, the notes and the comments.
 
+## 0.25.15 — 2027-01-02
+
 ### Changed
 - **F0.25-15** The dates panel of a card is easier to use.
   - Each line has its name at the left and its value at the right: Start, End, All day and Repeat.
