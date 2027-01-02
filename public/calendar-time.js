@@ -4,8 +4,8 @@ export const timeMinutes = time => Number(time.slice(0, 2)) * 60 + Number(time.s
 export const minuteTime = minutes => `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 export const timedCard = task => !!(task.start && task.due && task.start_time && task.due_time);
 
-// A card with one time starts and ends at that minute (F0.25-16).
-const oneTime = task => timedCard(task) && task.start === task.due && task.start_time === task.due_time;
+// A card with one time starts and ends at that minute (F0.25-18).
+export const oneTime = task => timedCard(task) && task.start === task.due && task.start_time === task.due_time;
 // A card's hours as text, on one day: "15:45 – 16:45", or only "15:45".
 export const hoursText = task => !timedCard(task) ? '' : oneTime(task) ? task.start_time : `${task.start_time} – ${task.due_time}`;
 const ONE_TIME = 30; // the minutes that a card with one time takes in the day, so a person can read and press it
@@ -18,8 +18,8 @@ export function calendarTimeResize(task, day, minutes, end, step) {
   const start = stamp(task.start) / DAY * 1440 + timeMinutes(task.start_time);
   const finish = stamp(task.due) / DAY * 1440 + timeMinutes(task.due_time);
   const snapped = origin + Math.max(0, Math.min(1440, Math.round(minutes / step) * step));
-  // Clamp against the other endpoint's full date and time, even on another day.
-  const value = end === 'start' ? Math.min(snapped, finish - 15) : Math.max(snapped, start + 15);
+  // Clamp against the other endpoint's full date and time, even on another day. A card that is shorter stays as it is.
+  const value = end === 'start' ? Math.min(snapped, Math.max(finish - 15, start)) : Math.max(snapped, Math.min(start + 15, finish));
   const offset = value - origin;
   return { [end]: shiftDate(day, Math.floor(offset / 1440)), [`${end}_time`]: minuteTime((value % 1440 + 1440) % 1440) };
 }

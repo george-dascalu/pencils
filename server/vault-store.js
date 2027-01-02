@@ -255,8 +255,10 @@ export class VaultStore extends BoardStore {
   // The form of the files that the home device knows. It is in the note of that device, and another program changes it.
   form = () => FORMAT;
   async write(file, data, markdown, existing) {
-    // An older version on the home device gives such a card its last times back, and it does not show the card.
-    if (this.form() < 3 && [data, ...(data.data_sources || []).flatMap(({ plan }) => Object.values(plan || {}))].some(oneTime)) throw new Problem(400, "A card with one time needs the new version of the Pencils plugin. Restart Obsidian on the home device, and then save again.");
+    // An older version on the home device gives such a card its last times back, and it does not show the card. A card
+    // that has one time already saves its other fields.
+    const ones = (record) => [record, ...[record?.data_sources ?? []].flat().flatMap((one) => Object.values(one?.plan || {}))].filter(oneTime).length;
+    if (this.form() < 3 && ones(data) > ones(existing?.data)) throw new Problem(400, "A card with one time needs the new version of the Pencils plugin. On the home device, restart Obsidian and open Pencils. Then save again.");
     const address = this.saves = this.address(file); // a new note gets its name in the save
     try {
       const now = existing && await this.read(file);

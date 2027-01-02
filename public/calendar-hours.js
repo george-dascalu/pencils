@@ -1,7 +1,7 @@
 import { cardTile } from "./card-tile.js";
 import { sourceReadOnly } from "./source-model.js";
 import { bottomBarTop } from "./popover-position.js";
-import { calendarTimeSelection, calendarTimeStep, hourlySegments, minuteTime, timeMinutes } from './calendar-time.js';
+import { calendarTimeSelection, calendarTimeStep, hourlySegments, minuteTime, oneTime, timeMinutes } from './calendar-time.js';
 import { repeatLabel, repeatMarkHTML } from './task-time-fields.js';
 import { shiftDate, isWeekend } from './timeline-dates.js';
 import { taskFieldColor, taskColorAttributes } from './task-colors.js';
@@ -21,11 +21,11 @@ export function calendarDaysHTML(tasks, days, { state, esc, icon, assigneeHTML, 
   };
   const event = s => {
     const position = `top:${s.start/1440*100}%;height:${(s.end-s.start)/1440*100}%;left:${s.lane/s.columns*100}%;width:${100/s.columns}%`;
-    const { hours } = s;
+    const { hours } = s, tile = `calendar-timed-card${oneTime(s.task) ? ' one-time' : ''}`;
     if (s.task === draft?.task) return draft.html(`${position};width:calc(${100/s.columns}% - 4px)`, hours);
-    if (s.task.data_source) return eventTile(s.task, { className: "calendar-timed-card", style: position });
+    if (s.task.data_source) return eventTile(s.task, { className: tile, style: position });
     const id = esc(s.task.id), title = esc(s.task.title), repeats = repeatLabel(s.task) && `, ${esc(repeatLabel(s.task))}`;
-    return cardTile(state.config, s.task, "div", `calendar-timed-card`, `data-calendar-card="${id}" data-id="${id}" style="${position};--task-field-color:${taskFieldColor(state,'status',s.task.status)}"`, `<button type="button" data-action="task-open" data-id="${id}" class="calendar-card-title" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight" title="${title}, ${hours}${repeats}" aria-label="Open ${title}, ${hours}${repeats}"><strong>${repeatMarkHTML(s.task, esc, icon)}${titleHTML(s.task)}</strong><span class="calendar-event-time">${hours}</span>${fields(s.task)}</button>${grip(s,'start')}${grip(s,'due')}`);
+    return cardTile(state.config, s.task, "div", tile, `data-calendar-card="${id}" data-id="${id}" style="${position};--task-field-color:${taskFieldColor(state,'status',s.task.status)}"`, `<button type="button" data-action="task-open" data-id="${id}" class="calendar-card-title" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight" title="${title}, ${hours}${repeats}" aria-label="Open ${title}, ${hours}${repeats}"><strong>${repeatMarkHTML(s.task, esc, icon)}${titleHTML(s.task)}</strong><span class="calendar-event-time">${hours}</span>${fields(s.task)}</button>${grip(s,'start')}${grip(s,'due')}`);
   };
   return days.map(day=>`<div class="calendar-hours-day${isWeekend(day)?' weekend':''}" data-calendar-date="${day}"${view.includes(day)?'':' inert'}>${Array.from({length:24},(_,hour)=>`<button type="button" class="calendar-hour-slot" data-hour="${hour}" aria-label="New card on ${day} at ${minuteTime(hour*60)}"></button>`).join('')}${segments.filter(s=>s.day===day).map(event).join('')}</div>`);
 }

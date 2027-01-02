@@ -1,4 +1,4 @@
-// A card with one time (F0.25-16): it starts and ends at that minute, such as a flight or a call. The dates panel
+// A card with one time (F0.25-18): it starts and ends at that minute, such as a flight or a call. The dates panel
 // offers it, each view writes the time once, and Week gives the card a place that a person can read and press.
 import { test, expect, useApp, onDevices } from "../fixtures.mjs";
 import { reveal } from "../helpers/menu-controls.mjs";
@@ -33,6 +33,8 @@ onDevices(["desktop", "ipad", "phone"], () => test("the end can be the start: th
   await expect(page.locator("#task-form [data-task-dates-open]")).not.toContainText("–");
   await page.locator('#task-form .task-editor-header-row > [data-action="dialog-close"]').click();
   await expect(tile.locator(".calendar-event-time")).toHaveText("15:45");
+  // Its height says nothing about a length, so it shows its time. A day on a phone has space for the name only.
+  await expect(tile.locator(".calendar-event-time")).toBeVisible({ visible: device !== "phone" });
   const day = await page.locator('.calendar-hours-day[data-calendar-date="2026-11-03"]').boundingBox(), box = await tile.boundingBox();
   expect(box.height, "as high as half an hour").toBeCloseTo(day.height / 48, 0);
   expect(box.y - day.y, "at its time").toBeCloseTo(day.height * 945 / 1440, 0);
@@ -54,9 +56,15 @@ test("in Week a card with one time moves as it is, and its lower edge gives it a
   await page.mouse.up();
   await expect.poll(saved).toEqual(["2026-11-03", "14:45", "2026-11-03", "14:45"]);
   await expect(tile.locator(".calendar-event-time")).toHaveText("14:45");
-  await tile.locator(".calendar-card-title").focus();
+  await expect(tile.locator(".calendar-event-time")).toBeVisible();
+  const title = tile.locator(".calendar-card-title"), texts = await title.evaluate((el) => [...el.children].filter((child) => child.getClientRects().length).map((child) => child.getBoundingClientRect().toJSON()));
+  expect(texts.length, "the name, and the time beside it").toBe(2);
+  expect(Math.round(texts[0].right)).toBeLessThanOrEqual(Math.round(texts[1].left));
+  await title.focus();
   const edge = tile.locator('[data-calendar-time-end="due"]');
   await edge.focus();
+  await page.keyboard.press("ArrowUp"); // the end cannot go before the start, and it does not go the other way
+  await expect(edge).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect.poll(saved).toEqual(["2026-11-03", "14:45", "2026-11-03", "15:00"]);
   await expect(tile.locator(".calendar-event-time")).toHaveText("14:45 – 15:00");

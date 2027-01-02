@@ -256,10 +256,30 @@ test("with an old plugin, or with files of a newer version, the app only shows t
 test("a card with one time waits for the plugin that can read it", async (t) => {
   const { store, folder, garden, dig } = await setUp(t, { format: 2 }), note = path.join(folder, HOME);
   const at = (time, revision) => store.mutate(() => store.updateTask(garden.id, dig.id, { start: "2027-01-03", due: "2027-01-03", start_time: "15:45", due_time: time, revision }), { project: garden.id });
-  await assert.rejects(at("15:45", dig.revision), { status: 400, message: /Restart Obsidian/ });
-  const hour = await at("16:45", dig.revision);
+  await assert.rejects(at("15:45", dig.revision), { status: 400, message: /restart Obsidian and open Pencils/ });
+  let hour = await at("16:45", dig.revision);
   await fs.writeFile(note, (await fs.readFile(note, "utf8")).replace("format: 2", `format: ${FORMAT}`)); // the new plugin started on the home device
-  assert.equal((await at("15:45", hour.revision)).due_time, "15:45");
+  let one = await at("15:45", hour.revision);
+  assert.equal(one.due_time, "15:45");
+  // The note is empty for a moment while Obsidian writes it: what the home device can read stays.
+  await fs.writeFile(note, "");
+  one = await at("16:00", one.revision);
+  one = await at("15:45", one.revision);
+  // An older plugin is the home device again: this card is there already, so all its other fields save.
+  await fs.writeFile(note, homeNote("0f0f0f0f-0000-4000-8000-000000000001", "Desk").replace(`format: ${FORMAT}`, "format: 2"));
+  one = await store.mutate(() => store.updateTask(garden.id, dig.id, { priority: "high", revision: one.revision }), { project: garden.id });
+  assert.deepEqual([one.priority, one.due_time], ["high", "15:45"]);
+  hour = await at("16:45", one.revision);
+  await assert.rejects(at("15:45", hour.revision), { status: 400 });
+});
+
+test("a project note with a wrong list of data sources saves, also with an older plugin", async (t) => {
+  const { store, garden, disk } = await setUp(t, { format: 2 }), file = disk("Projects", garden.id, "project.md");
+  for (const [n, wrong] of ["data_sources: Jira", "data_sources:\n  -\n  - Jira"].entries()) {
+    await fs.writeFile(file, (await fs.readFile(file, "utf8")).replace(/^data_sources:.*\n(?: .*\n)*/m, "").replace(/^---\n/, `---\n${wrong}\n`));
+    const place = store.of(garden.id), { data, markdown, revision } = await place.read(place.file(garden.id, "project"));
+    assert.equal((await store.mutate(async () => { await place.write(place.file(garden.id, "project"), { ...data, title: `Garden ${n}` }, markdown, { data, markdown, revision }); return place.read(place.file(garden.id, "project")); }, { project: garden.id })).data.title, `Garden ${n}`);
+  }
 });
 
 test("a stop of the app in a save leaves whole notes, and the plugin does not touch that save", async (t) => {

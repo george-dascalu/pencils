@@ -192,6 +192,11 @@ test("this device does not take the home note while another writer has it empty"
   await page.waitForTimeout(1200); // longer than the wait of the plugin
   expect(await read()).toBe(OTHER_HOME);
   expect(await form(), "a note of an old version").toBe(0);
+  await fs.writeFile(note, OTHER_HOME.replace("name:", "format: 2\nname:"));
+  await expect.poll(form).toBe(2);
+  await fs.writeFile(note, "");
+  await page.waitForTimeout(2000); // the plugin reads an empty note a second time
+  expect(await form(), "what the home device can read stays").toBe(2);
 });
 
 test("with files of a newer version, this device shows all and changes nothing", async () => {

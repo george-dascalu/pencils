@@ -106,7 +106,8 @@ export function withFolder(main, root, place) {
     known ||= await pairs(ids);
     const note = await fs.readFile(path.join(root, HOME), "utf8").catch(() => null), back = away, closed = problem;
     away = note === null || !(await exists(path.join(root, "Projects")));
-    form = homeOf(note)?.format ?? 0;
+    const home = homeOf(note);
+    if (home) form = home.format ?? 0; // an empty note: a program writes it now
     problem = away ? texts.away : form > FORMAT ? texts.newer : !(await exists(path.join(root, ".pencils", "saving.last"))) ? texts.old : !(await exists(path.join(root, ".pencils"), fs.constants.W_OK)) ? texts.closed : null;
     if (folder) folder.readOnly = problem || false;
     if (away) return;
