@@ -23,7 +23,7 @@ async function visitAll(page, { project, config }) {
     await page.goto(`${app.base}/#project/${project.id}/${view}`);
     await expect(page.locator("#view-content > *:visible").first(), view).toBeVisible();
     await expect(page.locator("#view-content"), `${view} opens`).not.toContainText("Opening view");
-    await expect(page.locator("#view-content"), `${view} loads`).not.toContainText("This view could not load");
+    await expect(page.locator("#view-content"), `${view} loads`).not.toContainText("This view did not load");
   }
   return shown;
 }

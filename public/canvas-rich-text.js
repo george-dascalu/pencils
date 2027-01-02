@@ -600,12 +600,12 @@ export function richToolbar(
     : action("Link", "link", 'data-document-format="link"');
   const markdownMode = action("Markdown", "markdown", `data-rich-mode="source" aria-pressed="false"${spill(2)}`);
   const previewMode = preview ? action("Preview", "preview", `${previewAction} aria-pressed="false"${spill(1)}`) : "";
-  const modeGroups = fits ? group("Text editing mode", markdownMode + previewMode, "rich-modes")
-    : group("Text editing mode", markdownMode, "rich-modes") + (previewMode && group("Text preview", previewMode));
+  const modeGroups = fits ? group("Text edit mode", markdownMode + previewMode, "rich-modes")
+    : group("Text edit mode", markdownMode, "rich-modes") + (previewMode && group("Text preview", previewMode));
   const strike = control("strike", "Strikethrough", "strike", true, spill(6)), code = control("code", "Inline code", "code", true, spill(5));
   const blocks = control("codeblock", "Code block", "codeblock", true, spill(4)) + control("divider", "Divider", "divider", false, spill(3));
   return `<div class="rich-toolbar-shell">
-    ${fits ? "" : `<button type="button" class="rich-scroll" data-rich-scroll="start" aria-label="Scroll formatting tools back" title="More tools" hidden>${icon("chevron-left")}</button>`}
+    ${fits ? "" : `<button type="button" class="rich-scroll" data-rich-scroll="start" aria-label="Scroll format tools back" title="More tools" hidden>${icon("chevron-left")}</button>`}
     <div class="rich-toolbar${fits ? " rich-toolbar-fit" : ""}" role="group" aria-label="Format text">
       <div class="rich-format-groups">
         ${inlineOnly ? '' : group("Text style", menu("rich-format-menu", "Text style", icon("text") + icon("chevron"), `${control("paragraph", "Paragraph", "paragraph", false)}${control("h1", "Heading 1", "heading", false)}${control("h2", "Heading 2", "heading", false)}${control("h3", "Heading 3", "heading", false)}${control("quote", "Quote", "quote", false)}`))}
@@ -618,7 +618,7 @@ export function richToolbar(
       ${fits ? group("More tools", menu("rich-more-menu", "More tools", icon("more"), "")) : ""}
       ${extra}
     </div>
-    ${fits ? "" : `<button type="button" class="rich-scroll" data-rich-scroll="end" aria-label="Scroll formatting tools forward" title="More tools" hidden>${icon("chevron-right")}</button>`}
+    ${fits ? "" : `<button type="button" class="rich-scroll" data-rich-scroll="end" aria-label="Scroll format tools forward" title="More tools" hidden>${icon("chevron-right")}</button>`}
   </div>
   ${rich ? `<div class="selection-popover rich-link-field hidden" role="group" aria-label="Insert link"><label for="${idPrefix}-rich-url">Link address</label><div class="rich-link-input"><input id="${idPrefix}-rich-url" name="rich-url" aria-label="Link URL" placeholder="https://…"><button type="button" class="selection-action rich-save" data-rich-link-save aria-label="Apply link" title="Apply link">${icon("check")}</button></div></div>` : ""}
   ${restored ? '<span class="rich-draft" role="status">Draft restored</span>' : ""}<p class="inline-error" role="alert"></p>`;

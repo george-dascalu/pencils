@@ -16,11 +16,11 @@ export function documentEmbedViews({ documents, loadTable, render }) {
     const entry = { key };
     entry.promise = (async () => {
       const table = record.table || await loadTable?.(record);
-      if (!table) throw Error('Table data is unavailable. Open its source and check the saved data.');
+      if (!table) throw Error('Table data is not available. Open its source and check the saved data.');
       const { createSheetEngine } = await import('/vendor/sheets/deps.js');
       const engine = createSheetEngine(table); entry.engine = engine;
       try { await engine.calculated(); } catch (error) { engine.destroy(); throw error; }
-      if (destroyed || cache.get(record.id) !== entry) { engine.destroy(); throw Error('This table changed while loading.'); }
+      if (destroyed || cache.get(record.id) !== entry) { engine.destroy(); throw Error('This table changed during the load.'); }
       previous?.engine?.destroy(); return engine;
     })();
     cache.set(record.id, entry); return entry.promise;

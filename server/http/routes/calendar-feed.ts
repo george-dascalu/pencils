@@ -12,5 +12,5 @@ export async function calendarFeedRoutes(ctx: RequestContext): Promise<unknown> 
   if (method === "GET") return json(200, await calendarFeeds.status(project));
   if (method === "POST") return json(200, await mutate(() => calendarFeeds.create(user, project)));
   if (method === "DELETE") return json(200, await mutate(() => calendarFeeds.cancel(project)));
-  throw new Problem(405, "Method not allowed.");
+  throw new Problem(405, "The server does not accept this method.");
 }

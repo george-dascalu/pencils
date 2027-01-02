@@ -33,7 +33,7 @@ test("new cards go to the project's auto-assignee unless they name one, and only
     assert.equal((await made({}, { assign: true })).assignee, "");
     await assert.rejects(
       () => s.updateProject(project.id, { revision: fewer.revision, schema: { ...fewer.schema, default_assignee: "not an id!" } }),
-      /auto-assign/i,
+      /who gets new cards/,
     );
   } finally {
     await fs.rm(root, { recursive: true, force: true });

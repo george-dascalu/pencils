@@ -10,17 +10,17 @@ import { configOf } from './source-join.js';
 // (F0.21-91) swaps the tag the card came from (`from`) for the group's.
 export function groupedTaskPatch(all, tasks, id, field, value, from = '') {
   const card = tasks.find(task => task.id === id), config = configOf(all, card);
-  if (!card) throw new Error('Card no longer exists.');
+  if (!card) throw new Error('The card no longer exists.');
   if (field === 'project' && value !== card.project) throw new Error('A card stays in its project.');
   if (!['status', 'assignee', 'priority', 'type', 'tags', 'project'].includes(field) || typeof value !== 'string')
-    throw new Error('Invalid group value.');
-  if (!fieldOn(config, field)) throw new Error('This grouping field is turned off.');
+    throw new Error('The group value is not correct.');
+  if (!fieldOn(config, field)) throw new Error('The field of this group is turned off.');
   if (field === 'tags') { const tags = tagMove(card, from, value); return tags ? { tags } : {}; }
-  if (sourceReadOnly(card, field)) throw new Error('Card type is managed by the connected source.');
+  if (sourceReadOnly(card, field)) throw new Error('The connected source manages the card type.');
   if (field === 'status' && !canTransition(config, card.status, value)) throw new Error(transitionError(config, card.status, value));
-  if (field === 'priority' && !priorityOptions.includes(value)) throw new Error('Invalid priority group.');
+  if (field === 'priority' && !priorityOptions.includes(value)) throw new Error('The priority group is not correct.');
   if (field === 'type') {
-    if (!config.types.includes(value)) throw new Error('Invalid card type group.');
+    if (!config.types.includes(value)) throw new Error('The card type group is not correct.');
     const updated = { ...card, type: value };
     const errors = [hierarchyError(config, updated, tasks.find(task => task.id === card.parent)),
       ...tasks.filter(task => task.parent === id).map(child => hierarchyError(config, child, updated))];

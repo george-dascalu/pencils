@@ -6,14 +6,14 @@ import { checkTable, tablePreview } from '../public/document-sheet-model.js';
 
 export async function readDocumentTable(store, data, version) {
   const relative = version ? `tables/${data.id}/${version}.json` : data.table_file;
-  if (data.document_type !== 'table' || typeof relative !== 'string' || !new RegExp(`^tables/${data.id}/[a-f0-9]{64}\\.json$`).test(relative)) throw new Problem(422, 'Invalid spreadsheet data reference.');
+  if (data.document_type !== 'table' || typeof relative !== 'string' || !new RegExp(`^tables/${data.id}/[a-f0-9]{64}\\.json$`).test(relative)) throw new Problem(422, 'The spreadsheet data reference is not correct.');
   const file = path.join(path.dirname(store.file(data.project, 'documents', data.id)), relative);
   await store.safe(file);
   try {
     const text = await fs.readFile(file, 'utf8');
-    if (hash(text) !== path.basename(relative, '.json')) throw new Error('Spreadsheet data changed outside Pencils. Restore a previous version or restore the original data file from backup.');
+    if (hash(text) !== path.basename(relative, '.json')) throw new Error('The spreadsheet data changed outside Pencils. Restore a previous version, or restore the original data file from a backup.');
     return checkTable(JSON.parse(text), data.id);
-  } catch (error) { throw new Problem(422, error.code === 'ENOENT' ? 'Spreadsheet data is missing. Restore a version from Document tools.' : error.message); }
+  } catch (error) { throw new Problem(422, error.code === 'ENOENT' ? 'The spreadsheet data is not there. Restore a version from Document tools.' : error.message); }
 }
 export async function writeDocumentTable(store, project, id, input) {
   let table;
@@ -21,7 +21,7 @@ export async function writeDocumentTable(store, project, id, input) {
   const text = JSON.stringify(table, null, 2) + '\n', relative = `tables/${id}/${hash(text)}.json`;
   const file = path.join(path.dirname(store.file(project, 'documents', id)), relative);
   await store.safe(file); await fs.mkdir(path.dirname(file), { recursive: true });
-  try { if (await fs.readFile(file, 'utf8') === text) return { table, relative }; throw new Problem(409, 'This spreadsheet snapshot was modified outside Pencils.'); }
+  try { if (await fs.readFile(file, 'utf8') === text) return { table, relative }; throw new Problem(409, 'This spreadsheet snapshot changed outside Pencils.'); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
   const temporary = store.temporary(file);
   try {

@@ -41,7 +41,7 @@ test("text typed after a save of Properties that brought another writer's text g
   await text(page).click();
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.type(" Mine.");
-  await expect(page.locator("[data-document-save]")).toHaveText("This document changed elsewhere. Review your pending save.");
+  await expect(page.locator("[data-document-save]")).toHaveText("This document changed elsewhere. Review your unsaved edits.");
   expect((await saved(doc.id)).body).toBe("Text from another writer.");
 });
 
@@ -130,7 +130,7 @@ test("a name typed in a Rename panel that a merged save left old goes to review"
   await nothingWaits(page);
   await name.fill("My name");
   await panel.getByRole("button", { name: "Rename", exact: true }).click();
-  await expect(page.locator("[data-document-save]")).toHaveText("This document changed elsewhere. Review your pending save.");
+  await expect(page.locator("[data-document-save]")).toHaveText("This document changed elsewhere. Review your unsaved edits.");
   expect((await saved(doc.id)).title).toBe("Their name");
 });
 

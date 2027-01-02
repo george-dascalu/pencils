@@ -219,7 +219,7 @@ export function updateProjectFrame(
     h > 100000 ||
     nodes.some((n) => Math.abs(n.x) > 100000 || Math.abs(n.y) > 100000)
   )
-    throw new Error("This project plan exceeds the board size limit.");
+    throw new Error("This project plan is larger than the board size limit.");
   Object.assign(frame, {
     text: title || "Project frame",
     w,

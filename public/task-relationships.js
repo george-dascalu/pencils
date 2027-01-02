@@ -143,8 +143,8 @@ export function taskRelationshipsEditor(ctx, form, { flush, changed }) {
     }
   }
   const detail = (task) =>
-    `${typeIcon(icon, state.config, task.type)}<span class="task-relationship-key">${esc(task.key || task.id)}</span><span class="task-relationship-title">${esc(task.title || "Unavailable card")}</span>${task.title ? `<span class="task-relationship-metadata field-box"><span class="task-relationship-assignee" role="img" aria-label="Assignee: ${esc(task.assignee || "Unassigned")}" title="${esc(task.assignee || "Unassigned")}">${ctx.assigneeHTML(task)}</span><span class="field-chip field-chip-status task-relationship-status" ${taskColorAttributes(state, "status", task.status)} title="${esc(statusLabel(state.config, task.status))}" aria-label="Status: ${esc(statusLabel(state.config, task.status))}">${esc(statusLabel(state.config, task.status))}</span><span class="field-chip field-chip-priority task-relationship-priority" role="img" ${taskColorAttributes(state, "priority", task.priority)} title="${esc(priorityLabel(task.priority))}" aria-label="Priority: ${esc(priorityLabel(task.priority))}">${icon(`priority-${task.priority || "none"}`)}</span>${ctx.dueHTML(task) || `<span class="due no-date">${icon("calendar")}</span>`}</span>` : ""}`;
-  const identity = task => `${typeIcon(icon, state.config, task.type)}<span class="task-relationship-key">${esc(task.key || task.id)}</span><span class="task-relationship-title">${esc(task.title || "Unavailable card")}</span>`;
+    `${typeIcon(icon, state.config, task.type)}<span class="task-relationship-key">${esc(task.key || task.id)}</span><span class="task-relationship-title">${esc(task.title || "Card not available")}</span>${task.title ? `<span class="task-relationship-metadata field-box"><span class="task-relationship-assignee" role="img" aria-label="Assignee: ${esc(task.assignee || "Unassigned")}" title="${esc(task.assignee || "Unassigned")}">${ctx.assigneeHTML(task)}</span><span class="field-chip field-chip-status task-relationship-status" ${taskColorAttributes(state, "status", task.status)} title="${esc(statusLabel(state.config, task.status))}" aria-label="Status: ${esc(statusLabel(state.config, task.status))}">${esc(statusLabel(state.config, task.status))}</span><span class="field-chip field-chip-priority task-relationship-priority" role="img" ${taskColorAttributes(state, "priority", task.priority)} title="${esc(priorityLabel(task.priority))}" aria-label="Priority: ${esc(priorityLabel(task.priority))}">${icon(`priority-${task.priority || "none"}`)}</span>${ctx.dueHTML(task) || `<span class="due no-date">${icon("calendar")}</span>`}</span>` : ""}`;
+  const identity = task => `${typeIcon(icon, state.config, task.type)}<span class="task-relationship-key">${esc(task.key || task.id)}</span><span class="task-relationship-title">${esc(task.title || "Card not available")}</span>`;
   function editableMetadata(task) {
     if (!task?.title) return "";
     const select = (field, options) => `<select data-relationship-field="${field}" data-relationship-target="${esc(task.id)}" aria-label="${field[0].toUpperCase() + field.slice(1)} for ${esc(task.title)}" ${busy || task.archived || sourceReadOnly(task, field) ? "disabled" : ""}>${options}</select>`;
@@ -178,7 +178,7 @@ export function taskRelationshipsEditor(ctx, form, { flush, changed }) {
                 .map((row) => {
                   const task = list.find((task) => task.id === row.target);
                   const error = problem(kind, row.target, true);
-                  return `<div class="task-relationship-row"><div class="task-relationship-link"><button type="button" class="task-relationship-identity" data-relationship-open="${esc(row.target)}" aria-label="Open ${esc(task?.key || row.target)}: ${esc(task?.title || "Unavailable card")}" title="${esc(task?.title || "Unavailable card")}" ${!task || busy ? "disabled" : ""}>${identity(task || { id: row.target })}</button>${editableMetadata(task)}</div><button type="button" class="icon-button" data-relationship-remove="${esc(row.target)}" data-relationship-kind="${kind}" aria-label="Remove ${label.toLowerCase()} ${esc(task?.key || row.target)}" title="${esc(error || "Remove relationship")}" ${error || busy ? "disabled" : ""}>${icon("close")}</button></div>`;
+                  return `<div class="task-relationship-row"><div class="task-relationship-link"><button type="button" class="task-relationship-identity" data-relationship-open="${esc(row.target)}" aria-label="Open ${esc(task?.key || row.target)}: ${esc(task?.title || "Card not available")}" title="${esc(task?.title || "Card not available")}" ${!task || busy ? "disabled" : ""}>${identity(task || { id: row.target })}</button>${editableMetadata(task)}</div><button type="button" class="icon-button" data-relationship-remove="${esc(row.target)}" data-relationship-kind="${kind}" aria-label="Remove ${label.toLowerCase()} ${esc(task?.key || row.target)}" title="${esc(error || "Remove relationship")}" ${error || busy ? "disabled" : ""}>${icon("close")}</button></div>`;
                 })
                 .join("")}</div>`
             : "";
@@ -212,10 +212,10 @@ export function taskRelationshipsEditor(ctx, form, { flush, changed }) {
                 : "");
             return `<button type="button" class="task-relationship-option" data-relationship-add="${esc(task.id)}" ${error || busy ? "disabled" : ""}><span class="task-relationship-link">${detail(task)}${icon("plus")}</span>${hint ? `<small>${esc(hint)}</small>` : ""}</button>`;
           })
-          .join("") || '<p class="field-hint">No matching cards.</p>';
+          .join("") || '<p class="field-hint">No cards match.</p>';
       // With Child chosen, the typed title can also be a new card under this one (F0.22-23).
       const kidType = childType(state.config, own().type);
-      const createHint = draft ? "Save this card first." : kidType ? "" : `Cards Hierarchies: ${own().type} cannot parent a card.`;
+      const createHint = draft ? "Save this card first." : kidType ? "" : `Cards Hierarchies: ${own().type} cannot be the parent of a card.`;
       const create = type.value === "child" && search.value.trim()
         ? `<button type="button" class="task-relationship-option" data-relationship-create ${createHint || busy ? "disabled" : ""}><span class="task-relationship-link">${icon(kidType || "task")}<span class="task-relationship-title">Create child “${esc(search.value.trim())}”</span>${icon("plus")}</span>${createHint ? `<small>${esc(createHint)}</small>` : ""}</button>`
         : "";
@@ -223,7 +223,7 @@ export function taskRelationshipsEditor(ctx, form, { flush, changed }) {
         host.querySelector("[data-relationship-options]"),
         create + (create && !matches.length ? "" : options) +
           (matches.length > 40
-            ? '<p class="field-hint">Keep typing to narrow the results.</p>'
+            ? '<p class="field-hint">Type more to narrow the results.</p>'
             : ""),
       );
       positionPicker();
@@ -289,7 +289,7 @@ export function taskRelationshipsEditor(ctx, form, { flush, changed }) {
     try {
       await patchTask(target, { [field]: value }, false, {}); // each change in the queue draws these rows
       const entry = sync.entries.get(url(target));
-      if (entry?.error || entry?.conflict) say(entry.error || "Edit retained. Review this pending save in Recovery.", true);
+      if (entry?.error || entry?.conflict) say(entry.error || "Pencils keeps your edit. Open Recovery to review the unsaved changes.", true);
       else say("");
       if (active()) changed(target);
     } catch (error) { if (active()) say(error.message, true); }
@@ -336,7 +336,7 @@ export function taskRelationshipsEditor(ctx, form, { flush, changed }) {
     try {
       if (!(await flush()))
         throw Error(
-          "Save the card's current changes before changing relationships.",
+          "Save the card's current changes before you change relationships.",
         );
       if (!active()) return;
       if (button.dataset.relationshipOpen) {

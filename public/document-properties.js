@@ -46,7 +46,7 @@ export function checkTags(input) {
   if (!Array.isArray(input) || input.length > 50) throw new Error("Tags must be a list of up to 50.");
   const seen = new Set();
   return input.map((tag) => String(tag).trim().replace(/^#/, "")).filter((tag) => {
-    if (!TAG.test(tag)) throw new Error(`“${tag}” isn't a tag: use letters, numbers, -, _ and /.`);
+    if (!TAG.test(tag)) throw new Error(`“${tag}” is not a tag: use letters, numbers, -, _ and /.`);
     const key = tag.toLocaleLowerCase();
     return !seen.has(key) && seen.add(key);
   });

@@ -73,7 +73,7 @@ export function personalSettings(ctx) {
       settingsSaveState(state, "Saved in this browser");
     } catch {
       toast(
-        "Browser storage is unavailable. Your preference could not be saved.",
+        "Browser storage is not available. Pencils did not save your preference.",
         true,
       );
     }

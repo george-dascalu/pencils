@@ -45,7 +45,7 @@ export function parseTaskQuery(text, { today = localDate() } = {}) {
   if (rules.length > 39) errors.push(`only the first 39 filters are used (${rules.length} given)`);
   const kept = rules.slice(0, 39).filter((rule) => {
     if (validQuery({ match: "all", rules: [rule] })) return true;
-    errors.push(`${rule.field} value is too long`);
+    errors.push(`${rule.field}: the value is too long`);
     return false;
   });
   return { rules: kept, done, sort, limit, errors };

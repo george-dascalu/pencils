@@ -93,7 +93,7 @@ export function taskRowEditor(ctx) {
     const entry = sync.entries.get(route("tasks", id));
     if (entry?.blocked || entry?.conflict)
       toast(
-        entry.error || "Edit retained. Open Recovery to review pending saves.",
+        entry.error || "Pencils keeps your edit. Open Recovery to review the unsaved changes.",
         true,
       );
   }

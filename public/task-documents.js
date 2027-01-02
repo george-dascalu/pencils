@@ -38,7 +38,7 @@ function linkedResources(ctx, form, { flush, kind }) {
   const active = () => !disposed && form.isConnected && state.project?.id === project;
   const linked = () => [...form.querySelectorAll(`input[name="${kind}"]`)].map((input) => input.value);
   const records = () => state[kind] || [];
-  const title = (id) => records().find((d) => d.id === id)?.title || `Unavailable ${singular}`;
+  const title = (id) => records().find((d) => d.id === id)?.title || `Unknown ${singular}`;
   function say(message = "", error = false) {
     status.textContent = message;
     status.hidden = !message;
@@ -68,7 +68,7 @@ function linkedResources(ctx, form, { flush, kind }) {
       const matches = records().filter((d) => !ids.includes(d.id) && !d.archived && (d.title || "").toLowerCase().includes(query)).slice(0, 40);
       paint(picker.querySelector(selector("options")), matches.length
         ? matches.map((d) => `<button type="button" class="task-relationship-option" data-${singular}-link-add="${esc(d.id)}"><span class="task-relationship-link">${icon(glyph)}<span class="task-relationship-title">${esc(d.title || `Untitled ${singular}`)}</span></span></button>`).join("")
-        : `<p class="field-hint">${records().length ? `No matching ${kind}.` : `This project has no ${kind} yet.`}</p>`);
+        : `<p class="field-hint">${records().length ? `No ${kind} match.` : `This project has no ${kind} yet.`}</p>`);
       positionPopover(picker, toggle.getBoundingClientRect(), { width: 320, maxHeight: 420 });
     }
   }
@@ -90,7 +90,7 @@ function linkedResources(ctx, form, { flush, kind }) {
     form.dispatchEvent(new Event("change", { bubbles: true }));
     refresh();
     const saved = await flush();
-    if (active()) say(saved ? (form.dataset.id ? `${caption} saved.` : "Saved with the card.") : `Finish saving the card before linking ${kind}.`, !saved);
+    if (active()) say(saved ? (form.dataset.id ? `${caption} saved.` : "Saved with the card.") : `Save the card before you link ${kind}.`, !saved);
   }
   async function click(event) {
     const button = event.target.closest("button");
@@ -112,7 +112,7 @@ function linkedResources(ctx, form, { flush, kind }) {
       toggle.focus();
     } else if (button.getAttribute(`data-${singular}-open`)) {
       const id = button.getAttribute(`data-${singular}-open`);
-      if (form.dataset.id && !(await flush())) return say(`Finish saving the card before opening a ${singular}.`, true);
+      if (form.dataset.id && !(await flush())) return say(`Save the card before you open a ${singular}.`, true);
       ctx.closeDialog?.(true);
       await ctx.features?.[isDocument ? "openDocument" : "openBoard"]?.(id);
     }

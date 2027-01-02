@@ -26,7 +26,7 @@ test("the Table refuses a due date before the start date, says why and puts the 
   await expect(cell("start")).toHaveAttribute("max", "2026-11-05");
   // A typed date can't turn the range around either.
   await cell("due").fill("2026-10-27");
-  await expect(page.locator(".toast.error .toast-text")).toHaveText("Start must be on or before the due date.");
+  await expect(page.locator(".toast.error .toast-text")).toHaveText("The start date must be on or before the due date.");
   await expect(cell("due")).toHaveValue("2026-11-05");
   expect((await app.store.snapshot(app.project.id)).tasks.find((t) => t.id === app.dated.id).due).toBe("2026-11-05");
 });

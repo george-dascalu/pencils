@@ -83,7 +83,7 @@ onDevices(["desktop", "ipad"], () => test("undo, redo and the view controls stay
 onDevices(["desktop", "ipad", "phone"], () => test("the board bar shows who is here as avatars that open your name", async ({ page, device }) => {
   await openBoard(page);
   const presence = page.locator(".board-toolbar > #canvas-presence > [data-pro=participant]");
-  await expect(presence).toHaveAttribute("aria-label", "Your name: George · Just you");
+  await expect(presence).toHaveAttribute("aria-label", "Your name: George · Only you");
   await expect(presence.locator(".task-assignee")).toHaveText(["Geo"]);
   const [button, avatar] = [await presence.boundingBox(), await presence.locator(".task-assignee").boundingBox()];
   expect(button.width, `${device}: compact`).toBeLessThanOrEqual(44);

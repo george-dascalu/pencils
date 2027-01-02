@@ -389,11 +389,11 @@ export function markdownDocumentEditor({ parent, text, mode = "live", renderer, 
           ...completionKeymap, { key: 'Escape', run: () => selectionTools?.escape() || false }, ...markdownKeymap, ...defaultKeymap, ...historyKeymap,
           ...searchKeymap, ...foldKeymap, indentWithTab,
         ]),
-        placeholder("Start writing…"),
+        placeholder("Write here…"),
         EditorView.contentAttributes.of({ "aria-label": "Document content", spellcheck: "true", tabindex: "0" }),
         EditorState.transactionFilter.of(tr => {
           if (documentEditAllowed(tr.startState.doc.length, tr.newDoc.length)) return tr;
-          onError(`Documents can contain up to ${DOCUMENT_CHARACTERS.toLocaleString('en-GB')} characters.`);
+          onError(`A document can have up to ${DOCUMENT_CHARACTERS.toLocaleString('en-GB')} characters.`);
           return [];
         }),
         EditorView.updateListener.of(update => { if (update.docChanged) { const changes=[];update.changes.iterChangedRanges((fromA,toA,fromB,toB)=>changes.push({fromA,toA,fromB,toB}));onChange(sourceText(update.state),changes); } selectionTools?.update({ selectionChanged: update.selectionSet }); }),

@@ -42,7 +42,7 @@ export function unscheduledList(ctx, iconSelect, name) {
   const sorted = () => sorts().some(([key]) => key === sort) ? sort : "title";
   function rows() {
     const words = (query ?? "").trim().toLowerCase(), found = cards.filter((t) => `${t.key ?? ""} ${t.title}`.toLowerCase().includes(words)).sort(ORDER[sorted()]);
-    return found.map(row).join("") || `<p class="field-hint">${cards.length ? "No card has this text." : "All matching cards are scheduled."}</p>`;
+    return found.map(row).join("") || `<p class="field-hint">${cards.length ? "No card has this text." : "All cards that match are scheduled."}</p>`;
   }
   // The calendar calls this at each draw, also while the list is closed.
   function html(undated) {

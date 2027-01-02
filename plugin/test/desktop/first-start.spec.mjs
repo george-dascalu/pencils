@@ -79,7 +79,7 @@ test.describe("the folder", () => {
     await expect(panel().getByText("The other project", { exact: true })).toBeVisible();
     await expect(rows(), "the open tab shows the same place of the new folder").toHaveCount(8, { timeout: 8000 });
     await choose(".hidden");
-    await expect(other.locator(".notice")).toContainText("Give a folder in this vault");
+    await expect(other.locator(".notice")).toContainText("Enter a folder of this vault");
     expect(await data()).toBe("Work/Pencils");
     await field().fill("Work/Pencils");
     await field().blur(); // Tab does not move the focus in the headless second window

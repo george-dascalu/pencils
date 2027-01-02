@@ -136,13 +136,13 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
     if (document.activeElement?.closest("#settings-panel [data-autosave]")) document.activeElement.blur();
     // An edit made during a save is saved after it, which needs the page.
     if (state.settingsSaving && state.settingsEdits !== state.settingsSavingEdits) {
-      toast("Wait for these settings to finish saving.");
+      toast("Wait until Pencils saves these settings.");
       return false;
     }
     const forms = [...document.querySelectorAll("#settings-panel form")];
     const stuck = state.settingsFailed || forms.some((form) => form.hasAttribute("data-autosave") && !form.checkValidity());
     const unsaved = state.settingsDirty && forms.some((form) => !form.hasAttribute("data-autosave"));
-    if ((stuck || unsaved) && !confirm(stuck ? "Discard the change that can't be saved?" : "Discard unsaved changes to this settings page?"))
+    if ((stuck || unsaved) && !confirm(stuck ? "Discard the change that Pencils cannot save?" : "Discard unsaved changes to this settings page?"))
       return false;
     clean();
     return true;
@@ -352,7 +352,7 @@ export function projectSettings(ctx, { sources, automations, personal, organisat
         await navigator.clipboard.writeText(JSON.stringify({ browser: debugEntries(), server: data && { failures: data.failures, log: data.log } }, null, 2));
         toast("Copied.");
       } catch {
-        toast("This browser doesn’t allow copying here.", true);
+        toast("You cannot copy here in this browser.", true);
       }
     };
   }

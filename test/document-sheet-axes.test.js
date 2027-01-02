@@ -43,7 +43,7 @@ test('axis actions publish durable changes, preserve no-ops and validate all mov
  e.setAxisCount('sheet-1','column',1);e.setAxisCount('sheet-1','column',200);e.setAxisCount('sheet-1','row',1);e.setAxisCount('sheet-1','row',10000);checkTable(e.snapshot(),'d-axes');
  for(const args of [['bad',0,1,0],['row',.5,1,0],['row',-1,1,0],['row',0,0,0],['row',0,.5,0]])assert.throws(()=>e.moveAxis('sheet-1',...args),/Choose rows or columns/);
  for(const before of [-1,.5,10001])assert.throws(()=>e.moveAxis('sheet-1','row',0,1,before),/position within/);
- assert.throws(()=>e.setAxisLabel('missing','row',0,'X'),/Worksheet not found/);e.setAxisLabel('sheet-1','column',0,'x'.repeat(80));
+ assert.throws(()=>e.setAxisLabel('missing','row',0,'X'),/cannot find the worksheet/);e.setAxisLabel('sheet-1','column',0,'x'.repeat(80));
 });
 test('block moves start at their actual row or column and retain order across other sheets',async t=>{
  const table=blankTable('d-blocks','Blocks');const s=table.workbook.sheets['sheet-1'];s.rowCount=6;s.columnCount=6;s.cellData=Object.fromEntries(Array.from({length:6},(_,r)=>[r,Object.fromEntries(Array.from({length:6},(_,c)=>[c,{v:r*10+c}]))]));
@@ -52,7 +52,7 @@ test('block moves start at their actual row or column and retain order across ot
  e.moveAxis('sheet-1','column',1,2,5);await e.calculated();assert.deepEqual(e.sheet('sheet-1').getRange('A1:F1').getValues()[0],[0,3,4,1,2,5]);assert.match(e.sheet('other').getRange('A1').getFormula(),/D4/);assert.equal(e.sheet('other').getRange('A1').getValue(),11);
 });
 test('filtered columns cannot move or be truncated until their filters are cleared',t=>{
- const e=setup(t);e.filters['sheet-1']={1:'20'};assert.throws(()=>e.moveAxis('sheet-1','column',1,1,4),/Clear worksheet filters/);assert.throws(()=>e.setAxisCount('sheet-1','column',1),/Clear worksheet filters/);e.moveAxis('sheet-1','row',1,1,3);e.setAxisCount('sheet-1','row',4);delete e.filters['sheet-1'];e.moveAxis('sheet-1','column',1,1,4);
+ const e=setup(t);e.filters['sheet-1']={1:'20'};assert.throws(()=>e.moveAxis('sheet-1','column',1,1,4),/Clear the worksheet filters/);assert.throws(()=>e.setAxisCount('sheet-1','column',1),/Clear the worksheet filters/);e.moveAxis('sheet-1','row',1,1,3);e.setAxisCount('sheet-1','row',4);delete e.filters['sheet-1'];e.moveAxis('sheet-1','column',1,1,4);
 });
 test('a cell exactly past the last row is outside the finite worksheet',()=>{const table=blankTable('d-axes','Axes');table.workbook.sheets['sheet-1'].cellData={100:{0:{v:'outside'}}};assert.throws(()=>checkTable(table,'d-axes'),/outside/);});
 

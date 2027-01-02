@@ -72,7 +72,7 @@ test("writer startup recovers a crash before its owner file, including migration
 test("writer guard rejects symlinks and a missing flock command without keeping a lock", async t => {
   const { root, store } = await fixture(t), guard = path.join(root, ".pencils", "writer.guard");
   await fs.rm(guard); await fs.symlink(path.join(root, "Organisations"), guard);
-  await assert.rejects(store.journal.acquire(), /Symlinks/);
+  await assert.rejects(store.journal.acquire(), /symlinks/);
   await fs.rm(guard);
   const searchPath = process.env.PATH;
   try { process.env.PATH = ""; await assert.rejects(store.journal.acquire(), { code: "ENOENT" }); }
@@ -176,7 +176,7 @@ test("history validates paths and cursors, and rebuilds old metadata without rea
   assert.equal((await store.historyPage(doc.file)).versions.length, 1);
   await assert.rejects(store.historyPage(doc.file, { cursor: "not-a-version" }), { status: 400 });
   await fs.rm(metadata); await fs.symlink(path.join(dir, `${revision}.md`), metadata);
-  await assert.rejects(store.historyPage(doc.file), /Symlinks/);
+  await assert.rejects(store.historyPage(doc.file), /symlinks/);
 });
 // F0.22-38: every save kept a full copy forever (one board's history reached 5.7 GB).
 test("history keeps every version for a day, then the newest of each hour for a week and of each day for 90 days", async t => {
@@ -225,7 +225,7 @@ test("directory backups omit private files and refuse invalid paths, symlinks an
   await assert.rejects(store.backupDirectory(1234567890123), { status: 400 });
   await assert.rejects(store.backupBytes(backup.id), { status: 413 });
   await fs.symlink(path.join(folder, "project.md"), path.join(dir, "unsafe.md"));
-  await assert.rejects(store.verifyBackup(backup.id), /Symlinks/);
+  await assert.rejects(store.verifyBackup(backup.id), /symlinks/);
   await fs.rm(path.join(dir, "unsafe.md"));
   await fs.writeFile(path.join(dir, "outside.md"), "invalid");
   await assert.rejects(store.verifyBackup(backup.id), { status: 400 });
@@ -268,11 +268,11 @@ test("recovery rejects symlinked directories and reports storage errors without 
   const backupDir = path.join(root, ".backups", "linked-backup-files.files");
   await fault("stat", backupDir, () => store.backupDirectory("linked-backup-files"));
   await fs.symlink(path.join(root, "Projects"), backupDir);
-  await assert.rejects(store.backupDirectory("linked-backup-files"), /Symlinks/);
+  await assert.rejects(store.backupDirectory("linked-backup-files"), /symlinks/);
   const empty = await store.createDocument(project.id, { title: "No versions" });
   await fs.mkdir(path.join(root, "empty"));
   await fs.symlink(path.join(root, "empty"), path.join(root, ".history", createHash("sha256").update(empty.file).digest("hex")));
-  await assert.rejects(store.historyPage(empty.file), /Symlinks/);
+  await assert.rejects(store.historyPage(empty.file), /symlinks/);
   await fs.rm(path.join(root, ".pencils", "writer.guard"));
   await fault("stat", store.journal.lock, () => store.journal.acquire());
 });

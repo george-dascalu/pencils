@@ -3,7 +3,7 @@ import { editorShown } from "./sync.js";
 // Field edits join the durable save queue without rebuilding the active editor.
 // What keeps this form from a save. The dates and the repeat name their own fault (task-time-fields.js).
 export const ownFault = (form) => [...form.querySelectorAll(":invalid")].find((field) => field.validity?.customError)?.validationMessage;
-export const saveFault = (form) => ownFault(form) || "Complete the required fields to save.";
+export const saveFault = (form) => ownFault(form) || "Fill in the necessary fields to save.";
 export function taskAutosave(
   form,
   {

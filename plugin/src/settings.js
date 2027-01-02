@@ -20,7 +20,7 @@ class Names extends Modal {
   constructor(app, plan, change) { super(app); Object.assign(this, { plan, change }); }
   onOpen() {
     this.setTitle("Names of the files");
-    this.contentEl.createEl("p", { text: "First wait until Obsidian Sync is done on all your devices, and close Obsidian on the other ones." });
+    this.contentEl.createEl("p", { text: "First wait until Obsidian Sync is done on all your devices. Then close Obsidian on the other ones." });
     const list = this.contentEl.createEl("ul", "pencils-names"), count = this.plan.length;
     for (const { from, to } of this.plan) list.createEl("li", { text: `${from} → ${to}` });
     new Setting(this.contentEl).addButton((button) => button.setButtonText("Cancel").onClick(() => this.close()))
@@ -85,7 +85,7 @@ export class Settings extends PluginSettingTab {
   }
   async apply() {
     const folder = cleanFolder(this.field.value);
-    if (!folder) return void new Notice("Give a folder in this vault. It cannot be hidden.");
+    if (!folder) return void new Notice("Enter a folder of this vault. It cannot be a hidden folder.");
     if (folder === this.pencils.folder) return;
     this.plugin.settings.folder = folder;
     await this.plugin.saveData(this.plugin.settings);

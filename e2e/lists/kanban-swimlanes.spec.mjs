@@ -119,7 +119,7 @@ test("lane grouping is remembered across reload without a named view, and an emp
   await expect(page.locator(".kanban-lane")).toHaveCount(0);
   await group(page).selectOption("priority");
   await expect(group(page)).toHaveValue("priority");
-  await page.locator("#search").fill("No matching cards");
+  await page.locator("#search").fill("No cards match");
   await page.waitForFunction(() => !document.querySelector(".kanban-card"));
   await expect(page.locator(".kanban-lane")).toHaveCount(1);
   await fits(page);

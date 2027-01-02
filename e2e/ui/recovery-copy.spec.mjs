@@ -25,14 +25,14 @@ onDevices(['desktop', 'phone'], () => {
   for (const choice of ['my', 'server']) test(`recovery names the ${choice} edits and preserves changes outside the conflict`, async ({ page }) => {
     const { project, base } = await openConflict(page);
     const dialog = page.locator('dialog[open]');
-    await expect(dialog).toContainText('This choice applies to the conflicting fields below. Other edits are combined.');
+    await expect(dialog).toContainText('This choice applies to the fields below that have a conflict. Pencils combines the other edits.');
     await expect(dialog).toContainText('Your edit: "My title"');
     await expect(dialog).toContainText('Server version: "Server title"');
     const button = dialog.getByRole('button', { name: `Use ${choice} edits`, exact: true });
     await expect(button).toBeVisible();
     expect(await button.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await button.click();
-    await expect(dialog).toContainText('No pending saves in this browser.');
+    await expect(dialog).toContainText('No unsaved changes in this browser.');
     const saved = (await app.store.snapshot(project.id)).tasks.find(t => t.id === base.id);
     expect(saved.title).toBe(choice === 'my' ? 'My title' : 'Server title');
     expect(saved.body).toBe('Description changed on the server');
@@ -46,8 +46,8 @@ onDevices(['desktop', 'phone'], () => {
     await expect(restore).toHaveAccessibleName('Restore backup');
     await restore.click();
     const confirm = page.locator('.confirm-popover');
-    await expect(confirm).toContainText('All projects and organisations will be replaced by this backup.');
-    await expect(confirm).toContainText('A backup of their current contents is created first.');
+    await expect(confirm).toContainText('This backup replaces all projects and organisations.');
+    await expect(confirm).toContainText('First, Pencils makes a backup of their current contents.');
     await expect(confirm.getByRole('button', { name: 'Restore backup', exact: true })).toBeVisible();
     expect(await confirm.evaluate(el => getComputedStyle(el).position)).toBe('fixed');
     await cancelConfirm(page);

@@ -30,7 +30,7 @@ const KINDS = {
     one: "note list", add: "Add a note list", what: ({ folder, tag, write }) => `Notes of Obsidian${folder ? ` in ${folder}` : ""}${tag ? ` with the tag #${tag.replace(/^#/, "")}` : ""}, ${write ? "changes go to the notes" : "read-only"}`,
     note: `The notes show as cards. ${READ} their names and their properties, and not their text.`, gone: "The notes do not change.",
     changes: "A new status, priority or date of a card then goes to the properties of its note. The text of the note stays as it is.",
-    fields: (dataSource, esc) => `<label class="field">Folder<input name="folder" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="500" value="${esc(dataSource?.folder || "")}" placeholder="Reading/Books"></label>
+    fields: (dataSource, esc) => `<label class="field">Folder<input name="folder" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="500" value="${esc(dataSource?.folder || "")}" placeholder="Library/Books"></label>
     <label class="field">Tag<input name="tag" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="200" value="${esc(dataSource?.tag || "")}" placeholder="book"></label>
     <p class="field-hint">Give a folder, a tag, or both. The folders and the tags below them count too.</p>
     <p class="field-hint">A card takes these properties of its note: title, status, due, start, priority, assignee and tags. A note without a status is to do. “done: true” or a status such as Done, Finished or Read puts it in Done.</p>`,
@@ -101,7 +101,7 @@ function dataSourceDialog(ctx, kind, dataSource, saved) {
     <p class="field-hint">${note}</p>
     <label class="field">${name} name<input name="title" value="${esc(dataSource?.title || "")}" placeholder="Work" maxlength="300" required autofocus></label>
     ${fields(dataSource, esc, window.pencilsHost ? "device" : "server")}
-    ${changes && (kind !== "notes" || window.pencilsHost) ? settingRow("Allow changes", (at) => settingSwitch(`${at} name="write" ${dataSource?.write ? "checked" : ""}`), { hint: changes, id: "data-source-write" }) : ""}
+    ${changes && (kind !== "notes" || window.pencilsHost) ? settingRow("Send changes back", (at) => settingSwitch(`${at} name="write" ${dataSource?.write ? "checked" : ""}`), { hint: changes, id: "data-source-write" }) : ""}
     <div class="field">${name} colour${colorPicker({ label: `${name} colour`, value: dataSource?.color || "#5b7fa6" })}</div></div>
     <div class="dialog-foot"><button type="button" class="button" data-action="dialog-close">Cancel</button><button type="submit" class="button primary">${dataSource ? "Save" : `Add the ${one}`}</button></div></form></dialog>`, "data-source");
   const form = document.querySelector("#data-source-form"), error = form.querySelector(".form-error"), submit = form.querySelector('[type="submit"]');

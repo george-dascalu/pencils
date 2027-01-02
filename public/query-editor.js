@@ -55,7 +55,7 @@ export function queryEditor(ctx, preferences, persist) {
   function open() {
     draft = structuredClone(preferences().query || { match: "all", rules: [] });
     showDialog(
-      `<dialog class="dialog wide-dialog">${dialogHead("Advanced filters")}<form id="query-form"><div class="dialog-body"><p>Combine conditions with AND and OR. These apply together with the shared and column filters. Current user uses your signed-in name.</p><div id="query-editor-rules">${rows(draft)}</div></div><div class="dialog-foot"><button type="button" class="button" data-query-clear>Clear advanced filters</button><button type="submit" class="button primary">Apply filters</button></div></form></dialog>`,
+      `<dialog class="dialog wide-dialog">${dialogHead("Advanced filters")}<form id="query-form"><div class="dialog-body"><p>Combine conditions with AND and OR. These apply together with the shared filters and the column filters. Current user uses the name that you signed in with.</p><div id="query-editor-rules">${rows(draft)}</div></div><div class="dialog-foot"><button type="button" class="button" data-query-clear>Clear advanced filters</button><button type="submit" class="button primary">Apply filters</button></div></form></dialog>`,
       "query",
     );
   }
@@ -103,7 +103,7 @@ export function queryEditor(ctx, preferences, persist) {
   document.addEventListener("submit", (e) => {
     if (e.target.id !== "query-form") return;
     e.preventDefault();
-    if (!validQuery(draft)) return toast("The filters are invalid.", true);
+    if (!validQuery(draft)) return toast("The filters are not correct. Check each condition.", true);
     const p = preferences();
     if (draft.rules.length) p.query = structuredClone(draft);
     else delete p.query;

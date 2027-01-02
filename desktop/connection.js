@@ -9,7 +9,7 @@ async function connect() {
     if (!result.ok) throw new Error(result.error);
     status.textContent = 'Connected.';
   } catch (error) {
-    status.textContent = error.message || 'Could not connect. Please try again.';
+    status.textContent = error.message || 'Pencils did not connect. Try again.';
     status.setAttribute('data-error', ''); button.textContent = 'Connect';
     button.disabled = false; cancel.disabled = false; address.readOnly = false; address.focus();
   }
@@ -24,4 +24,4 @@ api.state().then(state => {
   status.toggleAttribute('data-error', !!state.error);
   if (state.automatic) void connect();
   else address.focus();
-}).catch(() => { status.textContent = 'The connection window could not start. Close Pencils and reopen it.'; });
+}).catch(() => { status.textContent = 'The connection window did not start. Close Pencils and open it again.'; });

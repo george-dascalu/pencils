@@ -50,7 +50,7 @@ export const tasksMethods = {
       throw new Problem(400, "Related records must be up to 200 card IDs.");
     if (data.parent) validId(data.parent);
     if (data.milestone != null && typeof data.milestone !== "boolean")
-      throw new Problem(400, "Invalid milestone.");
+      throw new Problem(400, "Milestone must be true or false.");
     if (
       data.assignee != null &&
       (typeof data.assignee !== "string" || data.assignee.length > 100)
@@ -185,7 +185,7 @@ export const tasksMethods = {
     const children = [];
     for (const child of input.subtasks) {
       if (!child || typeof child !== "object" || Array.isArray(child))
-        throw new Problem(400, "Invalid subtask.");
+        throw new Problem(400, "The subtask is not correct.");
       children.push(
         await this.createTask(
           project,
@@ -223,7 +223,7 @@ export const tasksMethods = {
         typeof input.creation_request !== "string" ||
         !/^[\w-]{1,100}$/.test(input.creation_request)
       )
-        throw new Problem(400, "Invalid creation request.");
+        throw new Problem(400, "The creation request is not correct.");
       const existing = await this.requestedTask(project, "creation_request", input.creation_request);
       if (existing) return existing;
     }
@@ -233,7 +233,7 @@ export const tasksMethods = {
         !/^canvas:[\w-]+:[\w-]+$/.test(input.canvas_source) ||
         input.canvas_source.length > 200
       )
-        throw new Problem(400, "Invalid canvas source.");
+        throw new Problem(400, "The canvas source is not correct.");
       const existing = await this.requestedTask(project, "canvas_source", input.canvas_source);
       if (existing) return existing;
     }
@@ -326,7 +326,7 @@ export const tasksMethods = {
         )
           throw new Problem(
             403,
-            "This field belongs to a connected source. Use Publish to source or edit it in the source, then sync.",
+            "This field belongs to a connected source. Use Publish to source, or change it in the source and then sync.",
           );
     }
     const data = { ...current.data, updated: now() };
@@ -496,7 +496,7 @@ export const tasksMethods = {
     if (warnings.length)
       throw new Problem(
         409,
-        "Repair unreadable card files before removing cards.",
+        "Repair the card files that Pencils cannot read before you remove cards.",
       );
     if (items.some((t) => t.parent === id))
       throw new Problem(400, "Move or remove the subtasks first.");

@@ -72,7 +72,7 @@ onDevices(["phone"], () => {
     await page.locator('[data-phone-category="navigate"]').click();
     await page.locator("#board-expand").click();
     await expect(page.locator(".canvas.board-expanded")).toBeVisible();
-    const menu = page.getByRole("button", { name: "Toggle sidebar", exact: true });
+    const menu = page.getByRole("button", { name: "Show or hide sidebar", exact: true });
     const box = await menu.boundingBox();
     expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest(".mobile-menu"), [box.x + box.width / 2, box.y + box.height / 2]), "nothing covers the menu button").toBe(true);
     await menu.click();

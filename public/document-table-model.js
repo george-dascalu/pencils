@@ -9,7 +9,7 @@ function fill(model) {
   dimensions(model.rows,model.columns);
   const used = new Uint8Array(model.rows*model.columns);
   for (const cell of model.cells) {
-    if (![cell.row,cell.column,cell.rows,cell.columns].every(Number.isInteger) || cell.row<0 || cell.column<0 || cell.rows<1 || cell.columns<1 || cell.row+cell.rows>model.rows || cell.column+cell.columns>model.columns || typeof cell.value!=='string') fail('Invalid table cell.');
+    if (![cell.row,cell.column,cell.rows,cell.columns].every(Number.isInteger) || cell.row<0 || cell.column<0 || cell.rows<1 || cell.columns<1 || cell.row+cell.rows>model.rows || cell.column+cell.columns>model.columns || typeof cell.value!=='string') fail('A table cell is not correct.');
     for(let r=cell.row;r<cell.row+cell.rows;r++)for(let c=cell.column;c<cell.column+cell.columns;c++){const at=r*model.columns+c;if(used[at])fail('Merged cells must not overlap.');used[at]=1;}
   }
   for(let r=0;r<model.rows;r++)for(let c=0;c<model.columns;c++)if(!used[r*model.columns+c])model.cells.push({id:`cell-${model.nextId++}`,row:r,column:c,rows:1,columns:1,value:''});

@@ -60,7 +60,7 @@ export function draftAutosave(
       } else {
         const n = node();
         if (!n || n.type !== "draft" || n.locked)
-          throw new Error("This draft is no longer editable.");
+          throw new Error("You can no longer edit this draft.");
         ctx.changeBoard(
           () => {
             n.draft = { ...n.draft, ...draftTaskFields(changes) };

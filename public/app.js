@@ -573,7 +573,7 @@ async function request(url, options) {
     reachable(false);
     recordFailure({ kind: "request", method, url: `/api${url.split("?")[0]}`, status: 0, message: "No answer from the server." });
     throw new Error(
-      "Cannot reach the local server. Keep it running and stay connected to its network.",
+      "Pencils cannot reach the local server. Make sure that the server runs. Stay connected to its network.",
     );
   }
   reachable(!copy);
@@ -729,7 +729,7 @@ function canNavigate() {
   if (state.boardTaskEditor && !closeDialog(false, { confirmDirty: false }))
     return false;
   if (state.loading) {
-    toast("Wait for the current changes to finish saving.");
+    toast("Wait until Pencils saves the current changes.");
     return false;
   }
   return true;
@@ -852,7 +852,7 @@ async function refresh(render = true, shouldApply = () => true, { quiet = false 
       if(error.status===401){await features.sessionEnded(true).catch(()=>{});throw error;}
       closeDialog(true);clearProject();state.projects=state.projects.filter(p=>p.id!==projectId);
       await boot();
-      toast("Project access is no longer available. Sign in with an authorised account or ask the workspace administrator.",true);
+      toast("You no longer have access to this project. Sign in with an authorised account, or ask the workspace administrator.",true);
     }
     throw error;
   }
@@ -1061,8 +1061,8 @@ function renderAppNow() {
       <div class="side-footer"><span class="dot"></span>Local workspace${headerStatus.versionHTML()}</div></div>
     </aside>
     <main class="main">
-      <header class="topbar"><div class="breadcrumb"><button class="icon-button mobile-menu" data-action="menu" aria-label="Toggle sidebar" aria-controls="workspace-sidebar" aria-expanded="${state.menu}">${icon("menu")}</button>${(p ? state.view === "settings" : state.directoryPage === "settings") ? `<button type="button" class="icon-button settings-back" data-action="settings-close" aria-label="${settingsBack}" title="${settingsBack}">${icon("arrow-left")}</button>` : ""}<strong ${p ? 'role="heading" aria-level="1"' : ""}>${esc(p?.title || (state.helpArticle ? "Help" : state.directoryPage ? label(state.directoryPage) : "Home"))}</strong></div>${p || (!state.helpArticle && !state.directoryPage && homeProject()) ? projectNavigationHTML() : ""}<div class="top-actions">${p ? newMenuHTML(true) : ""}${window.pencilsHost ? "" : appStatusHTML()}</div></header>
-      <div class="page-notices">${window.pencilsHost ? appStatusHTML() : ""}${!state.online || offlineCopy.active ? `<div class="connection-banner" ${offlineCopy.active ? "data-copy-line" : "data-away-line"}>${offlineCopy.active ? esc(copyBanner(offlineCopy.at(p?.id), state.online, features.copyHeldHere())) : "Local server unavailable. Reconnect to its network to save changes."}</div>` : ""}${p && !state.helpArticle && state.directoryPage !== "settings" ? projectNotices() : ""}</div>
+      <header class="topbar"><div class="breadcrumb"><button class="icon-button mobile-menu" data-action="menu" aria-label="Show or hide sidebar" aria-controls="workspace-sidebar" aria-expanded="${state.menu}">${icon("menu")}</button>${(p ? state.view === "settings" : state.directoryPage === "settings") ? `<button type="button" class="icon-button settings-back" data-action="settings-close" aria-label="${settingsBack}" title="${settingsBack}">${icon("arrow-left")}</button>` : ""}<strong ${p ? 'role="heading" aria-level="1"' : ""}>${esc(p?.title || (state.helpArticle ? "Help" : state.directoryPage ? label(state.directoryPage) : "Home"))}</strong></div>${p || (!state.helpArticle && !state.directoryPage && homeProject()) ? projectNavigationHTML() : ""}<div class="top-actions">${p ? newMenuHTML(true) : ""}${window.pencilsHost ? "" : appStatusHTML()}</div></header>
+      <div class="page-notices">${window.pencilsHost ? appStatusHTML() : ""}${!state.online || offlineCopy.active ? `<div class="connection-banner" ${offlineCopy.active ? "data-copy-line" : "data-away-line"}>${offlineCopy.active ? esc(copyBanner(offlineCopy.at(p?.id), state.online, features.copyHeldHere())) : "The local server is not available. Connect to its network again to save changes."}</div>` : ""}${p && !state.helpArticle && state.directoryPage !== "settings" ? projectNotices() : ""}</div>
       ${state.helpArticle ? help.helpPageHTML(state.helpArticle, { esc, icon }) : state.directoryPage === "settings" ? '<div id="view-toolbar"></div><section id="view-content" class="content"></section>' : p ? projectPage() : features.homeHTML()}
     </main></div>`;
   // Redrawing the same view patches the page around it (F0.22-41); the view fills its own parts after.
@@ -1129,7 +1129,7 @@ function welcomePage(panel) {
       const description = String(project.body || "").split("\n").find((line) => line.trim());
       return `<button class="project-card" id="home-row-${esc(panel)}-${esc(project.id)}" data-action="project-open" data-id="${esc(project.id)}"><span class="project-mark" style="background:${safeColor(project.color)}"></span><span class="project-card-copy"><strong>${esc(project.title)}</strong>${description ? `<small>${esc(description)}</small>` : ""}</span>${icon("arrow")}</button>`;
     }).join("")}</div>`;
-  return `${warningsHTML(state.globalWarnings)}<div class="home-projects-empty"><p>Bring your projects, plans, and scattered ideas together. An open canvas for your work, with Markdown at its heart.</p><div class="welcome-actions"><button class="button primary" data-action="project-new">${icon("plus")}Create a project</button><button class="button" data-action="demo">Explore an example ${icon("arrow")}</button></div></div>`;
+  return `${warningsHTML(state.globalWarnings)}<div class="home-projects-empty"><p>Keep your projects, plans and ideas in one place. Pencils is an open canvas for your work, with Markdown at its heart.</p><div class="welcome-actions"><button class="button primary" data-action="project-new">${icon("plus")}Create a project</button><button class="button" data-action="demo">Explore an example ${icon("arrow")}</button></div></div>`;
 }
 
 function warningsHTML(warnings) {
@@ -1255,7 +1255,7 @@ function renderViewNow(onlyContent) {
       if (state.project?.id === project && state.view === view) renderView();
     }).catch(error => {
       if (state.project?.id === project && state.view === view)
-        $("#view-content").innerHTML = `<p role="alert">This view could not load. Retry the connection, or reload to use the latest app version.</p><button class="button" data-action="view" data-view="${esc(view)}">Retry opening view</button> <button class="button" data-action="reload-app">Reload app</button>`;
+        $("#view-content").innerHTML = `<p role="alert">This view did not load. Try the connection again, or reload to get the latest app version.</p><button class="button" data-action="view" data-view="${esc(view)}">Open view again</button> <button class="button" data-action="reload-app">Reload app</button>`;
     });
     return;
   }
@@ -1325,7 +1325,7 @@ function renderViewNow(onlyContent) {
   const view =
     !tasks.length &&
     !["kanban", "overview", "capacity", "table", "timeline", "calendar"].includes(state.view)
-      ? `<div class="empty">${icon("leaf")}<h2>${state.tasks.length ? "No matching cards" : noCards(state)?.[0] || "Create your first card"}</h2><p>${state.tasks.length ? "No cards match the current filters. Archived cards are hidden unless Include archived is selected." : noCards(state)?.[1] || (["list", "tree"].includes(state.view) ? "Choose New → Card to add your first card." : "Add your first card, then make the plan your own.")}</p>${state.tasks.length ? '<button class="button soft" data-action="filters-reset">Clear filters</button>' : ["list", "tree"].includes(state.view) ? "" : '<button class="button soft" data-action="task-new">${icon("plus")}Add a card</button>'}</div>`
+      ? `<div class="empty">${icon("leaf")}<h2>${state.tasks.length ? "No cards match" : noCards(state)?.[0] || "Create your first card"}</h2><p>${state.tasks.length ? "No cards match the current filters. Archived cards show only when you select Include archived." : noCards(state)?.[1] || (["list", "tree"].includes(state.view) ? "Choose New → Card to add your first card." : "Add your first card. Then make the plan your own.")}</p>${state.tasks.length ? '<button class="button soft" data-action="filters-reset">Clear filters</button>' : ["list", "tree"].includes(state.view) ? "" : '<button class="button soft" data-action="task-new">${icon("plus")}Add a card</button>'}</div>`
       : renderers[state.view](tasks);
   setHTML(content, view.html ?? view, morphPage());
   const controls = $(".view-controls");
@@ -1448,7 +1448,7 @@ function closeDialog(force = false, { confirmDirty = true, keepDraft = false, re
         notice = document.createElement("div");
         notice.className = "task-close-notice";
         notice.setAttribute("role", "alert");
-        notice.innerHTML = '<p></p><button type="button" class="button small" data-keep-editing>Keep editing</button><button type="button" class="button small" data-keep-draft>Keep draft and close</button>';
+        notice.innerHTML = '<p></p><button type="button" class="button small" data-keep-editing>Continue to edit</button><button type="button" class="button small" data-keep-draft>Keep draft and close</button>';
         form.querySelector(".dialog-body").prepend(notice);
         notice.querySelector("[data-keep-editing]").onclick = () => {
           notice.remove();
@@ -1475,7 +1475,7 @@ function closeDialog(force = false, { confirmDirty = true, keepDraft = false, re
     confirmDirty &&
     state.dirty &&
     !confirm(
-      "Close this editor? Your draft will remain available in this browser.",
+      "Close this editor? Your draft stays in this browser.",
     )
   )
     return;
@@ -1568,19 +1568,19 @@ function navigationSnapshot() {
 async function restoreNavigation(entry, stillCurrent = () => true) {
   if (!features.settingsCanLeave()) return false;
   if (state.loading || state.toolDragging || state.kanbanDragging || state.taskReordering) {
-    toast("Finish the current action before navigating back.");
+    toast("Finish the current action before you go back.");
     return false;
   }
   setLoading(true);
   state.navigation++;
   try {
     if (!(await features.flushTask())) {
-      toast("Finish saving this card before leaving it.", true);
+      toast("This card is not saved. Save it before you leave it.", true);
       return false;
     }
     await boardQueue;
     if (state.boardConflict) {
-      toast("Review the board’s conflicting edits in Recovery & backups before leaving this page.", true);
+      toast("Before you leave this page, review the edit conflicts of the board in Recovery & backups.", true);
       return false;
     }
     if (!stillCurrent()) return false;
@@ -1904,7 +1904,7 @@ function changeCardProject(select) {
   // Files and other cards belong to the project that the form had.
   if (/attachments\/a-/.test(data.body + JSON.stringify(data.notes)) || data.parent || data.dependencies.length || data.related_records.length) {
     select.value = state.dialogTask.project;
-    return toast("This card has files or relations in the first project. Remove them, and then choose another project.", true);
+    return toast("This card has files or relations in the first project. Remove them. Then choose another project.", true);
   }
   taskDialog(null, { ...data, project: value, createAnother: data.createAnother === "on" }, true);
   state.dirty = true;
@@ -1926,7 +1926,7 @@ async function openHelp(article = "start") {
 // draws itself gives its own ({}: it shows the record).
 async function patchTask(id, changes, rerender = true, shown = null) {
   const t = task(id);
-  if (!t) throw new Error("Card no longer exists.");
+  if (!t) throw new Error("The card no longer exists.");
   if (readOnlyCard(t)) return patchOutside(t, changes, rerender);
   const config = configOf(state.config, t);
   if (changes.status && !canTransition(config, t.status, changes.status))
@@ -2011,11 +2011,11 @@ function boardView() {
   const b = board();
   if (!b)
     return `<div class="empty">${icon("board")}<h2>A little room to think.</h2><p>Create a canvas to connect your cards and ideas.</p><button class="button primary" data-action="board-new">Create a canvas</button></div>`;
-  return `<div class="canvas ${state.tool === "hand" ? "pan-mode" : state.tool === "connect" ? "connect-mode" : ""}" id="canvas" tabindex="0" aria-label="Freeform project canvas. Use tools to add objects, drag to move them, and double-click to edit.">
+  return `<div class="canvas ${state.tool === "hand" ? "pan-mode" : state.tool === "connect" ? "connect-mode" : ""}" id="canvas" tabindex="0" aria-label="Freeform project canvas. Use the tools to add objects. Drag to move them. Double-click to edit.">
     <div class="canvas-world" id="canvas-world"><svg class="canvas-lines" id="canvas-lines">${edgesHTML(b)}</svg>${features.canvasNodes(b).map(nodeHTML).join("")}</div>
     ${boardToolsHTML()}
     ${boardTaskPanelHTML()}${selectionHTML()}
-    ${!b.nodes.length ? '<div class="board-empty"><h3>Give your ideas a little room.</h3><p>Add notes, cards, images or shapes.<br>Drop image files here to get started.</p></div>' : ""}</div>`;
+    ${!b.nodes.length ? '<div class="board-empty"><h3>Give your ideas a little room.</h3><p>Add notes, cards, images or shapes.<br>Drop image files here to start.</p></div>' : ""}</div>`;
 }
 function selectionHTML() {
   return state.selectedEdge
@@ -2025,7 +2025,7 @@ function selectionHTML() {
 function nodeHTML(n) {
   const t = n.type === "task" ? task(n.task) : null;
   const availability = boardTaskState(n, t, state.taskAvailability);
-  return `<div class="board-node ${esc(visualNodeType(n))} ${isTaskNote(n) ? "task-as-note" : ""} ${n.id === state.selectedNode ? "selected" : ""}" data-node="${esc(n.id)}" tabindex="0" role="group" aria-label="${esc(n.type === "task" ? t?.title || "Missing card" : n.text || n.type)}" style="--node-text-align:${textAlignment(n)};left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px;${n.color && n.type !== "draw" ? `background:${safeColor(n.color)};` : ""}">${n.type === "task" && !t ? unavailableTaskHTML(n, availability, { esc, icon }) : isTaskNote(n) ? `<div class="node-text">${esc(t?.title || "Note unavailable")}</div>` : n.type === "task" ? `${t ? `${typeHTML(t)}<span class="task-title">${esc(t.title)}</span><div class="board-task-bottom"><span class="task-type"><span class="status-dot ${esc(t.status)}" ${taskColorAttributes(state, "status", t.status)}></span>${esc(statusNames[t.status])}</span>${assigneeHTML(t)}</div>` : '<span class="task-title">Card was removed</span><span class="field-hint">Remove this card from the canvas.</span>'}` : `<div class="node-text">${esc(n.text)}</div>`}</div>`;
+  return `<div class="board-node ${esc(visualNodeType(n))} ${isTaskNote(n) ? "task-as-note" : ""} ${n.id === state.selectedNode ? "selected" : ""}" data-node="${esc(n.id)}" tabindex="0" role="group" aria-label="${esc(n.type === "task" ? t?.title || "Card not found" : n.text || n.type)}" style="--node-text-align:${textAlignment(n)};left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px;${n.color && n.type !== "draw" ? `background:${safeColor(n.color)};` : ""}">${n.type === "task" && !t ? unavailableTaskHTML(n, availability, { esc, icon }) : isTaskNote(n) ? `<div class="node-text">${esc(t?.title || "Note not available")}</div>` : n.type === "task" ? `${t ? `${typeHTML(t)}<span class="task-title">${esc(t.title)}</span><div class="board-task-bottom"><span class="task-type"><span class="status-dot ${esc(t.status)}" ${taskColorAttributes(state, "status", t.status)}></span>${esc(statusNames[t.status])}</span>${assigneeHTML(t)}</div>` : '<span class="task-title">Card was removed</span><span class="field-hint">Remove this card from the canvas.</span>'}` : `<div class="node-text">${esc(n.text)}</div>`}</div>`;
 }
 function edgesHTML(b) {
   return features.canvasEdges(b);
@@ -2298,7 +2298,7 @@ function boardTaskResultsHTML() {
           : t.assignee === f.assignee)) &&
       (!f.placement || current.has(t.id) === (f.placement === "on")),
   );
-  return `<p class="field-hint">${tasks.length} ${tasks.length === 1 ? "card" : "cards"}</p><div class="task-picker-list">${tasks.map((t) => `<button type="button" class="board-pick" data-action="board-pick" data-id="${esc(t.id)}" aria-label="Add ${esc(t.key || "")} ${esc(t.title)} to board">${typeIcon(icon, state.config, t.type)}<span><small>${esc(t.key || t.id)} · ${esc(statusNames[t.status] || t.status)}</small><strong>${esc(t.title)}</strong><small>${current.has(t.id) ? "On board · Add another card" : esc(t.assignee || "Unassigned")}</small></span>${icon("plus")}</button>`).join("") || '<p id="task-picker-empty">No matching cards.</p>'}</div>`;
+  return `<p class="field-hint">${tasks.length} ${tasks.length === 1 ? "card" : "cards"}</p><div class="task-picker-list">${tasks.map((t) => `<button type="button" class="board-pick" data-action="board-pick" data-id="${esc(t.id)}" aria-label="Add ${esc(t.key || "")} ${esc(t.title)} to board">${typeIcon(icon, state.config, t.type)}<span><small>${esc(t.key || t.id)} · ${esc(statusNames[t.status] || t.status)}</small><strong>${esc(t.title)}</strong><small>${current.has(t.id) ? "On board · Add another card" : esc(t.assignee || "Unassigned")}</small></span>${icon("plus")}</button>`).join("") || '<p id="task-picker-empty">No cards match.</p>'}</div>`;
 }
 function toggleBoardTasks() {
   if (!board()) return;
@@ -2472,7 +2472,7 @@ document.addEventListener("click", async (event) => {
       case "task-delete":
         if (!(await features.flushTask())) return;
         if (
-          await confirmAction({ anchor: el, title: "Delete this card?", message: "It stays in Settings → Trash for 30 days, then is deleted for good.", confirmLabel: "Delete card", danger: true })
+          await confirmAction({ anchor: el, title: "Delete this card?", message: "It stays in Settings → Trash for 30 days. Then Pencils deletes it for good.", confirmLabel: "Delete card", danger: true })
         ) {
           await api(route("tasks", id), {
             method: "DELETE",
@@ -2592,7 +2592,7 @@ document.addEventListener("click", async (event) => {
         break;
       case "node-delete":
         if (board()?.nodes.find((n) => n.id === state.selectedNode)?.locked) {
-          toast("Unlock the object before deleting it.");
+          toast("Unlock the object before you delete it.");
           break;
         }
         changeBoard((b) => {
@@ -2627,7 +2627,7 @@ document.addEventListener("click", async (event) => {
         break;
       case "board-reload":
         if (
-          await confirmAction({ anchor: el, title: "Reload this board from disk?", message: "Unsaved board edits will be discarded.", confirmLabel: "Reload" })
+          await confirmAction({ anchor: el, title: "Reload this board from disk?", message: "You will lose the board edits that are not saved.", confirmLabel: "Reload" })
         ) {
           await boardQueue;
           state.boardConflict = false;
@@ -2689,7 +2689,7 @@ document.addEventListener("submit", async (event) => {
       await boardQueue;
       if (state.boardConflict)
         throw new Error(
-          "Resolve the unsaved canvas changes before changing organisations.",
+          "Before you change organisations, resolve the canvas changes that are not saved.",
         );
       // Only forms with the Teams and People editors send these; others leave them as they are.
       if ("people" in data) data.people = JSON.parse(data.people || "[]");
@@ -2782,7 +2782,7 @@ document.addEventListener("submit", async (event) => {
         );
         if (sync.entries.has(route("tasks", id)))
           throw new Error(
-            "Your draft is retained. Open Recovery to resolve a conflict, or wait for the connection to return.",
+            "Pencils keeps your draft. Open Recovery to resolve a conflict, or wait for the connection to return.",
           );
       } else {
         const created = await api(route("tasks"), {
@@ -2840,7 +2840,7 @@ document.addEventListener("submit", async (event) => {
       data.w = Math.max(minimum.w, data.w);
       data.h = Math.max(minimum.h, data.h);
       if (state.boardConflict)
-        throw new Error("Review the board’s conflicting edits in Recovery & backups before saving objects.");
+        throw new Error("Before you save objects, review the edit conflicts of the board in Recovery & backups.");
       changeBoard((b) =>
         Object.assign(
           b.nodes.find((n) => n.id === form.dataset.id),
@@ -2852,7 +2852,7 @@ document.addEventListener("submit", async (event) => {
       await boardQueue;
       if (state.boardConflict)
         throw new Error(
-          "Review the board’s conflicting edits in Recovery & backups before switching boards.",
+          "Before you switch boards, review the edit conflicts of the board in Recovery & backups.",
         );
       const rename = form.dataset.rename === "true",
         b = board();
@@ -2937,7 +2937,7 @@ document.addEventListener("change", async (event) => {
       // A range that ends before it starts can't be saved: say why and put the date back.
       if (["start", "due"].includes(field) && next.start && next.due && next.start > next.due) {
         el.value = t[field] ?? "";
-        toast("Start must be on or before the due date.", true);
+        toast("The start date must be on or before the due date.", true);
         return;
       }
       el.disabled = true;
@@ -2958,7 +2958,7 @@ document.addEventListener("change", async (event) => {
       // A save the server refused says why; one waiting to retry points to Recovery.
       const entry = sync.entries.get(route("tasks", id)), refused = !!(entry?.blocked || entry?.conflict);
       if (entry) toast(
-        refused && entry.error ? entry.error : "Edit retained. Open Recovery to review pending saves.",
+        refused && entry.error ? entry.error : "Pencils keeps your edit. Open Recovery to review the unsaved changes.",
         refused,
       );
     }
@@ -3373,5 +3373,5 @@ watchAppVersion(version => {
   state.serverAppVersion = version;
   updateSaveState();
   // The browser's own leave prompt guards unsaved edits and queued saves; this asks for the rest.
-  applyUpdate(version, unsent, icon("close"), (button) => !(hasUnsentWork() || hasTypedText()) || confirmAction({ anchor: button, title: "Reload now?", message: "Text and drawings that are not saved or sent are lost.", confirmLabel: "Reload", cancelLabel: "Not now" }));
+  applyUpdate(version, unsent, icon("close"), (button) => !(hasUnsentWork() || hasTypedText()) || confirmAction({ anchor: button, title: "Reload now?", message: "You will lose the text and drawings that are not saved or sent.", confirmLabel: "Reload", cancelLabel: "Not now" }));
 });

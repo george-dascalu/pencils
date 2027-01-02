@@ -76,7 +76,7 @@ export function schema(value = DEFAULT_SCHEMA) {
       )
     )
       fail(
-        "Status names must belong to the workflow and contain 1–100 characters.",
+        "Status names must belong to the workflow and have 1–100 characters.",
       );
   }
   if (result.transitions != null) {
@@ -87,7 +87,7 @@ export function schema(value = DEFAULT_SCHEMA) {
         (id) => !result.statuses.includes(id),
       )
     )
-      fail("Workflow rules must reference existing statuses.");
+      fail("Workflow rules must use statuses that exist.");
     for (const id of result.statuses) {
       const targets = result.transitions[id];
       if (
@@ -97,13 +97,13 @@ export function schema(value = DEFAULT_SCHEMA) {
         targets.some((to) => !result.statuses.includes(to) || to === id)
       )
         fail(
-          "Each status needs a list of unique allowed destinations; use an empty list for no outgoing moves.",
+          "Each status must have a list of destinations, each one time. Use an empty list for a status with no moves out.",
         );
     }
   }
   // The person the project's new cards start assigned to (F0.22-25), by id.
   if (result.default_assignee != null && (typeof result.default_assignee !== "string" || !/^[\w-]{1,100}$/.test(result.default_assignee)))
-    fail("Choose a person to auto-assign new cards to.");
+    fail("Choose the person who gets new cards.");
   // The project's tags (F0.21-73), in order, each with an optional colour.
   if (result.tags != null) {
     const names = Array.isArray(result.tags) ? result.tags.map((t) => t?.name) : null;
@@ -113,7 +113,7 @@ export function schema(value = DEFAULT_SCHEMA) {
         typeof t.name !== "string" || !t.name || t.name !== t.name.trim() || t.name.length > 80 || t.name.includes(",") ||
         (t.color != null && (typeof t.color !== "string" || !/^#[0-9a-f]{6}$/i.test(t.color))))
     )
-      fail("Tags need unique names of 1–80 characters without commas, and #rrggbb colours.");
+      fail("Tags must have unique names of 1–80 characters without commas, and #rrggbb colours.");
   }
   if (result.priority_colors != null) {
     const colors = result.priority_colors;
@@ -128,7 +128,7 @@ export function schema(value = DEFAULT_SCHEMA) {
   for (const [key, valid, name] of [
     ["type_colors", (v) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v), "Card type colours must be #rrggbb colours."],
     ["type_colors_dark", (v) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v), "Card type colours must be #rrggbb colours."],
-    ["type_icons", (v) => TYPE_ICONS.includes(v), "Card type icons must be ones the app offers."],
+    ["type_icons", (v) => TYPE_ICONS.includes(v), "Card type icons must be icons that the app offers."],
   ]) {
     if (result[key] == null) continue;
     if (typeof result[key] !== "object" || Array.isArray(result[key]) || Object.values(result[key]).some((v) => !valid(v))) fail(name);
@@ -160,7 +160,7 @@ export function schema(value = DEFAULT_SCHEMA) {
       result.types.some((t) => !types(h.children[t]))
     )
       fail(
-        "Card hierarchy rules must list existing parent and child types, and types allowed without a parent.",
+        "Card hierarchy rules must list parent and child types that exist, and types that can have no parent.",
       );
   }
   if (
@@ -169,7 +169,7 @@ export function schema(value = DEFAULT_SCHEMA) {
       result.off.some((f) => !CARD_FIELDS.some(([key]) => key === f)) ||
       new Set(result.off).size !== result.off.length)
   )
-    fail("Only built-in card fields can be turned off, each once.");
+    fail("You can turn off only built-in card fields, each one time.");
   const views = VIEW_GROUPS.flatMap(([, , list]) => list);
   if (
     result.views_off != null &&
@@ -177,14 +177,14 @@ export function schema(value = DEFAULT_SCHEMA) {
       result.views_off.some((v) => !views.includes(v)) ||
       new Set(result.views_off).size !== result.views_off.length)
   )
-    fail("Only the project's views can be turned off, each once; Overview stays.");
+    fail("You can turn off only the views of the project, each one time. Overview stays.");
   if (
     result.create_off != null &&
     (!Array.isArray(result.create_off) ||
       result.create_off.some((part) => !NEW_CARD_PARTS.some(([key]) => key === part)) ||
       new Set(result.create_off).size !== result.create_off.length)
   )
-    fail("Only the New card form's own parts can be left out of it, each once; the title stays.");
+    fail("You can leave out only the parts of the New card form, each one time. The title stays.");
   if (!Array.isArray(result.fields) || result.fields.length > 40)
     fail("A project supports up to 40 custom fields.");
   const ids = new Set();
@@ -197,7 +197,7 @@ export function schema(value = DEFAULT_SCHEMA) {
       !["text", "number", "date", "select", "checkbox"].includes(field.type)
     )
       fail(
-        "Each custom field needs a unique identifier, name and supported type.",
+        "Each custom field must have a unique identifier, a name and a supported type.",
       );
     ids.add(field.id);
     if (
@@ -206,7 +206,7 @@ export function schema(value = DEFAULT_SCHEMA) {
         field.options.length > 100 ||
         field.options.some((v) => !short(v)))
     )
-      fail("Select fields need a list of options.");
+      fail("Select fields must have a list of options.");
   }
   return result;
 }
@@ -223,16 +223,16 @@ export function validDate(value) {
 // A card with one time starts and ends at that minute (F0.25-20). Versions with form 2 of the files cannot read it.
 export const oneTime = (data) => Boolean(data?.start_time) && data.start === data.due && data.start_time === data.due_time;
 export function validateDates(data) {
-  if (!validDate(data.start)) fail("Start must be a valid date.");
+  if (!validDate(data.start)) fail("The start date must be a valid date.");
   if (data.start_time != null && data.start_time !== "" || data.due_time != null && data.due_time !== "") {
     const time = value => typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
     if (!data.start || !data.due || !validDate(data.due) || !time(data.start_time) || !time(data.due_time))
-      fail("Timed cards need start and due dates and times in HH:mm format.");
+      fail("Timed cards must have start and due dates, and times in HH:mm format.");
     if (`${data.start}T${data.start_time}` > `${data.due}T${data.due_time}`)
-      fail("End time must not be before the start time.");
+      fail("The end time must not be before the start time.");
   }
   if (data.start && data.due && data.start > data.due)
-    fail("Start must be on or before the due date.");
+    fail("The start date must be on or before the due date.");
 }
 export function validateExtras(data, config) {
   validateDates(data);
@@ -242,9 +242,9 @@ export function validateExtras(data, config) {
       data.estimate < 0 ||
       data.estimate > 1e8)
   )
-    fail("Estimate must be a non-negative number.");
+    fail("The estimate must be 0 or a larger number.");
   if (data.order != null && !Number.isFinite(data.order))
-    fail("Order must be a number.");
+    fail("The order must be a number.");
   // A place on the Week board's Unscheduled board (F0.22-54): x and y in pixels and a layer, or a
   // column and a row from the grid 0.22.53 kept.
   const backlog = data.backlog, keys = backlog && typeof backlog === "object" ? Object.keys(backlog).sort().join() : "";
@@ -287,7 +287,7 @@ export function validateExtras(data, config) {
   if (!validTaskNotes(data.notes))
     fail('Notes must be up to 200 unique notes, each with a note ID and Markdown text up to 200,000 characters (1,000,000 total).');
   if (data.recurrence != null && !validRepeat(data.recurrence))
-    fail("Recurrence needs a day, week or month interval between 1 and 365.");
+    fail("A repeat must have an interval of 1 to 365 days, weeks or months.");
   const fields = data.fields ?? {};
   if (
     !fields ||
@@ -307,7 +307,7 @@ export function validateExtras(data, config) {
       (field.type === "date" && !validDate(value)) ||
       (field.type === "select" && !field.options.includes(value))
     )
-      fail(`Invalid value for ${field.name}.`);
+      fail(`The value for ${field.name} is not correct.`);
   }
   if (
     data.comments != null &&
@@ -322,7 +322,7 @@ export function validateExtras(data, config) {
           c.author.length > 100,
       ))
   )
-    fail("Invalid comments.");
+    fail("The comments are not correct.");
 }
 export function validateViews(views) {
   if (!Array.isArray(views) || views.length > 100)
@@ -346,31 +346,31 @@ export function validateViews(views) {
       ].includes(view.view) ||
       JSON.stringify(view).length > 50000
     )
-      fail("Invalid saved view.");
+      fail("The saved view is not correct.");
     for (const key of ["search", "status", "type", "sort", "groupBy"]) {
       if (
         view[key] != null &&
         (typeof view[key] !== "string" || view[key].length > 300)
       )
-        fail("Invalid saved view filter.");
+        fail("The filter of the saved view is not correct.");
     }
     if (view.kanbanGroupBy != null && !["none", "assignee", "priority", "type"].includes(view.kanbanGroupBy))
-      fail("Invalid Kanban swimlanes.");
+      fail("The Kanban swimlanes are not correct.");
     if (view.table != null && !validTablePreferences(view.table))
-      fail("Invalid saved table view.");
+      fail("The saved table view is not correct.");
     if (view.sortDir != null && ![1, -1].includes(view.sortDir))
-      fail("Invalid saved view sort direction.");
+      fail("The sort direction of the saved view is not correct.");
     if (view.filters != null) {
       if (typeof view.filters !== "object" || Array.isArray(view.filters))
-        fail("Invalid saved view filters.");
+        fail("The filters of the saved view are not correct.");
       for (const key of ["assignee", "tag", "due"]) {
         if (view.filters[key] != null && typeof view.filters[key] !== "string")
-          fail("Invalid saved view filter.");
+          fail("The filter of the saved view is not correct.");
       }
     }
     if (view.columns != null) {
       if (!Array.isArray(view.columns) || view.columns.length > 60)
-        fail("Invalid saved view columns.");
+        fail("The columns of the saved view are not correct.");
       const keys = new Set();
       for (const column of view.columns) {
         if (
@@ -386,7 +386,7 @@ export function validateViews(views) {
               column.width > 900)) ||
           (column.visible != null && typeof column.visible !== "boolean")
         )
-          fail("Invalid saved view column.");
+          fail("A column of the saved view is not correct.");
         keys.add(column.key);
       }
     }

@@ -12,7 +12,7 @@ export async function moveTree(store, project, input) {
   const file = store.file(project, 'project'), current = await store.read(file);
   store.checkRevision(current, input.revision);
   const { items, warnings } = await store.children(project, `${kind}s`);
-  if (warnings.length) throw new Problem(409, `Repair unreadable ${kind}s before organising the list.`);
+  if (warnings.length) throw new Problem(409, `Repair the ${kind}s that Pencils cannot read before you move items in the list.`);
   let plan;
   try { plan = planTreeMove(current.data[field] || [], items, current.data[orderField], move); }
   catch (error) { throw new Problem(400, error.message); }

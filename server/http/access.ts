@@ -5,7 +5,7 @@ export async function authorizeWrite(ctx: RequestContext): Promise<void> {
   const { store, auth, req, parts, resource, project, kind } = ctx;
   const active = await auth.user(req),
     data = req.pencilsInput || {};
-  if (!active) throw new Problem(401, "Please sign in to continue.");
+  if (!active) throw new Problem(401, "Sign in to continue.");
   if (
     ["accounts", "backups", "trash"].includes(resource) ||
     (resource === "organisations" && !project)
@@ -18,7 +18,7 @@ export async function authorizeWrite(ctx: RequestContext): Promise<void> {
     const current = await store.read(store.file(project, "project"));
     auth.require(active, current.data.organisation, true);
     if (!sourceAccess(active, current.data))
-      throw new Problem(403, "This project contains private source data.");
+      throw new Problem(403, "This project has private source data.");
   }
   if ((resource === "projects" && !project) || resource === "demo")
     auth.require(active, data.organisation || "o-default", true);

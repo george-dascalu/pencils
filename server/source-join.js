@@ -153,7 +153,7 @@ export async function dataSourceRequest(ctx) {
   if (!dataSourceID(project)) return false;
   const found = await dataSources.find(project), { organisation } = found;
   auth.require(user, organisation, method !== "GET");
-  if (kind !== "tasks" || !id || parts.length > 5 || !["GET", "PATCH"].includes(method)) throw new Problem(404, "Endpoint not found.");
+  if (kind !== "tasks" || !id || parts.length > 5 || !["GET", "PATCH"].includes(method)) throw new Problem(404, "Pencils cannot find this endpoint.");
   const who = whoOf(ctx, organisation);
   Object.assign(ctx, { resource: "organisations", project: organisation }); // a save asks for the right again
   json(200, await (method === "GET" ? dataSources.steps(found.dataSource, id, who) : dataSources.edit(found, id, ctx.req.pencilsInput || {}, who, ctx.mutate)));

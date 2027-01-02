@@ -97,13 +97,13 @@ test("the draft editor autosaves while focused, keeps back a blank title and wai
   await expect(title(page)).toBeFocused();
   await title(page).fill("");
   // The status reports the missing title once the debounced save has been refused.
-  await expect(page.locator("[data-autosave-status]")).toContainText(/required fields/);
+  await expect(page.locator("[data-autosave-status]")).toContainText(/necessary fields/);
   expect((await savedFields()).title).toBe("Autosaved while focused");
   await page.route("**/api/projects/*/boards/*", (route) =>
     route.request().method() === "PATCH" ? route.fulfill({ status: 500, json: { error: "Draft save offline" } }) : route.continue(),
   );
   await title(page).fill("Queued draft edit");
-  await page.locator("[data-autosave-status]").filter({ hasText: "Pending" }).waitFor();
+  await page.locator("[data-autosave-status]").filter({ hasText: "Not saved yet" }).waitFor();
   expect((await savedFields()).title).not.toBe("Queued draft edit");
   await page.locator("[data-feature=draft-finalise]").click();
   await expect(page.locator(".draft-review-panel"), "Finalisation waits for a successful save").toHaveCount(0);

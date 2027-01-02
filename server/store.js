@@ -56,7 +56,7 @@ function parse(text, file, store) {
     } catch (error) {
       throw new Problem(
         422,
-        `Invalid canvas in ${path.basename(file)}: ${error.message}`,
+        `The canvas in ${path.basename(file)} is not valid: ${error.message}`,
       );
     }
   }
@@ -65,7 +65,7 @@ function parse(text, file, store) {
     if (text.startsWith("---"))
       throw new Problem(
         422,
-        `Invalid YAML frontmatter in ${path.basename(file)}.`,
+        `The YAML frontmatter in ${path.basename(file)} is not valid.`,
       );
     const [base, project] = store.address(file).split("/");
     return {
@@ -88,7 +88,7 @@ function parse(text, file, store) {
   if (doc.errors.length)
     throw new Problem(
       422,
-      `Invalid YAML in ${path.basename(file)}: ${doc.errors[0].message}`,
+      `The YAML in ${path.basename(file)} is not valid: ${doc.errors[0].message}`,
     );
   const data = doc.toJS({ maxAliasCount: 50 });
   if (!data || typeof data !== "object" || Array.isArray(data))
@@ -470,7 +470,7 @@ export class Store {
       relative.startsWith(".." + path.sep) ||
       path.isAbsolute(relative)
     )
-      throw new Problem(400, "Path is outside the vault.");
+      throw new Problem(400, "The path is outside the vault.");
     if (this.adapter) return;
     let current = await fs.realpath(root);
     for (const part of relative.split(path.sep)) {
@@ -479,7 +479,7 @@ export class Store {
         if ((await fs.lstat(current)).isSymbolicLink())
           throw new Problem(
             400,
-            "Symlinks are not supported inside project folders.",
+            "Pencils does not support symlinks in project folders.",
           );
       } catch (error) {
         if (error.code !== "ENOENT") throw error;
@@ -571,13 +571,13 @@ export class Store {
         if (latest.revision !== existing.revision)
           throw new Problem(
             409,
-            "This file changed in another window or in Obsidian. Refresh before saving again.",
+            "This file changed in another window or in Obsidian. Refresh before you save again.",
           );
         await this.recordHistory(file, latest);
       } else {
         try {
           await fs.access(file);
-          throw new Problem(409, "File already exists.");
+          throw new Problem(409, "The file already exists.");
         } catch (error) {
           if (error.code !== "ENOENT") throw error;
         }
@@ -607,12 +607,12 @@ export class Store {
     if (!expected)
       throw new Problem(
         428,
-        "A file revision is required. Refresh and try again.",
+        "The file revision is necessary. Refresh and try again.",
       );
     if (record.revision !== expected)
       throw new Problem(
         409,
-        "This file changed in another window or in Obsidian. Your changes have not been saved. Refresh before saving again.",
+        "This file changed in another window or in Obsidian. Your changes are not saved. Refresh before you save again.",
       );
   }
   async getOrganisation(id) {
@@ -697,7 +697,7 @@ export class Store {
         if (!organisationIds.has(record.data.organisation))
           throw new Problem(
             422,
-            "Project organisation is missing or invalid. Set its organisation property to an existing organisation ID.",
+            "The organisation of this project is not there or is not correct. Set its organisation property to the ID of an organisation that exists.",
           );
         if (organisation === null || record.data.organisation === organisation)
           projects.push(this.public(record, file));
@@ -798,9 +798,9 @@ export class Store {
         const file = path.join(dir, entry.name),
           record = await this.read(file);
         if (kind !== "boards" && record.data.id !== id)
-          throw Object.assign(new Problem(422, "ID must match the filename."), { moved: !OWN.test(name) && idPattern.test(record.data.id ?? "") });
+          throw Object.assign(new Problem(422, "The ID must match the file name."), { moved: !OWN.test(name) && idPattern.test(record.data.id ?? "") });
         if (record.data.project !== project)
-          throw new Problem(422, "Project ID does not match the folder.");
+          throw new Problem(422, "The project ID does not match the folder.");
         if (kind === "tasks") this.validateTask(record.data, config);
         if (kind === "boards") this.validateBoard(record.data);
         if (kind === "documents") this.validateDocument(record.data);
@@ -874,13 +874,13 @@ export class Store {
       while (parent) {
         if (seen.has(parent)) {
           warnings.push(
-            `Hierarchy cycle involving ${task.title}. Edit its parent to repair it.`,
+            `${task.title} is in a hierarchy cycle. Edit its parent to repair it.`,
           );
           break;
         }
         if (!byId.has(parent)) {
           warnings.push(
-            `Missing parent for ${task.title}. Edit its parent to repair it.`,
+            `The parent of ${task.title} is not there. Edit its parent to repair it.`,
           );
           break;
         }
@@ -924,7 +924,7 @@ export class Store {
       input.organisation ?? DEFAULT_ORGANISATION,
     );
     if (isPersonalOrganisation(organisation.id) !== !!personal)
-      throw new Problem(400, "Projects can't be created in a personal space.");
+      throw new Problem(400, "You cannot make a project in a personal space.");
     const id = `p-${randomUUID().slice(0, 8)}`;
     const project = await this.write(
       this.file(id, "project"),
@@ -983,13 +983,13 @@ export class Store {
     if ("document_folders" in input) {
       data.document_folders = documentFolders(input.document_folders);
       const { items, warnings } = await this.children(id, "documents");
-      if (warnings.length) throw new Problem(409, "Repair unreadable documents before changing folders.");
+      if (warnings.length) throw new Problem(409, "Repair the documents that Pencils cannot read before you change folders.");
       for (const document of items) documentFolder(document.folder, data.document_folders);
     }
     if ("board_folders" in input) {
       data.board_folders = documentFolders(input.board_folders, "board");
       const { items, warnings } = await this.children(id, "boards");
-      if (warnings.length) throw new Problem(409, "Repair unreadable boards before changing folders.");
+      if (warnings.length) throw new Problem(409, "Repair the boards that Pencils cannot read before you change folders.");
       for (const board of items) documentFolder(board.folder, data.board_folders, "board");
     }
     if ("default_view" in input)
@@ -1013,7 +1013,7 @@ export class Store {
     if ("organisation" in input) {
       data.organisation = (await this.getOrganisation(input.organisation)).id;
       if (data.organisation !== current.data.organisation && (current.data.personal || isPersonalOrganisation(data.organisation)))
-        throw new Problem(400, "Projects can't move into or out of a personal space.");
+        throw new Problem(400, "You cannot move a project into or out of a personal space.");
     }
     // People belong to an organisation, so a move starts the list again.
     if ("people" in input || "teams" in input || data.organisation !== current.data.organisation) {
@@ -1036,7 +1036,7 @@ export class Store {
       if (warnings.length)
         throw new Problem(
           409,
-          "Repair unreadable cards before changing the workflow.",
+          "Repair the cards that Pencils cannot read before you change the workflow.",
         );
       for (const task of items) {
         // A type that gets statuses again: its cards take the old one from the file, or the default one.
@@ -1047,7 +1047,7 @@ export class Store {
         }
         this.validateTask(task, data.schema);
         const error = hierarchyError(data.schema, task, items.find(t => t.id === task.parent));
-        if (error) throw new Problem(400, `${error} Move existing cards before enforcing these rules.`);
+        if (error) throw new Problem(400, `${error} Move the cards before you set these rules.`);
       }
     }
     if ("views" in input) data.views = validateViews(input.views);
@@ -1064,7 +1064,7 @@ export class Store {
             JSON.stringify(t).length > 250000,
         )
       )
-        throw new Problem(400, "Invalid card templates.");
+        throw new Problem(400, "The card templates are not correct.");
       data.templates = input.templates;
     }
     for (const [own, task, record] of again) await this.write(own, task, record.body, record);
@@ -1084,7 +1084,7 @@ export class Store {
       organisation: input.organisation,
       title: "A little more possibility",
       color: "#66856f",
-      body: "A sample project to explore Pencils. Make it yours, or create a fresh project.\n\nEvery card is a real Markdown file. Open the vault in Obsidian to keep working your way.\n",
+      body: "A sample project to explore Pencils. Make it yours, or create a fresh project.\n\nEvery card is a real Markdown file. Open the vault in Obsidian to work in your own way.\n",
     });
     const epic = await this.createTask(project.id, {
       title: "Build a calmer workspace",
@@ -1136,7 +1136,7 @@ export class Store {
         tags: ["quality"],
       },
       {
-        title: "Share the first working version",
+        title: "Share the first version that works",
         status: "todo",
         type: "milestone",
         priority: "high",

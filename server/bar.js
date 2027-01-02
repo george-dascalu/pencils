@@ -33,7 +33,7 @@ export class Bar extends PersonalLists {
       seen.add(key(button));
       items.push(button);
     }
-    if (items.length > LIMIT) throw new Problem(400, `The bar holds ${LIMIT} buttons; remove one first.`);
+    if (items.length > LIMIT) throw new Problem(400, `The bar holds ${LIMIT} buttons. Remove one first.`);
     for (const button of items) if (!(await this.resolve(user, button))) throw new Problem(404, "Not found.");
     return this.serial(async () => {
       await this.save({ ...(await this.all()), [user.username]: items });

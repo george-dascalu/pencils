@@ -19,8 +19,8 @@ test('Changing project keys preserves old aliases and reserves former keys',()=>
  const p=await s.createProject({title:'Website',key:'WEB'}),t=await s.createTask(p.id,{title:'First'});
  await s.updateProject(p.id,{revision:p.revision,key:'APP'});
  const next=(await s.snapshot(p.id)).tasks[0];assert.equal(next.key,'APP-1');assert.equal(next.id,t.id);assert.equal(next.file,t.file);assert.ok(next.aliases.includes('WEB-1'));
- await assert.rejects(()=>s.createProject({title:'Other',key:'WEB'}),/already in use/);
- await assert.rejects(()=>s.createProject({title:'Other',key:'APP'}),/already in use/);
+ await assert.rejects(()=>s.createProject({title:'Other',key:'WEB'}),/already uses or keeps/);
+ await assert.rejects(()=>s.createProject({title:'Other',key:'APP'}),/already uses or keeps/);
 }));
 test('Two cards with one number: the older one keeps it, also when its ID comes later',()=>fixture(async(s,root)=>{
  // Two devices that Sync joins can both give the next number. The register knows neither card.

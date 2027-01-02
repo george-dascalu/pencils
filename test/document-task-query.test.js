@@ -36,7 +36,7 @@ test("unknown lines are reported and notes are ignored", () => {
   assert.deepEqual(query.errors, ["due someday", "sort by colour", "limit 999"]);
   assert.equal(query.done, false);
   assert.match(parseTaskQuery(Array(41).fill("overdue").join("\n"), { today }).errors[0], /first 39 filters/);
-  assert.deepEqual(parseTaskQuery(`title includes ${"x".repeat(501)}`, { today }).errors, ["title value is too long"]);
+  assert.deepEqual(parseTaskQuery(`title includes ${"x".repeat(501)}`, { today }).errors, ["title: the value is too long"]);
 });
 
 test("cards from several projects follow their own project's workflow (the personal space)", () => {

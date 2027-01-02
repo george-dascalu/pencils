@@ -130,7 +130,7 @@ export function miroImport(ctx) {
       )
       .join(
         "",
-      )}</svg><small>Layout preview${data.nodes.length > 600 ? " · first 600 objects shown" : ""}. Text wrapping and line routing can differ.</small>`;
+      )}</svg><small>Layout preview${data.nodes.length > 600 ? " · first 600 objects shown" : ""}. Text wrap and line routes can differ.</small>`;
   }
   function reportHTML(data) {
     return `<div class="miro-import-counts" role="status">${data.counts.objects} objects · ${data.counts.connectors} connectors${data.counts.tasks ? ` · ${data.counts.tasks} project cards` : ""}</div>${layoutPreview(data)}<p class="field-hint">${esc(data.limitations)}</p>${data.issues.length ? `<details class="miro-import-issues"><summary>${data.issues.length} conversion notes</summary><ul>${data.issues.map((i) => `<li>${i.title ? `<strong>${esc(i.title)}</strong> — ` : ""}${esc(i.message)}</li>`).join("")}</ul></details>` : ""}`;
@@ -139,14 +139,14 @@ export function miroImport(ctx) {
     if (!panel) return;
     const body = panel.querySelector(".dialog-body");
     if (result) {
-      body.innerHTML = `<p role="status">Imported ${result.objects} objects and ${result.connectors} connectors${result.tasks ? `, with ${result.tasks} project cards` : ""}.</p><p>The content is now editable in Pencils. The temporary Miro connection has been cleared.</p>${result.issues.length ? `<details><summary>Conversion report</summary><ul>${result.issues.map((i) => `<li>${esc(i.title || "")} ${esc(i.message)}</li>`).join("")}</ul></details>` : ""}${button("done", "Open imported canvas", "primary")}`;
+      body.innerHTML = `<p role="status">Imported ${result.objects} objects and ${result.connectors} connectors${result.tasks ? `, with ${result.tasks} project cards` : ""}.</p><p>You can now edit the content in Pencils. Pencils removed the temporary Miro connection.</p>${result.issues.length ? `<details><summary>Conversion report</summary><ul>${result.issues.map((i) => `<li>${esc(i.title || "")} ${esc(i.message)}</li>`).join("")}</ul></details>` : ""}${button("done", "Open imported canvas", "primary")}`;
     } else if (preview) {
       body.innerHTML = `<div class="miro-import-source"><strong>${esc(preview.title)}</strong>${button("back", "Choose another board")}</div><form id="miro-options"><div class="miro-import-fields"><label class="field">Destination<select name="destination"><option value="">New board</option>${destination ? `<option value="${esc(destination.id)}">Current canvas · ${esc(destination.title)}</option>` : ""}</select></label><label class="field">Canvas name<input name="title" value="${esc(preview.title)}" maxlength="300" required></label><label class="field">Cards<select name="cards"><option value="draft">Draft cards on the board</option><option value="tasks">Create project cards</option></select></label><label class="field">Card type<select name="type">${options(
         preview.types.map((id) => ({ id })),
         preview.type,
       )}</select></label><label class="field">Card status<select name="status">${options(preview.statuses, preview.status)}</select></label><div class="field"><span>Priority</span><span class="miro-default-priority">${icon("priority-medium")}Medium</span></div></div>${preview.frames.length ? `<details><summary>Frames to import</summary><label class="miro-check"><input type="checkbox" name="allFrames" checked>Whole board</label><div class="miro-frame-list">${preview.frames.map((f) => `<label class="miro-check"><input type="checkbox" name="frame" value="${esc(f.id)}" checked disabled>${esc(f.title)}</label>`).join("")}</div></details>` : ""}${
         preview.assignees.length
-          ? `<details><summary>Match assignees</summary><p class="field-hint">Matching names are selected automatically. Unmatched people stay unassigned.</p>${preview.assignees
+          ? `<details><summary>Match assignees</summary><p class="field-hint">Pencils selects names that match. People without a match stay unassigned.</p>${preview.assignees
               .map((a) => {
                 const matches = preview.people.filter(
                   (p) =>
@@ -160,7 +160,7 @@ export function miroImport(ctx) {
     } else if (setup?.connected) {
       body.innerHTML = `<div class="miro-import-source"><span>Connected to Miro</span>${button("disconnect", "Disconnect")}</div><form id="miro-source"><label class="field">Miro board link or ID<input name="board" placeholder="https://miro.com/app/board/…" required autocomplete="off"></label><div data-miro-boards>${button("boards", "Browse available boards")}</div><button class="button primary" type="submit">Load board</button></form>`;
     } else if (setup) {
-      body.innerHTML = `<p>Copy a Miro board into editable Pencils objects. Review the conversion before importing.</p>${!setup.authenticated ? `<p>Use local automatic sign-in or sign in to an account before connecting Miro.</p>` : `${setup.oauth ? button("authorize", "Connect Miro", "primary") : `<p class="field-hint">Miro sign-in is not configured on this server. An administrator can set MIRO_CLIENT_ID, MIRO_CLIENT_SECRET and APP_ORIGIN, or you can use a temporary access token below.</p>`}<details><summary>Use an access token</summary><p class="field-hint">Use a token from a Miro app with boards:read permission. It stays in server memory for up to 30 minutes and is cleared after import or disconnect.</p><form id="miro-token"><label class="field">Miro access token<input name="token" type="password" autocomplete="off" required></label><button type="submit" class="button">Connect with token</button></form></details>`}`;
+      body.innerHTML = `<p>Copy a Miro board into editable Pencils objects. Review the conversion before you import.</p>${!setup.authenticated ? `<p>Before you connect Miro, use local automatic sign-in or sign in to an account.</p>` : `${setup.oauth ? button("authorize", "Connect Miro", "primary") : `<p class="field-hint">Miro sign-in is not configured on this server. An administrator can set MIRO_CLIENT_ID, MIRO_CLIENT_SECRET and APP_ORIGIN, or you can use a temporary access token below.</p>`}<details><summary>Use an access token</summary><p class="field-hint">Use a token from a Miro app with boards:read permission. The server keeps it in memory for up to 30 minutes. The server removes it after an import or a disconnect.</p><form id="miro-token"><label class="field">Miro access token<input name="token" type="password" autocomplete="off" required></label><button type="submit" class="button">Connect with token</button></form></details>`}`;
     }
     if (preview && !result)
       panel.querySelector('[data-miro="import"]').disabled =
@@ -212,7 +212,7 @@ export function miroImport(ctx) {
       return work("Opening Miro sign-in…", async (current) => {
         const data = await post("authorize");
         if (!authWindow)
-          throw new Error("Allow popups to connect Miro, then try again.");
+          throw new Error("Let this page open popups. Then connect Miro again.");
         authWindow.location = data.url;
         clearInterval(poll);
         const started = Date.now();
@@ -255,7 +255,7 @@ export function miroImport(ctx) {
         const data = await api(endpoint("boards"));
         if (panel !== current) return;
         current.querySelector("[data-miro-boards]").innerHTML =
-          `<label class="field">Available boards<select data-miro-board><option value="">Choose a board…</option>${options(data.boards)}</select></label>${data.more ? '<p class="field-hint">Showing 50 boards. Paste a link to import another board.</p>' : ""}`;
+          `<label class="field">Available boards<select data-miro-board><option value="">Choose a board…</option>${options(data.boards)}</select></label>${data.more ? '<p class="field-hint">The list shows 50 boards. Paste a link to import another board.</p>' : ""}`;
       });
     if (action === "review") {
       const data = readOptions();

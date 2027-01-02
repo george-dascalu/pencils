@@ -62,7 +62,7 @@ test("an embeddable page shows in a sandboxed frame; one that forbids framing sh
   await page.locator('[data-home-panel-action="settings"]:visible').click();
   await page.locator('#home-panel-settings [name="url"]').fill("http://127.0.0.1:1/");
   await page.locator('#home-panel-settings [type="submit"]').click();
-  await expect(page.locator("#toasts")).toContainText("could not be reached");
+  await expect(page.locator("#toasts")).toContainText("cannot reach that page");
   await expect(page.locator("#home-panel-settings")).toHaveCount(1);
 });
 

@@ -67,7 +67,7 @@ test("a pending valid save does not discard a later blank title, which stays a b
   await expect(status(page)).not.toHaveText(/Unsaved changes/);
   await title(page).fill("");
   // The status reports the missing title once the debounced save has been refused.
-  await expect(status(page)).toContainText(/required fields/);
+  await expect(status(page)).toContainText(/necessary fields/);
   expect((await saved(card.id)).title).not.toBe("");
   await title(page).fill("Recovered title");
   await expect.poll(async () => (await saved(card.id)).title).toBe("Recovered title");
@@ -80,7 +80,7 @@ test("failed saves stay queued in the browser and retry without another edit", a
     route.request().method() === "PATCH" ? route.fulfill({ status: 500, json: { error: "Test offline" } }) : route.continue(),
   );
   await title(page).fill("Queued edit");
-  await status(page).filter({ hasText: "Pending — changes kept in this browser" }).waitFor();
+  await status(page).filter({ hasText: "Not saved yet — changes kept in this browser" }).waitFor();
   expect((await saved(card.id)).title).not.toBe("Queued edit");
   await page.unroute("**/api/projects/*/tasks/*");
   // The queue also retries every 4 seconds (test/sync.test.js); the browser's online event retries at once.

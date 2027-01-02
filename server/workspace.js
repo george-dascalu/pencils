@@ -19,7 +19,7 @@ export function installWorkspace(Store) {
         visited = new Set();
       function visit(key) {
         if (visiting.has(key))
-          throw new Problem(400, "Dependencies cannot contain a cycle.");
+          throw new Problem(400, "Dependencies cannot have a cycle.");
         if (visited.has(key)) return;
         if (!map.has(key))
           throw new Problem(400, "Dependency does not exist in this project.");
@@ -108,7 +108,7 @@ export function installWorkspace(Store) {
               maxAliasCount: 50,
             });
           } catch {
-            throw new Problem(400, `Invalid frontmatter in ${note.name}.`);
+            throw new Problem(400, `The frontmatter in ${note.name} is not valid.`);
           }
           if (
             !properties ||
@@ -230,14 +230,14 @@ export function installWorkspace(Store) {
         !/^a-[a-f0-9-]+\.(png|jpg|jpeg|gif|webp|pdf|txt|md|csv|zip)$/.test(name) &&
         !/^s-[a-f0-9-]+\.(svg|json)$/.test(name)
       )
-        throw new Problem(400, "Invalid attachment.");
+        throw new Problem(400, "The attachment is not correct.");
       const file = path.join(this.projectDir(project), "attachments", name);
       await this.safe(file);
       try {
         return { bytes: await fs.readFile(file), ext: path.extname(name) };
       } catch (error) {
         if (error.code === "ENOENT")
-          throw new Problem(404, "Attachment not found.");
+          throw new Problem(404, "Pencils cannot find the attachment.");
         throw error;
       }
     },

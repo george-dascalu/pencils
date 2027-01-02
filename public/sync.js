@@ -408,7 +408,7 @@ export class SaveQueue {
       });
       if (isBoard && result.type === "board-ack-v1") {
         if (result.operationId !== operationId || result.baseRevision !== base.revision)
-          throw new Error("The board save acknowledgement did not match. Your draft is retained for retry.");
+          throw new Error("The server did not confirm the board save. Pencils keeps your draft, so you can try again.");
         result = { ...applyBoardDelta(base, result.changes, { guard: false }),
           revision: result.revision, updated: result.updated, file: result.file, folder: result.folder, operations: result.operations };
       }

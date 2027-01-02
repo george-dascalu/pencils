@@ -62,7 +62,7 @@ export function arrangeBacklog(groups, { width, cardWidth, heights, headingHeigh
     y += headingHeight + gap;
     for (let start = 0; start < group.cards.length; start += columns) {
       const row = group.cards.slice(start, start + columns);
-      if (y > 100_000) throw new Error("Too many cards to arrange in this dock. Filter to fewer cards first.");
+      if (y > 100_000) throw new Error("Too many cards to arrange in this dock. First, filter to show fewer cards.");
       row.forEach((t, i) => positions.push({ id: t.id, backlog: { x: padding + i * (cardWidth + gap), y: Math.round(y), z: backlogPosition(t.backlog)?.z ?? 0 } }));
       y += Math.max(...row.map(t => heights.get(t.id) || 80)) + gap;
     }

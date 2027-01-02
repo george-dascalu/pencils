@@ -245,7 +245,7 @@ test("a wrong property shows its reason, stays as it is, and goes away with a co
   const right = await text(made.card), wrong = right.replace(/^priority: .*$/m, "priority: soon");
   await fs.writeFile(file(made.card), wrong);
   const warning = page.locator(`${active} .cm-sizer > .pencils-head .pencils-warning`);
-  await expect(warning).toContainText("Invalid priority");
+  await expect(warning).toContainText("The priority is not correct");
   await shot(page, "card-warning");
   await page.waitForTimeout(400);
   expect(await text(made.card)).toBe(wrong);

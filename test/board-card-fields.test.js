@@ -18,7 +18,7 @@ test('invalid card display settings fail board validation rather than being stor
   assert.equal(validBoardCardFields({ hidden: BOARD_CARD_FIELDS.map(([key]) => key), custom: Array.from({ length: 200 }, (_, i) => `field_${i}`) }), true);
   for (const bad of [null, [], { hidden: ['unknown'], custom: [] }, { hidden: ['id', 'id'], custom: [] }, { hidden: [], custom: ['../private'] }, { hidden: [], custom: [2] }, { hidden: [], custom: Array(201).fill('a') }]) {
     assert.equal(validBoardCardFields(bad), false, JSON.stringify(bad));
-    assert.throws(() => boardsMethods.validateBoard({ title: 'Invalid settings', settings: { card_fields: bad } }), /Invalid card display settings/);
+    assert.throws(() => boardsMethods.validateBoard({ title: 'Invalid settings', settings: { card_fields: bad } }), /card display settings are not correct/);
   }
 });
 

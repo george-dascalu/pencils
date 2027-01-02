@@ -68,12 +68,12 @@ export function grid(ctx) {
     return `<details class="board-menu table-bulk-menu" data-board-menu="table-bulk" ${state.headerMenu === "table-bulk" ? "open" : ""}>
       <summary>Bulk edit<svg class="icon menu-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg></summary>
       <div class="board-menu-panel table-menu-panel" id="grid-bulk" role="group" aria-label="Bulk edit">
-        <label class="field"><span>Apply to</span><select id="bulk-scope"><option value="selected" disabled>Selected rows</option><option value="page" selected>This page (${new Set(rowIds).size})</option><option value="matching">All matching (${matchingRows.length})</option></select></label>
+        <label class="field"><span>Apply to</span><select id="bulk-scope"><option value="selected" disabled>Selected rows</option><option value="page" selected>This page (${new Set(rowIds).size})</option><option value="matching">All matches (${matchingRows.length})</option></select></label>
         <label class="field"><span>Status</span><select id="bulk-status"><option value="">Choose status…</option>${options(state.config.statuses, "", ctx.statusNames)}</select></label>
         <div class="menu-footer"><button type="button" class="button small" data-feature="bulk-archive">${ctx.icon("archive")}Archive cards</button></div>
       </div></details>`;
   }
-  const bulkAllowed=ids=>{if(ids.length>500) {toast("Narrow the filters to 500 cards or fewer before a bulk update.",true);return false;}if(ids.some(id=>readOnlyCard(task(id)))) {toast("The selection has cards that come from Jira or from notes. Take them out of it first.",true);return false;}return ids.length>0;};
+  const bulkAllowed=ids=>{if(ids.length>500) {toast("Use filters to get 500 cards or fewer. Then do the bulk change.",true);return false;}if(ids.some(id=>readOnlyCard(task(id)))) {toast("The selection has cards that come from Jira or from notes. Take them out of it first.",true);return false;}return ids.length>0;};
   const fieldValue = (t, key) =>
     key.startsWith("fields.") ? t.fields?.[key.slice(7)] : key === "project" ? projectName(state.config, t.project) : t[key];
   const fields = () => [
@@ -152,7 +152,7 @@ export function grid(ctx) {
   const tableWidth = () =>
     `calc(${phone.matches ? "0px" : "var(--table-selection-width, 94px)"} + ${columns.map(column => phone.matches && column.key === "title" ? "var(--table-phone-title-width)" : `${column.width || 160}px`).join(" + ") || "0px"})`;
   function columnsMenu() {
-    return `<details class="board-menu table-columns-menu" data-board-menu="table-columns" ${state.headerMenu === "table-columns" ? "open" : ""}><summary>Columns<svg class="icon menu-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg></summary><div class="board-menu-panel table-columns-panel" data-menu-keep-open><header><strong>Table columns</strong><button type="button" class="icon-button" data-feature="columns-close" aria-label="Close table columns">${ctx.icon("close")}</button></header><div id="column-list">${state.tableColumns.map((c, i) => `<div class="column-setting" data-column-setting="${esc(c.key)}"><label><input type="checkbox" data-column-visible="${esc(c.key)}" ${c.visible !== false ? "checked" : ""}><span>${esc(fieldName(c.key))}</span></label><button type="button" class="icon-button" data-feature="column-up" data-index="${i}" aria-label="Move ${esc(fieldName(c.key))} up" title="Move up" ${i === 0 ? "disabled" : ""}>${ctx.icon("priority-high")}</button><button type="button" class="icon-button" data-feature="column-down" data-index="${i}" aria-label="Move ${esc(fieldName(c.key))} down" title="Move down" ${i === state.tableColumns.length - 1 ? "disabled" : ""}>${ctx.icon("down")}</button></div>`).join("")}</div><small>Changes apply immediately. Drag headers to reorder, or their edges to resize. Alt + ← / → moves a focused header.</small><footer class="table-columns-footer"><button type="button" class="button small" data-feature="table-export">${ctx.icon("download")}Export matching CSV</button></footer></div></details>`;
+    return `<details class="board-menu table-columns-menu" data-board-menu="table-columns" ${state.headerMenu === "table-columns" ? "open" : ""}><summary>Columns<svg class="icon menu-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg></summary><div class="board-menu-panel table-columns-panel" data-menu-keep-open><header><strong>Table columns</strong><button type="button" class="icon-button" data-feature="columns-close" aria-label="Close table columns">${ctx.icon("close")}</button></header><div id="column-list">${state.tableColumns.map((c, i) => `<div class="column-setting" data-column-setting="${esc(c.key)}"><label><input type="checkbox" data-column-visible="${esc(c.key)}" ${c.visible !== false ? "checked" : ""}><span>${esc(fieldName(c.key))}</span></label><button type="button" class="icon-button" data-feature="column-up" data-index="${i}" aria-label="Move ${esc(fieldName(c.key))} up" title="Move up" ${i === 0 ? "disabled" : ""}>${ctx.icon("priority-high")}</button><button type="button" class="icon-button" data-feature="column-down" data-index="${i}" aria-label="Move ${esc(fieldName(c.key))} down" title="Move down" ${i === state.tableColumns.length - 1 ? "disabled" : ""}>${ctx.icon("down")}</button></div>`).join("")}</div><small>Changes apply immediately. Drag a header to move it. Drag its edge to change its width. Alt + ← / → moves the header that has the focus.</small><footer class="table-columns-footer"><button type="button" class="button small" data-feature="table-export">${ctx.icon("download")}Export filtered CSV</button></footer></div></details>`;
   }
   function redrawColumns(key, action) {
     const top = $("#column-list")?.scrollTop || 0;
@@ -304,7 +304,7 @@ export function grid(ctx) {
             ([action, title, glyph]) => {
               const applied = action === "group" ? preferences.groups.includes(c.key)
                 : ["asc", "desc"].includes(action) && sort >= 0 && preferences.sorts[sort].dir === (action === "asc" ? 1 : -1);
-              return `<button type="button" data-table-column-action="${action}" data-column="${esc(c.key)}" ${applied ? 'data-applied="true" aria-description="Currently applied"' : ""}>${ctx.icon(glyph)}<span>${title}</span>${applied ? `<span class="column-action-check">${ctx.icon("check")}</span>` : ""}</button>`;
+              return `<button type="button" data-table-column-action="${action}" data-column="${esc(c.key)}" ${applied ? 'data-applied="true" aria-description="Applied now"' : ""}>${ctx.icon(glyph)}<span>${title}</span>${applied ? `<span class="column-action-check">${ctx.icon("check")}</span>` : ""}</button>`;
             },
           )
           .join(
@@ -476,7 +476,7 @@ export function grid(ctx) {
     const preview = () => {
       plan = build();
       document.querySelector("#paste-preview").innerHTML =
-        `<p>${plan.patches.size} existing cards · ${plan.rows.length} clipboard rows. Columns are mapped in clipboard order. Changes are saved individually; server rejections remain in Recovery.</p><div class="paste-mapping">${Array.from(
+        `<p>${plan.patches.size} cards to change · ${plan.rows.length} clipboard rows. The columns follow the clipboard order. Pencils saves each change separately. If the server rejects a save, it stays in Recovery.</p><div class="paste-mapping">${Array.from(
           { length: count },
           (_, i) =>
             `<label>Clipboard column ${i + 1}<select data-paste-map="${i}"><option value="">Choose column</option>${columns
@@ -488,17 +488,17 @@ export function grid(ctx) {
               .join("")}</select></label>`,
         ).join("")}</div>${
           plan.errors.length
-            ? `<div role="alert"><strong>${plan.errors.length} problems — nothing will be saved</strong><ul>${plan.errors
+            ? `<div role="alert"><strong>${plan.errors.length} problems — Pencils will save nothing</strong><ul>${plan.errors
                 .slice(0, 50)
                 .map((error) => `<li>${esc(error)}</li>`)
                 .join("")}</ul></div>`
-            : "<p>Values, date ranges, workflow moves and hierarchy checked. Review the mapped values below.</p>"
+            : "<p>Pencils checked the values, date ranges, workflow moves and hierarchy. Review the values below.</p>"
         }<div class="table-scroll"><table><thead><tr><th>Card</th>${map
           .slice(0, count)
           .map((key) => `<th>${esc(fieldName(key) || "Unmapped")}</th>`)
           .join(
             "",
-          )}</tr></thead><tbody>${plan.rows.map((row, i) => `<tr><th>${esc(targets[i]?.key || targets[i]?.title || "Missing row")}</th>${row.map((value) => `<td>${esc(value)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+          )}</tr></thead><tbody>${plan.rows.map((row, i) => `<tr><th>${esc(targets[i]?.key || targets[i]?.title || "No row")}</th>${row.map((value) => `<td>${esc(value)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
       document.querySelector("#paste-apply").disabled = !!plan.errors.length;
     };
     showDialog(
@@ -525,7 +525,7 @@ export function grid(ctx) {
         closeDialog(true);
         renderView(true);
         toast(
-          `Submitted changes for ${plan.patches.size} cards. Rejected saves remain in Recovery.`,
+          `Sent the changes for ${plan.patches.size} cards. Rejected saves stay in Recovery.`,
         );
       } catch (error) {
         toast(error.message, true);
@@ -705,7 +705,7 @@ export function grid(ctx) {
       link.download = "matching-tasks.csv";
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      toast(`Exported ${matchingRows.length} matching cards across all pages.`);
+      toast(`Exported ${matchingRows.length} filtered cards from all pages.`);
       return true;
     }
     if (action === "column-up" || action === "column-down") {
@@ -730,7 +730,7 @@ export function grid(ctx) {
     if (action === "bulk-archive") {
       const ids=bulkIds();
       if(!bulkAllowed(ids)) return true;
-      if(await confirmAction({ anchor: bulkConfirmAnchor(), title: "Archive these cards?", message: `Archive ${bulkDescription(ids.length)}. They remain available with Include archived.`, confirmLabel: "Archive" })) {
+      if(await confirmAction({ anchor: bulkConfirmAnchor(), title: "Archive these cards?", message: `Archive ${bulkDescription(ids.length)}. They stay available with Include archived.`, confirmLabel: "Archive" })) {
         for(const id of ids) if(task(id)) await patchTask(id,{archived:true},false);
         renderView(true);
       }

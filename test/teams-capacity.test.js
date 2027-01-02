@@ -38,7 +38,7 @@ test("Team members are unique across teams and directory validates membership an
   );
   assert.throws(
     () => directory([...people, { id: "c", name: "alice" }], teams),
-    /distinct/,
+    /distinct names/,
   );
 });
 test("A person's short name is optional, trimmed and at most three characters", () => {

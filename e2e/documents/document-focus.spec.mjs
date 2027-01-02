@@ -128,7 +128,7 @@ test('Focus keeps failed-save recovery visible while edits remain in the browser
   await focus(page).click();
   await page.keyboard.press('ControlOrMeta+End'); await page.keyboard.type(' Keep this draft.');
   await expect(page.locator('[data-document-save-problem]')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Review pending save', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Review unsaved edits', exact: true })).toBeVisible();
   await expect(focus(page)).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => editorSource(page)).toContain('Keep this draft.');
   await focus(page).click();

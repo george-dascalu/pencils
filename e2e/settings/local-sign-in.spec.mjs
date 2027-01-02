@@ -72,7 +72,7 @@ test.describe("phone width", () => {
     await showSettingsSection(page, "sources");
     await page.locator('[data-source-action="new"]').click();
     await page.locator('#source-config [name="provider"]').selectOption("jira");
-    await expect(page.getByText("OAuth app configured.", { exact: false })).toBeVisible();
+    await expect(page.getByText("The OAuth app is configured.", { exact: false })).toBeVisible();
     await page.locator('#source-config [name="name"]').fill("Jira fixture");
     await page.locator('#source-config [name="cloudId"]').fill("fixture-site");
     await page.locator('#source-config [name="jql"]').fill("project = DEMO ORDER BY key ASC");

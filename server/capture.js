@@ -70,11 +70,11 @@ export class Capture {
     try {
       record = await this.store.read(this.store.file(id, "project"));
     } catch {
-      throw new Problem(404, "Project not found.");
+      throw new Problem(404, "Pencils cannot find the project.");
     }
-    if (record.data.personal) throw new Problem(400, "Choose a team project; your personal space has no cards.");
+    if (record.data.personal) throw new Problem(400, "Choose a team project. Your personal space has no cards.");
     if (!this.auth.allow(user, record.data.organisation, true) || !sourceAccess(user, record.data))
-      throw new Problem(403, "You can't add cards to this project.");
+      throw new Problem(403, "You cannot add cards to this project.");
     return record.data;
   }
   async list(user) {
@@ -84,14 +84,14 @@ export class Capture {
     if (typeof project !== "string") throw new Problem(400, "Choose a project.");
     await this.project(user, project);
     const tokens = await this.tokens();
-    if (tokens.filter((t) => t.username === user.username).length >= 10) throw new Problem(400, "Revoke a capture token before making another.");
+    if (tokens.filter((t) => t.username === user.username).length >= 10) throw new Problem(400, "Revoke a capture token before you make another.");
     const token = newToken(), entry = { id: randomUUID(), username: user.username, project, created: new Date().toISOString() };
     await this.save([...tokens, { ...entry, hash: tokenHash(token) }]);
     return { ...entry, token };
   }
   async revoke(user, id) {
     const tokens = await this.tokens();
-    if (!tokens.some((t) => t.id === id && t.username === user.username)) throw new Problem(404, "Capture token not found.");
+    if (!tokens.some((t) => t.id === id && t.username === user.username)) throw new Problem(404, "Pencils cannot find the capture token.");
     await this.save(tokens.filter((t) => t.id !== id));
     return { ok: true };
   }
@@ -103,7 +103,7 @@ export class Capture {
     return this.store.mutate(async () => {
       const entry = token && (await this.tokens()).find((t) => t.hash === tokenHash(token));
       const account = entry && (await tokenOwner(this.auth, entry.username));
-      if (!account) throw new Problem(401, "Unknown capture token. Make a new one in Settings → Account & phone.");
+      if (!account) throw new Problem(401, "Pencils does not know this capture token. Make a new one in Settings → Account & phone.");
       if (typeof text !== "string" || !text.trim() || text.length > 50_000) throw new Problem(400, "Send the text to capture, up to 50,000 characters.");
       const project = await this.project(account, entry.project);
       this.store.auditUser = account.username;

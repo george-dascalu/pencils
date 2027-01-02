@@ -3,12 +3,12 @@ import path from "node:path";
 import { Problem } from "./problem.js";
 export const validProjectKey = (value) =>
   typeof value === "string" && /^[A-Z][A-Z0-9]{1,11}$/.test(value);
-export const KEY_FORMAT = "Use 2–12 letters or digits, starting with a letter.";
+export const KEY_FORMAT = "Use 2–12 letters or digits. Start with a letter.";
 // What a person is told about a taken key (F0.22-93): the project holding it, unless they can't open it.
 export function keyTaken(key, owner, visible) {
-  if (!visible) return `${key} is used by a project you can’t open.`;
+  if (!visible) return `A project that you cannot open uses ${key}.`;
   if (owner.previous) return `${key} was ${owner.title}’s earlier key, so its old card IDs still lead there.`;
-  return `${key} is used by ${owner.title}${owner.trashed ? ", in Trash" : ""}.`;
+  return `${owner.title}${owner.trashed ? ", in Trash," : ""} uses ${key}.`;
 }
 export function installIdentity(Store) {
   Object.assign(Store.prototype, {
@@ -51,7 +51,7 @@ export function installIdentity(Store) {
         if (!validProjectKey(key)) throw new Problem(400, KEY_FORMAT);
         if (used.has(key) && used.get(key).id !== exclude)
           // The route names the project for the person asking (keyTaken).
-          throw Object.assign(new Problem(409, "That project key is already in use or reserved by another project."), { key, owner: used.get(key) });
+          throw Object.assign(new Problem(409, "Another project already uses or keeps that project key."), { key, owner: used.get(key) });
         return key;
       }
       let stem = String(title)
@@ -119,7 +119,7 @@ export function installIdentity(Store) {
         )
           throw new Problem(
             422,
-            "Card identity registry is invalid. Restore identity.md from history.",
+            "The card identity registry is not correct. Restore identity.md from history.",
           );
         // An earlier restore gave the register an updated time, which keeps it off its quick form.
         if ("updated" in data) data.updated = undefined;
@@ -148,7 +148,7 @@ export function installIdentity(Store) {
         if (!Number.isSafeInteger(data.next))
           throw new Problem(
             409,
-            "This project has exhausted its card number range.",
+            "This project has no more card numbers.",
           );
         let revision = ledger?.revision;
         if (!ledger || JSON.stringify(data) !== JSON.stringify(ledger.data)) {

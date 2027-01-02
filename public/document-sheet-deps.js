@@ -52,7 +52,7 @@ export function createSheetEngine(table, { onChange = () => {}, onRefresh = () =
   }
   function axisInfo(sid, axis, start = 0, count = 1) {
     if (!['row', 'column'].includes(axis)) throw Error('Choose rows or columns.');
-    const target = sheet(sid); if (!target) throw Error('Worksheet not found.');
+    const target = sheet(sid); if (!target) throw Error('Pencils cannot find the worksheet.');
     const total = axis === 'row' ? target.getMaxRows() : target.getMaxColumns();
     if (!Number.isInteger(start) || !Number.isInteger(count) || start < 0 || count < 1 || start + count > total) throw Error('Choose rows or columns within this worksheet.');
     return {target, total, field: axis === 'row' ? 'rowData' : 'columnData'};
@@ -74,7 +74,7 @@ export function createSheetEngine(table, { onChange = () => {}, onRefresh = () =
       const {target,total} = axisInfo(sid,axis,start,count);
       if (!Number.isInteger(before) || before < 0 || before > total) throw Error('Choose a position within this worksheet.');
       if (before >= start && before <= start + count) return;
-      if (axis === 'column' && Object.keys(filters[sid] || {}).length) throw Error('Clear worksheet filters before moving columns.');
+      if (axis === 'column' && Object.keys(filters[sid] || {}).length) throw Error('Clear the worksheet filters before you move columns.');
       const range = axis === 'row' ? target.getRange(start,0,count,1) : target.getRange(0,start,1,count);
       if (axis === 'row') target.moveRows(range,before); else target.moveColumns(range,before);
       changed();
@@ -98,7 +98,7 @@ export function createSheetEngine(table, { onChange = () => {}, onRefresh = () =
       const {target,total} = axisInfo(sid,axis);
       const limit=axis === 'row' ? TABLE_LIMITS.rows : TABLE_LIMITS.columns;
       if (!Number.isInteger(count) || count < 1 || count > limit) throw Error(`Use between 1 and ${limit.toLocaleString()} ${axis === 'row' ? 'rows' : 'columns'}.`);
-      if (axis === 'column' && Object.keys(filters[sid] || {}).some(c=>+c>=count)) throw Error('Clear worksheet filters before removing their columns.');
+      if (axis === 'column' && Object.keys(filters[sid] || {}).some(c=>+c>=count)) throw Error('Clear the worksheet filters of these columns before you remove them.');
       if (count === total) return;
       if (axis === 'row') {if(count<total)target.deleteRows(count,total-count);else target.insertRowsAfter(total-1,count-total);}
       else {if(count<total)target.deleteColumns(count,total-count);else target.insertColumnsAfter(total-1,count-total);}

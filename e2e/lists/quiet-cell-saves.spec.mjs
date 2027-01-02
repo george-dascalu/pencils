@@ -78,7 +78,7 @@ test("an offline cell edit still shows that it is waiting to sync", async ({ pag
   const before = await saved(), priority = before.priority === "high" ? "low" : "high";
   await page.route(`**/api/projects/${app.project.id}/tasks/${app.task.id}`, (route) => route.request().method() === "PATCH" ? route.abort() : route.continue());
   await choose(page, "priority", priority === "high" ? "High" : "Low");
-  await expect(page.locator("#toasts .toast")).toContainText("Edit retained. Open Recovery to review pending saves.");
+  await expect(page.locator("#toasts .toast")).toContainText("Pencils keeps your edit. Open Recovery to review the unsaved changes.");
   expect((await saved()).priority).toBe(before.priority);
   await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.startsWith("pencils:pending:") && !key.endsWith(":lease") && JSON.parse(localStorage.getItem(key) || "[]").length));
 });

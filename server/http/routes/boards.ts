@@ -39,7 +39,7 @@ export async function boardsRoutes(ctx: RequestContext): Promise<unknown> {
           typeof data.client !== "string" ||
           !/^[-\w]{1,100}$/.test(data.client)
         )
-          throw new Problem(400, "Invalid participant.");
+          throw new Problem(400, "The participant is not correct.");
         if (room.size >= 100 && !room.has(data.client))
           throw new Problem(429, "This board has 100 active participants.");
         if (data.leave) room.delete(data.client);
@@ -104,5 +104,5 @@ export async function boardsRoutes(ctx: RequestContext): Promise<unknown> {
     }
   }
 
-  throw new Problem(404, "Endpoint not found.");
+  throw new Problem(404, "Pencils cannot find this endpoint.");
 }

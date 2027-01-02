@@ -97,10 +97,10 @@ test("a damaged register is refused rather than numbering cards from it", async 
   const good = { kind: "task-identities", project: p.id, next: 2, tasks: { [first.id]: 1 } };
   for (const damage of [{ next: 0 }, { next: 1.5 }, { tasks: null }, { tasks: [1] }, { tasks: { [first.id]: 0 } }, { tasks: { [first.id]: 2.5 } }, { tasks: { [first.id]: 1, "t-other": 1 } }]) {
     await setLedger({ ...good, ...damage });
-    await assert.rejects(() => store.createTask(p.id, { title: "More" }), /identity registry is invalid/, JSON.stringify(damage));
+    await assert.rejects(() => store.createTask(p.id, { title: "More" }), /identity registry is not correct/, JSON.stringify(damage));
   }
   await setLedger({ ...good, next: Number.MAX_SAFE_INTEGER });
-  await assert.rejects(() => store.createTask(p.id, { title: "More" }), /exhausted its card number range/);
+  await assert.rejects(() => store.createTask(p.id, { title: "More" }), /has no more card numbers/);
 });
 
 test("cards missing from the register keep the number they hold unless it is taken", async (t) => {
@@ -119,7 +119,7 @@ test("an unreadable register is refused, and numbers in use are never given out 
   const { store, p, first, file, setLedger, copy } = await vault(t);
   // A register the YAML parser can't read isn't treated as missing (that would hand out its numbers again).
   await fs.writeFile(file, "---\nkind: task-identities\ntasks: [unclosed\n---\n");
-  await assert.rejects(() => store.createTask(p.id, { title: "More" }), /Invalid YAML in identity\.md/);
+  await assert.rejects(() => store.createTask(p.id, { title: "More" }), /The YAML in identity\.md is not valid/);
   // A register whose next number is behind the numbers it holds continues after them.
   await setLedger({ kind: "task-identities", project: p.id, next: 1, tasks: { [first.id]: 1 } });
   assert.equal((await store.createTask(p.id, { title: "Second" })).number, 2);

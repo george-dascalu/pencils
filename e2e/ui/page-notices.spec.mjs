@@ -60,7 +60,7 @@ onDevices(["phone", "ipad", "desktop"], (device) => {
 
   test("the line for a server that does not answer takes only its own room", async ({ page }) => {
     await open(page, app.sound, "timeline");
-    const without = await places(page), line = page.getByText("Local server unavailable.").first();
+    const without = await places(page), line = page.getByText("The local server is not available.").first();
     await page.route("**/api/**", (route) => route.abort());
     const failed = page.waitForEvent("requestfailed");
     await selectProjectView(page, "list");

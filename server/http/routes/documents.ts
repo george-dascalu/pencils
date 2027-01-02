@@ -53,5 +53,5 @@ export async function documentsRoutes(ctx: RequestContext): Promise<unknown> {
     }
   }
 
-  throw new Problem(404, "Endpoint not found.");
+  throw new Problem(404, "Pencils cannot find this endpoint.");
 }

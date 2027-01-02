@@ -4,15 +4,16 @@
 
 Keep the interface consistent across all project views: Overview, Documents, List, Tree, Table, Kanban, Board, Calendar, Timeline and Capacity.
 
-- Reuse shared components and styles for headers, navigation, menus and common actions. Improve the shared implementation instead of creating a separate version for one view.
-- Keep common actions in the same positions, with the same names, icons and keyboard behaviour. Only view-specific tools should vary.
+- Reuse shared components and styles for headers, navigation, menus and common actions. Improve the shared version, never a copy for one view.
+- Keep common actions in the same positions, with the same names, icons and keys. Only tools of one view vary.
 - Generate browser UUIDs with `randomUUID` from `public/uuid.js`, so features work over plain HTTP on the local network as well as HTTPS and localhost. Direct `crypto.randomUUID()` calls fail on insecure LAN origins.
-- Use the same spacing, typography, colours and interaction patterns, including light/dark themes and responsive layouts.
+- Use the same spacing, typography, colours and interaction, also in both themes and at each width.
 - Check affected views on desktop and mobile when changing shared UI. Preserve access to existing actions and settings.
 - Use the shared sizing tokens in `public/controls.css` for buttons, fields and menu controls. Preserve Compact mode and 44px touch targets instead of introducing local heights.
 - `controls.css` makes icon buttons square with `!important` in an `:is()` whose specificity is (0,2,1). A wider icon button, such as one with a text label, needs `!important` and a selector above (0,2,1), and a test that its content fits inside it.
 - Keep the app as compact as Obsidian. Menus of rows (board menus, select menus, ⋯) use 4px padding (`--menu-panel-padding`) with their rows edge to edge and no gap, and prefer dividers to headings between groups; popovers that hold text or fields keep `--popover-padding` (8px). On desktop and iPad a setting with a one-line control is one row (name on the left, control on the right, a divider between rows; `project-settings.css`), and phones keep a short control at the right and put a text field below its name; phones' View options keeps one row per field, name before control, in one font size (`--type-body`), with Clear filters as an icon left of Close in its header. Keep 44px touch targets and Compact mode.
 - Give each action one home: don't repeat a bar control in its menu.
+- Write each text for people in the app in ASD-STE100 Simplified Technical English (`docs/rules/words.md`).
 - Motion has three times and three curves, tokens in `controls.css` (rules in `docs/rules/navigation.md`; `test/motion.test.js`). Dropdowns open with `--menu-motion` (a fade, a 4px drop and a grow, none with reduced motion): disclosures through the rule in `project-layout.css` (marked `data-user-open` by hand in `project-layout.js`), select menus and card editor pickers in `select-menu.css`. Add a new dropdown there, and hide its panel with `display: none` while closed, or the motion never starts.
 - Paint with the shared colour tokens that `public/themes.css` sets, never with a fixed colour, so each part wears the chosen theme: `--paper` is the page, `--surface` a bar, card or panel, `--side-ink`, `--side-muted` and `--side-accent` are text and marks on the sidebar. An open tab, a chosen tool and a pressed switch share one selected look, a `--selected` fill with `--green` text; only New and a dialog's main button are filled with the accent. `test/theme-colours.test.js` finds a fixed colour and lists the few that must stay (sticky notes, warnings, pickers).
 - Use the shared colour picker from `public/color-picker.js` for every colour field: circular swatch, dropdown palette and custom hex editor.
@@ -36,6 +37,7 @@ The rules of each area are in a file of their own. Before you change a file of a
 | Files of the vault: their names, folders and links; the store | `docs/rules/files.md` | `document-model` |
 | Settings, new projects, and the fields and views a project turns off | `docs/rules/settings.md` | `project-settings`, `project-create`, `card-fields`, `workflow-` |
 | Obsidian's folder in the app | `docs/rules/vault-folder.md` | (`server/`) `vault-`, `saving-lock` |
+| Words in the app | `docs/rules/words.md` | (all) |
 
 Some rules reach other areas:
 
@@ -46,9 +48,9 @@ Some rules reach other areas:
 
 ## Dialogs and contextual panels
 
-- Prefer small, contextual panels near the component or action that opened them. Reuse the shared panel styles, positioning and keyboard behaviour.
-- Keep the surrounding page usable for routine actions; support dismissal with Escape, a close button and clicking or tapping outside.
-- Use blocking or fullscreen dialogs only when interaction must be stopped for a warning, a major action or another substantial workflow. Do not default to a large centered modal for a small operation.
+- Prefer small, contextual panels near the component or action that opened them. Reuse the shared panel styles, positions and keys.
+- Keep the page around them usable for routine actions; they close with Escape, a close button and a press outside.
+- Use a blocking or fullscreen dialog only for a warning, a major action or another large workflow.
 - Keep panels within the viewport on desktop, iPad and mobile, with scrolling inside the panel when needed. On phones and iPad they end above the bottom bar: `positionPopover` (`public/popover-position.js`) stops at `bottomBarTop` and board menus at `boardFloor` (`public/layout-tray.js`), so place new panels with them.
 
 ## Changelog
@@ -97,7 +99,7 @@ Some rules reach other areas:
 - Keep releases quick (F0.21-94): about 15 minutes from the last check to live, most of it the browser tests (5 workers since F0.23-8). Read a slow release's step times (the `[release]` lines in its log) and fix the cause.
 - Before releasing, run the quick checks and the change's own specs (with their `@gate` engines for visual changes), not whole areas: the release runs the areas, failing fast. For a colour or contrast change, run `e2e/ui` (the accessibility sweeps) too.
 - Keep working while a release runs: it uses its snapshot, so the next feature can be written and tested in the working tree. Put its changelog lines at the top of the Unreleased section, above the ones being released; don't edit the released lines, their roadmap entries or the version files until the release finishes, and don't start another release (it refuses). Run browser tests meanwhile with `E2E_WORKERS=2` (the release's own run uses 5), and leave `compose.yaml`, `package-lock.json` and `node_modules` (`npm install`) alone: the release stops if the first two change. Start a release only when the working tree holds nothing unfinished, as it ships everything in it; it refuses new files that look like secrets and lists the new files in its log.
-- Group features into one release when they finish close together, rather than one release each.
+- Group features that finish close together into one release.
 - Keep tests fast: a test should take under 10 seconds (split longer flows), wait on page state instead of time, and use `onDevices` only for devices the behaviour differs on, as each phone or iPad test also runs in WebKit. A file's tests run in order in one worker, so a file over about a minute holds up the end of a run: split it, keeping tests that share changed data in one file.
 - Traces record only on a retry (F0.22-5): tracing every test cost a fifth of each run and, by slowing it, hid timing races. Runs use up to 5 workers (F0.23-8: half the CPU and memory of 12), so a test that passes only when slowed waits on the wrong thing: wait for the state its next step needs (the layout a resize applies, the new page's own rows rather than the last page's, a save answered, a closed panel's style computed before a reopen that should animate).
 - Keep view code in its own modules rather than `app.js`, `features.js` or the shared stylesheets: a change to a view's module runs that view's tests, a change to shared code runs all of them.

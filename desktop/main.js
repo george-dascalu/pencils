@@ -27,7 +27,7 @@ function bringForward(win) {
 }
 function openExternal(value) {
   const url = externalURL(value);
-  if (url) shell.openExternal(url).catch(() => dialog.showErrorBox('Could not open link', 'Your default browser could not open this address.'));
+  if (url) shell.openExternal(url).catch(() => dialog.showErrorBox('The link did not open', 'Your default browser did not open this address.'));
 }
 function savedServer() {
   try { return normalizeServerURL(process.env.PENCILS_SERVER_URL || preferences.server || DEFAULT_SERVER); }
@@ -49,7 +49,7 @@ function rememberWindow() {
   if (!workspace || workspace.isDestroyed()) return;
   preferences.bounds = workspace.getNormalBounds();
   preferences.maximized = workspace.isMaximized();
-  try { persist(); } catch (error) { console.error('Could not save desktop window:', error.message); }
+  try { persist(); } catch (error) { console.error('Pencils did not save the desktop window:', error.message); }
 }
 // The app's zoom: the workspace's, or an item window's when that has focus. New windows start at the last.
 function zoomWindow(win, action) {
@@ -57,7 +57,7 @@ function zoomWindow(win, action) {
   const contents = win.webContents;
   preferences.zoomFactor = stepZoom(contents.getZoomFactor(), action);
   contents.setZoomFactor(preferences.zoomFactor);
-  try { persist(); } catch (error) { dialog.showErrorBox('Zoom could not be saved', error.message); }
+  try { persist(); } catch (error) { dialog.showErrorBox('Zoom is not saved', error.message); }
 }
 function showConnection(message = '', auto = false) {
   if (connection && !connection.isDestroyed()) return bringForward(connection);
@@ -113,7 +113,7 @@ function guardWorkspace(win) {
     guardWorkspace(child);
   });
   contents.on('will-prevent-unload', event => {
-    const choice = dialog.showMessageBoxSync(win, { type: 'question', buttons: ['Keep editing', 'Leave'], defaultId: 0, cancelId: 0, title: 'Unsaved changes', message: 'This page has changes that have not been saved. Leave it?' });
+    const choice = dialog.showMessageBoxSync(win, { type: 'question', buttons: ['Continue to edit', 'Leave'], defaultId: 0, cancelId: 0, title: 'Unsaved changes', message: 'This page has changes that are not saved. Leave it?' });
     if (choice === 1) event.preventDefault();
   });
 }
@@ -125,9 +125,9 @@ function createWorkspace() {
   const win = workspace, contents = win.webContents;
   guardWorkspace(win);
   contents.on('did-fail-load', (_event, code, _description, _url, isMainFrame) => {
-    if (isMainFrame && code !== -3 && !connecting) showConnection('The server could not be reached. Check that it is running, then reconnect.');
+    if (isMainFrame && code !== -3 && !connecting) showConnection('Pencils cannot reach the server. Make sure that it runs. Then connect again.');
   });
-  contents.on('render-process-gone', () => showConnection('The workspace stopped responding. Reconnect to reopen it.'));
+  contents.on('render-process-gone', () => showConnection('The workspace stopped. Connect again to open it.'));
   win.on('close', rememberWindow);
   win.on('closed', () => {
     if (workspace === win) workspace = null;
@@ -160,7 +160,7 @@ async function connect(value) {
     server = previous;
     if (created && workspace) { workspace.destroy(); workspace = null; }
     bringForward(connection);
-    return { ok: false, error: /server|address|bookmark/i.test(error.message) ? error.message : 'Could not connect. Check the server address and that Pencils is running, then try again.' };
+    return { ok: false, error: /server|address|bookmark/i.test(error.message) ? error.message : 'Pencils did not connect. Check the server address and make sure that Pencils runs. Then try again.' };
   } finally { connecting = false; }
 }
 function menus() {
@@ -203,5 +203,5 @@ else {
       if (event.senderFrame === event.sender.mainFrame && navigationAllowed(event.senderFrame.url, server)) zoomWindow(win, action);
     });
     menus(); showConnection('', true);
-  }).catch(error => { dialog.showErrorBox('Pencils could not start', error.message); app.quit(); });
+  }).catch(error => { dialog.showErrorBox('Pencils did not start', error.message); app.quit(); });
 }

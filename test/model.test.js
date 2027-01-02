@@ -18,7 +18,7 @@ const open = Object.fromEntries(DEFAULT_SCHEMA.statuses.map((status) => [status,
 const rules = { mode: "free", roots: ["task"], children: Object.fromEntries(DEFAULT_TASK_TYPES.map((type) => [type, []])) };
 
 test("project settings refuse each bad value and take each limit", () => {
-  const ids = /unique short identifiers/, names = /Status names/, workflow = /Workflow rules/, hierarchy = /Card hierarchy/, fields = /unique identifier, name and supported type/;
+  const ids = /unique short identifiers/, names = /Status names/, workflow = /Workflow rules/, hierarchy = /Card hierarchy/, fields = /unique identifier, a name and a supported type/;
   refuses(schema, [
     ["no completed status", { done: [] }, /at least one completed status/],
     ["statuses that aren't a list", { statuses: "todo" }, ids],
@@ -36,7 +36,7 @@ test("project settings refuse each bad value and take each limit", () => {
     ["workflow rules that aren't a mapping", { transitions: 5 }, workflow],
     ["workflow rules as a list", { transitions: [] }, workflow],
     ["a rule for a missing status", { transitions: { ...open, shipped: [] } }, workflow],
-    ["a status without a rule", { transitions: { todo: [] } }, /Each status needs/],
+    ["a status without a rule", { transitions: { todo: [] } }, /Each status must have/],
     ["hierarchy rules that are empty", { hierarchy: false }, hierarchy],
     ["an unknown hierarchy mode", { hierarchy: { ...rules, mode: "strict" } }, hierarchy],
     ["roots that aren't a list", { hierarchy: { ...rules, roots: "task" } }, hierarchy],
@@ -77,10 +77,10 @@ test("a task's dates, numbers, links, recurrence, custom values and comments are
   const check = (data) => validateExtras(data, config), comment = { id: "c1", text: "Fine", author: "Ann" };
   for (const value of ["2026-02-30", "2026-1-1", "2026-13-01", 20260101]) assert.equal(validDate(value), false, String(value));
   refuses(check, [
-    ["an impossible start", { start: "2026-02-30" }, /Start must be a valid date/],
+    ["an impossible start", { start: "2026-02-30" }, /start date must be a valid date/],
     ["a start after the due date", { start: "2026-03-02", due: "2026-03-01" }, /on or before the due date/],
-    ...[-1, Infinity, "3", 1e8 + 1].map((estimate) => [`estimate ${estimate}`, { estimate }, /Estimate/]),
-    ["an order that isn't a number", { order: NaN }, /Order must be a number/],
+    ...[-1, Infinity, "3", 1e8 + 1].map((estimate) => [`estimate ${estimate}`, { estimate }, /estimate/]),
+    ["an order that isn't a number", { order: NaN }, /order must be a number/],
     ["archived as text", { archived: "yes" }, /Archived must be true or false/],
     ...[{ col: 1 }, { col: -1, row: 0 }, { col: 1.5, row: 0 }, { col: 0, row: 1000 }, [0, 0], "0,0", { col: 0, row: 0, x: 1 }, { col: "0", row: 0 },
       { x: 8 }, { x: -8, y: 0 }, { x: 1.5, y: 0 }, { x: 0, y: 100_001 }, { x: 0, y: 0, z: -1 }, { x: 0, y: 0, z: 1e9 + 1 }, { x: 0, y: 0, w: 1 }, { x: "0", y: 0 }].map((backlog) => [`backlog place ${JSON.stringify(backlog)}`, { backlog }, /An Unscheduled place is/]),
@@ -90,13 +90,13 @@ test("a task's dates, numbers, links, recurrence, custom values and comments are
       [`${key} that aren't text`, { [key]: [5] }, message],
       [`${key} of another kind`, { [key]: ["x-1"] }, message],
     ]),
-    ...[{ unit: "year", interval: 1 }, { unit: "day", interval: 1.5 }, { unit: "day", interval: 0 }, { unit: "day", interval: 366 }].map((recurrence) => [`recurrence ${JSON.stringify(recurrence)}`, { recurrence }, /Recurrence/]),
+    ...[{ unit: "year", interval: 1 }, { unit: "day", interval: 1.5 }, { unit: "day", interval: 0 }, { unit: "day", interval: 366 }].map((recurrence) => [`recurrence ${JSON.stringify(recurrence)}`, { recurrence }, /A repeat must have/]),
     ["custom values as a list", { fields: [] }, /Custom values must be a mapping/],
     ["custom values over 50,000 characters", { fields: { other: text(50_001) } }, /Custom values must be a mapping/],
-    ...[["note", 5], ["note", text(10_001)], ["cost", "1"], ["paid", "true"], ["sent", "2026-02-30"], ["size", "M"]].map(([id, value]) => [`${id}: ${String(value).slice(0, 12)}`, { fields: { [id]: value } }, /Invalid value for/]),
-    ["comments that aren't a list", { comments: comment }, /Invalid comments/],
-    ["501 comments", { comments: many(501, (i) => ({ ...comment, id: `c${i}` })) }, /Invalid comments/],
-    ...[{ id: "" }, { text: 5 }, { text: text(20_001) }, { author: 5 }, { author: text(101) }].map((change) => [`a comment with ${JSON.stringify(change).slice(0, 30)}`, { comments: [{ ...comment, ...change }] }, /Invalid comments/]),
+    ...[["note", 5], ["note", text(10_001)], ["cost", "1"], ["paid", "true"], ["sent", "2026-02-30"], ["size", "M"]].map(([id, value]) => [`${id}: ${String(value).slice(0, 12)}`, { fields: { [id]: value } }, /The value for .* is not correct/]),
+    ["comments that aren't a list", { comments: comment }, /comments are not correct/],
+    ["501 comments", { comments: many(501, (i) => ({ ...comment, id: `c${i}` })) }, /comments are not correct/],
+    ...[{ id: "" }, { text: 5 }, { text: text(20_001) }, { author: 5 }, { author: text(101) }].map((change) => [`a comment with ${JSON.stringify(change).slice(0, 30)}`, { comments: [{ ...comment, ...change }] }, /comments are not correct/]),
   ]);
   accepts(check, [
     ["a start on the due date", { start: "2026-03-01", due: "2026-03-01" }],
@@ -122,28 +122,28 @@ test("saved views refuse each bad value and take each limit", () => {
   refuses(validateViews, [
     ["views that aren't a list", view, /up to 100 saved views/],
     ["101 views", many(101, (i) => ({ ...view, id: `v${i}` })), /up to 100 saved views/],
-    ["an identifier twice", [view, { ...view, name: "Again" }], /Invalid saved view\./],
+    ["an identifier twice", [view, { ...view, name: "Again" }], /The saved view is not correct\./],
   ]);
   refuses(check, [
-    ["no identifier", { id: "" }, /Invalid saved view\./],
-    ["a blank name", { name: " " }, /Invalid saved view\./],
-    ["an unknown view", { view: "gantt" }, /Invalid saved view\./],
-    ["over 50,000 characters", { search: "x", extra: text(50_000) }, /Invalid saved view\./],
-    ["a search that isn't text", { search: 5 }, /Invalid saved view filter/],
-    ["a 301-character search", { search: text(301) }, /Invalid saved view filter/],
+    ["no identifier", { id: "" }, /The saved view is not correct\./],
+    ["a blank name", { name: " " }, /The saved view is not correct\./],
+    ["an unknown view", { view: "gantt" }, /The saved view is not correct\./],
+    ["over 50,000 characters", { search: "x", extra: text(50_000) }, /The saved view is not correct\./],
+    ["a search that isn't text", { search: 5 }, /filters? of the saved view (?:is|are) not correct/],
+    ["a 301-character search", { search: text(301) }, /filters? of the saved view (?:is|are) not correct/],
     ["unknown Kanban swimlanes", { kanbanGroupBy: "colour" }, /Kanban swimlanes/],
     ["a broken Table layout", { table: "wide" }, /saved table view/],
     ["a sort direction of 2", { sortDir: 2 }, /sort direction/],
-    ["filters as a list", { filters: [] }, /saved view filters/],
-    ["an assignee filter that isn't text", { filters: { assignee: 5 } }, /saved view filter/],
-    ["columns that aren't a list", { columns: {} }, /saved view columns/],
-    ["61 columns", { columns: many(61, (i) => ({ key: `fields.f${i}` })) }, /saved view columns/],
-    ["an empty column", { columns: [null] }, /saved view column\./],
-    ["a column key that isn't text", column(5), /saved view column\./],
-    ["an unknown column", column("colour"), /saved view column\./],
-    ["a column twice", { columns: [{ key: "title" }, { key: "title" }] }, /saved view column\./],
-    ...[89, 901, NaN].map((width) => [`a column ${width}px wide`, column("title", { width }), /saved view column\./]),
-    ["a column shown as text", column("title", { visible: "yes" }), /saved view column\./],
+    ["filters as a list", { filters: [] }, /filters of the saved view/],
+    ["an assignee filter that isn't text", { filters: { assignee: 5 } }, /filters? of the saved view/],
+    ["columns that aren't a list", { columns: {} }, /columns of the saved view/],
+    ["61 columns", { columns: many(61, (i) => ({ key: `fields.f${i}` })) }, /columns of the saved view/],
+    ["an empty column", { columns: [null] }, /A column of the saved view/],
+    ["a column key that isn't text", column(5), /A column of the saved view/],
+    ["an unknown column", column("colour"), /A column of the saved view/],
+    ["a column twice", { columns: [{ key: "title" }, { key: "title" }] }, /A column of the saved view/],
+    ...[89, 901, NaN].map((width) => [`a column ${width}px wide`, column("title", { width }), /A column of the saved view/]),
+    ["a column shown as text", column("title", { visible: "yes" }), /A column of the saved view/],
   ]);
   accepts(validateViews, [["100 views", many(100, (i) => ({ ...view, id: `v${i}` }))]]);
   accepts(check, [

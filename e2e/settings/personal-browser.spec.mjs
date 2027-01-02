@@ -138,7 +138,7 @@ test("a project's workflow is its own: new cards and Kanban use it, and a status
 onDevices(["phone"], () => {
   test("the drawer opens and closes, and Settings from its settings row fits the screen", async ({ page }) => {
     await openProject(page);
-    await page.getByRole("button", { name: "Toggle sidebar", exact: true }).click();
+    await page.getByRole("button", { name: "Show or hide sidebar", exact: true }).click();
     await expect(page.locator(".sidebar")).toBeVisible();
     expect(await page.locator(".sidebar").evaluate((el) => el.inert)).toBe(false);
     await page.getByRole("button", { name: "Close sidebar", exact: true }).click({ position: { x: 350, y: 400 } });

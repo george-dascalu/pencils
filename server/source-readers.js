@@ -18,7 +18,7 @@ const parser = new XMLParser({
 function xml(bytes) {
   const text = Buffer.from(bytes || []).toString("utf8");
   if (/<!DOCTYPE|<!ENTITY/i.test(text))
-    throw new Problem(400, "Workbook XML entities are not supported.");
+    throw new Problem(400, "Pencils does not support XML entities in a workbook.");
   return parser.parse(text);
 }
 const decode = (s) =>
@@ -51,7 +51,7 @@ function column(ref) {
 }
 export function readWorkbook(bytes, tableName, idColumn) {
   if (bytes.length > 20_000_000)
-    throw new Problem(413, "Workbook limit is 20 MB.");
+    throw new Problem(413, "The workbook limit is 20 MB.");
   let size = 0,
     count = 0;
   const files = unzipSync(bytes, {
@@ -59,7 +59,7 @@ export function readWorkbook(bytes, tableName, idColumn) {
       size += file.originalSize;
       count++;
       if (size > 100_000_000 || count > 5000)
-        throw new Problem(413, "Workbook expands beyond its safe limit.");
+        throw new Problem(413, "The workbook expands to more than its safe limit.");
       return true;
     },
   });
@@ -72,7 +72,7 @@ export function readWorkbook(bytes, tableName, idColumn) {
       ].includes(tableName),
   );
   if (!tableFile)
-    throw new Problem(400, "Named table was not found in the workbook.");
+    throw new Problem(400, "Pencils did not find the named table in the workbook.");
   const table = xml(files[tableFile]).table,
     columns = list(table.tableColumns?.tableColumn).map((c) =>
       decode(c["@name"]),
@@ -99,7 +99,7 @@ export function readWorkbook(bytes, tableName, idColumn) {
     }
   }
   if (!sheet || !files[sheet])
-    throw new Problem(400, "The named table's worksheet could not be found.");
+    throw new Problem(400, "Pencils cannot find the worksheet of the named table.");
   const strings = list(xml(files["xl/sharedStrings.xml"]).sst?.si).map(rich);
   const [start, end] = String(table["@ref"]).split(":"),
     first = +start.match(/\d+$/)[0],
@@ -131,7 +131,7 @@ export function readWorkbook(bytes, tableName, idColumn) {
     if (!id || ids.has(id))
       throw new Problem(
         400,
-        `Row ${number}: stable IDs must be present and unique.`,
+        `Row ${number}: each stable ID must be there and be unique.`,
       );
     ids.add(id);
     records.push({
@@ -170,7 +170,7 @@ export async function readObsidian(
     )
       throw new Problem(
         403,
-        "Symlinks outside the Obsidian root are not allowed.",
+        "Pencils does not follow symlinks that go out of the Obsidian root.",
       );
     for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
       if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
@@ -185,7 +185,7 @@ export async function readObsidian(
       if (++count > 10000 || total > 50_000_000 || stat.size > 2_000_000)
         throw new Problem(
           413,
-          "Obsidian folder exceeds the 10,000-file / 50 MB import limit.",
+          "The Obsidian folder is more than the import limit of 10,000 files or 50 MB.",
         );
       // A byte order mark isn't part of the frontmatter; the version stays the file's own digest.
       const raw = await fs.readFile(file, "utf8"),
@@ -193,7 +193,7 @@ export async function readObsidian(
         fm = text.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
       const doc = fm ? YAML.parseDocument(fm[1]) : null;
       if (doc?.errors.length)
-        throw new Problem(400, `Invalid YAML in ${entry.name}.`);
+        throw new Problem(400, `The YAML in ${entry.name} is not valid.`);
       const props = doc ? doc.toJS({ maxAliasCount: 20 }) : {},
         body = fm ? text.slice(fm[0].length) : text;
       const relative = path.relative(root, file).split(path.sep).join("/");
@@ -261,7 +261,7 @@ export async function writeObsidian(root, record, mapping, input) {
   if (digest(original) !== record.version)
     throw new Problem(
       409,
-      "The note changed. Sync and review before publishing.",
+      "The note changed. Sync and check it before you publish.",
     );
   let text = original.replace(/^\uFEFF/, "");
   if (record.raw.block) {
@@ -271,17 +271,17 @@ export async function writeObsidian(root, record, mapping, input) {
         "m",
       );
     if (!pattern.test(text))
-      throw new Problem(409, "The checklist block is no longer present.");
+      throw new Problem(409, "The checklist block is not there now.");
     if (input.action === "edit") {
       if (!input.title?.trim() || /[\r\n]/.test(input.title))
-        throw new Problem(400, "Enter a single-line checklist title.");
+        throw new Problem(400, "Enter a checklist title on one line.");
       text = text.replace(
         pattern,
         (_, a, b, c, d, e) => a + b + c + input.title.trim() + e,
       );
     } else if (input.action === "transition") {
       if (!["todo", "done"].includes(input.transitionId))
-        throw new Problem(400, "Checklist transitions are todo or done.");
+        throw new Problem(400, "A checklist item can only be todo or done.");
       text = text.replace(
         pattern,
         (_, a, b, c, d, e) =>
@@ -290,14 +290,14 @@ export async function writeObsidian(root, record, mapping, input) {
     } else
       throw new Problem(
         400,
-        "Checklist blocks support title and completion changes only.",
+        "In a checklist block, you can change only the title and the completion.",
       );
   } else {
     const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
-    if (!match) throw new Problem(409, "The note frontmatter is missing.");
+    if (!match) throw new Problem(409, "The note has no frontmatter.");
     const doc = YAML.parseDocument(match[1]);
     if (doc.errors.length)
-      throw new Problem(400, "Repair the note's YAML before publishing.");
+      throw new Problem(400, "Repair the YAML of the note before you publish.");
     const field =
         input.action === "edit"
           ? "title"

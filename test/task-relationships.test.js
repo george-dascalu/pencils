@@ -79,11 +79,11 @@ test("Cycles, self-links, missing targets and enforced hierarchy are rejected", 
   );
   assert.throws(
     () => relationshipChanges(tasks, config, "a", "blocked-by", "c"),
-    /blocking cycle/,
+    /cycle of blocked cards/,
   );
   assert.throws(
     () => relationshipChanges(tasks, config, "c", "blocks", "a"),
-    /blocking cycle/,
+    /cycle of blocked cards/,
   );
   assert.throws(
     () => relationshipChanges(tasks, config, "a", "related", "a"),
@@ -103,11 +103,11 @@ test("Cycles, self-links, missing targets and enforced hierarchy are rejected", 
   };
   assert.throws(
     () => relationshipChanges(tasks, enforced, "b", "parent", "c"),
-    /cannot parent/,
+    /cannot be the parent/,
   );
   assert.throws(
     () => relationshipChanges(tasks, enforced, "a", "child", "b", true),
-    /requires an allowed parent/,
+    /must have a parent of a correct type/,
   );
 });
 

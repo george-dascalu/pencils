@@ -11,7 +11,7 @@ const text = (value) => {
     try {
       return String(value);
     } catch {
-      return "(a value that can't be shown)";
+      return "(a value that Pencils cannot show)";
     }
   }
 };

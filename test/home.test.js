@@ -91,7 +91,7 @@ test("private, loopback and link-local addresses are refused by the embed check 
   // A redirect to a private address is refused at that hop, and the app's own host always is.
   const publicLookup = async () => [{ address: "93.184.216.34", family: 4 }];
   const redirecting = async () => ({ status: 302, headers: { get: (k) => (k === "location" ? "http://127.0.0.1/admin" : null) }, body: null });
-  await assert.rejects(() => checkEmbed("http://example.com/", { lookup: publicLookup, fetch: redirecting }), (e) => e.status === 400 && /Private/.test(e.message));
+  await assert.rejects(() => checkEmbed("http://example.com/", { lookup: publicLookup, fetch: redirecting }), (e) => e.status === 400 && /private and local/.test(e.message));
   await assert.rejects(() => checkEmbed("http://pencils.test:3000/x", { lookup: publicLookup, self: "pencils.test:3000" }), (e) => e.status === 400 && /own pages/.test(e.message));
 });
 
@@ -123,12 +123,12 @@ test("embed checks refuse local names before lookup, empty DNS answers, network 
   let lookups = 0, requests = 0;
   const lookup = async () => { lookups++; return [{ address: "93.184.216.34", family: 4 }]; };
   const fetch = async () => { requests++; return new Response(""); };
-  for (const host of ["localhost", "x.localhost", "x.local"]) await assert.rejects(checkEmbed(`http://${host}`, { lookup, fetch }), /Private/);
+  for (const host of ["localhost", "x.localhost", "x.local"]) await assert.rejects(checkEmbed(`http://${host}`, { lookup, fetch }), /private and local/);
   assert.equal(lookups, 0);
-  await assert.rejects(checkEmbed("http://example.test", { lookup: async () => [], fetch }), /Private/);
+  await assert.rejects(checkEmbed("http://example.test", { lookup: async () => [], fetch }), /private and local/);
   assert.equal(requests, 0);
-  await assert.rejects(checkEmbed("http://example.test", { lookup: async () => { throw Error("DNS failed"); }, fetch }), /could not be found/);
-  await assert.rejects(checkEmbed("http://example.test", { lookup, fetch: async () => { throw Error("Network failed"); } }), /could not be reached/);
+  await assert.rejects(checkEmbed("http://example.test", { lookup: async () => { throw Error("DNS failed"); }, fetch }), /cannot find that address/);
+  await assert.rejects(checkEmbed("http://example.test", { lookup, fetch: async () => { throw Error("Network failed"); } }), /cannot reach that page/);
   let redirects = 0;
   await assert.rejects(checkEmbed("http://example.test", { lookup, fetch: async () => { redirects++; return new Response("", { status: 302, headers: { location: "http://example.test" } }); } }), /redirects too often/);
   assert.equal(redirects, 4);
@@ -152,8 +152,8 @@ test("the Web page check's route refuses private addresses, the app's own pages 
   t.after(() => new Promise((resolve) => server.close(resolve)));
   const base = `http://127.0.0.1:${server.address().port}`;
   const check = async (url) => { const r = await fetch(`${base}/api/home/embed?url=${encodeURIComponent(url)}`); return [r.status, (await r.json()).error]; };
-  assert.deepEqual(await check("http://127.0.0.1:1/"), [400, "Private and local addresses can't be shown here."]);
-  assert.deepEqual(await check("http://[::ffff:7f00:1]/"), [400, "Private and local addresses can't be shown here."]);
-  assert.deepEqual(await check(`${base}/`), [400, "Pencils' own pages can't be shown in a panel."]);
-  assert.deepEqual(await check("ftp://example.com/"), [400, "Only http and https pages can be shown."]);
+  assert.deepEqual(await check("http://127.0.0.1:1/"), [400, "Pencils cannot show private and local addresses here."]);
+  assert.deepEqual(await check("http://[::ffff:7f00:1]/"), [400, "Pencils cannot show private and local addresses here."]);
+  assert.deepEqual(await check(`${base}/`), [400, "Pencils cannot show its own pages in a panel."]);
+  assert.deepEqual(await check("ftp://example.com/"), [400, "Pencils can show only http and https pages."]);
 });

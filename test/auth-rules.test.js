@@ -10,7 +10,7 @@ import { createServer } from "../server/index.js";
 const password = "fixture-admin-password";
 const right = { username: "admin", password };
 const wrong = { username: "admin", password: "fixture-wrong-password" };
-const limited = { status: 429, message: "Too many login attempts. Try again in 15 minutes." };
+const limited = { status: 429, message: "Too many tries to sign in. Try again in 15 minutes." };
 
 async function fixture(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "pencils-auth-rules-"));

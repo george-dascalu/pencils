@@ -86,7 +86,7 @@ test("the hierarchy editor refuses rules that existing cards break, fits a phone
   await openSettingsPage(page, "hierarchy");
   await page.locator("[data-hierarchy-mode]").selectOption("enforced");
   await page.locator('[data-hierarchy-parent="task"][data-hierarchy-child="bug"]').uncheck();
-  await expect(page.getByText(/Move existing cards before enforcing/)).toBeVisible();
+  await expect(page.getByText(/Move the cards before you set/)).toBeVisible();
   await page.locator('[data-hierarchy-parent="task"][data-hierarchy-child="bug"]').check();
   await page.locator('[data-hierarchy-parent="bug"][data-hierarchy-child="task"]').uncheck();
   for (const width of [1440, 390]) {

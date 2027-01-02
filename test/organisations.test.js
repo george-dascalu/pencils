@@ -191,7 +191,7 @@ test("invalid organisation references are rejected and external mistakes are rep
   const reopened = new Store(root),
     result = await reopened.list();
   assert.equal(result.projects.length, 0);
-  assert.match(result.warnings[0], /organisation is missing or invalid/);
+  assert.match(result.warnings[0], /organisation of this project is not there or is not correct/);
   assert.equal(await fs.readFile(file, "utf8"), invalid);
 });
 

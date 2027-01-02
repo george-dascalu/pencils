@@ -79,7 +79,7 @@ onDevices(["desktop", "phone"], () => {
     await expect(row.getByRole("button", { name: `Sync ${name} now` })).toBeVisible();
     await expect(page.locator('[data-source-action="disconnect"]:visible'), "in the menu").toHaveCount(0);
     await row.getByLabel(`More for ${name}`).click();
-    await expect(page.locator(".board-menu[open] [data-source-action]")).toHaveText(["Configure", "Preview mapping", /^(Pause|Enable polling)$/, "Disconnect"]);
+    await expect(page.locator(".board-menu[open] [data-source-action]")).toHaveText(["Configure", "Preview mapping", /^(Pause|Turn on auto sync)$/, "Disconnect"]);
     expect(await fits(page)).toBe(true);
   });
 

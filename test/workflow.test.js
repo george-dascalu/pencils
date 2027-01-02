@@ -51,7 +51,7 @@ test("Project workflow persists, enforces transitions and history, protects in-u
     assert.equal(t.status, "todo");
     await assert.rejects(
       () => s.updateTask(p.id, t.id, { revision: t.revision, status: "done" }),
-      /does not allow/,
+      /has no move/,
     );
     assert.equal((await s.snapshot(p.id)).tasks[0].revision, t.revision);
     t = await s.updateTask(p.id, t.id, {
@@ -67,7 +67,7 @@ test("Project workflow persists, enforces transitions and history, protects in-u
     );
     await assert.rejects(
       () => s.restoreVersion(t.file, original.revision, t.revision),
-      /does not allow/,
+      /has no move/,
     );
     const same = await s.updateTask(p.id, t.id, {
       revision: t.revision,

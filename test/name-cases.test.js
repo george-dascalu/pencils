@@ -201,7 +201,7 @@ test("another program writes a canvas while a card on it gets a new name: its te
     if (target === file) { const now = JSON.parse(fsSync.readFileSync(file, "utf8")); now.nodes.push({ id: "n2", type: "text", text: "From Obsidian", x: 0, y: 200, width: 100, height: 50 }); fsSync.writeFileSync(file, JSON.stringify(now, null, "\t")); store.temporary = temporary; }
     return temporary(target);
   };
-  await assert.rejects(change(dig, { title: "Plant" }), { status: 409, message: /changed while/ });
+  await assert.rejects(change(dig, { title: "Plant" }), { status: 409, message: /changed before the save was complete/ });
   assert.match(await read(file), /From Obsidian/);
   assert.deepEqual(await names("Projects/Garden/tasks"), ["GARDEN-1 Dig.md"]);
   assert.equal((await change(dig, { title: "Plant" })).title, "Plant");

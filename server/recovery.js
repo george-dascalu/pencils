@@ -76,12 +76,12 @@ const unpack = (data) =>
       },
       (error, files) =>
         error
-          ? reject(new Problem(400, "Invalid ZIP archive."))
+          ? reject(new Problem(400, "The ZIP archive is not valid."))
           : size > BACKUP_EXPANDED_BYTES || count > BACKUP_FILES
             ? reject(
                 new Problem(
                   413,
-                  "Backup exceeds the 200 MB / 30,000 file restore limit.",
+                  "The backup is more than the restore limit of 200 MB or 30,000 files.",
                 ),
               )
             : resolve(files),
@@ -111,14 +111,14 @@ export async function collect(
       )
         throw new Problem(
           413,
-          "Project backup exceeds 200 MB / 30,000 files. Use a complete installation backup; see the recovery guide in README.",
+          "The project backup is more than 200 MB or 30,000 files. Use a complete installation backup. See the recovery guide in README.",
         );
       const data = new Uint8Array(await fs.readFile(file));
       budget.bytes += data.length;
       if (budget.bytes > BACKUP_EXPANDED_BYTES)
         throw new Problem(
           413,
-          "Project files grew beyond the backup limit while collecting them. Pause external edits and retry.",
+          "The project files became larger than the backup limit while Pencils collected them. Pause external changes and try again.",
         );
       result[relative] = data;
     }
@@ -150,7 +150,7 @@ export function installRecovery(Store) {
         !/^(Projects|Organisations)\//.test(relative) ||
         !path.resolve(this.root, relative).startsWith(this.root + path.sep)
       )
-        throw new Problem(400, "Invalid vault path.");
+        throw new Problem(400, "The vault path is not correct.");
     },
     resolveFile(relative) {
       this.vaultPath(relative);
@@ -159,7 +159,7 @@ export function installRecovery(Store) {
       const [, project, kind = "boards", id, board] = /^Projects\/([\w-]+)\/(?:(tasks|documents)\/([\w-]+)\.md|boards\/([\w-]+)\.canvas)$/.exec(address) || [];
       const file = project ? this.file(project, kind, id ?? board) : path.resolve(this.root, this.placeOf(address));
       if (!file.startsWith(this.root + path.sep))
-        throw new Problem(400, "Invalid vault path.");
+        throw new Problem(400, "The vault path is not correct.");
       return file;
     },
     // The versions of a file stay together while it gets other names. `relative` is its address, or its path.
@@ -188,7 +188,7 @@ export function installRecovery(Store) {
       await fs.writeFile(path.join(folder, `${record.revision}.json`), JSON.stringify(summary(record)));
     },
     async historyVersion(relative, revision) {
-      if (!/^[a-f0-9]{64}$/.test(revision)) throw new Problem(400, "Invalid version.");
+      if (!/^[a-f0-9]{64}$/.test(revision)) throw new Problem(400, "The version is not correct.");
       const record = await this.read(path.join(this.historyFolder(relative), `${revision}.md`));
       return { ...summary(record), revision, body: record.body, data: withoutPlans(record.data) };
     },
@@ -213,7 +213,7 @@ export function installRecovery(Store) {
       }
       rows.sort((a, b) => String(b.updated).localeCompare(String(a.updated)) || b.revision.localeCompare(a.revision));
       const start = cursor ? rows.findIndex(row => row.revision === cursor) + 1 : 0;
-      if (cursor && !start) throw new Problem(400, "This history page changed. Reopen version history.");
+      if (cursor && !start) throw new Problem(400, "This history page changed. Open the version history again.");
       const versions = rows.slice(start, start + limit).map((row, i) => ({ ...row, previous: rows[start + i + 1]?.revision || null }));
       return { versions, next: start + limit < rows.length ? versions.at(-1).revision : null };
     },
@@ -252,7 +252,7 @@ export function installRecovery(Store) {
         current = await this.read(file);
       this.checkRevision(current, revision);
       if (!/^[a-f0-9]{64}$/.test(version))
-        throw new Problem(400, "Invalid version.");
+        throw new Problem(400, "The version is not correct.");
       const old = await this.read(
         path.join(this.historyFolder(relative), `${version}.md`),
       );
@@ -260,7 +260,7 @@ export function installRecovery(Store) {
         (!old.plain && old.data.id !== current.data.id) ||
         old.data.kind !== current.data.kind
       )
-        throw new Problem(400, "Version belongs to another record.");
+        throw new Problem(400, "The version belongs to another record.");
       if (current.data.kind === "document") {
         // A restore is a new save; version numbers must never go backwards.
         // Keep the document's current folder so reorganising it isn't undone.
@@ -328,14 +328,14 @@ export function installRecovery(Store) {
       )
         throw new Problem(
           413,
-          "Project backup exceeds 200 MB / 30,000 files. Use a complete installation backup; see the recovery guide.",
+          "The project backup is more than 200 MB or 30,000 files. Use a complete installation backup. See the recovery guide.",
         );
       const id = `${new Date().toISOString().replace(/[:.]/g, "-")}-${randomUUID().slice(0, 8)}`;
       const bytes = await pack(files);
       if (bytes.length > BACKUP_BYTES)
         throw new Problem(
           413,
-          "Backup exceeds the supported 220 MB archive limit.",
+          "The backup is more than the archive limit of 220 MB.",
         );
       await fs.writeFile(path.join(folder, `${id}.zip`), bytes, { flag: "wx" });
       await fs.writeFile(
@@ -371,7 +371,7 @@ export function installRecovery(Store) {
       return metadata;
     },
     async backupDirectory(id) {
-      if (typeof id !== "string" || !/^[a-zA-Z0-9_-]{10,100}$/.test(id)) throw new Problem(400, "Invalid backup.");
+      if (typeof id !== "string" || !/^[a-zA-Z0-9_-]{10,100}$/.test(id)) throw new Problem(400, "The backup is not correct.");
       const dir = path.join(this.kept, ".backups", `${id}.files`);
       await this.safe(dir);
       return (await fs.stat(dir).catch(error => { if (error.code !== "ENOENT") throw error; }))?.isDirectory() ? dir : null;
@@ -430,7 +430,7 @@ export function installRecovery(Store) {
             if (/^Organisations\/[^/]+\.md$/.test(relative)) organisations++;
           }
         }
-        if (!organisations) throw new Problem(400, "Backup has no organisations.");
+        if (!organisations) throw new Problem(400, "The backup has no organisations.");
         return { ok: true, files, bytes };
       }
       const entries = await unpack(await this.backupBytes(id));
@@ -440,7 +440,7 @@ export function installRecovery(Store) {
           /^Organisations\/[^/]+\.md$/.test(name),
         )
       )
-        throw new Problem(400, "Backup has no organisations.");
+        throw new Problem(400, "The backup has no organisations.");
       return {
         ok: true,
         files: Object.keys(entries).length,
@@ -509,16 +509,16 @@ export function installRecovery(Store) {
       return result.sort((a, b) => b.created.localeCompare(a.created));
     },
     async backupBytes(id) {
-      if (await this.backupDirectory(id)) throw new Problem(413, "This large backup is stored as files on the server. Copy its .backups folder for an off-device backup.");
+      if (await this.backupDirectory(id)) throw new Problem(413, "The server keeps this large backup as files. Copy its .backups folder to keep a backup on another device.");
       if (typeof id !== "string" || !/^[a-zA-Z0-9_-]{10,100}$/.test(id))
-        throw new Problem(400, "Invalid backup.");
+        throw new Problem(400, "The backup is not correct.");
       const file = path.join(this.kept, ".backups", `${id}.zip`);
       await this.safe(file);
       try {
         return await fs.readFile(file);
       } catch (error) {
         if (error.code === "ENOENT")
-          throw new Problem(404, "Backup not found.");
+          throw new Problem(404, "Pencils cannot find the backup.");
         throw error;
       }
     },
@@ -535,7 +535,7 @@ export function installRecovery(Store) {
           /^Organisations\/[^/]+\.md$/.test(name),
         )
       )
-        throw new Problem(400, "Backup has no organisations.");
+        throw new Problem(400, "The backup has no organisations.");
       for (const name of Object.keys(entries || {})) this.vaultPath(name);
       const backup = await this.createBackup("before restore");
       const staging = path.join(this.journal.root, this.journal.active.id, "restore"),
@@ -615,7 +615,7 @@ export function installRecovery(Store) {
     },
     async restoreProjectTrash(project, key) {
       const item = (await this.projectTrash(project)).find((t) => t.key === key);
-      if (!item) throw new Problem(404, "This item is no longer in Trash.");
+      if (!item) throw new Problem(404, "This item is not in Trash now.");
       await this.restoreTrash(key);
       return item;
     },
@@ -693,12 +693,12 @@ export function installRecovery(Store) {
         (entry) =>
           entry.kind === "task" && entry.project === project && entry.id === id,
       );
-      if (!item) throw new Problem(404, "This card is no longer in the trash.");
+      if (!item) throw new Problem(404, "This card is not in the trash now.");
       return this.restoreTrash(item.key);
     },
     async restoreTrash(key) {
       const item = (await this.trash()).find((t) => t.key === key);
-      if (!item) throw new Problem(404, "Trash item not found.");
+      if (!item) throw new Problem(404, "Pencils cannot find this item in Trash.");
       const source = path.join(this.root, ".trash", key), whole = item.kind === "project", note = whole ? path.join(source, "project.md") : source;
       const kind = { task: "tasks", document: "documents", board: "boards" }[item.kind], [, name] = key.slice(0, whole ? undefined : -path.extname(key).length).split(`-${item.id} `);
       if (whole) await this.getOrganisation(item.organisation); else await this.read(this.file(item.project, "project"));

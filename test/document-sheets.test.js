@@ -70,7 +70,7 @@ test('failed Markdown writes roll back staged spreadsheet snapshots and missing 
   store.write=write;assert.deepEqual(await fs.readdir(directory),before);assert.equal((await store.getDocument(project.id,first.id)).revision,first.revision);
   const second=await store.mutate(()=>store.updateDocument(project.id,first.id,{revision:first.revision,table}));
   await fs.unlink(path.join(path.dirname(onDisk(root, first.file)),second.table_file));
-  await assert.rejects(()=>store.getDocument(project.id,first.id),e=>e.status===422&&/missing/.test(e.message));
+  await assert.rejects(()=>store.getDocument(project.id,first.id),e=>e.status===422&&/is not there/.test(e.message));
   const restored=await store.mutate(()=>store.restoreVersion(first.file,first.revision,second.revision));
   assert.equal(restored.version,3);assert.deepEqual((await store.getDocument(project.id,first.id)).table,first.table);
 });
@@ -96,7 +96,7 @@ test('sidecar integrity guards reject valid but tampered data, unsafe symlinks a
   const root=await fs.mkdtemp(path.join(os.tmpdir(),'pencils-sheet-integrity-')),outside=await fs.mkdtemp(path.join(os.tmpdir(),'pencils-sheet-outside-')),store=new Store(root);
   await store.init();t.after(async()=>{await store.close();await fs.rm(root,{recursive:true,force:true});await fs.rm(outside,{recursive:true,force:true});});
   const project=await store.createProject({title:'Integrity'}),doc=await store.createDocument(project.id,{title:'Budget',document_type:'table'});
-  for(const data of [{...doc,document_type:'markdown'},{...doc,table_file:4},{...doc,table_file:'../secret.json'}]) await assert.rejects(()=>readDocumentTable(store,data),/Invalid spreadsheet data reference/);
+  for(const data of [{...doc,document_type:'markdown'},{...doc,table_file:4},{...doc,table_file:'../secret.json'}]) await assert.rejects(()=>readDocumentTable(store,data),/spreadsheet data reference is not correct/);
   await assert.rejects(()=>writeDocumentTable(store,project.id,doc.id,{}),e=>e.status===400);
   const file=path.join(path.dirname(onDisk(root, doc.file)),doc.table_file),original=await fs.readFile(file,'utf8'),changed=structuredClone(doc.table);changed.workbook.name='Externally changed';
   await fs.writeFile(file,JSON.stringify(changed));

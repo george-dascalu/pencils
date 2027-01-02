@@ -104,9 +104,9 @@ onDevices(["desktop", "phone"], () => test("Capacity Scope and Team chips clear 
   await page.locator("#capacity-team").selectOption("design");
   await closeFilters(page, device);
   const active = page.getByRole("group", { name: "Active filters", exact: true });
-  await expect(active.locator("button")).toHaveText(["All accessible organisation projects", "Design"]);
+  await expect(active.locator("button")).toHaveText(["All organisation projects you can open", "Design"]);
   await active.getByRole("button", { name: "Remove Team: Design filter", exact: true }).click();
-  await expect(active.locator("button")).toHaveText(["All accessible organisation projects"]);
+  await expect(active.locator("button")).toHaveText(["All organisation projects you can open"]);
   await active.locator("button").click();
   await expect(active).toHaveCount(0);
   await openFilters(page, device);

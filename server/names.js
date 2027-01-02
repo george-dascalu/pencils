@@ -382,7 +382,7 @@ export function installNames(Store) {
       const bare = (text) => text?.replace(/^\uFEFF/, ""); // `raw` of a record has no byte order mark
       if (bare(now) === bare(was)) return;
       this.journal.missed(file);
-      throw new Problem(409, "This file changed while the save was being prepared. Your edit is retained for review.");
+      throw new Problem(409, "This file changed before the save was complete. Pencils keeps your change, so that you can check it.");
     },
     // Gives a file its new text in place of `was`. An app writes it in place, so a look at the names in that moment saw a part of it, with no ID.
     async replace(temporary, file, was) {

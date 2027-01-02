@@ -69,7 +69,7 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
       const options = page.locator('.mobile-view-options[open] > summary');
       if (await options.isVisible()) await options.click();
       const content = page.locator('#view-content');
-      await expect(content).toContainText('No matching cards');
+      await expect(content).toContainText('No cards match');
       const clear = content.locator('[data-action="filters-reset"]');
       await expect(clear).toBeVisible();
       await fits(clear, page);
@@ -81,14 +81,14 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
         await fits(clear, page);
       }
       await clear.click();
-      await expect(content).not.toContainText('No matching cards');
+      await expect(content).not.toContainText('No cards match');
     }
     await (await reveal(page.locator('#calendar-mode'))).selectOption('agenda');
     await agendaDates(page, '2026-12-01');
     if (await page.locator('.mobile-view-options[open]').count()) await page.getByRole('button', { name: 'Close view options', exact: true }).click();
     await expect(page.locator('.calendar-agenda')).toContainText('No cards scheduled in this period.');
     await page.locator('#search').fill('Share');
-    await expect(page.locator('.calendar-agenda')).toContainText('No matching cards scheduled in this period.');
+    await expect(page.locator('.calendar-agenda')).toContainText('No cards that match are scheduled in this period.');
     await page.goto(url('calendar', app.empty));
     await expect(page.locator('.calendar-agenda')).toContainText('No cards scheduled in this period.');
     await expect(page.locator('#view-content [data-action="filters-reset"]')).toHaveCount(0);

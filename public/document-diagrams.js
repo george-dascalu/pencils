@@ -17,7 +17,7 @@ export async function renderDiagrams(element) {
     } catch {
       block.textContent = source;
       block.dataset.rendered = "error";
-      block.setAttribute("aria-label", "Diagram could not be rendered. Edit its Mermaid source.");
+      block.setAttribute("aria-label", "Pencils cannot show this diagram. Edit its Mermaid source.");
     }
   }
 }

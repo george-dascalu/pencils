@@ -251,7 +251,7 @@ export function objectText(ctx, pick) {
     clipboard = Object.fromEntries(
       styleKeys.filter((k) => n[k] != null).map((k) => [k, n[k]]),
     );
-    toast("Formatting copied.");
+    toast("Format copied.");
   }
   function paste() {
     if (!clipboard) return;

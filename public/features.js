@@ -183,7 +183,7 @@ export function installFeatures(ctx) {
     const custom = config().fields.map(field=>{
       const value = f.fields?.[field.id] ?? '', attrs = `id="filter-custom-${esc(field.id)}" data-filter-custom="${esc(field.id)}" aria-label="Filter by ${esc(field.name)}"`;
       const choices = field.type === 'checkbox' ? [['','Any value'],['true','Yes'],['false','No']] : [['','Any value'],...(field.options || []).map(option=>[option,option])];
-      const control = ['select','checkbox'].includes(field.type) ? `<select ${attrs}>${choices.map(([key,name])=>`<option value="${esc(key)}" ${String(value) === key ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select>` : `<input ${attrs} type="${field.type === 'number' || field.type === 'date' ? field.type : 'text'}" ${field.type === 'number' ? 'step="any"' : ''} value="${esc(value)}" placeholder="${field.type === 'text' ? 'Contains…' : 'Any value'}">`;
+      const control = ['select','checkbox'].includes(field.type) ? `<select ${attrs}>${choices.map(([key,name])=>`<option value="${esc(key)}" ${String(value) === key ? 'selected' : ''}>${esc(name)}</option>`).join('')}</select>` : `<input ${attrs} type="${field.type === 'number' || field.type === 'date' ? field.type : 'text'}" ${field.type === 'number' ? 'step="any"' : ''} value="${esc(value)}" placeholder="${field.type === 'text' ? 'Text to find…' : 'Any value'}">`;
       return `<label class="field">${esc(field.name)}${control}</label>`;
     }).join('');
     const project = state.data_sources ? `<label class="field">Data source<select id="filter-project" aria-label="Filter by data source"><option value="">Any data source</option>${state.data_sources.map((dataSource) => `<option value="${esc(dataSource.id)}" ${dataSource.id === f.project ? "selected" : ""}>${esc(dataSource.title)}</option>`).join("")}</select></label>` : "";
@@ -201,7 +201,7 @@ export function installFeatures(ctx) {
   // Group by's select, with the toggle that reverses its groups beside it.
   function groupByField() {
     const reversed = groupPreference(storage, state.project.id, state.groupBy || "status").dir === -1;
-    return `<div class="field group-by-field"><label for="group-by">Group by</label><span class="group-by-control"><select id="group-by">${options(["status", "type", "assignee", "priority", "tags", ...(state.data_sources ? ["project"] : []), "none"].filter((field) => fieldOn(state.config, field)), state.groupBy || "status", { project: "Data source", status: "Status", type: "Type", assignee: "Assignee", priority: "Priority", tags: "Tag", none: "No grouping" })}</select><button type="button" id="group-direction" class="icon-button group-direction" data-feature="group-direction" data-menu-keep-open aria-pressed="${reversed}" aria-label="Reverse group order" title="${reversed ? "Groups reversed · click to restore" : "Reverse group order"}" ${state.groupBy === "none" ? "disabled" : ""}>${icon("sort")}</button></span></div>`;
+    return `<div class="field group-by-field"><label for="group-by">Group by</label><span class="group-by-control"><select id="group-by">${options(["status", "type", "assignee", "priority", "tags", ...(state.data_sources ? ["project"] : []), "none"].filter((field) => fieldOn(state.config, field)), state.groupBy || "status", { project: "Data source", status: "Status", type: "Type", assignee: "Assignee", priority: "Priority", tags: "Tag", none: "No groups" })}</select><button type="button" id="group-direction" class="icon-button group-direction" data-feature="group-direction" data-menu-keep-open aria-pressed="${reversed}" aria-label="Reverse group order" title="${reversed ? "Groups reversed · click to restore" : "Reverse group order"}" ${state.groupBy === "none" ? "disabled" : ""}>${icon("sort")}</button></span></div>`;
   }
   function viewToolbar() {
     $(".advanced-filters")?.remove();
@@ -282,7 +282,7 @@ export function installFeatures(ctx) {
     const metric = $(".stats-strip");
     if (metric)
       metric.title =
-        "Progress counts leaf cards only, weighted by estimate when provided (otherwise 1). Parent cards are not counted twice.";
+        "Progress counts only cards without child cards. The weight of a card is its estimate, or 1 if it has none. Parent cards do not count two times.";
     ctx.updateEdges();
   }
   function taskData(form) {
@@ -384,7 +384,7 @@ export function installFeatures(ctx) {
       attachments = taskAttachments(own, form, taskEditor);
       taskModal = taskModalControls(own, form, async (version) => {
         if (
-          !(await confirmAction({ title: "Restore this version?", message: "Your current edits are saved in history first.", confirmLabel: "Restore" }))
+          !(await confirmAction({ title: "Restore this version?", message: "Pencils first saves your current edits in history.", confirmLabel: "Restore" }))
         )
           return;
         if (autosave && !(await autosave.flush())) return;
@@ -599,7 +599,7 @@ export function installFeatures(ctx) {
     state.sessionOver = waits;
     ctx.updateSaveState();
     endedNote?.();
-    endedNote = waits ? toast("Your session ended. Finish or close what is open here, then sign in.", true, true) : null;
+    endedNote = waits ? toast("Your session ended. Finish or close what is open here. Then sign in.", true, true) : null;
   }
   // This page's session may have ended without it: a sign-out in another tab (the mark), or a server
   // that refuses for a missing session, as after a restart (`refused`, or an edit that waits for a
@@ -961,7 +961,7 @@ export function installFeatures(ctx) {
     const matches = searchItems.shown("commands", commands()).filter((command) => found(command.title));
     const settingsFound = settings.searchHTML(query);
     $("#command-results").innerHTML =
-      `${matches.length || !settingsFound ? '<p class="field-hint">Commands</p>' : ""}${matches.length ? searchItems.list("commands", matches.map((command) => searchItems.row(`<button class="search-result command-result" data-feature="command-run" data-command="${esc(command.id)}">${esc(command.title)}</button>`, command, command.title)).join("")) : settingsFound ? "" : "<p>No matching commands.</p>"}${settingsFound}`;
+      `${matches.length || !settingsFound ? '<p class="field-hint">Commands</p>' : ""}${matches.length ? searchItems.list("commands", matches.map((command) => searchItems.row(`<button class="search-result command-result" data-feature="command-run" data-command="${esc(command.id)}">${esc(command.title)}</button>`, command, command.title)).join("")) : settingsFound ? "" : "<p>No commands match.</p>"}${settingsFound}`;
     // Bookmarks first, in their own list as soon as they arrive: all of them before typing, the
     // ones matching the query's plain words as you type (quotes dropped; -word, #tag and in: are
     // left to the server).
@@ -1018,14 +1018,14 @@ export function installFeatures(ctx) {
   });
   function templates() {
     showDialog(
-      `<dialog class="dialog">${dialogHead("Card templates")}<div class="dialog-body"><p>Save an existing card as a template from its editor. Templates belong to this project.</p>${(state.project.templates || []).map((t, i) => `<div class="recovery-item"><strong>${esc(t.name)}</strong>${button("template-use", "Use template", `data-index="${i}"`)}${button("template-delete", "Delete", `data-index="${i}"`)}</div>`).join("") || "<p>No templates yet.</p>"}</div><div class="dialog-foot"><button class="button" data-action="dialog-close">Close</button></div></dialog>`,
+      `<dialog class="dialog">${dialogHead("Card templates")}<div class="dialog-body"><p>Save a card as a template from its editor. Templates belong to this project.</p>${(state.project.templates || []).map((t, i) => `<div class="recovery-item"><strong>${esc(t.name)}</strong>${button("template-use", "Use template", `data-index="${i}"`)}${button("template-delete", "Delete", `data-index="${i}"`)}</div>`).join("") || "<p>No templates yet.</p>"}</div><div class="dialog-foot"><button class="button" data-action="dialog-close">Close</button></div></dialog>`,
       "templates",
     );
   }
   async function accounts() {
     const data = await api("/accounts");
     showDialog(
-      `<dialog class="dialog wide-dialog"><form id="account-form">${dialogHead("Accounts & organisation access")}<div class="dialog-body"><p>Admins can manage every organisation and restore the vault. Editors can change assigned organisations; viewers have read access.</p><div>${data.accounts.map((u) => `<button type="button" class="button small" data-feature="account-edit" data-account="${esc(u.username)}">${esc(u.username)}${u.admin ? " · Admin" : ""}</button>`).join("")}</div>${field("username", "Username", "", "text", 'required autocomplete="off"')}${field("password", "New password (12+ characters); blank keeps existing", "", "password", 'autocomplete="new-password"')}<label><input name="admin" type="checkbox"> Administrator</label><h3>Organisation membership</h3>${state.organisations.map((o) => `<label class="field">${esc(o.title)}<select name="org:${o.id}">${options(["", "viewer", "editor"], "", { "": "No access" })}</select></label>`).join("")}<div class="form-error" role="alert"></div></div><div class="dialog-foot"><button type="submit" class="button primary">Save account</button></div></form></dialog>`,
+      `<dialog class="dialog wide-dialog"><form id="account-form">${dialogHead("Accounts & organisation access")}<div class="dialog-body"><p>Admins can manage every organisation and restore the vault. Editors can change their assigned organisations. Viewers can only read.</p><div>${data.accounts.map((u) => `<button type="button" class="button small" data-feature="account-edit" data-account="${esc(u.username)}">${esc(u.username)}${u.admin ? " · Admin" : ""}</button>`).join("")}</div>${field("username", "Username", "", "text", 'required autocomplete="off"')}${field("password", "New password (12+ characters); blank keeps the current one", "", "password", 'autocomplete="new-password"')}<label><input name="admin" type="checkbox"> Administrator</label><h3>Organisation membership</h3>${state.organisations.map((o) => `<label class="field">${esc(o.title)}<select name="org:${o.id}">${options(["", "viewer", "editor"], "", { "": "No access" })}</select></label>`).join("")}<div class="form-error" role="alert"></div></div><div class="dialog-foot"><button type="submit" class="button primary">Save account</button></div></form></dialog>`,
       "accounts",
     );
     state.accounts = data.accounts;
@@ -1414,7 +1414,7 @@ export function installFeatures(ctx) {
           },
         });
         toast(
-          "Account saved. Password or access changes end its existing sessions.",
+          "Account saved. A change of password or access ends its open sessions.",
         );
         closeDialog(true);
       }

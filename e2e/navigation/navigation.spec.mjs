@@ -144,7 +144,7 @@ test("Back saves task edits and never discards an invalid open editor", { tag: "
   await page.locator(`[data-action=task-open][data-id="${blocked.id}"]`).first().click();
   await page.locator("#task-form [name=title]").fill("");
   await page.goBack();
-  await page.getByText("Finish saving this card before leaving it.", { exact: true }).waitFor();
+  await page.getByText("This card is not saved. Save it before you leave it.", { exact: true }).waitFor();
   await at(page, projectRoute("list"));
   await expect(page.locator("#task-form")).toBeVisible();
   await page.locator("#task-form [name=title]").fill("Saved during Back");
@@ -203,7 +203,7 @@ test("an address that comes during the start opens, and Back returns to the firs
   const title = page.locator("#task-form [name=title]"), name = await title.inputValue();
   await title.fill("");
   await page.goForward();
-  await page.getByText("Finish saving this card before leaving it.", { exact: true }).waitFor();
+  await page.getByText("This card is not saved. Save it before you leave it.", { exact: true }).waitFor();
   await at(page, projectRoute("list"));
   await title.fill(name);
   await forward(page, projectRoute("kanban"));

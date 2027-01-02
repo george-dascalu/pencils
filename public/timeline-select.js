@@ -65,7 +65,7 @@ export function timelineSelection(ctx, closeEditors) {
     try {
       await patchTask(t.id, { start, due: date });
       const entry = ctx.sync?.entries.get(ctx.route("tasks", t.id));
-      if (entry?.blocked || entry?.conflict) throw new Error(entry.error || "The date changes need review in Recovery.");
+      if (entry?.blocked || entry?.conflict) throw new Error(entry.error || "Review the date changes in Recovery.");
       clear();
     } catch (error) { toast(error.message, true); clear(); }
     finally { saving = false; state.timelineSelecting = false; }

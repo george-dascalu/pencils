@@ -56,7 +56,7 @@ export class RecordIndex {
         worker.on("exit", (code) => {
           if (this.worker === worker)
             failed(
-              new Error(`Search worker stopped (${code}). Retry the request.`),
+              new Error(`The search worker stopped (${code}). Try the request again.`),
             );
         });
       });
@@ -192,7 +192,7 @@ export class RecordIndex {
     this.versions.clear();
     this.contentVersions.clear();
     for (const p of this.pending.values())
-      p.reject(new Error("Search index closed."));
+      p.reject(new Error("The search index is closed."));
     this.pending.clear();
     this.closing = worker?.terminate();
     return this.closing;

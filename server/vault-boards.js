@@ -304,7 +304,7 @@ export class BoardStore extends Store {
       await this.saw(file, record.data.saves);
       this.summaries.set(file, one = [key, this.boardSummary(record, file), record.said]);
     }
-    if (one[1].project !== project) throw new Error("Project ID does not match the folder.");
+    if (one[1].project !== project) throw new Error("The project ID does not match the folder.");
     return structuredClone(one[1]);
   }
   // The ID of a board that did not change is with its summary, so a start does not read the board for it.

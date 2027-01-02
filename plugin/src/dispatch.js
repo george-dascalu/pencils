@@ -25,10 +25,10 @@ function parse(kind, body) {
   const { schema, bytes } = BODIES[kind === "sketches" ? "attachments" : kind] || BODY, bad = (status, message) => { throw Object.assign(new Error(message), { status }); };
   if (body && new TextEncoder().encode(body).length > bytes) bad(413, "Request body is too large");
   const input = body ? JSON.parse(body) : {}, of = (value) => (value === null ? "null" : Array.isArray(value) ? "array" : typeof value);
-  if (of(input) !== "object") bad(400, "Invalid request: body must be object");
+  if (of(input) !== "object") bad(400, "The request is not correct: body must be object");
   for (const [name, { type, enum: values, minLength = 0, maxLength = Infinity }] of Object.entries(schema.properties || {})) {
     if (!Object.hasOwn(input, name)) continue;
-    const value = input[name], wrong = (text) => bad(400, `Invalid request: body/${name} must ${text}`);
+    const value = input[name], wrong = (text) => bad(400, `The request is not correct: body/${name} must ${text}`);
     if (type && ![type].flat().includes(of(value))) wrong(`be ${[type].flat().join(",")}`);
     if (values && !values.includes(value)) wrong("be equal to one of the allowed values");
     const characters = typeof value === "string" ? [...value].length : minLength;
@@ -42,7 +42,7 @@ function parse(kind, body) {
 export async function dispatch(store, { method = "GET", url: address, body }, person = "This device") {
   const user = { username: person, name: person, admin: true };
   const url = new URL(address, "http://pencils"), parts = url.pathname.split("/").filter(Boolean), [, resource, project, kind, id] = parts;
-  let answer = { status: 404, type: "application/json", body: JSON.stringify({ error: "Endpoint not found." }) };
+  let answer = { status: 404, type: "application/json", body: JSON.stringify({ error: "Pencils cannot find this endpoint." }) };
   const json = (status, data) => { answer = { status, type: "application/json", body: JSON.stringify(data) }; };
   if (Object.hasOwn(OBSIDIAN, url.pathname) && (method === "GET" || resource === "visits")) { json(200, { ...OBSIDIAN[url.pathname], ...(resource === "session" && { user }) }); return answer; }
   const routes = resource === "projects" && kind ? (kind === "boards" ? (parts.length > 5 ? boardsRoutes : recordsRoutes) : IN_PROJECT[kind]) : OUTSIDE[resource];

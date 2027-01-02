@@ -27,7 +27,7 @@ test("a new card's parent and every ancestor must be cards of the project, witho
   const { store, p, edit } = await vault(t);
   const make = (title, parent) => store.createTask(p.id, { title, ...(parent ? { parent } : {}) });
   await assert.rejects(() => make("Orphan", "t-missing1"), /parent card does not exist/);
-  await assert.rejects(() => make("Odd", "../escape"), /Invalid identifier/);
+  await assert.rejects(() => make("Odd", "../escape"), /The identifier is not correct/);
   const top = await make("Top"), middle = await make("Middle", top.id);
   assert.equal((await make("Child", middle.id)).parent, middle.id, "a whole chain is fine");
   // An ancestor removed outside Pencils breaks the chain.

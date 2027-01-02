@@ -22,7 +22,7 @@ export function schedulePreview(tasks) {
     }
     for (const id of (t.dependencies || []).filter((id) => !map.has(id)))
       warnings.push(
-        `${t.key || t.title}: prerequisite ${id} is unavailable or archived.`,
+        `${t.key || t.title}: prerequisite ${id} is not available, or it is archived.`,
       );
   }
   for (let i = 0; i < queue.length; i++) {
@@ -45,11 +45,11 @@ export function schedulePreview(tasks) {
     if (!Number.isFinite(start) || !Number.isFinite(due)) {
       if (t.dependencies?.length || children.has(id))
         warnings.push(
-          `${t.key || t.title}: set dates before scheduling this relationship.`,
+          `${t.key || t.title}: set dates before you schedule this relationship.`,
         );
       projected.set(id, { start, due });
     } else if (due < start) {
-      warnings.push(`${t.key || t.title}: due date precedes start date.`);
+      warnings.push(`${t.key || t.title}: the due date is before the start date.`);
       projected.set(id, { start, due });
     } else if (minimum > start) {
       const end = due + minimum - start;
@@ -70,7 +70,7 @@ export function schedulePreview(tasks) {
   const cycle = queue.length < map.size;
   if (cycle)
     warnings.push(
-      "A dependency cycle prevents a complete schedule. Remove the cycle before applying moves.",
+      "A dependency cycle prevents a complete schedule. Remove the cycle before you apply moves.",
     );
   return { moves, warnings, cycle };
 }

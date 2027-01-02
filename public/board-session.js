@@ -42,7 +42,7 @@ export function boardSession(ctx, basic) {
     for (const ballot of s.votes || [])
       for (const id of ballot.nodes) totals.set(id, (totals.get(id) || 0) + 1);
     showDialog(
-      `<dialog class="dialog">${dialogHead("Board session")}<div class="dialog-body"><fieldset><legend>Present together</legend><button type="button" data-session="broadcast">${broadcasting ? "Stop presenting" : "Share my view"}</button><button type="button" data-session="invite">Invite everyone to my view</button>${following ? '<button type="button" data-session="unfollow">Stop following</button>' : ""}<p>Following is optional. An invitation never moves another person’s camera without their choice.</p>${members
+      `<dialog class="dialog">${dialogHead("Board session")}<div class="dialog-body"><fieldset><legend>Present together</legend><button type="button" data-session="broadcast">${broadcasting ? "Stop presentation" : "Share my view"}</button><button type="button" data-session="invite">Invite everyone to my view</button>${following ? '<button type="button" data-session="unfollow">Unfollow</button>' : ""}<p>Each person can choose to follow you. An invitation never moves their camera without that choice.</p>${members
         .filter((m) => m.client !== sync.client && m.presenting)
         .map(
           (m) =>
@@ -50,7 +50,7 @@ export function boardSession(ctx, basic) {
         )
         .join(
           "",
-        )}</fieldset><fieldset><legend>Timer</legend><label>Minutes <input id="session-minutes" type="number" min="1" max="180" value="5"></label><button type="button" data-session="timer">Start timer</button><button type="button" data-session="timer-stop">Stop timer</button><output data-session-timer></output></fieldset><fieldset><legend>Voting</legend><p>Select board objects, then cast your votes. Up to ${s.voteLimit || 3} objects per person. Votes can be replaced before the session closes.</p><label>Votes per person <input id="session-vote-limit" type="number" min="1" max="20" value="${s.voteLimit || 3}"></label><button type="button" data-session="vote-start">Start new vote</button><button type="button" data-session="vote-cast" ${!s.voting ? "disabled" : ""}>Vote for selection (${basic.pick().length})</button><button type="button" data-session="vote-stop">Close voting</button><p>${mine.length} votes cast by you · ${s.voting ? "Voting open" : "Voting closed"}</p>${[
+        )}</fieldset><fieldset><legend>Timer</legend><label>Minutes <input id="session-minutes" type="number" min="1" max="180" value="5"></label><button type="button" data-session="timer">Start timer</button><button type="button" data-session="timer-stop">Stop timer</button><output data-session-timer></output></fieldset><fieldset><legend>Vote</legend><p>Select objects on the board. Then cast your votes. Each person can vote for up to ${s.voteLimit || 3} objects. You can change your votes before the session closes.</p><label>Votes per person <input id="session-vote-limit" type="number" min="1" max="20" value="${s.voteLimit || 3}"></label><button type="button" data-session="vote-start">Start new vote</button><button type="button" data-session="vote-cast" ${!s.voting ? "disabled" : ""}>Vote for selection (${basic.pick().length})</button><button type="button" data-session="vote-stop">Close vote</button><p>Your votes: ${mine.length} · ${s.voting ? "Vote open" : "Vote closed"}</p>${[
         ...totals,
       ]
         .sort((a, b) => b[1] - a[1])
@@ -70,7 +70,7 @@ export function boardSession(ctx, basic) {
       following = follow.dataset.follow;
       ctx.closeDialog(true);
       toast(
-        "Following presenter. Use Stop following to regain camera control.",
+        "You follow the presenter. Choose Unfollow to control your camera again.",
       );
       return;
     }
@@ -137,7 +137,7 @@ export function boardSession(ctx, basic) {
         time == null
           ? ""
           : `${Math.floor(time / 60)}:${String(time % 60).padStart(2, "0")}`;
-    const html = `${time != null ? `<output aria-label="Board timer">${time === 0 ? "Time is up" : clock}</output>` : ""}${following ? '<button data-session="unfollow">Stop following</button>' : ""}${s.voting ? '<button data-session="open">Voting open</button>' : ""}`;
+    const html = `${time != null ? `<output aria-label="Board timer">${time === 0 ? "Time is up" : clock}</output>` : ""}${following ? '<button data-session="unfollow">Unfollow</button>' : ""}${s.voting ? '<button data-session="open">Vote open</button>' : ""}`;
     if (bar.innerHTML !== html) bar.innerHTML = html;
     document
       .querySelectorAll("[data-session-timer]")

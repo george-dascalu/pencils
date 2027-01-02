@@ -211,7 +211,7 @@ test("a note that Pencils does not take as a card shows its properties and the r
   for (const file of [other, late]) await fs.mkdir(path.dirname(at(file)), { recursive: true });
   await fs.copyFile(at(placeOf(made.parent)), at(other)); // a copy of the folder has the same file name too
   await fs.writeFile(at(late), `---\nid: d-late0002\nkind: document\nproject: ${made.parent.project}\n---\nNo title\n`);
-  for (const [file, reason] of [[placeOf(made.child), "Invalid status"], [other, null], [late, "A title between 1 and 300 characters is required."]]) {
+  for (const [file, reason] of [[placeOf(made.child), "The status is not correct"], [other, null], [late, "Enter a title of 1 to 300 characters."]]) {
     await expect((await openNote(placeOf(made.parent))).locator(".cm-sizer > .pencils-head h1")).toHaveText(made.parent.title);
     await page.evaluate((name) => window.app.workspace.activeLeaf.openFile(window.app.vault.getAbstractFileByPath(name)), `Pencils/${file}`);
     await expect(page.locator(`${active} .metadata-container`).first(), file).toBeVisible();

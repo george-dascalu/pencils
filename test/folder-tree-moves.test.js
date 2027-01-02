@@ -51,7 +51,7 @@ for (const kind of ['document', 'board']) test(`${kind} tree moves preserve cont
   const broken = kind === 'document' ? 'broken.md' : 'broken.canvas';
   await fs.writeFile(onDisk(root, 'Projects', project.id, kind + 's', broken), '---\ninvalid: [');
   store.changed();
-  await assert.rejects(() => run({what:'folder',id:'a',parent:'b',before:null}), e => e.status === 409 && /Repair unreadable/.test(e.message));
+  await assert.rejects(() => run({what:'folder',id:'a',parent:'b',before:null}), e => e.status === 409 && /Repair the .* that Pencils cannot read/.test(e.message));
   await fs.unlink(onDisk(root, 'Projects', project.id, kind + 's', broken)); store.changed();
   const restarted = new Store(root); t.after(() => restarted.close());
   const snapshot = await restarted.snapshot(project.id);

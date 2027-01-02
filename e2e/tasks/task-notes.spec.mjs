@@ -23,7 +23,7 @@ onDevices(['desktop', 'ipad', 'phone'], () => {
     await notes.getByRole('button', {name: 'New note', exact: true}).click();
     await rich(page).fill('Second note');
     await expect(notes.locator('output')).toHaveText('2 / 2');
-    await notes.getByRole('button', {name: 'Finish editing note', exact: true}).click();
+    await notes.getByRole('button', {name: 'Close note editor', exact: true}).click();
     await notes.getByRole('button', {name: 'Previous note', exact: true}).click();
     await expect(notes.locator('.inline-preview strong,b')).toHaveText('First note');
     await notes.locator('.inline-preview').focus(); await page.keyboard.press('ArrowRight');
@@ -52,8 +52,8 @@ test('paging keeps the note being edited, or read, as it was (F0.22-27)', async 
   await notes.getByRole('button', {name: 'Next note', exact: true}).click();
   await expect(notes.locator('output')).toHaveText('2 / 2');
   await expect(rich(page)).toBeVisible();
-  await expect(notes.getByRole('button', {name: 'Finish editing note', exact: true})).toBeVisible();
-  await notes.getByRole('button', {name: 'Finish editing note', exact: true}).click();
+  await expect(notes.getByRole('button', {name: 'Close note editor', exact: true})).toBeVisible();
+  await notes.getByRole('button', {name: 'Close note editor', exact: true}).click();
   await notes.getByRole('button', {name: 'Previous note', exact: true}).click();
   await expect(notes.locator('.inline-preview')).toHaveText('Note A');
   await expect(rich(page)).toBeHidden();
@@ -181,7 +181,7 @@ test('notes survive failed saves and reload, then sync when the server returns',
   const url = `**/api/projects/${app.project.id}/tasks/${card.id}`;
   await page.route(url, route => route.request().method() === 'PATCH' ? route.fulfill({status: 503, json: {error: 'Test offline'}}) : route.continue());
   await section(page).getByRole('button', {name: 'New note', exact: true}).click(); await rich(page).fill('Kept offline');
-  await expect(page.locator('[data-autosave-status]')).toContainText('Pending');
+  await expect(page.locator('[data-autosave-status]')).toContainText('Not saved yet');
   await page.reload(); await page.locator(`[data-action="task-open"][data-id="${card.id}"]:visible`).first().click();
   await expect(section(page).locator('.inline-preview')).toContainText('Kept offline'); await page.unroute(url);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -207,7 +207,7 @@ onDevices(['desktop', 'phone'], () => test('rich notes render document component
     await notes.getByRole('button', {name: 'Edit note', exact: true}).click();
     if (device !== 'desktop') expect(parseFloat(await rich(page).evaluate(el => getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
     expect(await axeViolations(page, '.task-notes', ['wcag2a','wcag2aa','wcag21aa','wcag22aa'])).toEqual([]);
-    await notes.getByRole('button', {name: 'Finish editing note', exact: true}).click();
+    await notes.getByRole('button', {name: 'Close note editor', exact: true}).click();
     await notes.scrollIntoViewIfNeeded();
     const box = await notes.boundingBox(); expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize().width + 1);
     await page.screenshot({path: testInfo.outputPath(`notes-${theme}.png`)});
@@ -241,7 +241,7 @@ test('the finish editing button is a filled tick', async ({page}) => {
   const look = (button) => button.evaluate(el => ({path: el.querySelector('svg path')?.getAttribute('d'), fill: getComputedStyle(el).backgroundColor, ink: getComputedStyle(el).color}));
   const before = await look(edit);
   await edit.click();
-  const done = section(page).getByRole('button', {name: 'Finish editing note', exact: true});
+  const done = section(page).getByRole('button', {name: 'Close note editor', exact: true});
   const after = await look(done);
   expect(after.path, 'a tick').toBe('m5 12 4 4L19 6');
   expect(before.path, 'a pencil while reading').not.toBe(after.path);

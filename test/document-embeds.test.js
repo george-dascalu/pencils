@@ -26,9 +26,9 @@ test('table embeds resolve worksheets, used data and bounded A1 ranges', () => {
   assert.deepEqual(tableEmbedSpec(value, '#A1:C4').range, { r: 0, c: 0, rows: 4, columns: 3 });
   assert.deepEqual(tableEmbedSpec(value, '#Other!D8').range, { r: 7, c: 3, rows: 1, columns: 1 });
   for (const bad of ['#Missing', '#Other!A0:B3', '#Other!D3:A1', '#Other!A1:XFD999999', '#Other!javascript:alert(1)']) assert.throws(() => tableEmbedSpec(value, bad));
-  assert.throws(() => tableEmbedSpec(value, '#%xx'), /Invalid worksheet reference/);
-  assert.throws(() => tableEmbedSpec(value, '#Missing!A1'), /Worksheet not found/);
-  assert.throws(() => tableEmbedSpec(value, '#!A1'), /Worksheet not found/);
+  assert.throws(() => tableEmbedSpec(value, '#%xx'), /worksheet reference is not correct/);
+  assert.throws(() => tableEmbedSpec(value, '#Missing!A1'), /cannot find the worksheet/);
+  assert.throws(() => tableEmbedSpec(value, '#!A1'), /cannot find the worksheet/);
   assert.throws(() => tableEmbedSpec(value, '#Other!Not a range'), /Choose a worksheet/);
   for (const bad of ['#Other!A3:A1', '#Other!D1:A1', '#Other!A101', '#Other!AA1']) assert.throws(() => tableEmbedSpec(value, bad), /Choose a range within/);
   assert.equal(tableEmbedSpec(value, '#other').sheets[0], 'sheet-2');

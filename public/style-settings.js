@@ -54,7 +54,7 @@ export function styleSettings({ esc, icon, colorPicker, toast, state }) {
       prefs.write({ style });
       settingsSaveState(state, "Saved in this browser");
     } catch {
-      toast("Browser storage is unavailable. Your preference could not be saved.", true);
+      toast("Browser storage is not available. Pencils did not save your preference.", true);
     }
   };
   const change = (target, name, value) => {

@@ -19,8 +19,8 @@ export function updates(plugin, pencils) {
   const restart = async () => {
     try {
       const open = await pencils.settle();
-      if (open) return ask(`"${open}" has a change that is not saved. Save it or close it, then restart Obsidian.`);
-      if (!app.commands.executeCommandById("app:reload")) new Notice("Close Obsidian and open it again.", 0); // commands are not in the published API
+      if (open) return ask(`"${open}" has a change that is not saved. Save it or close it. Then restart Obsidian.`);
+      if (!app.commands.executeCommandById("app:reload")) new Notice("Close Obsidian. Then open it again.", 0); // commands are not in the published API
     } catch (error) { ask(`Obsidian did not restart, because a text is not saved: ${error.message}`); }
   };
   // True if a newer version is on this device. The message comes one time for each text.

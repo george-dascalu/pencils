@@ -19,7 +19,7 @@ export class Hotkeys extends PersonalLists {
       if (!b || typeof b.id !== 'string' || (b.type === 'command' ? !/^[a-z][a-z0-9-]{0,39}$/.test(b.id) : b.type !== 'item' || !['card', 'doc', 'board', 'view'].includes(b.kind) || typeof b.project !== 'string' || (b.kind === 'view' && !VIEWS.includes(b.id)))) throw new Problem(400, 'Choose a command or a bookmarked card, document, board or view.');
       const issue = hotkeyIssue(b.chord);
       if (issue) throw new Problem(400, issue);
-      if (chords.has(b.chord) || targets.has(hotkeyTarget(b))) throw new Problem(400, 'Each shortcut and each action can only be assigned once.');
+      if (chords.has(b.chord) || targets.has(hotkeyTarget(b))) throw new Problem(400, 'Use each shortcut and each action only one time.');
       const binding = b.type === 'command' ? { type: b.type, id: b.id, chord: b.chord } : { type: b.type, kind: b.kind, project: b.project, id: b.id, chord: b.chord };
       if (!(await this.resolve(user, binding))) throw new Problem(404, 'Not found.');
       chords.add(b.chord); targets.add(hotkeyTarget(b)); items.push(binding);

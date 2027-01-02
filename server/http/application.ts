@@ -142,7 +142,7 @@ export function createServer(
           () => handler(req, res),
           () => {
             res.writeHead(503);
-            res.end("The server is starting.");
+            res.end("The server starts now.");
           },
         );
       };
@@ -182,7 +182,7 @@ export function createServer(
     });
     if (!request.url.startsWith("/api/")) return;
     if (!methods.includes(request.method as HTTPMethods))
-      throw new Problem(405, "Method not allowed.");
+      throw new Problem(405, "The server does not accept this method.");
     if (request.method !== "GET") {
       const type = req.headers["content-type"] || "";
       if (
@@ -199,10 +199,10 @@ export function createServer(
         try {
           host = new URL(req.headers.origin).host;
         } catch {
-          throw new Problem(403, "Cross-origin writes are not allowed.");
+          throw new Problem(403, "The server does not accept writes from another origin.");
         }
         if (host !== req.headers.host)
-          throw new Problem(403, "Cross-origin writes are not allowed.");
+          throw new Problem(403, "The server does not accept writes from another origin.");
       }
     }
   });
@@ -230,9 +230,9 @@ export function createServer(
       .send({
         error:
           broken
-            ? "The server could not complete this request. Check the server logs and vault permissions."
+            ? "The server did not complete this request. Check the server logs and vault permissions."
             : error.validation
-              ? "Invalid request: " + error.message
+              ? "The request is not correct: " + error.message
               : error.shown && !(request.raw as { pencilsAdmin?: boolean }).pencilsAdmin
                 ? error.shown
                 : error.message,
@@ -249,7 +249,7 @@ export function createServer(
       const user = await auth.user(req);
       (req as { pencilsAdmin?: boolean }).pencilsAdmin = !!user?.admin;
       if (!publicRoute && !user)
-        throw new Problem(401, "Please sign in to continue.");
+        throw new Problem(401, "Sign in to continue.");
       const ctx: RequestContext = {
         ...services,
         request,
@@ -290,7 +290,7 @@ export function createServer(
           const record = await store.steady(() => store.read(store.file(project, "project")));
           auth.require(user, record.data.organisation);
           if (!sourceAccess(user, record.data))
-            throw new Problem(403, "This project contains private source data.");
+            throw new Problem(403, "This project has private source data.");
           const home = await newCardHome(ctx, record);
           auth.require(
             user,
@@ -437,9 +437,9 @@ export function createServer(
     );
   app.setNotFoundHandler(async (request, reply) => {
     if (request.url.startsWith("/api/"))
-      throw new Problem(404, "Endpoint not found.");
+      throw new Problem(404, "Pencils cannot find this endpoint.");
     if (!["GET", "HEAD"].includes(request.method))
-      throw new Problem(405, "Method not allowed.");
+      throw new Problem(405, "The server does not accept this method.");
     if (
       !(await serveAsset(
         request.raw,

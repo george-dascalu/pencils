@@ -65,7 +65,7 @@ onDevices(["desktop", "ipad", "phone"], () => test("Bulk edit aligns compact fie
   await expect(opener).toBeFocused();
   await open(page);
   await expect(page.locator("#bulk-status")).toHaveValue("");
-  await choose(page, device, "#bulk-scope", "All matching (4)");
+  await choose(page, device, "#bulk-scope", "All matches (4)");
   await choose(page, device, "#bulk-status", "Done");
   await expect(confirmation.locator(".confirm-message")).toHaveText("Set all 4 matching cards to Done.");
   await confirmation.getByRole("button", { name: "Change status", exact: true }).click();

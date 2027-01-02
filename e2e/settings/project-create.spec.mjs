@@ -183,13 +183,13 @@ test("the project key is checked as you type and names the project using it", as
   const form = await open(page), key = form.locator('[name="key"]'), status = form.locator("[data-key-status]");
   await form.locator('[name="title"]').fill("Cooking");
   await key.fill("rec");
-  await expect(status).toHaveText("REC is used by Recipes.");
+  await expect(status).toHaveText("Recipes uses REC.");
   await expect(key).toHaveAttribute("aria-invalid", "true");
   await next(form);
   await expect(form).toHaveAttribute("data-step", "1");
-  await expect(form.locator(".dialog-body > .form-error[role=alert]")).toHaveText("REC is used by Recipes.");
+  await expect(form.locator(".dialog-body > .form-error[role=alert]")).toHaveText("Recipes uses REC.");
   await key.fill("1x");
-  await expect(status).toHaveText("Use 2–12 letters or digits, starting with a letter.");
+  await expect(status).toHaveText("Use 2–12 letters or digits. Start with a letter.");
   await key.fill("CKG");
   await expect(status).toBeEmpty();
   await expect(key).not.toHaveAttribute("aria-invalid", "true");
@@ -214,6 +214,6 @@ onDevices(["desktop", "ipad", "phone"], () => test("Details is compact, with the
   }
   expect((await box("#project-step-1")).width, "the step's heading is for screen readers only").toBeLessThanOrEqual(1);
   await expect(form.getByText("Leave blank to generate", { exact: false })).toBeHidden();
-  await expect(form.getByText("The people who can be assigned", { exact: false })).toBeHidden();
+  await expect(form.getByText("The people who can get cards", { exact: false })).toBeHidden();
   if (device !== "phone") expect(await form.locator(".dialog-body").evaluate((el) => el.scrollHeight - el.clientHeight), "Details fits without scrolling").toBeLessThanOrEqual(1);
 }));

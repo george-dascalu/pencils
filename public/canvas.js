@@ -1136,7 +1136,7 @@ export function canvasFeatures(ctx) {
   }
   async function svg(frame = null) {
     const b = board();
-    if (!b.nodes.length) throw new Error("Add objects before exporting.");
+    if (!b.nodes.length) throw new Error("Add objects before you export.");
     const box = frame
         ? {
             x: frame.x + 40,
@@ -1160,7 +1160,7 @@ export function canvasFeatures(ctx) {
         const response = await fetch(
           `/api/projects/${state.project.id}/${n.src}`,
         );
-        if (!response.ok) throw new Error("An image could not be loaded.");
+        if (!response.ok) throw new Error("Pencils cannot load an image.");
         const blob = await response.blob(),
           data = await new Promise((resolve) => {
             const reader = new FileReader();
@@ -1412,7 +1412,7 @@ export function canvasFeatures(ctx) {
           if (!isCurrent()) return;
           if (signature(board()) !== base)
             throw Error(
-              "The board changed. Close and preview the update again.",
+              "The board changed. Close this panel. Then preview the update again.",
             );
           const current = await api(route());
           // A contextual panel can be dismissed while the refresh is pending.
@@ -1421,7 +1421,7 @@ export function canvasFeatures(ctx) {
           // The server may list the same tasks in another order; only a change counts.
           const revisions = (tasks) => JSON.stringify(tasks.map((t) => [t.id, t.revision]).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
           if (revisions(current.tasks) !== revisions(snapshot.tasks))
-            throw Error("Cards changed. Close and preview the update again.");
+            throw Error("Cards changed. Close this panel. Then preview the update again.");
           if (signature(board()) !== base)
             throw Error("The board changed. Preview again.");
           changeBoard((b) => {

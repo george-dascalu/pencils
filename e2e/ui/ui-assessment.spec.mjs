@@ -253,7 +253,7 @@ test.describe("Group 4: vocabulary and controls (findings 17–22)", { tag: "@au
   test("table keeps advanced filters and export inside menus", async ({ page }) => {
     await open(page, "table", ".spreadsheet");
     const top = await page.evaluate(() => [...document.querySelectorAll(".table-view-tools > *, .grid-tools > *")].filter((el) => el.getBoundingClientRect().height).map((el) => el.textContent.trim().slice(0, 24)));
-    expect(top.some((t) => /Advanced filters|Export matching CSV/.test(t)), `toolbar: ${top.join(" | ")}`).toBe(false);
+    expect(top.some((t) => /Advanced filters|Export filtered CSV/.test(t)), `toolbar: ${top.join(" | ")}`).toBe(false);
     const boxes = await page.locator('.table-view-tools > :is(button, details, label), .grid-tools > :is(button, details, label)').evaluateAll(els => els.filter(el => el.getBoundingClientRect().height).map(el => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; }));
     expect(boxes.length).toBeGreaterThan(0);
     for (const box of boxes) { expect(box.left).toBeGreaterThanOrEqual(0); expect(box.right).toBeLessThanOrEqual(page.viewportSize().width); }

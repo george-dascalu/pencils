@@ -536,6 +536,7 @@ export const TIERS = [
     "test/drag-cancel.test.js", // a drag from a handle cancels on a lost pointer, Escape and a window that loses focus
     "test/card-tile.test.js", // a card tile's root carries the done class and the card's ID through one function
     "test/redraw-hold.test.js", // one list of what a background redraw waits for (typed text stays)
+    "test/app-texts.test.js", // each text in the app is in Simplified Technical English
     "test/agent-rules.test.js", // AGENTS.md stays short and names every area rule file
     "test/theme-colours.test.js", // stylesheets paint with the theme's colours
     "test/themes.test.js", // theme colour tokens readable

@@ -73,14 +73,14 @@ export class Bookmarks extends PersonalLists {
     const bookmark = { kind: input?.kind, project: input?.project, id: input?.id };
     if (typeof bookmark.kind !== "string" || !(Object.hasOwn(KINDS, bookmark.kind) || bookmark.kind === "view") || typeof bookmark.project !== "string" || typeof bookmark.id !== "string")
       throw new Problem(400, "Choose a card, document, board or view to bookmark.");
-    if (bookmark.kind === "view" && !VIEWS.includes(bookmark.id)) throw new Problem(400, "That view can't be bookmarked.");
+    if (bookmark.kind === "view" && !VIEWS.includes(bookmark.id)) throw new Problem(400, "You cannot bookmark that view.");
     if (!(await this.resolve(user, bookmark))) throw new Problem(404, "Not found.");
     return this.serial(async () => {
       const all = await this.all();
       // Deleted items and ones out of reach drop out here, so they never count against the limit.
       const mine = (await Promise.all(own(all, user.username).map(async (b) => (await this.resolve(user, b)) && b))).filter(Boolean);
       if (mine.some((b) => same(b, bookmark))) return { ok: true };
-      if (mine.length >= LIMIT) throw new Problem(400, `Remove a bookmark before adding another; you can keep ${LIMIT}.`);
+      if (mine.length >= LIMIT) throw new Problem(400, `You can keep ${LIMIT} bookmarks. Remove one before you add another.`);
       await this.save({ ...all, [user.username]: [{ ...bookmark, added: new Date().toISOString() }, ...mine] });
       return { ok: true };
     });

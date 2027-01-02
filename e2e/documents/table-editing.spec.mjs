@@ -14,8 +14,8 @@ const cell = (page, addr) => page.locator(`[data-sheet-cell="${addr}"]`);
 const edit = async (page, address, value) => { await cell(page, address).click();const formula = page.getByRole('textbox', { name: 'Cell value or formula', exact: true });await formula.fill(value);await formula.press('Enter'); };
 onDevices(['desktop', 'ipad', 'phone'], () => test('cell formatting uses shared controls and persists with the worksheet @gate', async ({ page }) => {
   const record = await open(page);await cell(page, 'B2').click();
-  await page.getByRole('button', { name: 'Cell formatting', exact: true }).click();
-  const panel = page.getByRole('dialog', { name: 'Cell formatting', exact: true });
+  await page.getByRole('button', { name: 'Cell format', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'Cell format', exact: true });
   await panel.getByLabel('Number format', { exact: true }).selectOption('£#,##0.00');
   await panel.getByLabel('Alignment', { exact: true }).selectOption('center');
   await panel.getByLabel('Wrap text', { exact: true }).check();
@@ -84,7 +84,7 @@ test('Tables guide is bundled and plain documents never load the spreadsheet eng
 
 test('missing spreadsheet data leaves Document tools available to restore a saved version',async({page})=>{
  const record=await open(page);const saved=await app.store.getDocument(app.project.id,record.id);const {default:fs}=await import('node:fs/promises'),{default:path}=await import('node:path');await fs.rm(path.join(path.dirname(app.store.file(app.project.id,'documents',record.id)),saved.table_file));
- await page.reload();await expect(page.locator('.sheet-error')).toContainText('Spreadsheet data is missing');await expect(page.getByLabel('Cell value or formula',{exact:true})).toBeDisabled();await page.getByRole('button',{name:'Document tools',exact:true}).click();await page.getByRole('button',{name:'Page versions',exact:true}).click();
+ await page.reload();await expect(page.locator('.sheet-error')).toContainText('The spreadsheet data is not there');await expect(page.getByLabel('Cell value or formula',{exact:true})).toBeDisabled();await page.getByRole('button',{name:'Document tools',exact:true}).click();await page.getByRole('button',{name:'Page versions',exact:true}).click();
  const versions=page.getByRole('dialog',{name:'Page versions',exact:true});await versions.getByRole('button',{name:/Version 1(?:\s|$)/}).click();await versions.getByRole('button',{name:'Restore this version',exact:true}).click();await expect(page.locator('.document-sheet')).toHaveAttribute('data-ready','true');await expect(cell(page,'A1')).toHaveText('');
 });
 

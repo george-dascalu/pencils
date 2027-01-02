@@ -164,7 +164,7 @@ export function editableDocumentComponent({ element, raw, from, kind, editor, re
       const next = trim(serialize(changedField));
       if (next === source) return;
       if (editor.state.doc.sliceString(position, position + source.length) !== source)
-        throw new Error("This component changed. Reopen the document before editing it.");
+        throw new Error("This component changed. Open the document again before you edit it.");
       const change=documentTextChange(source,next);
       writing = true;
       editor.dispatch({ changes: { from: position+change.from, to: position+change.to, insert: change.insert }, effects:documentComponentChange.of({from:position,to:position+source.length,kind}), userEvent: "input", ...(isolate ? { annotations: isolateHistory.of('full') } : {}) });
@@ -311,7 +311,7 @@ export function editableDocumentComponent({ element, raw, from, kind, editor, re
         const headingRow = document.createElement("div"); headingRow.className = "document-callout-heading";
         const toggle = document.createElement("button");
         toggle.type = "button"; toggle.className = "icon-button";
-        toggle.innerHTML = icon ? icon("chevron") : "Toggle";
+        toggle.innerHTML = icon ? icon("chevron") : "Fold";
         const label = document.createElement("strong"); label.append(title);
         body.hidden = header[2] === "-";
         const update = () => {

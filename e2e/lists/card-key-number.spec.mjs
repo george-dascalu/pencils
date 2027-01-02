@@ -8,7 +8,7 @@ const KEY = "PENCILSLABS";
 const app = useApp(async (store) => {
   const project = await store.createProject({ title: "Keys", key: KEY });
   let parent = null;
-  for (let depth = 0; depth < 4; depth++) parent = await store.createTask(project.id, { title: `Share the first working version ${depth}`, status: "in-progress", assignee: "George", priority: "high", due: "2026-10-30", ...(parent ? { parent: parent.id } : {}) });
+  for (let depth = 0; depth < 4; depth++) parent = await store.createTask(project.id, { title: `Share the first version that works ${depth}`, status: "in-progress", assignee: "George", priority: "high", due: "2026-10-30", ...(parent ? { parent: parent.id } : {}) });
   return { project };
 });
 // Every key shows the full ID or, where that would be cut short, its number; never an ellipsis.

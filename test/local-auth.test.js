@@ -45,7 +45,7 @@ test("local identity preserves password accounts and cannot be used as a remote 
   const before = await fs.readFile(file, "utf8");
   assert.deepEqual((await auth.accounts()).map((u) => u.username), ["admin", "George"]);
   await assert.rejects(auth.login({ username: "George", password: "fixture-admin-password" }, "remote"), (e) => e.status === 401);
-  await assert.rejects(auth.save({ username: "George", admin: false }), /managed by server settings/);
+  await assert.rejects(auth.save({ username: "George", admin: false }), /server settings manage/);
   const login = await auth.login({ username: "admin", password: "fixture-admin-password" }, "remote");
   assert.equal((await auth.user(requestFrom("203.0.113.5", { cookie: `pencils_session=${login.token}` }))).username, "admin");
   assert.equal(await fs.readFile(file, "utf8"), before);
@@ -69,7 +69,7 @@ test("single-user mode uses the same owner on every connection and can return to
   assert.equal(await local.user(requestFrom("100.74.164.52")), null, "Local mode's network boundary is unchanged");
   assert.equal(single.enabled, true, "Integration ownership is available");
   assert.equal((await single.accounts()).find((u) => u.username === "George").admin, true);
-  await assert.rejects(single.save({ username: "George", admin: false }), /managed by server settings/);
+  await assert.rejects(single.save({ username: "George", admin: false }), /server settings manage/);
   assert.throws(() => new Auth(store, "single-user", "<invalid>"), /LOCAL_USER_NAME/);
   assert.equal(await fs.readFile(file, "utf8"), before);
   const login = await required.login({ username: "admin", password: "fixture-admin-password" }, "remote");

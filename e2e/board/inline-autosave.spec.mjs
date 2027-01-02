@@ -191,7 +191,7 @@ test("a save made offline stays in this browser and is retried after reconnectin
   await outside(page);
   // Save problems show as the header save warning beside the app version
   // (since 0.18.12); the board label stays blank while a warning is shown.
-  await expect(page.locator("#save-warning-toggle")).toHaveAttribute("aria-label", "Save warning: Server unavailable", { timeout: 12000 });
+  await expect(page.locator("#save-warning-toggle")).toHaveAttribute("aria-label", "Save warning: Server not available", { timeout: 12000 });
   await expect(page.locator("#save-warning-details")).toContainText("Unsaved changes are kept in this browser");
   await expect(rich(page)).toHaveCount(0);
   expect(
@@ -222,7 +222,7 @@ test("undo refuses to overwrite someone else's newer task text", async ({ page }
   await undo(page); // previous board text edit
   await poll(text).toBe("Saved after reconnect");
   await undo(page); // linked text edit, now conflicting
-  await page.locator(".toast.error").filter({ hasText: "preserve the newer text" }).waitFor();
+  await page.locator(".toast.error").filter({ hasText: "keep the newer text" }).waitFor();
   expect((await task()).title).toBe("Another writer's title");
 });
 

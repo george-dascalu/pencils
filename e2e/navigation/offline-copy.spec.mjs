@@ -224,7 +224,7 @@ test("an edit that the server refuses does not keep the page a copy, and the pag
   await page.evaluate(() => document.activeElement.blur());
   await expect(line(page)).toHaveCount(0, { timeout: 20_000 });
   await expect(page.locator(`[data-task-order-row="${card.id}"]`)).toHaveCount(0);
-  await expect(page.locator("#save-warning-title")).toHaveText("Changes could not be saved");
+  await expect(page.locator("#save-warning-title")).toHaveText("Changes are not saved");
 });
 
 test("one slow answer does not make a page with live data a read-only copy", async ({ page }) => {
@@ -370,7 +370,7 @@ test.describe("signed out", () => {
     await server.stop();
     await page.clock.install();
     await page.reload();
-    await expect(line(page)).toHaveText("Local server unavailable. Reconnect to its network to save changes.");
+    await expect(line(page)).toHaveText("The local server is not available. Connect to its network again to save changes.");
     await expect(page.locator(".home-panel")).toHaveCount(0);
     await expect(page.locator("#app")).not.toContainText("Only for Ada");
     // The server answers again: the page starts again by itself, with the server's data.
@@ -390,7 +390,7 @@ test.describe("signed out", () => {
     await server.stop();
     await page.clock.install();
     await page.reload();
-    await expect(line(page)).toHaveText("Local server unavailable. Reconnect to its network to save changes.");
+    await expect(line(page)).toHaveText("The local server is not available. Connect to its network again to save changes.");
     await server.restart();
     await page.clock.fastForward(31_000);
     await expect(page.locator("#login-form")).toBeVisible();
@@ -850,7 +850,7 @@ test("an edit that the browser cannot keep holds the page when the session ended
   const field = page.locator(`[data-task-order-row="${card.id}"] [data-row-field="title"]`);
   await field.fill("Only in this tab");
   await field.press("Enter");
-  await expect(page.locator("#save-warning-title")).toHaveText("Browser draft could not be stored");
+  await expect(page.locator("#save-warning-title")).toHaveText("Browser draft is not saved");
   await page.evaluate(() => document.activeElement.blur());
   await page.clock.fastForward(31_000);
   await page.evaluate(() => fetch("/api/health").then((answer) => answer.ok));
@@ -876,7 +876,7 @@ async function editRefused(page, card) {
   await field.fill("Edited after the restart");
   await field.press("Enter");
   await pending(page, "Edited after the restart");
-  await expect(page.locator("#save-warning-title")).toHaveText("Changes could not be saved");
+  await expect(page.locator("#save-warning-title")).toHaveText("Changes are not saved");
 }
 // Somebody signs in in another tab of this browser.
 async function signInElsewhere(context, person = login) {
@@ -1174,7 +1174,7 @@ test("on a board, the top bar says at once that the server is away and that it i
   await boardWithClock(page);
   await server.stop();
   await page.clock.fastForward(1_000);
-  await expect(page.locator("#save-warning-title")).toHaveText("Server unavailable");
+  await expect(page.locator("#save-warning-title")).toHaveText("Server not available");
   await server.restart();
   await page.clock.fastForward(1_000);
   await expect(page.locator("#save-warning-toggle")).toBeHidden();
@@ -1185,13 +1185,13 @@ test("the line that the server is away goes after a check that found the caret i
   await server.stop();
   // Two checks, and the check for a new release with the second one, find no server.
   await page.clock.fastForward(61_000);
-  await expect(page.locator("#save-warning-title")).toHaveText("Server unavailable");
+  await expect(page.locator("#save-warning-title")).toHaveText("Server not available");
   // A change of view draws the line.
   const view = (name) => page.evaluate((hash) => { location.hash = hash; }, `#project/${app.project.id}/${name}`);
   await expect(async () => {
     await view("tree");
     await view("list");
-    await expect(line(page)).toHaveText("Local server unavailable. Reconnect to its network to save changes.", { timeout: 1_000 });
+    await expect(line(page)).toHaveText("The local server is not available. Connect to its network again to save changes.", { timeout: 1_000 });
   }).toPass();
   await row(page).locator('[data-row-field="title"]').focus();
   await server.restart();

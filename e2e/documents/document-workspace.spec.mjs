@@ -53,9 +53,9 @@ test("the outline tree folds sections and jumps to headings without changing the
   await openNotebook(page, s);
   await documentTool(page, "Document outline");
   await expect(outline(page).locator("ul ul ul")).toHaveCount(1);
-  await outline(page).getByRole("button", { name: "Toggle First section headings", exact: true }).click();
+  await outline(page).getByRole("button", { name: "Show or hide First section headings", exact: true }).click();
   await expect(outline(page).getByRole("button", { name: "Nested heading", exact: true })).toBeHidden();
-  await outline(page).getByRole("button", { name: "Toggle First section headings", exact: true }).click();
+  await outline(page).getByRole("button", { name: "Show or hide First section headings", exact: true }).click();
   await outline(page).getByRole("button", { name: "Nested heading", exact: true }).click();
   expect((await s.current()).body).toBe(markdown);
 });

@@ -32,8 +32,8 @@ export function hierarchyError(config, task, parent) {
   if (!parent && task.parent && config.homes) return "";
   if (canParent(configOf(config, task), task.type, parent?.type ?? null)) return "";
   return parent
-    ? `Cards Hierarchies: ${parent.type} cannot parent ${task.type} (${task.title}).`
-    : `Cards Hierarchies: ${task.type} requires an allowed parent (${task.title}).`;
+    ? `Cards Hierarchies: ${parent.type} cannot be the parent of ${task.type} (${task.title}).`
+    : `Cards Hierarchies: ${task.type} must have a parent of a correct type (${task.title}).`;
 }
 
 // A new child takes the usual new-card type when its parent may hold it, else the first type it may.

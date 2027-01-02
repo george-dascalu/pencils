@@ -61,8 +61,8 @@ export function workflowEditor(form, config, tasks, { esc, icon, colorPicker }, 
   }
   function statusesHTML() {
     const rows = model.statuses.map((id) => [id, `<span data-status-label="${esc(id)}">${esc(label(id))}</span>`]);
-    return `<div data-workflow-section>${settingGroup("", `<table class="setting-table structure-table workflow-statuses" aria-label="Statuses"><thead><tr><th scope="col">Name</th><th scope="col">Completed</th><th scope="col">Default</th><th scope="col" class="words">Can move to</th><td class="actions"></td></tr></thead><tbody>${model.statuses.map(statusRow).join("")}</tbody></table>${adder("status", "")}`, { note: note("workflow") })}${settingGroup("Allowed moves",
-      settingRow("Restrict status changes", (at) => settingSwitch(`${at} data-workflow-rules ${model.transitions ? "checked" : ""}`), { hint: "A card can only follow the moves that you allow.", id: `${form.id}-moves` })
+    return `<div data-workflow-section>${settingGroup("", `<table class="setting-table structure-table workflow-statuses" aria-label="Statuses"><thead><tr><th scope="col">Name</th><th scope="col">Completed</th><th scope="col">Default</th><th scope="col" class="words">Can move to</th><td class="actions"></td></tr></thead><tbody>${model.statuses.map(statusRow).join("")}</tbody></table>${adder("status", "")}`, { note: note("workflow") })}${settingGroup("Possible moves",
+      settingRow("Restrict status changes", (at) => settingSwitch(`${at} data-workflow-rules ${model.transitions ? "checked" : ""}`), { hint: "A card can only make the moves that you select.", id: `${form.id}-moves` })
       + (model.transitions ? matrix(rows.map(([id, text]) => [id, `From ${text}`]), rows, (from, to) => from !== to && `data-status-from="${esc(from)}" data-status-target="${esc(to)}" ${model.transitions[from]?.includes(to) ? "checked" : ""}`) + diagramHTML("workflow") : ""), { id: `${form.id}-moves` })}</div>`;
   }
   function typeRow(type) {
@@ -104,10 +104,10 @@ export function workflowEditor(form, config, tasks, { esc, icon, colorPicker }, 
       if (at && diagramUI[id].shown) ruleDiagram(at, { esc, icon, id, ui: diagramUI[id], editable: true, ...options });
     };
     draw("workflow", {
-      title: "Allowed moves",
+      title: "Possible moves",
       nodes: model.statuses.map((id) => ({ id, label: label(id), icon: model.done.includes(id) ? "check" : "status", done: model.done.includes(id), initial: model.initial_status === id })),
       links: Object.entries(model.transitions || {}).flatMap(([from, targets]) => targets.map((to) => ({ from, to }))),
-      hint: "An arrow is an allowed move.",
+      hint: "An arrow is a possible move.",
       toggle(from, to) {
         if (from === to) return;
         toggleMove(from, to);

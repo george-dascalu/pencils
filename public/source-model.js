@@ -17,7 +17,7 @@ export const localSourceFields = ["assignee", "status", "priority", "due"];
 // (F0.24-65): sourceReadOnly says it for one field, and readOnlyCard for all that needs the whole card.
 /** @param {SourcedCard | null | undefined} task */
 export const readOnlyCard = (task) => !!task?.source?.read_only;
-export const READ_ONLY = "This card comes from Jira or from a note of Obsidian. Change it there, or see what Settings → Data sources allows here.";
+export const READ_ONLY = "This card comes from Jira or from a note of Obsidian. Change it there. Settings → Data sources shows what you can change here.";
 // The ID that a person sees. A note of Obsidian has none, and its number here says nothing (F0.24-64).
 /** @param {SourcedCard} task @returns {string} */
 export const cardKey = (task) => String(task.key || (readOnlyCard(task) ? "" : task.id));
@@ -88,7 +88,7 @@ export function mapSource(record, mapping, config) {
   const title = String(from("title") ?? "").trim();
   if (!title || title.length > 300)
     throw Error(
-      `Record ${record.id}: title is required and must fit 300 characters.`,
+      `Record ${record.id}: a title is necessary, with 300 characters at most.`,
     );
   const due = from("due");
   if (
@@ -123,7 +123,7 @@ export function mapSource(record, mapping, config) {
     !["none", "low", "medium", "high", "urgent"].includes(values.priority)
   )
     throw Error(
-      `Record ${record.id}: mapping points to a missing type/status.`,
+      `Record ${record.id}: the mapping points to a type or status that is not there.`,
     );
   return values;
 }

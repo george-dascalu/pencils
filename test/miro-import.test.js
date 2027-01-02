@@ -241,7 +241,7 @@ test("existing-canvas imports reject stale revisions and skip previous imported 
   });
   assert.equal(p3.counts.objects, 0);
   assert.equal(p3.counts.connectors, 0);
-  assert.ok(p3.issues.some((i) => /previously imported/.test(i.message)));
+  assert.ok(p3.issues.some((i) => /from an earlier import/.test(i.message)));
 });
 test("previews and OAuth state are bound to the initiating account and project", async (t) => {
   const { store, project, user, auth, importer } = await fixture(t);
@@ -364,7 +364,7 @@ test("card options obey project membership, workflow defaults and enforced hiera
   assert.equal(p.statuses.find((s) => s.id === "review").name, "Needs review");
   await assert.rejects(
     importer.preview(project.id, user, { preview: p.preview, cards: "tasks" }),
-    /allowed without a parent/,
+    /can have no parent/,
   );
   await assert.rejects(
     importer.preview(project.id, user, {

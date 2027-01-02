@@ -243,7 +243,7 @@ export function cardMenu(ctx) {
     renderApp();
     const failed = (await Promise.allSettled(saves)).find((r) => r.status === "rejected");
     if (failed) {
-      toast(failed.reason?.message || "Couldn't save the change.", true);
+      toast(failed.reason?.message || "Pencils did not save the change.", true);
       renderApp();
     }
   }
@@ -275,7 +275,7 @@ export function cardMenu(ctx) {
         const yes = await confirmAction({
           anchor: opener?.isConnected ? opener : null,
           title: one ? "Delete this card?" : `Delete ${count}?`,
-          message: `${one ? "It stays" : "They stay"} in Settings → Trash for 30 days, then ${one ? "is" : "are"} deleted for good.`,
+          message: `${one ? "It stays" : "They stay"} in Settings → Trash for 30 days. Then Pencils deletes ${one ? "it" : "them"} for good.`,
           confirmLabel: one ? "Delete card" : "Delete cards",
           danger: true,
         });
@@ -285,7 +285,7 @@ export function cardMenu(ctx) {
         toast(`${one ? "Card" : count} moved to Trash for 30 days.`);
       }
     } catch (error) {
-      toast(action === "copy-id" ? "Couldn't copy to the clipboard." : error.message, true);
+      toast(action === "copy-id" ? "Pencils did not copy to the clipboard." : error.message, true);
       if (action === "delete" || action === "duplicate") await refresh().catch(() => {});
     }
   }
@@ -299,7 +299,7 @@ export function cardMenu(ctx) {
     const copied = document.execCommand("copy");
     area.remove();
     if (back?.isConnected) back.focus({ preventScroll: true });
-    if (!copied) throw new Error("Couldn't copy to the clipboard.");
+    if (!copied) throw new Error("Pencils did not copy to the clipboard.");
   }
   const cardElement = (id) => liveMatch(`[data-card="${CSS.escape(id)}"]`);
   // Opens the menu for `ids` at `at` (a point), with focus back on `opener` when it closes.

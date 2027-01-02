@@ -173,7 +173,7 @@ export function gridToolbar(n, state, { button, menu, group, icon }) {
       button(
         "grid-action",
         "header",
-        n.grid.header ? "Remove header styling" : "Style first row as header",
+        n.grid.header ? "Remove header style" : "Style first row as header",
         "text",
         disabled,
       ) +
@@ -202,7 +202,7 @@ export function gridToolbar(n, state, { button, menu, group, icon }) {
             "fit",
             disabled,
           ) +
-          `<label class="field">Cell resizing<select data-grid-sizing aria-label="Cell resizing" ${disabled ? "disabled" : ""}><option value="auto" ${n.grid.resizeMode !== "manual" ? "selected" : ""}>Automatic</option><option value="manual" ${n.grid.resizeMode === "manual" ? "selected" : ""}>Manual</option></select></label><small>Track changes unmerge cells. Original cell text is retained.</small>`,
+          `<label class="field">Cell size<select data-grid-sizing aria-label="Cell size" ${disabled ? "disabled" : ""}><option value="auto" ${n.grid.resizeMode !== "manual" ? "selected" : ""}>Automatic</option><option value="manual" ${n.grid.resizeMode === "manual" ? "selected" : ""}>Manual</option></select></label><small>A change of rows or columns unmerges cells. The original cell text stays.</small>`,
         disabled,
       ) +
       button("grid-action", "csv", "Export grid as CSV", "download"),
@@ -587,7 +587,7 @@ export function boardGrid(ctx, basic) {
         }
         syncGrid(updated);
         if (updated.w > 100000 || updated.h > 100000)
-          throw Error("Resize the grid smaller before adding more tracks.");
+          throw Error("Make the grid smaller before you add more rows or columns.");
         changeBoard(() => {
           Object.assign(n, updated);
           reflowGridContents(board().nodes, n, before, map);

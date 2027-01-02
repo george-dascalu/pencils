@@ -102,7 +102,7 @@ onDevices(["desktop", "phone"], () => test("Week board's Group by sits in the ba
   // In the bar since F0.22-59, not in Filters; on phones since F0.24-85, not in View options.
   await expect(page.locator("#view-toolbar .planning-options #week-board-rows"), "in the bar").toHaveCount(1);
   await expect(page.locator('#view-toolbar :is([data-board-menu="filters"], .mobile-view-options) #week-board-rows')).toHaveCount(0);
-  await expect(select.locator("option")).toHaveText(["Assignee", "Status", "Priority", "Card type", "Tag", "Time of day", "No grouping"]);
+  await expect(select.locator("option")).toHaveText(["Assignee", "Status", "Priority", "Card type", "Tag", "Time of day", "No groups"]);
   await expect(select, "named by its label").toHaveAttribute("aria-label", "Group by");
   await choose(page, "#week-board-rows", "tags");
   await expect.poll(() => groups(page, ".week-board-row", ".week-board-row-head > span:not(.count)", "[data-calendar-card]", "data-calendar-card")).toEqual(expected(s));
@@ -128,7 +128,7 @@ onDevices(["desktop", "phone"], () => test("Timeline groups its scheduled rows b
   await page.goto(`${app.base}/#project/${s.project.id}/timeline`);
   await page.locator(".timeline-row").first().waitFor();
   if (device === "desktop") await expect(page.locator('#view-toolbar [data-board-menu="filters"] [data-timeline-group]'), "in Filters").toHaveCount(1);
-  await expect(page.locator("[data-timeline-group] option")).toHaveText(["No grouping", "Status", "Type", "Assignee", "Priority", "Tag"]);
+  await expect(page.locator("[data-timeline-group] option")).toHaveText(["No groups", "Status", "Type", "Assignee", "Priority", "Tag"]);
   await choose(page, "[data-timeline-group]", "tags");
   const bands = () => page.locator("[data-timeline] .timeline-scroll").evaluate((scroll) => {
     const out = [];
@@ -180,7 +180,7 @@ test("Table grouped by tags puts a card under each of its tags", async ({ page }
   const [download] = await Promise.all([page.waitForEvent("download"), exportButton.click()]);
   const csv = await fs.readFile(await download.path(), "utf8");
   expect(csv.trim().split(/\r\n/).length, "a header and four cards").toBe(5);
-  await expect(page.getByText("Exported 4 matching cards across all pages.")).toBeVisible();
+  await expect(page.getByText("Exported 4 filtered cards from all pages.")).toBeVisible();
   await (await reveal(page.locator("#bulk-scope"))).selectOption("page");
   await expect(page.locator('#bulk-scope option[value="page"]')).toHaveText("This page (4)");
 });

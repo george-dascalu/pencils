@@ -94,7 +94,7 @@ const reload = (page) => Promise.all([page.waitForEvent("domcontentloaded"), pag
 
 test("the vault rejects an embedded range that ends before it starts", async () => {
   const { project, board } = app.embedded;
-  await expect(app.store.updateBoard(project.id, board.id, { revision: board.revision, nodes: [{ ...board.nodes[0], timelineRange: { start: "2026-12-01", end: "2026-11-01" } }] })).rejects.toThrow(/valid timeline/);
+  await expect(app.store.updateBoard(project.id, board.id, { revision: board.revision, nodes: [{ ...board.nodes[0], timelineRange: { start: "2026-12-01", end: "2026-11-01" } }] })).rejects.toThrow(/Use a timeline start and end/);
 });
 
 test("two taps schedule a row and the first one saves nothing", { tag: "@gate" }, async ({ page }) => {

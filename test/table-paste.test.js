@@ -66,7 +66,7 @@ test("paste rejects joint hierarchy cycles and duplicate mappings", () => {
       DEFAULT_SCHEMA,
       tasks,
     ).errors.join(" "),
-    /mapped once/,
+    /only one time/,
   );
 });
 test("paste does not change an issue of Jira, and says so", () => {

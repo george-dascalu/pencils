@@ -43,7 +43,7 @@ export async function importsRoutes(ctx: RequestContext): Promise<unknown> {
         return json(201, result);
       }
     }
-    throw new Problem(404, "Miro import action not found.");
+    throw new Problem(404, "Pencils cannot find this Miro import action.");
   }
   if (kind === "automations") {
     if (method === "GET") return json(200, await automations.list(project));
@@ -116,7 +116,7 @@ export async function importsRoutes(ctx: RequestContext): Promise<unknown> {
         if (action === "write")
           return json(200, await sources.writeback(project, id, data));
       }
-      throw new Problem(404, "Source action not found.");
+      throw new Problem(404, "Pencils cannot find this source action.");
     });
   }
   if (kind === "import" && method === "POST") {
@@ -124,5 +124,5 @@ export async function importsRoutes(ctx: RequestContext): Promise<unknown> {
     return json(201, await mutate(() => store.importNotes(project, data)));
   }
 
-  throw new Problem(404, "Endpoint not found.");
+  throw new Problem(404, "Pencils cannot find this endpoint.");
 }

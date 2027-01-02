@@ -63,7 +63,7 @@ test("a typed text without a save stops the restart, and the message names its p
   await title.fill("Half a thought");
   await code("99.0.0"); await manifest("99.0.0");
   await button().click({ timeout: 6000 });
-  await expect(notices()).toContainText('"List" has a change that is not saved. Save it or close it, then restart Obsidian.', { timeout: 8000 });
+  await expect(notices()).toContainText('"List" has a change that is not saved. Save it or close it. Then restart Obsidian.', { timeout: 8000 });
   await expect(notices()).toHaveCount(1);
   await expect(title).toHaveValue("Half a thought");
   await inTab().locator('#task-form [type="submit"]').click();

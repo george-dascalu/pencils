@@ -25,7 +25,7 @@ async function readImage(file) {
       data: btoa(raw),
     };
   } catch {
-    throw new Error("This image could not be opened. Choose another file.");
+    throw new Error("Pencils cannot open this image. Choose another file.");
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -70,7 +70,7 @@ export function boardImages(ctx, { point, uid, select, finishEditing }) {
   async function add(files, target) {
     if (!target || !files.length) return;
     if (uploading)
-      return toast("Wait for the current images to finish uploading.");
+      return toast("Wait until the upload of the current images is complete.");
     uploading = true;
     const nodes = [],
       errors = [];
@@ -81,12 +81,12 @@ export function boardImages(ctx, { point, uid, select, finishEditing }) {
       for (const file of files) {
         if (!current(target))
           throw new Error(
-            "Image import stopped because you left the board. Open it and try again.",
+            "Image import stopped because you left the board. Open the board. Then try again.",
           );
         try {
           const image = await readImage(file);
           if (!current(target))
-            throw new Error("The board changed during upload.");
+            throw new Error("The board changed during the upload.");
           const attachment = await api(target.url, {
             method: "POST",
             body: { name: file.name, data: image.data },
@@ -113,12 +113,12 @@ export function boardImages(ctx, { point, uid, select, finishEditing }) {
       }
       if (!current(target))
         throw new Error(
-          "Image import stopped because you left the board. Open it and try again.",
+          "Image import stopped because you left the board. Open the board. Then try again.",
         );
       if (nodes.length) {
         if (!finishEditing())
           throw new Error(
-            "Finish editing the current object before adding images.",
+            "Finish your edit of the current object before you add images.",
           );
         state.tool = "cursor";
         changeBoard((b) => b.nodes.push(...nodes));
@@ -137,7 +137,7 @@ export function boardImages(ctx, { point, uid, select, finishEditing }) {
   }
   function choose() {
     if (uploading)
-      return toast("Wait for the current images to finish uploading.");
+      return toast("Wait until the upload of the current images is complete.");
     const target = destination();
     if (!target) return;
     const input = document.createElement("input");

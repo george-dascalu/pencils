@@ -1,6 +1,6 @@
 // Board: linked cards show the state of their task. Archived tasks get a badge with
 // Unarchive, deleted tasks become placeholders (cards and notes) with Restore, a missing task
-// file reads "Card unavailable", a deletion elsewhere reaches the open board without a reload,
+// file reads "Card not available", a deletion elsewhere reaches the open board without a reload,
 // connectors survive.
 import { test, expect, useApp } from "../fixtures.mjs";
 import { selectProjectView } from "../helpers/menu-controls.mjs";
@@ -43,7 +43,7 @@ test("archived and missing cards show their state, and a deletion elsewhere reac
   await openBoard(page, project);
   await expect(taskViewsTab(page), "archived tasks are not counted").toHaveAttribute("title", /· 1 cards$/);
   await expect(node(page, "archived-card").getByText("Archived", { exact: true })).toBeVisible();
-  await expect(node(page, "missing-card").getByText("Card unavailable", { exact: true }).first()).toBeVisible();
+  await expect(node(page, "missing-card").getByText("Card not available", { exact: true }).first()).toBeVisible();
   await expect(node(page, "deleted-card").locator("select[data-canvas-status]")).toHaveCount(1);
   await app.store.deleteTask(project.id, live.id, live.revision);
   // Polling replaces the rendered card without a manual reload.

@@ -14,7 +14,7 @@ test('dropping into a group changes only its field and supports an unassigned gr
 });
 
 test('group drops respect workflow transitions, disabled fields and project types', () => {
-  assert.throws(()=>patch('status','done',card,{...config,transitions:{todo:['backlog']}}),/Workflow does not allow/);
+  assert.throws(()=>patch('status','done',card,{...config,transitions:{todo:['backlog']}}),/workflow has no move/);
   assert.deepEqual(patch('status','backlog',card,{...config,transitions:{todo:['backlog']}}),{status:'backlog'});
   for (const field of ['status','assignee','priority','type']) assert.throws(()=>patch(field,'done',card,{...config,off:[field]}),/disabled|off/i);
   // Tags became a group field in F0.21-91 (tested below).

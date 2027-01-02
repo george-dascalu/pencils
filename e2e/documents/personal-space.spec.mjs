@@ -48,5 +48,5 @@ test("ticking a card from another project completes it in that project", async (
   await openNewDocument(page, app, app.personal.id, { body: "```tasks\nnot done\ntitle includes Tick me across\n```\n" });
   await page.getByRole("checkbox", { name: "Done: Tick me across" }).click();
   await expect.poll(async () => (await app.store.snapshot(app.project.id)).tasks.find((t) => t.id === task.id).status).toBe("done");
-  await expect(page.getByText("No matching cards.")).toBeVisible();
+  await expect(page.getByText("No cards match.")).toBeVisible();
 });

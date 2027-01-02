@@ -64,7 +64,7 @@ test.describe("desktop", () => {
   test("Insert groups its elements by category, each with an icon", async ({ page }) => {
     await open(page);
     await click(page, "Insert");
-    for (const label of ["Structure", "Formatting", "Components", "References & files"]) await expect(page.getByRole("region", { name: label, exact: true })).toHaveCount(1);
+    for (const label of ["Structure", "Format", "Components", "References & files"]) await expect(page.getByRole("region", { name: label, exact: true })).toHaveCount(1);
     await expect(page.locator(".document-insert-options button:not(:has(svg))")).toHaveCount(0);
     await page.keyboard.press("Escape");
   });
@@ -87,7 +87,7 @@ test.describe("desktop", () => {
     await click(page, "Regular expression");
     await find(page).fill("[");
     await expect(find(page)).toHaveAttribute("aria-invalid", "true");
-    await expect(page.locator(".cm-search [role=status]")).toHaveText(/Invalid/);
+    await expect(page.locator(".cm-search [role=status]")).toHaveText(/not valid/);
     await click(page, "Regular expression");
     await find(page).fill("preview");
     await page.getByLabel("Search options", { exact: true }).click();

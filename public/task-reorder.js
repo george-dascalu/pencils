@@ -91,7 +91,7 @@ export function taskReorder(ctx, tableTools) {
     let fieldChanges = {};
     try {
       if (changesGroup && crossGroup) {
-        if (destinationGroup.field !== (state.groupBy || 'status')) throw new Error('Grouping changed. Please drag again.');
+        if (destinationGroup.field !== (state.groupBy || 'status')) throw new Error('The groups changed. Drag again.');
         fieldChanges = groupedTaskPatch(state.config, state.tasks, id, destinationGroup.field, destinationGroup.value, group(source));
       }
     } catch (error) { toast(error.message, true); return; }
@@ -129,14 +129,14 @@ export function taskReorder(ctx, tableTools) {
       focus?.focus({ preventScroll: true });
       focus?.scrollIntoView({ block: "nearest", inline: "nearest" });
       settle(id, before);
-      const message = changesGroup && crossGroup ? `Card moved to ${groupLabel(destinationGroup.field,destinationGroup.value)}.` : crossGroup ? "Card moved. Grouping cleared to keep your manual order." : "Card moved. Manual order selected.";
+      const message = changesGroup && crossGroup ? `Card moved to ${groupLabel(destinationGroup.field,destinationGroup.value)}.` : crossGroup ? "Card moved. Pencils turned off the groups to keep your manual order." : "Card moved. Manual order selected.";
       announce(message);
       if (crossGroup && !changesGroup) toast(message);
       await Promise.all(pending);
       if (state.project?.id === project && [...updates.keys()].some(id => {
         const entry = sync.entries.get(route("tasks", id));
         return entry?.blocked || entry?.conflict;
-      })) toast("The card change could not be synced. Review the pending changes in save status.", true);
+      })) toast("The card change did not sync. Review the unsaved changes in save status.", true);
     } catch (error) {
       toast(error.message, true);
     } finally {
@@ -249,7 +249,7 @@ export function taskReorder(ctx, tableTools) {
     for (const el of [d.ghost, d.marker]) el.setAttribute("aria-hidden", "true");
     (d.row.closest(".main") || document.body).append(d.ghost);
     document.body.append(d.marker);
-    announce(hierarchy() ? "Reorder among sibling cards. Escape cancels." : "Drag to the desired position. Escape cancels.");
+    announce(hierarchy() ? "Reorder among sibling cards. Escape cancels." : "Drag to the new position. Escape cancels.");
     paint();
     d.frame = requestAnimationFrame(tick);
   }
@@ -277,7 +277,7 @@ export function taskReorder(ctx, tableTools) {
         const back = ghost.animate([{ transform: "none" }, { transform: `translateY(${d.row.getBoundingClientRect().top - dropped}px)` }], { duration: MOTION.menu, easing: MOTION.easeMove });
         back.onfinish = back.oncancel = () => ghost.remove();
       } else ghost?.remove();
-      if (d.active) announce("Reordering cancelled.");
+      if (d.active) announce("Reorder cancelled.");
     }
     setTimeout(() => { suppressClick = false; }, 0);
   }

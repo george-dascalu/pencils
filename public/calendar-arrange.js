@@ -41,7 +41,7 @@ export function backlogArrangement(ctx) {
       const results = await Promise.allSettled(pending), failed = results.find(r => r.status === "rejected");
       if (failed) throw failed.reason;
       if (plan.positions.some(({ id }) => { const entry = ctx.sync.entries.get(ctx.route("tasks", id)); return entry?.blocked || entry?.conflict; }))
-        toast("The arrangement could not be synced. Review the pending changes in save status.", true);
+        toast("The arrangement did not sync. Review the unsaved changes in save status.", true);
       message = `Cards arranged by ${field === "tags" ? "tags" : field}. Drag any card to move it freely.`;
     } catch (error) { toast(error.message, true); }
     finally {

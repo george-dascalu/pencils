@@ -17,12 +17,12 @@ import { now, validId, title, body, choice, color } from "../values.js";
 export const boardsMethods = {
   validateBoard(data) {
     if (data.settings?.card_fields !== undefined && !validBoardCardFields(data.settings.card_fields))
-      throw new Problem(400, "Invalid card display settings.");
+      throw new Problem(400, "The card display settings are not correct.");
     if (
       data.settings?.dependency_style !== undefined &&
       !validDependencyStyle(data.settings.dependency_style)
     )
-      throw new Problem(400, "Invalid dependency arrow style.");
+      throw new Problem(400, "The style of the dependency arrows is not correct.");
     title(data.title);
     if (
       data.settings !== undefined &&
@@ -37,7 +37,7 @@ export const boardsMethods = {
     )
       throw new Problem(
         400,
-        "Board settings must be an object with boolean snapping options.",
+        "Board settings must be an object, and each snap option must be true or false.",
       );
     if (
       data.layers != null &&
@@ -54,7 +54,7 @@ export const boardsMethods = {
             (l.locked != null && typeof l.locked !== "boolean"),
         ))
     )
-      throw new Problem(400, "Invalid layers.");
+      throw new Problem(400, "The layers are not correct.");
     const session = data.settings?.session;
     if (
       session != null &&
@@ -81,7 +81,7 @@ export const boardsMethods = {
                 v.nodes.some((id) => typeof id !== "string"),
             ))))
     )
-      throw new Problem(400, "Invalid board session.");
+      throw new Problem(400, "The board session is not correct.");
     const background = data.settings?.background;
     if (
       background !== undefined &&
@@ -98,7 +98,7 @@ export const boardsMethods = {
         background.spacing < 8 ||
         background.spacing > 160)
     )
-      throw new Problem(400, "Invalid board background settings.");
+      throw new Problem(400, "The background settings of the board are not correct.");
     if (
       !Array.isArray(data.nodes) ||
       data.nodes.length > BOARD_LIMITS.nodes ||
@@ -116,7 +116,7 @@ export const boardsMethods = {
         node.viewType != null &&
         !["list", "table", "kanban", "timeline"].includes(node.viewType)
       )
-        throw new Problem(400, "Invalid embedded card layout.");
+        throw new Problem(400, "The layout of the embedded cards is not correct.");
       if (
         node.visibleFields != null &&
         (!Array.isArray(node.visibleFields) ||
@@ -134,24 +134,24 @@ export const boardsMethods = {
               ].includes(f),
           ))
       )
-        throw new Problem(400, "Invalid embedded card fields.");
+        throw new Problem(400, "The fields of the embedded cards are not correct.");
       if (
         node.timelineScale != null &&
         !["day", "week", "month"].includes(node.timelineScale)
       )
-        throw new Problem(400, "Invalid timeline scale.");
+        throw new Problem(400, "The timeline scale is not correct.");
       if (
         node.timelineShowWeekends != null &&
         typeof node.timelineShowWeekends !== "boolean"
       )
-        throw new Problem(400, "Invalid timeline weekend setting.");
+        throw new Problem(400, "The weekend setting of the timeline is not correct.");
       if (node.timelineRange != null && !validTimelineChoice(node.timelineRange))
         throw new Problem(
           400,
-          "Use a valid timeline start/end range of ten years or less, or a quick range.",
+          "Use a timeline start and end ten years apart or less, or a quick range.",
         );
       if (!validObjectGeometry(node))
-        throw new Problem(400, "Invalid object geometry.");
+        throw new Problem(400, "The object geometry is not correct.");
       if (ids.has(node.id))
         throw new Problem(400, "Duplicate board object ID.");
       ids.add(node.id);
@@ -175,7 +175,7 @@ export const boardsMethods = {
       );
       for (const key of ["x", "y", "w", "h"])
         if (!Number.isFinite(node[key]) || Math.abs(node[key]) > BOARD_LIMITS.coordinate)
-          throw new Problem(400, "Invalid board position.");
+          throw new Problem(400, "The board position is not correct.");
       if (node.w < 1 || node.h < 1)
         throw new Problem(400, "Board objects are too small.");
       if (
@@ -187,17 +187,17 @@ export const boardsMethods = {
         node.projectFrame !== undefined &&
         (typeof node.projectFrame !== "boolean" || node.type !== "frame")
       )
-        throw new Problem(400, "Invalid project frame.");
+        throw new Problem(400, "The project frame is not correct.");
       if (node.projectFrameOwner != null) validId(node.projectFrameOwner);
       if (node.type === "draft" && !validDraftTask(node))
-        throw new Problem(400, "Invalid draft card.");
+        throw new Problem(400, "The draft card is not correct.");
       if (node.type === "grid" && !validGrid(node.grid))
         throw new Problem(
           400,
-          "Invalid grid: use 1–30 rows and columns, and at most 6,000 characters per cell.",
+          "The grid is not correct. Use 1–30 rows and columns, and at most 6,000 characters in each cell.",
         );
       if (!validTextStyle(node))
-        throw new Problem(400, "Invalid object text style.");
+        throw new Problem(400, "The text style of the object is not correct.");
       if (node.color) color(node.color);
       if (node.textAlign != null)
         choice(
@@ -214,12 +214,12 @@ export const boardsMethods = {
           !node.subpath.startsWith("#") ||
           node.subpath.length > 300)
       )
-        throw new Problem(400, "Invalid embed heading or block.");
+        throw new Problem(400, "The embedded heading or block is not correct.");
       if (
         node.type === "file" &&
         (typeof node.file !== "string" || node.file.length > 1000)
       )
-        throw new Problem(400, "Invalid file reference.");
+        throw new Problem(400, "The file reference is not correct.");
       if (
         node.type === "link" &&
         (typeof node.url !== "string" ||
@@ -232,7 +232,7 @@ export const boardsMethods = {
         node.query != null &&
         (typeof node.query !== "object" || Array.isArray(node.query))
       )
-        throw new Problem(400, "Invalid card view.");
+        throw new Problem(400, "The card view is not correct.");
       if (
         node.comments &&
         (!Array.isArray(node.comments) ||
@@ -263,7 +263,7 @@ export const boardsMethods = {
                   ))),
           ))
       )
-        throw new Problem(400, "Invalid board comments.");
+        throw new Problem(400, "The board comments are not correct.");
       if (
         node.type === "image" &&
         (typeof node.src !== "string" ||
@@ -281,7 +281,7 @@ export const boardsMethods = {
     for (const n of data.nodes) {
       const parentNode = byId.get(n.frame);
       if (n.frame && (!parentNode || !["frame", "grid"].includes(parentNode.type)))
-        throw new Problem(400, "Invalid frame hierarchy.");
+        throw new Problem(400, "The frame hierarchy is not correct.");
       if (parentNode?.type === "grid" || n.gridCell != null) {
         const c = n.gridCell;
         if (
@@ -291,7 +291,7 @@ export const boardsMethods = {
           !Number.isInteger(c.column) ||
           !parentNode.grid.cells[c.row]?.[c.column]
         )
-          throw new Problem(400, "Invalid grid cell membership.");
+          throw new Problem(400, "The grid cell membership is not correct.");
       }
       const seen = new Set([n.id]);
       let parent = n.frame;
@@ -302,7 +302,7 @@ export const boardsMethods = {
           !["frame", "grid"].includes(frame.type) ||
           seen.has(parent)
         )
-          throw new Problem(400, "Invalid frame hierarchy.");
+          throw new Problem(400, "The frame hierarchy is not correct.");
         seen.add(parent);
         parent = frame.frame;
       }
@@ -319,14 +319,14 @@ export const boardsMethods = {
           "project frame relationship",
         );
       if (!validConnectorGeometry(edge))
-        throw new Problem(400, "Invalid connector geometry.");
+        throw new Problem(400, "The connector geometry is not correct.");
       if (
         edges.has(edge.id) ||
         !ids.has(edge.from) ||
         !ids.has(edge.to) ||
         edge.from === edge.to
       )
-        throw new Problem(400, "Invalid connector.");
+        throw new Problem(400, "The connector is not correct.");
       if (
         edge.label != null &&
         (typeof edge.label !== "string" || edge.label.length > 500)

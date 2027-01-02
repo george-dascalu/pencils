@@ -47,7 +47,7 @@ onDevices(["desktop", "phone"], () => test("Settings → Tags adds, colours, ren
   await expect(page.getByLabel("Tag name: design", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Delete tag api", exact: true }).click();
-  await expect(ask).toContainText("It is removed from 1 card.");
+  await expect(ask).toContainText("Pencils removes it from 1 card.");
   await ask.getByRole("button", { name: "Delete tag", exact: true }).click();
   await expect.poll(tagsOf).toEqual({ [a.id]: ["design"], [b.id]: ["design"] });
   await expect(rows.locator("[data-tag-name]")).toHaveCount(2);

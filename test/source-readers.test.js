@@ -42,7 +42,7 @@ test("Excel named table import has stable IDs, decodes text, and rejects duplica
     () => readWorkbook(workbook(["same", "same"]), "Tasks", "ID"),
     /unique/,
   );
-  assert.throws(() => readWorkbook(workbook(), "Missing", "ID"), /not found/);
+  assert.throws(() => readWorkbook(workbook(), "Missing", "ID"), /did not find the named table/);
 });
 test("Obsidian imports opted-in stable note and block identities without changing files", async (t) => {
   const root = await fs.mkdtemp(

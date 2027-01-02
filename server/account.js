@@ -13,7 +13,7 @@ try {
     organisations: {},
   });
   console.log(
-    `Administrator ${username} is ready. Set AUTH_MODE=required and restart.`,
+    `Administrator ${username} is ready. Set AUTH_MODE=required. Then restart the server.`,
   );
 } catch (error) {
   console.error(error.message);

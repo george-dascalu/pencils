@@ -26,15 +26,15 @@ const hash = (x) => createHash("sha256").update(x).digest("hex");
 const now = () => new Date().toISOString();
 const errText = (e) =>
   e.status === 401 || e.status === 403
-    ? "Authorisation required. Reconnect this source."
+    ? "Authorisation is necessary. Connect this source again."
     : e.status === 429
-      ? "Provider rate limit reached. Retry after the displayed delay."
+      ? "You reached the rate limit of the provider. Try again after the time that shows."
       : e.status
-        ? `Source request failed (${e.status}). No provider error body is included in diagnostics.`
+        ? `The source request failed (${e.status}). Diagnostics do not include the error text of the provider.`
         : e.message;
 const safeId = (id) => {
   if (!/^[\w-]{1,100}$/.test(id))
-    throw new Problem(400, "Invalid source identifier.");
+    throw new Problem(400, "The source identifier is not correct.");
   return id;
 };
 export class Sources {
@@ -180,12 +180,12 @@ export class Sources {
     if (!this.auth.enabled)
       throw new Problem(
         400,
-        "Use local automatic sign-in or required authentication before connecting a source.",
+        "Before you connect a source, use the local automatic sign-in or an account.",
       );
     this.auth.admin(user);
     const data = await this.load(project),
       old = data.sources.find((s) => s.id === id);
-    if (id && !old) throw new Problem(404, "Source not found.");
+    if (id && !old) throw new Problem(404, "Pencils cannot find the source.");
     const provider = old?.provider || input.provider;
     if (!sourceCapabilities[provider])
       throw new Problem(
@@ -215,7 +215,7 @@ export class Sources {
       typeof s.mapping !== "object" ||
       JSON.stringify([s.scope, s.mapping]).length > 20000
     )
-      throw new Problem(400, "Invalid source scope or mapping.");
+      throw new Problem(400, "The source scope or mapping is not correct.");
     for (const [key, on] of Object.entries(s.capabilities))
       if (typeof on !== "boolean" || (on && !sourceCapabilities[provider][key]))
         throw new Problem(400, `This source does not support ${key}.`);
@@ -230,7 +230,7 @@ export class Sources {
     )
       throw new Problem(
         409,
-        "Pause and disconnect this source before changing its identity/scope. Add a new source for a different scope.",
+        "Pause and disconnect this source before you change its identity or scope. Add a new source for a different scope.",
       );
     const file = this.store.file(project, "project"),
       record = await this.store.read(file);
@@ -241,7 +241,7 @@ export class Sources {
     )
       throw new Problem(
         403,
-        "Only the source project's owner may add sources.",
+        "Only the owner of the source project can add sources.",
       );
     if (!record.data.source_owner)
       await this.store.write(
@@ -261,7 +261,7 @@ export class Sources {
       ...options,
     });
     if (!response.ok) {
-      const e = new Problem(response.status, "Provider request failed.");
+      const e = new Problem(response.status, "The provider request failed.");
       e.retry = Number(response.headers.get("retry-after")) || 60;
       throw e;
     }
@@ -276,7 +276,7 @@ export class Sources {
       total += value.length;
       if (total > 20_000_000) {
         await reader.cancel();
-        throw new Problem(413, "Provider response exceeds 20 MB.");
+        throw new Problem(413, "The provider response is more than 20 MB.");
       }
       chunks.push(value);
     }
@@ -291,7 +291,7 @@ export class Sources {
     )
       throw new Problem(
         400,
-        "Cloud integrations require HTTPS or a localhost callback.",
+        "For cloud sources, HTTPS or a localhost callback is necessary.",
       );
     const redirect = `${origin.origin}/api/source-callback/${provider}`;
     if (provider === "jira")
@@ -318,7 +318,7 @@ export class Sources {
   async authorize(project, id, user) {
     this.auth.admin(user);
     if (!this.auth.enabled)
-      throw new Problem(400, "Use local automatic sign-in or required authentication.");
+      throw new Problem(400, "Use the local automatic sign-in or sign in with an account.");
     const s = (await this.load(project)).sources.find((s) => s.id === id);
     if (!s || s.provider === "obsidian")
       throw new Problem(400, "Choose a cloud source.");
@@ -333,7 +333,7 @@ export class Sources {
     for (const [key, v] of this.states)
       if (v.expires < Date.now()) this.states.delete(key);
     if (this.states.size >= 100)
-      throw new Problem(429, "Too many sign-in attempts.");
+      throw new Problem(429, "Too many tries to sign in.");
     this.states.set(state, {
       project,
       id,
@@ -377,13 +377,13 @@ export class Sources {
     )
       throw new Problem(
         400,
-        "Sign-in expired or was cancelled. Connect again in Settings → Connections.",
+        "The sign-in expired, or you cancelled it. Connect again in Settings → Connections.",
       );
     const account = (await this.auth.accounts()).find(
       (u) => u.username === pending.user,
     );
     if (!account?.admin)
-      throw new Problem(403, "Source owner access was revoked.");
+      throw new Problem(403, "The source owner does not have access now.");
     const oauth = this.oauth(provider),
       body = {
         grant_type: "authorization_code",
@@ -408,15 +408,15 @@ export class Sources {
     });
     return this.run(pending.project, async () => {
       const account = (await this.auth.accounts()).find(u => u.username === pending.user);
-      if (!account?.admin) throw new Problem(403, "Source owner access was revoked.");
+      if (!account?.admin) throw new Problem(403, "The source owner does not have access now.");
     const data = await this.load(pending.project),
       s = data.sources.find((s) => s.id === pending.id);
-    if (!s) throw new Problem(404, "Source was disconnected during sign-in.");
+    if (!s) throw new Problem(404, "The source disconnected during sign-in.");
     s.credentials = await this.encrypt({
       ...token,
       expires: Date.now() + (token.expires_in || 3600) * 1000,
     });
-    s.status = "Connected; review scope and preview";
+    s.status = "Connected. Check the scope and the preview";
     s.last_error = null;
     await this.save(pending.project, data);
     return pending.project;
@@ -489,15 +489,15 @@ export class Sources {
       );
       const site = sites.find((r) => r.id === s.scope.cloudId);
       if (!site)
-        throw new Problem(403, "The selected Jira site is not accessible.");
+        throw new Problem(403, "Pencils cannot open the selected Jira site.");
       const siteURL = new URL(site.url);
       if (siteURL.protocol !== "https:")
-        throw new Problem(400, "Invalid Jira site URL.");
+        throw new Problem(400, "The Jira site URL is not correct.");
       const records = [];
       let nextPageToken;
       const seen = new Set();
       if (!s.scope.jql || s.scope.jql.length > 2000)
-        throw new Problem(400, "Specify a project-scoped JQL query.");
+        throw new Problem(400, "Enter a JQL query for one project.");
       do {
         const page = await this.request(
           `https://api.atlassian.com/ex/jira/${encodeURIComponent(site.id)}/rest/api/3/search/jql`,
@@ -530,7 +530,7 @@ export class Sources {
         )
           throw new Problem(
             413,
-            "Narrow the Jira query to at most 10,000 issues.",
+            "Change the Jira query so that it finds at most 10,000 issues.",
           );
         seen.add(nextPageToken);
       } while (nextPageToken);
@@ -538,7 +538,7 @@ export class Sources {
     }
     for (const key of ["driveId", "itemId", "table", "idColumn"])
       if (!s.scope[key] || String(s.scope[key]).length > 300)
-        throw new Problem(400, `Specify Excel ${key}.`);
+        throw new Problem(400, `Enter the Excel ${key}.`);
     const item = await this.request(
       `https://graph.microsoft.com/v1.0/drives/${encodeURIComponent(s.scope.driveId)}/items/${encodeURIComponent(s.scope.itemId)}`,
       { headers },
@@ -552,7 +552,7 @@ export class Sources {
         download.hostname,
       )
     )
-      throw new Problem(400, "Unsupported workbook download host.");
+      throw new Problem(400, "Pencils does not support the download host of this workbook.");
     const bytes = await this.request(download.href, { binary: true }); // Pre-authorised URL; never forward the Graph bearer token.
     return readWorkbook(bytes, s.scope.table, s.scope.idColumn).map((r) => ({
       ...r,
@@ -563,7 +563,7 @@ export class Sources {
   async preview(project, id) {
     const data = await this.load(project),
       s = data.sources.find((s) => s.id === id);
-    if (!s) throw new Problem(404, "Source not found.");
+    if (!s) throw new Problem(404, "Pencils cannot find the source.");
     try {
       const records = await this.read(s),
         config = schema(
@@ -573,7 +573,7 @@ export class Sources {
         ids = new Set();
       const mapped = records.map((r) => {
         if (!r.id || ids.has(r.id))
-          throw new Problem(400, "Duplicate or missing source IDs.");
+          throw new Problem(400, "Each source record must have its own ID.");
         ids.add(r.id);
         return { ...r, values: mapSource(r, s.mapping, config) };
       });
@@ -604,7 +604,7 @@ export class Sources {
   async sync(project, id, commit = fn => this.store.mutate(fn, { project })) {
     const key = `${project}/${id}`;
     if (this.running.has(key))
-      throw new Problem(409, "This source is already syncing.");
+      throw new Problem(409, "A sync of this source runs now.");
     this.running.add(key);
     try {
       const configBefore = JSON.stringify((await this.store.read(this.store.file(project, "project"))).data.schema);
@@ -612,10 +612,10 @@ export class Sources {
       // Fetch and conversion finish before taking the short, revision-checked vault transaction.
       return await commit(async () => {
       if (JSON.stringify((await this.store.read(this.store.file(project, "project"))).data.schema) !== configBefore)
-        throw new Problem(409, "Project fields changed during sync. Preview and sync again.");
+        throw new Problem(409, "The project fields changed during the sync. Preview and sync again.");
       const data = await this.load(project),
         s = data.sources.find((s) => s.id === id);
-      if (!s) throw new Problem(404, "Source not found.");
+      if (!s) throw new Problem(404, "Pencils cannot find the source.");
       const existing = (await this.store.children(project, "tasks")).items,
         byId = new Map(existing.map((t) => [t.id, t]));
       s.conflicts = [];
@@ -712,7 +712,7 @@ export class Sources {
           record,
         );
       }
-      s.status = s.conflicts.length ? "Conflicts need review" : "Up to date";
+      s.status = s.conflicts.length ? "Check the conflicts" : "Up to date";
       s.last_success = now();
       s.last_error = null;
       s.retry_at = null;
@@ -746,10 +746,10 @@ export class Sources {
   async disconnect(project, id) {
     const data = await this.load(project),
       s = data.sources.find((s) => s.id === id);
-    if (!s) throw new Problem(404, "Source not found.");
+    if (!s) throw new Problem(404, "Pencils cannot find the source.");
     s.credentials = null;
     s.enabled = false;
-    s.status = "Disconnected — cached records retained privately";
+    s.status = "Disconnected. Pencils keeps the cached records privately";
     await this.save(project, data);
     return this.public(s);
   }
@@ -759,12 +759,12 @@ export class Sources {
     if (!s || !s.capabilities[input.action] || input.action === "read")
       throw new Problem(
         403,
-        "Enable this write capability for the source first.",
+        "First turn on this write action for the source.",
       );
     if (s.provider === "excel")
       throw new Problem(
         400,
-        "Excel is read-only; edit the workbook in SharePoint.",
+        "Excel is read-only. Edit the workbook in SharePoint.",
       );
     const job = {
       id: randomUUID(),
@@ -778,7 +778,7 @@ export class Sources {
     try {
       if (s.provider === "obsidian") {
         const record = s.records[input.external_id];
-        if (!record) throw new Problem(404, "Synced note not found.");
+        if (!record) throw new Problem(404, "Pencils cannot find the synced note.");
         const plan = await writeObsidian(
           await fs.realpath(this.env.OBSIDIAN_ROOT),
           record,
@@ -802,7 +802,7 @@ export class Sources {
           if (hash(await fs.readFile(plan.file)) !== plan.version)
             throw new Problem(
               409,
-              "The note changed during publication. No changes were made.",
+              "The note changed during publication. Pencils made no change.",
             );
           await fs.rename(temp, plan.file);
         } finally {
@@ -820,7 +820,7 @@ export class Sources {
         base = `https://api.atlassian.com/ex/jira/${encodeURIComponent(s.scope.cloudId)}/rest/api/3`,
         remote = input.external_id && s.records[input.external_id];
       if (input.action !== "create" && !remote)
-        throw new Problem(404, "Synced source record not found.");
+        throw new Problem(404, "Pencils cannot find the synced source record.");
       if (remote) {
         const current = await this.request(
           `${base}/issue/${encodeURIComponent(input.external_id)}?fields=updated`,
@@ -829,7 +829,7 @@ export class Sources {
         if (current.fields.updated !== remote.version)
           throw new Problem(
             409,
-            "Remote card changed; sync and review before publishing.",
+            "The remote card changed. Sync and check it before you publish.",
           );
       }
       const issue = `${base}/issue/${encodeURIComponent(input.external_id || "")}`;
@@ -862,7 +862,7 @@ export class Sources {
         url = `${issue}/transitions`;
         const choices = await this.request(url, { headers });
         if (!choices.transitions.some((t) => t.id === input.transitionId))
-          throw new Problem(400, "That transition is not currently available.");
+          throw new Problem(400, "That transition is not available now.");
         body = { transition: { id: input.transitionId } };
       }
       if (input.action === "comment") {
@@ -875,7 +875,7 @@ export class Sources {
         if (!input.projectKey || !input.issueTypeId || !input.title)
           throw new Problem(
             400,
-            "Project key, issue type ID and title are required; Jira may require additional fields.",
+            "The project key, the issue type ID and the title are necessary. Jira can ask for more fields.",
           );
         url = `${base}/issue`;
         body = {
@@ -903,7 +903,7 @@ export class Sources {
           ? "Conflict"
           : e.status
             ? "Rejected"
-            : "Outcome unknown — check Jira before retrying";
+            : "Result not known. Check Jira before you try again";
       job.error = errText(e);
       s.last_error = job.error;
       await this.save(project, data);
@@ -935,7 +935,7 @@ export class Sources {
           const active = (await this.auth.accounts()).find(u => u.username === owner.username);
           const current = (await this.store.read(this.store.file(project.id, "project"))).data;
           if (!active || !this.auth.allow(active, current.organisation, true) || !sourceAccess(active, current))
-            throw new Problem(403, "Source owner access was revoked.");
+            throw new Problem(403, "The source owner does not have access now.");
           return fn();
         }, { project: project.id }))).catch(() => {});
       }

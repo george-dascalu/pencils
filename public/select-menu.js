@@ -141,7 +141,7 @@ export function installSelectMenus({ esc, icon, taskColor = () => "" }) {
       if (input.value !== searchQuery) input.value = searchQuery;
       menu.querySelector('[data-select-clear]').hidden = !searchQuery;
       for (const button of menu.querySelectorAll('[data-select-filter]')) button.setAttribute('aria-pressed', String(button.dataset.selectFilter === category));
-      menu.querySelector('output').textContent = count ? `${count} ${source.dataset.selectItemLabel || 'option'}${count === 1 ? '' : 's'}` : source.dataset.selectEmpty || 'No matching options.';
+      menu.querySelector('output').textContent = count ? `${count} ${source.dataset.selectItemLabel || 'option'}${count === 1 ? '' : 's'}` : source.dataset.selectEmpty || 'No options match.';
       // A menu that can create (data-select-create, such as card tags) offers what was typed.
       const typed = searchQuery.trim();
       if (source.dataset.selectCreate && typed && ![...source.options].some((option) => option.value.toLocaleLowerCase() === typed.toLocaleLowerCase()))

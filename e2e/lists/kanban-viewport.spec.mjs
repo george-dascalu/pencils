@@ -71,7 +71,7 @@ test("Kanban fills the window at desktop and phone width in both themes, even wi
       await page.evaluate((t) => (document.documentElement.dataset.theme = t), theme);
       await fits(page);
     }
-    await page.locator("#search").fill("No matching cards");
+    await page.locator("#search").fill("No cards match");
     await page.waitForFunction(() => !document.querySelector(".kanban-card"));
     await fits(page);
     await page.locator("#search").fill("");

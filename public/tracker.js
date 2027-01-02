@@ -82,7 +82,7 @@ export function trackers(ctx) {
       ${chart(one)}
       ${rows.length ? `<ul class="tracker-entries">${rows.map((entry) => `<li><button type="button" data-tracker="entry" data-line="${esc(entry.raw)}" aria-haspopup="dialog" aria-expanded="false" title="Change this entry"><strong>${esc(said(entry, fields) || pick)}</strong><span>${esc(entry.note)}</span><time datetime="${esc(entry.at.replace(" ", "T"))}">${esc(when(entry.at))}</time></button></li>`).join("")}</ul>` : ""}
       ${last.length > 5 ? `<button type="button" class="text-link" data-tracker="look" data-key="all" data-value="${look.all ? "" : "1"}">${look.all ? "Show fewer" : `Show all ${last.length} entries`}</button>` : ""}
-      ${unread.length ? `<p class="field-hint tracker-unread" role="note">${unread.length === 1 ? "1 line is" : `${unread.length} lines are`} not read. Correct ${unread.length === 1 ? "it" : "them"} in the text: ${unread.slice(0, 3).map((line) => `<code>${esc(line)}</code>`).join(", ")}</p>` : ""}
+      ${unread.length ? `<p class="field-hint tracker-unread" role="note">Pencils cannot read ${unread.length === 1 ? "1 line" : `${unread.length} lines`}. Correct ${unread.length === 1 ? "it" : "them"} in the text: ${unread.slice(0, 3).map((line) => `<code>${esc(line)}</code>`).join(", ")}</p>` : ""}
     </section>`;
   }
   // The trackers of this project, first on Overview.
@@ -104,7 +104,7 @@ export function trackers(ctx) {
     const form = openCard(id) && document.querySelector("#task-form");
     if (form) form.inert = true; // words typed now would be saved with the text from before, without the new line
     try {
-      if (form && !(await flushTask())) throw new Error("The text of this card is not saved yet. Save it, and then log again.");
+      if (form && !(await flushTask())) throw new Error("The text of this card is not saved yet. Save it. Then log again.");
       await api(url, { method: "POST", body: change });
       // A card that shows one choice goes to the choice of this entry, so the person sees it there. After a change of project the card is not here.
       const card = change.add && task(id), { pick, choice, fields, show, look } = card ? facts(card) : {};
@@ -244,7 +244,7 @@ export function trackers(ctx) {
     else if (!card) return;
     else if (tracker === "log") logPanel(el, card);
     else if (tracker === "entry") logPanel(el, card, readLine(el.dataset.line, readFields(card.log)));
-    else if (tracker === "edit") void Promise.resolve(!openCard(card.id) || flushTask()).then((saved) => (saved ? form(task(card.id)) : toast("The text of this card is not saved yet. Save it, and then try again.", true)));
+    else if (tracker === "edit") void Promise.resolve(!openCard(card.id) || flushTask()).then((saved) => (saved ? form(task(card.id)) : toast("The text of this card is not saved yet. Save it. Then try again.", true)));
     else if (tracker === "look") {
       const { key, value } = el.dataset;
       looks.set(card.id, { ...looks.get(card.id), [key]: key === "field" ? value : Number(value) });

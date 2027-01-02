@@ -11,7 +11,7 @@ test('an untouched empty draft does not require validation, while changed invali
   autosave=taskAutosave(form,{read:()=>structuredClone(current),flushEditor(){},task:()=>({}),sync:{entries:new Map()},url:'/draft',save(){writes++;}});
   assert.equal(await autosave.flush(),true);assert.equal(validation,0);assert.equal(writes,0);assert.equal(status.textContent,'');
   assert.equal(autosave.hasChanges(),false);current={...current,body:'New unsaved text'};assert.equal(autosave.hasChanges(),true);
-  assert.equal(await autosave.flush(),false);assert.equal(writes,0);assert.match(status.textContent,/required/);
+  assert.equal(await autosave.flush(),false);assert.equal(writes,0);assert.match(status.textContent,/necessary fields/);
 });
 
 function harness(t,options={}) {
@@ -43,7 +43,7 @@ test('valid edits write only changed fields, clone the saved baseline, and repor
 });
 test('title and other field validity each prevent a changed card from saving',async t=>{
  const h=harness(t);h.current={...h.current,title:'   '};assert.equal(await h.autosave.flush(),false);assert.equal(h.errors.at(-1),true);
- h.current={title:'Valid title',body:'Changed'};h.valid=false;assert.equal(await h.autosave.flush(),false);assert.equal(h.writes.length,0);assert.match(h.status.textContent,/required/);
+ h.current={title:'Valid title',body:'Changed'};h.valid=false;assert.equal(await h.autosave.flush(),false);assert.equal(h.writes.length,0);assert.match(h.status.textContent,/necessary fields/);
  // A field with its own fault, such as an end before the start, says it (F0.25-15).
  h.fault={validity:{customError:true},validationMessage:'The end must be after the start.'};assert.equal(await h.autosave.flush(),false);assert.equal(h.status.textContent,'The end must be after the start.');
 });

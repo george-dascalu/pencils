@@ -72,7 +72,7 @@ test('workflow refusals leave fields, order and grouping unchanged @gate',async(
   const records=async()=>(await app.store.snapshot(project.id)).tasks.map(({id,status,order})=>({id,status,order})).sort((a,b)=>a.id.localeCompare(b.id));
   const before=await records(),visibleBefore=await page.locator('[data-task-order-row]').evaluateAll(rows=>rows.map(row=>row.dataset.taskOrderRow));
   await begin(page,a.id);await over(page,row(page,b.id));await expect(page.locator('.task-reorder-ghost')).toHaveClass(/invalid/);await page.mouse.up();
-  await expect(page.locator('#toasts .toast.error')).toContainText('Workflow does not allow');
+  await expect(page.locator('#toasts .toast.error')).toContainText('The workflow has no move');
   expect(await records()).toEqual(before);
   expect(await page.locator('[data-task-order-row]').evaluateAll(rows=>rows.map(row=>row.dataset.taskOrderRow))).toEqual(visibleBefore);
   await expect(group(page,'status','todo').locator(`[data-task-order-row="${a.id}"]`)).toBeVisible();

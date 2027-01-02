@@ -95,7 +95,7 @@ test.describe(() => {
   test("invalid and oversized images never create broken cards", async ({ page }) => {
     await openBoard(page);
     await upload(page, [{ name: "Broken.gif", mimeType: "image/gif", buffer: Buffer.from("broken") }]);
-    await page.getByText(/Broken.gif: This image could not be opened/).waitFor();
+    await page.getByText(/Broken.gif: Pencils cannot open this image/).waitFor();
     expect(await count()).toBe(0);
     await upload(page, [{ name: "Too large.png", mimeType: "image/png", buffer: Buffer.alloc(10_000_001) }]);
     await page.getByText(/Too large.png: Choose an image up to 10 MB/).waitFor();

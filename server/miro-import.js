@@ -41,7 +41,7 @@ async function bounded(response, limit) {
   for await (const chunk of response.body || []) {
     size += chunk.length;
     if (size > limit)
-      throw new Problem(413, "Miro content exceeds the import size limit.");
+      throw new Problem(413, "The Miro content is more than the import size limit.");
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);
@@ -118,7 +118,7 @@ export class MiroImport {
     )
       throw new Problem(
         400,
-        "Miro sign-in requires HTTPS or a localhost callback.",
+        "For Miro sign-in, HTTPS or a localhost callback is necessary.",
       );
     return {
       redirect: `${origin.origin}/api/miro-callback`,
@@ -144,7 +144,7 @@ export class MiroImport {
     if (this.states.size >= 50)
       throw new Problem(
         429,
-        "Too many Miro sign-in attempts. Try again shortly.",
+        "Too many tries to sign in to Miro. Try again soon.",
       );
     const oauth = this.oauth(),
       state = randomBytes(32).toString("base64url");
@@ -163,12 +163,12 @@ export class MiroImport {
     if (!pending || pending.expires < Date.now() || !query.code || query.error)
       throw new Problem(
         400,
-        "Miro sign-in expired or was cancelled. Reconnect from Import from Miro.",
+        "The Miro sign-in expired, or you cancelled it. Connect again from Import from Miro.",
       );
     const user = (await this.auth.accounts()).find(
       (u) => u.username === pending.user,
     );
-    if (!user) throw new Problem(403, "This account no longer has access.");
+    if (!user) throw new Problem(403, "This account does not have access now.");
     await this.access(pending.project, user);
     const oauth = this.oauth();
     const token = await this.request(`${API}/v1/oauth/token`, "", {
@@ -189,7 +189,7 @@ export class MiroImport {
     )
       throw new Problem(
         403,
-        "The Miro app needs boards:read permission. Update its permissions and reconnect.",
+        "The Miro app must have the boards:read permission. Change its permissions and connect again.",
       );
     this.grants.set(ownerKey(pending.project, user), {
       token: token.access_token,
@@ -252,28 +252,28 @@ export class MiroImport {
     } catch {
       throw new Problem(
         502,
-        "Could not reach Miro. Check the connection and try again.",
+        "Pencils cannot reach Miro. Check the connection and try again.",
       );
     }
     if (response.status === 429)
       throw new Problem(
         429,
-        `Miro's rate limit was reached. Retry in ${Math.min(3600, Math.max(1, Number(response.headers.get("retry-after")) || 60))} seconds.`,
+        `Pencils reached the rate limit of Miro. Try again in ${Math.min(3600, Math.max(1, Number(response.headers.get("retry-after")) || 60))} seconds.`,
       );
     if (response.status === 401 || response.status === 403)
       throw new Problem(
         403,
-        "Miro access was denied. Check boards:read permission and access to this board, then reconnect.",
+        "Miro did not give access. Check the boards:read permission and your access to this board. Then connect again.",
       );
     if (response.status === 404)
       throw new Problem(
         404,
-        "The Miro board or item is unavailable. Check its link and your access.",
+        "The Miro board or item is not available. Check its link and your access.",
       );
     if (!response.ok && response.status !== 307 && response.status !== 302)
       throw new Problem(
         502,
-        "Miro could not complete the request. Please try again.",
+        "Miro did not complete the request. Try again.",
       );
     return response;
   }
@@ -285,7 +285,7 @@ export class MiroImport {
       return JSON.parse((await bounded(response, 12000000)).toString());
     } catch (e) {
       if (e.status) throw e;
-      throw new Problem(502, "Miro returned an invalid response.");
+      throw new Problem(502, "Miro returned a response that is not valid.");
     }
   }
   async pages(url, token, max = 10000, offset = false) {
@@ -299,13 +299,13 @@ export class MiroImport {
       if (cursor) u.searchParams.set(offset ? "offset" : "cursor", cursor);
       const page = await this.request(u.href, token);
       if (!Array.isArray(page.data))
-        throw new Problem(502, "Miro returned an invalid list.");
+        throw new Problem(502, "Miro returned a list that is not valid.");
       all.push(...page.data);
       count++;
       if (all.length > max || count > 600)
         throw new Problem(
           413,
-          "This Miro board exceeds the import limit. Split it into smaller boards.",
+          "This Miro board is more than the import limit. Split it into smaller boards.",
         );
       cursor = offset
         ? all.length < page.total
@@ -313,7 +313,7 @@ export class MiroImport {
           : ""
         : page.cursor || "";
       if (cursor && (!page.data.length || seen.has(cursor)))
-        throw new Problem(502, "Miro pagination did not advance. Try again.");
+        throw new Problem(502, "Miro did not give the next page. Try again.");
       seen.add(cursor);
     } while (cursor);
     return all;
@@ -335,14 +335,14 @@ export class MiroImport {
     try {
       url = new URL(raw);
     } catch {
-      throw new Problem(400, "No downloadable media URL was provided.");
+      throw new Problem(400, "Miro gave no media URL to download.");
     }
     const prefix = `/v2/boards/${board}/resources/`;
     if (
       url.origin !== API ||
       !decodeURIComponent(url.pathname).startsWith(prefix)
     )
-      throw new Problem(400, "Media URL is not a Miro board resource.");
+      throw new Problem(400, "The media URL is not a Miro board resource.");
     url.searchParams.set("redirect", "false");
     if (item.type === "image") url.searchParams.set("format", "original");
     for (let redirects = 0; redirects < 5; redirects++) {
@@ -367,7 +367,7 @@ export class MiroImport {
       )
         throw new Problem(
           400,
-          "Media download host is not supported. A source link will be kept.",
+          "Pencils does not support the media download host. It will keep a source link.",
         );
       const response = await this.response(url.href, apiResource ? token : "");
       if ([302, 307].includes(response.status)) {
@@ -396,13 +396,13 @@ export class MiroImport {
       if (!ext)
         throw new Problem(
           400,
-          "Media format is unsupported; the original remains available through its Miro link.",
+          "Pencils does not support this media format. The original stays available through its Miro link.",
         );
       return { path: `attachments/a-${randomUUID()}${ext}`, bytes };
     }
     throw new Problem(
       400,
-      "Too many media redirects. A source link will be kept.",
+      "Too many media redirects. Pencils will keep a source link.",
     );
   }
   async load(project, user, input) {
@@ -433,7 +433,7 @@ export class MiroImport {
           id: String(item.id),
           kind: "converted",
           message:
-            "Object details were unavailable; available text and position are retained.",
+            "The object details were not available. Pencils keeps the available text and position.",
         });
       }
     });
@@ -445,7 +445,7 @@ export class MiroImport {
         issues.push({
           kind: "converted",
           message:
-            "Miro member names were unavailable. Match assignees manually.",
+            "The Miro member names were not available. Match the assignees manually.",
         });
       }
     }
@@ -459,7 +459,7 @@ export class MiroImport {
           if (bytes > 50000000)
             throw new Problem(
               413,
-              "Imported media exceeds 50 MB. Split this Miro board into smaller boards.",
+              "The imported media is more than 50 MB. Split this Miro board into smaller boards.",
             );
           assets[item.id] = asset;
         } catch (e) {
@@ -488,7 +488,7 @@ export class MiroImport {
         if (this.previews.size >= 8)
           throw new Problem(
             429,
-            "Too many import previews. Disconnect to clear your pending previews, or try again later.",
+            "Too many import previews are open. Disconnect to clear them, or try again later.",
           );
         p = {
           id: randomUUID(),
@@ -521,7 +521,7 @@ export class MiroImport {
         typeof opts.assignees !== "object" ||
         Array.isArray(opts.assignees)
       )
-        throw new Problem(400, "Invalid Miro import options.");
+        throw new Problem(400, "The Miro import options are not correct.");
       for (const person of Object.values(opts.assignees))
         if (person && !people.some((p) => p.id === person))
           throw new Problem(
@@ -548,7 +548,7 @@ export class MiroImport {
         if (skipped.length)
           converted.issues.push({
             kind: "skipped",
-            message: `${skipped.length} previously imported objects will be kept as they are.`,
+            message: `Pencils will keep ${skipped.length} objects from an earlier import as they are.`,
           });
         const dx = target.nodes.length
           ? Math.max(...target.nodes.map((n) => n.x + n.w)) + 100
@@ -585,7 +585,7 @@ export class MiroImport {
           if (error)
             throw new Problem(
               400,
-              `${error} Choose a card type allowed without a parent, or import draft cards.`,
+              `${error} Choose a card type that can have no parent, or import draft cards.`,
             );
         }
       p.converted = converted;
@@ -647,7 +647,7 @@ export class MiroImport {
         },
         issues: converted.issues,
         limitations:
-          "Miro does not expose comments, editable pen strokes or native tables through this API. Some unsupported objects may not be returned at all. Fonts and line routing can differ. Cards use your selected card status and Medium priority.",
+          "Miro does not give comments, editable pen strokes or native tables through this API. Miro can also leave out some objects that Pencils does not support. Fonts and line paths can be different. Cards get your selected card status and Medium priority.",
       };
     } finally {
       this.busy.delete(owner);
@@ -667,7 +667,7 @@ export class MiroImport {
     if (p.version !== input.version)
       throw new Problem(
         409,
-        "The preview changed. Review it again before importing.",
+        "The preview changed. Check it again before you import.",
       );
     const { destination, cards, title } = p.options;
     const current = destination
@@ -676,7 +676,7 @@ export class MiroImport {
     if (current && current.revision !== p.targetRevision)
       throw new Problem(
         409,
-        "The destination canvas changed. Update the preview before importing.",
+        "The destination canvas changed. Update the preview before you import.",
       );
     const { nodes, edges } = structuredClone(p.converted);
     if (!nodes.length && !edges.length)

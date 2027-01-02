@@ -11,7 +11,7 @@ import { readDocumentTable, writeDocumentTable, tableDocumentBody } from "../doc
 // plus each thread's anchor.
 function documentComments(comments) {
   if (!Array.isArray(comments) || comments.length > 500 || !comments.every(validComment))
-    throw new Problem(400, "Invalid comments.");
+    throw new Problem(400, "The comments are not correct.");
   return comments.length ? comments : undefined;
 }
 // Property and tag problems are the caller's to fix.
@@ -28,23 +28,23 @@ export const documentsMethods = {
     validId(data.id);
     validId(data.project);
     if (data.kind !== "document")
-      throw new Problem(422, "Expected a document.");
+      throw new Problem(422, "This must be a document.");
     title(data.title);
-    if (data.document_type !== undefined && !['markdown', 'table'].includes(data.document_type)) throw new Problem(422, 'Unknown document type.');
+    if (data.document_type !== undefined && !['markdown', 'table'].includes(data.document_type)) throw new Problem(422, 'Pencils does not know this document type.');
   },
   async getDocument(project, id, options = {}) {
     const file = this.file(project, "documents", id);
     const record = await this.read(file);
     this.validateDocument(record.data);
     if (record.data.id !== id || record.data.project !== project)
-      throw new Problem(422, "Document identity does not match its file.");
+      throw new Problem(422, "The document ID does not match its file.");
     const value = this.public(record, file);
     return record.data.document_type === 'table' && options.table !== false ? { ...value, table: await readDocumentTable(this, record.data) } : value;
   },
   async createDocument(project, input) {
     const parent = await this.read(this.file(project, "project"));
     const id = `d-${randomUUID()}`;
-    if (input.document_type !== undefined && !['markdown', 'table'].includes(input.document_type)) throw new Problem(400, 'Unknown document type.');
+    if (input.document_type !== undefined && !['markdown', 'table'].includes(input.document_type)) throw new Problem(400, 'Pencils does not know this document type.');
     const table = input.document_type === 'table' ? await writeDocumentTable(this, project, id, blankTable(id, title(input.title ?? 'Untitled table'))) : null;
     const saved = await this.write(
       this.file(project, "documents", id),
@@ -92,7 +92,7 @@ export const documentsMethods = {
         const other = Object.keys(current.data).find((key) => key !== name && key.toLowerCase() === name.toLowerCase());
         if (other) throw new Problem(409, `“${name}” already exists as “${other}”.`);
         if (Object.hasOwn(current.data, name) && !editable.has(name))
-          throw new Problem(409, `“${name}” holds a value Pencils can't edit; change it in Obsidian.`);
+          throw new Problem(409, `“${name}” holds a value that Pencils cannot change. Change it in Obsidian.`);
       }
       for (const name of remove) if (editable.has(name)) data[name] = undefined;
       Object.assign(data, next);

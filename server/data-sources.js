@@ -272,7 +272,7 @@ export class DataSources {
     const now = shown(dataSource, card, can), dated = names.some((name) => DATES.includes(name));
     const datesOf = (one) => {
       const old = shown(one, card, can), dates = Object.fromEntries(DATES.map((name) => [name, (name in change ? change[name] : old[name]) || null]));
-      if (!validDate(dates.due)) throw new Problem(400, "Due must be a valid date.");
+      if (!validDate(dates.due)) throw new Problem(400, "The due date must be a valid date.");
       validateDates(dates);
       return dates;
     };
@@ -292,7 +292,7 @@ export class DataSources {
       card = next;
       await this.put(dataSource, card);
       reads?.then(() => this.put(dataSource, next)); // it asked before this change
-      if (stale) throw new Problem(409, "This issue changed in Jira. Look at it and change it again.");
+      if (stale) throw new Problem(409, "This issue changed in Jira. Look at it. Then change it again.");
     }
     // shortcut: a plan stays until a person clears it, also if its issue is not in this copy, because another person or device
     // can have it. Take old ones out when the note of an organisation gets too long.

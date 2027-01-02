@@ -34,13 +34,13 @@ export function recoveryUI(ctx) {
       })
       : [{ items: [] }, { backups: [] }];
     showDialog(
-      `<dialog class="dialog wide-dialog">${dialogHead("Recovery & backups")}<div class="dialog-body"><h3>Pending saves</h3>${[...sync.entries.values()].map((e) => `<section class="recovery-item"><strong>${esc(e.local?.title || e.url)}</strong><p>${esc(e.error || "Waiting to save to the server")}</p>${e.conflict ? `<p>This choice applies to the conflicting fields below. Other edits are combined.</p><ul>${e.conflict.conflicts.map((c) => `<li><strong>${esc(c.path)}</strong><div class="conflict-values"><pre>Your edit: ${esc(JSON.stringify(c.local))}</pre><pre>Server version: ${esc(JSON.stringify(c.remote))}</pre></div></li>`).join("")}</ul><button class="button small" data-feature="resolve-local" data-url="${esc(e.url)}">Use my edits</button><button class="button small" data-feature="resolve-remote" data-url="${esc(e.url)}">Use server edits</button>` : ""}<button class="button small" data-feature="draft-download" data-url="${esc(e.url)}">Export draft</button><button class="button small" data-feature="draft-retry" data-url="${esc(e.url)}">Retry save</button><button class="button small danger" data-feature="draft-discard" data-url="${esc(e.url)}">Discard draft</button></section>`).join("") || "<p>No pending saves in this browser.</p>"}<p class="field-hint">Editor drafts are restored when you reopen the same card, or a new card's editor, in this browser. Drafts are separate from vault backups.</p>${
-        unavailable ? '<p role="status">Server backups and trash are unavailable. You can still export your browser drafts above.</p>' : state.session?.user?.admin
-          ? `<h3>Project backups</h3><p>Contains projects and organisations only. Accounts, history, trash and other vault folders need an installation backup. Pencils makes a project backup before the first edit each day. It keeps these automatic backups for the last 7 days, and one for each of the 4 weeks before. A backup that you make always stays. Keep a copy on another disk.</p><p class="field-hint">ZIP exports support 220 MB compressed, 200 MB expanded and 30,000 files. Larger backups are stored as files on the server and can be restored here. Verify a backup before restoring it.</p><button class="button" data-feature="backup-create">Create backup now</button> <button class="button" data-feature="backup-upload">Upload backup ZIP</button>${backups.backups
+      `<dialog class="dialog wide-dialog">${dialogHead("Recovery & backups")}<div class="dialog-body"><h3>Unsaved changes</h3>${[...sync.entries.values()].map((e) => `<section class="recovery-item"><strong>${esc(e.local?.title || e.url)}</strong><p>${esc(e.error || "Not saved to the server yet")}</p>${e.conflict ? `<p>This choice applies to the fields below that have a conflict. Pencils combines the other edits.</p><ul>${e.conflict.conflicts.map((c) => `<li><strong>${esc(c.path)}</strong><div class="conflict-values"><pre>Your edit: ${esc(JSON.stringify(c.local))}</pre><pre>Server version: ${esc(JSON.stringify(c.remote))}</pre></div></li>`).join("")}</ul><button class="button small" data-feature="resolve-local" data-url="${esc(e.url)}">Use my edits</button><button class="button small" data-feature="resolve-remote" data-url="${esc(e.url)}">Use server edits</button>` : ""}<button class="button small" data-feature="draft-download" data-url="${esc(e.url)}">Export draft</button><button class="button small" data-feature="draft-retry" data-url="${esc(e.url)}">Retry save</button><button class="button small danger" data-feature="draft-discard" data-url="${esc(e.url)}">Discard draft</button></section>`).join("") || "<p>No unsaved changes in this browser.</p>"}<p class="field-hint">Pencils restores an editor draft when you open the same card, or the editor of a new card, again in this browser. Drafts are separate from vault backups.</p>${
+        unavailable ? '<p role="status">Server backups and trash are not available. You can still export your browser drafts above.</p>' : state.session?.user?.admin
+          ? `<h3>Project backups</h3><p>A project backup has only projects and organisations. Accounts, history, trash and other vault folders need an installation backup. Pencils makes a project backup before the first edit each day. It keeps these automatic backups for the last 7 days, and one for each of the 4 weeks before. A backup that you make always stays. Keep a copy on another disk.</p><p class="field-hint">A ZIP export can be up to 220 MB compressed, 200 MB expanded and 30,000 files. Pencils stores larger backups as files on the server. You can restore them here. Check a backup before you restore it.</p><button class="button" data-feature="backup-create">Create backup now</button> <button class="button" data-feature="backup-upload">Upload backup ZIP</button>${backups.backups
               .slice(0, 40)
               .map(
                 (b) =>
-                  `<div class="recovery-item"><strong>${esc(new Date(b.created).toLocaleString())}</strong><p>${esc(b.reason)} · ${b.files} files · ${(b.size / 1024).toFixed(0)} KB</p>${b.format === "directory" ? `<span>Files stored on server</span>` : `<a class="button small" href="/api/backups/${esc(b.id)}" download>Download ZIP</a>`}<button class="button small" data-feature="backup-verify" data-id="${esc(b.id)}">Verify backup</button><button class="button small danger" data-feature="backup-restore" data-id="${esc(b.id)}">Restore backup</button></div>`,
+                  `<div class="recovery-item"><strong>${esc(new Date(b.created).toLocaleString())}</strong><p>${esc(b.reason)} · ${b.files} files · ${(b.size / 1024).toFixed(0)} KB</p>${b.format === "directory" ? `<span>Files stored on server</span>` : `<a class="button small" href="/api/backups/${esc(b.id)}" download>Download ZIP</a>`}<button class="button small" data-feature="backup-verify" data-id="${esc(b.id)}">Check backup</button><button class="button small danger" data-feature="backup-restore" data-id="${esc(b.id)}">Restore backup</button></div>`,
               )
               .join(
                 "",
@@ -54,7 +54,7 @@ export function recoveryUI(ctx) {
     record = target;
     const pages = historyPages(api, target.file), data = await pages.more();
     showDialog(
-      `<dialog class="dialog wide-dialog">${dialogHead(`History · ${target.title}`)}<div class="dialog-body"><p>Restore a previous version. The current version will remain in history.</p><div data-version-list></div><button type="button" class="button small" data-older-versions>Load older versions</button><p data-history-error role="alert"></p></div><div class="dialog-foot"><button class="button" data-action="dialog-close">Close</button></div></dialog>`,
+      `<dialog class="dialog wide-dialog">${dialogHead(`History · ${target.title}`)}<div class="dialog-body"><p>Restore a previous version. The current version stays in history.</p><div data-version-list></div><button type="button" class="button small" data-older-versions>Load older versions</button><p data-history-error role="alert"></p></div><div class="dialog-foot"><button class="button" data-action="dialog-close">Close</button></div></dialog>`,
       "history",
     );
     const list = document.querySelector("[data-version-list]"), more = document.querySelector("[data-older-versions]");
@@ -67,7 +67,7 @@ export function recoveryUI(ctx) {
           if (!details.open || loaded) return;
           loaded = true;
           try { const version = await pages.version(row.revision); details.querySelector("pre").textContent = version.body || (version.data.kind === "board" ? `${version.data.nodes?.length || 0} objects · ${version.data.edges?.length || 0} connectors` : "No description"); }
-          catch (error) { loaded = false; details.querySelector("pre").textContent = error.message + " Close and reopen to retry."; }
+          catch (error) { loaded = false; details.querySelector("pre").textContent = error.message + " Close it and open it again to try again."; }
         });
         list.append(details);
       }
@@ -99,7 +99,7 @@ export function recoveryUI(ctx) {
           });
           const result = await response.json();
           if (!response.ok)
-            throw new Error(result.error || "Backup upload failed.");
+            throw new Error(result.error || "The backup did not upload.");
           await open();
           toast("Backup uploaded. Choose Restore backup to replace projects and organisations.");
         } catch (error) {
@@ -117,7 +117,7 @@ export function recoveryUI(ctx) {
           body: {},
         });
         toast(
-          `Backup verified: ${result.files} files, ${(result.bytes / 1000000).toFixed(1)} MB expanded.`,
+          `Backup checked: ${result.files} files, ${(result.bytes / 1000000).toFixed(1)} MB expanded.`,
         );
       } finally {
         el.disabled = false;
@@ -132,7 +132,7 @@ export function recoveryUI(ctx) {
     }
     if (action === "backup-restore") {
       if (
-        await confirmAction({ anchor: el, title: "Restore this backup?", message: "All projects and organisations will be replaced by this backup. A backup of their current contents is created first.", confirmLabel: "Restore backup", danger: true })
+        await confirmAction({ anchor: el, title: "Restore this backup?", message: "This backup replaces all projects and organisations. First, Pencils makes a backup of their current contents.", confirmLabel: "Restore backup", danger: true })
       ) {
         await api(`/backups/${el.dataset.id}`, { method: "POST", body: {} });
         closeDialog(true);
@@ -190,7 +190,7 @@ export function recoveryUI(ctx) {
     }
     if (action === "draft-discard") {
       if (
-        await confirmAction({ anchor: el, title: "Discard these unsaved changes?", message: "Export draft first if you want a copy. Discarding removes this draft from the browser.", confirmLabel: "Discard draft", danger: true })
+        await confirmAction({ anchor: el, title: "Discard these unsaved changes?", message: "To keep a copy, choose Export draft first. Discard removes this draft from the browser.", confirmLabel: "Discard draft", danger: true })
       ) {
         sync.discard(el.dataset.url);
         // Also when the refresh fails: the queue has given the page the record that the file had.

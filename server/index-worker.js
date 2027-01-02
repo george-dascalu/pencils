@@ -132,7 +132,7 @@ parentPort.on("message", ({ id, action, data }) => {
         offset,
         limit,
       };
-    } else throw new Error("Unknown index operation.");
+    } else throw new Error("Pencils does not know this index operation.");
     parentPort.postMessage({ id, result });
   } catch (error) {
     parentPort.postMessage({ id, error: error.message });

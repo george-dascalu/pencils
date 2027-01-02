@@ -144,7 +144,7 @@ test("a save refuses a file edited outside after the save read it", async (t) =>
   await fs.writeFile(file, outside);
   await assert.rejects(
     store.write(file, { ...existing.data, title: "Stale app" }, existing.body, existing),
-    { status: 409, message: "This file changed in another window or in Obsidian. Refresh before saving again." },
+    { status: 409, message: "This file changed in another window or in Obsidian. Refresh before you save again." },
   );
   assert.equal(await fs.readFile(file, "utf8"), outside);
 });
@@ -157,7 +157,7 @@ test("a save refuses a file edited outside while the save is journaled", async (
   store.journal.stage = async (...args) => { await stage(...args); await fs.writeFile(file, outside); };
   await assert.rejects(
     store.mutate(() => store.updateTask(project.id, task.id, { revision: task.revision, title: "Stale app" })),
-    { status: 409, message: "This file changed while the save was being prepared. Your edit is retained for review." },
+    { status: 409, message: "This file changed before the save was complete. Pencils keeps your change, so that you can check it." },
   );
   assert.equal(await fs.readFile(file, "utf8"), outside);
 });
@@ -206,7 +206,7 @@ test("malformed externally edited files are reported without blocking good tasks
   assert.equal(snapshot.warnings.length, 1);
   await assert.rejects(
     store.deleteTask(project.id, valid.id, valid.revision),
-    /unreadable/,
+    /cannot read/,
   );
 });
 test("external parent cycles are reported and repairable", async (t) => {
@@ -311,7 +311,7 @@ test("path traversal and symlinked project directories cannot escape the vault",
   await fs.symlink(external, onDisk(root, "Projects", project.id, "tasks"));
   await assert.rejects(
     store.createTask(project.id, { title: "Do not escape" }),
-    /Symlinks/,
+    /symlinks/,
   );
   assert.deepEqual(await fs.readdir(external), []);
 });
@@ -328,7 +328,7 @@ test("the optional example project contains useful tasks and a connected canvas"
 test("paths outside the vault are refused even where a caller builds them", async (t) => {
   const { root, store } = await workspace(t);
   for (const file of [path.dirname(root), path.join(root, "..", "elsewhere.md")])
-    await assert.rejects(store.safe(file), { status: 400, message: "Path is outside the vault." }, file);
+    await assert.rejects(store.safe(file), { status: 400, message: "The path is outside the vault." }, file);
 });
 test("files Pencils can't trust are reported and left out: broken frontmatter, the wrong identity, invalid fields", async (t) => {
   const { root, store, project } = await workspace(t);
@@ -347,16 +347,16 @@ test("files Pencils can't trust are reported and left out: broken frontmatter, t
   const { items, warnings } = await store.children(project.id, "tasks");
   assert.deepEqual(items.map((task) => task.id), [good.id]);
   const reasons = Object.fromEntries(warnings.map((warning) => warning.match(/^tasks\/(.+?)\.md: (.*)$/).slice(1)));
-  assert.match(reasons["t-open"], /Invalid YAML frontmatter/);
+  assert.match(reasons["t-open"], /The YAML frontmatter in .* is not valid/);
   assert.match(reasons["t-list"], /must be a YAML mapping/);
-  assert.match(reasons["t-json"], /Invalid canvas/);
-  assert.match(reasons["t-0123abcd"], /ID must match the filename/);
-  assert.match(reasons["t-moved"], /Project ID does not match the folder/);
+  assert.match(reasons["t-json"], /The canvas in .* is not valid/);
+  assert.match(reasons["t-0123abcd"], /The ID must match the file name/);
+  assert.match(reasons["t-moved"], /The project ID does not match the folder/);
   assert.match(reasons["t-shipped"], /status/i);
   const document = await store.createDocument(project.id, { title: "Notes" }), file = onDisk(root, document.file);
   await fs.writeFile(file, (await fs.readFile(file, "utf8")).replace("kind: document", "kind: task"));
-  assert.match((await store.children(project.id, "documents")).warnings.join("\n"), /Expected a document/);
-  await assert.rejects(store.write(onDisk(root, good.file), { title: "Again" }, ""), { status: 409, message: "File already exists." });
+  assert.match((await store.children(project.id, "documents")).warnings.join("\n"), /must be a document/);
+  await assert.rejects(store.write(onDisk(root, good.file), { title: "Again" }, ""), { status: 409, message: "The file already exists." });
 });
 test("a reopened vault undoes an interrupted write before anything reads it", async (t) => {
   const { root, store, project } = await workspace(t);
@@ -380,7 +380,7 @@ test("project settings save what they're given and refuse what they can't keep",
   await assert.rejects(update({ archived: "yes" }), { status: 400, message: /Archived must be true or false/ });
   const template = { name: "Bug", task: { title: "Bug" } }, sized = (length) => ({ name: "T", task: { title: "x".repeat(length - JSON.stringify({ name: "T", task: { title: "" } }).length) } });
   const bad = [template, Array(101).fill(template), [{ ...template, name: 5 }], [{ ...template, name: " " }], [{ ...template, name: "x".repeat(101) }], [{ name: "Bug" }], [sized(250_001)]];
-  for (const templates of bad) await assert.rejects(update({ templates }), { status: 400, message: /Invalid card templates/ }, JSON.stringify(templates).slice(0, 60));
+  for (const templates of bad) await assert.rejects(update({ templates }), { status: 400, message: /card templates are not correct/ }, JSON.stringify(templates).slice(0, 60));
   // Distinct objects, as JSON gives: YAML would write one object used twice as an alias.
   current = await update({ templates: [sized(250_000), { ...template, name: "x".repeat(100) }, ...Array.from({ length: 98 }, () => structuredClone(template))] });
   assert.equal(current.templates.length, 100);
@@ -388,11 +388,11 @@ test("project settings save what they're given and refuse what they can't keep",
   const task = await store.createTask(project.id, { title: "Readable" }), document = await store.createDocument(project.id, { title: "Notes" });
   await fs.mkdir(onDisk(root, "Projects", project.id, "boards"), { recursive: true });
   await fs.writeFile(onDisk(root, "Projects", project.id, "boards", "Broken.canvas"), "{ broken");
-  await assert.rejects(update({ board_folders: [] }), { status: 409, message: /unreadable boards/ });
+  await assert.rejects(update({ board_folders: [] }), { status: 409, message: /Repair the boards/ });
   await fs.writeFile(onDisk(root, document.file), "---\nid: [broken\n---\n");
-  await assert.rejects(update({ document_folders: [] }), { status: 409, message: /unreadable documents/ });
+  await assert.rejects(update({ document_folders: [] }), { status: 409, message: /Repair the documents/ });
   await fs.writeFile(onDisk(root, task.file), "---\nid: [broken\n---\n");
-  await assert.rejects(update({ schema: { statuses: ["todo", "done"], done: ["done"] } }), { status: 409, message: /unreadable cards/ });
+  await assert.rejects(update({ schema: { statuses: ["todo", "done"], done: ["done"] } }), { status: 409, message: /Repair the cards/ });
 });
 test("organisation and project files that don't match their names, and broken parent chains, are reported", async (t) => {
   const { root, store, project } = await workspace(t);
@@ -416,8 +416,8 @@ test("organisation and project files that don't match their names, and broken pa
   await parent(b, c.id);
   await parent(c, b.id);
   const found = (await store.snapshot(project.id)).warnings.join("\n");
-  assert.match(found, /Missing parent for Orphan/);
-  assert.match(found, /Hierarchy cycle involving Start/);
+  assert.match(found, /The parent of Orphan is not there/);
+  assert.match(found, /Start is in a hierarchy cycle/);
 });
 test("the changes feed sends everything again when asked from a version it can't answer from", async (t) => {
   const { store, project } = await workspace(t);

@@ -83,7 +83,7 @@ export function installHome(ctx) {
       if (request === saveSequence) saveStatus("");
       return true;
     }, (error) => {
-      if (request === saveSequence) saveStatus("Could not save");
+      if (request === saveSequence) saveStatus("Not saved");
       toast(error.message, true);
       return false;
     });
@@ -127,7 +127,7 @@ export function installHome(ctx) {
     if (p.type === "note") return s.text ? `<div class="home-note canvas-markdown">${markdown(s.text)}</div>` : '<p class="field-hint">Open the panel\'s Settings to write a note.</p>';
     if (p.type === "web") {
       if (!s.url) return '<p class="field-hint">Open the panel\'s Settings to choose a page.</p>';
-      if (s.embeddable === false) return `<a class="home-link-card" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${icon("external")}<strong>${esc(s.title || s.url)}</strong><span>${esc(s.url)}</span><em>This site can't be shown here. Open it in a new tab.</em></a>`;
+      if (s.embeddable === false) return `<a class="home-link-card" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${icon("external")}<strong>${esc(s.title || s.url)}</strong><span>${esc(s.url)}</span><em>Pencils cannot show this site here. Open it in a new tab.</em></a>`;
       return `<iframe class="home-web" src="${esc(s.url)}" title="${esc(s.title || s.url)}" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" loading="lazy"></iframe>`;
     }
     return '<p class="home-loading field-hint">Loading…</p>';
@@ -203,7 +203,7 @@ export function installHome(ctx) {
       const data = await visits(p.type === "recent" ? 365 : days, kinds);
       // The offline copy holds the visits of one panel, whatever the kinds the others ask for.
       const list = (p.type === "recent" ? data.recent : data.visited).filter((v) => kinds.includes(v.kind)).slice(0, s.limit || 10);
-      return list.length ? `<div class="home-list">${list.map((v) => itemButton(p, v, p.type === "visited" ? `<small>${v.count}</small>` : "")).join("")}</div>` : `<p class="field-hint">${p.type === "recent" ? "Things you open show up here." : "Nothing visited in the last " + days + " days."}</p>`;
+      return list.length ? `<div class="home-list">${list.map((v) => itemButton(p, v, p.type === "visited" ? `<small>${v.count}</small>` : "")).join("")}</div>` : `<p class="field-hint">${p.type === "recent" ? "Items that you open show here." : "You visited nothing in the last " + days + " days."}</p>`;
     }
     const project = projectOf(s);
     if (!project) return '<p class="field-hint">No project in this organisation yet.</p>';
@@ -345,7 +345,7 @@ export function installHome(ctx) {
       commands: `${title}<div class="field"><span>Commands</span><div class="home-checks">${commands(true).map((c) => `<label><input type="checkbox" name="ids" value="${esc(c.id)}" ${!s.ids?.length || s.ids.includes(c.id) ? "checked" : ""}>${esc(c.title)}</label>`).join("")}</div></div>`,
       recent: `${title}${kinds(s.kinds)}${number("limit", "At most", s.limit, "10")}`,
       visited: `${title}${kinds(s.kinds)}${number("limit", "At most", s.limit, "10")}${number("days", "Within days", s.days, "30")}`,
-      web: `${title}<label class="field">Address<input name="url" type="url" value="${esc(s.url || "")}" placeholder="https://" required></label><p class="field-hint">Sites that refuse to be embedded show a link card instead.</p>`,
+      web: `${title}<label class="field">Address<input name="url" type="url" value="${esc(s.url || "")}" placeholder="https://" required></label><p class="field-hint">Some sites do not let Pencils embed them. They show a link card.</p>`,
       tasks: `${filter}${number("limit", "At most", s.limit, "20")}`,
       stat: `${filter}${number("threshold", "Warn from", s.threshold, "none")}`,
       breakdown: `${title}<label class="field">Project<select name="project">${projectOptions()}</select></label><label class="field">By<select name="by">${BY.map(([v, l]) => `<option value="${v}" ${(s.by || "status") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>`,

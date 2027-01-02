@@ -37,7 +37,7 @@ const plan = async () => { const { tasks } = await send("GET", `/projects/${app.
 test("the form has the choice, and it is off at first", async ({ page }) => {
   await open(page, "settings/data-sources");
   await page.getByRole("button", { name: "Add a Jira query" }).click();
-  const box = page.locator("#data-source-form").getByRole("switch", { name: "Allow changes" });
+  const box = page.locator("#data-source-form").getByRole("switch", { name: "Send changes back" });
   await expect(box).not.toBeChecked();
   const [name, control] = await Promise.all([page.locator("#data-source-form .setting-name").boundingBox(), box.boundingBox()]);
   expect(control.x).toBeGreaterThan(name.x + name.width);

@@ -61,7 +61,7 @@ test("Kanban drops change only destination fields and enforce workflow, source a
       { status: "done" },
       [],
     ),
-    /Workflow/,
+    /workflow has no move/,
   );
   const enforced = {
     ...config,
@@ -73,7 +73,7 @@ test("Kanban drops change only destination fields and enforce workflow, source a
   };
   assert.match(
     kanbanDropError(enforced, { ...task, type: "epic" }, { type: "task" }, []),
-    /requires/,
+    /must have a parent/,
   );
   assert.match(
     kanbanDropError(
@@ -85,7 +85,7 @@ test("Kanban drops change only destination fields and enforce workflow, source a
       { type: "bug" },
       [{ ...task, id: "child", parent: "t" }],
     ),
-    /cannot parent/,
+    /cannot be the parent/,
   );
 });
 test("Saved Kanban views accept supported swimlanes only", () => {

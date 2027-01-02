@@ -76,7 +76,7 @@ export function tagsSettings(form, ctx, saveState) {
     const remove = event.target.closest("[data-tag-delete]");
     if (!remove) return;
     const from = remove.closest("[data-tag]").dataset.tag, n = tagged(state, from);
-    void confirmAction({ anchor: remove, title: `Delete the tag “${from}”?`, message: n ? `It is removed from ${cards(n)}.` : "No card has it.", confirmLabel: "Delete tag", danger: true })
+    void confirmAction({ anchor: remove, title: `Delete the tag “${from}”?`, message: n ? `Pencils removes it from ${cards(n)}.` : "No card has it.", confirmLabel: "Delete tag", danger: true })
       .then((ok) => ok && edit(from, null));
   });
   form.addEventListener("keydown", (event) => {

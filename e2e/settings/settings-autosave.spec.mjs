@@ -181,7 +181,7 @@ test("an edit that can't be saved says so, and leaving asks first", async ({ pag
   let asked = "";
   page.once("dialog", (dialog) => { asked = dialog.message(); void dialog.dismiss(); });
   await page.getByRole("button", { name: "Back to project" }).click();
-  await expect.poll(() => asked).toMatch(/can't be saved/);
+  await expect.poll(() => asked).toMatch(/that Pencils cannot save/);
   await expect(key).toHaveValue("1 bad");
 });
 
@@ -195,7 +195,7 @@ test("a save that fails says so, and leaving asks first", async ({ page }) => {
   let asked = "";
   page.once("dialog", (dialog) => { asked = dialog.message(); void dialog.dismiss(); });
   await page.getByRole("button", { name: "Back to project" }).click();
-  await expect.poll(() => asked).toMatch(/can't be saved/);
+  await expect.poll(() => asked).toMatch(/that Pencils cannot save/);
   await expect(name).toHaveValue("Will not save");
 });
 
@@ -213,7 +213,7 @@ test("leaving while a save is under way, with an edit made since, waits", async 
   const name = page.locator('#project-form [name="title"]');
   await name.fill("Made during the save");
   await page.getByRole("button", { name: "Back to project" }).click();
-  await expect(page.locator("#toasts")).toContainText("Wait for these settings to finish saving.");
+  await expect(page.locator("#toasts")).toContainText("Wait until Pencils saves these settings.");
   await expect(name, "still on Settings with the edit").toHaveValue("Made during the save");
   release();
   await expect.poll(async () => (await saved(app.project.id)).title).toBe("Made during the save");

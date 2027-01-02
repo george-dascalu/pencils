@@ -16,11 +16,11 @@ const omit = (obj, keys) =>
   );
 export function decodeCanvas(source, defaults = {}) {
   if (!source || typeof source !== "object" || Array.isArray(source))
-    throw new Error("Invalid JSON Canvas document.");
+    throw new Error("This file is not a valid JSON Canvas document.");
   if (source.nodes !== undefined && !Array.isArray(source.nodes))
-    throw new Error("Canvas nodes must be an array.");
+    throw new Error("The canvas nodes must be an array.");
   if (source.edges !== undefined && !Array.isArray(source.edges))
-    throw new Error("Canvas edges must be an array.");
+    throw new Error("The canvas edges must be an array.");
   const meta = source.pencils || {},
     project = defaults.project || meta.project;
   const nodes = (source.nodes || []).map((n) => {
@@ -92,9 +92,9 @@ export function decodeCanvas(source, defaults = {}) {
           : "text",
         text: n.text || "",
       });
-    else throw new Error(`Unsupported JSON Canvas node type: ${n.type}`);
+    else throw new Error(`Pencils cannot use this JSON Canvas node type: ${n.type}`);
     if (node.type === "grid" && !validGrid(node.grid))
-      throw new Error("Invalid Canvas grid data.");
+      throw new Error("The canvas grid data is not correct.");
     if (node.type === "grid" && n.text !== gridMarkdown(node.grid)) {
       node.type = "text"; // An external editor changed the Markdown fallback.
       delete node.grid;

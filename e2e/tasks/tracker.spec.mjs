@@ -263,7 +263,7 @@ test("a log from Overview starts with the last values and opens no card", async 
 
 test("an entry can change and go, and the words of the card stay", async ({ page }) => {
   await open(page, "Rain");
-  await expect(card(page).getByRole("note")).toContainText(`1 line is not read. Correct it in the text: - ${ago(1)} 08:00 2 inch`);
+  await expect(card(page).getByRole("note")).toContainText(`Pencils cannot read 1 line. Correct it in the text: - ${ago(1)} 08:00 2 inch`);
   await expect(card(page)).toContainText("+1.1 in 8 days");
   // Words that are not saved yet stay with the log.
   await page.locator(".task-dialog .task-description [contenteditable='true'] p").first().click();

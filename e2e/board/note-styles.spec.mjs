@@ -90,7 +90,7 @@ test("the backend rejects unknown note styles", async () => {
   const saved = await seedBoard(app.store, app.project.id, { nodes: fixtures, edges: [] });
   await expect(
     app.store.updateBoard(app.project.id, saved.id, { revision: saved.revision, nodes: saved.nodes.map((n) => ({ ...n, noteStyle: "invalid" })), edges: saved.edges }),
-  ).rejects.toThrow(/Invalid object geometry/);
+  ).rejects.toThrow(/object geometry is not correct/);
 });
 
 onDevices(["phone"], () => {

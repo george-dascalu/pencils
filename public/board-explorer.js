@@ -9,12 +9,12 @@ export function boardExplorer(ctx, { canvases, enter }) {
   const explorer = folderTree({ ...ctx, kind: "board", label: "Boards", placeholder: "Find a board…", glyph: "board", panels,
     items: canvases, selected: () => state.selectedBoard, matches: (b, query) => b.title.toLocaleLowerCase().includes(query),
     beforeMove: async () => {
-      if (state.boardConflict) throw Error("Review the board’s conflicting edits in Recovery & backups before moving boards.");
+      if (state.boardConflict) throw Error("This board has edits that conflict. Review them in Recovery & backups before you move boards.");
       await ctx.flushBoard();
     }, onMove: () => ctx.refresh(false) });
   async function move(id, folder) {
     // While a conflict holds, refreshes keep this browser's boards, so the list wouldn't follow.
-    if (state.boardConflict) throw Error("Review the board’s conflicting edits in Recovery & backups before moving boards.");
+    if (state.boardConflict) throw Error("This board has edits that conflict. Review them in Recovery & backups before you move boards.");
     await ctx.flushBoard();
     const latest = await api(route("boards", id));
     await api(route("boards", id), { method: "PATCH", body: { revision: latest.revision, folder: folder || null } });
@@ -38,7 +38,7 @@ export function boardExplorer(ctx, { canvases, enter }) {
   }
   async function choose(id) {
     if (state.boardTaskEditor && !ctx.closeDialog(false, { confirmDirty: false })) return;
-    if (state.boardSaves || state.boardConflict) return toast("Finish saving the current canvas first.", true);
+    if (state.boardSaves || state.boardConflict) return toast("The current canvas is not saved yet. Wait until Pencils saves it, or review its edits in Recovery & backups.", true);
     ctx.closeList?.();
     await enter(id);
   }

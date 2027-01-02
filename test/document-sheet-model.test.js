@@ -48,7 +48,7 @@ test('spreadsheet validation rejects malformed identities, cells, sizing, freeze
   const cases = [
     [t => t.format = 2, /format/], [t => t.workbook = [], /format/], [t => t.workbook.name = 3, /identity/], [t => t.workbook.name = ' ', /identity/], [t => t.workbook.name = 'x'.repeat(301), /identity/],
     [t => t.workbook.sheetOrder = {}, /worksheets/], [t => t.workbook.sheetOrder = [], /worksheets/], [t => t.workbook.sheets = [], /worksheets/], [t => t.workbook.sheetOrder.push('sheet-1'), /worksheets/],
-    [(t,s) => s.id = 'other', /names/], [(t,s) => s.name = 4, /names/], [(t,s) => s.name = ' ', /names/], [(t,s) => s.name = 'x'.repeat(81), /names/], [(t,s) => s.name = 'x/y', /names/],
+    [(t,s) => s.id = 'other', /different name/], [(t,s) => s.name = 4, /different name/], [(t,s) => s.name = ' ', /different name/], [(t,s) => s.name = 'x'.repeat(81), /different name/], [(t,s) => s.name = 'x/y', /different name/],
     [(t,s) => s.rowCount = .5, /rows/], [(t,s) => s.rowCount = 0, /rows/], [(t,s) => s.columnCount = .5, /rows/], [(t,s) => s.columnCount = 0, /rows/], [(t,s) => s.cellData = [], /cells/],
     [(t,s) => s.cellData = { x: {} }, /outside/], [(t,s) => s.cellData = { 0: [] }, /outside/], [(t,s) => s.cellData = { 0: { x: {} } }, /outside/], [(t,s) => s.cellData = { 0: { 26: {} } }, /outside/], [(t,s) => s.cellData = { 0: { 0: [] } }, /outside/],
     [(t,s) => s.cellData = { 0: { 0: { v: {} } } }, /cell value/], [(t,s) => s.cellData = { 0: { 0: { v: 'x'.repeat(32001) } } }, /32,000/], [(t,s) => s.cellData = { 0: { 0: { f: 2 } } }, /formula/], [(t,s) => s.cellData = { 0: { 0: { f: 'SUM(A1)' } } }, /formula/], [(t,s) => s.cellData = { 0: { 0: { f: '=' + '1'.repeat(8192) } } }, /formula/], [(t,s) => s.cellData = { 0: { 0: { p: {} } } }, /rich text/],
@@ -71,7 +71,7 @@ test('worksheet counts and sparse cell budgets preserve exact supported boundari
   const table=blankTable('d-size','Sizes'),sample=table.workbook.sheets['sheet-1'];
   for(let i=2;i<=20;i++){const id=`sheet-${i}`;table.workbook.sheetOrder.push(id);table.workbook.sheets[id]={...structuredClone(sample),id,name:`Sheet ${i}`};}
   assert.ok(checkTable(table,'d-size'));table.workbook.sheetOrder.push('sheet-21');table.workbook.sheets['sheet-21']={...structuredClone(sample),id:'sheet-21',name:'Sheet 21'};assert.throws(()=>checkTable(table,'d-size'),/worksheets/);
-  const duplicate=blankTable('d-duplicate','Duplicate');duplicate.workbook.sheetOrder.push('other');duplicate.workbook.sheets.other={...structuredClone(sample),id:'other',name:'sHeEt 1'};assert.throws(()=>checkTable(duplicate,'d-duplicate'),/unique/);
+  const duplicate=blankTable('d-duplicate','Duplicate');duplicate.workbook.sheetOrder.push('other');duplicate.workbook.sheets.other={...structuredClone(sample),id:'other',name:'sHeEt 1'};assert.throws(()=>checkTable(duplicate,'d-duplicate'),/different name/);
   const cells=blankTable('d-cells','Cells'),s=cells.workbook.sheets['sheet-1'];s.rowCount=10000;s.columnCount=200;
   for(let r=0;r<500;r++)s.cellData[r]=Object.fromEntries(Array.from({length:200},(_,c)=>[c,{}]));
   assert.ok(checkTable(cells,'d-cells'));s.cellData[500]={0:{}};assert.throws(()=>checkTable(cells,'d-cells'),/100,000/);
@@ -82,12 +82,12 @@ test('CSV edge cases keep trailing cells, quoted whitespace, alternate delimiter
   assert.deepEqual(parseCSV('\uFEFFA\tB\rC\tD','\t'),[['A','B'],['C','D']]);
   assert.deepEqual(parseCSV('"a"  ,b,\n'),[['a','b','']]);assert.deepEqual(parseCSV(''),[['']]);assert.deepEqual(parseCSV('a\n\n'),[['a'],['']]);
   assert.throws(()=>parseCSV('"a"x,b'),/Unexpected/);assert.throws(()=>parseCSV('a|b','|'),/delimiter|comma/);
-  assert.equal(parseCSV('a\n'.repeat(10000)).length,10000);assert.throws(()=>parseCSV('a\n'.repeat(10001)),/size/);
-  assert.equal(parseCSV(Array(200).fill('a').join(','))[0].length,200);assert.throws(()=>parseCSV(Array(201).fill('a').join(',')),/size/);
+  assert.equal(parseCSV('a\n'.repeat(10000)).length,10000);assert.throws(()=>parseCSV('a\n'.repeat(10001)),/too large/);
+  assert.equal(parseCSV(Array(200).fill('a').join(','))[0].length,200);assert.throws(()=>parseCSV(Array(201).fill('a').join(',')),/too large/);
   const table=tableFromRows([['0012','-2','.5','1e3','1e999','',true]],{id:'d-values',name:'Values'}),row=table.workbook.sheets['sheet-1'].cellData[0];
   assert.equal(row[0].v,'0012');assert.equal(row[1].v,-2);assert.equal(row[2].v,.5);assert.equal(row[3].v,1000);assert.equal(row[4].v,'1e999');assert.equal(row[5],undefined);
   assert.equal(tableCSV(table,'sheet-1'),'0012,-2,0.5,1000,1e999,,true');
-  assert.throws(()=>tableCSV(table,'missing'),/not found/);
+  assert.throws(()=>tableCSV(table,'missing'),/cannot find the worksheet/);
 });
 
 test('the serialized byte budget accepts its exact boundary and rejects one byte more', () => {
@@ -96,7 +96,7 @@ test('the serialized byte budget accepts its exact boundary and rejects one byte
 
 test('worksheet identifiers, imported dimensions and previews retain meaningful sparse extents', () => {
   const table=blankTable('d-misc','Misc'),s=table.workbook.sheets['sheet-1'];
-  const bad=structuredClone(table);bad.workbook.sheetOrder=['bad/id'];bad.workbook.sheets={'bad/id':{...s,id:'bad/id'}};assert.throws(()=>checkTable(bad,'d-misc'),/names/);
+  const bad=structuredClone(table);bad.workbook.sheetOrder=['bad/id'];bad.workbook.sheets={'bad/id':{...s,id:'bad/id'}};assert.throws(()=>checkTable(bad,'d-misc'),/different name/);
   const rows=Array.from({length:1001},(_,r)=>Array.from({length:27},(_,c)=>r===1000&&c===26?'Last':''));
   const imported=tableFromRows(rows,{id:'d-import-large',name:'Large'});assert.equal(imported.workbook.sheets['sheet-1'].rowCount,1001);assert.equal(imported.workbook.sheets['sheet-1'].columnCount,27);assert.equal(imported.workbook.sheets['sheet-1'].cellData[1000][26].v,'Last');
   s.cellData={5:{5:{v:null,s:{bl:1}}},7:{8:{v:''}},10:{20:{}}};assert.equal(tableCSV(table,'sheet-1'),'');assert.match(tablePreview(table),/Empty worksheet/);

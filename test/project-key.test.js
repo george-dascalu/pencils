@@ -36,21 +36,21 @@ test("a taken project key names the project you can open, and only that", async 
   const check = async (query) => (await fetch(`${base}/api/project-key?${query}`, { headers: { Cookie: cookie } })).json();
   const write = (method, url, body) => fetch(base + url, { method, headers: { Cookie: cookie, "Content-Type": "application/json", Origin: base }, body: JSON.stringify(body) });
 
-  assert.deepEqual(await check("key=rec"), { key: "REC", available: false, error: "REC is used by Recipes." });
-  assert.deepEqual(await check("key=SEC"), { key: "SEC", available: false, error: "SEC is used by a project you can’t open." });
+  assert.deepEqual(await check("key=rec"), { key: "REC", available: false, error: "Recipes uses REC." });
+  assert.deepEqual(await check("key=SEC"), { key: "SEC", available: false, error: "A project that you cannot open uses SEC." });
   assert.deepEqual(await check("key=OLD"), { key: "OLD", available: false, error: "OLD was Garden’s earlier key, so its old card IDs still lead there." });
-  assert.deepEqual(await check("key=TRS"), { key: "TRS", available: false, error: "TRS is used by Old chores, in Trash." });
-  assert.deepEqual(await check("key=1A"), { key: "1A", available: false, error: "Use 2–12 letters or digits, starting with a letter." });
+  assert.deepEqual(await check("key=TRS"), { key: "TRS", available: false, error: "Old chores, in Trash, uses TRS." });
+  assert.deepEqual(await check("key=1A"), { key: "1A", available: false, error: "Use 2–12 letters or digits. Start with a letter." });
   assert.deepEqual(await check("key=FREE"), { key: "FREE", available: true });
   assert.deepEqual(await check(`key=REC&project=${recipes.id}`), { key: "REC", available: true }, "a project's own key is free for it");
 
   const created = await write("POST", "/api/projects", { title: "Another", key: "REC", organisation: "o-default" });
   assert.equal(created.status, 409);
-  assert.equal((await created.json()).error, "REC is used by Recipes.");
+  assert.equal((await created.json()).error, "Recipes uses REC.");
   const secret = await write("POST", "/api/projects", { title: "Another", key: "SEC", organisation: "o-default" });
-  assert.equal((await secret.json()).error, "SEC is used by a project you can’t open.");
+  assert.equal((await secret.json()).error, "A project that you cannot open uses SEC.");
   const current = await store.read(store.file(renamed.id, "project"));
   const rename = await write("PATCH", `/api/projects/${renamed.id}`, { key: "REC", revision: current.revision });
   assert.equal(rename.status, 409);
-  assert.equal((await rename.json()).error, "REC is used by Recipes.");
+  assert.equal((await rename.json()).error, "Recipes uses REC.");
 });

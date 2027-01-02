@@ -66,12 +66,12 @@ test("an editor of a card reads and writes the card's own project, also after a 
 
 test("a move follows the rules of the card's own project", () => {
   const state = page(), { tasks } = state;
-  assert.match(kanbanDropError(config, card(state, "dig"), { status: "idea" }, tasks), /does not allow/, "the garden has no Idea");
+  assert.match(kanbanDropError(config, card(state, "dig"), { status: "idea" }, tasks), /has no move/, "the garden has no Idea");
   assert.equal(kanbanDropError(config, card(state, "dig"), { status: "growing" }, tasks), "");
-  assert.match(kanbanDropError(config, card(state, "dig"), { status: "done" }, tasks), /does not allow/, "the garden goes from To do to Growing first");
-  assert.throws(() => groupedTaskPatch(config, tasks, "dig", "status", "built"), /does not allow/);
+  assert.match(kanbanDropError(config, card(state, "dig"), { status: "done" }, tasks), /has no move/, "the garden goes from To do to Growing first");
+  assert.throws(() => groupedTaskPatch(config, tasks, "dig", "status", "built"), /has no move/);
   assert.throws(() => groupedTaskPatch(config, tasks, "dig", "type", "room"), /type/);
-  assert.match(hierarchyError(config, { ...card(state, "paint"), parent: null }, null), /requires an allowed parent/);
+  assert.match(hierarchyError(config, { ...card(state, "paint"), parent: null }, null), /must have a parent of a correct type/);
   assert.equal(hierarchyError(config, card(state, "dig"), null), "");
 });
 
@@ -164,7 +164,7 @@ test("a paste and a move accept a card whose parent is not on the page", () => {
   assert.match(preparePaste("elsewhere", [paint], ["parent"], config, tasks).errors.join(), /parent must be a card ID/, "a new parent must be on the page");
   assert.match(preparePaste("Paint the door", [paint], mapping, house, tasks).errors.join(), /parent must be a card ID/, "an ordinary project has all its cards");
   assert.equal(hierarchyError(config, paint, null), "", "the server knows the parent");
-  assert.match(hierarchyError(house, paint, null), /requires an allowed parent/);
+  assert.match(hierarchyError(house, paint, null), /must have a parent of a correct type/);
 });
 test("the filter Blocked leaves out a card whose blocker is done and not on the page", () => {
   const { tasks } = page(), blocked = (dependencies) => matchesProjectFilters({ ...tasks[0], dependencies }, { blocked: true }, { config, taskById: (id) => tasks.find((task) => task.id === id) || null });

@@ -8,17 +8,17 @@ test('save warnings distinguish storage, conflict, offline, validation and retry
   assert.match(saveIssue([], { online: false }).action, /network/);
   assert.match(saveIssue([{ error: 'offline' }], { online: false }).cause, /kept in this browser/);
   const storage = saveIssue([{ conflict: {} }], { storageError: true, online: false });
-  assert.match(storage.cause, /may only be in this tab/);
+  assert.match(storage.cause, /are only in this tab/);
   assert.doesNotMatch(storage.cause, /kept in this browser/);
   assert.match(saveIssue([{ conflict: {} }]).action, /compare/);
-  assert.match(saveIssue([{ error: 'Invalid data', blocked: true }]).action, /Correct the issue/);
+  assert.match(saveIssue([{ error: 'Invalid data', blocked: true }]).action, /Correct the problem/);
   assert.match(saveIssue([{ error: 'Invalid data', blocked: true }]).action, /Retry save/);
   assert.match(saveIssue([{ error: 'Temporary error' }]).action, /automatically/);
   assert.match(saveIssue([{ error: 'A board supports up to 500 frames.', packedBoard: true }]).cause, /more than 500 frames/);
 });
 
 test('save labels explain where edits remain and what conflict action is needed', () => {
-  assert.equal(saveState([], { storageError: true }), 'Browser draft storage unavailable — keep this tab open');
+  assert.equal(saveState([], { storageError: true }), 'Browser draft storage is not available. Keep this tab open.');
   assert.equal(saveState([{ conflict: {} }]), 'Edits need review — open Recovery & backups');
 });
 
@@ -28,8 +28,8 @@ test('in Obsidian the texts say device, because there is no browser (F0.25-23)',
   globalThis.pencilsHost = {};
   try {
     for (const text of all()) assert.doesNotMatch(text, /browser/i);
-    assert.equal(here(saveState([{ error: 'Disk full' }])), 'Pending — changes kept on this device: Disk full');
-    assert.equal(here('Browser draft could not be stored'), 'Draft could not be stored');
+    assert.equal(here(saveState([{ error: 'Disk full' }])), 'Not saved yet — changes kept on this device: Disk full');
+    assert.equal(here('Browser draft is not saved'), 'Draft is not saved');
     assert.equal(here('You can keep this edit as a browser draft.'), 'You can keep this edit as a draft.');
     assert.equal(here('"Browser support" has more than 500 frames.'), '"Browser support" has more than 500 frames.');
     assert.equal(here('This browser and another editor changed it.'), 'This device and another editor changed it.');
@@ -47,13 +47,13 @@ test('a page shown from its offline copy says when the copy was made', () => {
   assert.match(copyLabel(new Date(2026, 9, 14, 14, 5).toISOString(), now), /^Offline copy from (14:05|02:05 PM)$/);
   assert.match(copyLabel(new Date(2026, 9, 13, 14, 5).toISOString(), now), /^Offline copy from .*13.*(14:05|02:05 PM)$/);
   assert.match(saveIssue([], { online: false, copy: new Date().toISOString() }).title, /^Offline copy from /);
-  assert.equal(saveIssue([], { online: false }).title, 'Server unavailable');
+  assert.equal(saveIssue([], { online: false }).title, 'Server not available');
 });
 
 test('on an offline copy whose server answers again, a refused edit names its reason before the copy', () => {
   const copy = new Date().toISOString();
-  assert.equal(saveIssue([{ error: 'Card not found.', blocked: true }], { online: true, copy }).title, 'Changes could not be saved');
-  assert.match(saveIssue([{ error: 'Cannot reach the local server.' }], { online: false, copy }).title, /^Offline copy from /);
+  assert.equal(saveIssue([{ error: 'Card not found.', blocked: true }], { online: true, copy }).title, 'Changes are not saved');
+  assert.match(saveIssue([{ error: 'Pencils cannot reach the local server.' }], { online: false, copy }).title, /^Offline copy from /);
   assert.match(saveIssue([], { online: true, copy }).title, /^Offline copy from /);
 });
 
@@ -61,23 +61,23 @@ test('on an offline copy whose server answers again, the page says so, and what 
   const copy = new Date().toISOString(), held = saveIssue([], { online: true, copy, held: true }), loading = saveIssue([], { online: true, copy }), away = saveIssue([], { online: false, copy });
   assert.match(held.cause, /answers again/);
   assert.match(held.action, /^Finish or close what is open here/);
-  assert.match(held.action, /sign in/);
+  assert.match(held.action, /sign in/i);
   // Nothing is open: the page still loads, or the server fails for a part.
   assert.match(loading.cause, /answers again/);
   assert.doesNotMatch(loading.action, /Finish or close/);
   assert.match(loading.action, /reload the page/);
-  assert.match(away.cause, /could not be reached/);
+  assert.match(away.cause, /cannot connect to the server/);
   assert.match(copyBanner(copy, true, true), /^Offline copy from .*\. The server answers again\. Finish or close what is open here/);
   assert.match(copyBanner(copy, true, false), /^Offline copy from .*\. The server answers again\. The page loads the current data\.$/);
   assert.match(copyBanner(copy, false, true), /^Offline copy from .*\. Reconnect to save changes\.$/);
 });
 test('a save that waits for a sign-in says that the session ended, and how the sign-in page comes', () => {
-  const issue = saveIssue([{ error: 'Please sign in to continue.', blocked: true, signIn: true }], { online: true });
-  assert.equal(issue.title, 'Changes could not be saved');
+  const issue = saveIssue([{ error: 'Sign in to continue.', blocked: true, signIn: true }], { online: true });
+  assert.equal(issue.title, 'Changes are not saved');
   assert.match(issue.cause, /session ended/);
   assert.match(issue.action, /sign-in page/);
   assert.match(issue.action, /reload/i);
-  assert.doesNotMatch(issue.action, /Correct the issue/);
+  assert.doesNotMatch(issue.action, /Correct the problem/);
 });
 test('a page whose session ended and that waits for open text says so', () => {
   const issue = saveIssue([], { online: true, ended: true });
@@ -85,6 +85,6 @@ test('a page whose session ended and that waits for open text says so', () => {
   assert.match(issue.action, /^Finish or close what is open here/);
   assert.match(issue.action, /reload the page/);
   // An edit that waits for the sign-in has the same advice under its own title.
-  assert.equal(saveIssue([{ error: 'Please sign in to continue.', blocked: true, signIn: true }], { online: true, ended: true }).title, 'Changes could not be saved');
+  assert.equal(saveIssue([{ error: 'Sign in to continue.', blocked: true, signIn: true }], { online: true, ended: true }).title, 'Changes are not saved');
   assert.equal(saveIssue([], { online: true }), null);
 });

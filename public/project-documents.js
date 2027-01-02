@@ -69,7 +69,7 @@ export function projectDocuments(ctx) {
         if (!folder) { folder = { id: `folder-${randomUUID()}`, title: 'Tables', parent: templates.id }; list.push(folder); }
         return list;
       });
-      if (!updated || state.project?.id !== pid) throw Error('Reopen this project before saving its table layout.');
+      if (!updated || state.project?.id !== pid) throw Error('Open this project again before you save its table layout.');
     }
     const record = await api(endpoint(pid), { method: 'POST', body: { title, body: `${TABLE_TEMPLATE_MARKER}\n\n${body}`, folder: folder.id } });
     if (state.project?.id === pid) { state.documents = [...all(), record]; updateExplorer(); }
@@ -131,12 +131,12 @@ export function projectDocuments(ctx) {
     const problem = entry?.error || entry?.conflict || sync.storageError;
     form.querySelector("[data-document-save-problem]").hidden = !problem;
     form.querySelector("[data-document-save]").textContent =
-      sync.storageError ? "Browser draft storage is unavailable. Keep this page open and export your draft from Recovery & backups."
-      : entry?.conflict ? "This document changed elsewhere. Review your pending save."
+      sync.storageError ? "Browser draft storage is not available. Keep this page open and export your draft from Recovery & backups."
+      : entry?.conflict ? "This document changed elsewhere. Review your unsaved edits."
       : entry?.error ? "Changes kept in this browser. Open Recovery & backups to review the save." : "";
     form.querySelector("[data-document-recovery]").hidden = !problem;
     const secondary=document.querySelector('.document-pane'),paneProblem=secondary?.querySelector('[data-pane-save-problem]'),paneEntry=splitState()&&sync.entries.get(endpoint(project,splitState().id));
-    if(paneProblem){const problem=paneEntry?.error||paneEntry?.conflict||sync.storageError;paneProblem.hidden=!problem;paneProblem.querySelector('span').textContent=sync.storageError?'Browser draft storage is unavailable. Keep this page open.':paneEntry?.conflict?'This document changed elsewhere. Review its pending save.':paneEntry?.error?'Changes kept in this browser. Review the pending save.':'';}
+    if(paneProblem){const problem=paneEntry?.error||paneEntry?.conflict||sync.storageError;paneProblem.hidden=!problem;paneProblem.querySelector('span').textContent=sync.storageError?'Browser draft storage is not available. Keep this page open.':paneEntry?.conflict?'This document changed elsewhere. Review its unsaved edits.':paneEntry?.error?'Changes kept in this browser. Review the unsaved edits.':'';}
     renderTaskQueries(form); renderer?.hydrate(form);
     if(secondary){renderTaskQueries(secondary);paneRenderer?.hydrate(secondary);}
     refreshComments();
@@ -148,7 +148,7 @@ export function projectDocuments(ctx) {
     const url = endpoint(state.project.id, id);
     const entry = sync.entries.get(url);
     if (entry) await sync.run(entry);
-    if (sync.entries.has(url)) throw Error("Finish saving this document before continuing.");
+    if (sync.entries.has(url)) throw Error("This document is not saved yet. Save it before you continue.");
   }
   async function moveDocument(id, folder) {
     const pid = state.project.id;
@@ -481,7 +481,7 @@ export function projectDocuments(ctx) {
     }
   }
   function openThread(id, anchor = null) {
-    if (docComments(commented()) === null) { toast("This document's comments property holds something else; change it in Obsidian.", true); return; }
+    if (docComments(commented()) === null) { toast("The comments property of this document has other data. Change it in Obsidian.", true); return; }
     commentPanel ||= boardComments(ctx, () => state.session?.user?.username || "Workspace", prefix => `${prefix}-${randomUUID()}`, {
       host: document.querySelector(".documents-workspace"),
       trigger: "[data-comment-thread]",
@@ -497,7 +497,7 @@ export function projectDocuments(ctx) {
       change: (mutate) => {
         // The panel edits comments in place, so the save queue's base is a copy taken first.
         const base = structuredClone(commented()), previous = docComments(base), before = { id: thread.id, anchor: thread.anchor }, words = thread.anchor ?? thread.comments.find(c => c.id === thread.id)?.anchor;
-        if (!previous) { toast("This document's comments property holds something else; change it in Obsidian.", true); return; }
+        if (!previous) { toast("The comments property of this document has other data. Change it in Obsidian.", true); return; }
         mutate();
         // A new thread's first comment carries the anchor; later ones answer it. A thread whose
         // comments are all deleted starts again at the same words.
@@ -512,7 +512,7 @@ export function projectDocuments(ctx) {
         // The server keeps up to 500, as for cards; one more would hold back the document's text too.
         if (comments.length > 500) {
           Object.assign(thread, before, { comments: threadComments(before.id) });
-          toast("A document holds up to 500 comments. Delete some before adding more.", true);
+          toast("A document can have up to 500 comments. Delete some before you add more.", true);
           return;
         }
         current = { ...commented(), comments };
@@ -537,7 +537,7 @@ export function projectDocuments(ctx) {
       load: file && (() => api(`/projects/${pid}/${file.replace(/\.svg$/, ".json")}`)),
       async save(strokes) {
         const saved = await api(`/projects/${pid}/sketches`, { method: "POST", body: { strokes } });
-        if (project !== pid || current?.id !== id) throw new Error("Open the document again to add this sketch; it waits in the pad.");
+        if (project !== pid || current?.id !== id) throw new Error("Open the document again to add this sketch. The sketch waits in the pad.");
         if (mode === "reading") setMode("live", false);
         const view = editor.view, text = view.state.doc.toString(), changes = [];
         for (let at = file ? text.indexOf(file) : -1; at >= 0; at = text.indexOf(file, at + file.length)) changes.push({ from: at, to: at + file.length, insert: saved.path });
@@ -605,7 +605,7 @@ export function projectDocuments(ctx) {
     propertySaving = run.catch(() => {});
     return run;
   }
-  const changedElsewhere = "This changed in another window or in Obsidian; showing the saved version.";
+  const changedElsewhere = "This changed in another window or in Obsidian. This is the saved version.";
   async function propertyChanged(input) {
     const box = input.closest(".document-properties");
     if (input.name === "document-tags") {
@@ -630,7 +630,7 @@ export function projectDocuments(ctx) {
       const data = new FormData(event.target), name = data.get("name").trim();
       const value = { text: "", number: 0, date: formatDate(new Date(), "YYYY-MM-DD"), checkbox: false, list: [] }[data.get("type")];
       try {
-        const record = await saveProperties({ set: { [name]: value } }, latest => Object.keys(latest).some(key => key.toLowerCase() === name.toLowerCase()) ? `“${name}” already exists.` : null);
+        const record = await saveProperties({ set: { [name]: value } }, latest => Object.keys(latest).some(key => key.toLowerCase() === name.toLowerCase()) ? `“${name}” is already there.` : null);
         closePanel();
         if (current?.id !== record.id) return;
         const section = propertiesPanel()?.querySelector(".document-properties");
@@ -667,7 +667,7 @@ export function projectDocuments(ctx) {
       const query = parseTaskQuery(block.dataset.query);
       const { tasks, total } = runTaskQuery(queryTasks(), query, { config: state.config, configFor: queryConfig, me: state.session?.user?.username || "" });
       block.dataset.rendered = "true";
-      const html = `${query.errors.length ? `<p class="form-error">Not understood: ${query.errors.map(esc).join(", ")}</p>` : ""}${tasks.map(taskRow).join("") || '<p class="field-hint">No matching cards.</p>'}${total > tasks.length ? `<p class="field-hint">${total - tasks.length} more not shown.</p>` : ""}`;
+      const html = `${query.errors.length ? `<p class="form-error">Not understood: ${query.errors.map(esc).join(", ")}</p>` : ""}${tasks.map(taskRow).join("") || '<p class="field-hint">No cards match.</p>'}${total > tasks.length ? `<p class="field-hint">${total - tasks.length} more not shown.</p>` : ""}`;
       // Every save calls this, so unchanged rows stay as they are, and focus stays on the same card.
       if (renderedQueries.get(block) !== html) {
         const focused = block.contains(document.activeElement) && document.activeElement.dataset.taskQueryDone;
@@ -750,7 +750,7 @@ export function projectDocuments(ctx) {
     const target = resolveDocument(reference, all(), state.tasks);
     const card = !target && resolveCard(reference, state.tasks || []);
     if (card) { ctx.taskDialog(card.id); return; }
-    if (!target) { toast("No matching document or card in this project. Use [[ to choose one.", true); return; }
+    if (!target) { toast("No document or card in this project matches. Use [[ to choose one.", true); return; }
     const fragment = reference.includes("#") ? reference.slice(reference.indexOf("#") + 1) : "";
     if (target.id !== current.id) open(target.id);
     if (target.document_type === 'table') { if (fragment) void editor?.jumpReference?.('#' + fragment); return; }
@@ -763,7 +763,7 @@ export function projectDocuments(ctx) {
   }
   function obsidianSettings(button) {
     const prefs = storage.get("obsidian-documents", {});
-    const box = showPanel(button, "Open in Obsidian", `<p>Open these same Markdown files in Obsidian to use its plugins. Obsidian must be installed and have access to this folder on your device.</p><form id="document-obsidian-settings"><label class="field">Obsidian vault name<input name="vault" value="${esc(prefs.vault || "")}" required maxlength="300" placeholder="Your vault name"></label><label class="field">Pencils folder inside that vault <span class="field-hint">(optional)</span><input name="folder" value="${esc(prefs.folder || "")}" placeholder="Leave blank if Pencils is the vault root"></label><p class="field-hint">Saved on this device. Documents open from <code>Projects/…/documents/…</code>. The browser does not copy or sync your vault to another device.</p><div class="document-panel-actions"><button class="button primary" type="submit">Save settings</button></div><p class="form-error" role="alert" hidden></p></form>`, 420);
+    const box = showPanel(button, "Open in Obsidian", `<p>Open these same Markdown files in Obsidian to use its plugins. Obsidian must be on your device, with access to this folder.</p><form id="document-obsidian-settings"><label class="field">Obsidian vault name<input name="vault" value="${esc(prefs.vault || "")}" required maxlength="300" placeholder="Your vault name"></label><label class="field">Pencils folder inside that vault <span class="field-hint">(optional)</span><input name="folder" value="${esc(prefs.folder || "")}" placeholder="Leave blank if Pencils is the vault root"></label><p class="field-hint">Saved on this device. Documents open from <code>Projects/…/documents/…</code>. The browser does not copy or sync your vault to another device.</p><div class="document-panel-actions"><button class="button primary" type="submit">Save settings</button></div><p class="form-error" role="alert" hidden></p></form>`, 420);
     if (!box) return;
     box.querySelector("form").addEventListener("submit", event => {
       event.preventDefault(); event.stopPropagation();
@@ -902,7 +902,7 @@ export function projectDocuments(ctx) {
     { id: 'table', label: 'Tables', icon: 'table' }, { id: 'open', label: 'Open files', icon: 'folder' }, { id: 'bookmarked', label: 'Bookmarked files', icon: 'star' },
   ];
   function panePickerHTML(first = false) {
-    return `<select class="document-pane-select" ${first ? 'data-document-first-select' : 'data-document-pane-select'} aria-label="Document in the ${first ? 'first' : 'second'} pane" data-select-search="Search files…" data-select-search-label="Search files" data-select-item-label="file" data-select-empty="No matching files." data-select-filter-label="File filters" data-select-filters="${esc(JSON.stringify(paneFilters))}"></select>`;
+    return `<select class="document-pane-select" ${first ? 'data-document-first-select' : 'data-document-pane-select'} aria-label="Document in the ${first ? 'first' : 'second'} pane" data-select-search="Search files…" data-select-search-label="Search files" data-select-item-label="file" data-select-empty="No files match." data-select-filter-label="File filters" data-select-filters="${esc(JSON.stringify(paneFilters))}"></select>`;
   }
   function fillPanePicker(select) {
     const first = select.hasAttribute('data-document-first-select'), split = splitState();
@@ -979,7 +979,7 @@ export function projectDocuments(ctx) {
         <button type="button" class="icon-button" data-document-action="split-close" aria-label="Close split" title="Close split">${icon("close")}</button>
       </header>
       <div class="document-formatting task-rich-tools document-pane-formatting" role="toolbar" aria-label="Format second document">${isTable?sheetFormatting(icon):richToolbar(icon,{adapter:"document",alignment:null,modes:false,idPrefix:"document-pane"})}</div>
-      <div class="document-save-problem" data-pane-save-problem hidden><span role="status"></span><button type="button" class="button small" data-feature="recovery">Review pending save</button></div>
+      <div class="document-save-problem" data-pane-save-problem hidden><span role="status"></span><button type="button" class="button small" data-feature="recovery">Review unsaved edits</button></div>
       <input name="title" type="hidden" value="${esc(doc.title)}"><textarea name="body" hidden>${esc(doc.body||'')}</textarea>
       <div class="document-writing">${isTable?sheetContent(icon):'<div class="document-codemirror"></div><article class="document-reading" tabindex="0" aria-label="Second document reading view" hidden></article>'}</div>
     </form>`);
@@ -1125,11 +1125,11 @@ export function projectDocuments(ctx) {
           </header>
           ${(() => { const cards = (state.tasks || []).filter((t) => (t.documents || []).includes(doc.id)); return cards.length ? `<div class="document-linked-cards"><span class="caption">Linked cards</span>${cards.map((t) => `<button type="button" class="button soft" data-action="task-open" data-id="${esc(t.id)}" title="Open ${esc(t.title)}">${typeIcon(icon, state.config, t.type)}<span class="task-relationship-key">${esc(t.key || t.id)}</span><span class="task-relationship-title">${esc(t.title)}</span></button>`).join("")}</div>` : ""; })()}
           <input type="hidden" name="title" value="${esc(doc.title)}">
-          <div class="document-save-problem" data-document-save-problem hidden><span data-document-save role="status" aria-live="polite"></span><button type="button" class="button small" data-feature="recovery" data-document-recovery hidden>Review pending save</button></div>
+          <div class="document-save-problem" data-document-save-problem hidden><span data-document-save role="status" aria-live="polite"></span><button type="button" class="button small" data-feature="recovery" data-document-recovery hidden>Review unsaved edits</button></div>
           <div class="document-writing">${doc.document_type === "table" ? sheetContent(icon) : '<div class="document-codemirror"></div><article class="document-reading" tabindex="0" aria-label="Document reading view" hidden></article>'}<textarea name="body" hidden>${esc(doc.body || "")}</textarea></div>
           <input type="file" id="document-attachment" accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.md,.csv,.zip" multiple hidden>
           <footer class="document-save"><span data-document-stats></span></footer>
-        </form>` : `<div class="empty document-empty">${icon("file")}<h2>${state.selectedDocument ? "Document unavailable" : "A home for your project notes"}</h2><p>${state.selectedDocument ? "Choose another document from the explorer." : "Write briefs, meeting notes and reference documents."}</p><button type="button" class="button soft" data-document-action="create">${icon("plus")}New document</button><button type="button" class="button document-empty-browse" data-list-toggle>${icon("documents")}Browse documents</button></div>`}
+        </form>` : `<div class="empty document-empty">${icon("file")}<h2>${state.selectedDocument ? "Document not available" : "A home for your project notes"}</h2><p>${state.selectedDocument ? "Choose another document from the explorer." : "Write briefs, meeting notes and reference documents."}</p><button type="button" class="button soft" data-document-action="create">${icon("plus")}New document</button><button type="button" class="button document-empty-browse" data-list-toggle>${icon("documents")}Browse documents</button></div>`}
       </section></div>`;
     document.querySelector(".topbar .document-tabs")?.remove();
     if (!doc) { focusProject = null; return; }
@@ -1342,7 +1342,7 @@ export function projectDocuments(ctx) {
         const pid = project, id = current.id, url = endpoint(pid, id);
         const entry = sync.entries.get(url);
         if (entry) await sync.run(entry);
-        if (sync.entries.has(url)) throw Error("Finish saving this document before opening it in Obsidian.");
+        if (sync.entries.has(url)) throw Error("This document is not saved yet. Save it before you open it in Obsidian.");
         if (project === pid && current?.id === id) window.location.href = link.href;
       } else if (action === "obsidian-settings") obsidianSettings(button);
       else if (action === "find") {
@@ -1352,7 +1352,7 @@ export function projectDocuments(ctx) {
       }
       else if (action === "outline") {
         const headings = documentOutline(editor.value());
-        const tree = (items) => `<ul>${items.map(h => `<li><div class="document-outline-row">${h.children.length ? `<button type="button" class="icon-button" data-outline-toggle aria-label="Toggle ${esc(h.title)} headings" aria-expanded="true" aria-controls="document-outline-${h.from}">${icon("chevron")}</button>` : '<span class="document-outline-spacer" aria-hidden="true"></span>'}<button type="button" class="document-panel-item" data-document-jump="${h.from}">${esc(h.title)}</button></div>${h.children.length ? `<div id="document-outline-${h.from}">${tree(h.children)}</div>` : ""}</li>`).join("")}</ul>`;
+        const tree = (items) => `<ul>${items.map(h => `<li><div class="document-outline-row">${h.children.length ? `<button type="button" class="icon-button" data-outline-toggle aria-label="Show or hide ${esc(h.title)} headings" aria-expanded="true" aria-controls="document-outline-${h.from}">${icon("chevron")}</button>` : '<span class="document-outline-spacer" aria-hidden="true"></span>'}<button type="button" class="document-panel-item" data-document-jump="${h.from}">${esc(h.title)}</button></div>${h.children.length ? `<div id="document-outline-${h.from}">${tree(h.children)}</div>` : ""}</li>`).join("")}</ul>`;
         showPanel(button, "Outline", `<nav class="document-outline" aria-label="Document headings">${headings.length ? tree(headings) : "<p>Add headings to navigate this document.</p>"}</nav>`, 400);
       } else if (action === "tools") {
         const group = (name, items) => `<section class="document-tool-group" aria-label="${name}">${items}</section>`;
@@ -1441,7 +1441,7 @@ export function projectDocuments(ctx) {
         const url = endpoint(pid, record.id), entry = sync.entries.get(url);
         button.disabled = true;
         if (entry) await sync.run(entry);
-        if (sync.entries.has(url)) throw new Error("Finish saving this document before moving it to Trash.");
+        if (sync.entries.has(url)) throw new Error("This document is not saved yet. Save it before you move it to Trash.");
         const revision = all().find(d => d.id === record.id)?.revision;
         await api(url, { method: "DELETE", body: { revision } });
         if (state.project?.id !== pid) return;

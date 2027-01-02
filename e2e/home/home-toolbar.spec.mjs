@@ -42,6 +42,6 @@ test('Home keeps pending and failed save feedback through redraws and queued wri
   await expect.poll(() => pending.length).toBe(2);
   await expect(page.locator('#home-save')).toHaveText('Saving…');
   await pending[1].route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Try again later'})}); pending[1].resolve();
-  await expect(page.locator('#home-save')).toHaveText('Could not save');
+  await expect(page.locator('#home-save')).toHaveText('Not saved');
   await expect(page.locator('#toasts')).toContainText('Try again later');
 });

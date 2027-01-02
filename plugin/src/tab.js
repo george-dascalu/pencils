@@ -230,9 +230,9 @@ export class TabView extends ItemView {
     if (document) return this.pencils.openDocument({ project, document });
     if (went) return port === this.port && this.went(went);
     if (focus) return workspace.setActiveLeaf(this.leaf);
-    if (save) return this.pencils.saveFile(...save).catch(({ message }) => new Notice(`Obsidian could not save this file: ${message}`));
+    if (save) return this.pencils.saveFile(...save).catch(({ message }) => new Notice(`Obsidian did not save this file: ${message}`));
     if (file) return this.pencils.openAttachment(file);
-    if (copy !== undefined) return navigator.clipboard.writeText(shared(copy, this.app.vault.getName())).catch(() => new Notice("Obsidian could not copy this."));
+    if (copy !== undefined) return navigator.clipboard.writeText(shared(copy, this.app.vault.getName())).catch(() => new Notice("Obsidian did not copy this."));
     if (keep) return this.keep(keep);
     if (form !== undefined) { this.form = form; this.dress(); return this.step(); }
     if (more) return this.more(more);

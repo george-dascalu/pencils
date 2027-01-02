@@ -17,7 +17,7 @@ export function installHotkeys({ state, api, esc, icon, toast, bookmarks, comman
     return [...all.values()];
   }
   function html() {
-    return `<div class="hotkeys-settings"><p class="field-hint">Choose an action, then press Ctrl/Cmd with a letter or number. Add Alt or Shift to avoid conflicts. Shortcuts are saved for you across devices and pause while typing.</p><div class="hotkey-tools"><label class="field">Find an action<input type="search" data-hotkey-search placeholder="Command or bookmark…" autocomplete="off"></label><button type="button" class="icon-button" data-hotkey-reset title="Reset hotkeys" aria-label="Reset hotkeys">${icon('refresh')}</button></div><p data-hotkey-message role="status" aria-live="polite"></p><div class="hotkey-list"></div></div>`;
+    return `<div class="hotkeys-settings"><p class="field-hint">Choose an action. Then press Ctrl/Cmd with a letter or number. Add Alt or Shift to avoid conflicts. Pencils saves your shortcuts for all your devices. They do not work while you type.</p><div class="hotkey-tools"><label class="field">Find an action<input type="search" data-hotkey-search placeholder="Command or bookmark…" autocomplete="off"></label><button type="button" class="icon-button" data-hotkey-reset title="Reset hotkeys" aria-label="Reset hotkeys">${icon('refresh')}</button></div><p data-hotkey-message role="status" aria-live="polite"></p><div class="hotkey-list"></div></div>`;
   }
   function paint() {
     const host = document.querySelector('.hotkeys-settings');
@@ -29,7 +29,7 @@ export function installHotkeys({ state, api, esc, icon, toast, bookmarks, comman
       return `<div class="hotkey-row"><span>${esc(name)}</span><button type="button" class="button small hotkey-binding" data-hotkey-record="${esc(id)}" aria-label="${esc(spoken(text, item))}" aria-description="${esc(active ? "Press a shortcut, or Escape to cancel" : bound ? chordLabel(bound.chord) : "Not assigned")}" aria-pressed="${active}" ${busy ? 'disabled' : ''}>${bound && !active ? `<kbd>${esc(text)}</kbd>` : text}</button><button type="button" class="icon-button" data-hotkey-remove="${esc(id)}" title="Clear shortcut" aria-label="Clear shortcut for ${esc(name)}" ${busy || !bound ? 'disabled' : ''}>${icon('close')}</button></div>`;
     };
     const shown = targets().filter(item => title(item).toLocaleLowerCase().includes(query));
-    host.querySelector('.hotkey-list').innerHTML = ready ? ['command', 'item'].map((type, i) => `<section aria-label="${i ? 'Bookmarks' : 'Commands'}"><h3>${i ? 'Bookmarks' : 'Commands'}</h3>${shown.filter(item => item.type === type).map(row).join('') || '<p class="field-hint">No matching actions.</p>'}</section>`).join('') : '<p>Loading hotkeys…</p>';
+    host.querySelector('.hotkey-list').innerHTML = ready ? ['command', 'item'].map((type, i) => `<section aria-label="${i ? 'Bookmarks' : 'Commands'}"><h3>${i ? 'Bookmarks' : 'Commands'}</h3>${shown.filter(item => item.type === type).map(row).join('') || '<p class="field-hint">No actions match.</p>'}</section>`).join('') : '<p>Loading hotkeys…</p>';
     host.querySelector('[data-hotkey-message]').textContent = message;
     host.querySelector('[data-hotkey-reset]').disabled = busy || !items.length;
   }
@@ -78,7 +78,7 @@ export function installHotkeys({ state, api, esc, icon, toast, bookmarks, comman
       if (event.key === 'Escape') { const id = recording; recording = ''; message = ''; paint(); focus(id); return; }
       if (['Control', 'Meta', 'Alt', 'Shift'].includes(event.key) || event.repeat || event.isComposing) return;
       const chord = hotkeyChord(event), conflict = items.find(b => b.chord === chord && key(b) !== recording);
-      message = hotkeyIssue(chord) || (conflict ? `Already used by ${title(conflict)}. Clear that shortcut first.` : '');
+      message = hotkeyIssue(chord) || (conflict ? `In use by ${title(conflict)}. Clear that shortcut first.` : '');
       if (message) { paint(); focus(recording); return; }
       const target = targets().find(b => key(b) === recording);
       if (target) void save([...items.filter(b => key(b) !== recording), { ...target, chord }], recording);

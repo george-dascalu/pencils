@@ -65,7 +65,7 @@ document.addEventListener("input", (event) => {
     group.hidden = !group.querySelector("a:not([hidden])");
   document.querySelector("#help-search-status").textContent = query
     ? count
-      ? `${count} matching ${count === 1 ? "guide" : "guides"}`
+      ? `${count} ${count === 1 ? "guide matches" : "guides match"}`
       : "No guides found. Try a provider name or “sync”."
     : "";
   // Phones show the guide list as a menu, so a search with no match shows only its message.

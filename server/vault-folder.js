@@ -59,10 +59,10 @@ const byTitle = (list) => list.sort((a, b) => String(a.title).localeCompare(Stri
 export function withFolder(main, root, place) {
   const kept = path.join(main.root, ".pencils", "vault-folder"), ids = path.join(kept, "projects.json"), notes = path.join(kept, "organisations.json");
   const texts = {
-    away: `The folder "${place}" of your Obsidian vault is not there, so its projects do not show. Connect its disk, and then restart the Pencils app if they do not come back.`,
+    away: `The folder "${place}" of your Obsidian vault is not there, so its projects do not show. Connect its disk. If the projects do not come back, restart the Pencils app.`,
     newer: `The folder "${place}" of your Obsidian vault has files of a newer version of Pencils. You can look at its projects here. To change them, update the Pencils app.`,
     closed: `Pencils cannot write in the folder "${place}" of your Obsidian vault. You can look at its projects here, but not change them.`,
-    old: `Update the Pencils plugin in Obsidian on this computer, and open Obsidian one time. Until then you can look at the projects of the folder "${place}" here, but not change them.`,
+    old: `Update the Pencils plugin in Obsidian on this computer. Then open Obsidian one time. Until then you can look at the projects of the folder "${place}" here, but not change them.`,
   };
   let folder = null, away = true, problem = texts.away, known = null, agreed = null, joined = null, owed = 0, looking = null, watching = false, form = 0;
 
@@ -240,7 +240,7 @@ export function withFolder(main, root, place) {
     async backupBytes(id) { return (await inFolder(id) ? folder : main).backupBytes(id); },
     async verifyBackup(id) { return (await inFolder(id) ? folder : main).verifyBackup(id); },
     async restoreBackup(id) {
-      if (await inFolder(id)) throw new Problem(409, `Pencils does not put this backup back, because Obsidian uses the folder "${place}" too. Download it, and copy the files that you need.`);
+      if (await inFolder(id)) throw new Problem(409, `Pencils does not put this backup back, because Obsidian uses the folder "${place}" too. Download it. Then copy the files that you need.`);
       await forget();
       return main.restoreBackup(id);
     },

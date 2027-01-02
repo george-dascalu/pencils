@@ -79,7 +79,7 @@ export class WriteJournal {
     await this.repair();
   }
   async acquireOwn() {
-    if (this.handle) throw new Problem(423, "Another Pencils process is writing this vault. Retry shortly.");
+    if (this.handle) throw new Problem(423, "Another Pencils process writes this vault now. Try again soon.");
     if (this.store.adapter) return void (this.handle = { async close() {} }); // no other process writes these files
     await this.store.safe(this.lock);
     await fs.mkdir(path.dirname(this.lock), { recursive: true });
@@ -91,7 +91,7 @@ export class WriteJournal {
       await new Promise((resolve, reject) => {
         const child = spawn("flock", ["-n", "3"], { stdio: ["ignore", "ignore", "pipe", handle.fd] });
         child.on("error", reject);
-        child.on("exit", code => code === 0 ? resolve() : reject(new Problem(423, "Another Pencils process is writing this vault. Retry shortly.")));
+        child.on("exit", code => code === 0 ? resolve() : reject(new Problem(423, "Another Pencils process writes this vault now. Try again soon.")));
       });
       this.kernelProtocol = (await handle.readFile("utf8")) === "kernel\n";
       if (!this.kernelProtocol && !(await fs.stat(this.lock).catch(error => { if (error.code !== "ENOENT") throw error; }))) {
@@ -115,13 +115,13 @@ export class WriteJournal {
         if (this.kernelProtocol) old = { kernel: true };
         else throw new Problem(
           423,
-          "Vault writer lock is incomplete. Stop other servers and inspect .pencils/writer.lock before removing it.",
+          "The vault writer lock is not complete. Stop the other servers. Inspect .pencils/writer.lock before you remove it.",
         );
       }
       if (!old.kernel && old.host !== os.hostname())
         throw new Problem(423, "Another host owns the vault writer lock.");
       if (!old.kernel && !Number.isInteger(old.pid))
-        throw new Problem(423, "The legacy writer lock has no valid process ID. Stop other servers and inspect it before removing it.");
+        throw new Problem(423, "The old writer lock has no valid process ID. Stop the other servers. Inspect the lock before you remove it.");
       let alive = true;
       try {
         if (!old.kernel) process.kill(old.pid, 0);
@@ -131,7 +131,7 @@ export class WriteJournal {
       if (!old.kernel && alive)
         throw new Problem(
           423,
-          "Another Pencils process is writing this vault. Retry shortly.",
+          "Another Pencils process writes this vault now. Try again soon.",
         );
       if (!this.kernelProtocol) { await handle.writeFile("kernel\n"); await handle.sync(); this.kernelProtocol = true; }
       await fs.rm(this.lock, { recursive: true });
@@ -425,7 +425,7 @@ export class WriteJournal {
       if (record.id !== id)
         throw new Problem(
           409,
-          "Invalid journal identity. Preserve the journal and inspect it before continuing.",
+          "The journal identity is not correct. Keep the journal and inspect it before you continue.",
         );
       if (record.phase === "conflict") continue;
       if (record.phase === "active") {

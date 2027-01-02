@@ -201,7 +201,7 @@ test("a status that the workflow refuses leaves the cell old, and the next one g
   const status = page.locator(`tr[data-table-task="${card.id}"] [data-task-field="status"]`);
   await expect(status).toHaveValue("todo");
   await status.selectOption("backlog");
-  await expect(page.getByText("Workflow does not allow")).toBeVisible();
+  await expect(page.getByText("The workflow has no move")).toBeVisible();
   await status.selectOption("done");
   await expect(problem(page)).toBeVisible();
   expect((await saved(card.id)).status).toBe("review");

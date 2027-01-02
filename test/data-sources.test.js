@@ -80,7 +80,7 @@ test("a link that gives no calendar is not saved", async (t) => {
 test("the server does not read a private address or an address without a lock", async (t) => {
   const remote = await calendarServer(t), { add } = await start(t, { dataSources: {} });
   assert.match((await add(remote.link)).data.error, /https/);
-  assert.match((await add(remote.link.replace("http:", "https:"))).data.error, /Private and local/);
+  assert.match((await add(remote.link.replace("http:", "https:"))).data.error, /private and local/);
   assert.equal(remote.reads, 0);
 });
 

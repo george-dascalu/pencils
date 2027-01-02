@@ -65,8 +65,8 @@ export function attachmentPreview({ esc, icon }, owner, id = 'attachment-preview
       if (!response.ok)
         throw new Error(
           response.status === 404
-            ? "This attachment could not be found."
-            : "Could not load this attachment. Close the preview and try again.",
+            ? "Pencils cannot find this attachment."
+            : "Pencils cannot load this attachment. Close the preview. Then try again.",
         );
       const blob = await response.blob();
       if (active !== current) return;
@@ -88,7 +88,7 @@ export function attachmentPreview({ esc, icon }, owner, id = 'attachment-preview
         image.addEventListener("error", () => {
           if (active === current)
             content.textContent =
-              "This image cannot be previewed. You can download the file below.";
+              "Pencils cannot show a preview of this image. You can download the file below.";
         });
         content.append(image);
       } else if (["txt", "md", "csv"].includes(file.extension)) {
@@ -103,7 +103,7 @@ export function attachmentPreview({ esc, icon }, owner, id = 'attachment-preview
           const notice = document.createElement("p");
           notice.className = "field-hint";
           notice.textContent =
-            "Preview shows the first 100,000 characters. Download to read the full file.";
+            "The preview shows the first 100,000 characters. Download the file to read all of it.";
           content.append(notice);
         }
       } else if (file.extension === "pdf" && navigator.pdfViewerEnabled) {
@@ -113,7 +113,7 @@ export function attachmentPreview({ esc, icon }, owner, id = 'attachment-preview
         content.append(frame);
         const hint = document.createElement("p");
         hint.className = "field-hint";
-        hint.textContent = "If the PDF does not display, download it below.";
+        hint.textContent = "If the PDF does not show, download it below.";
         content.append(hint);
       } else {
         const message = document.createElement("p");

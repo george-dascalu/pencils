@@ -14,12 +14,12 @@ export const personalOrganisation = (username) => `o-personal-${hash(`personal:$
 export const isPersonalOrganisation = (id) => typeof id === "string" && id.startsWith("o-personal-");
 export function validId(id) {
   if (typeof id !== "string" || !idPattern.test(id))
-    throw new Problem(400, "Invalid identifier.");
+    throw new Problem(400, "The identifier is not correct.");
   return id;
 }
 export function title(value) {
   if (typeof value !== "string" || !value.trim() || value.length > 300)
-    throw new Problem(400, "A title between 1 and 300 characters is required.");
+    throw new Problem(400, "Enter a title of 1 to 300 characters.");
   return value.trim();
 }
 export function body(value) {
@@ -36,7 +36,7 @@ export function documentBody(value) {
   return value;
 }
 export function choice(value, choices, label) {
-  if (!choices.includes(value)) throw new Problem(400, `Invalid ${label}.`);
+  if (!choices.includes(value)) throw new Problem(400, `The ${label} is not correct.`);
   return value;
 }
 export function date(value) {

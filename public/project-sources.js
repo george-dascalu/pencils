@@ -49,7 +49,7 @@ export function projectSources(ctx) {
     const name = esc(s.name), at = (key) => `data-source-action="${key}" data-source-id="${esc(s.id)}"`;
     const cloud = s.provider !== "obsidian";
     const about = [providers[s.provider] || s.provider, s.status, `${s.record_count} ${s.record_count === 1 ? "record" : "records"}`, s.last_success && `last sync ${formatDateTime(s.last_success)}`].filter(Boolean).join(" · ");
-    const items = [[at("edit"), "settings", "Configure"], cloud && [at("authorize"), "link", s.connected ? "Reconnect" : "Connect"], s.provider === "jira" && s.connected && [at("resources"), "list", "Show Jira sites"], [at("preview"), "preview", "Preview mapping"], [at("toggle"), s.enabled ? "pause" : "play", s.enabled ? "Pause" : "Enable polling"], [at("disconnect"), "close", "Disconnect"]].filter(Boolean);
+    const items = [[at("edit"), "settings", "Configure"], cloud && [at("authorize"), "link", s.connected ? "Reconnect" : "Connect"], s.provider === "jira" && s.connected && [at("resources"), "list", "Show Jira sites"], [at("preview"), "preview", "Preview mapping"], [at("toggle"), s.enabled ? "pause" : "play", s.enabled ? "Pause" : "Turn on auto sync"], [at("disconnect"), "close", "Disconnect"]].filter(Boolean);
     return `<div class="settings-source">${settingRow(name, `<button type="button" class="button" ${at("sync")} aria-label="Sync ${name} now">${icon("refresh")}Sync now</button>${settingMenu(`source-${esc(s.id)}`, name, icon, items)}`, { hint: esc(about), id: `source-${esc(s.id)}` })}${s.last_error ? `<p class="form-error">${esc(s.last_error)}</p>` : ""}${s.conflicts.length ? `<details class="settings-log"><summary>${s.conflicts.length} ${s.conflicts.length === 1 ? "conflict" : "conflicts"}</summary>${s.conflicts.map((c) => `<article><h4>${esc(c.key)}</h4>${c.fields.map((f) => `<p>${esc(f.field)} — Local: ${esc(f.local)} · Source: ${esc(f.remote)}</p>`).join("")}${action("local", "Keep local", `${s.id}|${c.task}`)}${action("remote", "Use source", `${s.id}|${c.task}`)}</article>`).join("")}</details>` : ""}${s.jobs.length ? `<details class="settings-log"><summary>Publish log</summary>${s.jobs.map((j) => `<p>${esc(j.action)} · ${esc(j.state)} · ${esc(j.created)} ${esc(j.error || "")}</p>`).join("")}</details>` : ""}</div>`;
   }
   function configure(id) {
@@ -60,14 +60,14 @@ export function projectSources(ctx) {
       capabilities: { read: true },
     };
     showDialog(
-      `<dialog class="dialog"><form id="source-config" data-id="${esc(id || "")}">${dialogHead(id ? "Configure source" : "Add project source")}<div class="dialog-body"><p>Start with read access. Preview the mapping before syncing. Imported fields stay owned by the source; descriptions in the card editor are your local annotations.</p><label class="field">Provider<select name="provider" ${id ? "disabled" : ""}>${Object.entries(providers)
+      `<dialog class="dialog"><form id="source-config" data-id="${esc(id || "")}">${dialogHead(id ? "Configure source" : "Add project source")}<div class="dialog-body"><p>Start with read access. Preview the mapping before you sync. The source owns the imported fields. Descriptions in the card editor are your local notes.</p><label class="field">Provider<select name="provider" ${id ? "disabled" : ""}>${Object.entries(providers)
         .map(
           ([v, l]) =>
             `<option value="${v}" ${s.provider === v ? "selected" : ""}>${l}</option>`,
         )
         .join(
           "",
-        )}</select></label>${field("name", "Source name", s.name || "", "required maxlength=100")}<div data-source-scope></div><details><summary>Field mappings</summary><p>Enter source property or column names. Blank uses the same name. Dates must be YYYY-MM-DD; use a text column for Excel dates.</p>${sourceFields.map((k) => field(`map:${k}`, k, s.mapping[k] || "")).join("")}<label class="field">Status/type/priority value mapping (JSON)<textarea name="values" rows="3">${esc(JSON.stringify(s.mapping.values || {}, null, 2))}</textarea></label></details><fieldset><legend>Capabilities</legend><p>Read is always enabled. Remote actions are individually reviewed and sent using the connected account's permissions.</p>${["edit", "create", "assign", "transition", "comment"].map((k) => `<label class="source-capability"><input type="checkbox" name="cap:${k}" ${s.capabilities[k] ? "checked" : ""}> ${esc(k)}</label>`).join("")}</fieldset><p class="form-error" role="alert"></p></div><div class="dialog-foot"><button type="submit" class="button primary">Save source</button></div></form></dialog>`,
+        )}</select></label>${field("name", "Source name", s.name || "", "required maxlength=100")}<div data-source-scope></div><details><summary>Field mappings</summary><p>Enter the names of the source properties or columns. Blank uses the same name. Dates must be YYYY-MM-DD. For Excel dates, use a text column.</p>${sourceFields.map((k) => field(`map:${k}`, k, s.mapping[k] || "")).join("")}<label class="field">Value map for status, type and priority (JSON)<textarea name="values" rows="3">${esc(JSON.stringify(s.mapping.values || {}, null, 2))}</textarea></label></details><fieldset><legend>Capabilities</legend><p>Read is always on. You review each remote action. Pencils sends it with the permissions of the connected account.</p>${["edit", "create", "assign", "transition", "comment"].map((k) => `<label class="source-capability"><input type="checkbox" name="cap:${k}" ${s.capabilities[k] ? "checked" : ""}> ${esc(k)}</label>`).join("")}</fieldset><p class="form-error" role="alert"></p></div><div class="dialog-foot"><button type="submit" class="button primary">Save source</button></div></form></dialog>`,
       "source-config",
     );
     const form = document.querySelector("#source-config");
@@ -76,10 +76,10 @@ export function projectSources(ctx) {
         host = form.querySelector("[data-source-scope]");
       host.innerHTML =
         provider === "obsidian"
-          ? `<p class="field-hint">${setup.obsidian ? "Server root configured." : "Set OBSIDIAN_ROOT on the server to the vault root."} Only notes with a stable ID are imported. Checklists also require a stable block ID (^example).</p>${field("folder", "Folder relative to configured root", s.scope.folder || ".")}${field("idField", "Stable note ID property", s.scope.idField || "id")}${field("vault", "Obsidian vault name (for Open in source)", s.scope.vault || "")}<label><input name="checklists" type="checkbox" ${s.scope.checklists ? "checked" : ""}> Include opted-in checklists</label>`
+          ? `<p class="field-hint">${setup.obsidian ? "The server has a root folder." : "Set OBSIDIAN_ROOT on the server to the vault root."} Pencils imports only notes with a stable ID. A checklist must also have a stable block ID (^example).</p>${field("folder", "Folder in the configured root", s.scope.folder || ".")}${field("idField", "Stable note ID property", s.scope.idField || "id")}${field("vault", "Obsidian vault name (for Open in source)", s.scope.vault || "")}<label><input name="checklists" type="checkbox" ${s.scope.checklists ? "checked" : ""}> Include checklists that opt in</label>`
           : provider === "jira"
-            ? `<p class="field-hint">${setup.jira ? "OAuth app configured." : "Set JIRA_CLIENT_ID, JIRA_CLIENT_SECRET and APP_ORIGIN on the server."} Connect after saving; Show Jira sites gives the Cloud ID.</p>${field("cloudId", "Jira Cloud ID", s.scope.cloudId || "")}${field("jql", "Project/JQL scope", s.scope.jql || "project = DEMO ORDER BY key ASC")}`
-            : `<p class="field-hint">${setup.excel ? "Microsoft OAuth app configured." : "Set MS_CLIENT_ID, MS_CLIENT_SECRET, MS_TENANT and APP_ORIGIN on the server."} Read-only download of a selected .xlsx named table. Stable ID values must be unique; formulas cannot be IDs. Delegated Files.Read.All consent may require an administrator.</p>${["driveId", "itemId", "table", "idColumn"].map((k) => field(k, { driveId: "SharePoint drive ID", itemId: "Workbook item ID", table: "Named table", idColumn: "Stable ID column" }[k], s.scope[k] || "")).join("")}`;
+            ? `<p class="field-hint">${setup.jira ? "The OAuth app is configured." : "Set JIRA_CLIENT_ID, JIRA_CLIENT_SECRET and APP_ORIGIN on the server."} Save first. Then connect. Show Jira sites gives the Cloud ID.</p>${field("cloudId", "Jira Cloud ID", s.scope.cloudId || "")}${field("jql", "Project/JQL scope", s.scope.jql || "project = DEMO ORDER BY key ASC")}`
+            : `<p class="field-hint">${setup.excel ? "The Microsoft OAuth app is configured." : "Set MS_CLIENT_ID, MS_CLIENT_SECRET, MS_TENANT and APP_ORIGIN on the server."} Pencils downloads a named table of an .xlsx file, read-only. Each stable ID value must be unique. A formula cannot be an ID. The delegated Files.Read.All consent can need an administrator.</p>${["driveId", "itemId", "table", "idColumn"].map((k) => field(k, { driveId: "SharePoint drive ID", itemId: "Workbook item ID", table: "Named table", idColumn: "Stable ID column" }[k], s.scope[k] || "")).join("")}`;
       for (const checkbox of form.querySelectorAll('[name^="cap:"]')) {
         const cap = checkbox.name.slice(4);
         checkbox.disabled =
@@ -156,7 +156,7 @@ export function projectSources(ctx) {
       .querySelector(".dialog-body")
       .insertAdjacentHTML(
         "afterbegin",
-        `<section class="source-task"><strong>${esc(sourceLabel(t))}</strong> · ${esc(source.availability)}<p>Assignee, status, priority and dates can be edited in Pencils. Those edits stay local and survive sync. Title and type follow the source.</p>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open in source ↗</a>` : ""} ${action("publish", "Publish to source", source.id)}${source.description ? `<details><summary>Source description</summary><pre class="source-description">${esc(source.description)}</pre></details>` : ""}<small>Last synced ${esc(source.synced)}</small></section>`,
+        `<section class="source-task"><strong>${esc(sourceLabel(t))}</strong> · ${esc(source.availability)}<p>You can edit the assignee, status, priority and dates in Pencils. Those edits stay local and stay after a sync. Title and type follow the source.</p>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open in source ↗</a>` : ""} ${action("publish", "Publish to source", source.id)}${source.description ? `<details><summary>Source description</summary><pre class="source-description">${esc(source.description)}</pre></details>` : ""}<small>Last synced ${esc(source.synced)}</small></section>`,
       );
     for (const key of sourceFields) {
       if (!sourceReadOnly(t, key)) continue;
@@ -191,7 +191,7 @@ export function projectSources(ctx) {
         "Turn on a write capability in Settings → Connections first.",
       );
     showDialog(
-      `<dialog class="dialog"><form id="source-publish">${dialogHead("Publish to source")}<div class="dialog-body"><p>Review this remote change to ${esc(sourceLabel(t))}. Provider permissions and required fields apply. Local annotations are not published.</p><label class="field">Action<select name="action">${actions.map((a) => `<option>${a}</option>`).join("")}</select></label>${field("title", "Title", t.title)}${field("accountId", "Jira account ID (assign)")}${field("transitionId", "Jira transition ID / Obsidian status")}${field("projectKey", "Jira project key (create)")}${field("issueTypeId", "Jira issue type ID (create)")}<label class="field">Comment<textarea name="text"></textarea></label><p class="form-error" role="alert"></p></div><div class="dialog-foot"><button class="button primary" type="submit">Publish change</button></div></form></dialog>`,
+      `<dialog class="dialog"><form id="source-publish">${dialogHead("Publish to source")}<div class="dialog-body"><p>Review this remote change to ${esc(sourceLabel(t))}. The permissions of the provider and its necessary fields apply. Pencils does not publish your local notes.</p><label class="field">Action<select name="action">${actions.map((a) => `<option>${a}</option>`).join("")}</select></label>${field("title", "Title", t.title)}${field("accountId", "Jira account ID (assign)")}${field("transitionId", "Jira transition ID / Obsidian status")}${field("projectKey", "Jira project key (create)")}${field("issueTypeId", "Jira issue type ID (create)")}<label class="field">Comment<textarea name="text"></textarea></label><p class="form-error" role="alert"></p></div><div class="dialog-foot"><button class="button primary" type="submit">Publish change</button></div></form></dialog>`,
       "source-publish",
     );
     const form = document.querySelector("#source-publish");
@@ -209,7 +209,7 @@ export function projectSources(ctx) {
             external_id: t.source.external_id,
           },
         });
-        toast("Published. Syncing the source…");
+        toast("Published. Pencils syncs the source now.");
         await api(`${at}/${id}/sync`, { method: "POST", body: {} });
         await refresh(false);
         await open();
@@ -232,7 +232,7 @@ export function projectSources(ctx) {
         if (ctx.openDiagnostics) return ctx.openDiagnostics();
         const data = await api("/diagnostics");
         showDialog(
-          `<dialog class="dialog wide-dialog">${dialogHead("Workspace diagnostics")}<div class="dialog-body"><p>Aggregated request timings and HTTP error categories; no request bodies, OAuth tokens or card content.</p><pre class="source-description">${esc(JSON.stringify(data, null, 2))}</pre>${action("rebuild-index", "Rebuild search index")}<p class="field-hint">Markdown and canvas files remain authoritative. Journal conflicts preserve both the external file and the staged backup under .pencils/journal.</p></div></dialog>`,
+          `<dialog class="dialog wide-dialog">${dialogHead("Workspace diagnostics")}<div class="dialog-body"><p>Totals of request times and HTTP error types. There are no request bodies, OAuth tokens or card content.</p><pre class="source-description">${esc(JSON.stringify(data, null, 2))}</pre>${action("rebuild-index", "Rebuild search index")}<p class="field-hint">Markdown and canvas files are the master copy. After a journal conflict, Pencils keeps the external file and the staged backup under .pencils/journal.</p></div></dialog>`,
           "diagnostics",
         );
         return;
@@ -311,14 +311,14 @@ export function projectSources(ctx) {
         }
         if (a === "resources") {
           showDialog(
-            `<dialog class="dialog">${dialogHead("Accessible Jira sites")}<div class="dialog-body">${result.map((r) => `<p>${esc(r.name)}<br><code>${esc(r.id)}</code><br>${esc(r.url)}</p>`).join("")}</div></dialog>`,
+            `<dialog class="dialog">${dialogHead("Jira sites you can open")}<div class="dialog-body">${result.map((r) => `<p>${esc(r.name)}<br><code>${esc(r.id)}</code><br>${esc(r.url)}</p>`).join("")}</div></dialog>`,
             "sources-resources",
           );
           return;
         }
         if (a === "preview") {
           showDialog(
-            `<dialog class="dialog wide-dialog">${dialogHead("Source mapping preview")}<div class="dialog-body"><p>${result.count} ${result.count === 1 ? "record" : "records"}. First ${result.sample.length} shown. No cards have been changed.</p><table><thead><tr><th>ID</th>${sourceFields.map((k) => `<th>${esc(k)}</th>`).join("")}</tr></thead><tbody>${result.sample.map((r) => `<tr><td>${esc(r.key || r.id)}</td>${sourceFields.map((k) => `<td>${esc(r[k])}</td>`).join("")}</tr>`).join("")}</tbody></table></div></dialog>`,
+            `<dialog class="dialog wide-dialog">${dialogHead("Source mapping preview")}<div class="dialog-body"><p>${result.count} ${result.count === 1 ? "record" : "records"}. First ${result.sample.length} shown. No card changed.</p><table><thead><tr><th>ID</th>${sourceFields.map((k) => `<th>${esc(k)}</th>`).join("")}</tr></thead><tbody>${result.sample.map((r) => `<tr><td>${esc(r.key || r.id)}</td>${sourceFields.map((k) => `<td>${esc(r[k])}</td>`).join("")}</tr>`).join("")}</tbody></table></div></dialog>`,
             "sources-preview",
           );
           return;

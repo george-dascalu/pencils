@@ -56,7 +56,7 @@ test("a document's text changed in both pages is refused in the second, which ke
   await text(page).fill("Text from page A.");
   await expect.poll(async () => (await savedDocument(doc.id)).body).toBe("Text from page A.");
   await text(other).fill("Text from page B.");
-  await expect(other.locator("[data-document-save]")).toHaveText("This document changed elsewhere. Review your pending save.");
+  await expect(other.locator("[data-document-save]")).toHaveText("This document changed elsewhere. Review your unsaved edits.");
   await expect(other.locator("[data-document-recovery]")).toBeVisible();
   await expect(text(other)).toContainText("Text from page B.");
   expect((await savedDocument(doc.id)).body).toBe("Text from page A.");
@@ -112,7 +112,7 @@ test("a document's text from one page survives a rename and later typing in the 
   await expect(text(other)).toContainText("Shared text.");
   // Page B still shows the old text. An edit of it is an edit of that old text: it goes to review.
   await other.keyboard.type(" Then page B.");
-  await expect(other.locator("[data-document-save]")).toHaveText("This document changed elsewhere. Review your pending save.");
+  await expect(other.locator("[data-document-save]")).toHaveText("This document changed elsewhere. Review your unsaved edits.");
   await expect(text(other)).toContainText("Shared text. Then page B.");
   expect((await savedDocument(doc.id)).body).toBe("Text from page A.");
 });
@@ -135,14 +135,14 @@ async function oldText(page, other) {
 async function staleEdit(page, other) {
   const doc = await oldText(page, other);
   await other.keyboard.type(" Then page B.");
-  await expect(other.locator("[data-document-save]")).toHaveText("This document changed elsewhere. Review your pending save.");
+  await expect(other.locator("[data-document-save]")).toHaveText("This document changed elsewhere. Review your unsaved edits.");
   await other.locator("[data-document-recovery]").click();
   await expect(other.locator(".recovery-item .conflict-values")).toContainText("Text from page A.");
   return doc;
 }
 // After the review the document shows the text that is in the file, and typing continues from it.
 async function continues(other, doc, shown, typed) {
-  await expect(other.getByText("No pending saves in this browser.")).toBeVisible();
+  await expect(other.getByText("No unsaved changes in this browser.")).toBeVisible();
   await other.locator("[data-action=dialog-close]").first().click();
   await expect(text(other)).toContainText(shown);
   await expect(other.locator("[data-document-save-problem]")).toBeHidden();
@@ -196,9 +196,9 @@ async function stalePane(page, other) {
 
 test("after 'Use server edits' for the document in the second pane, the pane shows the other page's text", async ({ page, other }) => {
   const { paned, pane, content } = await stalePane(page, other);
-  await pane.getByRole("button", { name: "Review pending save", exact: true }).click();
+  await pane.getByRole("button", { name: "Review unsaved edits", exact: true }).click();
   await other.locator("[data-feature=resolve-remote]").click();
-  await expect(other.getByText("No pending saves in this browser.")).toBeVisible();
+  await expect(other.getByText("No unsaved changes in this browser.")).toBeVisible();
   await other.locator("[data-action=dialog-close]").first().click();
   // The pane shows the file's text: one more key must not send the draft that the review dropped.
   await expect(content).toContainText("Text from page A.");

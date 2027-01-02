@@ -59,7 +59,7 @@ export function relationshipChanges(
   if (!current || (!target && !remove))
     throw Error("This card is no longer available.");
   if (id === targetId && !remove)
-    throw Error("A card cannot be related to itself.");
+    throw Error("A card cannot have a relation with itself.");
   if (target?.project && current.project && target.project !== current.project && !remove)
     throw Error("Both cards must be in the same project.");
   const listChange = (owner, field, value) => ({
@@ -80,7 +80,7 @@ export function relationshipChanges(
     let ancestor = parent;
     while (ancestor) {
       if (seen.has(ancestor.id))
-        throw Error("This would create a parent/child cycle.");
+        throw Error("This will make a parent/child cycle.");
       seen.add(ancestor.id);
       ancestor = tasks.find((task) => task.id === ancestor.parent);
     }
@@ -91,7 +91,7 @@ export function relationshipChanges(
     const prerequisite = kind === "blocks" ? id : targetId;
     if (!dependant) throw Error("This card is no longer available.");
     if (!remove && dependencyCycle(tasks, dependant.id, prerequisite))
-      throw Error("This would create a blocking cycle.");
+      throw Error("This will make a cycle of blocked cards.");
     return [listChange(dependant, "dependencies", prerequisite)];
   }
   if (kind === "related") {

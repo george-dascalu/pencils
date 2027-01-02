@@ -152,7 +152,7 @@ test("custom workflows, typed fields, saved views, dependencies and recurrence s
         revision: task.revision,
         fields: { points: "bad" },
       }),
-    /Invalid value/,
+    /The value for .* is not correct/,
   );
   const done = await store.updateTask(project.id, task.id, {
     revision: task.revision,
@@ -241,7 +241,7 @@ test("Markdown import preserves arbitrary properties, aliases, body and safe att
   );
   await assert.rejects(
     () => store.attachment(p.id, "../../outside"),
-    /Invalid attachment/,
+    /attachment is not correct/,
   );
   await assert.rejects(
     () => store.attach(p.id, { name: "bad.html", data: "YQ==" }),

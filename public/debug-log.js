@@ -22,7 +22,7 @@ export function describe(value) {
   try {
     return value instanceof Error ? value.message : typeof value === "string" ? value : String(value);
   } catch {
-    return "(a value that can't be shown)";
+    return "(a value that Pencils cannot show)";
   }
 }
 // Never throws: recording a failure mustn't hide the failure.

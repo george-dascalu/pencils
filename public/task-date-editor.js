@@ -68,7 +68,7 @@ export function taskDateEditor(ctx) {
     panel.setAttribute("aria-label", `Dates for ${value.key || ""} ${value.title}`.trim());
     panel.innerHTML = `<form id="task-dates-form" novalidate>
       ${taskDateRangeHTML(value, esc, { sourceDue, noTimes: outside && sourceReadOnly(value, "start_time") })}
-      ${sourceDue ? '<p id="task-dates-source" class="field-hint">The due date is managed by the connected source.</p>' : ""}
+      ${sourceDue ? '<p id="task-dates-source" class="field-hint">The connected source manages the due date.</p>' : ""}
       ${chooseOnTimeline && !sourceDue ? '<button type="button" class="text-link" data-task-dates-pick>Choose on timeline</button>' : ""}
       <p class="form-error" role="alert" hidden></p>
       ${datesFootHTML(!sourceDue)}
@@ -126,7 +126,7 @@ export function taskDateEditor(ctx) {
         const pending = ctx.sync?.entries.get(url);
         if (pending?.blocked || pending?.conflict)
           throw new Error(
-            pending.error || "The date changes need review in Recovery.",
+            pending.error || "Review the date changes in Recovery.",
           );
       } catch (failure) {
         if (generation !== current.generation) return;

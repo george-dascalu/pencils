@@ -236,7 +236,7 @@ export function taskAttachments(
     event.preventDefault();
     event.stopImmediatePropagation();
     status.textContent =
-      "Wait for the files to finish attaching before continuing.";
+      "Wait until Pencils attaches the files. Then continue.";
     status.scrollIntoView({ block: "nearest" });
   }
   function finalise(event) {

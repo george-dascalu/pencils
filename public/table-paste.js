@@ -31,7 +31,7 @@ export function preparePaste(
   for (let r = 0; r < rows.length; r++) {
     const task = targets[r];
     if (!task) {
-      errors.push(`Row ${r + 1}: add enough card rows before pasting.`);
+      errors.push(`Row ${r + 1}: add enough card rows before you paste.`);
       continue;
     }
     if (readOnlyCard(task)) {
@@ -56,7 +56,7 @@ export function preparePaste(
         continue;
       }
       if (mapping.indexOf(key) !== c) {
-        fieldError(r, key, "a column may only be mapped once.");
+        fieldError(r, key, "use each column only one time.");
         continue;
       }
       if (key === "status" && !text && !hasStatus(config, task.type)) continue;
@@ -94,7 +94,7 @@ export function preparePaste(
           fieldError(
             r,
             key,
-            "enter a valid number (estimates must be non-negative).",
+            "enter a valid number (an estimate must be 0 or more).",
           );
       }
       if (["start", "due"].includes(key) || field?.type === "date") {
@@ -142,7 +142,7 @@ export function preparePaste(
     while (parent) {
       if (seen.has(parent)) {
         errors.push(
-          `${task.key || task.title}: the parent would create a cycle.`,
+          `${task.key || task.title}: this parent makes a cycle.`,
         );
         break;
       }
@@ -152,7 +152,7 @@ export function preparePaste(
       if (!ancestor && all.homes && !("parent" in (patches.get(child.id) || {}))) break;
       if (!ancestor || ancestor.project !== task.project) {
         errors.push(
-          `${task.key || task.title}: parent must be a card ID in this project.`,
+          `${task.key || task.title}: the parent must be a card ID in this project.`,
         );
         break;
       }

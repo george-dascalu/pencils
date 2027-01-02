@@ -25,7 +25,7 @@ if (
     host = process.env.HOST || "0.0.0.0";
   server.listen(port, host, () =>
     console.log(
-      `Pencils is ready at ${tls ? "https" : "http"}://localhost:${port}\nVault: ${store.root}\nListening on ${host}`,
+      `Pencils is ready at ${tls ? "https" : "http"}://localhost:${port}\nVault: ${store.root}\nPencils listens on ${host}`,
     ),
   );
   const shutdown = () => {

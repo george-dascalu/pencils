@@ -140,7 +140,7 @@ export function tableTools(ctx) {
     const p = preferences(),
       fields = offeredFields(state.config),
       count = p.filters.filter(activeTableFilter).length;
-    const groups = `${[0, 1].map((i) => `<label class="field">${i ? "Then group by" : "Group by"}<select data-table-group="${i}" aria-label="${i ? "Then group by" : "Group table by"}" ${i && !p.groups[0] ? "disabled" : ""}><option value="">None</option>${fieldOptions(p.groups[i], p.groups)}</select></label>`).join("")}<div class="table-rule"><button class="button small" data-table-action="expand">Expand all</button><button class="button small" data-table-action="collapse">Collapse all</button></div><button type="button" class="button small" data-table-action="clear-groups" ${p.groups.length ? "" : "disabled"}>Reset grouping</button>`;
+    const groups = `${[0, 1].map((i) => `<label class="field">${i ? "Then group by" : "Group by"}<select data-table-group="${i}" aria-label="${i ? "Then group by" : "Group table by"}" ${i && !p.groups[0] ? "disabled" : ""}><option value="">None</option>${fieldOptions(p.groups[i], p.groups)}</select></label>`).join("")}<div class="table-rule"><button class="button small" data-table-action="expand">Expand all</button><button class="button small" data-table-action="collapse">Collapse all</button></div><button type="button" class="button small" data-table-action="clear-groups" ${p.groups.length ? "" : "disabled"}>Reset groups</button>`;
     const sorts = `${p.sorts
       .map(
         (s, i) =>
@@ -151,7 +151,7 @@ export function tableTools(ctx) {
       )
       .join(
         "",
-      )}<button class="button small" data-table-action="add-sort" ${p.sorts.length >= 3 ? "disabled" : ""}>${icon("plus")}Add sort</button>${p.sorts.length ? '<button class="button small" data-table-action="clear-sorts">Clear sorting</button>' : ""}`;
+      )}<button class="button small" data-table-action="add-sort" ${p.sorts.length >= 3 ? "disabled" : ""}>${icon("plus")}Add sort</button>${p.sorts.length ? '<button class="button small" data-table-action="clear-sorts">Clear sort</button>' : ""}`;
     const available = fields.filter(
       (f) => !p.filters.some((x) => x.field === f.key),
     );

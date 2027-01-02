@@ -15,13 +15,13 @@ export function directory(people = [], teams = []) {
     teamIds = new Set();
   const cleanedPeople = list(people, "People").map((p) => {
     if (!p || !id(p.id) || personIds.has(p.id))
-      fail("Every person needs a unique ID.");
+      fail("Every person must have a unique ID.");
     if (
       typeof p.name !== "string" ||
       !p.name.trim() ||
       p.name.trim().length > 100
     )
-      fail("Person names must contain 1–100 characters.");
+      fail("Person names must have 1–100 characters.");
     const name = p.name.trim();
     if (names.has(name.toLowerCase()))
       fail("Use distinct names for people in an organisation.");
@@ -52,7 +52,7 @@ export function directory(people = [], teams = []) {
       working_days.some((d) => !Number.isInteger(d) || d < 0 || d > 6) ||
       new Set(working_days).size !== working_days.length
     )
-      fail("Working days must be distinct weekdays.");
+      fail("Work days must be different weekdays.");
     const time_off = p.time_off ?? [];
     if (
       !Array.isArray(time_off) ||
@@ -65,7 +65,7 @@ export function directory(people = [], teams = []) {
           new Date(d).toISOString().slice(0, 10) !== d,
       )
     )
-      fail("Time off must contain up to 366 dates in YYYY-MM-DD format.");
+      fail("Time off must have up to 366 dates in YYYY-MM-DD format.");
     const short_name = p.short_name ?? "";
     if (typeof short_name !== "string" || [...short_name.trim()].length > 3)
       fail("Short names must have at most three characters.");
@@ -82,13 +82,13 @@ export function directory(people = [], teams = []) {
   const teamNames = new Set();
   const cleanedTeams = list(teams, "Teams", 100).map((t) => {
     if (!t || !id(t.id) || teamIds.has(t.id))
-      fail("Every team needs a unique ID.");
+      fail("Every team must have a unique ID.");
     if (
       typeof t.name !== "string" ||
       !t.name.trim() ||
       t.name.trim().length > 100
     )
-      fail("Team names must contain 1–100 characters.");
+      fail("Team names must have 1–100 characters.");
     const name = t.name.trim();
     if (teamNames.has(name.toLowerCase()))
       fail("Team names must be unique within an organisation.");

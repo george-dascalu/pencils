@@ -19,7 +19,7 @@ export function formatMonth(value) {
 
 export function formatDateTime(value) {
   const date = new Date(value);
-  if (!value || Number.isNaN(date.getTime())) return "Date unavailable";
+  if (!value || Number.isNaN(date.getTime())) return "Date not available";
   return `${date.toLocaleDateString(undefined, dayOptions(date))}, ${formatTime(date)}`;
 }
 export const formatTime = (value) => new Date(value).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });

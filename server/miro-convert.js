@@ -185,7 +185,7 @@ export function convertMiro(snapshot, options, config, people = []) {
       y += g.y;
     }
     if (![x, y, w, h].every(Number.isFinite) || w < 1 || h < 1)
-      throw new Problem(400, "Miro returned invalid object dimensions.");
+      throw new Problem(400, "Miro returned object dimensions that are not valid.");
     const result = {
       x,
       y,
@@ -235,7 +235,7 @@ export function convertMiro(snapshot, options, config, people = []) {
           `${data.shape || "Unknown shape"} becomes a rectangle with its original label.`,
         );
       if (Number(style.fillOpacity) < 1)
-        notice(item, "Fill transparency is approximated with a solid colour.");
+        notice(item, "Pencils uses a solid colour for a transparent fill.");
     } else if (item.type === "frame")
       Object.assign(n, {
         type: "frame",
@@ -269,14 +269,14 @@ export function convertMiro(snapshot, options, config, people = []) {
       if (n.draft.start && n.draft.due && n.draft.start > n.draft.due) {
         notice(
           item,
-          "Start date is after the due date; the start date was omitted.",
+          "The start date is after the due date. Pencils did not import the start date.",
         );
         n.draft.start = null;
       }
       if (remoteAssignee && !person)
         notice(
           item,
-          `Assignee ${member?.name || remoteAssignee} is unmatched; the card will be unassigned.`,
+          `No person matches assignee ${member?.name || remoteAssignee}. The card will have no assignee.`,
         );
       if (data.fields?.length)
         n.text +=
@@ -290,7 +290,7 @@ export function convertMiro(snapshot, options, config, people = []) {
       if (item.type === "app_card")
         notice(
           item,
-          "App card copied as a local card; its external integration is not imported.",
+          "Pencils copied the app card as a local card. It does not import the external integration.",
         );
     } else if (
       ["image", "document"].includes(item.type) &&
@@ -325,7 +325,7 @@ export function convertMiro(snapshot, options, config, people = []) {
       notice(
         item,
         item.mediaError ||
-          `${item.type} cannot be read as an editable object; a link at its original position is kept.`,
+          `Pencils cannot read ${item.type} as an editable object. It keeps a link at its original position.`,
         "placeholder",
       );
     }
@@ -339,13 +339,13 @@ export function convertMiro(snapshot, options, config, people = []) {
       if (style.color)
         notice(
           item,
-          "Text colour follows the Pencils theme for readability.",
+          "The text colour follows the Pencils theme, so you can read it.",
           "style",
         );
       if (style.fontFamily)
         notice(
           item,
-          "Text uses the available Pencils font; line wrapping may differ.",
+          "The text uses the available Pencils font. The lines can break at other places.",
           "style",
         );
     }
@@ -359,7 +359,7 @@ export function convertMiro(snapshot, options, config, people = []) {
       if (!selected || ids.has(from) || ids.has(to))
         notice(
           c,
-          "Connector omitted because one or both endpoints are unavailable or outside the selected frames.",
+          "Pencils left out a connector, because one or both of its ends are not there or are outside the selected frames.",
           "skipped",
         );
       continue;
@@ -395,7 +395,7 @@ export function convertMiro(snapshot, options, config, people = []) {
       c.isSupported === false ||
       [s.startStrokeCap, s.endStrokeCap].some((v) => v && !caps[v])
     )
-      notice(c, "Connector routing or arrow decoration is approximated.");
+      notice(c, "The path or the arrow of the connector is only approximately the same.");
     edges.push(edge);
   }
   if (nodes.length) {

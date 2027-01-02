@@ -37,7 +37,7 @@ export function folderTree({ kind, label, placeholder, glyph, state, api, esc, i
     // An item with a menu (documents) has ⋯ beside it, as folders do.
     const link = d => `<button type="button" draggable="true" class="document-link ${d.id === current ? "active" : ""}" ${attr("open")}="${esc(d.id)}" ${d.id === current ? 'aria-current="page"' : ""} title="${esc([name(d.folder), d.title].filter(Boolean).join(" / "))}">${icon(typeof glyph === "function" ? glyph(d) : glyph)}<span>${esc(d.title)}</span></button>`;
     const item = d => `<li><div class="document-item-row" data-tree-row="item:${esc(d.id)}">${link(d)}${itemMenu ? `<button type="button" class="icon-button" ${attr("item-menu")}="${esc(d.id)}" aria-label="Actions for ${esc(d.title)}" title="More actions">${icon("more")}</button>` : ""}</div></li>`;
-    if (query) return list.map(item).join("") || `<li class="document-explorer-empty">No matching ${plural}.</li>`;
+    if (query) return list.map(item).join("") || `<li class="document-explorer-empty">No ${plural} match.</li>`;
     const branch = (parent, seen = new Set()) => orderedEntries(folders(), list, state.project?.[`${kind}_order`], parent).filter(e => !seen.has(e.key)).map(({ what, key, value: f }) => what === "item" ? item(f) : `<li><div class="document-folder-row ${active === f.id ? "active" : ""}" data-tree-row="${esc(key)}" ${attr("folder-drop")}="${esc(f.id)}"><button type="button" draggable="true" class="document-link" ${attr("folder")}="${esc(f.id)}" aria-expanded="${!closed.has(f.id)}" title="${esc(name(f.id))} · Drag to move">${icon("chevron")}${icon("folder")}<span>${esc(f.title)}</span></button><button type="button" class="icon-button" ${attr("folder-edit")}="${esc(f.id)}" aria-label="Edit ${esc(f.title)} folder" title="Edit folder">${icon("more")}</button></div><ul ${closed.has(f.id) ? "hidden" : ""}>${branch(f.id, new Set([...seen, key]))}</ul></li>`).join("");
     return branch(null) || `<li class="document-explorer-empty">No ${plural} yet.</li>`;
   }
@@ -95,7 +95,7 @@ export function folderTree({ kind, label, placeholder, glyph, state, api, esc, i
           const next = list.filter(f => f.id !== folderId);
           if (!remove) next.push({ id: folderId, title: values.get("title"), parent: values.get("parent") || null });
           else if (snapshot[plural].some(d => d.folder === id) || list.some(f => f.parent === id))
-            throw Error(`Move this folder's ${plural} and subfolders before deleting it.`);
+            throw Error(`Move this folder's ${plural} and subfolders before you delete it.`);
           return next;
         });
         if (!changed) return;

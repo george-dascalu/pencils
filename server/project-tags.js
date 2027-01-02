@@ -11,7 +11,7 @@ export async function editTag(store, project, input) {
   const file = store.file(project, "project"), current = await store.read(file);
   store.checkRevision(current, input.revision);
   const { items, warnings } = await store.children(project, "tasks");
-  if (warnings.length) throw new Problem(409, "Repair unreadable cards before changing tags.");
+  if (warnings.length) throw new Problem(409, "Repair the cards that Pencils cannot read before you change tags.");
   let count = 0;
   for (const task of items.filter((t) => (t.tags || []).includes(from))) {
     const tags = [...new Set(task.tags.flatMap((t) => (t === from ? (to ? [to] : []) : [t])))];

@@ -255,7 +255,7 @@ export function taskModalControls(ctx, form, restoreVersion) {
               const rendered = document.createElement("div");
               rendered.innerHTML = taskHistoryHTML(previous ? [previous] : [], { ...version, current: !!row.current }, ctx, true);
               details.innerHTML = rendered.querySelector("details").innerHTML;
-            } catch (error) { loaded = false; details.querySelector('[role="status"]').textContent = error.message + " Close and reopen to retry."; }
+            } catch (error) { loaded = false; details.querySelector('[role="status"]').textContent = error.message + " Close it and open it again to retry."; }
           });
           content.append(details);
           if (row.current) details.open = true;

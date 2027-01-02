@@ -530,7 +530,7 @@ test("a grid's edit while a rename waits stops when the server refuses the read 
 test("a grid's edit while a rename waits, whose read of the file finds an ended session, is joined after the sign-in",async t=>{
   const {queue}=setup(t),remote={now:{...tableRecord,table:sheet([0,0,'Theirs']),revision:'theirs'}};keepsWorkbook(queue,remote);queue.namespace='me';
   const {record,online}=await renameWaits(queue,remote);let calls=0;
-  queue.api=async()=>{calls++;throw Object.assign(Error('Please sign in to continue.'),{status:401});};
+  queue.api=async()=>{calls++;throw Object.assign(Error('Sign in to continue.'),{status:401});};
   await queue.enqueue(url,...tableEdit(record,sheet([1,1,'Mine']),sheet()));queue.retry();
   assert.deepEqual([calls,queue.entries.get(url).blocked,queue.entries.get(url).signIn],[1,true,true]);
   // The page starts again after the sign-in: the stored edit still knows what the grid showed.
@@ -591,7 +591,7 @@ test("a grid's edit of a record with no workbook, while a rename is in flight, i
 
 test('an ended session holds the edit without retries, and the next start sends it',async t=>{
   const {queue,saved,intervals}=setup(t);queue.namespace='me';let calls=0;
-  queue.api=async()=>{calls++;const error=Error('Please sign in to continue.');error.status=401;throw error;};
+  queue.api=async()=>{calls++;const error=Error('Sign in to continue.');error.status=401;throw error;};
   await queue.enqueue(url,base,{body:'Kept'});intervals[0].fn();
   assert.equal(calls,1);assert.equal(queue.entries.get(url).blocked,true);
   // The page starts again after the sign-in.
@@ -601,7 +601,7 @@ test('an ended session holds the edit without retries, and the next start sends 
 });
 test('an edit that the server refused for another reason stays held at the next start',async t=>{
   const {queue}=setup(t);queue.namespace='me';let calls=0;
-  queue.api=async()=>{calls++;const error=Error('Please sign in to continue.');error.status=401;throw error;};
+  queue.api=async()=>{calls++;const error=Error('Sign in to continue.');error.status=401;throw error;};
   await queue.enqueue(url,base,{body:'First'});
   queue.api=async()=>{calls++;const error=Error('Gone');error.status=404;throw error;};
   await queue.enqueue(url,base,{body:'Second'});
@@ -624,7 +624,7 @@ test('a stored board edit whose board the server refuses is held, as a refused s
 });
 test('an edit that waited for a sign-in goes when the person is signed in again without a new start',async t=>{
   const {queue}=setup(t),u='/api/projects/p/tasks/t',old={id:'t',revision:'base',title:'Old'};queue.namespace='me';
-  queue.api=async()=>{const error=Error('Please sign in to continue.');error.status=401;throw error;};
+  queue.api=async()=>{const error=Error('Sign in to continue.');error.status=401;throw error;};
   await queue.enqueue(u,old,{title:'New'}).catch(()=>{});
   const entry=queue.entries.get(u);assert.equal(entry.blocked,true);assert.equal(entry.signIn,true);
   // Another tab signed in: the cookie is good again.

@@ -114,7 +114,7 @@ export function boardComments(ctx, author, uid, adapter = null) {
     const context = panel.querySelector(".comment-reply-context");
     context.hidden = !parent;
     context.querySelector("span").textContent = parent
-      ? `Replying to ${parent.author || "Workspace"}`
+      ? `Reply to ${parent.author || "Workspace"}`
       : "";
     const field = panel.querySelector("textarea");
     field.placeholder = parent ? "Write a reply…" : "Write a comment…";
@@ -188,7 +188,7 @@ export function boardComments(ctx, author, uid, adapter = null) {
     }
     const renderComment = ({ comment: c, depth }) => {
           const parent = byId.get(c.replyTo);
-          const quote = parent ? `<button type="button" class="comment-reply-quote" data-comment-jump="${esc(parent.id)}" aria-label="${esc(parent.deleted ? 'Go to deleted comment' : `Go to comment by ${parent.author || 'Workspace'}: ${replyPreview(parent)}`)}">${icon('reply')}${parent.deleted ? '' : authorName(parent.author)}<span class="comment-quote-text">${esc(replyPreview(parent))}</span></button>` : c.replyTo ? '<span class="comment-reply-label">Original comment unavailable</span>' : '';
+          const quote = parent ? `<button type="button" class="comment-reply-quote" data-comment-jump="${esc(parent.id)}" aria-label="${esc(parent.deleted ? 'Go to deleted comment' : `Go to comment by ${parent.author || 'Workspace'}: ${replyPreview(parent)}`)}">${icon('reply')}${parent.deleted ? '' : authorName(parent.author)}<span class="comment-quote-text">${esc(replyPreview(parent))}</span></button>` : c.replyTo ? '<span class="comment-reply-label">Original comment not available</span>' : '';
           const reactionButton = ([emoji, label]) => {
             const people = (c.reactions || []).filter(r => r.emoji === emoji);
             const active = people.some(r => r.actor === actorId);
@@ -236,7 +236,7 @@ export function boardComments(ctx, author, uid, adapter = null) {
     // An embedded composer must not participate in task-form validation.
     // `adapter.context()` may add a line under the heading, such as the text a thread is about.
     panel.innerHTML = `<header class="board-comments-head"><strong>Comments</strong><button type="button" class="icon-button" data-comments-close aria-label="Close comments">${icon("close")}</button></header>${adapter?.context ? '<div class="board-comments-context"></div>' : ""}<div class="board-comments-list" role="log" aria-label="Object comments" aria-live="polite"></div><${embedded ? "div" : "form"} id="board-comment-form"><div class="comment-reply-context" hidden><span></span><button type="button" class="icon-button" data-comment-reply-cancel aria-label="Cancel reply" title="Cancel reply">${icon("close")}</button></div><div class="comment-rich-tools task-rich-tools" role="toolbar" aria-label="Format comment">${richToolbar(icon, { alignment: null, previewAction: "data-rich-preview", idPrefix: "comment", responsive: true })}</div><div class="inline-rich comment-input canvas-markdown" contenteditable="true" role="textbox" aria-label="Comment" aria-multiline="true" data-placeholder="Write a comment…" spellcheck="true"></div><textarea class="markdown-source hidden" id="board-comment-text" name="text" ${embedded ? 'form="task-comment-composer"' : ""} aria-label="Comment Markdown" rows="3" maxlength="10000" placeholder="Write a comment…"></textarea><div class="inline-preview canvas-markdown hidden"></div><p class="comment-compose-error" role="alert" hidden></p><button class="button primary small comment-send" data-comment-submit type="${embedded ? "button" : "submit"}" aria-label="Add comment" title="Add comment">${icon("send")}</button></${embedded ? "div" : "form"}>`;
-    if (!embedded) panel.insertAdjacentHTML('beforeend', '<button type="button" class="comment-panel-resize" data-comments-resize aria-label="Resize comments" title="Drag to resize comments, or use arrow keys"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m9 20 11-11m-5 11 5-5"/></svg></button>');
+    if (!embedded) panel.insertAdjacentHTML('beforeend', '<button type="button" class="comment-panel-resize" data-comments-resize aria-label="Resize comments" title="Drag or use the arrow keys to resize the comments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m9 20 11-11m-5 11 5-5"/></svg></button>');
     bindResize();
     const draft = drafts.get(key());
     replyTo = draft?.replyTo || null;
@@ -334,7 +334,7 @@ export function boardComments(ctx, author, uid, adapter = null) {
         text = field.value.trim();
       const error = panel.querySelector('.comment-compose-error');
       const empty = panel.querySelector('#board-comment-form').dataset.editorMode === 'rich' && !panel.querySelector('.inline-rich').textContent.trim();
-      error.textContent = text.length > 10000 ? 'Comments can contain up to 10,000 characters.' : !text || empty ? 'Write a comment before sending.' : '';
+      error.textContent = text.length > 10000 ? 'A comment can have a maximum of 10,000 characters.' : !text || empty ? 'Write a comment before you send it.' : '';
       error.hidden = !error.textContent;
       if (error.textContent || !node()) { focusComposer(); return; }
       const replies = replyTo && panel.querySelector(`[data-comment-id="${CSS.escape(replyTo)}"]`)?.closest('.comment-thread')?.querySelector('.comment-thread-replies');

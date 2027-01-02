@@ -46,7 +46,7 @@ export function documentSearchPanel(view, icon, onMatch = () => {}) {
     const selection = view.state.selection.main;
     const selected = ranges.findIndex(r => r.from === selection.from && r.to === selection.to);
     queueMicrotask(()=>dom.isConnected&&onMatch(selected>=0?selection.from:null,selected>=0?selection.to:null));
-    count.textContent = !query.search ? '' : !query.valid ? 'Invalid pattern' : !total ? 'No matches' : `${selected < 0 ? 0 : selected + 1}/${total}${limited ? '+' : ''}`;
+    count.textContent = !query.search ? '' : !query.valid ? 'Pattern is not valid' : !total ? 'No matches' : `${selected < 0 ? 0 : selected + 1}/${total}${limited ? '+' : ''}`;
     find.setAttribute('aria-invalid', String(!!query.search && !query.valid));
     for (const name of ['prev','next','select','replace','replaceAll']) dom.querySelector(`button[name=${name}]`).disabled = !total;
   }

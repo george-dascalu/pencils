@@ -20,7 +20,7 @@ export const notesTag = (value) => String(value || "").trim().replace(/^#+/, "")
 export function notesPlace({ folder, tag }) {
   const place = { folder: notesFolder(folder), tag: notesTag(tag) };
   if (!place.folder && !place.tag) throw new Problem(400, "Enter a folder, a tag, or both.");
-  if (/(^|\/)\./.test(place.folder) || place.folder.length > 500) throw new Problem(400, "Enter a folder of this vault, for example Reading/Books.");
+  if (/(^|\/)\./.test(place.folder) || place.folder.length > 500) throw new Problem(400, "Enter a folder of this vault, for example Library/Books.");
   if (/[\s#,]/.test(place.tag) || place.tag.length > 200) throw new Problem(400, "Enter one tag without spaces, for example book.");
   return place;
 }

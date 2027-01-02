@@ -100,7 +100,7 @@ export function selectionToolbar(
     const alignment = cell?.align || textAlignment(n);
     const textMenu = menu(
       "text-align",
-      cell ? "Text formatting" : "Text alignment",
+      cell ? "Text format" : "Text alignment",
       icon(cell ? "text" : `text-${alignment}`),
       (cell
         ? `<strong>${gridSelectionLabel(state, n)} · ${selectedCells(state, n).length} cells</strong>`

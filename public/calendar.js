@@ -79,7 +79,7 @@ export function calendarView(ctx) {
   // Planner (the Week board until F0.23-59; `weekBoard` and `week-board` in the code) rows: a card field
   // or tag, or one row for every card (Group by: F0.21-91).
   let boardRows = storage.get("week-board-rows", "assignee");
-  const ROW_FIELDS = [["assignee", "Assignee", "person"], ["status", "Status", "status"], ["priority", "Priority", "flag"], ["type", "Card type", "task"], ["tags", "Tag", "tag"], ["daypart", "Time of day", "clock"], ["none", "No grouping", "list"]];
+  const ROW_FIELDS = [["assignee", "Assignee", "person"], ["status", "Status", "status"], ["priority", "Priority", "flag"], ["type", "Card type", "task"], ["tags", "Tag", "tag"], ["daypart", "Time of day", "clock"], ["none", "No groups", "list"]];
   const LAYOUTS = [["month", "Month", "calendar"], ["week", "Week", "clock"], ["board", "Planner", "table"], ["agenda", "Agenda", "list"]];
   const DAYS = [["1", "1 day", "days-1"], ["3", "3 days", "days-3"], ["5", "5 days (Mon–Fri)", "days-5"], ["7", "7 days", "days-7"]];
   const weekly = () => mode === "week" || mode === "board";
@@ -355,8 +355,8 @@ export function calendarView(ctx) {
     const filtered = !!(state.search?.trim() || (state.status && state.status !== "all") || (state.type && state.type !== "all") || Object.values(state.extraFilters || {}).some(Boolean));
     const noMatches = filtered && !tasks.length;
     const clear = '<button type="button" class="button soft" data-action="filters-reset">Clear filters</button>';
-    const empty = noMatches ? `<div class="calendar-empty"><p>No matching cards. Clear the filters to see the schedule.</p>${clear}</div>` : "";
-    const agendaEmpty = filtered ? `<div class="calendar-empty"><p>No matching cards scheduled in this period.</p>${clear}</div>` : '<p class="field-hint">No cards scheduled in this period.</p>';
+    const empty = noMatches ? `<div class="calendar-empty"><p>No cards match. Clear the filters to see the schedule.</p>${clear}</div>` : "";
+    const agendaEmpty = filtered ? `<div class="calendar-empty"><p>No cards that match are scheduled in this period.</p>${clear}</div>` : '<p class="field-hint">No cards scheduled in this period.</p>';
     const agenda = `<div class="calendar-agenda" data-keep-scroll="agenda-${from}-${to}">${groups.map(([day, items]) => `<section class="agenda-day${day === localDate() ? " today" : ""}" data-calendar-date="${day}"><h3><time datetime="${day}">${esc(format(day, { weekday: "long" }))}</time></h3>${items.map(t => row(t)).join("")}</section>`).join("") || (noMatches ? "" : agendaEmpty)}</div>`;
     // Week keeps date-only cards above the hourly schedule.
     // A draw before the last one's placement ran reuses its place: that grid isn't scrolled yet.

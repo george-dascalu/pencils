@@ -82,5 +82,5 @@ test("a card not yet created, or one the hierarchy lets hold no cards, can't cre
   await childPicker(page);
   await search(page).fill("Not allowed");
   await expect(create(page)).toBeDisabled();
-  await expect(create(page)).toContainText("task cannot parent");
+  await expect(create(page)).toContainText("task cannot be the parent");
 });

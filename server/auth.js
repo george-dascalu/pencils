@@ -60,7 +60,7 @@ export class Auth {
   }
   async save(input) {
     if (this.localUser?.username === input.username)
-      throw new Problem(400, "The automatic account is managed by server settings.");
+      throw new Problem(400, "The server settings manage the automatic account.");
     if (
       typeof input.username !== "string" ||
       !/^[a-zA-Z0-9_.-]{1,80}$/.test(input.username)
@@ -131,7 +131,7 @@ export class Auth {
     if (recent.length >= 10)
       throw new Problem(
         429,
-        "Too many login attempts. Try again in 15 minutes.",
+        "Too many tries to sign in. Try again in 15 minutes.",
       );
     recent.push(now);
     this.attempts.set(address, recent);
@@ -198,6 +198,6 @@ export class Auth {
   }
   admin(user) {
     if (!user?.admin)
-      throw new Problem(403, "Administrator access is required.");
+      throw new Problem(403, "Only an administrator can do this.");
   }
 }

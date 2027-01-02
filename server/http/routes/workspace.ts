@@ -81,7 +81,7 @@ export async function workspaceRoutes(ctx: RequestContext): Promise<unknown> {
       const p = (await store.read(store.file(subscription, "project"))).data;
       auth.require(user, p.organisation);
       if (!sourceAccess(user, p))
-        throw new Problem(403, "Private source project.");
+        throw new Problem(403, "This is a private source project.");
     }
     res.writeHead(200, {
       ...headers,
@@ -176,7 +176,7 @@ export async function workspaceRoutes(ctx: RequestContext): Promise<unknown> {
           ? record.data
           : (await store.read(store.file(record.data.project, "project"))).data;
       if (!sourceAccess(user, accessProject))
-        throw new Problem(403, "This project contains private source data.");
+        throw new Problem(403, "This project has private source data.");
     }
     // An earlier version can name a project that this person cannot open.
     const shown = (saved: Input) => (record.data.kind === "project" ? shownSources(ctx, saved) : saved);
@@ -314,5 +314,5 @@ export async function workspaceRoutes(ctx: RequestContext): Promise<unknown> {
     }
   }
 
-  throw new Problem(404, "Endpoint not found.");
+  throw new Problem(404, "Pencils cannot find this endpoint.");
 }

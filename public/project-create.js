@@ -8,8 +8,8 @@ export function projectCreateHTML({ state, esc, icon, colorPicker, dialogHead })
     <nav class="project-steps" aria-label="Project setup"><ol>${["Details", "Data sources", "Card types", "Statuses"].map((name, i) => `<li><button type="button" class="button" data-project-goto="${i + 1}" ${i ? "disabled" : 'aria-current="step"'}><span>${i + 1}</span> ${name}</button></li>`).join("")}</ol></nav>
     <div class="dialog-body"><div class="form-error hidden" role="alert"></div>
       <section data-project-step="1" class="project-create-details" aria-labelledby="project-step-1"><h3 id="project-step-1" class="sr-only" tabindex="-1">Project details</h3>
-        <label class="field">Project name<input name="title" placeholder="What are we working on?" maxlength="300" required autofocus></label>
-        <label class="field">Project key<input name="key" aria-label="Project key" placeholder="Automatic, e.g. WEB" pattern="[A-Za-z][A-Za-z0-9]{1,11}" maxlength="12" aria-describedby="project-key-status" autocapitalize="characters" spellcheck="false"><span id="project-key-status" class="field-hint project-key-status" data-key-status aria-live="polite"></span></label>
+        <label class="field">Project name<input name="title" placeholder="What do we work on?" maxlength="300" required autofocus></label>
+        <label class="field">Project key<input name="key" aria-label="Project key" placeholder="Automatic, for example WEB" pattern="[A-Za-z][A-Za-z0-9]{1,11}" maxlength="12" aria-describedby="project-key-status" autocapitalize="characters" spellcheck="false"><span id="project-key-status" class="field-hint project-key-status" data-key-status aria-live="polite"></span></label>
         <label class="field">Organisation<select name="organisation" required>${state.organisations.map(o => `<option value="${esc(o.id)}" ${o.id === state.organisation.id ? "selected" : ""}>${esc(o.title)}</option>`).join("")}</select></label>
         <label class="field">Description<textarea name="body" rows="2" placeholder="What is this project for?"></textarea></label>
         <div class="field">Project colour${colorPicker({ label: "Project colour", value: "#66856f" })}</div>
@@ -39,7 +39,7 @@ function keyCheck(input, status, api) {
     const key = input.value.trim().toUpperCase();
     asked = key;
     if (!key) return show("");
-    if (!/^[A-Z][A-Z0-9]{1,11}$/.test(key)) return show("Use 2–12 letters or digits, starting with a letter.");
+    if (!/^[A-Z][A-Z0-9]{1,11}$/.test(key)) return show("Use 2–12 letters or digits. Start with a letter.");
     show("");
     timer = setTimeout(async () => {
       const result = await api(`/project-key?key=${encodeURIComponent(key)}`).catch(() => null);

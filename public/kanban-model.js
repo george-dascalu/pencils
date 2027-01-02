@@ -68,7 +68,7 @@ export function kanbanDropError(all, task, changes, tasks) {
   if (changes.project) return "A card stays in its project.";
   const config = configOf(all, task);
   if (Object.keys(changes).some(field => sourceReadOnly(task, field)))
-    return "Change this card in its source, then sync.";
+    return "Change this card in its source. Then sync.";
   if (changes.status && !canTransition(config, task.status, changes.status))
     return transitionError(config, task.status, changes.status);
   if (changes.type) {

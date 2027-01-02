@@ -37,16 +37,16 @@ function setting(key, value) {
   if (key === "by") return ["status", "priority", "assignee"].includes(value) ? value : undefined;
   if (["ids", "kinds"].includes(key)) return Array.isArray(value) && value.length <= 50 && value.every((v) => typeof v === "string" && v.length <= 80) ? value : undefined;
   if (typeof value !== "string" || value.length > (key === "text" ? TEXT : VALUE)) return undefined;
-  if (key === "url" && !/^https?:\/\//i.test(value)) throw new Problem(400, "A web page needs a full http or https address.");
+  if (key === "url" && !/^https?:\/\//i.test(value)) throw new Problem(400, "A web page must have a full http or https address.");
   return value;
 }
 export function normalizePanels(input) {
   if (!Array.isArray(input)) throw new Problem(400, "Send the panels as a list.");
-  if (input.length > LIMIT) throw new Problem(400, `Home holds ${LIMIT} panels; remove one first.`);
+  if (input.length > LIMIT) throw new Problem(400, `Home holds ${LIMIT} panels. Remove one first.`);
   const ids = new Set(), panels = [];
   for (const p of input) {
     if (!p || typeof p !== "object" || !PANEL_TYPES.includes(p.type) || typeof p.id !== "string" || !/^[\w-]{1,40}$/.test(p.id) || ids.has(p.id))
-      throw new Problem(400, "Each panel needs a known type and its own id.");
+      throw new Problem(400, "Each panel must have a known type and its own id.");
     if (!whole(p.x, 0, COLUMNS - 1) || !whole(p.w, 1, COLUMNS) || p.x + p.w > COLUMNS || !whole(p.y, 0, ROWS) || !whole(p.h, 1, ROWS) || p.y + p.h > ROWS)
       throw new Problem(400, "Each panel sits inside the grid's 12 columns.");
     ids.add(p.id);

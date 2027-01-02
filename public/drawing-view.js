@@ -150,7 +150,7 @@ export function drawingView(ctx) {
       } catch {
         if (stillHere())
           toast(
-            "Device checkpoints are unavailable in this browser. Server saving is still available.",
+            "This browser cannot make device checkpoints. The server can still save your work.",
             true,
           );
       }
@@ -174,7 +174,7 @@ export function drawingView(ctx) {
     if (!ctx.canNavigate()) return false;
     await ctx.flushBoard();
     if (state.boardConflict) {
-      toast("Review the board’s conflicting edits in Recovery & backups before switching boards.", true);
+      toast("This board has edits that conflict. Review them in Recovery & backups before you switch boards.", true);
       return false;
     }
     const b = await ctx.ensureBoard(id);
@@ -218,11 +218,11 @@ export function drawingView(ctx) {
       const label = document.querySelector("[data-drawing-save]");
       if (label && state.project?.id === p.id && state.selectedBoard === b.id)
         label.textContent = pending
-          ? "Saved on this device · waiting for server"
+          ? "Saved on this device · not on the server yet"
           : "Saved on this device and server";
     } catch {
       const label = document.querySelector("[data-drawing-save]");
-      if (label) label.textContent = "Device storage unavailable";
+      if (label) label.textContent = "Device storage not available";
     }
   }
   async function recover() {
@@ -230,7 +230,7 @@ export function drawingView(ctx) {
       (d) => d.project.id === state.project.id,
     );
     showDialog(
-      `<dialog class="dialog">${dialogHead("Local checkpoints")}<div class="dialog-body"><p>Board copies saved in this browser. Apply to board merges your edits into the original board. Restore as copy creates a separate board. Browser storage can be cleared; keep server backups too.</p>${docs.map((d) => `<p>${esc(d.board.title)} · ${esc(new Date(d.updated).toLocaleString())} · ${d.pending ? "Not saved to server" : "Saved to server"} ${d.pending ? `<button type="button" class="button small" data-drawing-action="sync" data-id="${esc(d.board.id)}">Apply to board</button>` : ""} <button type="button" class="button small" data-drawing-action="restore" data-id="${esc(d.board.id)}">Restore as copy</button></p>`).join("") || "<p>No board copies in this browser yet. Open a board while connected to create a checkpoint.</p>"}</div></dialog>`,
+      `<dialog class="dialog">${dialogHead("Local checkpoints")}<div class="dialog-body"><p>Board copies saved in this browser. Apply to board merges your edits into the original board. Restore as copy creates a separate board. The browser can lose its storage. Keep server backups too.</p>${docs.map((d) => `<p>${esc(d.board.title)} · ${esc(new Date(d.updated).toLocaleString())} · ${d.pending ? "Not saved to server" : "Saved to server"} ${d.pending ? `<button type="button" class="button small" data-drawing-action="sync" data-id="${esc(d.board.id)}">Apply to board</button>` : ""} <button type="button" class="button small" data-drawing-action="restore" data-id="${esc(d.board.id)}">Restore as copy</button></p>`).join("") || "<p>No board copies in this browser yet. To make a checkpoint, open a board while you are connected.</p>"}</div></dialog>`,
       "drawing-recovery",
     );
   }
@@ -262,7 +262,7 @@ export function drawingView(ctx) {
         );
         if (result.conflicts.length)
           throw Error(
-            "The same board content changed in this browser and on the server. Both versions are kept. Choose Restore as copy to compare them in separate boards.",
+            "The same board content changed in this browser and on the server. Pencils keeps both versions. Choose Restore as copy to compare them in separate boards.",
           );
         const synced = await api(route("boards", id), {
           method: "PATCH",
@@ -358,7 +358,7 @@ export function drawingView(ctx) {
               { protectPending: true },
             );
         toast(
-          "Offline drawing is ready. Choose Open offline pad in Board tools and bookmark that page before disconnecting.",
+          "Offline drawing is ready. Choose Open offline pad in Board tools. Bookmark that page before you disconnect.",
         );
       }
     } catch (error) {

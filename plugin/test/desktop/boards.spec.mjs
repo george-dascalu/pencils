@@ -100,7 +100,7 @@ test("Obsidian's Canvas shows the card of a board, and its file menu opens the b
   await page.evaluate((file) => window.app.workspace.getLeaf("tab").openFile(window.app.vault.getAbstractFileByPath(file)), file);
   const card = page.locator(".canvas-node", { has: page.locator(".markdown-embed, .markdown-embed-content") }).first();
   await expect(card).toBeVisible({ timeout: 8000 });
-  await expect(card).not.toContainText("could not be found");
+  await expect(card).not.toContainText(/cannot (?:find|load)/);
   await shot(page, "board-in-canvas");
   await page.locator(`${active} .view-action[aria-label="More options"]`).click();
   await page.locator(".menu-item", { hasText: "Open as a Pencils board" }).click();

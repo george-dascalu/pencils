@@ -213,7 +213,7 @@ test("a missing file shows a recoverable error and a failed upload leaves the ca
   const before = (await saved()).body;
   await page.route("**/attachments/a-*.txt", (route) => route.fulfill({ status: 404, body: "Missing" }));
   await attachmentButton(page, "design [v1].txt").click();
-  await expect(preview(page).getByRole("alert")).toContainText(/could not be found/);
+  await expect(preview(page).getByRole("alert")).toContainText(/cannot find this attachment/);
   await page.keyboard.press("Escape");
   await page.unroute("**/attachments/a-*.txt");
   expect((await saved()).body).toBe(before);
@@ -254,7 +254,7 @@ test("a new card waits for its files before creating, and create another starts 
   await drop(page, [{ name: "new.txt" }]);
   await upload.arrived;
   await form(page).evaluate((el) => el.requestSubmit());
-  await expect(status(page)).toContainText(/Wait for the files/);
+  await expect(status(page)).toContainText(/Wait until Pencils attaches the files/);
   expect((await snap()).tasks).toHaveLength(before);
   upload.release();
   await expect(form(page).locator("[name=body]")).toHaveValue(/new\.txt/);

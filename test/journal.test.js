@@ -175,7 +175,7 @@ test("the writer lock refuses a live writer, another host and a half-made lock, 
   await owner({ pid: process.pid, host: `${host}-elsewhere` });
   await assert.rejects(store.journal.acquire(), { status: 423, message: /Another host/ });
   await fs.rm(path.join(lock, "owner.json"));
-  await assert.rejects(store.journal.acquire(), { status: 423, message: /incomplete/ });
+  await assert.rejects(store.journal.acquire(), { status: 423, message: /is not complete/ });
   await owner({ pid: dead, host });
   await store.journal.acquire();
   assert.equal(JSON.parse(await fs.readFile(path.join(lock, "owner.json"), "utf8")).pid, process.pid, "the lock is ours now");
@@ -225,7 +225,7 @@ test("recovery stops at a journal record whose identity doesn't match its folder
     folder = path.join(store.journal.root, randomUUID());
   await fs.mkdir(folder, { recursive: true });
   await fs.writeFile(path.join(folder, "transaction.json"), JSON.stringify({ id: randomUUID(), phase: "active", files: [], moves: [] }));
-  await assert.rejects(store.journal.recover(), { status: 409, message: /Invalid journal identity/ });
+  await assert.rejects(store.journal.recover(), { status: 409, message: /journal identity is not correct/ });
 });
 test("a journaled move refuses a folder holding a symlink, which a rollback would follow", async (t) => {
   const { store } = await fixture(t),

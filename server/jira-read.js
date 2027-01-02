@@ -33,7 +33,7 @@ function refused(status, text, change) {
     try { const { errorMessages = [], errors = {} } = JSON.parse(text); said = String(errorMessages[0] || Object.values(errors)[0] || "").slice(0, 300); } catch { /* the number says it */ }
     return said ? `Jira refused this change: ${said}` : status === 403 || status === 404 ? "This issue is deleted, or your Jira account cannot change it." : `Jira refused this change with the error ${status}.`;
   }
-  if (status === 401 || status === 403) return "Jira refused the e-mail or the API token. A token works for one year at most: make a new one in your Atlassian account.";
+  if (status === 401 || status === 403) return "Jira refused the e-mail or the API token. A token works for one year at most. Make a new one in your Atlassian account.";
   if (status === 404) return "There is no Jira at this address.";
   if (status === 429) return "Jira asks Pencils to wait.";
   if (status >= 300 && status < 400) return "This address goes on to another one. Enter the address that you see in Jira.";

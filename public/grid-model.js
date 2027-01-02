@@ -149,7 +149,7 @@ export function editGrid(n, axis, action, at) {
   at = Math.max(0, Math.min(tracks.length - 1, at));
   if (action === "add") {
     if (tracks.length >= GRID_LIMIT)
-      throw new Error(`A grid supports up to ${GRID_LIMIT} rows and columns.`);
+      throw new Error(`A grid can have up to ${GRID_LIMIT} rows and columns.`);
     const sizes = gridTracks(n)[axis],
       size = sizes[at];
     // Keep every existing cell at its current visual size.
@@ -229,7 +229,7 @@ export function pasteGrid(n, text, r, c) {
     values.some((row) => row.some((v) => v.length > 6000))
   )
     throw new Error(
-      "Paste exceeds the grid limit (30 × 30 cells; 6,000 characters per cell).",
+      "The paste is too large for a grid (30 × 30 cells; 6,000 characters in each cell).",
     );
   while (n.grid.rows.length < nr)
     editGrid(n, "rows", "add", n.grid.rows.length - 1);

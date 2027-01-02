@@ -38,7 +38,7 @@ test("automation previews, disabled switch, stale checks and run logs", async (t
   assert.equal((await store.snapshot(project.id)).tasks[0].priority, "medium");
   await assert.rejects(
     service.run(project.id, "r1", { preview: false }),
-    /Enable/,
+    /Turn on this rule/,
   );
   await service.configure(project.id, [rule({ enabled: true })], {
     username: "local",
@@ -111,7 +111,7 @@ test("status rules do not recursively trigger and due rules skip completed/sourc
   const after = await service.list(project.id);
   assert.equal(after.logs.length, before + 1);
   assert.equal(after.logs[0].changed, 0);
-  assert.match(after.logs[0].errors[0].error, /Source-owned/);
+  assert.match(after.logs[0].errors[0].error, /The source owns this field/);
 });
 
 test("a rule reads as a sentence, with the names people see", () => {

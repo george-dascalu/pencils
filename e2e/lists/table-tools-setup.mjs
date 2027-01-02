@@ -43,7 +43,7 @@ export function tableHelpers(app) {
     snap: () => app.store.snapshot(app.project.id),
     action: (page, key, name) => columnMenu(page, key).locator(`[data-table-column-action="${name}"]`),
     background: (locator) => locator.evaluate((node) => getComputedStyle(node).backgroundColor),
-    resetGrouping: (page) => page.getByRole("button", { name: "Reset grouping", exact: true }),
+    resetGrouping: (page) => page.getByRole("button", { name: "Reset groups", exact: true }),
     columnWidths: (page) => page.locator("th[data-column-key]").evaluateAll((els) => els.map((el) => [el.dataset.columnKey, el.getBoundingClientRect().width])),
     reset: (page) => page.locator('[data-table-action="reset"]').click(),
     async open(page) {

@@ -58,7 +58,7 @@ test("a project chosen while another loads leaves the Projects dropdown on the o
   await chooseProject(page, app.second.id);
   await expect(page.locator("#loading-bar")).toBeVisible();
   await chooseProject(page, app.fourth.id);
-  await expect(page.locator("#toasts")).toContainText("Wait for the current changes to finish saving.");
+  await expect(page.locator("#toasts")).toContainText("Wait until Pencils saves the current changes.");
   await expect(page.locator("#project-select")).toHaveValue(app.first.id);
   release();
   await expect(page.locator(".task-row", { hasText: "Two" })).toBeVisible();

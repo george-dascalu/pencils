@@ -32,7 +32,7 @@ export function projectCalendarFeed({ state, api, esc, toast }) {
         return;
       }
       const replaces = action === "create" && !!box.querySelector('[data-calendar-feed-action="cancel"]');
-      if ((replaces || action === "cancel") && !(await confirmAction({ anchor: target, title: replaces ? "Make a new link?" : "Cancel the calendar link?", message: "Calendar apps that use the current link stop getting this project's cards.", confirmLabel: replaces ? "Make a new link" : "Cancel the link", cancelLabel: "Keep it", danger: true }))) return;
+      if ((replaces || action === "cancel") && !(await confirmAction({ anchor: target, title: replaces ? "Make a new link?" : "Cancel the calendar link?", message: "Calendar apps that use the current link no longer get this project's cards.", confirmLabel: replaces ? "Make a new link" : "Cancel the link", cancelLabel: "Keep it", danger: true }))) return;
       target.disabled = true;
       try {
         if (action === "create") {

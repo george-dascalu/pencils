@@ -76,7 +76,7 @@ export function mergeGrid(g, cells) {
     .filter(Boolean)
     .join("\n\n");
   if (combinedText.length > 6000)
-    throw Error("Merged text exceeds 6,000 characters.");
+    throw Error("The merged text is more than 6,000 characters.");
   merged.cells[row][column].text = combinedText;
   (merged.merges ||= []).push({
     row,

@@ -31,7 +31,7 @@ export function installApp({ state, esc, icon }) {
       void prompt.prompt();
       return;
     }
-    panels.show(button, "Install Pencils", '<p class="field-hint">Tap Share, then Add to Home Screen. Pencils then opens from its own icon, without the browser around it.</p>', 300);
+    panels.show(button, "Install Pencils", '<p class="field-hint">Tap Share. Then tap Add to Home Screen. Pencils then opens from its own icon, without the browser around it.</p>', 300);
   });
   sync();
 }

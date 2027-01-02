@@ -38,7 +38,7 @@ export function connectorEdit(ctx, point, selectEdge) {
       if (drag.bend === "new") {
         edge.bends ||= [];
         if (edge.bends.length >= 20) {
-          toast("A connector supports 20 bends.");
+          toast("A connector can have a maximum of 20 bends.");
           if (drag.capture.hasPointerCapture(drag.id))
             drag.capture.releasePointerCapture(drag.id);
           drag = null;
@@ -146,7 +146,7 @@ export function connectorEdit(ctx, point, selectEdge) {
     if (cmd === "reset-bends") changeBoard(() => delete edge.bends);
     if (cmd === "add-label") {
       if ((edge.labels?.length || 0) >= 10)
-        return toast("A connector supports 10 additional labels.");
+        return toast("A connector can have a maximum of 10 more labels.");
       const text = "Label";
       changeBoard(() => {
         edge.labels ||= [];

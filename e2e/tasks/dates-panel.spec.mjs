@@ -114,7 +114,7 @@ onDevices(["desktop", "ipad", "phone"], (device) => {
     await page.locator('#task-form .task-editor-header-row > [data-action="dialog-close"]').click();
     const notice = page.locator(".task-close-notice");
     await expect(notice).toContainText(text);
-    await notice.getByRole("button", { name: "Keep editing" }).click();
+    await notice.getByRole("button", { name: "Continue to edit" }).click();
     await expect(panel).toBeVisible();
     expect(await saved(), "the vault keeps the last good dates").toEqual(["2026-11-03", "15:45", "2026-11-03", "16:45"]);
     await to.fill("16:30");
@@ -213,7 +213,7 @@ test("half a date in an empty field is a fault with a name, and the card asks be
   await expect(note).toHaveText("Write the whole date.");
   await page.locator('#task-form .task-editor-header-row > [data-action="dialog-close"]').click();
   await expect(page.locator(".task-close-notice")).toContainText("Write the whole date.");
-  await page.getByRole("button", { name: "Keep editing" }).click();
+  await page.getByRole("button", { name: "Continue to edit" }).click();
   await expect(start).toBeFocused();
   await expect(start).toHaveAccessibleDescription("Write the whole date.");
 });

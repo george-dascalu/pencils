@@ -74,7 +74,7 @@ export function connectorToolbar(
     "label",
     "Connector label",
     icon("text"),
-    `<label class="field">Label<input data-edge-field="label" aria-label="Connector label text" maxlength="500" placeholder="Add a label…" value="${esc(edge.label || "")}"></label>${(edge.labels || []).map((label, i) => `<label class="field">Label ${i + 2}<input data-extra-label="${i}" maxlength="500" value="${esc(label.text)}"></label><button type="button" data-delete-label="${i}">Remove label ${i + 2}</button>`).join("")}<button type="button" data-connector-command="add-label">Add another label</button><span class="conversion-hint">Drag labels on the board to reposition them.</span>`,
+    `<label class="field">Label<input data-edge-field="label" aria-label="Connector label text" maxlength="500" placeholder="Add a label…" value="${esc(edge.label || "")}"></label>${(edge.labels || []).map((label, i) => `<label class="field">Label ${i + 2}<input data-extra-label="${i}" maxlength="500" value="${esc(label.text)}"></label><button type="button" data-delete-label="${i}">Remove label ${i + 2}</button>`).join("")}<button type="button" data-connector-command="add-label">Add another label</button><span class="conversion-hint">Drag labels on the board to move them.</span>`,
   );
   const more = menu(
     "connection",
@@ -100,7 +100,7 @@ export function connectorToolbar(
       ) +
       '<button type="button" data-connector-command="reset-bends">Reset bends</button><label><input type="checkbox" data-edge-field="lineJumps" ' +
       (edge.lineJumps ? "checked" : "") +
-      '> Line jumps (straight / elbow)</label><p class="conversion-hint">Use Card dependency to link two project cards. Removing a line keeps its card dependency.</p>',
+      '> Line jumps (straight / elbow)</label><p class="conversion-hint">Use Card dependency to link two project cards. If you remove a line, its card dependency stays.</p>',
   );
   const dependency = edgeDependency(ctx.board(), edge, ctx.state.tasks);
   const cyclic =
@@ -117,9 +117,9 @@ export function connectorToolbar(
     icon("connect"),
     `<strong>Card dependency</strong>${
       dependency.valid
-        ? `<p class="conversion-hint">${esc(dependency.source.key || dependency.source.title)} → ${esc(dependency.target.key || dependency.target.title)}<br>The start card must finish before the end card.</p>${button("pro", dependency.active ? "edge-dependency-remove" : "edge-dependency", dependency.active ? "Remove dependency" : "Make dependency", "connect", !dependency.active && cyclic)}${cyclic && !dependency.active ? '<p class="conversion-hint">This direction would create a dependency cycle.</p>' : ""}<p class="conversion-hint">Removing the line keeps the dependency. Use Remove dependency to unlink the cards.</p>`
+        ? `<p class="conversion-hint">${esc(dependency.source.key || dependency.source.title)} → ${esc(dependency.target.key || dependency.target.title)}<br>The start card must finish before the end card.</p>${button("pro", dependency.active ? "edge-dependency-remove" : "edge-dependency", dependency.active ? "Remove dependency" : "Make dependency", "connect", !dependency.active && cyclic)}${cyclic && !dependency.active ? '<p class="conversion-hint">This direction creates a dependency cycle.</p>' : ""}<p class="conversion-hint">If you remove the line, the dependency stays. Use Remove dependency to unlink the cards.</p>`
         : edge.planRelation === "parent"
-          ? '<p class="conversion-hint">This arrow shows a parent–child relationship. Change the card parent, then choose Update plan on its Project frame.</p>'
+          ? '<p class="conversion-hint">This arrow shows a parent–child relationship. Change the parent of the card. Then choose Update plan on its Project frame.</p>'
           : '<p class="conversion-hint">Connect two different project cards. Finalise draft cards first.</p>'
     }`,
   );

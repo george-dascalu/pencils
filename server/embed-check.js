@@ -82,12 +82,12 @@ export function fetchEmbed(url, { addresses, signal, headers, body = null }) {
 // The addresses of a public web server; a data source's link (data-source-host.js) goes through it too.
 export function publicAddress({ lookup = (host) => dns.lookup(host, { all: true }), allowPrivate = false, self = "" } = {}) {
   return async (address) => {
-    if (!["http:", "https:"].includes(address.protocol)) throw new Problem(400, "Only http and https pages can be shown.");
-    if (self && address.host.toLowerCase() === self.toLowerCase()) throw new Problem(400, "Pencils' own pages can't be shown in a panel.");
+    if (!["http:", "https:"].includes(address.protocol)) throw new Problem(400, "Pencils can show only http and https pages.");
+    if (self && address.host.toLowerCase() === self.toLowerCase()) throw new Problem(400, "Pencils cannot show its own pages in a panel.");
     const host = address.hostname.replace(/^\[|\]$/g, "");
-    if (!allowPrivate && (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local"))) throw new Problem(400, "Private and local addresses can't be shown here.");
-    const addresses = net.isIP(host) ? [{ address: host, family: net.isIP(host) }] : await lookup(host).catch(() => { throw new Problem(400, "That address could not be found."); });
-    if (!addresses.length || (!allowPrivate && addresses.some((a) => privateAddress(a.address)))) throw new Problem(400, "Private and local addresses can't be shown here.");
+    if (!allowPrivate && (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local"))) throw new Problem(400, "Pencils cannot show private and local addresses here.");
+    const addresses = net.isIP(host) ? [{ address: host, family: net.isIP(host) }] : await lookup(host).catch(() => { throw new Problem(400, "Pencils cannot find that address."); });
+    if (!addresses.length || (!allowPrivate && addresses.some((a) => privateAddress(a.address)))) throw new Problem(400, "Pencils cannot show private and local addresses here.");
     return addresses;
   };
 }
@@ -120,7 +120,7 @@ export async function checkEmbed(url, { fetch: doFetch = fetchEmbed, lookup = un
     throw new Problem(400, "That page redirects too often.");
   } catch (error) {
     if (error instanceof Problem) throw error;
-    throw new Problem(400, "That page could not be reached.");
+    throw new Problem(400, "Pencils cannot reach that page.");
   } finally {
     clearTimeout(timer);
   }

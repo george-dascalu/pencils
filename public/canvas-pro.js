@@ -467,7 +467,7 @@ export function canvasPro(ctx, basic) {
           (t) =>
             `<button data-pro="open-task" data-task="${esc(t.id)}"><span class="status-dot ${esc(t.status)}" ${taskColorAttributes(state, "status", t.status)}></span>${esc(t.title)}<small>${esc(t.assignee || t.status)}</small></button>`,
         )
-        .join("") || "<p>No matching cards.</p>"
+        .join("") || "<p>No cards match.</p>"
     }${tasks.length > 100 ? "<small>First 100 matches · narrow the filter to see more.</small>" : ""}</div>`;
   }
   async function loadNote(n) {
@@ -476,7 +476,7 @@ export function canvasPro(ctx, basic) {
     if (!file.startsWith(`Projects/${state.project.id}/`)) {
       notes.set(file, {
         error:
-          "File is outside this project. Its reference is preserved for Obsidian.",
+          "The file is outside this project. Pencils keeps its reference for Obsidian.",
       });
       return;
     }
@@ -594,7 +594,7 @@ export function canvasPro(ctx, basic) {
         el.classList.remove("overdue", "blocked-task", "dimmed");
         el.setAttribute(
           "aria-label",
-          `${availability?.title || "Card"} — ${availability?.status === "deleted" ? "Deleted card" : "Card unavailable"}`,
+          `${availability?.title || "Card"} — ${availability?.status === "deleted" ? "Deleted card" : "Card not available"}`,
         );
         el.innerHTML = unavailableTaskHTML(n, availability, ctx);
       } else if (n.type === "task") {
@@ -620,7 +620,7 @@ export function canvasPro(ctx, basic) {
         el.classList.toggle("sticky", asNote);
         el.classList.toggle("task", !asNote);
         if (asNote) {
-          el.innerHTML = `<div class="note-content ${section?.text ? "has-body" : ""}"><div class="note-title canvas-markdown" data-inline-title>${esc(t.title)}</div><div class="note-body node-text canvas-markdown">${section ? (section.text ? markdown(section.text) : "") : "<p>Heading or block not found.</p>"}</div></div>`;
+          el.innerHTML = `<div class="note-content ${section?.text ? "has-body" : ""}"><div class="note-title canvas-markdown" data-inline-title>${esc(t.title)}</div><div class="note-body node-text canvas-markdown">${section ? (section.text ? markdown(section.text) : "") : "<p>Pencils cannot find the heading or block.</p>"}</div></div>`;
         } else {
           el.innerHTML = `<div class="live-card-heading"><span class="canvas-task-identity"><span class="canvas-task-type" role="img" aria-label="${esc(ctx.label(t.type))}" title="${esc(ctx.label(t.type))}">${typeIcon(icon, state.config, t.type)}</span><span class="canvas-task-key" title="${esc(t.key || t.id)}">${esc(t.key || t.id)}</span></span><strong class="task-title" title="${esc(t.title)}" data-inline-title>${esc(t.title)}</strong><div class="live-card-actions">${btn("comments", icon("comment") + (commentCount ? `<span class="task-comment-count" aria-hidden="true">${commentCount}</span>` : ""), `data-id="${esc(n.id)}" aria-label="Comments on ${esc(t.title)}${commentCount ? ` (${commentCount})` : ""}" title="Comments${commentCount ? ` (${commentCount})` : ""}"`)}${btn("task-details", "↗", `data-task="${esc(t.id)}" aria-label="Open card details" title="Open card details"`)}</div></div><div class="live-card-state"><span class="field-box">${cardAssignee(t, `data-task="${esc(t.id)}"`)}<select class="canvas-task-status" ${taskColorAttributes(state, "status", t.status)} data-canvas-status="${esc(t.id)}" ${sourceReadOnly(t,"status")?"disabled":""} aria-label="Card status" title="${esc(statusLabel(state.config, t.status))}">${nextStatuses(
             state.config,
@@ -632,7 +632,7 @@ export function canvasPro(ctx, basic) {
             )
             .join(
               "",
-            )}</select>${cardPriority(t, `data-task="${esc(t.id)}"`)}${cardDates(t)}</span></div>${t.source?`<small class="source-badge">${esc(sourceLabel(t))} · Planning edits stay in Pencils</small>`:""}<div class="canvas-markdown task-card-description" ${n.taskCollapsed ? "hidden" : ""}>${section ? (section.text ? markdown(section.text) : '<span class="is-placeholder">Add card notes…</span>') : "<p>Heading or block not found.</p>"}</div>${disclosure(n)}${n.subpath ? `<small class="embed-label">${esc(n.subpath)}</small>` : ""}`;
+            )}</select>${cardPriority(t, `data-task="${esc(t.id)}"`)}${cardDates(t)}</span></div>${t.source?`<small class="source-badge">${esc(sourceLabel(t))} · Planning edits stay in Pencils</small>`:""}<div class="canvas-markdown task-card-description" ${n.taskCollapsed ? "hidden" : ""}>${section ? (section.text ? markdown(section.text) : '<span class="is-placeholder">Add card notes…</span>') : "<p>Pencils cannot find the heading or block.</p>"}</div>${disclosure(n)}${n.subpath ? `<small class="embed-label">${esc(n.subpath)}</small>` : ""}`;
         }
         if (!asNote) displayCardFields(el, n, t);
       } else if (n.type === "file") {
@@ -646,7 +646,7 @@ export function canvasPro(ctx, basic) {
               note && !note.error
                 ? markdownSlice(note.body, n.subpath || "")
                 : null;
-          el.innerHTML = `<strong>${esc(note?.title || n.file?.split("/").pop() || "Note")}${n.subpath ? ` · ${esc(n.subpath)}` : ""}</strong><div class="canvas-markdown">${note?.error ? esc(note.error) : section ? (section.text ? markdown(section.text) : '<span class="is-placeholder">Add notes…</span>') : note ? "Heading or block not found." : "Loading note…"}</div>`;
+          el.innerHTML = `<strong>${esc(note?.title || n.file?.split("/").pop() || "Note")}${n.subpath ? ` · ${esc(n.subpath)}` : ""}</strong><div class="canvas-markdown">${note?.error ? esc(note.error) : section ? (section.text ? markdown(section.text) : '<span class="is-placeholder">Add notes…</span>') : note ? "Pencils cannot find the heading or block." : "Loading note…"}</div>`;
         }
       } else if (n.type === "grid") el.innerHTML = gridHTML(n, ctx);
       else if (n.type === "query") el.innerHTML = queryRows(n);
@@ -876,7 +876,7 @@ export function canvasPro(ctx, basic) {
     await basic.flush();
     await Promise.all([...sync.entries.values()].map((entry) => entry.promise));
     if (sync.entries.size)
-      throw new Error("Finish saving or resolve pending edits before undo.");
+      throw new Error("Some edits are not saved. Save or resolve them before you undo.");
     const { operations } = await api(
       route("boards", board().id) + "/operations",
     );
@@ -918,7 +918,7 @@ export function canvasPro(ctx, basic) {
         changes = redo ? entry.after : entry.before;
       if (Object.keys(expected).some((key) => current[key] !== expected[key]))
         throw new Error(
-          "This text has changed since your edit. Undo stopped to preserve the newer text.",
+          "This text changed after your edit. Undo stopped to keep the newer text.",
         );
       await api(entry.url, {
         method: "PATCH",
@@ -1317,7 +1317,7 @@ export function canvasPro(ctx, basic) {
       return {n,title,flags,text:`${title} ${task(n.task)?.key || availability?.key || ""} ${(task(n.task)?.aliases || []).join(" ")} ${n.src || ""} ${flags.join(" ")}`.toLowerCase()};
     }).filter(entry=>entry.text.includes(search.toLowerCase()));
     const results=entries.slice(0,searchLimit);
-    el.innerHTML=`${previousViewport?btn("return-viewport","Return to previous position"):""}<p class="field-hint">${results.length} of ${entries.length} matching objects</p>`+results.map(({n,title,flags})=>btn("find-result",`${esc(title)}<small>${esc(flags.join(" · "))}${n.layerHidden?" · Show layer and jump":""}</small>`,`data-id="${esc(n.id)}"`)).join("")+(entries.length>searchLimit?btn("find-more","Show 50 more objects"):"");
+    el.innerHTML=`${previousViewport?btn("return-viewport","Return to previous position"):""}<p class="field-hint">${results.length} of ${entries.length} objects match</p>`+results.map(({n,title,flags})=>btn("find-result",`${esc(title)}<small>${esc(flags.join(" · "))}${n.layerHidden?" · Show layer and jump":""}</small>`,`data-id="${esc(n.id)}"`)).join("")+(entries.length>searchLimit?btn("find-more","Show 50 more objects"):"");
 
   }
   function reveal(n) {
@@ -1390,7 +1390,7 @@ export function canvasPro(ctx, basic) {
               route("notes") + `?file=${encodeURIComponent(n.file)}`,
             )?.local ||
             (await api(route("notes") + `?file=${encodeURIComponent(n.file)}`));
-      if (!note) throw new Error("The linked note is unavailable.");
+      if (!note) throw new Error("The linked note is not available.");
       const section = markdownSlice(note.body || "", n.subpath || "");
       if (!section)
         throw new Error(
@@ -1813,7 +1813,7 @@ export function canvasPro(ctx, basic) {
   function queryDialog(n = null) {
     const q = n?.query || {};
     showDialog(
-      `<dialog class="dialog"><form id="canvas-query-form" data-id="${esc(n?.id || "")}">${dialogHead("Live card view")}<div class="dialog-body">${input("title", "Card title", n?.text || "Live cards")}${select("viewType", "Layout", ["list", "table", "kanban", "timeline"].filter((view) => viewOn(state.config, view) || view === n?.viewType), n?.viewType || "list")}<fieldset><legend>Visible table fields</legend>${["key", "title", "status", "assignee", "due", "priority", "type"].map((f) => `<label ${fieldOn(state.config, f) ? "" : "hidden"}><input type="checkbox" name="field-${f}" ${(n?.visibleFields || ["key", "title", "status", "assignee", "due"]).includes(f) ? "checked" : ""}>${f}</label>`).join(" ")}</fieldset><label class="field">Saved project view<select name="view"><option value="">Custom filter</option>${(state.project.views || []).map((v) => `<option value="${esc(v.id)}" ${n?.view === v.id ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select></label>${select("status", "Status", ["all", ...state.config.statuses], q.status || "all")}${input("assignee", "Owner contains", q.assignee || "")}${input("search", "Text contains", q.search || "")}<p>The view always reads the current cards. Editing a card anywhere updates every view.</p></div><div class="dialog-foot"><button type="submit" class="button primary">Save view card</button></div></form></dialog>`,
+      `<dialog class="dialog"><form id="canvas-query-form" data-id="${esc(n?.id || "")}">${dialogHead("Live card view")}<div class="dialog-body">${input("title", "Card title", n?.text || "Live cards")}${select("viewType", "Layout", ["list", "table", "kanban", "timeline"].filter((view) => viewOn(state.config, view) || view === n?.viewType), n?.viewType || "list")}<fieldset><legend>Visible table fields</legend>${["key", "title", "status", "assignee", "due", "priority", "type"].map((f) => `<label ${fieldOn(state.config, f) ? "" : "hidden"}><input type="checkbox" name="field-${f}" ${(n?.visibleFields || ["key", "title", "status", "assignee", "due"]).includes(f) ? "checked" : ""}>${f}</label>`).join(" ")}</fieldset><label class="field">Saved project view<select name="view"><option value="">Custom filter</option>${(state.project.views || []).map((v) => `<option value="${esc(v.id)}" ${n?.view === v.id ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select></label>${select("status", "Status", ["all", ...state.config.statuses], q.status || "all")}${input("assignee", "Owner contains", q.assignee || "")}${input("search", "Text contains", q.search || "")}<p>The view always reads the current cards. When you edit a card, every view shows the change.</p></div><div class="dialog-foot"><button type="submit" class="button primary">Save view card</button></div></form></dialog>`,
       "canvas-query",
     );
   }
@@ -1889,7 +1889,7 @@ export function canvasPro(ctx, basic) {
   async function activity() {
     const result = await api(route("boards", board().id) + "/operations");
     showDialog(
-      `<dialog class="dialog wide-dialog">${dialogHead("Board activity")}<div class="dialog-body"><p>Each save records its changes with the canvas. Undo checks affected values before applying, protecting subsequent edits.</p><div class="operation-list">${
+      `<dialog class="dialog wide-dialog">${dialogHead("Board activity")}<div class="dialog-body"><p>Each save records its changes with the canvas. Before Undo changes a value, it checks that value. Thus later edits stay.</p><div class="operation-list">${
         result.operations
           .slice()
           .reverse()
@@ -1904,7 +1904,7 @@ export function canvasPro(ctx, basic) {
   }
   function templateDialog() {
     showDialog(
-      `<dialog class="dialog wide-dialog">${dialogHead("Board templates")}<div class="dialog-body"><p>Insert a starting structure, or save a selection as a reusable template in this canvas.</p><div class="template-grid">${[
+      `<dialog class="dialog wide-dialog">${dialogHead("Board templates")}<div class="dialog-body"><p>Insert a ready structure. You can also save a selection as a template in this canvas.</p><div class="template-grid">${[
         ["brainstorm", "Brainstorm", "Ideas → themes → decisions"],
         [
           "retrospective",
@@ -2026,7 +2026,7 @@ export function canvasPro(ctx, basic) {
       }));
     if (!nodes.length && !edges.length) {
       toast(
-        "Copy the connected objects too when pasting arrows onto another board.",
+        "Copy the connected objects too when you paste arrows onto another board.",
       );
       return;
     }
@@ -2145,7 +2145,7 @@ export function canvasPro(ctx, basic) {
     const b=board(),nodes=b.nodes.filter(n=>!["frame","grid","draw"].includes(n.type)),name=n=>task(n.task)?.title || n.draft?.title || n.text || n.type;
     const options=selected=>nodes.map(n=>`<option value="${esc(n.id)}" ${n.id===selected?"selected":""}>${esc(name(n).slice(0,100))}</option>`).join("");
     const ports=value=>["left","right","top","bottom"].map(side=>`<option ${side===value?"selected":""}>${side}</option>`).join("");
-    showDialog(`<dialog class="dialog"><form id="keyboard-connector">${dialogHead("Connections")}<div class="dialog-body"><p>Select objects and attachment sides using the keyboard. Dependency arrows update the same relationships as card details.</p><label class="field">From object<select name="from">${options(state.selectedNode)}</select></label><label class="field">From side<select name="fromSide">${ports("right")}</select></label><label class="field">To object<select name="to">${options(nodes.find(n=>n.id!==state.selectedNode)?.id)}</select></label><label class="field">To side<select name="toSide">${ports("left")}</select></label><label class="field">Relationship<select name="relationship"><option value="relates">Related to</option><option value="blocks">Blocks (card dependency)</option></select></label><label class="field">Label<input name="label" maxlength="500"></label><p class="form-error" role="alert"></p><h3>Existing relationships</h3>${b.edges.map(e=>`<p>${esc(name(b.nodes.find(n=>n.id===e.from)||{}))} → ${esc(name(b.nodes.find(n=>n.id===e.to)||{}))} · ${esc(e.label || e.relationship || "Related")}</p>`).join("") || "<p>No connections.</p>"}</div><div class="dialog-foot"><button type="submit" class="button primary" ${nodes.length<2?"disabled":""}>Connect objects</button></div></form></dialog>`,"keyboard-connector");
+    showDialog(`<dialog class="dialog"><form id="keyboard-connector">${dialogHead("Connections")}<div class="dialog-body"><p>Use the keyboard to select objects and attachment sides. Dependency arrows change the same relationships as card details.</p><label class="field">From object<select name="from">${options(state.selectedNode)}</select></label><label class="field">From side<select name="fromSide">${ports("right")}</select></label><label class="field">To object<select name="to">${options(nodes.find(n=>n.id!==state.selectedNode)?.id)}</select></label><label class="field">To side<select name="toSide">${ports("left")}</select></label><label class="field">Relationship<select name="relationship"><option value="relates">Related to</option><option value="blocks">Blocks (card dependency)</option></select></label><label class="field">Label<input name="label" maxlength="500"></label><p class="form-error" role="alert"></p><h3>Current relationships</h3>${b.edges.map(e=>`<p>${esc(name(b.nodes.find(n=>n.id===e.from)||{}))} → ${esc(name(b.nodes.find(n=>n.id===e.to)||{}))} · ${esc(e.label || e.relationship || "Related")}</p>`).join("") || "<p>No connections.</p>"}</div><div class="dialog-foot"><button type="submit" class="button primary" ${nodes.length<2?"disabled":""}>Connect objects</button></div></form></dialog>`,"keyboard-connector");
     const form=document.querySelector("#keyboard-connector");form.addEventListener("submit",async event=>{event.preventDefault();event.stopImmediatePropagation();const values=Object.fromEntries(new FormData(form));if(values.from===values.to){form.querySelector(".form-error").textContent="Choose two different objects.";return;}if(values.relationship==="blocks" && [values.from,values.to].some(id=>b.nodes.find(n=>n.id===id)?.type!=="task")){form.querySelector(".form-error").textContent="A dependency connects two finalised cards.";return;}try {const edge={id:uid("e"),...values,routing:"elbow"};if(values.relationship==="blocks"){await ctx.flushBoard();await api(route("boards",b.id)+"/dependency",{method:"POST",body:{edge:edge.id,newEdge:edge,revision:board().revision}});await ctx.refresh(false);}else changeBoard(board=>board.edges.push(edge));closeDialog(true);ctx.renderView();}catch(error){form.querySelector(".form-error").textContent=error.message;}});
   }
   async function click(action, el) {
@@ -2160,7 +2160,7 @@ export function canvasPro(ctx, basic) {
     if(action === "task-detach" && n?.type==="task" && !n.locked){
       const unavailable=boardTaskState(n,task(n.task),state.taskAvailability);
       if(!unavailable || unavailable.status==="archived")return;
-      changeBoard(()=>{n.type="sticky";n.text=`${unavailable.title || "Unavailable card"}\n\n${unavailable.key || n.task} · detached board card`;delete n.task;});
+      changeBoard(()=>{n.type="sticky";n.text=`${unavailable.title || "Card not available"}\n\n${unavailable.key || n.task} · detached board card`;delete n.task;});
       toast("Card detached as a note. Undo restores the link.");return;
     }
     if (action === "task-restore" || action === "task-unarchive") {
@@ -2299,7 +2299,7 @@ export function canvasPro(ctx, basic) {
         return true;
       if (sync.entries.size)
         throw new Error(
-          "Save the connector before creating its card dependency.",
+          "Save the connector before you create its card dependency.",
         );
       await api(route("boards", boardId) + "/dependency", {
         method: "POST",
@@ -2376,9 +2376,9 @@ export function canvasPro(ctx, basic) {
       }
       if(n.type==="draft" && el.dataset.reviewed!=="true"){
         const d=draftTaskData(n),parent=task(d.parent),signature=JSON.stringify(d);
-        const errors=[!d.title?.trim()?"A title is required.":"",!state.config.types.includes(d.type)?"Choose a current card type.":"",hasStatus(state.config,d.type)&&!state.config.statuses.includes(d.status)?"Choose a current status.":"",d.parent&&!parent?"The parent card is unavailable.":"",hierarchyError(state.config,d,parent),...(d.subtasks || []).map(child=>hierarchyError(state.config,child,d))].filter(Boolean);
+        const errors=[!d.title?.trim()?"Give this card a title.":"",!state.config.types.includes(d.type)?"Choose a current card type.":"",hasStatus(state.config,d.type)&&!state.config.statuses.includes(d.status)?"Choose a current status.":"",d.parent&&!parent?"The parent card is not available.":"",hierarchyError(state.config,d,parent),...(d.subtasks || []).map(child=>hierarchyError(state.config,child,d))].filter(Boolean);
         showDialog(`<dialog class="board-comments board-object-panel draft-review-panel" aria-label="Review draft card"><div class="board-comments-head"><strong>Review draft card</strong><button type="button" class="icon-button" data-action="dialog-close" aria-label="Close review">${icon("close")}</button></div><div class="dialog-body"><p><strong>${esc(d.title)}</strong></p><p>Project: ${esc(state.project.title)}</p><p>Type: ${esc(d.type)} · Status: ${esc(statusLabel(state.config,hasStatus(state.config,d.type)?d.status:""))}</p><p>Parent: ${esc(parent?.title || "No parent")} · ${(d.subtasks || []).length} subtasks</p><p>Your card position, connections and comments stay in place.</p><div class="form-error ${errors.length ? "" : "hidden"}" role="alert">${errors.map(esc).join(" ")}</div></div><div class="dialog-foot"><button type="button" class="button" data-pro="draft-edit" data-id="${esc(n.id)}">Edit draft</button><button type="button" class="button primary" id="draft-finalise-confirm" ${errors.length?"disabled":""}>Finalise card</button></div></dialog>`,"draft-review",{nodeId:n.id});
-        document.querySelector('#draft-finalise-confirm').onclick=async()=>{const current=board()?.nodes.find(v=>v.id===n.id);if(!current||JSON.stringify(draftTaskData(current))!==signature){const error=document.querySelector('.draft-review-panel .form-error');error.classList.remove("hidden");error.textContent="The draft changed. Close this preview and review it again.";return;}closeDialog(true);try{await click("convert",{dataset:{id:n.id,reviewed:"true"}});}catch(error){toast(error.message,true);}};
+        document.querySelector('#draft-finalise-confirm').onclick=async()=>{const current=board()?.nodes.find(v=>v.id===n.id);if(!current||JSON.stringify(draftTaskData(current))!==signature){const error=document.querySelector('.draft-review-panel .form-error');error.classList.remove("hidden");error.textContent="The draft changed. Close this preview. Then review it again.";return;}closeDialog(true);try{await click("convert",{dataset:{id:n.id,reviewed:"true"}});}catch(error){toast(error.message,true);}};
         return;
       }
       converting = true;
@@ -2431,14 +2431,14 @@ export function canvasPro(ctx, basic) {
             source.w = Math.max(220, source.w);
             source.h = Math.max(200, source.h);
           });
-          toast("Note converted to a draft card. Finalise it when ready.");
+          toast("Note converted to a draft card. Finalise the card when you are ready.");
           return;
         }
         const draft = source.type === "draft" ? draftTaskData(source) : null;
         const text = source.text || "";
         if (sync.entries.size)
           throw new Error(
-            "Wait for pending changes to save before converting.",
+            "Your changes are not saved yet. Convert after Pencils saves them.",
           );
         // The original task survives a board undo. Never replace a newer task
         // body with an older note when that note is converted again.
@@ -2449,7 +2449,7 @@ export function canvasPro(ctx, basic) {
           (created.body !== text || (draft && created.title !== draft.title))
         )
           throw new Error(
-            "A project card already exists for this draft with different text. Duplicate the draft to create a separate card; both versions are preserved.",
+            "A project card for this draft already has different text. Duplicate the draft to make a separate card. Pencils keeps both versions.",
           );
         if (!created)
           created = await api(route("tasks"), {
@@ -2482,7 +2482,7 @@ export function canvasPro(ctx, basic) {
             JSON.stringify(draftTaskData(current)) !== JSON.stringify(draft))
         )
           throw new Error(
-            "The draft changed while finalising. Its latest details are preserved; the project card contains the earlier version.",
+            "The draft changed while Pencils made the card. Pencils keeps its latest details. The project card has the earlier version.",
           );
         changeBoard(() => {
           current.type = "task";
@@ -2507,7 +2507,7 @@ export function canvasPro(ctx, basic) {
     } else if (action === "note-add") {
       const { files } = await api(route("notes"));
       showDialog(
-        `<dialog class="dialog"><form id="canvas-note-form">${dialogHead("Embed a live Markdown note")}<div class="dialog-body"><label class="field">Project note<select name="file">${files.map((f) => `<option value="${esc(f.file)}">${esc(f.title)}</option>`).join("")}</select></label><p>Notes stay in the project folder. Open the same file in Obsidian or edit it directly in the canvas.</p></div><div class="dialog-foot"><button class="button primary" ${files.length ? "" : "disabled"}>Add live note</button></div></form></dialog>`,
+        `<dialog class="dialog"><form id="canvas-note-form">${dialogHead("Embed a live Markdown note")}<div class="dialog-body"><label class="field">Project note<select name="file">${files.map((f) => `<option value="${esc(f.file)}">${esc(f.title)}</option>`).join("")}</select></label><p>Notes stay in the project folder. You can open the same file in Obsidian, or edit it here in the canvas.</p></div><div class="dialog-foot"><button class="button primary" ${files.length ? "" : "disabled"}>Add live note</button></div></form></dialog>`,
         "canvas-note",
       );
     } else if (action === "participant")
@@ -2517,7 +2517,7 @@ export function canvasPro(ctx, basic) {
       );
     else if (action === "shortcuts")
       showDialog(
-        `<dialog class="dialog">${dialogHead("Board shortcuts")}<div class="dialog-body"><p>V: select · H: hand · N: sticky · T: text · S / R: shape<br>L: connector · P: pen · F: draw frame · D: card · C: comment on selection<br>Click to place a sticky, text, shape or grid; Escape cancels<br>Images / GIFs: choose files from the sidebar or drop them onto the board<br>Grid: double-click its title to rename; click outside to save<br>Grid: double-click a cell to edit; Tab moves to the next cell<br>Grid: drag its top strip to move; internal borders resize one row/column<br>Grid: outer edges resize all tracks; label ends resize the final row/column<br>F: drag a frame around content, or click for 16:9<br>Click empty frame space to select it; drag selected frame space to move it<br>Drag inside an unselected frame to select objects<br>Drag a frame border/title to move contents; resizing keeps content sizes<br>Double-click or Enter: edit inline · Click outside to save<br>Selected arrow: Enter to edit its label; Enter again to save<br>Escape or Ctrl / ⌘ Enter: finish editing · Undo: revert saved text<br>Ctrl / ⌘ click or Shift-click: select multiple objects<br>Drag empty canvas with select tool: selection box<br>Right-drag, middle-drag or Space + drag: pan<br>Scroll: zoom at pointer · Shift + scroll: move up / down<br>Pinch or Ctrl / ⌘ wheel: zoom<br>Full screen: fill the window and hide browser chrome where supported<br>Ctrl / ⌘ + / −: zoom · Ctrl / ⌘ 0: 100%<br>Alt / Option 1: fit board · Alt / Option 2: focus selection<br>M: minimap · G: grid · Ctrl / ⌘ F: find on board<br>Ctrl / ⌘ A: select all · Ctrl / ⌘ D or Alt / Option drag: duplicate<br>Ctrl / ⌘ C, V: copy and paste objects<br>Ctrl / ⌘ G: group · Ctrl / ⌘ Shift G: ungroup<br>Ctrl / ⌘ Shift L: lock / unlock<br>Arrow keys: move selection or pan (Shift for larger steps)<br>Ctrl / ⌘ Z: undo · Ctrl / ⌘ Shift Z: redo<br>Shift + corner drag: resize horizontally or vertically<br>Drag near objects: align edges, centres and equal gaps<br>Resize near objects: match widths and heights<br>Hold Alt during drag: bypass snapping · Board settings: Align with nearby objects / Snap to grid<br>Drag a connection handle: curved preview and nearby port snapping<br>Drag a selected line endpoint to reconnect · Ctrl / ⌘: bypass snapping · Escape: cancel<br>P: pen · E: eraser (drawings only) · Shift: straight stroke<br>Pen presets remember colour, thickness and pressure; highlighter is translucent<br>Pen: draw with pressure; two fingers: pan and zoom<br>Escape: clear selection or exit current tool / editor / presentation</p></div></dialog>`,
+        `<dialog class="dialog">${dialogHead("Board shortcuts")}<div class="dialog-body"><p>V: select · H: hand · N: sticky · T: text · S / R: shape<br>L: connector · P: pen · F: draw frame · D: card · C: comment on selection<br>Click to place a sticky, text, shape or grid; Escape cancels<br>Images / GIFs: choose files from the sidebar or drop them onto the board<br>Grid: double-click its title to rename; click outside to save<br>Grid: double-click a cell to edit; Tab moves to the next cell<br>Grid: drag its top strip to move; internal borders resize one row/column<br>Grid: outer edges resize all tracks; label ends resize the final row/column<br>F: drag a frame around content, or click for 16:9<br>Click empty frame space to select it; drag selected frame space to move it<br>Drag inside an unselected frame to select objects<br>Drag a frame border/title to move contents; a resize keeps content sizes<br>Double-click or Enter: edit inline · Click outside to save<br>Selected arrow: Enter to edit its label; Enter again to save<br>Escape or Ctrl / ⌘ Enter: finish the edit · Undo: revert saved text<br>Ctrl / ⌘ click or Shift-click: select multiple objects<br>Drag empty canvas with select tool: selection box<br>Right-drag, middle-drag or Space + drag: pan<br>Scroll: zoom at pointer · Shift + scroll: move up / down<br>Pinch or Ctrl / ⌘ wheel: zoom<br>Full screen: fill the window and hide browser chrome where the browser can<br>Ctrl / ⌘ + / −: zoom · Ctrl / ⌘ 0: 100%<br>Alt / Option 1: fit board · Alt / Option 2: focus selection<br>M: minimap · G: grid · Ctrl / ⌘ F: find on board<br>Ctrl / ⌘ A: select all · Ctrl / ⌘ D or Alt / Option drag: duplicate<br>Ctrl / ⌘ C, V: copy and paste objects<br>Ctrl / ⌘ G: group · Ctrl / ⌘ Shift G: ungroup<br>Ctrl / ⌘ Shift L: lock / unlock<br>Arrow keys: move selection or pan (Shift for larger steps)<br>Ctrl / ⌘ Z: undo · Ctrl / ⌘ Shift Z: redo<br>Shift + corner drag: resize horizontally or vertically<br>Drag near objects: align edges, centres and equal gaps<br>Resize near objects: match widths and heights<br>Hold Alt during drag: do not snap · Board settings: Align with nearby objects / Snap to grid<br>Drag a connection handle: curved preview; the end snaps to a nearby port<br>Drag a selected line endpoint to reconnect · Ctrl / ⌘: do not snap · Escape: cancel<br>P: pen · E: eraser (drawings only) · Shift: straight stroke<br>Pen presets remember colour, thickness and pressure; highlighter is translucent<br>Pen: draw with pressure; two fingers: pan and zoom<br>Escape: clear selection or exit current tool / editor / presentation</p></div></dialog>`,
         "canvas-shortcuts",
       );
     else return false;
@@ -2536,7 +2536,7 @@ export function canvasPro(ctx, basic) {
       let f = values.frame;
       const seen = new Set([n.id]);
       while (f) {
-        if (seen.has(f)) throw new Error("A frame cannot contain itself.");
+        if (seen.has(f)) throw new Error("A frame cannot be inside itself.");
         seen.add(f);
         f = index.get(f)?.frame;
       }
@@ -2678,7 +2678,7 @@ export function canvasPro(ctx, basic) {
       patchTask(current.id, { [date]: value }, false)
         .then(() => {
           const pending = sync.entries.get(route("tasks", current.id));
-          if (pending?.blocked || pending?.conflict) toast(pending.error || "The date change needs review in Recovery.", true);
+          if (pending?.blocked || pending?.conflict) toast(pending.error || "Review the date change in Recovery.", true);
         })
         .catch((e) => toast(e.message, true))
         .finally(() => {
@@ -3533,7 +3533,7 @@ export function canvasPro(ctx, basic) {
     if (!el || !layer) return;
     const others = members.filter((m) => m.client !== sync.client);
     // Avatars as for assignees: yours, then up to two others in their cursor colours and a count of the rest.
-    const label = `Your name: ${name()} · ${others.length ? `${others.length + 1} here: ${others.map((m) => m.name).join(", ")}` : "Just you"}`;
+    const label = `Your name: ${name()} · ${others.length ? `${others.length + 1} here: ${others.map((m) => m.name).join(", ")}` : "Only you"}`;
     const avatar = (person, color) => `<span class="task-assignee"${color ? ` style="border:1px solid ${color}"` : ""}>${esc(shortName(state, person))}</span>`;
     updatePresenceMarkup(el, `<button type="button" class="presence-button" data-pro="participant" aria-label="${esc(label)}" title="${esc(label)}">${avatar(name())}${others.slice(0, 2).map((m) => avatar(m.name, memberColor(m))).join("")}${others.length > 2 ? `<span class="presence-more">+${others.length - 2}</span>` : ""}</button>`);
     const c = state.camera;

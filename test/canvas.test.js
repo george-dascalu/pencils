@@ -861,7 +861,7 @@ test("rich connector endpoints round trip with valid JSON Canvas fallbacks and r
         nodes: updated.nodes,
         edges: [{ ...updated.edges[0], ...changes }],
       }),
-      /Invalid/,
+      /not correct/,
     );
 });
 
@@ -969,7 +969,7 @@ test('compact acknowledgements merge edits queued during flight and reject misma
   invalid = true;
   await queue.enqueue(url, latest, { nodes: [{ ...latest.nodes[0], text: 'Keep this draft' }] });
   const pending = queue.entries.get(url);
-  assert.match(pending.error, /acknowledgement did not match/);
+  assert.match(pending.error, /did not confirm the board save/);
   assert.equal(pending.local.nodes[0].text, 'Keep this draft');
   assert.ok(pending.delivery, 'retain the operation for idempotent retry');
   invalid = false;

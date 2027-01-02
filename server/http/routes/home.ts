@@ -8,7 +8,7 @@ import type { RequestContext } from "../contracts.js";
 // per signed-in person.
 export async function homeRoutes(ctx: RequestContext): Promise<unknown> {
   const { home, visits, embed, req, method, user, json, parts, url } = ctx;
-  if (!user) throw new Problem(401, "Please sign in to continue.");
+  if (!user) throw new Problem(401, "Sign in to continue.");
   if (parts[1] === "visits") {
     if (method === "GET") {
       const kinds = (url.searchParams.get("kinds") || "").split(",").filter(Boolean);
@@ -21,5 +21,5 @@ export async function homeRoutes(ctx: RequestContext): Promise<unknown> {
     if (method === "GET") return json(200, await home.list(user));
     if (method === "PATCH") return json(200, await home.replace(user, await input(req)));
   }
-  throw new Problem(405, "Method not allowed.");
+  throw new Problem(405, "The server does not accept this method.");
 }

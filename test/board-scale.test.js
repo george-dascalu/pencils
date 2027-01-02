@@ -33,9 +33,9 @@ test('10,000 nested frames validate, round-trip and count descendants without re
   assert.equal(outline.counts.get('f-0'),BOARD_LIMITS.frames-1);
   assert.equal(outline.rows.at(-1).depth,BOARD_LIMITS.frames-1);
   nodes[0].frame=nodes.at(-1).id;
-  assert.throws(()=>boardsMethods.validateBoard(b),/Invalid frame hierarchy/);
+  assert.throws(()=>boardsMethods.validateBoard(b),/frame hierarchy is not correct/);
   const ordinary=node('ordinary');
-  assert.throws(()=>boardsMethods.validateBoard({title:'Invalid parent',nodes:[ordinary,{...node('child'),frame:ordinary.id}],edges:[]}),/Invalid frame hierarchy/);
+  assert.throws(()=>boardsMethods.validateBoard({title:'Invalid parent',nodes:[ordinary,{...node('child'),frame:ordinary.id}],edges:[]}),/frame hierarchy is not correct/);
 });
 test('spatial queries match a scan, including rotated and large overlapping objects', () => {
   const nodes = Array.from({ length: 1000 }, (_, i) => ({ ...node(`n-${i}`, i % 20 * 250 - 2000), y: Math.floor(i / 20) * 170 - 4000, rotation: i % 4 * 45 }));
@@ -72,7 +72,7 @@ test('guarded deltas merge independent writers and reject concurrent edit/delete
   assert.throws(() => applyBoardDelta({ ...b, nodes: [{ ...b.nodes[0], text: 'conflict' }] }, delta), e => e.status === 409);
   assert.throws(() => applyBoardDelta({ ...b, nodes: [b.nodes[1]] }, delta), e => e.status === 409);
   assert.deepEqual(applyBoardDelta(local, delta, { reverse: true }), b);
-  assert.throws(() => applyBoardDelta(b, [{ kind: 'nodes', id: 'a', key: '__proto__', before: null, after: {} }]), /Invalid/);
+  assert.throws(() => applyBoardDelta(b, [{ kind: 'nodes', id: 'a', key: '__proto__', before: null, after: {} }]), /is not correct/);
 });
 test('cached geometry updates after node moves, frame collapse and distant bends', () => {
   const b = { nodes: [node('a'), node('b', 300), { ...node('f'), type: 'frame', x: -50, y: -50, w: 200, h: 200 }], edges: [{ id: 'e', from: 'a', to: 'b', bends: [{ x: 9000, y: 9000 }] }] };

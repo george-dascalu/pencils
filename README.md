@@ -444,7 +444,7 @@ Task editors, table cells, subtasks, board cards and Kanban use the same rules. 
 
 ### Grid text formatting and board appearance
 
-Select a grid, then click its row number or column letter to select that whole row or column. Open **Text formatting** (the text icon) in the selection toolbar to change font, size, emphasis or alignment for every selected cell. Keyboard users can focus a row/column header and press Enter or Space. Changes save with the board and support Undo.
+Select a grid, then click its row number or column letter to select that whole row or column. Open **Text format** (the text icon) in the selection toolbar to change font, size, emphasis or alignment for every selected cell. Keyboard users can focus a row/column header and press Enter or Space. Changes save with the board and support Undo.
 
 **Board appearance** opens a popover beside the toolbar, level with its button. Changes apply automatically and support **Ctrl/Cmd+Z** undo and **Ctrl/Cmd+Shift+Z** redo while the popover is open. Reset is beside Close. Clicking outside or pressing Escape closes the popover and keeps the applied changes.
 
@@ -479,7 +479,7 @@ Board cards remain visible when a task is archived or deleted. **Archived** mean
 
 **Help**, at the bottom of the sidebar, opens a local wiki with searchable setup guides, article contents and browser Back/Forward navigation. Start with **Connect a project**, then **Server setup**, **Obsidian**, **Jira Cloud** or **SharePoint Excel**. Each guide includes the actual permissions and limits of this installation, mapping examples and troubleshooting. Direct links such as `/#help/jira` and `/#help/excel` can be bookmarked. The guides load locally; provider documentation opens only when you follow an external reference.
 
-In **Settings → Connections**, add one or more Obsidian folders, Jira Cloud queries, or SharePoint Excel tables. Use **Preview mapping** before **Sync now**. Sources start with read access and polling disabled. Enable polling for five-minute reads; Pause or Disconnect stops future reads. Disconnect removes credentials while retaining imported tasks and local annotations.
+In **Settings → Connections**, add one or more Obsidian folders, Jira Cloud queries, or SharePoint Excel tables. Use **Preview mapping** before **Sync now**. Sources start with read access and polling disabled. **Turn on auto sync** reads each source every five minutes; Pause or Disconnect stops future reads. Disconnect removes credentials while retaining imported tasks and local annotations.
 
 Integration setup supports `AUTH_MODE=local` or `AUTH_MODE=single-user` automatic administrator access, or `AUTH_MODE=required` with a signed-in workspace administrator. The first connected source makes that project private to its source owner and workspace administrators, even after disconnect. Provider fields (title, type, status, priority, assignee and due date) are read-only in local editors. Local descriptions, comments, dependencies and related-record links remain separate. Imported records have stable source IDs and source badges; source links open the original Jira issue, workbook or Obsidian note. A missing query result means **not returned**, not necessarily deleted.
 

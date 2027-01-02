@@ -53,7 +53,7 @@ export class Automations {
         !/^[\w-]{1,100}$/.test(rule.id) ||
         ids.has(rule.id)
       )
-        throw new Problem(400, "Invalid or duplicate automation rule.");
+        throw new Problem(400, "The automation rule is not correct, or two rules have the same ID.");
       for (const key of ["from", "to"])
         if (rule[key] && !config.statuses.includes(rule[key]))
           throw new Problem(400, "Choose a valid trigger status.");
@@ -122,7 +122,7 @@ export class Automations {
   ) {
     const current = await this.read(project),
       rule = current?.data.rules.find((r) => r.id === id);
-    if (!rule) throw new Problem(404, "Automation rule not found.");
+    if (!rule) throw new Problem(404, "Pencils cannot find the automation rule.");
     const snapshot = await this.store.snapshot(project),
       plan = this.plan(
         rule,
@@ -136,10 +136,10 @@ export class Automations {
         plan.map((t) => [t.id, t.revision]),
       ]);
     if (plan.length > 200)
-      throw new Problem(413, "Narrow this automation to 200 cards or fewer.");
+      throw new Problem(413, "Change this rule so that it finds 200 cards or fewer.");
     if (preview) return { rule, changes: plan };
     if (!rule.enabled)
-      throw new Problem(400, "Enable this rule before running it.");
+      throw new Problem(400, "Turn on this rule before you run it.");
     if (
       revisions &&
       (plan.length !== Object.keys(revisions).length ||
@@ -170,7 +170,7 @@ export class Automations {
         if (item.sourceOwned) {
           log.errors.push({
             task: item.id,
-            error: "Source-owned field; no remote action was sent.",
+            error: "The source owns this field. Pencils sent no change to it.",
           });
           continue;
         }
@@ -183,7 +183,7 @@ export class Automations {
         } catch (e) {
           log.errors.push({
             task: item.id,
-            error: e.status ? e.message : "Save failed; inspect Recovery.",
+            error: e.status ? e.message : "Pencils did not save the card. Look in Recovery.",
           });
         }
       }

@@ -29,7 +29,7 @@ export class AuditLog {
     this.queue = Promise.resolve();
   }
   async file(project) {
-    if (!/^[\w-]+$/.test(project)) throw new Error("Invalid project.");
+    if (!/^[\w-]+$/.test(project)) throw new Error("The project ID is not correct.");
     const file = path.join(this.dir, `${project}.jsonl`);
     await this.store.safe(file);
     return file;

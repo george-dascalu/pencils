@@ -26,7 +26,7 @@ onDevices(['desktop', 'phone'], () => test('personal hotkeys record commands and
   await expect.poll(() => list(page)).toHaveLength(1);
   const bookmarked = record(page, 'Planning notes · Shortcut lab');
   await bookmarked.click(); await page.keyboard.press('Control+Alt+n');
-  await expect(page.locator('[data-hotkey-message]')).toContainText('Already used by New card');
+  await expect(page.locator('[data-hotkey-message]')).toContainText('In use by New card');
   await page.keyboard.press('Control+w');
   await expect(page.locator('[data-hotkey-message]')).toContainText('reserved');
   await page.keyboard.press('Control+Alt+d');

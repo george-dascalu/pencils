@@ -40,7 +40,7 @@ test("Subtask bundles prevalidate, retry without duplicates, and enforce hierarc
     await assert.rejects(
       () =>
         store.createTask(project.id, { title: "Invalid root", type: "task" }),
-      /requires an allowed parent/,
+      /must have a parent of a correct type/,
     );
     await assert.rejects(
       () =>
@@ -49,7 +49,7 @@ test("Subtask bundles prevalidate, retry without duplicates, and enforce hierarc
           type: "epic",
           subtasks: [{ title: "Bad child", type: "task" }],
         }),
-      /cannot parent/,
+      /cannot be the parent/,
     );
     assert.equal((await store.snapshot(project.id)).tasks.length, 0);
     const input = {
@@ -74,7 +74,7 @@ test("Subtask bundles prevalidate, retry without duplicates, and enforce hierarc
           revision: parent.revision,
           type: "story",
         }),
-      /requires|cannot parent/,
+      /must have a parent|cannot be the parent/,
     );
     await assert.rejects(
       () =>
@@ -82,7 +82,7 @@ test("Subtask bundles prevalidate, retry without duplicates, and enforce hierarc
           revision: child.revision,
           parent: null,
         }),
-      /requires/,
+      /must have a parent/,
     );
     await assert.rejects(
       () =>
@@ -90,7 +90,7 @@ test("Subtask bundles prevalidate, retry without duplicates, and enforce hierarc
           revision: child.revision,
           type: "bug",
         }),
-      /cannot parent/,
+      /cannot be the parent/,
     );
     await assert.rejects(
       () =>
@@ -100,7 +100,7 @@ test("Subtask bundles prevalidate, retry without duplicates, and enforce hierarc
             hierarchy: { ...rules, children: { ...rules.children, epic: [] } },
           },
         }),
-      /Move existing cards/,
+      /Move the cards before/,
     );
     project = (await store.snapshot(project.id)).project;
     project = await store.updateProject(project.id, {
@@ -125,7 +125,7 @@ test("Subtask bundles prevalidate, retry without duplicates, and enforce hierarc
     });
     await assert.rejects(
       () => store.restoreVersion(loose.file, old.revision, loose.revision),
-      /requires/,
+      /must have a parent/,
     );
     const count = (await store.snapshot(project.id)).tasks.length;
     const write = store.write.bind(store);

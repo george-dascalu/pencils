@@ -17,7 +17,7 @@ export function calendarDaysHTML(tasks, days, { state, esc, icon, assigneeHTML, 
   const fields = task => `<span class="calendar-event-fields field-box"><span class="calendar-event-assignee" title="${esc(task.assignee || 'Unassigned')}">${assigneeHTML(task)}</span><span class="field-chip field-chip-status" ${taskColorAttributes(state,'status',task.status)} title="${esc(statusNames[task.status] || task.status)}">${esc(statusNames[task.status] || task.status)}</span>${priorityHTML(task)}</span>`;
   const grip = (s, end) => {
     const edge = end === 'start' ? s.task.start === s.day : s.task.due === s.day || (s.task.due_time === '00:00' && s.task.due === shiftDate(s.day, 1));
-    return edge && !sourceReadOnly(s.task,"due") ? `<button type="button" class="calendar-time-resize" data-calendar-time-end="${end}" aria-label="Adjust ${end === 'start' ? 'start' : 'end'} time for ${esc(s.task.title)}" title="Drag across days to resize; Up/Down adjusts time, Left/Right changes day; click to edit dates"></button>` : '';
+    return edge && !sourceReadOnly(s.task,"due") ? `<button type="button" class="calendar-time-resize" data-calendar-time-end="${end}" aria-label="Adjust ${end === 'start' ? 'start' : 'end'} time for ${esc(s.task.title)}" title="Drag across days to resize. Up/Down adjusts the time and Left/Right changes the day. Click to edit the dates."></button>` : '';
   };
   const event = s => {
     const position = `top:${s.start/1440*100}%;height:${(s.end-s.start)/1440*100}%;left:${s.lane/s.columns*100}%;width:${100/s.columns}%`;

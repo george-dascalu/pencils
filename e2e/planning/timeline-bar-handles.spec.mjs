@@ -90,7 +90,7 @@ test("a link that would make a loop is refused, and Escape or dropping on the sa
   // Launch waits for Build, which waits for Design: Design can't wait for Launch.
   await launch.hover();
   await drag(page, await centre(launch.locator('[data-link-end="due"]')), await centre(design));
-  await expect(page.getByText("This would create a blocking cycle.")).toBeVisible();
+  await expect(page.getByText("This will make a cycle of blocked cards.")).toBeVisible();
   expect(await deps(seed, seed.design.id)).toEqual([]);
   await design.hover();
   const dot = await centre(design.locator('[data-link-end="due"]'));

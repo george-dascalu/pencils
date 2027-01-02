@@ -44,7 +44,7 @@ export function statusLabel(config, status) {
 /** @param {ProjectConfig} config @param {string} from @param {string} to */
 export function transitionError(config, from, to) {
   if (!from || !to) return "The card type says if a card has a status. Change the type of the card.";
-  return `Workflow does not allow ${statusLabel(config, from)} → ${statusLabel(config, to)}. Allowed next statuses: ${
+  return `The workflow has no move ${statusLabel(config, from)} → ${statusLabel(config, to)}. Possible next statuses: ${
     nextStatuses(config, from)
       .filter((s) => s !== from)
       .map((s) => statusLabel(config, s))

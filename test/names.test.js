@@ -144,8 +144,8 @@ test("a project.md that nobody can read keeps its project, so the error says wha
   const text = await read(at("Projects/Garden/project.md"));
   await fs.writeFile(at("Projects/Garden/project.md"), text.replace("kind: project", "kind: [project"));
   const again = new Store(at());
-  await assert.rejects(again.snapshot(project.id), { status: 422, message: /Invalid YAML in project\.md/ });
-  assert.match((await again.list()).warnings.join("\n"), /^Garden: Invalid YAML in project\.md/);
+  await assert.rejects(again.snapshot(project.id), { status: 422, message: /The YAML in project\.md is not valid/ });
+  assert.match((await again.list()).warnings.join("\n"), /^Garden: The YAML in project\.md is not valid/);
 });
 
 test("the running server follows a folder that gets another name in Obsidian", async (t) => {

@@ -4,7 +4,7 @@ import { Problem } from "./problem.js";
 
 const MINUTE = 60_000, DAY = 86_400_000, WEEKDAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"], MOST = 5000;
 const WORK = 2_000_000, TIME = 50; // the days that one answer can look at: a file must not keep the server busy. A time zone costs as much as 50
-const spend = (work, cost) => { if ((work.left -= cost) < 0) throw new Problem(413, "This calendar has too many repeats and dates: it needs too much time."); };
+const spend = (work, cost) => { if ((work.left -= cost) < 0) throw new Problem(413, "This calendar has too many repeats and dates. It needs too much time."); };
 const key = (wall) => new Date(wall).toISOString().slice(0, 10), clock = (wall) => new Date(wall).toISOString().slice(11, 16);
 const weekday = (wall) => new Date(wall).getUTCDay(), midnight = (wall) => Math.floor(wall / DAY) * DAY;
 

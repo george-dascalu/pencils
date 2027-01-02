@@ -173,7 +173,7 @@ test("with Allow changes, a card changes the properties of its note, and an issu
     await inTab().getByRole("button", { name: "Add a note list" }).click();
     await form().getByLabel("Note list name").fill("Books");
     await form().getByLabel("Folder").fill("Reading");
-    await form().getByRole("switch", { name: "Allow changes" }).click();
+    await form().getByRole("switch", { name: "Send changes back" }).click();
     await shot(page, "changes-form");
     await form().getByRole("button", { name: "Add the note list" }).click();
     await choose("Books");
@@ -185,7 +185,7 @@ test("with Allow changes, a card changes the properties of its note, and an issu
     await openList();
     await inTab().getByRole("button", { name: "Add a Jira query" }).click();
     for (const [label, value] of [["Jira query name", "Line"], ["Jira address", jira.site], ["E-mail of your Atlassian account", EMAIL], ["API token", TOKEN]]) await form().getByLabel(label).fill(value);
-    await form().getByRole("switch", { name: "Allow changes" }).click();
+    await form().getByRole("switch", { name: "Send changes back" }).click();
     await form().getByRole("button", { name: "Add the Jira query" }).click();
     await choose("Line");
     await list();

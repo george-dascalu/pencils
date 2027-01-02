@@ -47,7 +47,7 @@ function inverse(current, changes) {
       const ids = new Set(c.after),
         order = data[c.collection].map((n) => n.id).filter((id) => ids.has(id));
       if (!equal(order, c.after))
-        throw new Problem(409, "Object ordering changed after this operation.");
+        throw new Problem(409, "The order of the objects changed later.");
       const map = new Map(data[c.collection].map((n) => [n.id, n]));
       let i = 0;
       data[c.collection] = data[c.collection].map((n) =>
@@ -59,7 +59,7 @@ function inverse(current, changes) {
       if (!equal(value ?? null, c.after))
         throw new Problem(
           409,
-          "A value touched by this operation has changed. Undo would overwrite someone else’s work.",
+          "A value of this change is different now. Undo stopped to keep the later work.",
         );
       if (c.key) {
         if (c.before === null) delete node[c.key];
@@ -72,7 +72,7 @@ function inverse(current, changes) {
       if (!equal(data[c.key] ?? null, c.after))
         throw new Problem(
           409,
-          "This board setting has changed since the operation.",
+          "This board setting changed later.",
         );
       if (c.before === null && c.key === "settings") data.settings = {};
       else if (c.before === null) delete data[c.key];
@@ -87,7 +87,7 @@ function describe(changes) {
   if (changes.every((c) => ["x", "y"].includes(c.key)))
     return `Moved ${count} ${noun}`;
   if (changes.some((c) => c.key === "comments"))
-    return "Updated object comments";
+    return "Changed object comments";
   if (changes.some((c) => c.key === "text"))
     return `Edited text on ${count} ${noun}`;
   if (changes.some((c) => c.key === "collapsed"))
@@ -96,12 +96,12 @@ function describe(changes) {
   if (changes.some((c) => c.key === "presentation"))
     return "Changed presentation order";
   if (changes.some((c) => c.key === "templates"))
-    return "Updated reusable templates";
+    return "Changed reusable templates";
   if (changes.some((c) => c.key === "settings"))
-    return "Updated board settings";
+    return "Changed board settings";
   if (changes.every((c) => c.before === null)) return `Added ${count} ${noun}`;
   if (changes.every((c) => c.after === null)) return `Removed ${count} ${noun}`;
-  return count ? `Updated ${count} ${noun}` : "Updated board settings";
+  return count ? `Changed ${count} ${noun}` : "Changed board settings";
 }
 export function installCanvas(Store) {
   const originalCreate = Store.prototype.createBoard;
@@ -190,12 +190,12 @@ export function installCanvas(Store) {
         return this.public(current, file);
       let data = { ...current.data, ...editable(input) };
       if (input.changes !== undefined) {
-        if (!input.revision) throw new Problem(428, "A base revision is required.");
+        if (!input.revision) throw new Problem(428, "A base revision is necessary.");
         try { data = applyBoardDelta(current.data, input.changes); }
         catch (error) { throw new Problem(error.status || 400, error.message); }
       } else if (input.base) {
         if (!input.revision || input.base.revision !== input.revision)
-          throw new Problem(428, "A matching base revision is required.");
+          throw new Problem(428, "The base revision must agree with the board.");
         const result = merge(
           editable(input.base),
           editable(data),
@@ -204,10 +204,10 @@ export function installCanvas(Store) {
         if (result.conflicts.length)
           throw new Problem(
             409,
-            `Conflicting board edits: ${result.conflicts
+            `Two changes to the board do not agree: ${result.conflicts
               .slice(0, 3)
               .map((c) => c.path)
-              .join(", ")}. Your draft is retained.`,
+              .join(", ")}. Pencils keeps your draft.`,
           );
         data = { ...current.data, ...result.value };
       } else this.checkRevision(current, input.revision);
@@ -228,7 +228,7 @@ export function installCanvas(Store) {
               !Array.isArray(t.edges),
           ))
       )
-        throw new Problem(400, "Invalid board templates.");
+        throw new Problem(400, "The board templates are not correct.");
       const frameIds = new Set(data.nodes.filter(n => n.type === "frame").map(n => n.id));
       if (
         data.presentation &&
@@ -236,7 +236,7 @@ export function installCanvas(Store) {
           data.presentation.length > BOARD_LIMITS.frames ||
           data.presentation.some(id => !frameIds.has(id)))
       )
-        throw new Problem(400, "Presentation must contain frame IDs.");
+        throw new Problem(400, "The presentation must have frame IDs.");
       // Log the persisted representation of both cards and connectors so
       // generated metadata and native Canvas fallbacks remain undoable.
       const persisted = decodeCanvas(encodeCanvas(data));
@@ -301,7 +301,7 @@ export function installCanvas(Store) {
       if (!operation)
         throw new Problem(
           404,
-          "Operation is no longer in the recent log. Older versions are available in file history.",
+          "This change is not in the recent log now. You find older versions in the file history.",
         );
       const data = inverse(current.data, operation.changes);
       return this.updateBoard(
@@ -320,7 +320,7 @@ export function installCanvas(Store) {
     },
     async boardDependency(project, id, input) {
       if (input.remove != null && typeof input.remove !== "boolean")
-        throw new Problem(400, "Remove dependency must be a boolean.");
+        throw new Problem(400, "Remove dependency must be true or false.");
       let board = await this.read(this.file(project, "boards", id));
       if(input.newEdge){this.checkRevision(board,input.revision);if(input.newEdge.id!==input.edge || board.data.edges.some(e=>e.id===input.edge))throw new Problem(400,"Choose a unique connector ID.");await this.updateBoard(project,id,{revision:board.revision,edges:[...board.data.edges,input.newEdge]});board=await this.read(this.file(project,"boards",id));}
       const edge = board.data.edges.find((e) => e.id === input.edge);
@@ -328,7 +328,7 @@ export function installCanvas(Store) {
       const from = board.data.nodes.find((n) => n.id === edge.from),
         to = board.data.nodes.find((n) => n.id === edge.to);
       if (from?.type !== "task" || to?.type !== "task")
-        throw new Problem(400, "A dependency requires two cards.");
+        throw new Problem(400, "A dependency must have two cards.");
       const file = this.file(project, "tasks", to.task),
         target = await this.read(file);
       if (from.task === to.task) throw new Problem(400, "A card cannot depend on itself.");
@@ -408,7 +408,7 @@ export function installCanvas(Store) {
         if (hash(await fs.readFile(file, "utf8")) !== note.revision)
           throw new Problem(
             409,
-            "This note changed in Obsidian. Your draft is retained.",
+            "This note changed in Obsidian. Pencils keeps your draft.",
           );
         await this.recordHistory(file, { ...current, revision: note.revision, raw });
         await this.journal.stage(file, raw.slice(0, raw.length - note.body.length) + body, temporary);
