@@ -9,36 +9,53 @@ const KEEP = 10_000, WAIT = 60_000; // how long a save can be lost, and how long
 const TURNS = 3; // two devices that put back their own values must come to an end
 const OWN = new Set(["id", "kind", "project", "updated", "version"]), TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/;
 const timeOf = (text) => /^updated: *["']?([^"'\r\n]*)/m.exec(text)?.[1].trim();
+const momentOf = (text) => (TIME.test(timeOf(text)) ? Date.parse(timeOf(text)) : null);
 const linesOf = (text) => text.split(/\r?\n/);
 const young = (all, time) => (all || []).filter(({ at }) => at > Date.now() - time);
 
-// The saves of this device that are not in this text, as one change { old, mine }, or null. `old` is the text that Sync read. Sync
-// does not say which one that was, and in almost each merge it makes a time that is no time. So the text itself says it.
+// The saves of this device that are not in this text, as one change { old, mine, time }, or null. `old` is the text that Sync read.
+// Sync does not say which one that was, and in almost each merge it makes a time that is no time. So the text itself says it.
 function lost(text, saves) {
   const last = saves.at(-1);
   if (!last || last.turn >= TURNS) return null;
-  const all = saves.flatMap(({ from, to, at }) => [{ text: from, at: 0 }, { text: to, at }]).filter((one, at, all) => one.text !== all[at - 1]?.text);
-  const time = timeOf(text), moment = TIME.test(time) ? Date.parse(time) : null;
+  const time = timeOf(text), moment = momentOf(text), all = []; // the texts in their order. One that is not `own` came from another program or device
+  for (const { from, to, at } of saves) {
+    if (from !== all.at(-1)?.text) all.push({ text: from, at: all.length ? momentOf(from) ?? at : 0 });
+    if (to !== from) all.push({ text: to, at, own: true });
+  }
   // A person who works in the editor does not change the time. So a text with the time of one of these was made by a person, for
   // example with an undo. A text that is later than the last save was made from it.
   if (all.some((one) => one.text === text || timeOf(one.text) === time) || moment > last.at) return null;
   let first = moment === null ? 0 : all.findLastIndex(({ at }) => at < moment); // the other device had this one
-  // A line that came with one of these texts is the proof that Sync had that one.
+  // A line that came with a save is the proof that Sync had that one.
+  for (const one of all) one.lines = plain(one.text);
   const now = plain(text), has = new Set(now.filter((line) => line.trim())), known = new Set();
-  for (const [at, one] of all.entries()) for (const line of plain(one.text)) if (!known.has(line)) {
+  for (const [at, one] of all.entries()) for (const line of one.lines) if (!known.has(line)) {
     known.add(line);
-    if (at > first && has.has(line)) first = at;
+    if (one.own && at > first && has.has(line)) first = at;
   }
-  // Else it is the nearest one: the fewest other lines, then the fewest letters that are gone, then the fewest new letters, then the later one.
-  const near = all.slice(first).map((one) => ({ ...one, other: apart(plain(one.text), now) })), least = Math.min(...near.map(({ other: [gone, more] }) => gone.length + more.length));
+  // Else it is the nearest one: the fewest other lines, then the fewest letters that are gone, then the fewest new letters, then the later
+  // one. The other program on this computer can be first with its own saves, so each text counts also with the later changes of others.
+  const count = ([gone, more]) => gone.length + more.length, near = [];
+  for (let at = first; at < all.length; at++) {
+    let more = all[at].lines;
+    for (let later = at + 1; later < all.length; later++) if (!all[later].own) more = joinLines(all[later - 1].lines, all[later].lines, more);
+    for (const lines of more !== all[at].lines && opened(more.join("\n")) ? [all[at].lines, more] : [all[at].lines]) near.push({ lines, time: timeOf(all[at].text), other: apart(lines, now) });
+  }
+  const least = Math.min(...near.map(({ other }) => count(other)));
   let best = null;
-  for (const one of near.filter(({ other: [gone, more] }) => gone.length + more.length === least)) {
+  for (const one of near.filter(({ other }) => count(other) === least)) {
     const [gone, more] = apart(...one.other.map((lines) => [...lines.join("\n")])).map((letters) => letters.length);
-    if (!best || gone < best.gone || (gone === best.gone && more <= best.more)) best = { text: one.text, gone, more };
+    if (!best || gone < best.gone || (gone === best.gone && more <= best.more)) best = { ...one, gone, more };
   }
-  return best.text === last.to ? null : { at: Date.now(), old: best.text, mine: last.to, turn: last.turn };
+  const [old, mine] = [best.lines, all.at(-1).lines].map((lines) => lines.join("\n"));
+  return old === mine ? null : { at: Date.now(), old, mine, time: best.time, turn: last.turn };
 }
-const plain = (text) => linesOf(text).filter((line) => !/^(updated|version): /.test(line));
+// The lines of a note without the two properties that each save changes.
+function plain(text) {
+  const end = text.indexOf("\n---", 3), top = end < 0 ? text : text.slice(0, end + 1);
+  return linesOf(top.replace(/^(updated|version): .*\r?\n/gm, "") + text.slice(top.length));
+}
 // The parts of each of two lists that are not in the other one, in the same order.
 function apart(a, b) {
   const places = pairs(a, b), used = new Set(places);
@@ -98,7 +115,7 @@ async function again(store, address, file) {
   }
   if (!same(data, now.data) || body !== now.body) {
     // Not the time of today: another program on this computer also looks for its own saves, and a later time says that it has them.
-    const time = [now.data.updated, timeOf(saves[0].old)].find((one) => TIME.test(one));
+    const time = [now.data.updated, saves[0].time].find((one) => TIME.test(one));
     store.repairing = saves.at(-1).turn + 1;
     try { await store.write(file, { ...data, ...(time && { updated: new Date(Date.parse(time) + 1).toISOString() }) }, body, now); } finally { store.repairing = 0; }
   }
@@ -136,8 +153,9 @@ function pairs(a, b) {
   return found;
 }
 // Joins two texts that were made from `old`, by their lines. Lines that both changed stay two times, so no text goes away.
-function joinText(old, mine, now) {
-  const [a, b, c] = [old, mine, now].map(linesOf), [inB, inC] = [pairs(a, b), pairs(a, c)], out = [], equal = (one, two) => one.length === two.length && one.every((line, at) => line === two[at]);
+const joinText = (old, mine, now) => joinLines(...[old, mine, now].map(linesOf)).join(now.includes("\r\n") ? "\r\n" : "\n");
+function joinLines(a, b, c) {
+  const [inB, inC] = [pairs(a, b), pairs(a, c)], out = [], equal = (one, two) => one.length === two.length && one.every((line, at) => line === two[at]);
   let [i, j, k] = [0, 0, 0];
   for (let at = 0; at <= a.length; at++) if (at === a.length || (inB[at] >= 0 && inC[at] >= 0)) {
     const [was, own, other] = [a.slice(i, at), b.slice(j, at < a.length ? inB[at] : b.length), c.slice(k, at < a.length ? inC[at] : c.length)];
@@ -145,5 +163,5 @@ function joinText(old, mine, now) {
     if (at < a.length) out.push(a[at]);
     [i, j, k] = [at + 1, inB[at] + 1, inC[at] + 1];
   }
-  return out.join(now.includes("\r\n") ? "\r\n" : "\n");
+  return out;
 }

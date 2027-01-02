@@ -912,16 +912,19 @@ test("a version that the full disk did not take is in the log after the next try
 });
 
 // A merge of Sync writes with no second look, so a save in that time is not in the text.
-test("a save of the app, and one of the plugin, while Sync merges the same card both stay", async (t) => {
+for (const first of ["plugin", "app"]) test(`a save of the app, and one of the plugin, while Sync merges the same card both stay: the ${first} sees it first`, async (t) => {
   const { store, desk, garden, dig, disk } = await setUp(t, { adapter: true }), inner = store.of(garden.id), file = disk("Projects", garden.id, "tasks", `${dig.id}.md`), base = await fs.readFile(file, "utf8");
   const save = (one, values) => one.mutate(async () => one.updateTask(garden.id, dig.id, { ...values, revision: (await one.read(one.file(garden.id, "tasks", dig.id))).revision }), { project: garden.id });
+  await new Promise((done) => setTimeout(done, 3));
+  const time = new Date().toISOString(); // of the change on the phone
+  await new Promise((done) => setTimeout(done, 3));
   await save(store, { status: "done" });
   desk.changed(null);
   await save(desk, { tags: ["soil"] });
   inner.changed(null);
   await save(store, { body: "From the app.\n" });
-  await fs.writeFile(file, base.replace("priority: medium", "priority: high"));
-  for (const one of [desk, inner, desk]) { one.changed(file); await one.outside(file); }
+  await fs.writeFile(file, base.replace("priority: medium", "priority: high").replace(/^updated: .*$/m, `updated: ${time}`));
+  for (const one of first === "app" ? [inner, desk, inner] : [desk, inner, desk]) { one.changed(file); await one.outside(file); }
   desk.changed(null);
   const { status, tags, priority } = (await desk.children(garden.id, "tasks")).items[0];
   assert.deepEqual({ status, tags, priority }, { status: "done", tags: ["soil"], priority: "high" });
