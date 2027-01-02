@@ -1,6 +1,11 @@
 import { saveState } from "./save-state.js";
 import { editorShown } from "./sync.js";
 // Field edits join the durable save queue without rebuilding the active editor.
+// What keeps this form from a save. The dates and the repeat name their own fault (task-time-fields.js).
+export function saveFault(form) {
+  const field = form.querySelector(":invalid");
+  return field?.validity.customError ? field.validationMessage : "Complete the required fields to save.";
+}
 export function taskAutosave(
   form,
   {
@@ -72,7 +77,7 @@ export function taskAutosave(
       return Promise.resolve(true);
     }
     if (!form.checkValidity() || !form.elements.title.value.trim()) {
-      say("Complete the required fields to save.", true);
+      say(saveFault(form), true);
       return Promise.resolve(false);
     }
     const previous = last,

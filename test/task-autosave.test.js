@@ -7,7 +7,7 @@ test('an untouched empty draft does not require validation, while changed invali
   const previous = globalThis.window;globalThis.window={addEventListener(){},removeEventListener(){}};let autosave;t.after(()=>{autosave?.destroy();if(previous===undefined)delete globalThis.window;else globalThis.window=previous;});
   let current={title:'',body:''},writes=0,validation=0;
   const status={textContent:'',classList:{toggle(){}}};
-  const form={dataset:{},elements:{title:{value:''}},querySelector:()=>status,checkValidity(){validation++;return false;},addEventListener(){},removeEventListener(){}};
+  const form={dataset:{},elements:{title:{value:''}},querySelector:selector=>selector===':invalid'?null:status,checkValidity(){validation++;return false;},addEventListener(){},removeEventListener(){}};
   autosave=taskAutosave(form,{read:()=>structuredClone(current),flushEditor(){},task:()=>({}),sync:{entries:new Map()},url:'/draft',save(){writes++;}});
   assert.equal(await autosave.flush(),true);assert.equal(validation,0);assert.equal(writes,0);assert.equal(status.textContent,'');
   assert.equal(autosave.hasChanges(),false);current={...current,body:'New unsaved text'};assert.equal(autosave.hasChanges(),true);
@@ -23,7 +23,7 @@ function harness(t,options={}) {
   globalThis.setTimeout=(fn,ms)=>{const id=++serial;timeouts.set(id,{fn,ms});return id;};globalThis.clearTimeout=id=>timeouts.delete(id);
   const h={current:{title:'A card',body:'Before'},valid:true,writes:[],saved:[],errors:[],revision:'r2',editorCalls:0,entries:new Map(),events,windowEvents,timeouts};
   const status={textContent:'Before',classList:{toggle:(name,on)=>{h.errors.push(on);}}};
-  const form={dataset:{revision:'r1'},elements:{title:{get value(){return h.current.title;}}},querySelector:()=>options.noStatus?null:status,checkValidity:()=>h.valid,addEventListener:(name,fn)=>events.set(name,fn),removeEventListener:(name,fn)=>{if(events.get(name)===fn)events.delete(name);}};
+  const form={dataset:{revision:'r1'},elements:{title:{get value(){return h.current.title;}}},querySelector:selector=>selector===':invalid'?h.fault||null:options.noStatus?null:status,checkValidity:()=>h.valid,addEventListener:(name,fn)=>events.set(name,fn),removeEventListener:(name,fn)=>{if(events.get(name)===fn)events.delete(name);}};
   const sync={entries:h.entries,enqueue:(...args)=>{h.writes.push(args);return h.write?.(...args);},run:entry=>{h.ran=entry;return h.run?.(entry);}};
   const autosave=taskAutosave(form,{read:()=>h.current,flushEditor:()=>{h.editorCalls++;h.editor?.();},task:()=>({revision:h.revision}),sync,url:'/card',onSaved:value=>h.saved.push(value),...options});
   Object.assign(h,{autosave,status,form,sync,event:(type,closest='',name='')=>events.get(type)?.({type,target:{name,closest:s=>s===closest}}),tick:()=>{const callbacks=[...timeouts.values()];timeouts.clear();callbacks.forEach(({fn})=>fn());}});
@@ -43,7 +43,9 @@ test('valid edits write only changed fields, clone the saved baseline, and repor
 });
 test('title and other field validity each prevent a changed card from saving',async t=>{
  const h=harness(t);h.current={...h.current,title:'   '};assert.equal(await h.autosave.flush(),false);assert.equal(h.errors.at(-1),true);
- h.current={title:'Valid title',body:'Changed'};h.valid=false;assert.equal(await h.autosave.flush(),false);assert.equal(h.writes.length,0);
+ h.current={title:'Valid title',body:'Changed'};h.valid=false;assert.equal(await h.autosave.flush(),false);assert.equal(h.writes.length,0);assert.match(h.status.textContent,/required/);
+ // A field with its own fault, such as an end before the start, says it (F0.25-15).
+ h.fault={validity:{customError:true},validationMessage:'The end must be after the start.'};assert.equal(await h.autosave.flush(),false);assert.equal(h.status.textContent,'The end must be after the start.');
 });
 test('pending queue entries show errors and retry, and newer edits are not marked as saved',async t=>{
  const h=harness(t);let finish;h.write=()=>new Promise(resolve=>{finish=resolve;});h.current={...h.current,body:'After'};const pending=h.autosave.flush();assert.equal(h.status.textContent,'Saving…');

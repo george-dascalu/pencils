@@ -120,8 +120,8 @@ test("a person who goes to another project loses no change, and dates of Jira co
   const card = (status) => page.locator(`[data-drop-status="${status}"] .kanban-card`, { hasText: "Robot stops" });
   await card("in-progress").dragTo(page.locator('[data-drop-status="todo"]'));
   await card("todo").locator("[data-row-dates]").click();
-  await page.locator("#task-dates-popover").getByLabel("Due date", { exact: true }).fill("2027-01-14");
-  await page.locator("#task-dates-popover").getByLabel("Due date", { exact: true }).blur();
+  await page.locator("#task-dates-popover").getByLabel("End date", { exact: true }).fill("2027-01-14");
+  await page.locator("#task-dates-popover").getByLabel("End date", { exact: true }).blur();
   await page.evaluate((id) => { location.hash = `#project/${id}/list`; }, app.garden.id);
   await expect.poll(plan).toEqual([null, "2027-01-14", null]);
   jira.slow = 0;
@@ -180,8 +180,8 @@ test("new dates are a plan: Jira gets nothing, and the details say what Jira has
   const dates = page.getByRole("dialog", { name: /Dates for OPS-1/ });
   await expect(dates.locator("[data-task-repeat]")).toBeHidden();
   await dates.getByLabel("Start date", { exact: true }).fill("2027-01-06");
-  await dates.getByLabel("Due date", { exact: true }).fill("2027-01-07");
-  await dates.getByLabel("Due date", { exact: true }).blur();
+  await dates.getByLabel("End date", { exact: true }).fill("2027-01-07");
+  await dates.getByLabel("End date", { exact: true }).blur();
   await expect.poll(plan).toEqual(["2027-01-06", "2027-01-07", null]);
   await page.keyboard.press("Escape");
   await row(page).locator('[data-action="task-open"]:visible').first().click();

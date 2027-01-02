@@ -160,7 +160,7 @@ test("Calendar and Timeline show the day of an issue, with a handle to plan it",
   const bar = row.locator("[data-timeline-task]");
   await expect(bar).toHaveAttribute("title", "2026-11-03 to 2026-11-03");
   await bar.click();
-  await expect(page.locator("#task-dates-popover").getByLabel("Due date", { exact: true })).toHaveValue("2026-11-03");
+  await expect(page.locator("#task-dates-popover").getByLabel("End date", { exact: true })).toHaveValue("2026-11-03");
   await page.keyboard.press("Escape");
   await expect(page.locator("#task-dates-popover")).toHaveCount(0);
   await bar.press("Enter");

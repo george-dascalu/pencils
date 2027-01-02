@@ -111,11 +111,7 @@ onDevices(["desktop", "phone"], (device) => test("a tap or click on a date field
   const value = `${String(prior.getFullYear()).padStart(4, "0")}-${String(prior.getMonth() + 1).padStart(2, "0")}-${String(prior.getDate()).padStart(2, "0")}`;
   const day = page.locator(`#shared-date-picker table [data-date-value="${value}"]`);
   await day.click();
-  // The start and due pair shares one calendar: after the start it waits for the due date.
-  await expect(page.locator('#shared-date-picker [data-date-phase="due"]')).toHaveAttribute("aria-pressed", "true");
-  await page.mouse.click(2, 2); // a click outside keeps the staged start
   await expect(page.locator("#shared-date-picker")).toHaveCount(0);
-  await openDates(page);
   await expect(date).toHaveValue(value);
   if (device === "desktop") {
     // A click leaves the field focused, so typing still enters a date.
@@ -134,8 +130,8 @@ onDevices(["desktop", "phone"], (device) => test("a tap or click on a date field
     await expect(page.locator("#shared-date-picker")).toHaveCount(1);
     return;
   }
-  // A tap on the date popover's field opens the calendar too, and focuses nothing. Its fields have no
-  // visible labels since F0.23-11 (compact-dates.spec.mjs).
+  // A tap on the date popover's field opens the calendar too, and focuses nothing. Its text
+  // lies over the field (dates-panel.spec.mjs).
   await open(page, "timeline", ".timeline-row .timeline-task-open");
   await page.locator(".timeline-row .timeline-task-open").first().press("Shift+F10");
   await page.getByRole("dialog", { name: "Card actions" }).getByRole("button", { name: /^Dates/ }).tap();

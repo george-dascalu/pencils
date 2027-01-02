@@ -27,7 +27,7 @@ const token = (page, name) => page.evaluate((name) => {
   return value;
 }, name);
 
-onDevices(["desktop", "ipad", "phone"], () => {
+onDevices(["desktop", "ipad", "phone"], (device) => {
   test("the type, the ID and the star share a line above the title, which has its own @gate", async ({ page, device }) => {
     await open(page);
     const parts = [];
@@ -54,8 +54,17 @@ onDevices(["desktop", "ipad", "phone"], () => {
     await expectFieldRows(page, ["Assignee", "Status", "Priority", "Dates", "Tags"]);
     await expect(form(page).locator('[data-task-picker="priority"] [data-picker-label]'), "the priority says its name").toHaveText("High");
     await expect(form(page).locator('[data-task-picker="priority"] [data-picker-label]')).toBeVisible();
-    // All day is on: a pale switch like the open tab.
-    await expect((await openDates(page)).locator("[data-task-allday]")).toHaveCSS("background-color", await token(page, "--selected"));
+    // All day is on, in the colour of each other switch.
+    await expect((await openDates(page)).locator("[data-task-allday]")).toHaveCSS("background-color", await token(page, "--green"));
+  });
+
+  // Owner request (F0.23-17): the status does not take the whole row. It is as wide as its menu (F0.24-81).
+  if (device !== "phone") test("the status is as wide as its menu, and not the whole row @gate", async ({ page }) => {
+    await open(page);
+    const fields = form(page).locator(".task-fields"), status = fields.locator('select[name="status"]'), width = async (locator) => Math.round((await box(locator)).width);
+    await status.click();
+    expect(await width(status)).toBe(await width(page.locator(".select-menu")));
+    expect(await width(status)).toBeLessThan(await width(fields) / 2);
   });
 
   test("the description's text and tools share one box, and a link stays in its sentence @gate", async ({ page }) => {

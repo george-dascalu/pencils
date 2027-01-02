@@ -33,7 +33,7 @@ onDevices(['desktop','phone'],()=>{
     else await row.locator('[data-row-dates]:visible').click();
     await page.locator('#task-dates-form [name="due"]').fill('2026-12-20');
     await expect.poll(async()=> (await saved()).due).toBe('2026-12-20');
-    await page.getByRole('button',{name:'Close date editor',exact:true}).click();
+    await page.getByRole('button',{name:'Done',exact:true}).click();
     await page.reload();
     for(const [field,value] of [['assignee','George'],['status','done'],['priority','high']]) await expect(row.locator(`[data-row-field="${field}"]`)).toHaveValue(value);
     await expect(row.locator('[data-row-field="title"]')).toHaveAttribute('readonly','');

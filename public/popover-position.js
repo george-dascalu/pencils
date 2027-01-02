@@ -19,7 +19,7 @@ export function bottomBarTop(ignore) {
 export function positionPopover(
   panel,
   anchor,
-  { width = 220, maxHeight = 320, bounds, gap = 4, over = false } = {},
+  { width = 220, maxHeight = 320, bounds, gap = 4, over = false, down: side } = {},
 ) {
   const viewport = window.visualViewport;
   let left = viewport?.offsetLeft || 0,
@@ -38,7 +38,8 @@ export function positionPopover(
   panel.style.maxWidth = `${availableWidth}px`;
   const below = Math.max(0, bottom - anchor.bottom - 8 - gap),
     above = Math.max(0, anchor.top - top - 8 - gap);
-  const down = below >= Math.min(maxHeight, above);
+  // `down`: a panel that grows while it is open keeps its side.
+  const down = side ?? below >= Math.min(maxHeight, above);
   // `over`, for a menu at the pointer: it may cover that point, so it slides to show whole rather
   // than keep to the room on one side of it.
   panel.style.maxHeight = `${Math.min(maxHeight, over ? availableHeight : Math.max(1, down ? below : above), availableHeight)}px`;
@@ -46,4 +47,5 @@ export function positionPopover(
   // It grows from the edge at its control, under that control's middle (--menu-motion).
   panel.style.transformOrigin = `${anchor.left + (anchor.width || 0) / 2 - parseFloat(panel.style.left)}px ${down ? "0px" : "100%"}`;
   panel.style.top = `${Math.max(top + 8, Math.min(down ? anchor.bottom + gap : anchor.top - panel.offsetHeight - gap, bottom - panel.offsetHeight - 8))}px`;
+  return down;
 }

@@ -1,6 +1,7 @@
 import { positionPopover } from "./popover-position.js";
-import { pickRange, inRange } from "./date-range.js";
-// One Monday-first calendar for all date fields; retain native ISO values and validation.
+import { inRange, readTime, timeSteps } from "./date-range.js";
+// One Monday-first calendar for all date fields; retain native ISO values and validation. In the dates panel of a
+// card it opens below its line, and so does the list of times of a time field (F0.25-15).
 const key = (d) =>
   `${String(d.getFullYear()).padStart(4, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const parse = (value) => {
@@ -12,55 +13,22 @@ const parse = (value) => {
   return key(date) === value ? date : null;
 };
 export function installDatePickers({ icon, esc }) {
-  let popup, input, trigger, page, month, focused, pair; // page: where it opened; pair: a start/due calendar, staged until it closes
-  // In a pair each phase honours its own input's limits; the editor's start.max = due and
-  // due.min = start links are left to the range rules, and a locked due caps the start.
-  function bounds() {
-    if (!pair) return { min: input.min, max: input.max };
-    const el = pair[pair.phase], other = pair[pair.phase === "start" ? "due" : "start"];
-    const max = [el.max !== other.value && el.max, pair.dueLocked && pair.phase === "start" && pair.due.value].filter(Boolean).sort()[0] || "";
-    return { min: el.min !== other.value ? el.min : "", max };
-  }
-  const allowed = (value) => {
-    const { min, max } = bounds();
-    return (!min || value >= min) && (!max || value <= max);
-  };
-  // The nearest day the active field accepts, so focus lands on an enabled one.
-  function clamp(date) {
-    const { min, max } = bounds();
-    if (min && key(date) < min) return parse(min) || date;
-    if (max && key(date) > max) return parse(max) || date;
-    return date;
-  }
-  function setPhase(phase) {
-    pair.phase = phase;
-    const date = clamp(parse(pair.sv[phase] || pair.sv.start || pair.sv.due) || new Date());
-    focused = key(date);
-    month = new Date(date);
-    month.setDate(1);
-  }
-  // Escape and a re-render discard staged picks (commit = false); a click outside keeps them.
-  function close(focus = false, commit = true) {
+  let popup, input, trigger, page, month, focused, typed; // page: where it opened; typed: a person writes a time
+  const isTime = (el) => !!el?.matches?.("[data-time-field]");
+  const allowed = (value) => (!input.min || value >= input.min) && (!input.max || value <= input.max);
+  // The nearest day the field accepts, so focus lands on an enabled one.
+  const clamp = (date) => (input.min && key(date) < input.min && parse(input.min)) || (input.max && key(date) > input.max && parse(input.max)) || date;
+  function close(focus = false) {
     if (!popup) return;
-    const button = trigger, field = input, done = pair;
-    pair = null;
+    const button = trigger, field = input;
     popup.remove();
     popup = null;
-    button?.setAttribute("aria-expanded", "false");
-    // A range hides its button (F0.23-57): focus goes back to the date, but not on touch, where a
-    // focused date opens the platform's picker.
+    (button || field).setAttribute("aria-expanded", "false");
+    field.removeAttribute("aria-activedescendant");
+    // In the dates panel the field is the control (F0.23-57). On touch it takes no focus, because that
+    // opens the platform's picker or the keyboard.
     const back = button?.getClientRects().length ? button : matchMedia("(pointer: coarse)").matches ? null : field;
     if (focus && back?.isConnected) back.focus({ preventScroll: true });
-    if (done && commit) commitPair(done);
-  }
-  // Both values land before the one event, so a form saves the range once.
-  function commitPair({ start, due, sv }) {
-    const changed = [start, due].filter((el) => el.value !== sv[el.name]);
-    for (const el of changed) el.value = sv[el.name];
-    for (const el of changed) {
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-      el.dispatchEvent(new Event("change", { bubbles: true }));
-    }
   }
   // The Calendar draws its period again after a save or a change on another device: the open calendar goes on with the new field.
   function connected() {
@@ -75,28 +43,29 @@ export function installDatePickers({ icon, esc }) {
   }
   function position() {
     if (!popup) return;
-    if (!connected()) return close(false, false);
-    const r = (pair?.range || input.closest(".date-field")).getBoundingClientRect();
+    if (!connected()) return close();
+    if (popup.hasAttribute("data-inline")) return;
+    const r = input.closest(".date-field").getBoundingClientRect();
     positionPopover(popup, r, { width: popup.getBoundingClientRect().width || 320, maxHeight: innerHeight - 16, gap: 6 });
   }
   function paint(focus = true) {
     const start = new Date(month);
     start.setDate(1 - ((start.getDay() + 6) % 7));
     const today = key(new Date());
-    const phases = pair ? `<div class="date-range-phases" role="group" aria-label="Date to choose">${["start", "due"].map((n) => `<button type="button" data-date-phase="${n}" aria-pressed="${pair.phase === n}" ${n === "due" && pair.dueLocked ? "disabled" : ""}><span>${n === "start" ? "Start" : "Due"}</span><strong>${pair.sv[n] ? esc(parse(pair.sv[n]).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })) : "No date"}</strong></button>`).join("")}</div>` : "";
-    const picked = (value) => (pair ? value === pair.sv.start || value === pair.sv.due : input.value === value);
-    popup.innerHTML = `${phases}<div class="date-picker-head"><button type="button" class="icon-button" data-date-month="-1" aria-label="Previous month" title="Previous month"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><label class="sr-only" for="date-picker-month">Calendar month</label><select id="date-picker-month" form="">${Array.from({ length: 12 }, (_, i) => `<option value="${i}" ${i === month.getMonth() ? "selected" : ""}>${new Date(2026, i, 1).toLocaleDateString(undefined, { month: "long" })}</option>`).join("")}</select><input form="" aria-label="Calendar year" type="number" min="1" max="9999" value="${month.getFullYear()}"><button type="button" class="icon-button" data-date-month="1" aria-label="Next month" title="Next month"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button></div><table role="grid" aria-label="${esc(month.toLocaleDateString(undefined, { month: "long", year: "numeric" }))}"><thead><tr>${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => `<th scope="col" class="${i > 4 ? "weekend" : ""}">${d}</th>`).join("")}</tr></thead><tbody>${Array.from(
+    const range = input.closest("[data-date-range]"), [from, to] = ["start", "due"].map((name) => range?.querySelector(`[name="${name}"]`)?.value);
+    const picked = (value) => (range ? value === from || value === to : input.value === value);
+    popup.innerHTML = `<div class="date-picker-head"><button type="button" class="icon-button" data-date-month="-1" aria-label="Previous month" title="Previous month"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><label class="sr-only" for="date-picker-month">Calendar month</label><select id="date-picker-month" form="">${Array.from({ length: 12 }, (_, i) => `<option value="${i}" ${i === month.getMonth() ? "selected" : ""}>${new Date(2026, i, 1).toLocaleDateString(undefined, { month: "long" })}</option>`).join("")}</select><input form="" aria-label="Calendar year" type="number" min="1" max="9999" value="${month.getFullYear()}"><button type="button" class="icon-button" data-date-month="1" aria-label="Next month" title="Next month"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button></div><table role="grid" aria-label="${esc(month.toLocaleDateString(undefined, { month: "long", year: "numeric" }))}"><thead><tr>${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => `<th scope="col" class="${i > 4 ? "weekend" : ""}">${d}</th>`).join("")}</tr></thead><tbody>${Array.from(
       { length: 6 },
       (_, row) =>
         `<tr>${Array.from({ length: 7 }, (_, col) => {
           const d = new Date(start);
           d.setDate(d.getDate() + row * 7 + col);
           const value = key(d);
-          return `<td class="${col > 4 ? "weekend" : ""} ${d.getMonth() !== month.getMonth() ? "outside-month" : ""} ${pair && inRange(value, pair.sv.start, pair.sv.due) ? "in-range" : ""}" aria-selected="${picked(value)}"><button type="button" data-date-value="${value}" ${allowed(value) && d.getFullYear() > 0 && d.getFullYear() <= 9999 ? "" : "disabled"} tabindex="${value === focused ? 0 : -1}" ${today === value ? 'aria-current="date"' : ""} aria-label="${esc(d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}">${d.getDate()}</button></td>`;
+          return `<td class="${col > 4 ? "weekend" : ""} ${d.getMonth() !== month.getMonth() ? "outside-month" : ""} ${range && inRange(value, from, to) ? "in-range" : ""}" aria-selected="${picked(value)}"><button type="button" data-date-value="${value}" ${allowed(value) && d.getFullYear() > 0 && d.getFullYear() <= 9999 ? "" : "disabled"} tabindex="${value === focused ? 0 : -1}" ${today === value ? 'aria-current="date"' : ""} aria-label="${esc(d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}">${d.getDate()}</button></td>`;
         }).join("")}</tr>`,
     ).join(
       "",
-    )}</tbody></table><div class="date-picker-foot"><button type="button" data-date-clear ${(pair ? pair[pair.phase] : input).required ? "disabled" : ""}>Clear</button><button type="button" data-date-value="${today}" ${allowed(today) ? "" : "disabled"}>Today</button></div>`;
+    )}</tbody></table><div class="date-picker-foot"><button type="button" data-date-clear ${input.required ? "disabled" : ""}>Clear</button><button type="button" data-date-value="${today}" ${allowed(today) ? "" : "disabled"}>Today</button></div>`;
     position();
     if (focus)
       popup
@@ -112,18 +81,7 @@ export function installDatePickers({ icon, esc }) {
     paint();
   }
   function choose(value) {
-    if (value && !allowed(value)) return;
-    if (pair) {
-      if (!value) pair.sv[pair.phase] = "";
-      else {
-        const r = pickRange(pair.sv, pair.phase, value, pair.dueLocked);
-        Object.assign(pair.sv, { start: r.start, due: r.due });
-        pair.phase = r.phase;
-        if (r.done) return close(true);
-      }
-      focused = value || focused;
-      return paint();
-    }
+    if (value && !isTime(input) && !allowed(value)) return;
     const target = input;
     close(true);
     if (target.value === value) return;
@@ -131,54 +89,59 @@ export function installDatePickers({ icon, esc }) {
     target.dispatchEvent(new Event("input", { bubbles: true }));
     target.dispatchEvent(new Event("change", { bubbles: true }));
   }
+  // The list of times of a time field. The focus stays in the field, where a person can type the time.
+  function paintTimes() {
+    const value = (name) => input.closest("[data-date-range]").querySelector(`[name="${name}"]`).value;
+    const range = Object.fromEntries(["start", "due", "start_time", "due_time"].map((name) => [name, value(name)]));
+    popup.innerHTML = timeSteps(range, input.name).map(({ time, length }) => `<div role="option" id="time-${time.replace(":", "")}" data-time="${time}" aria-selected="${time === input.value}"><span>${time}</span>${length && `<span>${length}</span>`}</div>`).join("");
+    mark(popup.querySelector('[aria-selected="true"]') || popup.firstElementChild);
+  }
+  function mark(option) {
+    popup.querySelector("[data-active]")?.removeAttribute("data-active");
+    option.setAttribute("data-active", "");
+    input.setAttribute("aria-activedescendant", option.id);
+    popup.scrollTop = option.offsetTop - (popup.clientHeight - option.offsetHeight) / 2;
+  }
   // A pointer opens the calendar without taking focus: a mouse leaves it in the field to type.
-  function open(target, focus = true, viaTrigger = false) {
-    const range = target.closest("[data-date-range]");
-    const [start, due] = range ? ["start", "due"].map((n) => range.querySelector(`input[name="${n}"]`)) : [];
-    // A card field that is turned off hides its input: the visible one then has its own calendar.
-    const shown = (el) => el.getClientRects().length > 0;
-    const ends = start && due && shown(start) && shown(due) ? { range, start, due, dueLocked: due.disabled || due.readOnly } : null;
+  function open(target, focus = true) {
     if (target.disabled || target.readOnly) return;
-    if (popup && pair && pair.range === range && ends) {
-      const phase = viaTrigger ? "" : target === due ? "due" : "start";
-      if (!phase || phase === pair.phase) return close(true);
-      setPhase(phase);
-      return paint(focus);
-    }
     if (popup && input === target) return close(true);
     close();
     input = target;
     page = location.hash;
-    if (ends) {
-      pair = { ...ends, phase: viaTrigger || target === start ? "start" : "due", sv: { start: start.value, due: due.value } };
-      if (pair.dueLocked) pair.phase = "start";
-    }
-    trigger = (pair ? range : input.parentElement).querySelector("[data-date-picker]");
-    let date = parse(pair ? pair.sv[pair.phase] || pair.sv.start || pair.sv.due : input.value) || new Date();
-    date = clamp(date);
-    focused = key(date);
-    month = new Date(date);
-    month.setDate(1);
+    typed = false;
+    const time = isTime(target), line = target.closest("[data-date-range] > .task-date-time");
+    trigger = time ? null : input.parentElement.querySelector("[data-date-picker]");
     popup = document.createElement("div");
-    popup.className = "date-picker-popover";
-    popup.id = "shared-date-picker";
-    popup.setAttribute("popover", "manual");
-    popup.setAttribute("role", "dialog");
-    popup.setAttribute("aria-label", pair ? "Choose start and due dates" : "Choose date");
-    (input.closest("dialog,[popover]") || document.body).append(popup);
-    trigger.setAttribute("aria-expanded", "true");
-    trigger.setAttribute("aria-controls", popup.id);
-    popup.showPopover();
-    paint(focus);
+    popup.className = time ? "time-list" : "date-picker-popover";
+    popup.id = time ? "shared-time-list" : "shared-date-picker";
+    popup.setAttribute("role", time ? "listbox" : "dialog");
+    popup.setAttribute("aria-label", time ? "Times" : "Choose date");
+    if (line) {
+      popup.setAttribute("data-inline", "");
+      const length = line.nextElementSibling;
+      (length.matches("[data-date-length]") ? length : line).after(popup);
+    } else {
+      popup.setAttribute("popover", "manual");
+      (input.closest("dialog,[popover]") || document.body).append(popup);
+      popup.showPopover();
+    }
+    (trigger || input).setAttribute("aria-expanded", "true");
+    (trigger || input).setAttribute("aria-controls", popup.id);
+    if (time) paintTimes();
+    else {
+      const date = clamp(parse(input.value) || parse(input.min) || new Date());
+      focused = key(date);
+      month = new Date(date);
+      month.setDate(1);
+      paint(focus);
+    }
+    popup.addEventListener("mousedown", (e) => { if (e.target.closest("[data-time]")) e.preventDefault(); });
     popup.addEventListener("click", (e) => {
-      const b = e.target.closest("button");
+      const b = e.target.closest("button, [data-time]");
       if (!b) return;
-      if (b.dataset.datePhase) {
-        setPhase(b.dataset.datePhase);
-        paint(false);
-        popup.querySelector(`[data-date-phase="${pair.phase}"]`).focus({ preventScroll: true });
-      } else if (b.hasAttribute("data-date-clear")) choose("");
-      else if (b.dataset.dateValue) choose(b.dataset.dateValue);
+      if (b.hasAttribute("data-date-clear")) choose("");
+      else if (b.dataset.time || b.dataset.dateValue) choose(b.dataset.time || b.dataset.dateValue);
       else if (b.dataset.dateMonth) moveMonth(+b.dataset.dateMonth);
     });
     // The calendar can be inside the form of its dates, as in the card editor. Its month and its year are no
@@ -208,14 +171,14 @@ export function installDatePickers({ icon, esc }) {
       date.before(wrap);
       wrap.append(date);
       if (focused) date.focus({ preventScroll: true });
-      // A start/due pair hides its buttons: a click on either date opens the calendar (date-picker.css).
+      // The dates panel hides this button: a click on the date opens the calendar (task-dates.css).
       const b = document.createElement("button");
       b.type = "button";
       b.dataset.datePicker = "";
       b.className = "date-picker-trigger";
       b.setAttribute(
         "aria-label",
-        date.closest("[data-date-range]") && date.name === "start" ? "Choose start and due dates" : `Choose ${date.getAttribute("aria-label") || date.closest("label")?.textContent.trim() || "date"}`,
+        `Choose ${date.getAttribute("aria-label") || date.closest("label")?.textContent.trim() || "date"}`,
       );
       b.setAttribute("aria-haspopup", "dialog");
       b.setAttribute("aria-expanded", "false");
@@ -230,29 +193,28 @@ export function installDatePickers({ icon, esc }) {
       if (b) {
         e.preventDefault();
         e.stopPropagation();
-        open(b.parentElement.querySelector("input"), true, true);
+        open(b.parentElement.querySelector("input"));
       }
     },
     true,
   );
+  // A press in the dates panel closes what is open there after its click (below): before it, the lines under the
+  // calendar would move away from the pointer.
+  const near = (target) => popup.contains(target) || !!target.closest(".date-field, [data-time-field]") || (popup.hasAttribute("data-inline") && !!popup.parentElement.closest("[popover]")?.contains(target));
   document.addEventListener(
     "pointerdown",
     (e) => {
-      if (
-        popup &&
-        !popup.contains(e.target) &&
-        !e.target.closest(".date-field")
-      )
-        close();
+      if (popup && !near(e.target)) close();
     },
     true,
   );
   // A tap or click on the field, or its label's text, opens this calendar, never the platform's
   // picker (iOS wheels, Firefox's popup), as select-menu.js does for selects. A mouse still
   // focuses the field, so the keyboard types a date; a tap or pen leaves it unfocused, as iOS
-  // opens its wheels on focus.
+  // opens its wheels on focus. A time opens its list in the same way, and a second tap on it opens the keyboard.
   const field = (target) => {
     if (!(target instanceof Element)) return null;
+    if (isTime(target)) return target;
     const date = target.matches('input[type="date"]') ? target : target.closest("input, button, select, textarea, a") ? null : target.closest("label")?.control;
     return date?.matches('.date-field > input[type="date"]') && !date.disabled && !date.readOnly ? date : null;
   };
@@ -263,9 +225,10 @@ export function installDatePickers({ icon, esc }) {
       (e) => {
         const date = field(e.target);
         if (!date || (e.button != null && e.button !== 0)) return;
+        const mouse = !e.pointerType || e.pointerType === "mouse", opened = tapped?.date === date && performance.now() < tapped.until;
+        if (isTime(date) && !opened && (mouse || (popup && input === date))) return; // the browser puts the cursor in it
         e.preventDefault();
         if (type !== "pointerdown") return;
-        const mouse = !e.pointerType || e.pointerType === "mouse";
         tap = mouse ? null : { date, x: e.clientX, y: e.clientY, id: e.pointerId };
         if (mouse) date.focus({ preventScroll: true });
       },
@@ -295,12 +258,17 @@ export function installDatePickers({ icon, esc }) {
     "click",
     (e) => {
       const date = field(e.target);
-      if (!date) return;
-      e.preventDefault();
+      if (!date) {
+        if (popup?.hasAttribute("data-inline") && !popup.contains(e.target) && !e.target.closest(".select-menu")) close();
+        return;
+      }
+      if (!isTime(date)) e.preventDefault();
       // A double click's second click leaves the calendar open.
       if (e.detail > 1) return;
       if (tapped?.date === date && performance.now() < tapped.until) return void (tapped = null);
+      if (isTime(date) && popup && input === date) return;
       open(date, false);
+      if (isTime(date) && document.activeElement === date) date.select();
     },
     true,
   );
@@ -317,11 +285,28 @@ export function installDatePickers({ icon, esc }) {
         open(e.target);
         return;
       }
+      const step = isTime(e.target) && { ArrowDown: "nextElementSibling", ArrowUp: "previousElementSibling" }[e.key];
+      if (step || (isTime(e.target) && e.key === "Enter" && !e.isComposing)) {
+        const active = popup && input === e.target && popup.querySelector("[data-active]");
+        if (e.ctrlKey || e.metaKey) return void e.target.dispatchEvent(new Event("change", { bubbles: true })); // the form reads a complete time
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (step && !active) open(e.target);
+        else if (step) {
+          typed = false;
+          if (active[step]) mark(active[step]);
+        } else if (active && !typed) choose(active.dataset.time);
+        else {
+          close(true);
+          e.target.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        return;
+      }
       if (!popup) return;
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopImmediatePropagation();
-        close(true, false);
+        close(true);
         return;
       }
       if (
@@ -358,16 +343,25 @@ export function installDatePickers({ icon, esc }) {
     true,
   );
   document.addEventListener("focusin", (e) => {
-    if (popup && !popup.contains(e.target) && !e.target.closest(".date-field"))
-      close();
+    if (popup && !e.target.contains(popup) && !(document.documentElement.dataset.input === "keyboard" ? popup.contains(e.target) || e.target === input || e.target.closest(".select-menu") : near(e.target))) close();
   });
+  // The list follows the time that a person types.
+  document.addEventListener("input", (e) => {
+    if (!popup || e.target !== input || !isTime(input)) return;
+    const time = readTime(input.value);
+    typed = true;
+    if (time) mark([...popup.children].findLast((option) => option.dataset.time <= time) || popup.firstElementChild);
+  }, true);
+  // Another menu opens in the panel, or the panel closes.
+  document.addEventListener("picker-open", (e) => { if (popup?.hasAttribute("data-inline") && !popup.querySelector('[aria-expanded="true"]')) close(); }); // not its own month menu
+  document.addEventListener("toggle", (e) => { if (e.newState === "closed" && popup && e.target.contains(popup)) close(); }, true);
   window.addEventListener("resize", position);
   document.addEventListener("scroll", position, true);
   new MutationObserver((records) => {
     for (const record of records)
       for (const node of record.addedNodes)
         if (node.nodeType === 1) enhance(node);
-    if (popup && !connected()) close(false, false);
+    if (popup && !connected()) close();
   }).observe(document.body, { childList: true, subtree: true });
   enhance();
 }

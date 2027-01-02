@@ -1344,36 +1344,11 @@ html.task-page-open,
 .task-dates-repeat { display: inline-flex; align-items: center; gap: 4px; }
 .task-dates-repeat > .icon { width: 14px; height: 14px; color: var(--muted); }
 @media (pointer: coarse) { .task-dialog .task-metadata { --field-name-width: 88px; } }
-.icon-button.task-allday-toggle[aria-pressed="true"] { background: var(--selected) !important; border-color: transparent; color: var(--green) !important; }
 .icon-button[data-note-action="edit"][aria-pressed="true"] { background: var(--green) !important; border-color: var(--green); color: var(--paper) !important; }
-.task-allday-toggle [data-task-time-icon] { display: inline-flex; align-items: center; justify-content: center; }
-.task-allday-toggle[aria-pressed="true"] [data-task-time-icon="timed"],
-.task-allday-toggle[aria-pressed="false"] [data-task-time-icon="all-day"] { display: none; }
-.task-dates-actions > .task-dates-all-day-label { font-weight: 600; color: var(--ink); }
-.task-dates-actions > .task-allday-toggle[aria-pressed="true"] + .task-dates-all-day-label { color: var(--green); }
 .task-assignee-choice { position: relative; display: grid; place-items: center; min-width: var(--control-height); height: var(--control-height); }
 .task-assignee-choice .task-assignee { min-width: var(--control-height); width: auto; height: var(--control-height); padding-inline: 8px; font-size: var(--type-body); }
 .task-assignee-choice [data-assignee-avatar] { max-width: 100%; min-width: 0; }
 .task-dialog .task-assignee-choice select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
-/* Start date and time → due date and time, each field as wide as its value (F0.23-11, task-time-fields.js). */
-.task-date-range { align-items: center; min-width: 0; padding-inline: 3px; border: 1px solid var(--line); border-radius: 7px; }
-.task-date-time { display: flex; align-items: center; min-width: 0; }
-.task-date-range .date-field { width: auto; flex: none; }
-.task-date-range :is(input, .date-field > input) { width: auto; min-width: 0; flex: none; border: 0; background: transparent; padding-inline: 4px; font-size: var(--type-body) !important; }
-.task-date-range input[type="time"]::-webkit-calendar-picker-indicator { margin: 0 0 0 2px; padding: 0; width: 14px; height: 14px; }
-.task-date-range > span { color: var(--muted); }
-/* iOS shows nothing in an empty date, and a finger types no date: there the field says which date it is. */
-@media (pointer: coarse) {
-  .task-date-range .date-field:has(> [data-empty]:not(:invalid))::before { content: "Start"; position: absolute; inset-inline-start: 4px; color: var(--muted); font-size: var(--type-body); pointer-events: none; }
-  .task-date-range .date-field:has(> [name="due"][data-empty]:not(:invalid))::before { content: "Due"; }
-  .task-date-range .date-field > [data-empty] { min-width: 64px; }
-  .task-date-range [data-empty]:not(:invalid)::-webkit-datetime-edit { opacity: 0; } /* a keyboard can type in it, and a half-typed date is not valid */
-}
-.task-repeat { display: flex; align-items: center; gap: 4px; min-width: 0; margin-top: 5px; color: var(--muted); }
-.task-repeat > .icon { flex: none; width: var(--control-icon-size); height: var(--control-icon-size); margin-inline: 4px; }
-/* Its attribute outweighs .task-dialog .field, which makes every control as wide as its field. */
-.task-repeat[data-task-repeat] > select { width: auto; min-width: 0; flex: 0 1 auto; color: var(--ink); }
-.task-repeat[data-task-repeat] > input { width: 72px; flex: none; color: var(--ink); }
 /* The repeat mark sits beside the date, which keeps its room by giving up its padding. */
 .task-repeat-mark { display: inline-flex; flex: none; vertical-align: -2px; color: var(--muted); }
 .task-repeat-mark > .icon { width: 12px; height: 12px; }
@@ -1585,15 +1560,6 @@ html.task-page-open,
   .task-editor-header-row:has(> [data-action="task-back"]) .task-pane-switcher { grid-area: 1 / 2; }
   .task-editor-header-row:has(> [data-action="task-back"]) > [data-action="dialog-close"] { grid-area: 1 / 3; }
 }
-/* The dates are in a panel, where the due date stacks under the start date, the arrow turned down beside
-   them. Each date and its time share the box's columns (a subgrid), so the times line up even where the
-   dates differ in width: a date input with a max draws a narrower year (F0.23-50). */
-.task-date-range > .task-date-time { grid-column: 2 / 4; }
-.task-date-time > :is(.date-field, [type="date"]) { grid-column: 1; }
-.task-date-time > [type="time"] { grid-column: 2; }
-.task-date-range > [aria-hidden] { grid-area: 1 / 1 / 3 / 2; rotate: var(--date-arrow-turn, none); }
-.task-dates-popover .task-date-range { display: grid; grid-template-columns: 16px max-content max-content; gap: 0; width: max-content; max-width: 100%; --date-arrow-turn: 90deg; }
-.task-dates-popover .task-date-range > .task-date-time { display: grid; grid-template-columns: subgrid; }
 /* Popover titles share one size; the dates editor header keeps its actions on the right. */
 .popover-title { margin: 0 auto 0 0; font-size: 14px; font-weight: 600; }
 

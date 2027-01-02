@@ -57,7 +57,7 @@ test("the card editor keeps its dates in one value and leaves dependencies alone
   await page.locator(`[data-action=task-open][data-id="${app.second.id}"]`).first().click();
   await openDates(page);
   await page.getByLabel("Start date", { exact: true }).fill("2026-10-16");
-  await page.getByLabel("Due date", { exact: true }).fill("2026-10-20");
+  await page.getByLabel("End date", { exact: true }).fill("2026-10-20");
   await expect.poll(async () => {
     const task = (await snap()).tasks.find((t) => t.id === app.second.id);
     return [task.start, task.due];

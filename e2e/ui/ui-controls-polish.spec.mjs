@@ -117,10 +117,9 @@ test("popovers share padding and radius tokens", async ({ page }) => {
   await page.keyboard.press("Escape");
   await page.locator('.task-row [data-action="task-open"]:visible').first().click();
   await page.locator("#task-form").waitFor();
-  await (await openDates(page)).locator('[name="start"]').click();
-  const picker = await page.locator(".date-picker-popover").evaluate((el) => [getComputedStyle(el).paddingTop, getComputedStyle(el).borderTopLeftRadius]);
+  const picker = await (await openDates(page)).evaluate((el) => [getComputedStyle(el).paddingTop, getComputedStyle(el).borderTopLeftRadius]);
   expect(select, "select menus use the menu padding").toEqual(["4px", picker[1]]);
-  expect(picker, "the date picker keeps the popover padding and shares the radius").toEqual(["8px", select[1]]);
+  expect(picker, "the dates keep the popover padding and share the radius").toEqual(["8px", select[1]]);
 });
 
 test("empty states share one component and the timeline empty state has text", async ({ page }) => {

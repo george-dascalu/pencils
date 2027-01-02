@@ -4,6 +4,21 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
 
 ## Unreleased
 
+### Changed
+- **F0.25-15** The dates panel of a card is easier to use.
+  - Each line has its name at the left and its value at the right: Start, End, All day and Repeat.
+  - The calendar and the list of times open in the panel, below the line that you press. They no longer lie over the panel.
+  - The list of times goes in steps of 15 minutes. Beside each end time you see how long the card is then.
+  - You can also type a time in a short form, such as 1645 or 9.
+  - When you move the start, the end moves with it, and the card keeps its length.
+  - A wrong date or time says what to do, for example "The end must be after the start. Choose 16:00 or later." You see the same text when you close the card.
+  - All day is a switch. When you turn it off again, the old times come back.
+  - The scrollbar of the list is thin and quiet, without arrows.
+  - This is the same in the card, in List, Agenda and Timeline, and in the card menu.
+
+### Fixed
+- **F0.25-15** In the dates of a card, a press on a text of the panel no longer closes the panel, and a year that you type keeps all its digits.
+
 ### Fixed
 - **F0.25-12** A warning or the line "Local server unavailable" no longer breaks the view below it.
   - Before, Week, Table, Kanban, Tree and Documents had only a part of the page then, and Timeline had nothing. This was so in the app and in Obsidian, and most visible on a phone.
