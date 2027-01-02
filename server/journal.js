@@ -55,7 +55,7 @@ export class WriteJournal {
     try {
       const { saving, root } = this.store;
       if (await saving?.take()) this.other = this.owed = true;
-      if (saving && this.owed) await this.claim(path.join(root, saving.owner === "server" ? ".pencils" : ".pencils-server", "journal")).catch(async (error) => { await saving.touch(); throw error; });
+      if (saving && this.owed) await this.claim(path.join(root, saving.owner === "server" ? ".pencils" : ".pencils-server", "journal")).catch(async (error) => { await saving.touch(true); throw error; });
       this.owed = false;
     } catch (error) { await this.release(); throw error; }
   }

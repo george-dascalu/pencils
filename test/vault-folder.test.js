@@ -370,6 +370,13 @@ for (const [wakes, looked] of [[true], [true, true], [false]]) test(`Obsidian ${
   for (const one of [last, inner]) { one.changed(null); const { tasks } = await one.snapshot(id); assert.deepEqual(tasks.filter((card) => card.recurrence_source === daily.id).map((card) => card.id), [tasks.find((card) => card.id === daily.id).recurrence_next]); }
 });
 
+test("a program that loses the lock while it repairs the save of the other one says so, and not that a file is missing", async (t) => {
+  const { desk, garden } = await setUp(t), { journal, saving } = desk;
+  journal.owed = true;
+  journal.claim = async () => { await fs.rm(saving.file); throw Object.assign(new Error("ENOENT: no such file"), { code: "ENOENT" }); };
+  await assert.rejects(desk.mutate(() => desk.createTask(garden.id, { title: "Water" })), { status: 423 });
+});
+
 // The app takes the lock of a stopped Obsidian, and its repair does not end. The next start of the app still owes it.
 for (const how of ["stops", "has a full disk"]) test(`the app ${how} while it takes the half save of Obsidian back: it does that at its next start`, async (t) => {
   const { store, desk, garden, app } = await setUp(t), id = garden.id, { saving, write } = desk, daily = await desk.mutate(() => desk.createTask(id, { title: "Water", due: "2027-01-02", recurrence: { unit: "day", interval: 1 } }));
