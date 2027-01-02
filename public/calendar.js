@@ -382,7 +382,11 @@ export function calendarView(ctx) {
         : calendarTimeSelection(hours.dataset.calendarDate, minutes, minutes, d.step);
     }
     // The list of the cards with no date takes a card of the days, but not a row of its own.
-    if (!d.handle && !d.panel && hit?.closest(".calendar-unscheduled")) return clearSchedule();
+    if (!d.handle && !d.panel && hit?.closest(".calendar-unscheduled")) {
+      if (toPlan(d.task)) return clearSchedule();
+      d.reason = "The list does not take a done card or a tracker.";
+      return null;
+    }
     const day = dayAt(x, y);
     if (!day) return null;
     const change = calendarDateChange(d.task, d.grabbed, day, d.handle), row = mode === "board" && !d.handle && hit?.closest(".week-board-cell");
@@ -393,10 +397,10 @@ export function calendarView(ctx) {
     }
     return change;
   }
-  // Over a Week board row's or day's name the landing place stays where it was, and a drop there
-  // lands in it (F0.22-9).
+  // Over a Week board row's or day's name the landing place stays in its cell, and a drop there
+  // lands in it (F0.22-9). After the list of cards with no date there is no cell.
   function landing(d, x, y) {
-    return dropChange(d, x, y) || (mode === "board" && !d.reason && document.elementFromPoint(x, y)?.closest(".week-board-row-head, .week-board-day-head") && !d.cell?.inert ? d.next ?? null : null);
+    return dropChange(d, x, y) || (mode === "board" && !d.reason && document.elementFromPoint(x, y)?.closest(".week-board-row-head, .week-board-day-head") && d.cell && !d.cell.inert ? d.next ?? null : null);
   }
   // A copy of a card that nothing takes for the card: no ids or actions.
   function cardCopy(card) {
@@ -595,6 +599,11 @@ export function calendarView(ctx) {
     }
     catch (error) { toast(error.message, true); renderView(true); return false; }
   }
+  async function drop({ id, title }, changes) {
+    const saved = save(id, changes), undated = () => task(id) && !calendarRange(task(id));
+    if (undated()) renderView(true); // the list has the card before the server answers
+    if (await saved && undated() && unscheduled.open && !unscheduled.reveal(id)) toast(`“${title}” has no date now. The search or the filters hide it.`);
+  }
   function finish(cancel = false) {
     const d = drag; if (!d) return;
     drag = null; state.toolDragging = false;
@@ -628,7 +637,7 @@ export function calendarView(ctx) {
     for (const { id, order } of ranks)
       if (id === d.task.id) changes.order = order;
       else patchTask(id, { order }, false).catch((error) => toast(error.message, true));
-    if (changes && Object.entries(changes).some(([key, value]) => JSON.stringify(d.task[key] ?? null) !== JSON.stringify(value ?? null))) return void save(d.task.id, changes).then(() => unscheduled.reveal(d.task.id));
+    if (changes && Object.entries(changes).some(([key, value]) => JSON.stringify(d.task[key] ?? null) !== JSON.stringify(value ?? null))) return void drop(d.task, changes);
     if (ranks.length || resort) renderView(true);
     else if (!cancel && d.active && d.reason) toast(d.reason, true);
   }
@@ -639,7 +648,6 @@ export function calendarView(ctx) {
     finger = e.pointerType !== "mouse";
     if (lifted && card?.dataset.calendarCard !== lifted) putDown();
     if (!card || state.view !== "calendar" || e.button !== 0 || e.target.closest("[data-calendar-dates], .agenda-fields, .week-board-fields")) return;
-    if (e.pointerType === "touch" && card.matches(".agenda-row:not(.calendar-unscheduled *)")) return;
     const t = task(card.dataset.calendarCard); if (!t || sourceReadOnly(t,"due")) return;
     const timeEnd = target.closest('[data-calendar-time-end]')?.dataset.calendarTimeEnd;
     if (card.matches('.calendar-timed-card') && (!finger || timeEnd)) eventControls.select(card);
@@ -651,9 +659,9 @@ export function calendarView(ctx) {
     const offset = timedDay ? (stamp(timedDay.dataset.calendarDate) - stamp(t.start)) / DAY * 1440 + (e.clientY - r.top) / r.height * 1440 - timeMinutes(t.start_time) : 0;
     drag = { card, grab: { x: e.clientX - box.left, y: e.clientY - box.top, w: box.width }, fromRow: card.closest(".week-board-cell")?.dataset.weekBoardValue ?? "", timedDay, offset, hours: timeEnd && card.closest('.calendar-hours-day'), originalStyle: card.getAttribute('style'), originalTime: card.querySelector('.calendar-event-time')?.textContent, panel: card.closest(".calendar-unscheduled"), task: { ...t }, project: state.project.id, pointer: e.pointerId, handle, grabbed: dayAt(e.clientX, e.clientY) || calendarRange(t)?.start, x: e.clientX, y: e.clientY, originX: e.clientX, originY: e.clientY, active: false };
     if (handle) e.preventDefault();
-    // A board or timed card lifts after a long press; moving first scrolls as usual. A row of the cards with no date
+    // A board, timed or Agenda card lifts after a long press; moving first scrolls as usual. A row of the cards with no date
     // also lifts as soon as the finger pulls it to the side, because its list scrolls only up and down.
-    if (!handle && (bar || finger && card.matches(".week-board-card, .calendar-timed-card, .calendar-unscheduled *"))) drag.hold = setTimeout(drag.lift = () => {
+    if (!handle && (bar || finger && card.matches(".week-board-card, .calendar-timed-card, .agenda-row"))) drag.hold = setTimeout(drag.lift = () => {
       if (drag?.card !== card) return;
       if (card.matches('.calendar-timed-card')) eventControls.select(card);
       if (bar) { lifted = t.id; document.querySelectorAll(`.calendar-task[data-calendar-card="${CSS.escape(t.id)}"]`).forEach(el => el.setAttribute("data-calendar-lifted", "")); }

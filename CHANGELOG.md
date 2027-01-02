@@ -9,6 +9,8 @@ User-facing additions, changes and fixes, newest first. Dates use Europe/London 
   - Open it with the button that shows the number of these cards. It is closed until you open it.
   - Drag a row to a day, a person or a part of the day. The list has its own search, its own order and a line that adds a card.
   - In each layout of the Calendar, you can now drag a card from a day onto the list. The card then loses its dates and times.
+  - The list does not take a done card or a tracker, and a message says so.
+  - In Agenda, you can now also drag a card with a finger: hold the card, and then move it.
 
 ### Removed
 - **F0.25-25** The tray at the bottom of the Planner.

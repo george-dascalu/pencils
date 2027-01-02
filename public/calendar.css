@@ -137,7 +137,7 @@
   background: var(--open-fill, none);
 }
 .agenda-row > .agenda-task { display: flex; align-items: center; gap: 8px; min-height: var(--control-height); padding: 0; }
-.agenda-task { touch-action: pan-y; }
+.agenda-task { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .agenda-task > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agenda-row > .calendar-dates { flex: none; overflow-wrap: normal; white-space: nowrap; }
 .agenda-row > .agenda-fields {
@@ -176,7 +176,7 @@
 .calendar-unscheduled-list { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: none; }
 .calendar-plan-row { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: var(--control-height); padding: 0 0 0 12px; border: 0; cursor: grab; touch-action: pan-y; -webkit-user-select: none; user-select: none; }
 .calendar-plan-row + .calendar-plan-row { border-top: 1px solid var(--line); }
-.calendar-plan-row.calendar-armed { background: var(--selected); }
+.agenda-row.calendar-armed { background: var(--selected); }
 .calendar-plan-row > .agenda-task { cursor: inherit; }
 .calendar-plan-row > .calendar-dates { border-color: transparent; background: transparent; color: var(--muted); }
 .calendar-unscheduled-mark { display: flex; color: var(--task-field-color, var(--muted)); }
@@ -185,6 +185,9 @@
 .calendar-drag-preview .calendar-plan-row > .agenda-task { min-height: 0; padding-block: 4px; }
 .calendar-drag-preview .calendar-plan-row > .calendar-dates { grid-column: 2; justify-self: start; width: auto !important; height: auto !important; min-width: 0 !important; min-height: 0 !important; padding: 0 0 4px; }
 .calendar-drag-preview .calendar-plan-row > .calendar-dates:has(> span:empty), .calendar-drag-preview .calendar-plan-row > .calendar-dates > .icon { display: none; }
+/* The label under a copy in Agenda has the new date, so the copy has only the name. */
+.calendar-drag-preview .agenda-row:not(.calendar-plan-row) { grid-template-columns: minmax(0, 1fr); height: auto !important; border: 1px solid var(--line); border-radius: var(--field-radius, 6px); }
+.calendar-drag-preview .agenda-row > .agenda-fields { display: none; }
 .calendar-unscheduled-list > .field-hint { padding: 8px 12px; }
 .calendar-unscheduled > footer { flex: none; display: flex; align-items: center; border-top: 1px solid var(--line); }
 .calendar-unscheduled > footer > form { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; margin: 0; padding-left: 12px; color: var(--muted); }
