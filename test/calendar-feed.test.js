@@ -29,6 +29,7 @@ test("dates without both times are all-day events whose end is the day after the
   assert.deepEqual(dates({ due: "2026-12-31" }), day);
   assert.deepEqual(dates({ due: "2026-12-31", due_time: "10:00" }), day, "as the app reads it");
   assert.deepEqual(dates({ start: "2026-12-31", due: "2027-01-01", start_time: "23:00", due_time: "01:00" }), ["DTSTART:20261231T230000", "DTEND:20270101T010000"]);
+  assert.deepEqual(dates({ start: "2026-12-31", due: "2026-12-31", start_time: "15:45", due_time: "15:45" }), ["DTSTART:20261231T154500"], "one time has no end");
 });
 
 test("undated and archived cards stay out, and done cards are marked", () => {

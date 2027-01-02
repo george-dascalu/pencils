@@ -15,7 +15,7 @@ export function clearSchedule() {
 export function calendarDateChange(task, grabbed, target, handle = null) {
   const range = calendarRange(task);
   if (!range) return { due: target };
-  const overnight = task.start_time && task.due_time && task.start_time >= task.due_time;
+  const overnight = range.start < range.end && task.start_time && task.due_time && task.start_time >= task.due_time;
   if (handle === "start") {
     const latest = overnight ? shiftDate(range.end, -1) : range.end;
     return { start: target > latest ? latest : target, ...(!task.due ? { due: range.end } : {}) };

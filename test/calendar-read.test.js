@@ -71,7 +71,12 @@ test("a zone that only the file explains", () => {
 
 test("an event without a length, a name or a zone still shows, and its alarm does not change it", () => {
   const [one] = between(calendar(event("UID:a", "DTSTART:20270104T100000", "BEGIN:VALARM", "DESCRIPTION:Reminder", "TRIGGER:-PT15M", "END:VALARM")), "2027-01-04", "2027-01-04", "Asia/Tokyo");
-  assert.deepEqual([one.title, one.text, times(one)], ["Busy", "", "2027-01-04 10:00–10:15 2027-01-04"]);
+  assert.deepEqual([one.title, one.text, times(one)], ["Busy", "", "2027-01-04 10:00–10:00 2027-01-04"]);
+});
+
+test("an event without a length at midnight shows on its own day, and only there", () => {
+  const text = calendar(event("UID:a", "SUMMARY:New year", "DTSTART:20270105T000000Z")), on = (day) => between(text, day, day, "UTC").map(times);
+  assert.deepEqual([on("2027-01-04"), on("2027-01-05"), on("2027-01-06")], [[], ["2027-01-05 00:00–00:00 2027-01-05"], []]);
 });
 
 test("an event that ends at midnight does not go on to the next day", () => {

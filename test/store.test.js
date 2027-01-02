@@ -448,7 +448,7 @@ test('timed cards keep their hours in Markdown, updates, history and a reopened 
   const edited=await store.updateTask(project.id,card.id,{revision:card.revision,due_time:'11:00'});
   const reopened=new Store(root), found=(await reopened.snapshot(project.id)).tasks.find(t=>t.id===card.id);
   assert.equal(found.start_time,'09:15');assert.equal(found.due_time,'11:00');
-  await assert.rejects(()=>store.updateTask(project.id,card.id,{revision:edited.revision,due_time:'09:15'}),{status:400});
+  await assert.rejects(()=>store.updateTask(project.id,card.id,{revision:edited.revision,due_time:'09:10'}),{status:400});
   const allDay=await store.updateTask(project.id,card.id,{revision:edited.revision,start_time:null,due_time:null});
   assert.equal(allDay.start,hours.start);assert.equal(allDay.start_time,null);
 });

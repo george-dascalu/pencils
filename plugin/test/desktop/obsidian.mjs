@@ -60,6 +60,8 @@ export async function openCardsIn(name) {
   await (await settingsWindow()).locator(".setting-item", { hasText: "Open a card in" }).locator("select").first().selectOption({ label: name }); // 1.16 has a hidden second one
   await page.evaluate(() => window.app.setting.close());
   await expect.poll(() => page.context().pages().length).toBe(1);
+  const cards = await page.evaluate(() => window.app.plugins.plugins.pencils.settings.cards); // in the file too: phone() loads Obsidian again
+  await expect.poll(async () => fs.readFile(path.join(vault, ".obsidian/plugins/pencils/data.json"), "utf8").then((text) => JSON.parse(text).cards).catch(() => null)).toBe(cards);
 }
 export const OTHER_HOME = `---\ndevice: 0f0f0f0f-0000-4000-8000-000000000001\nname: "Desk"\n---\n`; // the note of another home device
 export const command = (target, id) => target.evaluate((name) => window.app.commands.executeCommandById(`pencils:${name}`), id);

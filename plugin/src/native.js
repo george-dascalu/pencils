@@ -11,7 +11,6 @@ import { CARD_STYLE, cardView } from "./card-view.js";
 import { Ask } from "./card-note.js";
 import { follow } from "./links.js";
 import { Pick, findCard } from "./pick.js";
-import { cardsOf, dueCards } from "./today.js";
 import { DetailsView } from "./details.js";
 import { DETAILS, PANEL, TAB, samePlace } from "./views.js";
 import { placeAt, places } from "./places.js";
@@ -52,7 +51,7 @@ export function native(plugin) {
     store: () => started.then(() => ready ||= (async () => {
       const at = performance.now(), folder = pencils.folder;
       await home.look();
-      const store = makeStore({ adapter: vault.adapter, vault }, folder, { home: home.here, device: home.id, person: home.name, readOnly: home.newer }), file = indexFile(store, vault.adapter, `${plugin.manifest.dir}/index.json`);
+      const store = makeStore({ adapter: vault.adapter, vault }, folder, { home: home.here, device: home.id, person: home.name, readOnly: home.newer, form: () => home.form }), file = indexFile(store, vault.adapter, `${plugin.manifest.dir}/index.json`);
       // On a desktop the Pencils app can use the same folder. Obsidian's own files have no call for a file that only one program can make.
       if (Platform.isDesktopApp) store.saving = new SavingLock(window.require("fs").promises, vault.adapter.getFullPath(folder), "plugin");
       plugin.kept = await file.load();
@@ -189,7 +188,6 @@ export function native(plugin) {
       if (made) await this.openPlace(await this.place(project, "board", made.id));
     },
     findCard: () => findCard(app, pencils),
-    today(projects) { return dueCards(projects, (project) => cardsOf(app, this.pathOf(project, "project").replace(/project\.md$/, "tasks"), (file) => this.card(file)?.id)); },
     async askNewCard(id) { // for the project of the open tab, or the only one, or the one that the person chooses
       const projects = (await this.projects()).filter(({ places }) => places.some(({ view }) => view === "overview")), { view } = workspace.getMostRecentLeaf() || {};
       const now = id || (projects.length === 1 ? projects[0].id : view instanceof TabView ? view.place.project : this.card(view?.file)?.project);
@@ -202,17 +200,12 @@ export function native(plugin) {
     },
     async openLink(link) {
       const projects = await this.projects(), store = await this.store(), cards = {}; // from the store: at the start, Obsidian's own index can still be empty
-      if (link.card || (link.view && !link.project)) for (const { id } of projects) cards[id] = (await store.children(id, "tasks", { shared: true })).items;
-      const { card, form, document, place, today, error } = follow(link, projects, (project) => cards[project]);
+      if (link.card) for (const { id } of projects) cards[id] = (await store.children(id, "tasks", { shared: true })).items;
+      const { card, form, document, place, error } = follow(link, projects, (project) => cards[project]);
       if (error) new Notice(error);
       else if (card) await this.openCard(card.project, card.id, workspace.getLeaf(false), true);
       else if (place) await this.openPlace(place);
       else if (document) new Ask(app, `New document in ${document.project.title}`, (title) => this.newDocument(document.project.id, title), { label: "Title", button: "Create", value: document.title, empty: "Untitled" }).open();
-      else if (today) {
-        await reveal();
-        each(PANEL, (view) => view.showToday());
-        if (!dueCards(projects, (project) => cards[project]).length) new Notice("No card is due today or earlier.");
-      }
       else await this.askNewCard(form);
     },
     // A frame on a phone saves no file. The file goes where Obsidian puts the attachments of this vault.
@@ -334,12 +327,8 @@ export function native(plugin) {
   plugin.registerView(TAB, (leaf) => new TabView(leaf, pencils));
   plugin.registerView(DETAILS, (leaf) => new DetailsView(leaf, pencils));
   plugin.registerView(PANEL, (leaf) => new ProjectsView(leaf, pencils));
-  // The list "Today" follows the properties that Obsidian has in memory, and the clock.
-  const today = debounce(() => each(PANEL, (view) => view.draw()), 1000);
-  plugin.registerEvent(app.metadataCache.on("changed", ({ path }) => (watched(path) ? today() : notes())));
-  plugin.registerEvent(app.metadataCache.on("resolved", () => { today(); notes(); }));
-  plugin.registerDomEvent(document, "visibilitychange", () => today());
-  plugin.registerInterval(window.setInterval(() => today(), 60_000));
+  plugin.registerEvent(app.metadataCache.on("changed", ({ path }) => { if (!watched(path)) notes(); }));
+  plugin.registerEvent(app.metadataCache.on("resolved", () => notes()));
   const reveal = async () => {
     const leaf = workspace.getLeavesOfType(PANEL)[0] || workspace.getLeftLeaf(false);
     await leaf.setViewState({ type: PANEL, active: true });

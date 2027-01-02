@@ -4,6 +4,12 @@ export const timeMinutes = time => Number(time.slice(0, 2)) * 60 + Number(time.s
 export const minuteTime = minutes => `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 export const timedCard = task => !!(task.start && task.due && task.start_time && task.due_time);
 
+// A card with one time starts and ends at that minute (F0.25-20).
+export const oneTime = task => timedCard(task) && task.start === task.due && task.start_time === task.due_time;
+// A card's hours as text, on one day: "15:45 – 16:45", or only "15:45".
+export const hoursText = task => !timedCard(task) ? '' : oneTime(task) ? task.start_time : `${task.start_time} – ${task.due_time}`;
+const ONE_TIME = 30; // the minutes that a card with one time takes in the day, so a person can read and press it
+
 // Keep each snap at least eight screen pixels apart when the day is zoomed out.
 export const calendarTimeStep = hourHeight => [15, 30, 60].find(step => step / 60 * hourHeight >= 8) || 60;
 
@@ -12,8 +18,8 @@ export function calendarTimeResize(task, day, minutes, end, step) {
   const start = stamp(task.start) / DAY * 1440 + timeMinutes(task.start_time);
   const finish = stamp(task.due) / DAY * 1440 + timeMinutes(task.due_time);
   const snapped = origin + Math.max(0, Math.min(1440, Math.round(minutes / step) * step));
-  // Clamp against the other endpoint's full date and time, even on another day.
-  const value = end === 'start' ? Math.min(snapped, finish - 15) : Math.max(snapped, start + 15);
+  // Clamp against the other endpoint's full date and time, even on another day. A card that is shorter stays as it is.
+  const value = end === 'start' ? Math.min(snapped, Math.max(finish - 15, start)) : Math.max(snapped, Math.min(start + 15, finish));
   const offset = value - origin;
   return { [end]: shiftDate(day, Math.floor(offset / 1440)), [`${end}_time`]: minuteTime((value % 1440 + 1440) % 1440) };
 }
@@ -39,10 +45,14 @@ export function calendarTimeSelection(day, from, to, step = 15) {
 // Wall-clock minutes keep a day's slots stable across daylight-saving changes.
 export function hourlySegments(tasks, days) {
   return days.flatMap(day => {
-    const segments = tasks.filter(t => timedCard(t) && t.start <= day && t.due >= day).map(task => ({
-      task, day, start: task.start === day ? timeMinutes(task.start_time) : 0,
-      end: task.due === day ? timeMinutes(task.due_time) : 1440,
-    })).filter(s => s.end > s.start).sort((a,b) => a.start - b.start || b.end - a.end || a.task.id.localeCompare(b.task.id));
+    const segments = tasks.filter(t => timedCard(t) && t.start <= day && t.due >= day).map(task => {
+      if (oneTime(task)) {
+        const start = Math.min(timeMinutes(task.start_time), 1440 - ONE_TIME);
+        return { task, day, start, end: start + ONE_TIME, hours: hoursText(task) };
+      }
+      const start = task.start === day ? timeMinutes(task.start_time) : 0, end = task.due === day ? timeMinutes(task.due_time) : 1440;
+      return { task, day, start, end, hours: `${minuteTime(start)} – ${end === 1440 ? '24:00' : minuteTime(end)}` };
+    }).filter(s => s.end > s.start).sort((a,b) => a.start - b.start || b.end - a.end || a.task.id.localeCompare(b.task.id));
     let group = [], ends = [], until = 0;
     const finish = () => { for (const s of group) s.columns = ends.length; group = []; ends = []; };
     for (const s of segments) {
