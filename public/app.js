@@ -900,6 +900,7 @@ function applySnapshot(snapshot) {
     fields: [],
   };
   state.progress = snapshot.progress;
+  const own = new Set(state.allTasks); // after a change of another record, the other cards are the page's own objects
   state.allTasks = snapshot.tasks;
   state.taskAvailability = snapshot.taskAvailability || {};
   state.boards = snapshot.boards;
@@ -916,9 +917,11 @@ function applySnapshot(snapshot) {
     if (entry.url.startsWith(`/projects/${state.project.id}/documents/`))
       state.documents = state.documents.map(d => d.id === entry.local.id ? entry.local : d);
     if (entry.url === route("tasks", entry.local.id))
-      state.allTasks = state.allTasks.map((t) =>
-        t.id === entry.local.id ? { ...entry.local } : t,
-      );
+      state.allTasks = state.allTasks.map((t) => {
+        if (t.id !== entry.local.id) return t;
+        if ((entry.blocked || entry.conflict) && !own.has(t)) sync.catchUp(entry, t);
+        return { ...entry.local };
+      });
     if (entry.url.startsWith(`/projects/${state.project.id}/boards/`))
       state.boards = state.boards.map((b) =>
         b.id === entry.local.id ? entry.local : b,

@@ -17,6 +17,18 @@ test('save warnings distinguish storage, conflict, offline, validation and retry
   assert.match(saveIssue([{ error: 'A board supports up to 500 frames.', packedBoard: true }]).cause, /more than 500 frames/);
 });
 
+test('a warning names what is not saved, so a person finds the card whose time differs from its note', () => {
+  const lunch = { local: { title: 'Lunch' } }, dinner = { local: { title: 'Dinner' } };
+  assert.match(saveIssue([{ ...lunch, conflict: {} }]).cause, /^“Lunch”: This browser and another editor changed/);
+  assert.match(saveIssue([{ error: 'The dates are wrong.', blocked: true, ...lunch }]).cause, /^“Lunch”: The dates are wrong\. Changes are kept/);
+  // The names of the saves with this problem only.
+  assert.match(saveIssue([{ ...dinner, running: true }, { ...lunch, conflict: {} }, { ...dinner, conflict: {} }]).cause, /^“Lunch” and 1 more: /);
+  assert.match(saveIssue([{ conflict: {}, packedBoard: true }]).cause, /^This browser and another editor changed/);
+  // A refusal has its own reason, so the text names only the card of this reason. A stored board has no title.
+  assert.match(saveIssue([{ error: 'The dates are wrong.', ...lunch }, { error: 'The name is empty.', ...dinner }]).cause, /^“Lunch”: The dates are wrong\./);
+  assert.match(saveIssue([{ error: 'The board is full.', packedBoard: true }, { error: 'The dates are wrong.', ...lunch }]).cause, /^The board is full\./);
+});
+
 test('save labels explain where edits remain and what conflict action is needed', () => {
   assert.equal(saveState([], { storageError: true }), 'Browser draft storage is not available. Keep this tab open.');
   assert.equal(saveState([{ conflict: {} }]), 'Edits need review — open Recovery & backups');

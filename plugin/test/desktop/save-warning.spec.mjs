@@ -19,6 +19,7 @@ for (const kind of ["the desktop", "a phone"]) test(`on ${kind} a line above the
   await expect.poll(() => page.evaluate(() => window.app.plugins.plugins.pencils.store.home)).toBe(false);
   await fs.writeFile(home, OTHER_HOME.replace("name:", "format: 99\nname:")); // from now, this device saves nothing
   await expect.poll(() => page.evaluate(() => window.app.plugins.plugins.pencils.store.readOnly), { timeout: 8000 }).toBe(true);
+  const [waits, other] = await Promise.all([0, 1].map(async (at) => note("", `id: ${await rows().nth(at).getAttribute("data-task-order-row")}`)));
   await rows().first().locator('[data-action="task-open"]:visible').first().click();
   const editor = inTab().locator("dialog.task-dialog");
   await editor.locator('[name="title"]').fill("Kept on this device");
@@ -27,6 +28,12 @@ for (const kind of ["the desktop", "a phone"]) test(`on ${kind} a line above the
   await page.locator(".notice").evaluateAll((all) => all.forEach((one) => one.remove())); // it lies over the page
   await editor.locator('[data-action="dialog-close"]:visible').first().click();
   await expect(editor).toHaveCount(0);
+  // The change that waits does not stop what Sync brings: the Calendar had an old time and an old status, and the note was correct (owner's report, 2 January 2027).
+  for (const [file, line, text] of [[waits, /^priority: .*$/m, "priority: urgent"], [other, /^title: .*$/m, "title: From the other device"]]) await fs.writeFile(file, (await fs.readFile(file, "utf8")).replace(line, text));
+  await expect(rows().filter({ hasText: "From the other device" }), "another card").toHaveCount(1, { timeout: 8000 });
+  const shown = rows().filter({ hasText: "Kept on this device" });
+  await expect(shown, "the change that waits").toHaveCount(1);
+  await expect(shown.getByText("Urgent").or(shown.locator('[title*="Urgent"], [aria-label*="Urgent"]')).first(), "the other values are those of the note").toBeAttached();
   for (const view of ["List", "Calendar"]) {
     await openPlace(view);
     await expect(line(), view).toBeVisible({ timeout: 8000 });

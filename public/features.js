@@ -711,7 +711,10 @@ export function installFeatures(ctx) {
   // A reload for a new release waits for the same things (`leaving`), except a hidden tab and a
   // focused field, which it wants and checks by their text; a clean card window reopens its card.
   // `queue` says if the save queue holds it back: all of its edits, unless the caller knows better.
-  function refreshBlocked({ leaving = false, cardWindow = false, queue = state.boardSaves || state.boardConflict || sync.entries.size } = {}) {
+  // A save that waits for the person (a review or a refusal) can wait for days. It holds back only a reload: the page shows
+  // its edits over the new data (catchUp in sync.js). In Obsidian on a phone, one such save stopped the whole Calendar.
+  const sending = () => [...sync.entries.values()].some((entry) => !entry.blocked && !entry.conflict);
+  function refreshBlocked({ leaving = false, cardWindow = false, queue = state.boardSaves || (leaving ? sync.entries.size : sending()) } = {}) {
     return (
       queue ||
       state.loading ||
@@ -795,7 +798,7 @@ export function installFeatures(ctx) {
   // The edits that hold a copy back: those that go by themselves when the server answers, and a board
   // conflict, which keeps the boards as they are (refresh in app.js). An edit that the server refused
   // waits for the person, on a live page as after a reload.
-  const copyHeld = () => refreshBlocked({ queue: state.boardConflict || [...sync.entries.values()].some((entry) => !entry.blocked && !entry.conflict) });
+  const copyHeld = () => refreshBlocked({ queue: state.boardConflict || sending() });
   // What is open on the page itself and holds a copy back: the page names it (copyBanner in save-state.js).
   const copyHeldHere = () => !!(refreshBlocked({ queue: false }) || signInHeld());
   async function replaceCopy() {
