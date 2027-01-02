@@ -157,7 +157,7 @@ test("the title changes in place, and the names for links follow it", async () =
   await expect(fs.access(path.join(vault, "Pencils", placeOf(made.card)))).rejects.toThrow("ENOENT");
   expect(await page.evaluate(() => window.app.workspace.getActiveFile().path), "the tab goes along").toBe(`Pencils/${file}`);
   expect(await now()).toMatch(/aliases:\n(\s+- .*\n)*\s+- Dig the north bed\n/);
-  await expect(tabTitle()).toHaveText(`${made.card.key} Dig the north bed`);
+  await expect(tabTitle()).toHaveText("Dig the north bed");
   await title.click();
   await page.keyboard.type("Not this");
   await page.keyboard.press("Escape");

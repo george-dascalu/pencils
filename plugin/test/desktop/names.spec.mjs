@@ -62,15 +62,14 @@ test.describe("files with names", () => {
   test("the tab of a note stays open when its card gets a new title", async () => {
     const at = path.join(vault, "Pencils", "Projects", "A little more possibility", "tasks"), [first] = (await fs.readdir(at)).sort();
     await page.evaluate((file) => window.app.workspace.getLeaf("tab").openFile(window.app.vault.getAbstractFileByPath(file), { active: true }), `Pencils/Projects/A little more possibility/tasks/${first}`);
-    await expect(tabTitle()).toHaveText(first.replace(/\.md$/, ""));
-    expect(first).toMatch(/^[A-Z]+-\d+ \S/);
-    const id = first.split(" ")[0];
+    const [, key, title] = /^([A-Z]+-\d+) (.+)\.md$/.exec(first);
+    await expect(tabTitle(), "the tab shows only the title").toHaveText(title);
     await page.evaluate(async (title) => {
       const { store } = window.app.plugins.plugins.pencils, { projects: [{ id }] } = await store.list(), { tasks } = await store.snapshot(id), task = tasks.find((one) => one.title === title);
       await store.mutate(() => store.updateTask(id, task.id, { title: "Another title", revision: task.revision }));
-    }, first.slice(id.length + 1).replace(/\.md$/, ""));
-    await expect(tabTitle()).toHaveText(`${id} Another title`, { timeout: 8000 });
-    expect(await fs.readdir(at)).toContain(`${id} Another title.md`);
+    }, title);
+    await expect(tabTitle()).toHaveText("Another title", { timeout: 8000 });
+    expect(await fs.readdir(at)).toContain(`${key} Another title.md`);
     noFaults();
   });
 });
